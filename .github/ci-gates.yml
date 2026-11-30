@@ -298,7 +298,7 @@ jobs:
       - name: Notes box border move handle (the outline moves a box; the middle still pans — B2426788)
         env:
           BASE_URL: "http://localhost:4173/"
-        run: node ui-audit/verify-notes-box-edge.mjs && node ui-audit/verify-notes-box-edge-touch.mjs
+        run: node ui-audit/verify-notes-box-edge.mjs && node ui-audit/verify-notes-box-edge-touch.mjs && node ui-audit/verify-notes-table-edge.mjs
       # Notes BOX COPY vs TEXT COPY (NEW-1, 2026-11-15). Owner: it must be obvious when he is copying a BOX as opposed to TEXT, the way Excel
       # shows a copied cell. Click a box's outline + Ctrl+C = Excel's moving dashed outline and a BOX on the clipboard; Ctrl+V (blank paper,
       # inside another box's text, another page) makes a NEW box with all its text and formatting; Ctrl+X + one Ctrl+Z; the outline ends with

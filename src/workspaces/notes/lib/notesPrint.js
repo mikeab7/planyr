@@ -266,6 +266,7 @@ ${listMarkerCssRules(".note-body")}
    across so a narrowed block wraps its words at the same place on paper. The grip is hidden
    rather than removed from the layout for exactly that reason. */
 .note-body .planyr-anchor { position: absolute; margin: 0 !important; box-sizing: border-box; padding: 3px 6px 3px 16px; break-inside: avoid; }
+.note-body .planyr-anchor:has(> .planyr-anchor-content > :is(.tableWrapper, table):last-child) { padding-bottom: 14px; }
 /* No chrome on paper: the border move handle and every resize handle are ways to CHANGE the box, and
    none of them is part of what it says. Matched on the SHARED class rather than on each of the
    eight, so a handle added later cannot start printing by omission. */
