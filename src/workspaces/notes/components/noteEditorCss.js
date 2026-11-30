@@ -160,6 +160,11 @@ ${listMarkerCssRules(".planyr-note .ProseMirror")}
    take its presses, which is how a box's delete and width handles became unclickable. Stacking is
    the right lever here: it keeps the box usable without moving anything the owner placed. */
 .planyr-note .ProseMirror .planyr-anchor { position: absolute; z-index: 2; margin: 0 !important; box-sizing: border-box; padding: 3px 6px 3px 16px; border: 1px dashed transparent; border-radius: 5px; }
+/* ⛔ A TABLE NEVER SITS ON THE BOX'S EDGE (owner report 2026-11-30: dragging the bottom of the "permits and entitlements" table
+   both stretched its last row AND moved the box). The last row's line has a hot zone either side of it and the box's move band
+   reaches 3 px inside the border; with only 3 px of padding under a table that ends the box the two overlapped. A box whose LAST
+   child is a table gets a deeper bottom margin so the zones can never touch. Mirrored in notesPrint.js (PDF-PARITY). */
+.planyr-note .ProseMirror .planyr-anchor:has(> .planyr-anchor-content > :is(.tableWrapper, table):last-child) { padding-bottom: 14px; }
 /* ⛔ NOTHING APPEARS BECAUSE THE POINTER PASSED OVER A BOX (B434418). Every affordance used to
    sit at zero opacity and be revealed by hover, which the owner asked for the removal of in as
    many words: *"I don't need it to leave visible every time I hover over something. I should have
