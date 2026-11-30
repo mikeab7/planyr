@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Dialog } from "../shared/ui/controls.jsx";
 import { RADIUS } from "../shared/ui/radius.js";
 import { FONT_SIZE, SPACE } from "../shared/ui/designTokens.js";
-import { CONNECTOR_TOOLS, CONNECTOR_CANNOT, CONNECTOR_SEES } from "../shared/mcp/connectorScope.js";
+import { CONNECTOR_TOOLS, CONNECTOR_CANNOT } from "../shared/mcp/connectorScope.js";
 import { connectRequestInfo, decideConnect, returnUrl } from "../shared/mcp/connectorClient.js";
 import { rememberPendingConnect, clearPendingConnect } from "../shared/auth/connectRequest.js";
 import { signOut } from "../workspaces/site-planner/lib/auth.js";
@@ -143,7 +143,6 @@ export default function ConnectLanding({ requestId, user, authKnown, onOpenSignI
       <List testId="connect-can" items={CONNECTOR_TOOLS.map((t) => t.can)} mark="✓" tone="var(--accent)" />
       <div style={{ fontSize: FONT_SIZE.emphasis, fontWeight: 700, marginTop: SPACE.xl }}>It can’t</div>
       <List testId="connect-cannot" items={CONNECTOR_CANNOT} mark="✕" tone="var(--danger-text)" />
-      <div style={{ ...small, marginTop: SPACE.lg }}>{CONNECTOR_SEES}</div>
       {problem && <div role="alert" data-testid="connect-problem" style={{ ...small, color: "var(--danger-text)", marginTop: SPACE.lg }}>{problem}</div>}
       <div style={{ display: "flex", gap: SPACE.md, marginTop: SPACE.xxl, justifyContent: "flex-end", flexWrap: "wrap" }}>
         <Button variant="ghost" data-testid="connect-cancel" disabled={busy} onClick={() => decide(false)}>Cancel</Button>

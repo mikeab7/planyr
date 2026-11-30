@@ -16,8 +16,5 @@ export const CONNECTOR_TOOLS = [
 export const CONNECTOR_CANNOT = [
   "Change, add, share or delete anything",
   "Open or read the contents of your files or Notes",
-  "See anything you can't see yourself in Planyr",
 ];
 
-export const CONNECTOR_SEES =
-  "Only what you can see in Planyr: your own projects and the ones shared with you through a team.";
