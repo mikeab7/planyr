@@ -12,6 +12,7 @@
  * ⛔ KNOWN-GOOD ARM: a drag from the table's inner row line must still resize the row, else the run is VOID (exit 2). */
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
+import { assertMeasurable } from "./lib/tabTiming.mjs";
 import { pacedWait } from "./lib/tabTiming.mjs";
 
 const BASE = (process.argv[2] || process.env.BASE_URL || "http://localhost:4181").replace(/\/$/, "");
@@ -54,6 +55,7 @@ async function seed(kind, x = 120, y = 100, w = 420) {
   await page.waitForSelector('[data-testid="note-anchor"]', { timeout: 30000 });
   if (THEME === "dark") await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
   await pacedWait(page, 1200);
+  await assertMeasurable(page, "verify-notes-table-edge");
 }
 const stored = () => page.evaluate((pp) => {
   const d = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith(pp) && k.endsWith(":p1"))));
