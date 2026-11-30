@@ -18,6 +18,7 @@ import { Button, ToggleChip, SegmentedControl, RangeFields, RangeRow, Switch, Ic
 import { RADIUS } from "../../shared/ui/radius.js";
 import { MODULE_ACCENT } from "../../shared/ui/moduleAccent.js";
 import { NO_AUTOFILL } from "../../shared/ui/noAutofill.js";
+import NoticeCard from "../../shared/ui/NoticeCard.jsx";
 
 /* ⛔ Deliberately NOT `import { STATUS_TOKENS } from "../../shared/ui/statusTokens.js"`, and NOT
  * `import { SPACE, FONT_SIZE, CONTROL_H } from "../../shared/ui/designTokens.js"` — this page is a
@@ -193,6 +194,16 @@ function GalleryBody() {
         </Specimen>
       </Row>
 
+      <Row title="NoticeCard — every floating banner (src/shared/ui/NoticeCard.jsx), one per kind">
+        <div data-testid="gallery-notices" style={{ display: "grid", gap: 10, justifyItems: "start" }}>
+          <NoticeCard kind="undo" icon="trash" title="Deleted 3 parcels" detail="Parcel 1, Parcel 2, Parcel 3" action={{ label: "Undo all 3", onClick: () => {} }} onDismiss={() => {}} />
+          <NoticeCard kind="undo" icon="trash" title="Deleted Parcel 2" action={{ label: "Undo", onClick: () => {} }} onDismiss={() => {}} />
+          <NoticeCard kind="warn" icon="lock" title="You were signed out. Sign in to continue." action={{ label: "Sign in", onClick: () => {} }} onDismiss={() => {}} />
+          <NoticeCard kind="error" title="This didn't save" detail="Building 2 may not have fully synced to the cloud earlier. It's saved on this device — please check it and try again if anything looks off online." action={{ label: "Retry", onClick: () => {} }} onDismiss={() => {}} dismissLabel="I've dealt with it" />
+          <NoticeCard kind="info" icon="offline" title="Your changes are on this computer only" detail="The cloud is unreachable — they'll sync the next time you make a change or close this tab." onDismiss={() => {}} />
+          <NoticeCard kind="notice" title="Someone else moved Building 1 while you were away." onDismiss={() => {}} />
+        </div>
+      </Row>
       <Row title="Status tokens (src/shared/ui/statusTokens.js) — deal stage, never a module accent">
         {Object.entries(STATUS_PREVIEW).map(([key, t]) => (
           <Specimen key={key} label={key} tokens={`color ${t.color}${t.glyph ? `, glyph "${t.glyph}"` : ""}`}>

@@ -99,6 +99,7 @@ written out in the header of `lib/notesStore.js`; read it there rather than re-d
   The order matters — distance first, modifier second — and it is written out as a table in
   `docs/NOTES-CARRY-FORWARD.md` §7. **Read that before adding a fifth claimant.** The decisions are
   pure and live in `lib/notesMarquee.js`; only the wiring is here.
+- **A TABLE NEVER SITS ON A BOX'S EDGE (2026-11-30, owner report: dragging the bottom of a table both stretched its last row and moved the box).** A box whose last child is a table gets a 14 px bottom margin (`noteEditorCss.js`, mirrored in `notesPrint.js`), and `rowLineAt` (`lib/notesTableRowHeight.js`) declines any press that lands on the box's move band, so one press does one thing. Guard: **verify-notes-table-edge** (a `build` step with the box-edge gate; every side, corner, column line, undo, `THEME=dark`, `ZOOM=0.8|1.25`).
 - `components/NoteToolbar.jsx` — the formatting bar. **Standing rule (NOTES-TOOLBAR-STATE):
   every control reports the SELECTION, or reports nothing** — uniform shows the real value,
   a caret shows what the next character gets, a genuinely mixed range shows blank (value
@@ -277,6 +278,7 @@ written out in the header of `lib/notesStore.js`; read it there rather than re-d
   (`OverflowMenu`'s `big` mode), never the wrapped multi-row column it used to become on a
   phone. Every control that moves between the row and the sheet is defined ONCE as a JSX
   variable and placed in exactly one of the two spots — never duplicated.
+- **⛔ FINGER-SIZED ≠ NARROW (B2671348, 2026-11-28).** Tap size follows the INPUT (`useCoarsePointer`, the shared ui coarse-pointer module): a mouse-driven window under the 760 px breakpoint (a laptop at high scaling + browser zoom — the owner's work laptop) gets 28 px controls packed left, never the stretched 44 px phone row. The toolbar's fold is three MEASURED levels (`level` 0 full · 1 compact · 2 essentials + More), stepping down only when the rendered row overflows its own bar; never go back to a width guess (the compact row needs ~853 px and hid controls at every window from 761 to ~1200 wide). Inside a TABLE a mouse keeps the table buttons on the essentials row (the style chips step into More; the row scrolls, never hides them) — caught by `verify-notes-table-copy-paste`.
 - **PHONE DRILL-IN (B849632/B849635).** Below the same breakpoint, `Notes.jsx` shows the
   page list (`NotesTree`) OR the open page/bin-peek reader, never both — `showList`/
   `showDetail` are two INDEPENDENT conditions (not each other's negation: both are always

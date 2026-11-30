@@ -23,7 +23,7 @@
  * belongs to one panel, row, or form field stays exactly where it is; `role="status"`/`"alert"`
  * is never the test, floating-and-app-level is.
  */
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBottomSheetHeight } from "./bottomSheetTracker.js";
 
@@ -63,6 +63,74 @@ function getHost() {
   return hostEl;
 }
 
+/* ⛔ CENTRED ON THE MAP, NOT THE WINDOW (owner, 2026-11-30: "align the banner centered on the map").
+ * The host used to sit at the window's centre. In the Site Planner the canvas sits BETWEEN the left panel and the
+ * tool list, so with a panel open the banner hung off to one side of the drawing and a wide panel made it overlap
+ * the panel's edge. A map surface now registers itself (`useNoticeAnchor(ref)`); the host centres on the visible
+ * anchor and is never wider than it. With no visible anchor (Schedule, Notes, Library…) it centres on the window,
+ * as before. The pure decision is `noticeCenter` (unit-tested). */
+const anchors = new Set();
+let ro = null;
+let raf = 0;
+function anchorRects() {
+  const out = [];
+  for (const el of anchors) {
+    if (!el || !el.isConnected) continue;
+    const r = el.getBoundingClientRect();
+    out.push({ left: r.left, width: r.width, height: r.height });
+  }
+  return out;
+}
+// Pure: where the host's centre goes and how wide it may be. The LAST registered anchor that is actually on screen
+// wins (a hidden, kept-alive workspace measures 0 × 0). `hostWidth` is the host's current width, so the centre is
+// clamped to keep the whole banner inside the window.
+export function noticeCenter(rects, viewportWidth, hostWidth = 0) {
+  let pick = null;
+  for (const r of rects || []) if (r && r.width > 0 && r.height > 0) pick = r;
+  if (!pick) return { x: viewportWidth / 2, maxWidth: viewportWidth - 16, anchored: false };
+  const maxWidth = Math.max(0, Math.min(pick.width, viewportWidth) - 16);
+  const half = Math.min(hostWidth, maxWidth) / 2;
+  const x = Math.min(Math.max(pick.left + pick.width / 2, 8 + half), viewportWidth - 8 - half);
+  return { x, maxWidth, anchored: true };
+}
+function placeHost() {
+  raf = 0;
+  if (!hostEl || typeof window === "undefined") return;
+  const c = noticeCenter(anchorRects(), window.innerWidth, hostEl.offsetWidth);
+  hostEl.style.left = `${c.x}px`;
+  hostEl.style.maxWidth = `${c.maxWidth}px`;
+  hostEl.setAttribute("data-notice-anchored", c.anchored ? "map" : "window");
+}
+function schedulePlace() {
+  if (typeof window === "undefined") return;
+  if (!raf) raf = window.requestAnimationFrame(placeHost);
+}
+function addAnchor(el) {
+  anchors.add(el);
+  if (typeof ResizeObserver !== "undefined") { if (!ro) ro = new ResizeObserver(schedulePlace); ro.observe(el); }
+  schedulePlace();
+}
+function dropAnchor(el) {
+  anchors.delete(el);
+  if (ro) ro.unobserve(el);
+  schedulePlace();
+}
+/** A map surface calls this with a ref to its element so floating banners centre on it. The element may mount
+ *  after the component does (a canvas behind a loading state), so the ref is re-read after every commit —
+ *  a reference compare, no layout read. */
+export function useNoticeAnchor(ref) {
+  const held = useRef(null);
+  useEffect(() => {
+    const el = (ref && ref.current) || null;
+    if (el === held.current) return;
+    if (held.current) dropAnchor(held.current);
+    held.current = el;
+    if (el) addAnchor(el);
+  });
+  useEffect(() => () => { if (held.current) { dropAnchor(held.current); held.current = null; } }, []);
+}
+if (typeof window !== "undefined") window.addEventListener("resize", schedulePlace);
+
 /** One floating, app-level notice. Renders `children` bottom-centered and stacked with any other
  *  mounted FloatingNotice. `testId` becomes the wrapper's `data-testid` (existing testids on the
  *  content itself keep working unchanged — this only wraps them). `pointerEvents` defaults to
@@ -74,6 +142,13 @@ export default function FloatingNotice({ children, maxWidth = NOTICE_MAX_WIDTH, 
   const [host, setHost] = useState(null);
   const sheetHeight = useBottomSheetHeight();
   useLayoutEffect(() => { setHost(getHost()); }, []);
+  // Centre when a notice mounts (a panel may have moved the map since the last banner showed); the host's own
+  // size changes (a wider banner feeds the edge clamp) arrive through the same ResizeObserver as the anchors'.
+  useLayoutEffect(() => {
+    if (!host) return;
+    if (typeof ResizeObserver !== "undefined") { if (!ro) ro = new ResizeObserver(schedulePlace); ro.observe(host); }
+    placeHost();
+  }, [host]);
   useLayoutEffect(() => {
     if (!host) return;
     host.style.bottom = `${noticeBottomOffset(sheetHeight)}px`;

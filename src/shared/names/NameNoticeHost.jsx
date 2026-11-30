@@ -2,7 +2,7 @@
  * once in Shell; every rename entry point announces through `announceNameNotice`. */
 import { useEffect, useState } from "react";
 import FloatingNotice from "../ui/FloatingNotice.jsx";
-import { RADIUS } from "../ui/radius.js";
+import NoticeCard from "../ui/NoticeCard.jsx";
 import { subscribeNameNotices } from "./nameCore.js";
 
 export default function NameNoticeHost() {
@@ -16,12 +16,8 @@ export default function NameNoticeHost() {
   if (!note) return null;
   return (
     <FloatingNotice testId="name-notice">
-      <div role="alert" style={{
-        padding: "9px 14px", borderRadius: RADIUS.md, background: "var(--surface-raised, var(--surface))",
-        color: "var(--text)", border: "1px solid var(--danger)", fontWeight: 600, fontSize: 13,
-      }}>
-        {note.message}
-      </div>
+      {/* The shared banner look (NoticeCard, owner pick "B: Panel card", 2026-11-30). */}
+      <NoticeCard role="alert" kind="error" title={note.message} onDismiss={() => setNote(null)} />
     </FloatingNotice>
   );
 }

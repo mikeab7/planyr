@@ -15,10 +15,14 @@ describe("parcel-source banner — bottom centre, removable (owner 2026-10-16)",
     expect(src).toMatch(/\(err && !sourceNoticeFloats\) \|\| locateFar/);
   });
   it("the ✕ is labelled Dismiss and at least 28 px", () => {
-    const m = src.match(/data-testid="map-status-toast-dismiss"[\s\S]{0,400}/);
+    // Drawn by the shared NoticeCard (owner pick "B: Panel card", 2026-11-30): the ✕ is its dismiss button.
+    const m = src.match(/<NoticeCard data-testid="map-status-toast"[^\n]*/);
     expect(m, "no dismiss control").toBeTruthy();
-    expect(m[0]).toMatch(/aria-label="Dismiss"/);
-    expect(m[0]).toMatch(/width: 28, height: 28/);
+    expect(m[0]).toMatch(/dismissLabel="Dismiss"/);
+    expect(m[0]).toMatch(/dismissTestId="map-status-toast-dismiss"/);
+    const card = readFileSync(new URL("../src/shared/ui/NoticeCard.jsx", import.meta.url), "utf8");
+    expect(card).toMatch(/const xStyle = \{\s*flex: "none", width: 28, height: 28/);
+    expect(card).toMatch(/aria-label=\{dismissLabel\}/);
   });
   it("only a parcel-SOURCE notice floats — matched by its exact message, never any `err`", () => {
     expect(src).toMatch(/sourceNoticeRef\.current\.message === err/);

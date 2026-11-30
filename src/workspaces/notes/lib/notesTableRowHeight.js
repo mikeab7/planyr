@@ -51,6 +51,9 @@ export function rowsForDrag({ idx, selectedTop, selectedBottom, wholeRows }) {
 export function rowLineAt(view, event) {
   const target = event.target;
   if (!(target instanceof Element)) return null;
+  /* ⛔ THE BOX'S MOVE BAND ALWAYS WINS ITS OWN PIXELS (owner report 2026-11-30): one press does one thing. A press
+   * on the band moves the box and never also stretches a row, however close the table's last line is. */
+  if (target.closest(".planyr-anchor-edge")) return null;
   const cell = target.closest("td,th");
   if (!cell && view.dom.contains(target)) {
     /* the LAST row's bottom line sits on the table's outer edge — a pointer there is over the wrapper, not a cell */
