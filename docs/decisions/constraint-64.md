@@ -16,5 +16,6 @@ The rule:
 - The switcher (`ModuleSwitcher`) lists every visible module, is a real menu (`aria-haspopup="menu"`) and warms a module on hover/press like the tabs.
 - The inline actions fold by their OWN measured room through `PriorityToolbar` (labels → icons → More), never the phone layout.
 - The place-name badge shortens or hides; it is never shown sliced, and it cannot flip-flop (it reappears only when the room it needed is free).
+- The crumb trail is clipped to its own box and squeezes in steps with the same remembered-need rule: (1) the middle crumb becomes "…" (the phone rule), (2) the home crumb shows its icon only (the logo also goes home), (3) every crumb may ellipsise below the shared crumb floor. The inline actions always keep room for their centre group and More button. Found by the width sweep on the first CI run (Schedule's More sat under the switcher's caret).
 
 Guards: `test/shortChromeHeader.test.js`; `ui-audit/verify-width-sweep.mjs` (its short heights run this layout). Backlog B2671348.
