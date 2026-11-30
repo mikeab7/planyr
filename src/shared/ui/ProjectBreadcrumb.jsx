@@ -401,7 +401,7 @@ export default function ProjectBreadcrumb({
   // B2671348 (owner pick C) — the one-row SHORT-window header decides the squeeze itself (it alone knows the
   // module switcher sits right after this trail) and asks for the same middle-crumb "…" the phone uses.
   // Same rule as the phone: only the MIDDLE crumb, so it applies only when a trailing plan crumb exists.
-  shortCompact = 0, // 0 off · 1 the middle crumb collapses to "…" · 2 also the home crumb shows its icon only (the logo is the other route home)
+  shortCompact = 0, // 0 off · 1 the middle crumb collapses to "…" · 2 also the home crumb shows its icon only (the logo is the other route home) · 3 crumbs ellipsise below the floor (AppHeader/index.css) · 4 the home crumb is hidden (the logo still goes home)
   rowRef = null,
 }) {
   const controlled = Array.isArray(controlledProjects);
@@ -1060,6 +1060,7 @@ export default function ProjectBreadcrumb({
   const [crumbCompactMeasured, setCrumbCompact] = useState(false);
   const crumbCompact = crumbCompactMeasured || (shortCompact >= 1 && !!planSlot);
   const homeIconOnly = shortCompact >= 2;
+  const homeHidden = shortCompact >= 4;
   /* ⛔ NEW-2 — THE DISPATCH AUTHORITY. A `setState` whose updater returns the same value is still a
    * genuine DISPATCH: React only skips scheduling it through the eager-bailout path, which requires
    * the fiber to have no other pending work, and during a planner gesture there always is some. The
@@ -1155,6 +1156,7 @@ export default function ProjectBreadcrumb({
       {/* Dashboard crumb (B192) — literal text, always visible, primary route home. NEW-4/B1343203:
           the FIRST crumb, so it never compacts; `dashboardRef` feeds the compaction measurement
           below. NEW-1/B1343200: `tap-target` floors its hit area at 44x44 without growing the chip. */}
+      {homeHidden ? null : (<>
       <button
         ref={dashboardRef}
         className="tap-target"
@@ -1171,6 +1173,7 @@ export default function ProjectBreadcrumb({
       </button>
 
       <span data-testid="crumb-sep" style={{ color: MUTED, opacity: 0.55, flex: "none", fontSize: 13, padding: "0 1px" }}>/</span>
+      </>)}
 
       {/* Project crumb (B191) — opens the switcher dropdown. In cross-project mode it
           reads "All projects".

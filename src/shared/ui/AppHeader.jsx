@@ -552,7 +552,8 @@ export function useNarrow() {
 function ShortCrumbClip({ on, clipRef, squeeze, children }) {
   if (!on) return children;
   // squeeze 3: the crumbs give up their shared floor and ellipsise further (index.css `[data-short-crumb-clip="3"]`).
-  return <div ref={clipRef} data-short-crumb-clip={squeeze >= 3 ? "3" : "1"} style={{ display: "flex", alignItems: "center", flex: "0 1 auto", minWidth: 0, overflow: "hidden" }}>{children}</div>;
+  // squeeze 5: nothing of the trail fits whole, so it is hidden rather than shown sliced (the switcher and the logo stay).
+  return <div ref={clipRef} data-short-crumb-clip={squeeze >= 3 ? "3" : "1"} data-squeeze={squeeze} style={{ display: squeeze >= 5 ? "none" : "flex", alignItems: "center", flex: "0 1 auto", minWidth: 0, overflow: "hidden" }}>{children}</div>;
 }
 /** The folded toolbar's least width (its More button) reserved in the short-window inline zone. */
 const INLINE_MORE_FLOOR = 36;
@@ -969,7 +970,7 @@ export default function AppHeader({
   /* The crumb trail, squeezed: it is CLIPPED to its own box (ShortCrumbClip), and before it would show sliced
      the middle (project) crumb collapses to "…" exactly as on a phone; it opens again only when the room it
      needed is free (remembered need, like the badge, so it cannot flip-flop). */
-  const crumbClipRef = useRef(null), crumbTightRef = useRef(0), crumbNeedRef = useRef([0, 0, 0, 0]);
+  const crumbClipRef = useRef(null), crumbTightRef = useRef(0), crumbNeedRef = useRef([0, 0, 0, 0, 0, 0]);
   const [crumbTight, setCrumbTight] = useState(0);
   const inlineBadgeRef = useRef(null), badgeHiddenRef = useRef(false), badgeNeedRef = useRef(0);
   const [badgeHidden, setBadgeHidden] = useState(false);
@@ -991,10 +992,14 @@ export default function AppHeader({
       if (clip) {
         const lvl = crumbTightRef.current;
         const spare = Math.max(0, zone.offsetWidth - (floor + 12));
-        if (lvl < 3 && clip.scrollWidth > clip.clientWidth + 1) {
+        // One step per pass, and a step re-runs the pass next frame: the clip's own box often keeps its size across a
+        // step (it is held by the room, not its content), so no ResizeObserver would fire to take the next one.
+        if (lvl < 5 && clip.scrollWidth > clip.clientWidth + 1) {
           crumbNeedRef.current[lvl] = clip.scrollWidth; crumbTightRef.current = lvl + 1; setCrumbTight(lvl + 1);
+          requestAnimationFrame(() => { if (crumbClipRef.current) calc(); });
         } else if (lvl > 0 && clip.clientWidth + spare >= crumbNeedRef.current[lvl - 1]) {
           crumbTightRef.current = lvl - 1; setCrumbTight(lvl - 1);
+          requestAnimationFrame(() => { if (crumbClipRef.current) calc(); });
         }
       }
       /* The badge (jurisdiction / a workspace's centre chip) may shrink, but it is never shown SLICED: once

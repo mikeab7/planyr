@@ -61,11 +61,13 @@ describe("short-window chrome (owner pick C)", () => {
   it("clips the crumb trail to its own box and squeezes it in steps, never slicing it over the switcher", () => {
     expect(header).toMatch(/<ShortCrumbClip on=\{shortMerge\} clipRef=\{crumbClipRef\} squeeze=\{crumbTight\}>/);
     expect(header).toMatch(/shortCompact=\{shortMerge \? crumbTight : 0\}/);
-    expect(header).toMatch(/if \(lvl < 3 && clip\.scrollWidth > clip\.clientWidth \+ 1\)/);
+    expect(header).toMatch(/if \(lvl < 5 && clip\.scrollWidth > clip\.clientWidth \+ 1\)/);
     expect(header).toMatch(/clip\.clientWidth \+ spare >= crumbNeedRef\.current\[lvl - 1\]/);
     const crumb = srcRead("src/shared/ui/ProjectBreadcrumb.jsx");
     expect(crumb).toMatch(/const crumbCompact = crumbCompactMeasured \|\| \(shortCompact >= 1 && !!planSlot\);/);
     expect(crumb).toMatch(/\{homeIconOnly \? null : homeLabel\}/);
+    expect(crumb).toMatch(/\{homeHidden \? null : \(<>/);
+    expect(header).toMatch(/display: squeeze >= 5 \? "none" : "flex"/); // hidden whole, never sliced
     expect(srcRead("src/index.css")).toMatch(/\[data-short-crumb-clip="3"\] button \{ min-width: 0 !important; max-width: 100% !important; \}/);
   });
 });
