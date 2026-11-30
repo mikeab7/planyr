@@ -23,7 +23,9 @@
  * at delete time and every id in it is still cleared, just later and only once.
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNoticeToast } from "../../shared/ui/Toast.jsx";
+import { useNoticeToast, useToast } from "../../shared/ui/Toast.jsx";
+import { deletedToastText } from "./lib/notesDeletePlan.js";
+import { keysBelongToTheCaret } from "./lib/notesKeyScope.js";
 import AppHeader, { useNarrow } from "../../shared/ui/AppHeader.jsx";
 import PriorityToolbar from "../../shared/ui/PriorityToolbar.jsx";
 import { notesSaveState } from "./lib/notesSaveState.js";
@@ -32,7 +34,7 @@ import NotesTree from "./components/NotesTree.jsx";
 import {
   allPageIds, ancestorIds, commitTitle, copyPageWithin, deleteNode, displayTitle, emptyTree, expiredTrashIds, findPage,
   firstPageId, migrate, movePage, pagesInScope, purgeTrashEntry, recentPages, renameNode, restoreNode,
-  setPageProject, setPageOrgScope, subpagesPhrase, subtreePageIds, touchPage, trashEntries, trashPageIds,
+  setPageProject, setPageOrgScope, subtreePageIds, touchPage, trashEntries, trashPageIds,
   NO_PROJECT_LABEL, ORG_GROUP_LABEL, SCOPE_ALL, SCOPE_ORG, SCOPE_PROJECT,
 } from "./lib/notesModel.js";
 import { duplicateNotice } from "./lib/notesDuplicates.js";
@@ -82,6 +84,7 @@ const TemplateManager = lazy(() => import("./components/TemplateManager.jsx"));
  * longer exists — Notes now feeds the ONE app-wide badge, which does its own colouring. Deleted
  * rather than left "in case": a dead lookup table is exactly what the dead-store guard exists to
  * catch, and it caught this one. */
+/* How long the Undo toast offers the way back after a delete (the Bin keeps it 30 days regardless). */
 const UNDO_MS = 14000;
 /* The integrity scan reads every page body, so it waits for the tree to settle rather than
  * riding a rename's keystrokes. Long on purpose: nothing here is urgent, and being late is
@@ -287,49 +290,6 @@ function StorageBanner({ error, onDismiss }) {
   );
 }
 
-/** The way back from a delete, offered at the moment the delete happens.
- *
- *  A bin nobody can find is not an undo. This is deliberately NOT a dialog (house rule) and
- *  deliberately not a confirmation step either — the inline "Delete? ✓ ✕" already asks; a
- *  second prompt would make every delete two decisions. It states what went, offers the way
- *  back, and gets out of the way. */
-function UndoBar({ deleted, onUndo, onDismiss }) {
-  if (!deleted) return null;
-  return (
-    <div
-      role="status"
-      data-testid="notes-undo-bar"
-      style={{
-        flex: "none", display: "flex", alignItems: "center", gap: 10, padding: "6px 14px",
-        background: "var(--surface-raised)", borderBottom: "1px solid var(--border-default)",
-        color: "var(--text-secondary)", fontSize: 12.5, fontWeight: 600,
-      }}
-    >
-      <span style={{ flex: 1, minWidth: 0 }}>
-        {/* ⛔ THE COUNT IS WHAT ELSE WENT, NOT INCLUDING THIS NOTE (NEW-4). `pageIds` is the
-            delete's cascade set and includes the note itself, so this used to tell somebody
-            that one page with one child took "its 2 pages" with it. */}
-        Deleted “{deleted.title || "Untitled"}”{deleted.pageIds.length > 1 ? ` and ${subpagesPhrase(deleted.pageIds.length - 1)}` : ""}. It is in the bin for 30 days.
-      </span>
-      <button
-        type="button" data-testid="notes-undo" onClick={onUndo}
-        style={{
-          flex: "0 0 auto", border: "1px solid var(--accent-notes)", borderRadius: RADIUS.pill,
-          background: "var(--accent-notes)", color: "var(--on-accent-notes)", font: "inherit",
-          fontSize: 11.5, fontWeight: 700, padding: "2px 12px", cursor: "pointer",
-        }}
-      >Undo</button>
-      <button
-        type="button" onClick={onDismiss}
-        style={{
-          flex: "0 0 auto", border: "1px solid var(--border-default)", borderRadius: RADIUS.pill,
-          background: "transparent", color: "var(--text-tertiary)", font: "inherit",
-          fontSize: 11.5, fontWeight: 700, padding: "2px 10px", cursor: "pointer",
-        }}
-      >Dismiss</button>
-    </div>
-  );
-}
 
 /* ⛔ THE INLINE ConflictBar THAT USED TO LIVE HERE IS GONE (B842624) — replaced by the lazy
  * `ConflictNotice` component (see its own header). Two verbs and no content is the exact bug
@@ -470,7 +430,6 @@ export default function Notes({
    * explicitly, in the one place someone could conclude their notes were gone. */
   const treeRef = useRef(null);   // the LIVE tree — see `persistTree` / `treeNow` for why nothing reads a render's copy
   const templatesRef = useRef([]);   // the LIVE template list — same reasoning as treeRef, see persistTemplates/templatesNow
-  const undoTimer = useRef(0);
 
   /* NEW-1 — every navigation to a page writes through to storage
    * (readActivePageId/writeActivePageId, lib/notesStore.js), so a reload restores the page
@@ -1220,8 +1179,6 @@ export default function Notes({
     markPagesBinned(entry.pageIds);
     if (removedPageIds.includes(activePageId)) goToPage(firstPageId(next));
     setDeleted({ id: entry.id, title: entry.title, pageIds: entry.pageIds });
-    if (undoTimer.current) clearTimeout(undoTimer.current);
-    undoTimer.current = setTimeout(() => { undoTimer.current = 0; setDeleted(null); }, UNDO_MS);
   }, [activePageId, persistTree, treeNow, goToPage]);
 
   const handleRestore = useCallback((entryId) => {
@@ -1235,6 +1192,52 @@ export default function Notes({
     setPeek((p) => (p && p.entryId === entryId ? null : p));
     if (r.restored && r.pageIds.length) goToPage(r.pageIds[0]);
   }, [persistTree, treeNow, goToPage]);
+
+  /* THE WAY BACK FROM A DELETE (owner constraint #64) rides on the app's ONE toast host, bottom
+   * centre, like every other undo in Planyr — never a strip across the top of the page. It names
+   * the page and how many subpages went with it, Undo restores the whole cascade, and the toast's
+   * ✕ just lets it go (the page stays in the Bin for 30 days either way). */
+  const toast = useToast();
+  // Read through a ref so a new page opening after the delete never re-raises the toast.
+  const restoreRef = useRef(handleRestore);
+  restoreRef.current = handleRestore;
+  useEffect(() => {
+    if (!deleted) { toast.dismissByKey("notes-delete-undo"); return; }
+    toast.show({
+      text: deletedToastText(deleted.title, deleted.pageIds.length),
+      action: { label: "Undo", onClick: () => restoreRef.current(deleted.id) },
+      dedupeKey: "notes-delete-undo",
+      testId: "notes-undo-bar",
+      ttlMs: UNDO_MS,
+      onClose: () => setDeleted((d) => (d && d.id === deleted.id ? null : d)),
+    });
+    const t = setTimeout(() => setDeleted((d) => (d && d.id === deleted.id ? null : d)), UNDO_MS);
+    return () => clearTimeout(t);
+  }, [deleted, toast]);
+  useEffect(() => () => toast.dismissByKey("notes-delete-undo"), [toast]);
+
+  /* CTRL+Z RIGHT AFTER A DELETE BRINGS THE PAGE BACK. Armed only while the Undo toast is up and
+   * only until the person does anything else (any other key, or a press anywhere), so it can
+   * never reach back past later work. It declines whenever a caret is live in text — those keys
+   * belong to the writing's own undo (notesKeyScope). */
+  useEffect(() => {
+    if (!isActive || !deleted) return undefined;
+    let armed = true;
+    const onKey = (e) => {
+      if (!armed) return;
+      if (e.key === "Control" || e.key === "Meta" || e.key === "Shift" || e.key === "Alt") return;
+      const isUndo = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z";
+      if (!isUndo) { armed = false; return; }
+      if (keysBelongToTheCaret()) { armed = false; return; }
+      e.preventDefault();
+      armed = false;
+      restoreRef.current(deleted.id);
+    };
+    const onDown = (e) => { if (!e.target?.closest?.('[data-testid="notes-undo-bar"]')) armed = false; };
+    window.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onDown, true);
+    return () => { window.removeEventListener("keydown", onKey, true); document.removeEventListener("pointerdown", onDown, true); };
+  }, [isActive, deleted]);
 
   /** DELETE FOREVER — the ONE place a note's bytes are destroyed. */
   const handlePurge = useCallback((entryId) => {
@@ -1667,7 +1670,6 @@ export default function Notes({
       />
 
       <StorageBanner error={storageError} onDismiss={() => { clearNotesStorageError(); setStorageError(null); }} />
-      <UndoBar deleted={deleted} onUndo={() => handleRestore(deleted.id)} onDismiss={() => setDeleted(null)} />
       {conflict ? (
         <Suspense fallback={null}>
           <ConflictNotice

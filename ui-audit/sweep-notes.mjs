@@ -519,11 +519,11 @@ async function sweepRail(page, label) {
   else {
     await del.click();
     await pacedWait(page, 300);
-    /* The confirm is `<testid>-yes`, not `<testid>` — the first run pressed a selector that does
-     * not exist, never confirmed, and then reported the page as undeleted. */
+    /* Owner constraint #64: a page with no subpages goes at once; a page WITH subpages asks once,
+     * and that answer is `<testid>-yes`. Press it only when the plan asked. */
     const yes = page.locator('[data-testid="notes-del-p2-yes"]').first();
-    if (!(await yes.count())) finding("rail", "Delete did not offer an inline confirm", "seed, right-click Colorado, Delete");
-    else { await yes.click(); await pacedWait(page, 600); }
+    if (await yes.count()) { await yes.click(); }
+    await pacedWait(page, 600);
     const left = await rows();
     if (left.includes("p2")) finding("rail", "a deleted page is still on the rail", "seed, right-click Colorado, Delete, confirm");
     else pass("delete removes the row");

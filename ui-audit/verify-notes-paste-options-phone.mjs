@@ -63,8 +63,11 @@ async function sweepThrowaways(page) {
     await wait(400);
     await page.locator('[data-testid^="notes-menu-"]', { hasText: /^Delete/ }).first().evaluate((el) => el.click());
     await wait(500);
-    await page.locator(`[data-testid="notes-del-${id}-yes"]`).evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
-    await page.locator(`[data-testid="notes-del-${id}-yes"]`).evaluate((el) => el.click());
+    // A lone page goes at once (constraint #64); only a page with subpages asks.
+    if (await page.locator(`[data-testid="notes-del-${id}-yes"]`).count()) {
+      await page.locator(`[data-testid="notes-del-${id}-yes"]`).evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
+      await page.locator(`[data-testid="notes-del-${id}-yes"]`).evaluate((el) => el.click());
+    }
     await wait(1200);
   }
   return page.locator('[data-testid^="notes-row-"]', { hasText: /ZZ throwaway (phone )?paste/ }).count();

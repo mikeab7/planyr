@@ -95,8 +95,8 @@ try {
     await page.waitForTimeout(300);
     await page.locator('[data-testid^="notes-menu-"]', { hasText: /^Delete/ }).first().click();
     await page.waitForTimeout(800);
-    // inline confirm row ("Delete? ✓ ✕")
-    const yes = page.locator('button[aria-label*="Confirm" i], button:has-text("✓")').first();
+    // a lone page goes at once (constraint #64); a branch asks once with "Delete N pages"
+    const yes = page.locator('[data-testid^="notes-del-"][data-testid$="-yes"]').first();
     if (await yes.count()) { await yes.click(); await page.waitForTimeout(1200); }
   } catch (e) { console.log("  cleanup step error:", String(e).slice(0, 200)); }
   const left = await page.locator(`[data-testid^="notes-row-"]`, { hasText: TITLE }).count();

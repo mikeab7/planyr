@@ -72,8 +72,10 @@ written out in the header of `lib/notesStore.js`; read it there rather than re-d
   Belongs to / Export / Print / Delete live on a **right-click menu** (B1367), reachable from the keyboard
   with the context-menu key or Shift+F10; **dragging a row onto another files it under that
   page**, and onto a project's group heading lifts it back to the top level. Rename is still an
-  inline field (Enter commits, Esc cancels), delete still asks with an inline "Delete? ✓ ✕" row
-  (naming how many pages the subtree takes) and still bins — **no `window.prompt`/`confirm`/
+  inline field (Enter commits, Esc cancels), delete asks ONLY when subpages would go too
+  (owner constraint #64, `lib/notesDeletePlan.js`: a lone page goes at once with an Undo on the app
+  toast and Ctrl+Z; a branch opens, tints every doomed page and shows one "Delete N pages" / Keep
+  strip, Escape or a click elsewhere keeps) and still bins — **no `window.prompt`/`confirm`/
   `alert` anywhere** (house rule). The row's key handler answers Enter/Space, Left/Right and the
   menu keys and **nothing else** — Delete and Backspace are permanently unhandled here (B1366),
   because hovering is not intent. Esc in the search box clears the query.

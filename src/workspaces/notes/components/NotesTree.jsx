@@ -18,8 +18,9 @@
  * a branch the user opened — that is a rail arguing with its reader.
  *
  * NO DIALOG BOXES (house rule, CLAUDE.md → KEY DECISIONS). Renaming is an inline field (Enter
- * commits, Esc cancels), deleting asks with an inline "Delete? ✓ ✕" row on the row itself,
- * and moving is an inline panel that opens under the row — never `window.prompt` / `confirm`
+ * commits, Esc cancels), deleting a page ASKS ONLY WHEN SUBPAGES WOULD GO TOO (owner constraint
+ * #64): a lone page goes at once with an Undo toast; a branch opens, tints every page that would
+ * go and shows one Delete N pages / Keep strip under it (`lib/notesDeletePlan.js`), and moving is an inline panel that opens under the row — never `window.prompt` / `confirm`
  * / `alert`.
  *
  * ⛔ THE RAIL SHOWS NAMES. ACTIONS ARE ON A RIGHT-CLICK MENU (B1367). A row renders its name
@@ -48,13 +49,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isCoarsePointerDevice } from "../lib/notesBlankPaper.js";
 import {
-  ancestorIds, boundProjectIds, descendantPageIds, displayTitle, findPage, pagesInScope, projectGroups,
+  ancestorIds, boundProjectIds, displayTitle, findPage, pagesInScope, projectGroups,
   subpagesPhrase, subtreePageIds, trashEntries, unfiledPages,
   NO_PROJECT_LABEL, ORG_GROUP_LABEL, SCOPE_ALL, SCOPE_ORG, SCOPE_PROJECT, TRASH_RETENTION_DAYS,
 } from "../lib/notesModel.js";
 import { absoluteStamp, daysLeft } from "../lib/notesTime.js";
 import { QUICK_OPEN_KEY } from "../lib/notesQuickOpen.js";
 import { RADIUS } from "../lib/notesControls.js";
+import { branchesToClose, deleteButtonLabel, deletePlan, deleteQuestion } from "../lib/notesDeletePlan.js";
 
 // ORG SCOPE (NEW-1) — the "file under" panel's destination for Organization. A UI-local
 // sentinel, never written into the model: `onBind` below translates it into a call to
@@ -185,20 +187,51 @@ function RenameField({ value, onCommit, onCancel, testid }) {
   );
 }
 
-/** Inline delete confirmation — replaces the row's controls with "Delete? ✓ ✕". */
-function ConfirmDelete({ onYes, onNo, testid, count }) {
+/** The ONE question a Notes delete may ask (owner constraint #64, pick "D"): shown only when a page
+ *  would take subpages with it, under the branch, which is open and tinted so every page that
+ *  would go is on screen. It states the count in the person's words and offers exactly two
+ *  answers. Keep has the focus, so Enter never deletes by accident; Escape or a click anywhere
+ *  outside this strip is Keep too (the rail wires those). Never a ✓/✕ squeezed into the row,
+ *  and never red text on the plum selection — the old inline confirm read at 1.2:1. */
+function DeleteStrip({ id, depth, count, narrow = false, onYes, onNo }) {
+  const keepRef = useRef(null);
+  const boxRef = useRef(null);
+  useEffect(() => {
+    keepRef.current?.focus({ preventScroll: true });
+    boxRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
+  const btn = {
+    flex: "0 0 auto", minHeight: narrow ? 44 : 28, padding: narrow ? "0 16px" : "0 12px",
+    borderRadius: RADIUS.control, font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer",
+  };
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, flex: "0 0 auto" }}>
-      {/* ⛔ THE NUMBER NAMES WHAT ELSE GOES, NEVER THE PAGE YOU CLICKED (NEW-4). It used to
-          render the whole cascade set, which includes this page — so one page with one child
-          asked "Delete 2?". A count that is wrong in the alarming direction is how somebody
-          is led to believe they lost something they did not. */}
-      <span style={{ fontSize: 11, fontWeight: 700, color: "var(--danger-text)" }}>
-        {count > 0 ? `Delete + ${subpagesPhrase(count).replace("its ", "")}?` : "Delete?"}
-      </span>
-      <MiniButton title="Confirm delete" tone="danger" testid={`${testid}-yes`} onClick={onYes}>✓</MiniButton>
-      <MiniButton title="Keep it" testid={`${testid}-no`} onClick={onNo}>✕</MiniButton>
-    </span>
+    <div
+      ref={boxRef}
+      role="group"
+      aria-label={deleteQuestion(count)}
+      data-testid={`notes-del-${id}`}
+      data-delete-strip=""
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        margin: `2px 0 6px ${8 + depth * INDENT}px`, padding: "8px 10px",
+        borderRadius: RADIUS.control, border: "1px solid var(--danger-border)",
+        background: "var(--surface-raised)", color: "var(--text-primary)",
+        display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8,
+      }}
+    >
+      <span style={{ flex: "1 1 100%", fontSize: 13, fontWeight: 700 }}>{deleteQuestion(count)}</span>
+      <button
+        type="button" data-testid={`notes-del-${id}-yes`} onClick={onYes}
+        style={{ ...btn, border: "1px solid var(--danger-text)", background: "var(--danger-text)", color: "var(--surface-raised)" }}
+      >{deleteButtonLabel(count)}</button>
+      <button
+        ref={keepRef} type="button" data-testid={`notes-del-${id}-no`} onClick={onNo}
+        style={{ ...btn, border: "1px solid var(--border-strong)", background: "transparent", color: "var(--text-primary)" }}
+      >Keep</button>
+      {narrow ? null : (
+        <span style={{ flex: "1 1 100%", fontSize: 12, color: "var(--text-secondary)" }}>Esc or a click anywhere else keeps them.</span>
+      )}
+    </div>
   );
 }
 
@@ -465,8 +498,8 @@ function RowMenu({ x, y, items, onClose }) {
  * Weight falls off with depth so the eye can find the top of a branch, but that is typography,
  * not a type distinction: a page with children and a page without are the same node. */
 function TreeRow({
-  id, title, depth, selected, expanded, hasChildren, editing, confirming, confirmCount,
-  onToggle, onSelect, onCommitRename, onCancelRename, onConfirmDelete, onCancelDelete,
+  id, title, depth, selected, expanded, hasChildren, editing, doomed = false,
+  onToggle, onSelect, onCommitRename, onCancelRename,
   onMenu, when, dropping, onDragStart, onDragEnter, onDragOver, onDragLeave, onDrop,
   narrow = false,
 }) {
@@ -506,6 +539,7 @@ function TreeRow({
       ref={ref}
       data-testid={`notes-row-${id}`}
       data-depth={depth}
+      data-doomed={doomed ? "true" : undefined}
       role="treeitem"
       tabIndex={0}
       aria-selected={!!selected}
@@ -543,9 +577,13 @@ function TreeRow({
         ...rowBase,
         paddingLeft: 8 + depth * INDENT,
         fontWeight: weight,
-        background: selected ? "var(--accent-notes)" : dropping ? "var(--surface-page)" : hover ? "var(--surface-page)" : "transparent",
-        color: selected ? "var(--on-accent-notes)" : "var(--text-primary)",
-        borderColor: dropping ? "var(--accent-notes)" : selected ? "var(--accent-notes)" : "transparent",
+        /* A page a pending delete would take is tinted the SAME way whether or not it is the
+           selected one — the plum selection is set aside while the question is up, so nothing
+           ever reads as red-on-plum (constraint #64). */
+        background: doomed ? "var(--danger-bg)" : selected ? "var(--accent-notes)" : dropping ? "var(--surface-page)" : hover ? "var(--surface-page)" : "transparent",
+        color: doomed ? "var(--text-primary)" : selected ? "var(--on-accent-notes)" : "var(--text-primary)",
+        borderColor: doomed ? "var(--danger-border)" : dropping ? "var(--accent-notes)" : selected ? "var(--accent-notes)" : "transparent",
+        ...(doomed ? { boxShadow: "inset 3px 0 0 var(--danger-text)" } : null),
         ...(narrow ? { minHeight: 44 } : null),
       }}
     >
@@ -562,10 +600,7 @@ function TreeRow({
           {/* ⛔ DISPLAY ONLY — the placeholder is never written back. Writing it back on every
               keystroke is exactly what made the title field impossible to clear (B370527). */}
           <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: String(title ?? "").trim() ? 1 : 0.55 }}>{displayTitle(title)}</span>
-          {confirming ? (
-            <ConfirmDelete testid={`notes-del-${id}`} count={confirmCount} onYes={onConfirmDelete} onNo={onCancelDelete} />
-          ) : null}
-          {coarse && !confirming ? (
+          {coarse && !doomed ? (
             <button
               type="button"
               data-testid={`notes-row-more-${id}`}
@@ -1022,16 +1057,45 @@ export default function NotesTree({
   const toggle = (id) => setExpanded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const commitRename = (id, text) => { setEditingId(null); onRename(id, text); };
-  const confirmDelete = (id) => { setConfirmingId(null); onDelete(id); };
+  /* THE DELETE RULE (owner constraint #64): `deletePlan` decides. A page with no subpages goes
+   * at once (the Undo toast is the way back); a page with subpages opens its branch, tints every
+   * page that would go, and asks once. `askRef` remembers which branches were opened FOR the
+   * question, so Keep closes exactly those and the list is left as the person had it. */
+  const askRef = useRef(null);
+  const plan = useMemo(() => (confirmingId ? deletePlan(tree, confirmingId) : null), [tree, confirmingId]);
+  const doomedIds = useMemo(() => new Set(plan?.ids || []), [plan]);
+  const keepPages = () => {
+    const opened = askRef.current?.opened || [];
+    askRef.current = null;
+    setConfirmingId(null);
+    if (opened.length) setExpanded((s) => { const n = new Set(s); for (const id of opened) n.delete(id); return n; });
+  };
+  const confirmDelete = (id) => { askRef.current = null; setConfirmingId(null); onDelete(id); };
+  // The page went away under the question (another tab, a sync) — nothing left to ask about.
+  useEffect(() => { if (confirmingId && !plan) { askRef.current = null; setConfirmingId(null); } }, [confirmingId, plan]);
+  /* ESCAPE OR A CLICK ANYWHERE ELSE IS KEEP — the old inline confirm outlived both. Escape is
+   * the one key a binding may take while a caret is live (notesKeyScope UNGATED_KEYS). */
+  useEffect(() => {
+    if (!confirmingId) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); keepPages(); } };
+    const onDown = (e) => { if (!e.target?.closest?.("[data-delete-strip]")) keepPages(); };
+    window.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onDown, true);
+    return () => { window.removeEventListener("keydown", onKey, true); document.removeEventListener("pointerdown", onDown, true); };
+  }, [confirmingId]);
 
   const beginRename = (id) => { setConfirmingId(null); setMovingId(null); setBindingId(null); setEditingId(id); };
-  const beginDelete = (id) => { setEditingId(null); setMovingId(null); setBindingId(null); setConfirmingId(id); };
+  const beginDelete = (id) => {
+    setEditingId(null); setMovingId(null); setBindingId(null);
+    const p = deletePlan(tree, id);
+    if (!p) return;
+    if (!p.ask) { askRef.current = null; setConfirmingId(null); onDelete(id); return; }
+    askRef.current = { id, opened: branchesToClose(p.open, expanded) };
+    if (p.open.some((b) => !expanded.has(b))) setExpanded((s) => { const n = new Set(s); for (const b of p.open) n.add(b); return n; });
+    setConfirmingId(id);
+  };
   const beginMove = (id) => { setEditingId(null); setConfirmingId(null); setBindingId(null); setMovingId((m) => (m === id ? null : id)); };
   const beginBind = (id) => { setEditingId(null); setConfirmingId(null); setMovingId(null); setBindingId((b) => (b === id ? null : id)); };
-
-  /** How many pages a delete would take — so the inline confirmation can say so before it
-   *  happens, rather than the Undo bar saying so afterwards (TOMBSTONE-DELETES made visible). */
-  const cascadeCount = (id) => descendantPageIds(findPage(tree, id)?.page).length;
 
   /* Where a page may be filed. Built from the WHOLE visible set, and a page can never be
    * offered ITS OWN SUBTREE — that move would detach the branch, so the model refuses it and
@@ -1052,12 +1116,9 @@ export default function NotesTree({
 
   const rowProps = (id, { root = false } = {}) => ({
     editing: editingId === id,
-    confirming: confirmingId === id,
-    confirmCount: confirmingId === id ? cascadeCount(id) : 0,
+    doomed: doomedIds.has(id),
     onCommitRename: (t) => commitRename(id, t),
     onCancelRename: () => setEditingId(null),
-    onConfirmDelete: () => confirmDelete(id),
-    onCancelDelete: () => setConfirmingId(null),
     onMenu: ({ x, y }) => setMenu({
       id,
       x,
@@ -1188,6 +1249,16 @@ export default function NotesTree({
           />
         )}
         {open && kids.map((k) => renderPage(k, depth + 1, false))}
+        {confirmingId === page.id && plan?.ask ? (
+          <DeleteStrip
+            id={page.id}
+            depth={depth}
+            count={plan.count}
+            narrow={narrow}
+            onYes={() => confirmDelete(page.id)}
+            onNo={keepPages}
+          />
+        ) : null}
       </div>
     );
   };
