@@ -59,6 +59,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { isCoarsePointer } from "./coarsePointer.js";
 import { RADIUS } from "./radius.js";
 import FloatingNotice from "./FloatingNotice.jsx";
+import NoticeCard from "./NoticeCard.jsx";
 import AnchoredMenu from "./AnchoredMenu.jsx";
 import ContextMenu from "./ContextMenu.jsx";
 import { MenuScroll, MenuFooter, BinBackRow } from "./menuBin.jsx";
@@ -397,6 +398,10 @@ export default function ProjectBreadcrumb({
   // when present) crumbs never collapse — only ever the one in between. Off-narrow, or with no
   // `planSlot` (this crumb IS the last one then), it never compacts.
   narrow = false,
+  // B2671348 (owner pick C) — the one-row SHORT-window header decides the squeeze itself (it alone knows the
+  // module switcher sits right after this trail) and asks for the same middle-crumb "…" the phone uses.
+  // Same rule as the phone: only the MIDDLE crumb, so it applies only when a trailing plan crumb exists.
+  shortCompact = 0, // 0 off · 1 the middle crumb collapses to "…" · 2 also the home crumb shows its icon only (the logo is the other route home) · 3 crumbs ellipsise below the floor (AppHeader/index.css) · 4 the home crumb is hidden (the logo still goes home)
   rowRef = null,
 }) {
   const controlled = Array.isArray(controlledProjects);
@@ -615,7 +620,7 @@ export default function ProjectBreadcrumb({
   const flagIfAtRisk = () => {
     if (!atRisk(saveState)) return;
     clearTimeout(toastTimer.current);
-    setToast("Your latest changes are saved on this device. The cloud is unreachable — they'll sync the next time you make a change or close this tab.");
+    setToast({ kind: "info", icon: "offline", title: "Your changes are on this computer only", text: "The cloud is unreachable — they'll sync the next time you make a change or close this tab." });
     toastTimer.current = setTimeout(() => setToast(null), 6000);
   };
 
@@ -659,9 +664,10 @@ export default function ProjectBreadcrumb({
   };
 
   // Transient toast helper, reused for an honest delete-failure surface (B439).
-  const flashToast = (msg, ms = 7000) => {
+  // `kind` picks the NoticeCard's square (most of these report something that did not happen → "warn").
+  const flashToast = (msg, ms = 7000, kind = "warn") => {
     clearTimeout(toastTimer.current);
-    setToast(msg);
+    setToast({ kind, text: msg });
     toastTimer.current = setTimeout(() => setToast(null), ms);
   };
 
@@ -852,7 +858,7 @@ export default function ProjectBreadcrumb({
         .then((notes) => {
           const r = notes.moveNotesBetweenProjects(activeUid(), id, null);
           if (!r.ok) flashToast(r.error || "Those notes couldn't be moved, so they are still filed under the deleted project.");
-          else if (r.moved) flashToast(`${r.moved === 1 ? "1 note" : `${r.moved} notes`} moved to “Not in a project”.`, 5000);
+          else if (r.moved) flashToast(`${r.moved === 1 ? "1 note" : `${r.moved} notes`} moved to “Not in a project”.`, 5000, "notice");
         })
         .catch(() => flashToast("Those notes couldn't be moved, so they are still filed under the deleted project."));
     }
@@ -896,7 +902,7 @@ export default function ProjectBreadcrumb({
     // a project that genuinely isn't there).
     Promise.resolve(storeDelete(id)).then((res) => {
       if (res && res.ok === false) flashToast(res.error || "That project couldn't be fully deleted — it may reappear when you reload.");
-      else if (res && res.ok && res.removed === 0) flashToast("Nothing was deleted — this project doesn't exist on this device or in your account.");
+      else if (res && res.ok && res.removed === 0) flashToast("Nothing was deleted — this project doesn't exist on this device or in your account.", 7000, "notice");
       refresh();
       notifyStoreChange();
     });
@@ -1051,7 +1057,10 @@ export default function ProjectBreadcrumb({
   const dashboardRef = useRef(null);
   const planSlotRef = useRef(null);
   const projectMeasureRef = useRef(null);
-  const [crumbCompact, setCrumbCompact] = useState(false);
+  const [crumbCompactMeasured, setCrumbCompact] = useState(false);
+  const crumbCompact = crumbCompactMeasured || (shortCompact >= 1 && !!planSlot);
+  const homeIconOnly = shortCompact >= 2;
+  const homeHidden = shortCompact >= 4;
   /* ⛔ NEW-2 — THE DISPATCH AUTHORITY. A `setState` whose updater returns the same value is still a
    * genuine DISPATCH: React only skips scheduling it through the eager-bailout path, which requires
    * the fiber to have no other pending work, and during a planner gesture there always is some. The
@@ -1147,6 +1156,7 @@ export default function ProjectBreadcrumb({
       {/* Dashboard crumb (B192) — literal text, always visible, primary route home. NEW-4/B1343203:
           the FIRST crumb, so it never compacts; `dashboardRef` feeds the compaction measurement
           below. NEW-1/B1343200: `tap-target` floors its hit area at 44x44 without growing the chip. */}
+      {homeHidden ? null : (<>
       <button
         ref={dashboardRef}
         className="tap-target"
@@ -1159,10 +1169,11 @@ export default function ProjectBreadcrumb({
         onMouseLeave={(e) => { if (!onDash) e.currentTarget.style.color = MUTED; }}
       >
         <DashboardIcon />
-        {homeLabel}
+        {homeIconOnly ? null : homeLabel}
       </button>
 
       <span data-testid="crumb-sep" style={{ color: MUTED, opacity: 0.55, flex: "none", fontSize: 13, padding: "0 1px" }}>/</span>
+      </>)}
 
       {/* Project crumb (B191) — opens the switcher dropdown. In cross-project mode it
           reads "All projects".
@@ -1460,7 +1471,7 @@ export default function ProjectBreadcrumb({
                       // silently doing nothing.
                       const resolvedId = resolveControlledId(menuFor.id);
                       if (resolvedId != null) onDuplicateProject(resolvedId);
-                      else flashToast("This project has no schedule yet, so there's nothing to duplicate here.");
+                      else flashToast("This project has no schedule yet, so there's nothing to duplicate here.", 7000, "notice");
                     }}
                     onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover-ghost)")}
                     onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
@@ -1563,18 +1574,9 @@ export default function ProjectBreadcrumb({
           position — see docs/DESIGN.md "Floating notifications"). Visual style unchanged. */}
       {toast && (
         <FloatingNotice testId="project-at-risk-toast" maxWidth={520}>
-          <div role="status" style={{
-            display: "flex", alignItems: "center", gap: 10,
-            background: "#1f2a44", color: "#eaf0ff", border: "1px solid #3b5bbf", borderRadius: RADIUS.md,
-            padding: "9px 13px", fontSize: CHROME_FONT_CONTROL, fontWeight: 600, fontFamily: "system-ui, sans-serif",
-            boxShadow: "0 10px 30px rgba(0,0,0,0.32)",
-          }}>
-            <span style={{ flex: 1 }}>{toast}</span>
-            <button onClick={() => setToast(null)} title="Dismiss" style={{
-              flex: "none", cursor: "pointer", background: "rgba(255,255,255,0.16)", color: "#fff",
-              border: "none", borderRadius: RADIUS.sm, padding: "2px 8px", fontFamily: "inherit", fontSize: 12, fontWeight: 700,
-            }}>✕</button>
-          </div>
+          {/* Drawn as the shared NoticeCard (owner pick "B: Panel card", 2026-11-30); was a one-off navy box. */}
+          <NoticeCard kind={toast.kind} icon={toast.icon} title={toast.title || toast.text} detail={toast.title ? toast.text : null}
+            onDismiss={() => setToast(null)} />
         </FloatingNotice>
       )}
     </div>

@@ -33,6 +33,7 @@ function noteJournalWrite(ok, entries) {
   if (ok === false && entries > 0) reportClientEvent("journal-write-refused", "the pending-edit journal could not be saved on this device", { entries });
 }
 import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
+import { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
 import { createNameResolver, describeElement, SELF_ACTOR } from "./lib/editorNames.js";
 import { toastForSyncEvent, describeCoalescedLabel } from "./lib/conflictToasts.js";
 import { listMembers, currentIdentity } from "./lib/teams.js";
@@ -351,6 +352,8 @@ import { roadNetSteps, driveSteps, weldJunctionsOf, warmRoadNetFromEls } from ".
 import { TAPER_MAX_FT } from "./lib/roadTaper.js";
 import { roundaboutDiameterFor, roundaboutBandFor, normalizeRoundaboutD, ROUNDABOUT_MIN_D, ROUNDABOUT_MAX_D } from "./lib/roundabout.js";
 import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
+import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
+import { labelHaloStyle } from "./lib/labelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
@@ -484,6 +487,7 @@ import { scaleLabel, frameFootprintForScale, checkScaleFits } from "./lib/printS
 import { FRAME_GRIPS, frameGripAnchor, resizeFrame, orientationForAspect } from "./lib/printFrameDrag.js";
 import { normalizeRules, effectiveBuildingProps, addTier as addTierPure, removeTier as removeTierPure, moveTier as moveTierPure } from "./lib/buildingProps.js";
 import { createHistoryStack } from "./lib/history.js";
+import { UNDO_TOAST_KEY, UNDO_TOAST_TTL_MS, nextUndoEntry, undoToastWords } from "./lib/undoToast.js";
 import { carryKeyOf, graftOverlaySrc, stashMemory, takeMemory, persistDisk, loadDisk } from "./lib/historyCarry.js"; // NEW-1 (2026-11-13) — undo history survives leaving a plan
 import { describeHistoryStep, historyRunLabel } from "./lib/historyLabel.js";
 /* NEW-1 — putting an unlocated plan on the earth, and adjusting where it sits (the "GIS is down"
@@ -2792,6 +2796,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
 
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
+  useNoticeAnchor(svgRef); // floating banners centre on the drawing, not the window (owner, 2026-11-30)
   const drag = useRef(null);
   /* Cursor convention (2026-10-20) — DURING A DRAG the cursor stays the drag's cursor for the whole gesture, even when the pointer
    * leaves the grip: while `drag.current` is live (and a button is down) one root-level override shows move / the grip's own resize
@@ -4878,12 +4883,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const applyRedo = () => { if (!checkCarried(true)) { touchHist(); return; } const next = histRef.current.redo(stateRef.current); if (next) { opTrackerRef.current.beginOperation("edit"); applySnapshot(next); touchHist(); } };
   const undo = () => {
     const name = riskName();
-    if (name) { pushToast({ text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: applyUndo } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: applyUndo } }); return; }
     applyUndo();
   };
   const redo = () => {
     const name = riskName();
-    if (name) { pushToast({ text: `The next redo would reverse ${name}'s change, not yours. Redo it anyway?`, action: { label: "Redo anyway", onClick: applyRedo } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next redo would reverse ${name}'s change, not yours. Redo it anyway?`, action: { label: "Redo anyway", onClick: applyRedo } }); return; }
     applyRedo();
   };
 
@@ -4925,15 +4930,55 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const undoRun = (n) => {
     setUndoMenuOpen(false);
     const name = riskName();
-    if (name) { pushToast({ text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: () => applyUndoN(n) } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: () => applyUndoN(n) } }); return; }
     applyUndoN(n);
   };
   const redoRun = (n) => {
     setRedoMenuOpen(false);
     const name = riskName();
-    if (name) { pushToast({ text: `The next redo would reverse ${name}'s change, not yours. Redo it anyway?`, action: { label: "Redo anyway", onClick: () => applyRedoN(n) } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next redo would reverse ${name}'s change, not yours. Redo it anyway?`, action: { label: "Redo anyway", onClick: () => applyRedoN(n) } }); return; }
     applyRedoN(n);
   };
+
+  /* ⛔ ONE UNDO TOAST, AND IT NEVER LIES (owner pick "A", 2026-11-25; model + rules in lib/undoToast.js).
+   * Every action that offers Undo calls `pushUndoToast` RIGHT AFTER its pushHistory(): it names that action by
+   * the frame the push recorded, merges a run of the same kind ("Deleted 3 parcels · Undo all 3"), and the button
+   * reverses exactly the steps it names (applyUndoN), never "whatever was last". The effect below withdraws the
+   * toast the moment its actions stop being the newest real steps (Ctrl+Z, another edit), and the press re-checks. */
+  const undoToastRef = useRef(null);
+  const undoToastShowing = () => toasts.some((t) => t && t.dedupeKey === UNDO_TOAST_KEY);
+  const undoFromToast = (entry) => {
+    undoToastRef.current = null;
+    if (!histRef.current.stepsAreTop(entry.frames, stateRef.current)) { // LOUD-FAILURE: never reverse something the toast does not name
+      flashWarn("That can't be undone from the banner any more, because something changed after it. Use Ctrl+Z or the undo list.", 6000);
+      return;
+    }
+    const n = entry.frames.length;
+    const name = riskName();
+    if (name) { pushToast({ kind: "warn", text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: () => applyUndoN(n) } }); return; }
+    applyUndoN(n);
+  };
+  const pushUndoToast = ({ mergeKey = null, count = 1, names = [], text, many = null }) => {
+    const frame = histRef.current.top();
+    if (!frame) { pushToast({ text }); return; } // nothing recorded → nothing honest to offer
+    const prev = undoToastShowing() ? undoToastRef.current : null;
+    const entry = nextUndoEntry(prev, { mergeKey, frame, count, names, text, many }, (fr) => histRef.current.stepsAreTop(fr, null));
+    undoToastRef.current = entry;
+    const w = undoToastWords(entry);
+    pushToast({
+      dedupeKey: UNDO_TOAST_KEY, renew: true, ttlMs: UNDO_TOAST_TTL_MS, kind: "undo", icon: /^Deleted\b/.test(w.text) ? "trash" : "undo",
+      text: w.text, detail: w.detail, action: { label: w.label, onClick: () => undoFromToast(entry) },
+      onClose: () => { undoToastRef.current = null; },
+    });
+  };
+  // Withdraw the undo toast once its actions are no longer the newest real steps. Reference checks only (cheap),
+  // and only while one is up.
+  useEffect(() => {
+    const entry = undoToastRef.current;
+    if (!entry) return;
+    if (!undoToastShowing()) { undoToastRef.current = null; return; }
+    if (!histRef.current.stepsAreTop(entry.frames, stateRef.current)) { undoToastRef.current = null; dismissToastByKey(UNDO_TOAST_KEY); }
+  });
 
   /* ── NEW-1 / NEW-2 — LOCATE A PLAN + DEED PROMOTION, loaded on demand ─────────────────────────
    *
@@ -6565,7 +6610,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // return, so the key stayed dead until an unrelated click happened to reset it.
     setSel(null); setMulti([]); setDrillId(null); setSelVtx(null);
     tombstone(plan.tombstones);
-    if (pcIds.length) pushToast({ text: `Deleted ${plan.count} items`, action: { label: "Undo", onClick: undo } }); // a mixed selection that included parcels still offers Undo
+    if (pcIds.length) pushUndoToast({ mergeKey: "delete-items", count: plan.count, text: `Deleted ${plan.count} items`, many: (n) => `Deleted ${n} items` }); // a mixed selection that included parcels still offers Undo
     reportClientEvent("delete-outcome", `${entry} → removed ${plan.label}`, {
       entry, result: "removed", n: plan.count, removed: plan.tombstones.length, locked: plan.lockedCount,
       ids: plan.tombstones.slice(0, 20),
@@ -7495,7 +7540,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (clashes.length) notes.push(`heads up: “${clashes[0][1].name}” is now the name of ${clashes.length > 2 ? "several parcels" : "two parcels"} on this plan — rename one`);
     if (notes.length) flashWarn(`${notes.join(" — ")}.`, 9000);
     const pieceNames = made.map((m) => m.splitName);
-    pushToast({ text: `Split ${parentName} into ${pieceNames.length === 2 ? `${pieceNames[0].split(" · ").pop()} and ${pieceNames[1].split(" · ").pop()}` : `${pieceNames.length} pieces`}`, action: { label: "Undo", onClick: undo } });
+    pushUndoToast({ text: `Split ${parentName} into ${pieceNames.length === 2 ? `${pieceNames[0].split(" · ").pop()} and ${pieceNames[1].split(" · ").pop()}` : `${pieceNames.length} pieces`}` });
     return plan;
   };
   // Restore the original of a split / the originals of a combine — durable, unlike Undo (which is
@@ -7507,7 +7552,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     tombstone(plan.removeIds);
     setParcels(plan.parcels);
     setSel({ kind: "parcel", id: plan.restored.id });
-    pushToast({ text: `Restored the original from ${plan.count} pieces${plan.edited ? " — edits made to the pieces since the split were not kept" : ""}`, action: { label: "Undo", onClick: undo } });
+    pushUndoToast({ text: `Restored the original from ${plan.count} pieces${plan.edited ? " — edits made to the pieces since the split were not kept" : ""}` });
     return plan;
   };
   const restoreCombinedOriginals = (tractId) => {
@@ -7517,7 +7562,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     tombstone(plan.removeIds);
     setParcels(plan.parcels);
     setSel({ kind: "parcel", id: plan.restored[0].id });
-    pushToast({ text: `Restored ${plan.restored.length} originals from ${plan.name}${plan.edited ? " — edits made to the tract since it was combined were not kept" : ""}`, action: { label: "Undo", onClick: undo } });
+    pushUndoToast({ text: `Restored ${plan.restored.length} originals from ${plan.name}${plan.edited ? " — edits made to the tract since it was combined were not kept" : ""}` });
     return plan;
   };
 
@@ -7593,7 +7638,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     setSel({ kind: "parcel", id: plan.tract.id });
     setParcelOpen((o) => ({ id: plan.tract.id, n: (o?.n || 0) + 1 })); // its detail card opens by itself
     setTool("select");
-    pushToast({ text: `Combined ${plan.count} parcels into ${plan.name}`, action: { label: "Undo", onClick: undo } });
+    pushUndoToast({ text: `Combined ${plan.count} parcels into ${plan.name}` });
     return plan;
   };
   const mergeParcels = () => combineParcelsAction(combineSel);
@@ -11158,7 +11203,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (parcelPageRef.current && gone.has(parcelPageRef.current)) { setParcelPageId(null); setSelSectionKey(null); } // its Properties page must not outlive it
     if (splitTarget && gone.has(splitTarget)) cancelPanelSplit();
     tombstone(plan.ids);
-    pushToast({ text: plan.toast, action: { label: "Undo", onClick: undo } });
+    pushUndoToast({ mergeKey: "delete-parcel", count: plan.ids.length, names: plan.names, text: plan.toast, many: (n) => `Deleted ${n} parcels` });
     reportClientEvent("delete-outcome", `${entry} → removed ${plan.ids.length === 1 ? "parcel" : `${plan.ids.length} parcels`}`, { entry, result: "removed", n: plan.ids.length, locked: plan.lockedCount, ids: plan.ids.slice(0, 20), stale: plan.stale.length });
     return plan;
   };
@@ -11870,7 +11915,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const pc = parcels.find((p) => p.id === id); if (!pc) return;
       const nm = (parcelInfo.get(id) && parcelInfo.get(id).name) || "Parcel";
       toggleParcelLock(id);
-      pushToast({ text: `${pc.locked ? "Unlocked" : "Locked"} ${nm}`, action: { label: "Undo", onClick: undo } });
+      pushUndoToast({ text: `${pc.locked ? "Unlocked" : "Locked"} ${nm}` });
     },
     onToggleAllLock: toggleAllParcelsLock,
     onZoom: (id) => zoomToElements([{ kind: "parcel", id }]),
@@ -16143,6 +16188,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     });
   }
   const dimSuppressed = suppressedDimIds(dimItems, committedLabelBoxes, 2);
+  // Is there aerial imagery under the labels (live tiles, or a pinned map-captured picture)? Picks
+  // the label halo: reverse/dark over imagery, white on plain paper (lib/labelHalo.js).
+  const labelsOnAerial = showAerial && (basemapOn || !!mapRef);
   const labelEls = labelCands.map((d) => {
     const place = labelShow.get(d.lid);
     if (!place) return null; // hidden this frame to avoid overprinting a higher-priority label
@@ -16157,9 +16205,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // `#0E2E36` with a white casing/halo so it stays legible over busy aerial at any fill.
     // (The white halo means the existing/added two-tone fills below need no per-zone ink.)
     const carto = d.carto;
-    const fam = carto ? "Inter, system-ui, sans-serif" : "ui-monospace, Menlo, monospace";
+    // 2026-11-26 — every element label is the app's one UI face (Inter, the same face the label
+    // measurer sizes it in); numbers stay tabular so "845,240 SF" columns still line up. It was a
+    // typewriter face, which looked foreign next to the rest of the app.
+    const fam = NUM_FONT;
     const halo = carto || leader;
     const ink = carto ? "#0E2E36" : (leader ? PAL.ink : labelInk(elStyle(d.el, settings).fill));
+    // 2026-11-26 — reverse halo over the aerial (white text, thin dark edge, like the road names),
+    // thin white halo on plain paper; one answer for fill + halo (lib/labelHalo.js).
+    const hs = labelHaloStyle({ halo, onAerial: labelsOnAerial, ink, haloW: (carto ? 2.75 : 3) * dlsL });
     // B875 — a pond's map label is a click target (a leadered pond label often sits away from the
     // basin, so it's a real second handle): a single click SELECTS, a double-click opens the
     // inspector.
@@ -16221,8 +16275,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         {!d.added && d.el.locked && <LockCue x={x} y={top - 3 * dls} size={12 * dls} data-export="skip" />}
         <text x={x} y={first} textAnchor="middle" fontSize={dfs}
           transform={rot ? `rotate(${rot} ${x} ${y})` : undefined}
-          fontFamily={fam} fill={ink}
-          stroke={halo ? "#fff" : undefined} strokeWidth={halo ? (carto ? 2.75 : 3) * dlsL : undefined} paintOrder={halo ? "stroke" : undefined}
+          fontFamily={fam} fontVariantNumeric={TABULAR_NUMS} fill={hs.fill}
+          stroke={hs.stroke} strokeWidth={hs.strokeWidth} strokeLinejoin={halo ? "round" : undefined} paintOrder={halo ? "stroke" : undefined}
           style={{ fontWeight: 600, letterSpacing: carto ? "0" : "0.02em" }}>
           {lines.map((t, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : dlh}>{t}</tspan>)}
         </text>
@@ -20165,7 +20219,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const pc = selParcel; if (!pc || !hasPaving(pc)) return;
     pushHistory();
     setParcels((a) => a.map((p) => { if (p.id !== pc.id) return p; const { pavingSetbacks: _gone, ...rest } = p; return rest; }));
-    pushToast({ text: "Paving setback removed", action: { label: "Undo", onClick: undo } }); // the building setback is untouched; Undo brings the paving back
+    pushUndoToast({ text: "Paving setback removed" }); // the building setback is untouched; Undo brings the paving back
   };
   const pavingSectionValue2 = (sec, v) => {
     const pc = selParcel; if (!pc || !hasPaving(pc)) return;
@@ -21470,6 +21524,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 // where the colour IS the message, and on an inactive parcel, which is deliberately
                 // faint context.
                 const cased = !picked && !inactive;
+                // A switched-off lot is a FINE dashed line at every zoom (thin weight, dash proportional to it),
+                // never the parcel's own heavy weight with a fixed dash — that read as big blocks from far out.
+                const offLine = inactiveParcelStroke(baseW);
                 const pcFillOp = pc.fillOpacity ?? (pc.fill ? 0.12 : 0); // Fill is an option with its own opacity; 0 = no fill
                 // Parcels rework — while this parcel's page is open, its boundary SECTIONS answer a press (selecting
                 // the section for editing) and the selected one is drawn heavier. Off in Edit parcels, where the
@@ -21483,8 +21540,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   )}
                   <polygon data-testid="parcel-outline" points={ring}
                     fill={picked ? "#2563eb" : (pcFillOp > 0 ? (pc.fill || PARCEL_FILL_DEFAULT) : "none")} fillOpacity={picked ? 0.16 : (pcFillOp > 0 ? pcFillOp : 1)} strokeOpacity={pc.strokeOpacity ?? 1}
-                    stroke={picked ? "#2563eb" : lkB.color} strokeWidth={(picked || isSel) ? Math.max(3, baseW) : baseW}
-                    strokeDasharray={inactive ? "8 6" : dashArray(lkB.dash, baseW)} opacity={inactive ? 0.4 : 1}
+                    stroke={picked ? "#2563eb" : lkB.color} strokeWidth={(picked || isSel) ? Math.max(3, baseW) : (inactive ? offLine.width : baseW)}
+                    strokeDasharray={inactive ? offLine.dash : dashArray(lkB.dash, baseW)} opacity={inactive ? 0.4 : 1}
                     pointerEvents="none" />
                   <polygon points={ring} fill="none" stroke="rgba(0,0,0,0.001)" strokeWidth={12} strokeLinejoin="round" pointerEvents="stroke"
                     style={{ cursor: parcelBodyCursor({ tool, editingCorners, locked: pc.locked, addCursor: ADD_CURSOR,

@@ -26,6 +26,9 @@ import { summarizeElementRecency, groupRecencyMs, pickRepresentativePlan } from 
 import { STATUS_META, roleOf } from "./lib/siteModel.js";
 import { isPinnedMapReference } from "./lib/overlayOrder.js";
 import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
+import FloatingNotice from "../../shared/ui/FloatingNotice.jsx";
+import NoticeCard from "../../shared/ui/NoticeCard.jsx";
+import { Button } from "../../shared/ui/controls.jsx";
 import { idbPersist } from "./lib/localDb.js";
 /* LOADED ON DEMAND (B1092). The legacy-import review modal is signed-in-only and opens
  * from a menu — it has no business riding the planner's critical-path chunk, which is the
@@ -42,7 +45,6 @@ import { reportClientEvent } from "../../shared/telemetry/clientErrors.js";
 import { recordCloudWriteFailure, clearCloudWriteFailure, readCloudWriteFailures, clearAllCloudWriteFailures, retryCloudWriteFailures, clearCloudWriteFailuresFor, WHAT_RENAME, WHAT_PLAN_RENAME, WHAT_STATUS, WHAT_DATES } from "../../shared/cloud/writeFailureLog.js";
 import { noteLayerContext } from "../../shared/telemetry/perfRecorderHandle.js";
 import { initialBootResolved, mayReconcileUrl, pickResumeTarget, mayWriteRouteProject, routeProjectAvailability, resumeTargetAfterSignIn, routeChangeNeedsDefer, userLeftOnSignOut } from "./lib/bootResume.js";
-import { RADIUS } from "../../shared/ui/radius.js";
 // NEW-2(b) — a SECOND "open where I left off" pointer, entirely separate from `currentSite`
 // above: the Shell's own `planyr:lastRoute:v1` (src/app/lastRoute.js), which is what a
 // bare-domain cold boot actually reads (`seedBootRoute`/`pickBootRoute`) to decide which
@@ -1489,53 +1491,41 @@ export default function App({
           <div style={{ background: "rgba(25,22,19,0.92)", color: "#ece7db", borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 600, fontFamily: "system-ui, sans-serif", boxShadow: "0 8px 28px rgba(0,0,0,0.3)" }}>Loading your sites…</div>
         </div>
       )}
+      {/* Owner pick "B: Panel card" (2026-11-30): every banner here is the shared NoticeCard, and they all sit
+          with the app's other banners — bottom, centred on the map — through FloatingNotice. They used to be
+          hand-placed at the TOP of the window (top: 79/136, stacked by hand-added offsets), in two one-off
+          colour schemes (brick red, navy) that matched nothing else. */}
       {cloudError && (
-        <div role="alert" style={{ position: "fixed", top: 79, left: "50%", transform: "translateX(-50%)", zIndex: 4600, maxWidth: 560, display: "flex", alignItems: "center", gap: 10, background: "#7c2d12", color: "#fff", border: "1px solid #b91c1c", borderRadius: 10, padding: "8px 12px", fontSize: 12.5, fontWeight: 600, fontFamily: "system-ui, sans-serif", boxShadow: "0 8px 28px rgba(0,0,0,0.3)" }}>
-          <span style={{ flex: 1 }}>{cloudError}</span>
-          <button onClick={() => setCloudError("")} title="Dismiss" style={{ flex: "none", cursor: "pointer", background: "rgba(255,255,255,0.15)", color: "#fff", border: "none", borderRadius: RADIUS.sm, padding: "2px 8px", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}>✕</button>
-        </div>
+        <FloatingNotice maxWidth={560}>
+          <NoticeCard role="alert" kind="error" title={cloudError} onDismiss={() => setCloudError("")} />
+        </FloatingNotice>
       )}
       {deleteError && (
-        <div role="alert" style={{ position: "fixed", top: cloudError ? 136 : 79, left: "50%", transform: "translateX(-50%)", zIndex: 4600, maxWidth: 560, display: "flex", alignItems: "center", gap: 10, background: "#7c2d12", color: "#fff", border: "1px solid #b91c1c", borderRadius: 10, padding: "8px 12px", fontSize: 12.5, fontWeight: 600, fontFamily: "system-ui, sans-serif", boxShadow: "0 8px 28px rgba(0,0,0,0.3)" }}>
-          <span style={{ flex: 1 }}>{deleteError}</span>
-          <button onClick={() => setDeleteError("")} title="Dismiss" style={{ flex: "none", cursor: "pointer", background: "rgba(255,255,255,0.15)", color: "#fff", border: "none", borderRadius: RADIUS.sm, padding: "2px 8px", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}>✕</button>
-        </div>
+        <FloatingNotice maxWidth={560}>
+          <NoticeCard role="alert" kind="error" title={deleteError} onDismiss={() => setDeleteError("")} />
+        </FloatingNotice>
       )}
-      {/* NEW-F6 — a background cloud-mirror push failed. Informational (the device copy is safe
-          and the next push/pull heals), so warn styling, stacked under the harder alerts. */}
+      {/* NEW-F6 — a background cloud-mirror push failed. The device copy is safe; Retry re-attempts the write
+          (it does NOT forget the durable log), the ✕ means "I've dealt with it" and does (constraint #6). */}
       {pushError && (
-        <div role="alert" data-testid="cloud-write-failure-banner" style={{ position: "fixed", top: (cloudError ? 57 : 0) + (deleteError ? 57 : 0) + 79, left: "50%", transform: "translateX(-50%)", zIndex: 4600, maxWidth: 560, display: "flex", alignItems: "center", gap: 10, background: "var(--warn-bg, #fef3c7)", color: "var(--warn-text)", border: "1px solid var(--warn-border, #d6a64a)", borderRadius: 10, padding: "8px 12px", fontSize: 12.5, fontWeight: 600, fontFamily: "system-ui, sans-serif", boxShadow: "0 8px 28px rgba(0,0,0,0.3)" }}>
-          <span style={{ flex: 1 }}>{pushError}</span>
-          {/* NEW-1 — an actual retry, not just "it'll catch up eventually": re-attempts whatever
-              write this banner is reporting, wired up by the writer that set it. */}
-          {pushErrorRetryRef.current && (
-            <button data-testid="cloud-write-failure-retry" onClick={() => { const retry = pushErrorRetryRef.current; beginPushRetry(); retry?.(); }} title="Try again now"
-              style={{ flex: "none", cursor: "pointer", background: "var(--warn-text)", color: "var(--warn-bg)", border: "none", borderRadius: RADIUS.sm, padding: "2px 9px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>Retry now</button>
-          )}
-          <button onClick={dismissPushError} title="Dismiss" style={{ flex: "none", cursor: "pointer", background: "transparent", color: "var(--warn-text)", border: "none", borderRadius: RADIUS.sm, padding: "2px 8px", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}>✕</button>
-        </div>
+        <FloatingNotice maxWidth={560}>
+          <NoticeCard role="alert" data-testid="cloud-write-failure-banner" kind="error" title="This didn't save" detail={pushError}
+            action={pushErrorRetryRef.current ? { label: "Retry", testId: "cloud-write-failure-retry", title: "Try again now",
+              onClick: () => { const retry = pushErrorRetryRef.current; beginPushRetry(); retry?.(); } } : null}
+            onDismiss={dismissPushError} dismissLabel="I've dealt with it" />
+        </FloatingNotice>
       )}
 
       {/* "Bring my on-device sites into my account" — shows only when signed in AND there
           are logged-out (legacy) sites not yet in the cloud account. The copy-up is
           non-destructive (originals kept); this is the bridge between the two stores. */}
       {mode === "map" && signedInUid && !hideMigrate && (pendingLegacy > 0 || migrateMsg) && (
-        <div role="status" style={{ position: "fixed", top: cloudError ? 136 : 88, left: "50%", transform: "translateX(-50%)", zIndex: 4600, maxWidth: 620, display: "flex", alignItems: "center", gap: 12, background: "#1f2a44", color: "#eaf0ff", border: "1px solid #3b5bbf", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, fontFamily: "system-ui, sans-serif", boxShadow: "0 8px 28px rgba(0,0,0,0.3)" }}>
-          {migrateMsg ? (
-            <span style={{ flex: 1 }}>{migrateMsg}</span>
-          ) : (
-            <span style={{ flex: 1 }}>
-              You have <b>{pendingLegacy}</b> site{pendingLegacy === 1 ? "" : "s"} saved on <b>this device</b> that {pendingLegacy === 1 ? "isn't" : "aren't"} in your account yet.
-            </span>
-          )}
-          {!migrateMsg && (
-            <button onClick={() => setShowReviewModal(true)} title="Review each on-device site and choose which ones to save to your account"
-              style={{ flex: "none", cursor: "pointer", background: "#4f7df0", color: "#fff", border: "none", borderRadius: 7, padding: "5px 11px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
-              Review each site
-            </button>
-          )}
-          <button onClick={() => { setHideMigrate(true); setMigrateMsg(""); }} title="Dismiss" style={{ flex: "none", cursor: "pointer", background: "rgba(255,255,255,0.15)", color: "#fff", border: "none", borderRadius: RADIUS.sm, padding: "2px 8px", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}>✕</button>
-        </div>
+        <FloatingNotice maxWidth={620}>
+          <NoticeCard kind="info" icon="offline"
+            title={migrateMsg || <>You have <b>{pendingLegacy}</b> site{pendingLegacy === 1 ? "" : "s"} saved on <b>this device</b> that {pendingLegacy === 1 ? "isn't" : "aren't"} in your account yet.</>}
+            action={migrateMsg ? null : { label: "Review each site", title: "Review each on-device site and choose which ones to save to your account", onClick: () => setShowReviewModal(true) }}
+            onDismiss={() => { setHideMigrate(true); setMigrateMsg(""); }} />
+        </FloatingNotice>
       )}
 
       {/* The cloud/connection state is now folded into the planner header's single
@@ -1564,20 +1554,16 @@ export default function App({
       {/* In-planner migration decision banner — shown when the user opened a legacy site
           via "Open →" in the migration modal. Stays until they Save or Discard. */}
       {mode === "plan" && (migrationPendingSiteId || migrationSaveMsg) && (
-        <div role="status" style={{ position: "fixed", top: 79, left: "50%", transform: "translateX(-50%)", zIndex: 4600, maxWidth: 560, display: "flex", alignItems: "center", gap: 10, background: "#1f2a44", color: "#eaf0ff", border: "1px solid #3b5bbf", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, fontFamily: "system-ui, sans-serif", boxShadow: "0 8px 28px rgba(0,0,0,0.3)" }}>
+        <FloatingNotice maxWidth={560}>
           {migrationSaveMsg ? (
-            <>
-              <span style={{ flex: 1 }}>{migrationSaveMsg}</span>
-              <button onClick={() => setMigrationSaveMsg("")} style={{ flex: "none", cursor: "pointer", background: "rgba(255,255,255,0.15)", color: "#fff", border: "none", borderRadius: RADIUS.sm, padding: "2px 8px", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}>✕</button>
-            </>
+            <NoticeCard kind="info" title={migrationSaveMsg} onDismiss={() => setMigrationSaveMsg("")} />
           ) : (
-            <>
-              <span style={{ flex: 1 }}>This site is saved on <b>this device only</b> — not yet in your account.</span>
-              <button onClick={handleMigrateSave} style={{ flex: "none", cursor: "pointer", background: "#4f7df0", color: "#fff", border: "none", borderRadius: 7, padding: "5px 11px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>Save to account</button>
-              <button onClick={handleMigrateDiscard} style={{ flex: "none", cursor: "pointer", background: "rgba(220,38,38,0.15)", color: "#f87171", border: "1px solid rgba(220,38,38,0.35)", borderRadius: 7, padding: "5px 11px", fontFamily: "inherit", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>Discard</button>
-            </>
+            <NoticeCard kind="info" icon="offline" title={<>This site is saved on <b>this device only</b> — not yet in your account.</>}
+              action={{ label: "Save to account", onClick: handleMigrateSave }}>
+              <Button type="button" variant="danger" onClick={handleMigrateDiscard} style={{ flex: "none", whiteSpace: "nowrap", boxShadow: "none" }}>Discard</Button>
+            </NoticeCard>
           )}
-        </div>
+        </FloatingNotice>
       )}
     </>
   );
