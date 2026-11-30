@@ -398,6 +398,10 @@ export default function ProjectBreadcrumb({
   // when present) crumbs never collapse — only ever the one in between. Off-narrow, or with no
   // `planSlot` (this crumb IS the last one then), it never compacts.
   narrow = false,
+  // B2671348 (owner pick C) — the one-row SHORT-window header decides the squeeze itself (it alone knows the
+  // module switcher sits right after this trail) and asks for the same middle-crumb "…" the phone uses.
+  // Same rule as the phone: only the MIDDLE crumb, so it applies only when a trailing plan crumb exists.
+  shortCompact = 0, // 0 off · 1 the middle crumb collapses to "…" · 2 also the home crumb shows its icon only (the logo is the other route home)
   rowRef = null,
 }) {
   const controlled = Array.isArray(controlledProjects);
@@ -1053,7 +1057,9 @@ export default function ProjectBreadcrumb({
   const dashboardRef = useRef(null);
   const planSlotRef = useRef(null);
   const projectMeasureRef = useRef(null);
-  const [crumbCompact, setCrumbCompact] = useState(false);
+  const [crumbCompactMeasured, setCrumbCompact] = useState(false);
+  const crumbCompact = crumbCompactMeasured || (shortCompact >= 1 && !!planSlot);
+  const homeIconOnly = shortCompact >= 2;
   /* ⛔ NEW-2 — THE DISPATCH AUTHORITY. A `setState` whose updater returns the same value is still a
    * genuine DISPATCH: React only skips scheduling it through the eager-bailout path, which requires
    * the fiber to have no other pending work, and during a planner gesture there always is some. The
@@ -1161,7 +1167,7 @@ export default function ProjectBreadcrumb({
         onMouseLeave={(e) => { if (!onDash) e.currentTarget.style.color = MUTED; }}
       >
         <DashboardIcon />
-        {homeLabel}
+        {homeIconOnly ? null : homeLabel}
       </button>
 
       <span data-testid="crumb-sep" style={{ color: MUTED, opacity: 0.55, flex: "none", fontSize: 13, padding: "0 1px" }}>/</span>

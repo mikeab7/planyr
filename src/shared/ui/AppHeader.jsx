@@ -548,6 +548,14 @@ export function useNarrow() {
    zoom). Three chrome rows ate a third of the page there; the module tabs collapse into one switcher
    beside the project name and the module's toolbar joins row 1, so the header is ONE row. Keyed on
    height + pointer, never width alone (a phone is the narrow layout's job, not this one). */
+/** Short-window crumb clip (module scope: MODULE-SCOPE-COMPONENTS). Off = renders its child untouched. */
+function ShortCrumbClip({ on, clipRef, squeeze, children }) {
+  if (!on) return children;
+  // squeeze 3: the crumbs give up their shared floor and ellipsise further (index.css `[data-short-crumb-clip="3"]`).
+  return <div ref={clipRef} data-short-crumb-clip={squeeze >= 3 ? "3" : "1"} style={{ display: "flex", alignItems: "center", flex: "0 1 auto", minWidth: 0, overflow: "hidden" }}>{children}</div>;
+}
+/** The folded toolbar's least width (its More button) reserved in the short-window inline zone. */
+const INLINE_MORE_FLOOR = 36;
 export const SHORT_CHROME_QUERY = "(max-height: 640px) and (pointer: fine)";
 export function useShortChrome() {
   const [short, setShort] = useState(() => { try { return window.matchMedia(SHORT_CHROME_QUERY).matches; } catch (_) { return false; } });
@@ -953,6 +961,16 @@ export default function AppHeader({
      is NOT a phone here: the toolbar folds by width (icons, then More) instead of its phone layout. */
   const inlineZoneRef = useRef(null), inlineCenterRef = useRef(null);
   const [inlineBudget, setInlineBudget] = useState(null);
+  /* The zone's FLOOR: its centre group plus a folded toolbar (the More button) always fit. Without it the zone
+     (basis 0, min 0) gave every pixel to the breadcrumb and, flex-end aligned, the overflow ran LEFT under the
+     module switcher (Schedule's Grid/Split/Gantt + More at 800 wide: the switcher's caret ate the More click).
+     With it, the left zone shrinks instead and the project name truncates, as navigation priority allows. */
+  const [inlineMin, setInlineMin] = useState(0);
+  /* The crumb trail, squeezed: it is CLIPPED to its own box (ShortCrumbClip), and before it would show sliced
+     the middle (project) crumb collapses to "…" exactly as on a phone; it opens again only when the room it
+     needed is free (remembered need, like the badge, so it cannot flip-flop). */
+  const crumbClipRef = useRef(null), crumbTightRef = useRef(0), crumbNeedRef = useRef([0, 0, 0, 0]);
+  const [crumbTight, setCrumbTight] = useState(0);
   const inlineBadgeRef = useRef(null), badgeHiddenRef = useRef(false), badgeNeedRef = useRef(0);
   const [badgeHidden, setBadgeHidden] = useState(false);
   const shortChromeOn = shortChrome && showModuleTabs && !singleRow;
@@ -965,6 +983,20 @@ export default function AppHeader({
       const cw = c ? Math.ceil(c.getBoundingClientRect().width) + 4 : 0;
       const w = Math.max(0, Math.floor(zone.clientWidth - 12 - cw - 2));
       setInlineBudget((p) => (p === w ? p : w));
+      const more = zone.querySelector("[data-toolbar-more]");
+      const mw = more ? Math.ceil(more.getBoundingClientRect().width) : INLINE_MORE_FLOOR;
+      const floor = 12 + cw + 2 + Math.max(mw, INLINE_MORE_FLOOR);
+      setInlineMin((p) => (p === floor ? p : floor));
+      const clip = crumbClipRef.current;
+      if (clip) {
+        const lvl = crumbTightRef.current;
+        const spare = Math.max(0, zone.offsetWidth - (floor + 12));
+        if (lvl < 3 && clip.scrollWidth > clip.clientWidth + 1) {
+          crumbNeedRef.current[lvl] = clip.scrollWidth; crumbTightRef.current = lvl + 1; setCrumbTight(lvl + 1);
+        } else if (lvl > 0 && clip.clientWidth + spare >= crumbNeedRef.current[lvl - 1]) {
+          crumbTightRef.current = lvl - 1; setCrumbTight(lvl - 1);
+        }
+      }
       /* The badge (jurisdiction / a workspace's centre chip) may shrink, but it is never shown SLICED: once
          its content no longer fits its share it hides, remembering what it needed, and returns only when
          that much room is free again (so it cannot flip-flop). */
@@ -984,6 +1016,7 @@ export default function AppHeader({
     ro.observe(zone);
     if (inlineCenterRef.current) ro.observe(inlineCenterRef.current);
     for (const k of zone.children) ro.observe(k);
+    if (crumbClipRef.current) { ro.observe(crumbClipRef.current); for (const k of crumbClipRef.current.children) ro.observe(k); }
     return () => ro.disconnect();
   }, [shortChromeOn, toolbarCenter, centerContent]);
   const toolbarBudgetCtx = useMemo(
@@ -1348,6 +1381,10 @@ export default function AppHeader({
           {onSelectProject && (
             <>
               <span style={{ width: 1, height: 14, background: LINE, flex: "none", margin: "0 4px" }} />
+              {/* Short window: the crumb row is CLIPPED to its own box. Squeezed below its natural width its children
+                  paint past it; in the two-row header that spill ran off the zone's own clipped edge, but here the
+                  module switcher sits right after it and the spill (project name, plan chip) drew over the switcher. */}
+              <ShortCrumbClip on={shortMerge} clipRef={crumbClipRef} squeeze={crumbTight}>
               <ProjectBreadcrumb
                 currentProject={currentProject}
                 accent={accent}
@@ -1367,7 +1404,9 @@ export default function AppHeader({
                 planSlot={trailingCrumbFor(module, planSlot)}
                 narrow={narrow}
                 rowRef={rowRef}
+                shortCompact={shortMerge ? crumbTight : 0}
               />
+              </ShortCrumbClip>
             </>
           )}
           {shortMerge && <ModuleSwitcher modules={visibleModules} activeId={module} onSwitch={onSwitch} />}
@@ -1385,7 +1424,7 @@ export default function AppHeader({
             and beats a silently collapsed one.
             On a phone (`narrow`) the row scrolls sideways, so the badge keeps its natural width. */}
         {merged && (
-          <div ref={shortMerge ? inlineZoneRef : undefined} data-header-toolbar-inline="1" style={{ flex: "1 1 0%", minWidth: 0, display: "flex", alignItems: "center", gap: 4, padding: "0 6px", ...(shortMerge ? { justifyContent: "flex-end", overflow: "hidden" } : null) }}>
+          <div ref={shortMerge ? inlineZoneRef : undefined} data-header-toolbar-inline="1" style={{ flex: "1 1 0%", minWidth: 0, display: "flex", alignItems: "center", gap: 4, padding: "0 6px", ...(shortMerge ? { justifyContent: "flex-end", overflow: "hidden", minWidth: inlineMin } : null) }}>
             {/* The jurisdiction badge rides here too, taking only what the toolbar leaves (it truncates, then
                 hides): the toolbar's budget ignores it, so navigation and actions always win. */}
             {shortMerge && centerContent ? <div ref={inlineBadgeRef} data-header-center-inline="1" data-hidden={badgeHidden ? "1" : undefined} style={{ flex: "1 1 0%", minWidth: 0, overflow: "hidden", display: badgeHidden ? "none" : "flex", alignItems: "center", justifyContent: "center" }}>{centerContent}</div> : null}

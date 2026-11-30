@@ -51,4 +51,21 @@ describe("short-window chrome (owner pick C)", () => {
     expect(header).toMatch(/bw\.scrollWidth > bw\.clientWidth \+ 1\) \{ badgeNeedRef\.current = bw\.scrollWidth;/);
     expect(header).toMatch(/>= badgeNeedRef\.current\) \{ badgeHiddenRef\.current = false;/);
   });
+
+  it("reserves the inline zone's floor (centre group + More) so the toolbar never runs under the switcher", () => {
+    // CI red on the first push: Schedule's More sat under the switcher's caret (the zone was basis 0 / min 0).
+    expect(header).toMatch(/const floor = 12 \+ cw \+ 2 \+ Math\.max\(mw, INLINE_MORE_FLOOR\);/);
+    expect(header).toMatch(/justifyContent: "flex-end", overflow: "hidden", minWidth: inlineMin/);
+  });
+
+  it("clips the crumb trail to its own box and squeezes it in steps, never slicing it over the switcher", () => {
+    expect(header).toMatch(/<ShortCrumbClip on=\{shortMerge\} clipRef=\{crumbClipRef\} squeeze=\{crumbTight\}>/);
+    expect(header).toMatch(/shortCompact=\{shortMerge \? crumbTight : 0\}/);
+    expect(header).toMatch(/if \(lvl < 3 && clip\.scrollWidth > clip\.clientWidth \+ 1\)/);
+    expect(header).toMatch(/clip\.clientWidth \+ spare >= crumbNeedRef\.current\[lvl - 1\]/);
+    const crumb = srcRead("src/shared/ui/ProjectBreadcrumb.jsx");
+    expect(crumb).toMatch(/const crumbCompact = crumbCompactMeasured \|\| \(shortCompact >= 1 && !!planSlot\);/);
+    expect(crumb).toMatch(/\{homeIconOnly \? null : homeLabel\}/);
+    expect(srcRead("src/index.css")).toMatch(/\[data-short-crumb-clip="3"\] button \{ min-width: 0 !important; max-width: 100% !important; \}/);
+  });
 });

@@ -1232,3 +1232,8 @@ html[data-notes-typing="1"] [data-testid="help-report-fab"] { display: none !imp
    a short bar slides across the track. transform-only, so it runs on the compositor — no JavaScript, no rAF. */
 @keyframes regrade-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 @media (prefers-reduced-motion: reduce) { .regrade-indeterminate { animation: none !important; transform: translateX(0) !important; opacity: .5; } }
+
+/* B2671348 (owner pick C) — the one-row SHORT-window header, squeezed past its last step: rather than the clip
+   SLICING a crumb, every crumb button inside it may ellipsise below the shared crumb floor (still a "…" + ▾,
+   never cut). Set only by AppHeader's ShortCrumbClip at squeeze level 3; nothing else carries the attribute. */
+[data-short-crumb-clip="3"] button { min-width: 0 !important; max-width: 100% !important; }
