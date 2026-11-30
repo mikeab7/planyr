@@ -75,6 +75,7 @@ import { useTheme } from "../theme/ThemeProvider.jsx";
 import InterfaceSettings from "./InterfaceSettings.jsx";
 import { centerSlotPlan, centerSlotMaxWidth, CENTER_SLOT_GAP } from "./headerCenterFit.js";
 import FloatingNotice from "./FloatingNotice.jsx";
+import NoticeCard from "./NoticeCard.jsx";
 import { observeStripEdges, pageStrip } from "./scrollStrip.js";
 
 // Chrome colors are theme tokens (var(--chrome-*)) so the header themes WITH the app
@@ -1584,23 +1585,16 @@ export default function AppHeader({
         docs/DESIGN.md "Floating notifications"). Visual style (border/background/copy) unchanged. */}
     {fsNotice && (
       <FloatingNotice maxWidth="min(440px, calc(100vw - 16px))">
-        <div role="status" data-testid="fullscreen-refused" style={{ background: "var(--surface-raised)", color: "var(--text-primary)", border: "1px solid var(--warn-text)", borderRadius: RADIUS.lg, padding: "5px 10px", fontSize: CHROME_FONT_CONTROL, fontFamily: "system-ui, sans-serif", boxShadow: "0 4px 16px rgba(0,0,0,0.22)" }}>
-          {fsNotice}
-        </div>
+        <NoticeCard data-testid="fullscreen-refused" kind="warn" title={fsNotice} />
       </FloatingNotice>
     )}
     {accountActive && multiTab.conflictRisk && !multiTabDismissed && (
       <FloatingNotice maxWidth="min(440px, calc(100vw - 16px))">
-        <div role="status" data-testid="cross-tab-conflict" style={{ display: "flex", alignItems: "flex-start", gap: 7, background: "var(--surface-raised)", color: "var(--text-primary)", border: "1px solid var(--warn-text)", borderRadius: RADIUS.lg, padding: "5px 6px 5px 10px", fontSize: CHROME_FONT_CONTROL, fontFamily: "system-ui, sans-serif", boxShadow: "0 4px 16px rgba(0,0,0,0.22)" }}>
-          <span aria-hidden="true" style={{ color: "var(--warn-text)", fontWeight: 700, lineHeight: 1.5 }}>⧉</span>
-          <span style={{ lineHeight: 1.4, paddingTop: 1 }}>
-            Also open in <b>another tab</b> — that tab is the active editor; this one is read-only until you switch there or close it.
-          </span>
-          <button type="button" onClick={() => setMultiTabDismissed(true)} aria-label="Dismiss"
-            style={{ flex: "none", border: "none", background: "transparent", color: "var(--text-secondary)", cursor: "pointer", fontSize: 14, lineHeight: 1, padding: "1px 3px", marginLeft: 1 }}>
-            ×
-          </button>
-        </div>
+        {/* Both notices use the shared banner look (NoticeCard, owner pick "B: Panel card", 2026-11-30). */}
+        <NoticeCard data-testid="cross-tab-conflict" kind="warn" icon="tabs"
+          title={<>Also open in <b>another tab</b></>}
+          detail="That tab is the active editor; this one is read-only until you switch there or close it."
+          onDismiss={() => setMultiTabDismissed(true)} />
       </FloatingNotice>
     )}
     </>

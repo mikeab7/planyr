@@ -846,9 +846,9 @@ describe("B850 (2026-07-15, owner: \"i dont need this large pop up\" then \"shou
     // the old hardcoded-hex banner (a KEY DECISIONS violation) must not come back
     expect(src).not.toMatch(/background: "#3f2d12"/);
     expect(src).not.toMatch(/border: "1px solid #f59e0b"/);
-    // theme tokens instead
-    expect(src).toMatch(/background: "var\(--surface-raised\)"/);
-    expect(src).toMatch(/border: "1px solid var\(--warn-text\)"/);
+    // theme tokens instead — since 2026-11-30 (owner pick "B: Panel card") through the shared NoticeCard,
+    // whose own styles are token-only (test/noticeCard.test.js)
+    expect(src).toMatch(/<NoticeCard data-testid="cross-tab-conflict" kind="warn"/);
     // a dismiss control exists and resets on the RISING edge of conflictRisk (a closed banner
     // must reappear for a genuinely new another-tab episode, not stay silenced forever)
     expect(src).toMatch(/multiTabDismissed/);
@@ -856,7 +856,7 @@ describe("B850 (2026-07-15, owner: \"i dont need this large pop up\" then \"shou
     expect(src).toMatch(/if \(multiTab\.conflictRisk && !prevConflictRiskRef\.current\) setMultiTabDismissed\(false\);/);
     expect(src).toMatch(/accountActive && multiTab\.conflictRisk && !multiTabDismissed/);
     // the single, accurate "read-only" copy (its only remaining reachers genuinely enforce a lock)
-    expect(src).toMatch(/that tab is the active editor; this one is read-only until you switch there or close it/);
+    expect(src).toMatch(/[Tt]hat tab is the active editor; this one is read-only until you switch there or close it/);
     // AUDIT-FIRST round 2 killed the lockEnforced dual-copy prop entirely — dead code once the
     // Scheduler moved to full suppression (multiEditOk) instead of a softened banner variant
     expect(src).not.toMatch(/lockEnforced/);

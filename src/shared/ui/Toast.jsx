@@ -1,8 +1,8 @@
 /* Reusable toast stack (B673) — the loud-but-NON-BLOCKING conflict surface for element-level
  * sync, and a general notice rail for any workspace. Design rules (owner, 2026-06-21): solid
  * fill + weight for hierarchy, never faded text; theme tokens only, no raw hex; RED is reserved
- * for genuine alert (--danger), so informational conflict notices ride the raised surface with
- * the warn-amber accent bar. Non-blocking by design: with per-element last-write-wins nothing is
+ * for genuine alert (--danger). Every toast is drawn as the shared NoticeCard (owner pick "B: Panel
+ * card", 2026-11-30): a raised card whose small tinted square says what kind of notice it is. Non-blocking by design: with per-element last-write-wins nothing is
  * lost, so a toast informs (and offers an action like Restore) — it never gates editing.
  *
  * Anatomy: fixed stack (bottom-center), max TOAST_CAP visible + a "+n more" button that expands the stack; each toast
@@ -17,6 +17,7 @@ import { useRef, useState, useEffect, useLayoutEffect, useCallback, useSyncExter
 import { RADIUS } from "./radius.js";
 import { FONT_SIZE } from "./designTokens.js";
 import FloatingNotice from "./FloatingNotice.jsx";
+import NoticeCard from "./NoticeCard.jsx";
 
 export const TOAST_TTL_MS = 8000;
 // NEW-1 (B673 round 2, 2026-08-23) — lowered from 4. A single delete cascading across a bonded
@@ -127,8 +128,11 @@ export function AppToastHost() {
 // Test seam: empty the app-level list.
 export function resetAppToasts() { appToasts = []; emitApp(); }
 
-// One toast row. Its lifetime timer PAUSES while hovered (hover-hold) and resumes with the
-// remaining time on leave.
+// One toast row, drawn as the shared NoticeCard (owner pick "B: Panel card", 2026-11-30). Its lifetime timer
+// PAUSES while hovered (hover-hold) and resumes with the remaining time on leave. There is no countdown bar
+// (owner: "that red bar at the bottom that doesn't go all the way … just looks like a shitty banner").
+// `kind` picks the card's tinted square: "undo" | "notice" (default) | "warn" | "error" | "info"; `icon` overrides
+// the glyph (e.g. "trash" for a delete).
 function ToastItem({ toast, onDismiss }) {
   const remainRef = useRef(toast.ttlMs || TOAST_TTL_MS);
   const startedRef = useRef(0);
@@ -142,54 +146,20 @@ function ToastItem({ toast, onDismiss }) {
     remainRef.current = Math.max(1000, remainRef.current - (Date.now() - startedRef.current));
   };
   useEffect(() => { arm(); return () => { if (timerRef.current) clearTimeout(timerRef.current); }; }, [arm]);
-  const [held, setHeld] = useState(false);
   return (
-    <div
-      role="status"
+    <NoticeCard
       data-testid={toast.testId || "sync-toast"}
-      onMouseEnter={() => { hold(); setHeld(true); }}
-      onMouseLeave={() => { arm(); setHeld(false); }}
-      style={{
-        display: "flex", alignItems: "center", gap: 10,
-        background: "var(--surface-raised)", color: "var(--text-primary)",
-        border: "1px solid var(--border-strong)", borderLeft: "4px solid var(--warn-text)",
-        borderRadius: 8, padding: "9px 12px", fontSize: 12.5, fontWeight: 600,
-        boxShadow: "0 8px 28px rgba(0,0,0,0.28)", pointerEvents: "auto", maxWidth: 520,
-        ...(toast.countdown ? { position: "relative", overflow: "hidden" } : null),
-      }}
-    >
-      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-        <span>{toast.text}</span>
-        {toast.detail ? <span data-toast-detail="1" style={{ fontSize: FONT_SIZE.label, fontWeight: 500, color: "var(--text-secondary)" }}>{toast.detail}</span> : null}
-      </span>
-      {toast.action && (
-        <button
-          onClick={() => { toast.action.onClick?.(); onDismiss(toast.id); }}
-          style={{ flex: "none", cursor: "pointer", background: "var(--accent)", color: "var(--on-accent)",
-            border: "none", borderRadius: RADIUS.md, padding: "5px 11px", fontFamily: "inherit", fontSize: 12, fontWeight: 800 }}
-        >{toast.action.label}</button>
-      )}
-      <button
-        aria-label="Dismiss"
-        onClick={() => { toast.onClose?.(); onDismiss(toast.id); }}
-        style={{ flex: "none", cursor: "pointer", background: "transparent", color: "var(--text-secondary)",
-          border: "none", fontSize: 14, fontWeight: 800, padding: "0 2px", lineHeight: 1 }}
-      >✕</button>
-      {toast.countdown ? (
-        // How long the toast stays: drains to empty over its lifetime and PAUSES while hovered (hover-hold).
-        <span aria-hidden="true" data-toast-countdown="1" style={{ position: "absolute", left: 0, bottom: 0, height: 3, width: "100%",
-          background: "var(--accent)", transformOrigin: "left center",
-          animation: `planyr-toast-drain ${toast.ttlMs || TOAST_TTL_MS}ms linear forwards`, animationPlayState: held ? "paused" : "running" }} />
-      ) : null}
-    </div>
+      onMouseEnter={hold}
+      onMouseLeave={arm}
+      kind={toast.kind || "notice"}
+      icon={toast.icon}
+      title={toast.text}
+      detail={toast.detail}
+      style={{ maxWidth: 520 }}
+      action={toast.action ? { label: toast.action.label, onClick: () => { toast.action.onClick?.(); onDismiss(toast.id); } } : null}
+      onDismiss={() => { toast.onClose?.(); onDismiss(toast.id); }}
+    />
   );
-}
-// The countdown bar's keyframes, injected once (a toast is app chrome, not a stylesheet module).
-if (typeof document !== "undefined" && !document.getElementById("planyr-toast-keyframes")) {
-  const st = document.createElement("style");
-  st.id = "planyr-toast-keyframes";
-  st.textContent = "@keyframes planyr-toast-drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}@media (prefers-reduced-motion: reduce){[data-toast-countdown]{animation:none!important;opacity:.6}}";
-  document.head.appendChild(st);
 }
 
 /* NEW-1 (2026-11-25, owner screenshot: two "Deleted Parcel N [Undo] ✕" toasts and a "+1 more" pill

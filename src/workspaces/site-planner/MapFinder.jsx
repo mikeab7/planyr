@@ -84,7 +84,8 @@ import { isTextControl, PICKER_TAGS } from "../../shared/keyboard/keyScope.js";
 import ContextMenu from "../../shared/ui/ContextMenu.jsx";
 import { startClickAck } from "../../shared/ui/clickAck.js";
 import AnchoredMenu from "../../shared/ui/AnchoredMenu.jsx";
-import FloatingNotice from "../../shared/ui/FloatingNotice.jsx";
+import FloatingNotice, { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
+import NoticeCard from "../../shared/ui/NoticeCard.jsx";
 import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
 import { useLayerHiddenToast } from "./lib/useLayerHiddenToast.js";
 // NEW-1 (Imagery & Layers) — what the MAP draws: the saved overlays minus Hide Layers (session-only) minus rows that cannot serve where the map is looking.
@@ -564,6 +565,7 @@ const SUPPLY_CHOICES = [
 
 function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatus = {}, setLayerStatus, sites = [], allSites = null, parcelSummary = null, lastEditedByGroup = null, activeSiteId, onOpenSite, onDeleteSite, onSetStatus, onSetDates, onRenameSite, onSharedChange, onUseParcels, onSkip, comps = [], onPlaceComp, onCompClick, pendingCompAnchor = null, onCompAnchorConsumed, focusCompId = null, focusCompReveal = false, onCompFocusHandled, onCompsChange, onOpenReviewInDocReview, focusMissingLocations = null }) {
   const elRef = useRef(null);
+  useNoticeAnchor(elRef); // floating banners centre on the map (owner, 2026-11-30)
   useParcelTablesVersion((allSites || sites || []).map((x) => x && x.county)); // Batch K stage 2 — every saved site's county table loads; re-render when one lands
   // B1310209 (NEW-2) — the map's own relatively-positioned host box (below), the same one every
   // other floating map panel (the Comps rail, the Layers panel) is already a position:absolute
@@ -5604,20 +5606,15 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             locate notice's; its hit area is 28 px. Dismissal: see `sourceNoticeDismissedRef`. */}
         {visible && isActive && sourceNoticeFloats && (
           <FloatingNotice testId="parcel-source-notice" maxWidth="min(420px, calc(100vw - 120px))">
-            <div data-testid="map-status-toast" role="status" style={{ display: "flex", alignItems: "flex-start", gap: 4, background: "var(--surface-overlay)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, padding: "6px 4px 6px 11px", fontSize: FONT_SIZE.control, color: PAL.accent, lineHeight: 1.45 }}>
-              <span style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>{err}</span>
-              <button type="button" data-testid="map-status-toast-dismiss" onClick={dismissSourceNotice} aria-label="Dismiss" title="Dismiss"
-                style={{ flex: "none", width: 28, height: 28, display: "grid", placeItems: "center", cursor: "pointer", background: "transparent", color: PAL.muted, border: "none", borderRadius: RADIUS.sm, fontSize: FONT_SIZE.control, fontWeight: 800, padding: 0, lineHeight: 1, fontFamily: "inherit" }}>✕</button>
-            </div>
+            {/* The shared banner look (NoticeCard, owner pick "B: Panel card", 2026-11-30); its ✕ is a 28 px target. */}
+            <NoticeCard data-testid="map-status-toast" kind="warn" title={err} onDismiss={dismissSourceNotice} dismissLabel="Dismiss" dismissTestId="map-status-toast-dismiss" />
           </FloatingNotice>
         )}
         {visible && isActive && backupNotice && !err && (
           <FloatingNotice testId="parcel-backup-notice" maxWidth="min(420px, calc(100vw - 16px))">
-            <div style={{ background: "rgba(255,250,240,0.96)", border: "1px solid #e6c478", borderRadius: RADIUS.lg, padding: "8px 11px", fontSize: 12, color: "#8a5a00", lineHeight: 1.45, pointerEvents: "none" }}>
-              {backupNotice.text
-                ? <><b>{backupNotice.kind === "town" ? "Backup source." : "Statewide backup source."}</b> {backupNotice.text}</>
-                : <><b>Statewide backup source.</b> {backupNotice.county} county’s own parcel server is unavailable, so this lot came from the all-Texas TxGIO layer — accurate for selection, but it may lag recent county updates.</>}
-            </div>
+            <NoticeCard kind="warn" icon="info" style={{ pointerEvents: "none" }}
+              title={backupNotice.text && backupNotice.kind === "town" ? "Backup source" : "Statewide backup source"}
+              detail={backupNotice.text || <>{backupNotice.county} county’s own parcel server is unavailable, so this lot came from the all-Texas TxGIO layer — accurate for selection, but it may lag recent county updates.</>} />
           </FloatingNotice>
         )}
         {/* cached-snapshot notice — the clicked lot came from Planyr's saved Drive
@@ -5626,9 +5623,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         {/* NEW-1 (B1462256) — gated on `visible` too, same reason as the backup notice above. */}
         {visible && isActive && cachedNotice && !err && !backupNotice && (
           <FloatingNotice testId="parcel-cached-notice" maxWidth="min(420px, calc(100vw - 16px))">
-            <div style={{ background: "rgba(255,250,240,0.96)", border: "1px solid #e6c478", borderRadius: RADIUS.lg, padding: "8px 11px", fontSize: 12, color: "#8a5a00", lineHeight: 1.45, pointerEvents: "none" }}>
-              <b>Cached copy{fmtAsOf(cachedNotice.asOf)}.</b> {cachedNotice.county} county’s live parcel server is unavailable, so this lot is Planyr’s saved copy — lot lines are accurate, but owner names and values may lag the county’s current records.
-            </div>
+            <NoticeCard kind="warn" icon="info" style={{ pointerEvents: "none" }} title={`Cached copy${fmtAsOf(cachedNotice.asOf)}`}
+              detail={<>{cachedNotice.county} county’s live parcel server is unavailable, so this lot is Planyr’s saved copy — lot lines are accurate, but owner names and values may lag the county’s current records.</>} />
           </FloatingNotice>
         )}
         {/* contextual selection guidance — only while actively selecting (not a persistent

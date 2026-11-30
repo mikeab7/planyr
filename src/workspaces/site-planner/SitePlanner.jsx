@@ -33,6 +33,7 @@ function noteJournalWrite(ok, entries) {
   if (ok === false && entries > 0) reportClientEvent("journal-write-refused", "the pending-edit journal could not be saved on this device", { entries });
 }
 import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
+import { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
 import { createNameResolver, describeElement, SELF_ACTOR } from "./lib/editorNames.js";
 import { toastForSyncEvent, describeCoalescedLabel } from "./lib/conflictToasts.js";
 import { listMembers, currentIdentity } from "./lib/teams.js";
@@ -2793,6 +2794,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
 
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
+  useNoticeAnchor(svgRef); // floating banners centre on the drawing, not the window (owner, 2026-11-30)
   const drag = useRef(null);
   /* Cursor convention (2026-10-20) — DURING A DRAG the cursor stays the drag's cursor for the whole gesture, even when the pointer
    * leaves the grip: while `drag.current` is live (and a button is down) one root-level override shows move / the grip's own resize
@@ -4879,12 +4881,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const applyRedo = () => { if (!checkCarried(true)) { touchHist(); return; } const next = histRef.current.redo(stateRef.current); if (next) { opTrackerRef.current.beginOperation("edit"); applySnapshot(next); touchHist(); } };
   const undo = () => {
     const name = riskName();
-    if (name) { pushToast({ text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: applyUndo } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: applyUndo } }); return; }
     applyUndo();
   };
   const redo = () => {
     const name = riskName();
-    if (name) { pushToast({ text: `The next redo would reverse ${name}'s change, not yours. Redo it anyway?`, action: { label: "Redo anyway", onClick: applyRedo } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next redo would reverse ${name}'s change, not yours. Redo it anyway?`, action: { label: "Redo anyway", onClick: applyRedo } }); return; }
     applyRedo();
   };
 
@@ -4926,13 +4928,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const undoRun = (n) => {
     setUndoMenuOpen(false);
     const name = riskName();
-    if (name) { pushToast({ text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: () => applyUndoN(n) } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: () => applyUndoN(n) } }); return; }
     applyUndoN(n);
   };
   const redoRun = (n) => {
     setRedoMenuOpen(false);
     const name = riskName();
-    if (name) { pushToast({ text: `The next redo would reverse ${name}'s change, not yours. Redo it anyway?`, action: { label: "Redo anyway", onClick: () => applyRedoN(n) } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next redo would reverse ${name}'s change, not yours. Redo it anyway?`, action: { label: "Redo anyway", onClick: () => applyRedoN(n) } }); return; }
     applyRedoN(n);
   };
 
@@ -4951,7 +4953,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     }
     const n = entry.frames.length;
     const name = riskName();
-    if (name) { pushToast({ text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: () => applyUndoN(n) } }); return; }
+    if (name) { pushToast({ kind: "warn", text: `The next undo would reverse ${name}'s change, not yours. Undo it anyway?`, action: { label: "Undo anyway", onClick: () => applyUndoN(n) } }); return; }
     applyUndoN(n);
   };
   const pushUndoToast = ({ mergeKey = null, count = 1, names = [], text, many = null }) => {
@@ -4962,7 +4964,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     undoToastRef.current = entry;
     const w = undoToastWords(entry);
     pushToast({
-      dedupeKey: UNDO_TOAST_KEY, renew: true, countdown: true, ttlMs: UNDO_TOAST_TTL_MS,
+      dedupeKey: UNDO_TOAST_KEY, renew: true, ttlMs: UNDO_TOAST_TTL_MS, kind: "undo", icon: /^Deleted\b/.test(w.text) ? "trash" : "undo",
       text: w.text, detail: w.detail, action: { label: w.label, onClick: () => undoFromToast(entry) },
       onClose: () => { undoToastRef.current = null; },
     });
