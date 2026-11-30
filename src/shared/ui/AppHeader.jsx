@@ -55,7 +55,7 @@
 import { fullscreenApiAvailable, useFullscreenAvailable } from "./fullscreenSupport.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { RADIUS } from "./radius.js";
-import { Tab, IconButton } from "./controls.jsx";
+import { Tab, IconButton, MenuItem } from "./controls.jsx";
 import ProjectBreadcrumb from "./ProjectBreadcrumb.jsx";
 import { logoDashboardAction } from "./dashboardNav.js";
 import { useDashboardOwner, dashboardCopy } from "./dashboardAccess.js";
@@ -439,6 +439,58 @@ function ModuleTab({ m, isActive, onClick, iconOnly = false }) {
   );
 }
 
+/* B2671348 — SHORT-WINDOW CHROME: the module tabs become ONE switcher chip beside the project crumb,
+ * so the whole second header row is given back to the page. Owner photo 2026-11-28: a laptop at high
+ * scaling + browser zoom is ~300 CSS px tall, and three chrome rows took 43% of it. The chip names the
+ * module you are in (its accent, its icon) and opens the same list the tabs show, with the same
+ * prefetch-on-intent the tabs do. Module scope (MODULE-SCOPE-COMPONENTS). */
+function ModuleSwitcher({ modules, activeId, onSwitch }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef(null);
+  const active = modules.find((m) => m.id === activeId) || modules[0];
+  if (!active) return null;
+  const ink = ACCENT_TEXT[active.id] || "var(--accent)";
+  const glyph = (m) => (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "none", display: "block" }}>{m.icon}</svg>
+  );
+  return (
+    <>
+      <span aria-hidden="true" style={{ color: "var(--chrome-muted)", opacity: 0.55, flex: "none", padding: "0 3px" }}>/</span>
+      <button
+        ref={anchor}
+        type="button"
+        data-testid="module-switcher"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${active.label} — switch module`}
+        title="Switch module"
+        onClick={() => setOpen((o) => !o)}
+        style={{
+          display: "inline-flex", alignItems: "center", gap: 6, flex: "none", height: 28, padding: "0 8px",
+          borderRadius: RADIUS.sm, border: `1px solid ${LINE}`, background: "var(--chrome-bg)", color: ink,
+          font: "inherit", fontSize: CHROME_FONT_CONTROL, fontWeight: 650, cursor: "pointer", whiteSpace: "nowrap",
+        }}
+      >
+        {glyph(active)}<span>{active.label}</span><span aria-hidden="true">▾</span>
+      </button>
+      <AnchoredMenu open={open} onClose={() => setOpen(false)} anchorRef={anchor} placement="below-left" width={200} gap={6}>
+        <div role="menu" aria-label="Modules">
+          {modules.map((m) => (
+            <MenuItem key={m.id} role="menuitem" active={m.id === activeId} data-testid={`module-switch-${m.id}`}
+              onMouseEnter={() => { if (m.id !== activeId) prefetchModuleWhenQuiet(m.id); }}
+              onPointerDown={() => { if (m.id !== activeId) prefetchModule(m.id); }}
+              onClick={() => { setOpen(false); if (m.id !== activeId && onSwitch) onSwitch(m.id); }}
+              style={{ display: "flex", alignItems: "center", gap: 8, color: m.id === activeId ? (ACCENT_TEXT[m.id] || "var(--accent)") : undefined }}>
+              {glyph(m)}<span>{m.label}</span>
+            </MenuItem>
+          ))}
+        </div>
+      </AnchoredMenu>
+    </>
+  );
+}
+
 /* NEW-2 (2026-10-05) — the module tab strip as a PriorityToolbar: tabs drop to icon-only from the right,
  * then into a "More" menu, and the ACTIVE tab is never collapsible (you must always see where you are).
  * Module scope (MODULE-SCOPE-COMPONENTS). Phones never reach this — the `narrow` strip scrolls sideways. */
@@ -490,6 +542,32 @@ export function useNarrow() {
     return () => { mq.removeEventListener ? mq.removeEventListener("change", on) : mq.removeListener(on); };
   }, []);
   return narrow;
+}
+
+/* B2671348 (2026-11-28) — a SHORT window driven by a MOUSE (a laptop at high OS scaling + browser
+   zoom). Three chrome rows ate a third of the page there; the module tabs collapse into one switcher
+   beside the project name and the module's toolbar joins row 1, so the header is ONE row. Keyed on
+   height + pointer, never width alone (a phone is the narrow layout's job, not this one). */
+/** Short-window crumb clip (module scope: MODULE-SCOPE-COMPONENTS). Off = renders its child untouched. */
+function ShortCrumbClip({ on, clipRef, squeeze, children }) {
+  if (!on) return children;
+  // squeeze 3: the crumbs give up their shared floor and ellipsise further (index.css `[data-short-crumb-clip="3"]`).
+  // squeeze 5: nothing of the trail fits whole, so it is hidden rather than shown sliced (the switcher and the logo stay).
+  return <div ref={clipRef} data-short-crumb-clip={squeeze >= 3 ? "3" : "1"} data-squeeze={squeeze} style={{ display: squeeze >= 5 ? "none" : "flex", alignItems: "center", flex: "0 1 auto", minWidth: 0, overflow: "hidden" }}>{children}</div>;
+}
+/** The folded toolbar's least width (its More button) reserved in the short-window inline zone. */
+const INLINE_MORE_FLOOR = 36;
+export const SHORT_CHROME_QUERY = "(max-height: 640px) and (pointer: fine)";
+export function useShortChrome() {
+  const [short, setShort] = useState(() => { try { return window.matchMedia(SHORT_CHROME_QUERY).matches; } catch (_) { return false; } });
+  useEffect(() => {
+    let mq; try { mq = window.matchMedia(SHORT_CHROME_QUERY); } catch (_) { return undefined; }
+    const on = () => setShort(mq.matches);
+    on();
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
+  return short;
 }
 
 /* ── NEW-1 — the Fullscreen API, wrapped so the component never touches a vendor prefix ────────
@@ -645,6 +723,7 @@ export default function AppHeader({
     if (multiTab.conflictRisk && !prevConflictRiskRef.current) setMultiTabDismissed(false);
     prevConflictRiskRef.current = multiTab.conflictRisk;
   }, [multiTab.conflictRisk]);
+  const shortChrome = useShortChrome();
   const narrow = useNarrow(); // V11 — phone-width header: scroll each row sideways instead of clipping its controls
   // On a phone, let a header row scroll horizontally and keep its zones at natural width
   // (no flex-shrink → no clipped slivers). On desktop these are no-ops, so the layout is
@@ -878,7 +957,77 @@ export default function AppHeader({
     for (const el of [row2LeftZoneRef.current, row2CenterContentRef.current]) if (el) ro.observe(el);
     return () => ro.disconnect();
   }, [narrow, toolbarCenter, showModuleTabs]);
-  const toolbarBudgetCtx = useMemo(() => ({ width: rowBudget.tools, narrow }), [rowBudget.tools, narrow]);
+  /* B2671348 — a SHORT window: the toolbar lives in row 1 (`data-header-toolbar-inline`), so its budget is
+     that zone's own measured width less the inline centre group. A mouse window under the phone breakpoint
+     is NOT a phone here: the toolbar folds by width (icons, then More) instead of its phone layout. */
+  const inlineZoneRef = useRef(null), inlineCenterRef = useRef(null);
+  const [inlineBudget, setInlineBudget] = useState(null);
+  /* The zone's FLOOR: its centre group plus a folded toolbar (the More button) always fit. Without it the zone
+     (basis 0, min 0) gave every pixel to the breadcrumb and, flex-end aligned, the overflow ran LEFT under the
+     module switcher (Schedule's Grid/Split/Gantt + More at 800 wide: the switcher's caret ate the More click).
+     With it, the left zone shrinks instead and the project name truncates, as navigation priority allows. */
+  const [inlineMin, setInlineMin] = useState(0);
+  /* The crumb trail, squeezed: it is CLIPPED to its own box (ShortCrumbClip), and before it would show sliced
+     the middle (project) crumb collapses to "…" exactly as on a phone; it opens again only when the room it
+     needed is free (remembered need, like the badge, so it cannot flip-flop). */
+  const crumbClipRef = useRef(null), crumbTightRef = useRef(0), crumbNeedRef = useRef([0, 0, 0, 0, 0, 0]);
+  const [crumbTight, setCrumbTight] = useState(0);
+  const inlineBadgeRef = useRef(null), badgeHiddenRef = useRef(false), badgeNeedRef = useRef(0);
+  const [badgeHidden, setBadgeHidden] = useState(false);
+  const shortChromeOn = shortChrome && showModuleTabs && !singleRow;
+  useLayoutEffect(() => {
+    if (!shortChromeOn) { setInlineBudget(null); return undefined; }
+    const zone = inlineZoneRef.current;
+    if (!zone) return undefined;
+    const calc = () => {
+      const c = inlineCenterRef.current;
+      const cw = c ? Math.ceil(c.getBoundingClientRect().width) + 4 : 0;
+      const w = Math.max(0, Math.floor(zone.clientWidth - 12 - cw - 2));
+      setInlineBudget((p) => (p === w ? p : w));
+      const more = zone.querySelector("[data-toolbar-more]");
+      const mw = more ? Math.ceil(more.getBoundingClientRect().width) : INLINE_MORE_FLOOR;
+      const floor = 12 + cw + 2 + Math.max(mw, INLINE_MORE_FLOOR);
+      setInlineMin((p) => (p === floor ? p : floor));
+      const clip = crumbClipRef.current;
+      if (clip) {
+        const lvl = crumbTightRef.current;
+        const spare = Math.max(0, zone.offsetWidth - (floor + 12));
+        // One step per pass, and a step re-runs the pass next frame: the clip's own box often keeps its size across a
+        // step (it is held by the room, not its content), so no ResizeObserver would fire to take the next one.
+        if (lvl < 5 && clip.scrollWidth > clip.clientWidth + 1) {
+          crumbNeedRef.current[lvl] = clip.scrollWidth; crumbTightRef.current = lvl + 1; setCrumbTight(lvl + 1);
+          requestAnimationFrame(() => { if (crumbClipRef.current) calc(); });
+        } else if (lvl > 0 && clip.clientWidth + spare >= crumbNeedRef.current[lvl - 1]) {
+          crumbTightRef.current = lvl - 1; setCrumbTight(lvl - 1);
+          requestAnimationFrame(() => { if (crumbClipRef.current) calc(); });
+        }
+      }
+      /* The badge (jurisdiction / a workspace's centre chip) may shrink, but it is never shown SLICED: once
+         its content no longer fits its share it hides, remembering what it needed, and returns only when
+         that much room is free again (so it cannot flip-flop). */
+      const bw = inlineBadgeRef.current;
+      if (bw) {
+        if (!badgeHiddenRef.current) {
+          if (bw.scrollWidth > bw.clientWidth + 1) { badgeNeedRef.current = bw.scrollWidth; badgeHiddenRef.current = true; setBadgeHidden(true); }
+        } else {
+          const used = [...zone.children].reduce((n, k) => (k === bw ? n : n + k.getBoundingClientRect().width + 4), 0);
+          if (zone.clientWidth - 12 - used - 8 >= badgeNeedRef.current) { badgeHiddenRef.current = false; setBadgeHidden(false); }
+        }
+      }
+    };
+    calc();
+    if (typeof ResizeObserver !== "function") { window.addEventListener("resize", calc); return () => window.removeEventListener("resize", calc); }
+    const ro = new ResizeObserver(calc);
+    ro.observe(zone);
+    if (inlineCenterRef.current) ro.observe(inlineCenterRef.current);
+    for (const k of zone.children) ro.observe(k);
+    if (crumbClipRef.current) { ro.observe(crumbClipRef.current); for (const k of crumbClipRef.current.children) ro.observe(k); }
+    return () => ro.disconnect();
+  }, [shortChromeOn, toolbarCenter, centerContent]);
+  const toolbarBudgetCtx = useMemo(
+    () => (shortChromeOn ? { width: inlineBudget, narrow: false } : { width: rowBudget.tools, narrow }),
+    [shortChromeOn, inlineBudget, rowBudget.tools, narrow]
+  );
   // NEW-2 (B917073) — one edge-fade reading per scrolling row; see `useScrollEdges` above.
   const row1Edges = useScrollEdges(rowRef, narrow, [leftZoneRef]);
   const row2Edges = useScrollEdges(row2Ref, narrow);
@@ -1112,6 +1261,10 @@ export default function AppHeader({
   // is the SAME set Shell.jsx's `switchModule` reads to decide whether a tab switch keeps org
   // scope — one list, so this tab strip and that routing decision can never drift apart.
   const visibleModules = org ? MODULES.filter((m) => ORG_CAPABLE_MODULES.has(m.id)) : MODULES;
+  // B2671348 — short mouse window: one header row (switcher + inline toolbar). `merged` is the one
+  // flag every layout branch reads; `singleRow` (Food landscape) keeps its own safe-area padding.
+  const shortMerge = shortChromeOn;
+  const merged = singleRow || shortMerge;
   const moduleTabButtons = visibleModules.map((m) => (
     <ModuleTab key={m.id} m={m} isActive={m.id === module} onClick={() => onSwitch && onSwitch(m.id)} />
   ));
@@ -1135,6 +1288,7 @@ export default function AppHeader({
       /* The scope marker AnchoredMenu stamps onto its portalled panels, so a menu opened FROM the
          header can be recognised as ours after it leaves this subtree. */
       data-menu-scope="app-header"
+      data-short-chrome={shortMerge ? "1" : undefined}
       /* ⛔ B1173(×2) — ONE STYLE, IN AND OUT OF FULLSCREEN. There is deliberately no `fullscreen`
          branch here any more: both rows stay in flow, at the top, always. The mode is still
          REPORTED (`data-fullscreen`) so a headless check can prove exactly one header claims it —
@@ -1200,7 +1354,7 @@ export default function AppHeader({
             window. That is what "navigation wins" buys. Narrow (phone) is untouched — the row
             scrolls sideways there and the zoneFixed no-shrink still applies. (Dropdowns portal to
             <body>, so overflow:hidden here never clips a menu.) */}
-        <div ref={leftZoneRef} data-header-zone="left" style={{ display: "flex", alignItems: "center", gap: 4, paddingLeft: 9, minWidth: 0, ...(narrow ? { flex: 1, ...zoneFixed } : { flex: "0 1 auto", maxWidth: "60%", overflow: "hidden" }), ...(singleRow ? { flex: "0 0 auto" } : null) }}>
+        <div ref={leftZoneRef} data-header-zone="left" style={{ display: "flex", alignItems: "center", gap: 4, paddingLeft: 9, minWidth: 0, ...(narrow ? { flex: 1, ...zoneFixed } : { flex: "0 1 auto", maxWidth: "60%", overflow: "hidden" }), ...(singleRow ? { flex: "0 0 auto" } : null), ...(shortMerge ? { flex: "0 1 auto", maxWidth: "none", overflow: "hidden" } : null) }}>
           {/* Logo — the Planyr brand mark + wordmark (BrandMark, theme-aware).
               Also a secondary route to the Dashboard (the labeled crumb is primary, B192).
               B1128272 — `onLogoDashboard`/`logoDashboardTitle` let a caller (Schedule) give
@@ -1232,6 +1386,10 @@ export default function AppHeader({
           {onSelectProject && (
             <>
               <span style={{ width: 1, height: 14, background: LINE, flex: "none", margin: "0 4px" }} />
+              {/* Short window: the crumb row is CLIPPED to its own box. Squeezed below its natural width its children
+                  paint past it; in the two-row header that spill ran off the zone's own clipped edge, but here the
+                  module switcher sits right after it and the spill (project name, plan chip) drew over the switcher. */}
+              <ShortCrumbClip on={shortMerge} clipRef={crumbClipRef} squeeze={crumbTight}>
               <ProjectBreadcrumb
                 currentProject={currentProject}
                 accent={accent}
@@ -1251,9 +1409,12 @@ export default function AppHeader({
                 planSlot={trailingCrumbFor(module, planSlot)}
                 narrow={narrow}
                 rowRef={rowRef}
+                shortCompact={shortMerge ? crumbTight : 0}
               />
+              </ShortCrumbClip>
             </>
           )}
+          {shortMerge && <ModuleSwitcher modules={visibleModules} activeId={module} onSwitch={onSwitch} />}
         </div>
 
         {/* Center zone — the jurisdiction badge.
@@ -1267,10 +1428,16 @@ export default function AppHeader({
             the two cases a true centre cannot serve, because a visible off-centre chip beats a sliver
             and beats a silently collapsed one.
             On a phone (`narrow`) the row scrolls sideways, so the badge keeps its natural width. */}
-        {singleRow && (
-          <div data-header-toolbar-inline="1" style={{ flex: "1 1 0%", minWidth: 0, display: "flex", alignItems: "center", padding: "0 6px" }}>{toolbarContent}</div>
+        {merged && (
+          <div ref={shortMerge ? inlineZoneRef : undefined} data-header-toolbar-inline="1" style={{ flex: "1 1 0%", minWidth: 0, display: "flex", alignItems: "center", gap: 4, padding: "0 6px", ...(shortMerge ? { justifyContent: "flex-end", overflow: "hidden", minWidth: inlineMin } : null) }}>
+            {/* The jurisdiction badge rides here too, taking only what the toolbar leaves (it truncates, then
+                hides): the toolbar's budget ignores it, so navigation and actions always win. */}
+            {shortMerge && centerContent ? <div ref={inlineBadgeRef} data-header-center-inline="1" data-hidden={badgeHidden ? "1" : undefined} style={{ flex: "1 1 0%", minWidth: 0, overflow: "hidden", display: badgeHidden ? "none" : "flex", alignItems: "center", justifyContent: "center" }}>{centerContent}</div> : null}
+            {shortMerge && toolbarCenter ? <div ref={inlineCenterRef} style={{ display: "inline-flex", alignItems: "center", gap: 4, flex: "none", ...(centerContent ? null : { marginRight: "auto" }) }}>{toolbarCenter}</div> : null}
+            <ToolbarBudgetContext.Provider value={toolbarBudgetCtx}>{toolbarContent}</ToolbarBudgetContext.Provider>
+          </div>
         )}
-        {!singleRow && (
+        {!merged && (
         <>
         <div
           ref={centerZoneRef}
@@ -1314,7 +1481,7 @@ export default function AppHeader({
           data-header-zone="right"
           style={{
             flex: narrow ? "1 0 auto" : "0 0 auto", display: "flex", alignItems: "center",
-            justifyContent: "flex-end", gap: 6, paddingRight: 9, ...(singleRow ? { flex: "0 0 auto" } : null),
+            justifyContent: "flex-end", gap: 6, paddingRight: 9, ...(merged ? { flex: "0 0 auto" } : null),
           }}
         >
           {/* The compact, app-wide save indicator (NEW-1): one shared component, driven by
@@ -1437,7 +1604,7 @@ export default function AppHeader({
         // B1610640 — see Row 1's identical wrapper comment above: the chevrons move to a
         // non-scrolling `position:relative` wrapper around `row2Ref` so they stop scrolling with
         // the row's own content.
-        <div data-header-row2="1" style={{ position: "relative", ...(singleRow ? { display: "none" } : null) }}>
+        <div data-header-row2="1" style={{ position: "relative", ...(merged ? { display: "none" } : null) }}>
         <div ref={row2Ref} data-header-row="2" className={narrow ? "no-hscrollbar" : undefined} style={{ minHeight: HEADER_ROW_H, display: "flex", alignItems: "center", position: "relative", flexWrap: "nowrap", justifyContent: "flex-end", minWidth: 0, borderTop: `1px solid ${LINE}`, WebkitMaskImage: row2Mask, maskImage: row2Mask, ...rowScroll }}>
           {/* Left zone — module tabs. B1012560: content-sized (`"none"` = `0 0 auto`) and
               never shrinks, same as the 2-zone layout's tabs zone below — primary navigation
@@ -1490,7 +1657,7 @@ export default function AppHeader({
               already consumes the row's entire slack and the toolbar is the last item. Narrow
               (phone) is untouched — `1 0 auto`, exactly as before. */}
           <div ref={row2RightZoneRef} style={{ flex: narrow ? "1 0 auto" : "none", display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: 6, minWidth: narrow ? "auto" : 0, gap: 4, overflow: narrow ? "visible" : "hidden" }}>
-            <ToolbarBudgetContext.Provider value={toolbarBudgetCtx}>{singleRow ? null : toolbarContent}</ToolbarBudgetContext.Provider>
+            <ToolbarBudgetContext.Provider value={toolbarBudgetCtx}>{merged ? null : toolbarContent}</ToolbarBudgetContext.Provider>
           </div>
         </div>
         {row2Chevrons}
@@ -1520,7 +1687,7 @@ export default function AppHeader({
         // The module tab strip stretches the same additional 10px — the same disclosed trade-off
         // the 26→30 move already made, just one more step of it.
         // B1610640 — same non-scrolling wrapper as the branch above; see its comment.
-        <div data-header-row2="1" style={{ position: "relative", ...(singleRow ? { display: "none" } : null) }}>
+        <div data-header-row2="1" style={{ position: "relative", ...(merged ? { display: "none" } : null) }}>
         <div ref={row2Ref} data-header-row="2" className={narrow ? "no-hscrollbar" : undefined} style={{ height: HEADER_ROW_H, display: "flex", alignItems: "center", position: "relative", borderTop: `1px solid ${LINE}`, WebkitMaskImage: row2Mask, maskImage: row2Mask, ...rowScroll }}>
 
           {/* Module tabs — the planner's own workspace navigation. Omitted entirely on a
@@ -1563,7 +1730,7 @@ export default function AppHeader({
               overflow: narrow ? "visible" : "hidden",
             }}
           >
-            <ToolbarBudgetContext.Provider value={toolbarBudgetCtx}>{singleRow ? null : toolbarContent}</ToolbarBudgetContext.Provider>
+            <ToolbarBudgetContext.Provider value={toolbarBudgetCtx}>{merged ? null : toolbarContent}</ToolbarBudgetContext.Provider>
           </div>
         </div>
         {row2Chevrons}
