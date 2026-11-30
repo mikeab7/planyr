@@ -8,13 +8,11 @@
  * The browser proof is the width sweep (its 450-tall rows now run this layout) plus the resize sweep
  * recorded on the ledger item; this suite pins the rules that make it so by reading the real source.
  */
+// source-scan: the short-window header is media-query + layout wiring that cannot run in node; the width sweep drives it in a real browser.
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { srcRead } from "./helpers/srcRead.js";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const header = readFileSync(join(ROOT, "src/shared/ui/AppHeader.jsx"), "utf8");
+const header = srcRead("src/shared/ui/AppHeader.jsx");
 
 describe("short-window chrome (owner pick C)", () => {
   it("is keyed on window HEIGHT and a FINE pointer, never on width alone", () => {
