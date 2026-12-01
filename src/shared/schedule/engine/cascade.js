@@ -401,6 +401,55 @@ export const stripAncestorPredecessors = tasks => {
   return { tasks: fixed, removed };
 };
 
+// Banner-every-load fix (2026-12-01, Grand Port Master Schedule: #370 Execute Contract <-> #371 Provide
+// Lender Consent named each other as predecessor). A plain predecessor LOOP can never converge either:
+// each recompute pushes both rows later, the 12-pass cap stops mid-ratchet, the un-converged dates are
+// saved and the next load ratchets further (04/16/27 became 06/24/27 and the task silently stopped being
+// overdue-red). validatePredEdit refuses a NEW loop at entry; this repairs data that already holds one by
+// dropping, for each loop, the ONE link that points BACKWARD in row order (the predecessor sits BELOW the
+// task: the same "work flows top to bottom" reading a person uses), so the link that looks intended stays.
+// Returns the fixed tasks plus `removed` ({id, name, droppedIds}) for a LOUD notice. Pure; unit-tested.
+export const stripCyclicPredecessors = tasks => {
+  const list = Array.isArray(tasks) ? tasks : [];
+  const idx = new Map(); list.forEach((t, i) => { if (t) idx.set(t.id, i); });
+  const preds = new Map(); list.forEach(t => { if (t) preds.set(t.id, normPreds(t.predecessors).map(p => p.id).filter(x => idx.has(x) && x !== t.id)); });
+  const dropped = new Map();   // task id -> Set of dropped predecessor ids
+  const findCycle = () => {
+    const color = new Map(), stack = [];
+    const visit = (u) => {
+      color.set(u, 1); stack.push(u);
+      for (const p of preds.get(u) || []) {
+        if (color.get(p) === 1) return stack.slice(stack.indexOf(p));   // nodes of the loop, each depends on the next
+        if (!color.get(p)) { const c = visit(p); if (c) return c; }
+      }
+      stack.pop(); color.set(u, 2); return null;
+    };
+    for (const t of list) { if (t && !color.get(t.id)) { const c = visit(t.id); if (c) return c; } }
+    return null;
+  };
+  for (let guard = 0; guard < 1000; guard++) {
+    const cyc = findCycle(); if (!cyc) break;
+    let best = null;   // edge (task -> pred) with the most "backward" row distance
+    cyc.forEach((u, i) => {
+      const p = cyc[(i + 1) % cyc.length];
+      const score = idx.get(p) - idx.get(u);
+      if (!best || score > best.score) best = { u, p, score };
+    });
+    preds.set(best.u, preds.get(best.u).filter(x => x !== best.p));
+    if (!dropped.has(best.u)) dropped.set(best.u, new Set());
+    dropped.get(best.u).add(best.p);
+  }
+  if (!dropped.size) return { tasks: list, removed: [] };
+  const removed = [];
+  const fixed = list.map(t => {
+    if (!t || !dropped.has(t.id)) return t;
+    const d = dropped.get(t.id);
+    removed.push({ id: t.id, name: t.name || t.title || ("Task " + t.id), parentId: t.parentId, droppedIds: [...d] });
+    return { ...t, predecessors: normPreds(t.predecessors).filter(p => !d.has(p.id)) };
+  });
+  return { tasks: fixed, removed };
+};
+
 // B836 — load-path glue: run the normal recompute (cascade → rollup) on a project's already-stripped
 // tasks AND record any drift it corrected into `driftSink`. Keeps the load sites DRY and identical.
 // NEW-1 (B1696640) — ALSO strips any ancestor-predecessor edge before the recompute ever runs (that
@@ -408,11 +457,14 @@ export const stripAncestorPredecessors = tasks => {
 // `ancestorSink`. A row whose predecessors were just repaired is reported ONLY there, not a second
 // time in `driftSink` too — its date moved BECAUSE of the repair, so the ancestor notice is the
 // complete explanation and a duplicate "recalculated" line would just be confusing noise.
-export const recascadeWithDrift = (tasks, pid, projName, driftSink, ancestorSink) => {
-  const { tasks: clean, removed } = stripAncestorPredecessors(tasks);
+// A plain predecessor loop (stripCyclicPredecessors above) is repaired the same way into `cycleSink`.
+export const recascadeWithDrift = (tasks, pid, projName, driftSink, ancestorSink, cycleSink) => {
+  const { tasks: noAnc, removed } = stripAncestorPredecessors(tasks);
   if (removed.length && ancestorSink) ancestorSink.push({ project: projName, pid, tasks: removed });
+  const { tasks: clean, removed: cycRemoved } = stripCyclicPredecessors(noAnc);
+  if (cycRemoved.length && cycleSink) cycleSink.push({ project: projName, pid, tasks: cycRemoved });
   const out = recomputeSchedule(clean);                 // the recompute returns NEW objects — `clean` keeps its stored starts for the diff
-  const removedIds = new Set(removed.map(r => r.id));
+  const removedIds = new Set([...removed, ...cycRemoved].map(r => r.id));
   const dr = detectCascadeDrift(clean, out).filter(d => !removedIds.has(d.id));
   if (dr.length) driftSink.push({ project: projName, pid, tasks: dr });
   return out;

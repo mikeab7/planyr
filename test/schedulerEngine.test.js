@@ -4005,7 +4005,7 @@ describe("NEW-1 — the fix is wired into the real source + engine mirror (anti-
     expect(mjs).toContain("export const stripAncestorPredecessors =");
   });
   it("both real load paths strip ancestor predecessors before recomputing, and surface it loudly", () => {
-    expect((src.match(/recascadeWithDrift\(tasks, pid, d\.projects\[pid\]\.name \|\| pid, driftFound, ancestorFound\)/g) || []).length).toBe(2);
+    expect((src.match(/recascadeWithDrift\(tasks, pid, d\.projects\[pid\]\.name \|\| pid, driftFound, ancestorFound, cycleFound\)/g) || []).length).toBe(2);
     expect(src).toContain("setAncestorPredNotice");
     expect(src).toContain("ancestorPredNotice && ancestorPredNotice.length > 0");
   });
@@ -4029,7 +4029,7 @@ describe("NEW-2 — banners carry a row ID and jump to the row on click (anti-dr
     expect(src).toMatch(/onClick=\{\(\) => goToTask\(data\.aPid, t\.id\)\}/);
   });
   it("recascadeWithDrift threads the project id (pid) through to the notice, for disambiguation across same-named projects", () => {
-    expect(src).toMatch(/const recascadeWithDrift = \(tasks, pid, projName, driftSink, ancestorSink\) => \{/);
+    expect(src).toMatch(/const recascadeWithDrift = \(tasks, pid, projName, driftSink, ancestorSink, cycleSink\) => \{/);
     expect(src).toMatch(/driftSink\.push\(\{ project: projName, pid, tasks: dr \}\);/);
   });
 });
