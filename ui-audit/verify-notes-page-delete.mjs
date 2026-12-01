@@ -1,4 +1,4 @@
-/* verify-notes-page-delete — owner constraint #64 (2026-11-30, pick "D" over four mockups):
+/* verify-notes-page-delete — owner constraint #65 (2026-11-30, pick "D" over four mockups):
  * DELETING A NOTES PAGE ASKS ONLY WHEN SUBPAGES WOULD GO TOO.
  *
  * Drives the real app (real mouse, real keys) and judges the STORED tree, never the paint alone:

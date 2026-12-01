@@ -1,4 +1,4 @@
-/* What happens when someone picks Delete on a Notes page (owner constraint #64, 2026-11-30).
+/* What happens when someone picks Delete on a Notes page (owner constraint #65, 2026-11-30).
  *
  * Owner pick "D — ask only when subpages go": a page on its own is deleted at once and the Undo
  * toast is the way back; a page that would take subpages with it first shows, in the list, every

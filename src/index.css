@@ -237,6 +237,9 @@
   --warn-border:   #E0BC7A;
   --danger-bg:     #FBE4E0;
   --danger-border: #E4AFA9;
+  /* Floating banners (NoticeCard, owner pick "B: Panel card" 2026-11-30): the neutral kind-square and the card's lift off the map. */
+  --notice-tile:   #EEF1F4;
+  --notice-shadow: 0 12px 32px rgba(10, 14, 20, 0.30);
   --success-bg:    #ECF7F0;
   --success-border:#C3E2CF;
   /* B1091712 — the info tint the mobile comp-entry sheet's LEASE type badge sits on, pairing
@@ -446,6 +449,8 @@
   --warn-border:   #6B531F;
   --danger-bg:     #331917;
   --danger-border: #6B2F2C;
+  --notice-tile:   #2A2E37;
+  --notice-shadow: 0 12px 32px rgba(0, 0, 0, 0.60);
   --success-bg:    #16301F;
   --success-border:#2C6B45;
   /* B1091712 — dark counterpart of the light-block --info-bg above. */
@@ -1227,3 +1232,8 @@ html[data-notes-typing="1"] [data-testid="help-report-fab"] { display: none !imp
    a short bar slides across the track. transform-only, so it runs on the compositor — no JavaScript, no rAF. */
 @keyframes regrade-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 @media (prefers-reduced-motion: reduce) { .regrade-indeterminate { animation: none !important; transform: translateX(0) !important; opacity: .5; } }
+
+/* B2671348 (owner pick C) — the one-row SHORT-window header, squeezed past its last step: rather than the clip
+   SLICING a crumb, every crumb button inside it may ellipsise below the shared crumb floor (still a "…" + ▾,
+   never cut). Set only by AppHeader's ShortCrumbClip at squeeze level 3; nothing else carries the attribute. */
+[data-short-crumb-clip="3"] button { min-width: 0 !important; max-width: 100% !important; }

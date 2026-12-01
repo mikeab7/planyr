@@ -781,7 +781,7 @@ ok("the branch about to be deleted has a SUBPAGE under it — a flat delete woul
 
 await rowAction(page1, "rm");
 await page.waitForTimeout(300);
-ok("a page WITH subpages asks, inline in the list rather than with a dialog box (constraint #64)", await tb(`notes-del-${page1}-yes`).count() === 1);
+ok("a page WITH subpages asks, inline in the list rather than with a dialog box (constraint #65)", await tb(`notes-del-${page1}-yes`).count() === 1);
 ok("...and it SAYS how many pages go, counting the page itself, in the question and on the button",
   new RegExp(`These ${doomedBranch.length} pages go to the Bin`).test(await tb(`notes-del-${page1}`).innerText())
   && (await tb(`notes-del-${page1}-yes`).innerText()).trim() === `Delete ${doomedBranch.length} pages`,

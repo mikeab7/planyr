@@ -519,7 +519,7 @@ async function sweepRail(page, label) {
   else {
     await del.click();
     await pacedWait(page, 300);
-    /* Owner constraint #64: a page with no subpages goes at once; a page WITH subpages asks once,
+    /* Owner constraint #65: a page with no subpages goes at once; a page WITH subpages asks once,
      * and that answer is `<testid>-yes`. Press it only when the plan asked. */
     const yes = page.locator('[data-testid="notes-del-p2-yes"]').first();
     if (await yes.count()) { await yes.click(); }

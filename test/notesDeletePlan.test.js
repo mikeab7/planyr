@@ -1,4 +1,4 @@
-/* Owner constraint #64 (2026-11-30): deleting a Notes page asks ONLY when subpages would go too. */
+/* Owner constraint #65 (2026-11-30): deleting a Notes page asks ONLY when subpages would go too. */
 // source-scan: the last block guards that the old ✓/✕ inline confirm and the top-of-page undo strip stay gone.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";

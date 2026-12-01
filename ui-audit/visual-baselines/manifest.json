@@ -6,90 +6,90 @@
   "surfaces": {
     "map-landing": {
       "light": {
-        "approvedAt": "2026-11-10",
-        "approvedCommit": "d77355216",
-        "note": "B2671209: the Site Planner left module rail is 8px wider on desktop (62 instead of 54: a reserved scrollbar strip so a classic scrollbar no longer covers the labels or scrolls the rail sideways), so the canvas beside it starts 8px further right. Intentional; touches only the two Site Planner surfaces' desktop pictures. [CI-authored by run 42749734639 on d7735521683d9bf1248ee862943d589d85de213f]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "dark": {
-        "approvedAt": "2026-11-10",
-        "approvedCommit": "d77355216",
-        "note": "B2671209: the Site Planner left module rail is 8px wider on desktop (62 instead of 54: a reserved scrollbar strip so a classic scrollbar no longer covers the labels or scrolls the rail sideways), so the canvas beside it starts 8px further right. Intentional; touches only the two Site Planner surfaces' desktop pictures. [CI-authored by run 42749734639 on d7735521683d9bf1248ee862943d589d85de213f]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "light--phone": {
-        "approvedAt": "2026-10-29",
-        "approvedCommit": "52e1779f4",
-        "note": "B2479568: the map landing view is centred mid-country (a located point in a state the app has no region for), so Texas-only layer rows no longer list there; the Jurisdictions group disappears from the Imagery & Layers card's left list on the first screen until the map is over a place a source serves. [CI-authored by run 40798609879 on 52e1779f4fd83b640cd92e4202b786a428509ee8]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "dark--phone": {
-        "approvedAt": "2026-10-29",
-        "approvedCommit": "52e1779f4",
-        "note": "B2479568: the map landing view is centred mid-country (a located point in a state the app has no region for), so Texas-only layer rows no longer list there; the Jurisdictions group disappears from the Imagery & Layers card's left list on the first screen until the map is over a place a source serves. [CI-authored by run 40798609879 on 52e1779f4fd83b640cd92e4202b786a428509ee8]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       }
     },
     "site-planner-header": {
       "light": {
-        "approvedAt": "2026-11-10",
-        "approvedCommit": "d77355216",
-        "note": "B2671209: the Site Planner left module rail is 8px wider on desktop (62 instead of 54: a reserved scrollbar strip so a classic scrollbar no longer covers the labels or scrolls the rail sideways), so the canvas beside it starts 8px further right. Intentional; touches only the two Site Planner surfaces' desktop pictures. [CI-authored by run 42749734639 on d7735521683d9bf1248ee862943d589d85de213f]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "dark": {
-        "approvedAt": "2026-11-10",
-        "approvedCommit": "d77355216",
-        "note": "B2671209: the Site Planner left module rail is 8px wider on desktop (62 instead of 54: a reserved scrollbar strip so a classic scrollbar no longer covers the labels or scrolls the rail sideways), so the canvas beside it starts 8px further right. Intentional; touches only the two Site Planner surfaces' desktop pictures. [CI-authored by run 42749734639 on d7735521683d9bf1248ee862943d589d85de213f]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "light--phone": {
-        "approvedAt": "2026-10-29",
-        "approvedCommit": "52e1779f4",
-        "note": "B2479568: the map landing view is centred mid-country (a located point in a state the app has no region for), so Texas-only layer rows no longer list there; the Jurisdictions group disappears from the Imagery & Layers card's left list on the first screen until the map is over a place a source serves. [CI-authored by run 40798609879 on 52e1779f4fd83b640cd92e4202b786a428509ee8]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "dark--phone": {
-        "approvedAt": "2026-10-29",
-        "approvedCommit": "52e1779f4",
-        "note": "B2479568: the map landing view is centred mid-country (a located point in a state the app has no region for), so Texas-only layer rows no longer list there; the Jurisdictions group disappears from the Imagery & Layers card's left list on the first screen until the map is over a place a source serves. [CI-authored by run 40798609879 on 52e1779f4fd83b640cd92e4202b786a428509ee8]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       }
     },
     "site-planner-left-rail": {
       "light": {
-        "approvedAt": "2026-11-10",
-        "approvedCommit": "d77355216",
-        "note": "B2671209: the Site Planner left module rail is 8px wider on desktop (62 instead of 54: a reserved scrollbar strip so a classic scrollbar no longer covers the labels or scrolls the rail sideways), so the canvas beside it starts 8px further right. Intentional; touches only the two Site Planner surfaces' desktop pictures. [CI-authored by run 42749734639 on d7735521683d9bf1248ee862943d589d85de213f]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "dark": {
-        "approvedAt": "2026-11-10",
-        "approvedCommit": "d77355216",
-        "note": "B2671209: the Site Planner left module rail is 8px wider on desktop (62 instead of 54: a reserved scrollbar strip so a classic scrollbar no longer covers the labels or scrolls the rail sideways), so the canvas beside it starts 8px further right. Intentional; touches only the two Site Planner surfaces' desktop pictures. [CI-authored by run 42749734639 on d7735521683d9bf1248ee862943d589d85de213f]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "light--phone": {
-        "approvedAt": "2026-10-29",
-        "approvedCommit": "52e1779f4",
-        "note": "B2479568: the map landing view is centred mid-country (a located point in a state the app has no region for), so Texas-only layer rows no longer list there; the Jurisdictions group disappears from the Imagery & Layers card's left list on the first screen until the map is over a place a source serves. [CI-authored by run 40798609879 on 52e1779f4fd83b640cd92e4202b786a428509ee8]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "dark--phone": {
-        "approvedAt": "2026-10-29",
-        "approvedCommit": "52e1779f4",
-        "note": "B2479568: the map landing view is centred mid-country (a located point in a state the app has no region for), so Texas-only layer rows no longer list there; the Jurisdictions group disappears from the Imagery & Layers card's left list on the first screen until the map is over a place a source serves. [CI-authored by run 40798609879 on 52e1779f4fd83b640cd92e4202b786a428509ee8]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       }
     },
     "library": {
       "light": {
-        "approvedAt": "2026-11-24",
-        "approvedCommit": "c86c5c410",
-        "note": "B2671320: the Dashboard is owner-only, so a signed-out visitor's first breadcrumb on Library reads Map instead of Dashboard (intentional, constraint #62). Only the Library surface's breadcrumb text region changes. [CI-authored by run 45331324373 on c86c5c410abd8d39b93cbfc86fc8ab194ba2a983]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "dark": {
-        "approvedAt": "2026-11-24",
-        "approvedCommit": "c86c5c410",
-        "note": "B2671320: the Dashboard is owner-only, so a signed-out visitor's first breadcrumb on Library reads Map instead of Dashboard (intentional, constraint #62). Only the Library surface's breadcrumb text region changes. [CI-authored by run 45331324373 on c86c5c410abd8d39b93cbfc86fc8ab194ba2a983]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "light--phone": {
-        "approvedAt": "2026-11-24",
-        "approvedCommit": "c86c5c410",
-        "note": "B2671320: the Dashboard is owner-only, so a signed-out visitor's first breadcrumb on Library reads Map instead of Dashboard (intentional, constraint #62). Only the Library surface's breadcrumb text region changes. [CI-authored by run 45331324373 on c86c5c410abd8d39b93cbfc86fc8ab194ba2a983]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       },
       "dark--phone": {
-        "approvedAt": "2026-11-24",
-        "approvedCommit": "c86c5c410",
-        "note": "B2671320: the Dashboard is owner-only, so a signed-out visitor's first breadcrumb on Library reads Map instead of Dashboard (intentional, constraint #62). Only the Library surface's breadcrumb text region changes. [CI-authored by run 45331324373 on c86c5c410abd8d39b93cbfc86fc8ab194ba2a983]"
+        "approvedAt": "2026-11-30",
+        "approvedCommit": "2c4bc1ac6",
+        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
       }
     }
   }

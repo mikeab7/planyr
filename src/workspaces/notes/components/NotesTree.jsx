@@ -19,7 +19,7 @@
  *
  * NO DIALOG BOXES (house rule, CLAUDE.md → KEY DECISIONS). Renaming is an inline field (Enter
  * commits, Esc cancels), deleting a page ASKS ONLY WHEN SUBPAGES WOULD GO TOO (owner constraint
- * #64): a lone page goes at once with an Undo toast; a branch opens, tints every page that would
+ * #65): a lone page goes at once with an Undo toast; a branch opens, tints every page that would
  * go and shows one Delete N pages / Keep strip under it (`lib/notesDeletePlan.js`), and moving is an inline panel that opens under the row — never `window.prompt` / `confirm`
  * / `alert`.
  *
@@ -187,7 +187,7 @@ function RenameField({ value, onCommit, onCancel, testid }) {
   );
 }
 
-/** The ONE question a Notes delete may ask (owner constraint #64, pick "D"): shown only when a page
+/** The ONE question a Notes delete may ask (owner constraint #65, pick "D"): shown only when a page
  *  would take subpages with it, under the branch, which is open and tinted so every page that
  *  would go is on screen. It states the count in the person's words and offers exactly two
  *  answers. Keep has the focus, so Enter never deletes by accident; Escape or a click anywhere
@@ -579,7 +579,7 @@ function TreeRow({
         fontWeight: weight,
         /* A page a pending delete would take is tinted the SAME way whether or not it is the
            selected one — the plum selection is set aside while the question is up, so nothing
-           ever reads as red-on-plum (constraint #64). */
+           ever reads as red-on-plum (constraint #65). */
         background: doomed ? "var(--danger-bg)" : selected ? "var(--accent-notes)" : dropping ? "var(--surface-page)" : hover ? "var(--surface-page)" : "transparent",
         color: doomed ? "var(--text-primary)" : selected ? "var(--on-accent-notes)" : "var(--text-primary)",
         borderColor: doomed ? "var(--danger-border)" : dropping ? "var(--accent-notes)" : selected ? "var(--accent-notes)" : "transparent",
@@ -1057,7 +1057,7 @@ export default function NotesTree({
   const toggle = (id) => setExpanded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const commitRename = (id, text) => { setEditingId(null); onRename(id, text); };
-  /* THE DELETE RULE (owner constraint #64): `deletePlan` decides. A page with no subpages goes
+  /* THE DELETE RULE (owner constraint #65): `deletePlan` decides. A page with no subpages goes
    * at once (the Undo toast is the way back); a page with subpages opens its branch, tints every
    * page that would go, and asks once. `askRef` remembers which branches were opened FOR the
    * question, so Keep closes exactly those and the list is left as the person had it. */

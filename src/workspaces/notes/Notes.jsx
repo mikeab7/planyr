@@ -1193,7 +1193,7 @@ export default function Notes({
     if (r.restored && r.pageIds.length) goToPage(r.pageIds[0]);
   }, [persistTree, treeNow, goToPage]);
 
-  /* THE WAY BACK FROM A DELETE (owner constraint #64) rides on the app's ONE toast host, bottom
+  /* THE WAY BACK FROM A DELETE (owner constraint #65) rides on the app's ONE toast host, bottom
    * centre, like every other undo in Planyr — never a strip across the top of the page. It names
    * the page and how many subpages went with it, Undo restores the whole cascade, and the toast's
    * ✕ just lets it go (the page stays in the Bin for 30 days either way). */

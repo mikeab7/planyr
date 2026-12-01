@@ -101,7 +101,7 @@ for (const engine of ["webkit", "chromium"]) {
     const more2 = await env.page.locator('[data-testid="notes-row-more-p2"]').first().boundingBox();
     await env.page.touchscreen.tap(more2.x + more2.width / 2, more2.y + more2.height / 2); await pacedWait(env.page, 350);
     await env.page.locator('[data-testid="notes-menu-rm-p2"]').tap(); await pacedWait(env.page, 350);
-    // A lone page goes at once (constraint #64); a page with subpages asks once.
+    // A lone page goes at once (constraint #65); a page with subpages asks once.
     if (await env.page.locator('[data-testid="notes-del-p2-yes"]').count()) await env.page.locator('[data-testid="notes-del-p2-yes"]').tap();
     await pacedWait(env.page, 600);
     const t2 = await stored(env.page);

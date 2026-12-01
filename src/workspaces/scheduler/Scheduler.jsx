@@ -34,6 +34,7 @@ import ScheduleOwnerList from "./components/ScheduleOwnerList.jsx";
 import ScheduleCrumb from "./components/ScheduleCrumb.jsx";
 import AgendaView from "./components/AgendaView.jsx";
 import ScheduleLoadState from "./components/ScheduleLoadState.jsx";
+import NoticeCard from "../../shared/ui/NoticeCard.jsx";
 import FloatingNotice from "../../shared/ui/FloatingNotice.jsx";
 import { FONT_SIZE, SPACE } from "../../shared/ui/designTokens.js";
 import { RADIUS } from "../../shared/ui/radius.js";
@@ -1168,17 +1169,8 @@ export default function Scheduler({
       </div>
       {deleteNotice && (
         <FloatingNotice testId="schedule-delete-failed">
-          <div role="alert" style={{
-            display: "flex", alignItems: "center", gap: SPACE.md, padding: `${SPACE.sm}px ${SPACE.md}px`, borderRadius: RADIUS.md,
-            background: "var(--bg)", color: "var(--text-primary)",
-            border: "1px solid var(--danger)", fontSize: FONT_SIZE.control, lineHeight: 1.4,
-          }}>
-            <span style={{ flex: 1 }}>{deleteNotice}</span>
-            <button type="button" onClick={() => setDeleteNotice(null)} aria-label="Dismiss"
-              style={{ cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 600, background: "none", color: "var(--text-primary)", border: "none", padding: `${SPACE.xxs}px ${SPACE.xs}px` }}>
-              Dismiss
-            </button>
-          </div>
+          {/* The shared banner look (NoticeCard, owner pick "B: Panel card", 2026-11-30). */}
+          <NoticeCard role="alert" kind="error" title={deleteNotice} onDismiss={() => setDeleteNotice(null)} />
         </FloatingNotice>
       )}
     </div>
