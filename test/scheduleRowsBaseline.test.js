@@ -63,7 +63,7 @@ const { stripViewState } = makeViewStateModule();
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 function makeReseedHarness({ scheduleRowsAuthoritative, scheduleBase }) {
   const src = sliceBetween(
-    "const reseedScheduleBaseline = (doc) => {",
+    "const reseedScheduleBaseline = (doc, exceptPids) => {",
     "\n  const countTasks = (parsed) => {"
   );
   const fn = new Function(

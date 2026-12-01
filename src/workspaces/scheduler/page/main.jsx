@@ -314,6 +314,7 @@ function App() {
   // "cloud unreachable" so the banner doesn't wrongly tell them to check their connection.
   const [authRequired, setAuthRequired] = useState(false);
   const [driftNotice, setDriftNotice] = useState(null);   // B836 — non-pinned tasks whose saved start the load re-cascade corrected; surfaced loudly (banner)
+  const [cyclePredNotice, setCyclePredNotice] = useState(null);   // tasks whose predecessors formed a loop; the backward link was dropped on load
   const [ancestorPredNotice, setAncestorPredNotice] = useState(null);   // NEW-1 (B1696640) — tasks whose predecessors named their own parent/ancestor; the link was dropped on load
   const [staleNotice, setStaleNotice] = useState(false);
   const didInitialLoad = useRef(false);
@@ -511,10 +512,12 @@ function App() {
         setHolidaySet(buildHolidaySet(d.settings?.holidays || DEFAULT_HOLIDAYS));
         const driftFound = [];   // B836 — same drift surfacing on import / version-restore
         const ancestorFound = [];   // NEW-1 (B1696640) — same ancestor-predecessor repair on import / version-restore
+        const cycleFound = [];
         Object.keys(d.projects).forEach(pid => {
           let tasks = d.projects[pid].tasks.map(({_pinStart, __wasDirectEdit, ...t}) => t);
-          d.projects[pid] = {...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, driftFound, ancestorFound)};
+          d.projects[pid] = {...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, driftFound, ancestorFound, cycleFound)};
         });
+        if (cycleFound.length) setCyclePredNotice(cycleFound);
         if (driftFound.length) { setDriftNotice(driftFound); console.warn("[planar cascade-drift] imported/restored data had saved starts out of sync with predecessors (auto-recalculated, B835/B836):", driftFound); }
         if (ancestorFound.length) { setAncestorPredNotice(ancestorFound); console.warn("[planar ancestor-pred] imported/restored data had a task naming its own parent/ancestor as a predecessor (dropped, NEW-1):", ancestorFound); }
         try { window.storage.reseedScheduleBaseline && window.storage.reseedScheduleBaseline(d); } catch {}   // NEW-1 (2026-09-25) — see reseedScheduleBaseline's own header
@@ -558,28 +561,32 @@ function App() {
           setHolidaySet(buildHolidaySet(d.settings?.holidays || DEFAULT_HOLIDAYS));
           const driftFound = [];   // B836 — collect non-pinned tasks whose saved start the recompute corrected
           const ancestorFound = [];   // NEW-1 (B1696640) — collect tasks whose predecessors named their own parent/ancestor
+          const cycleFound = [];
           Object.keys(d.projects).forEach(pid => {
             let tasks = d.projects[pid].tasks.map(t => {
               const {_pinStart, __wasDirectEdit, pinnedStart, ...rest} = t;
               if (!needsPinClean && pinnedStart) rest.pinnedStart = true; // preserve intentional pins
               return rest;
             });
-            d.projects[pid] = {...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, driftFound, ancestorFound)};
+            d.projects[pid] = {...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, driftFound, ancestorFound, cycleFound)};
           });
+          if (cycleFound.length) { setCyclePredNotice(cycleFound); console.warn("[planar cycle-pred] predecessors formed a loop — the backward link was dropped and dates recalculated:", cycleFound); }
           if (driftFound.length) { setDriftNotice(driftFound); console.warn("[planar cascade-drift] saved starts that didn't match their predecessor chain were auto-recalculated on load (B835/B836):", driftFound); }
           if (ancestorFound.length) {
             setAncestorPredNotice(ancestorFound);
             console.warn("[planar ancestor-pred] a task named its own parent/ancestor as a predecessor — link dropped and dates recalculated (NEW-1):", ancestorFound);
-            // NEW-1 (B1696640) — this repair happens on the very-first-load path, which the normal
-            // autosave effect deliberately SKIPS (loading must never mint a new version on its own —
-            // that's what made two freshly-opened tabs fight, B1107680). Without an explicit save
-            // here, the corrected predecessors never reach storage, so the NEXT load re-reads the
-            // same broken link and shows the same notice again — exactly the "fires on every load"
-            // defect this item exists to end. attemptCloudSave strips view state itself
-            // (stripViewState), so it doesn't need the resolved `d` resolveViewState below produces.
-            attemptCloudSave(d);
           }
-          try { window.storage.reseedScheduleBaseline && window.storage.reseedScheduleBaseline(d); } catch {}   // NEW-1 (2026-09-25) — see reseedScheduleBaseline's own header; THE fix for the reported false "saved elsewhere" banner
+          // Banner-every-load fix — BOTH repairs must reach storage, or the next open re-reads the same
+          // stored values and shows the same banner again. (Before: only the ancestor repair saved, the
+          // drift repair never did; and on a rows-authoritative account the reseed below overwrote the
+          // diff baseline with the REPAIRED doc, so even the ancestor save saw "no change" and wrote
+          // nothing.) The load path deliberately skips the normal autosave (B1107680: loading must never
+          // mint a version on its own), so a repair saves explicitly. attemptCloudSave strips view state
+          // itself. The baseline is reseeded for every schedule EXCEPT the repaired ones, which keep their
+          // raw stored baseline so the write is a real diff and lands.
+          const repairedPids = new Set([...ancestorFound, ...cycleFound, ...driftFound].map(x => String(x.pid)));
+          if (repairedPids.size) attemptCloudSave(d);
+          try { window.storage.reseedScheduleBaseline && window.storage.reseedScheduleBaseline(d, repairedPids); } catch {}   // NEW-1 (2026-09-25) — see reseedScheduleBaseline's own header; THE fix for the reported false "saved elsewhere" banner
           setData(resolveViewState(d)); return;   // B1107680 — migrate the 13 view-state keys off the cloud doc on first read
         }
         // First load (Supabase empty) — seed from inline data or SEED constant
@@ -593,11 +600,12 @@ function App() {
           // strip+notice as the other two load paths rather than the bare recomputeSchedule this used
           // to call directly. No explicit save here — there's no stored doc yet to protect, and the
           // FIRST real save (of any edit) persists the already-clean result.
-          const seedAncestorFound = [];
+          const seedAncestorFound = [], seedCycleFound = [];
           Object.keys(d.projects).forEach(pid => {
             let tasks = d.projects[pid].tasks.map(({_pinStart, __wasDirectEdit, ...t}) => t);
-            d.projects[pid] = {...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, [], seedAncestorFound)};
+            d.projects[pid] = {...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, [], seedAncestorFound, seedCycleFound)};
           });
+          if (seedCycleFound.length) setCyclePredNotice(seedCycleFound);
           if (seedAncestorFound.length) {
             setAncestorPredNotice(seedAncestorFound);
             console.warn("[planar ancestor-pred] seed data had a task naming its own parent/ancestor as a predecessor (dropped, NEW-1):", seedAncestorFound);
@@ -3053,6 +3061,39 @@ function App() {
           </div>
         );
       })()}
+      {cyclePredNotice && cyclePredNotice.length > 0 && (() => {
+        // Predecessor LOOP repair (e.g. #370 Execute Contract <-> #371 Provide Lender Consent): a loop can
+        // never converge, each recompute pushed both rows later, so dates ran away and an overdue task
+        // stopped looking overdue. The load dropped the one link pointing backward and recalculated.
+        const flat = cyclePredNotice.flatMap(p => (p.tasks || []).map(t => ({...t, project: p.project, pid: p.pid})));
+        const n = flat.length;
+        const shown = flat.slice(0, 3);
+        const extra = n - shown.length;
+        return (
+          <div style={{background:"#fffbeb",borderBottom:"1px solid #fde68a",color:"#92400e",padding:"7px 14px",
+            display:"flex",alignItems:"flex-start",gap:10,fontSize:12.5,lineHeight:1.45,flexShrink:0,zIndex:31}}>
+            <span style={{fontSize:14,flexShrink:0}}>&#9888;</span>
+            <span style={{flex:1}}>
+              <strong>{n} task{n===1?"":"s"} had a predecessor loop (two rows each waiting on the other), so dates kept sliding later. The link pointing back up the list was removed and the dates recalculated.</strong>{" "}
+              {shown.map((t, i) => (
+                <React.Fragment key={t.pid + ":" + t.id}>
+                  {i > 0 ? "; " : ""}
+                  <span onClick={() => goToTask(t.pid, t.id)} title="Click to jump to this row"
+                    style={{cursor:"pointer", textDecoration:"underline", textDecorationStyle:"dotted"}}>
+                    {scheduleRowPrefix(data.projects, t.pid, data.aPid)}#{t.id} "{t.name}" (no longer waits on #{(t.droppedIds || []).join(", #")})
+                  </span>
+                </React.Fragment>
+              ))}
+              {extra > 0 ? `; +${extra} more` : ""}. Add the dependency back the other way round if you meant it.
+            </span>
+            <button onClick={()=>setCyclePredNotice(null)}
+              style={{flexShrink:0,cursor:"pointer",fontFamily:"inherit",fontSize:12,fontWeight:600,
+                background:"var(--bg)",border:"1px solid #fcd34d",color:"#92400e",borderRadius:5,padding:"4px 12px"}}>
+              Dismiss
+            </button>
+          </div>
+        );
+      })()}
       {driftNotice && driftNotice.length > 0 && (() => {
         // B836 — LOUD surface for cascade drift the load quietly corrected. A non-pinned task whose
         // SAVED start didn't match its predecessor chain (B835) used to be re-derived in silence,
@@ -3940,12 +3981,12 @@ installProjectOrderListener();
   // revs came from the real rows in readFromScheduleRows, and normalizing the DOCUMENT never moves
   // which rev the DATABASE is at. A no-op (silent return) for an account that isn't flipped, or
   // before readFromScheduleRows has run at all this session.
-  const reseedScheduleBaseline = (doc) => {
+  const reseedScheduleBaseline = (doc, exceptPids) => {
     try {
       if (!scheduleRowsAuthoritative || !doc || typeof doc !== "object" || !doc.projects) return;
       const decomposed = decomposeForDualWrite(stripViewState(doc));
       if (!decomposed) return;
-      decomposed.schedules.forEach(s => { scheduleBase[String(s.id)] = _deepClone(s.data); });
+      decomposed.schedules.forEach(s => { if (exceptPids && exceptPids.has(String(s.id))) return; scheduleBase[String(s.id)] = _deepClone(s.data); });
       indexBase = _deepClone(decomposed.index);
     } catch {}
   };

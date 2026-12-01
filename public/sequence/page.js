@@ -1397,6 +1397,7 @@
     recomputeSchedule: () => recomputeSchedule,
     rollupParentDates: () => rollupParentDates,
     stripAncestorPredecessors: () => stripAncestorPredecessors,
+    stripCyclicPredecessors: () => stripCyclicPredecessors,
     touchesSchedule: () => touchesSchedule
   });
   var applyMeetingBinding = (t, body, predEarly, drivingMeetingDate, minAfterDate) => {
@@ -1688,11 +1689,71 @@
     });
     return { tasks: fixed, removed };
   };
-  var recascadeWithDrift = (tasks, pid, projName, driftSink, ancestorSink) => {
-    const { tasks: clean, removed } = stripAncestorPredecessors(tasks);
+  var stripCyclicPredecessors = (tasks) => {
+    const list = Array.isArray(tasks) ? tasks : [];
+    const idx = /* @__PURE__ */ new Map();
+    list.forEach((t, i) => {
+      if (t) idx.set(t.id, i);
+    });
+    const preds = /* @__PURE__ */ new Map();
+    list.forEach((t) => {
+      if (t) preds.set(t.id, normPreds(t.predecessors).map((p) => p.id).filter((x) => idx.has(x) && x !== t.id));
+    });
+    const dropped = /* @__PURE__ */ new Map();
+    const findCycle = () => {
+      const color = /* @__PURE__ */ new Map(), stack = [];
+      const visit = (u) => {
+        color.set(u, 1);
+        stack.push(u);
+        for (const p of preds.get(u) || []) {
+          if (color.get(p) === 1) return stack.slice(stack.indexOf(p));
+          if (!color.get(p)) {
+            const c = visit(p);
+            if (c) return c;
+          }
+        }
+        stack.pop();
+        color.set(u, 2);
+        return null;
+      };
+      for (const t of list) {
+        if (t && !color.get(t.id)) {
+          const c = visit(t.id);
+          if (c) return c;
+        }
+      }
+      return null;
+    };
+    for (let guard = 0; guard < 1e3; guard++) {
+      const cyc = findCycle();
+      if (!cyc) break;
+      let best = null;
+      cyc.forEach((u, i) => {
+        const p = cyc[(i + 1) % cyc.length];
+        const score = idx.get(p) - idx.get(u);
+        if (!best || score > best.score) best = { u, p, score };
+      });
+      preds.set(best.u, preds.get(best.u).filter((x) => x !== best.p));
+      if (!dropped.has(best.u)) dropped.set(best.u, /* @__PURE__ */ new Set());
+      dropped.get(best.u).add(best.p);
+    }
+    if (!dropped.size) return { tasks: list, removed: [] };
+    const removed = [];
+    const fixed = list.map((t) => {
+      if (!t || !dropped.has(t.id)) return t;
+      const d = dropped.get(t.id);
+      removed.push({ id: t.id, name: t.name || t.title || "Task " + t.id, parentId: t.parentId, droppedIds: [...d] });
+      return { ...t, predecessors: normPreds(t.predecessors).filter((p) => !d.has(p.id)) };
+    });
+    return { tasks: fixed, removed };
+  };
+  var recascadeWithDrift = (tasks, pid, projName, driftSink, ancestorSink, cycleSink) => {
+    const { tasks: noAnc, removed } = stripAncestorPredecessors(tasks);
     if (removed.length && ancestorSink) ancestorSink.push({ project: projName, pid, tasks: removed });
+    const { tasks: clean, removed: cycRemoved } = stripCyclicPredecessors(noAnc);
+    if (cycRemoved.length && cycleSink) cycleSink.push({ project: projName, pid, tasks: cycRemoved });
     const out = recomputeSchedule(clean);
-    const removedIds = new Set(removed.map((r) => r.id));
+    const removedIds = new Set([...removed, ...cycRemoved].map((r) => r.id));
     const dr = detectCascadeDrift(clean, out).filter((d) => !removedIds.has(d.id));
     if (dr.length) driftSink.push({ project: projName, pid, tasks: dr });
     return out;
@@ -18901,6 +18962,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
     const [offlineFallback, setOfflineFallback] = useState15(false);
     const [authRequired, setAuthRequired] = useState15(false);
     const [driftNotice, setDriftNotice] = useState15(null);
+    const [cyclePredNotice, setCyclePredNotice] = useState15(null);
     const [ancestorPredNotice, setAncestorPredNotice] = useState15(null);
     const [staleNotice, setStaleNotice] = useState15(false);
     const didInitialLoad = useRef14(false);
@@ -19063,10 +19125,12 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           setHolidaySet(buildHolidaySet(d.settings?.holidays || DEFAULT_HOLIDAYS));
           const driftFound = [];
           const ancestorFound = [];
+          const cycleFound = [];
           Object.keys(d.projects).forEach((pid) => {
             let tasks = d.projects[pid].tasks.map(({ _pinStart, __wasDirectEdit, ...t }) => t);
-            d.projects[pid] = { ...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, driftFound, ancestorFound) };
+            d.projects[pid] = { ...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, driftFound, ancestorFound, cycleFound) };
           });
+          if (cycleFound.length) setCyclePredNotice(cycleFound);
           if (driftFound.length) {
             setDriftNotice(driftFound);
             console.warn("[planar cascade-drift] imported/restored data had saved starts out of sync with predecessors (auto-recalculated, B835/B836):", driftFound);
@@ -19114,14 +19178,19 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             setHolidaySet(buildHolidaySet(d2.settings?.holidays || DEFAULT_HOLIDAYS));
             const driftFound = [];
             const ancestorFound = [];
+            const cycleFound = [];
             Object.keys(d2.projects).forEach((pid) => {
               let tasks = d2.projects[pid].tasks.map((t) => {
                 const { _pinStart, __wasDirectEdit, pinnedStart, ...rest } = t;
                 if (!needsPinClean && pinnedStart) rest.pinnedStart = true;
                 return rest;
               });
-              d2.projects[pid] = { ...d2.projects[pid], tasks: recascadeWithDrift(tasks, pid, d2.projects[pid].name || pid, driftFound, ancestorFound) };
+              d2.projects[pid] = { ...d2.projects[pid], tasks: recascadeWithDrift(tasks, pid, d2.projects[pid].name || pid, driftFound, ancestorFound, cycleFound) };
             });
+            if (cycleFound.length) {
+              setCyclePredNotice(cycleFound);
+              console.warn("[planar cycle-pred] predecessors formed a loop — the backward link was dropped and dates recalculated:", cycleFound);
+            }
             if (driftFound.length) {
               setDriftNotice(driftFound);
               console.warn("[planar cascade-drift] saved starts that didn't match their predecessor chain were auto-recalculated on load (B835/B836):", driftFound);
@@ -19129,10 +19198,11 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             if (ancestorFound.length) {
               setAncestorPredNotice(ancestorFound);
               console.warn("[planar ancestor-pred] a task named its own parent/ancestor as a predecessor — link dropped and dates recalculated (NEW-1):", ancestorFound);
-              attemptCloudSave(d2);
             }
+            const repairedPids = new Set([...ancestorFound, ...cycleFound, ...driftFound].map((x) => String(x.pid)));
+            if (repairedPids.size) attemptCloudSave(d2);
             try {
-              window.storage.reseedScheduleBaseline && window.storage.reseedScheduleBaseline(d2);
+              window.storage.reseedScheduleBaseline && window.storage.reseedScheduleBaseline(d2, repairedPids);
             } catch {
             }
             setData(resolveViewState(d2));
@@ -19142,11 +19212,12 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           const d = loadDocument(seed);
           setHolidaySet(buildHolidaySet(d.settings?.holidays || DEFAULT_HOLIDAYS));
           d._pinnedClean = true;
-          const seedAncestorFound = [];
+          const seedAncestorFound = [], seedCycleFound = [];
           Object.keys(d.projects).forEach((pid) => {
             let tasks = d.projects[pid].tasks.map(({ _pinStart, __wasDirectEdit, ...t }) => t);
-            d.projects[pid] = { ...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, [], seedAncestorFound) };
+            d.projects[pid] = { ...d.projects[pid], tasks: recascadeWithDrift(tasks, pid, d.projects[pid].name || pid, [], seedAncestorFound, seedCycleFound) };
           });
+          if (seedCycleFound.length) setCyclePredNotice(seedCycleFound);
           if (seedAncestorFound.length) {
             setAncestorPredNotice(seedAncestorFound);
             console.warn("[planar ancestor-pred] seed data had a task naming its own parent/ancestor as a predecessor (dropped, NEW-1):", seedAncestorFound);
@@ -21252,6 +21323,57 @@ A backup snapshot of the current state is saved first.`,
         },
         "Dismiss"
       ));
+    })(), cyclePredNotice && cyclePredNotice.length > 0 && (() => {
+      const flat = cyclePredNotice.flatMap((p) => (p.tasks || []).map((t) => ({ ...t, project: p.project, pid: p.pid })));
+      const n = flat.length;
+      const shown = flat.slice(0, 3);
+      const extra = n - shown.length;
+      return /* @__PURE__ */ React.createElement("div", { style: {
+        background: "#fffbeb",
+        borderBottom: "1px solid #fde68a",
+        color: "#92400e",
+        padding: "7px 14px",
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 10,
+        fontSize: 12.5,
+        lineHeight: 1.45,
+        flexShrink: 0,
+        zIndex: 31
+      } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 14, flexShrink: 0 } }, "⚠"), /* @__PURE__ */ React.createElement("span", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("strong", null, n, " task", n === 1 ? "" : "s", " had a predecessor loop (two rows each waiting on the other), so dates kept sliding later. The link pointing back up the list was removed and the dates recalculated."), " ", shown.map((t, i) => /* @__PURE__ */ React.createElement(React.Fragment, { key: t.pid + ":" + t.id }, i > 0 ? "; " : "", /* @__PURE__ */ React.createElement(
+        "span",
+        {
+          onClick: () => goToTask(t.pid, t.id),
+          title: "Click to jump to this row",
+          style: { cursor: "pointer", textDecoration: "underline", textDecorationStyle: "dotted" }
+        },
+        scheduleRowPrefix(data.projects, t.pid, data.aPid),
+        "#",
+        t.id,
+        ' "',
+        t.name,
+        '" (no longer waits on #',
+        (t.droppedIds || []).join(", #"),
+        ")"
+      ))), extra > 0 ? `; +${extra} more` : "", ". Add the dependency back the other way round if you meant it."), /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          onClick: () => setCyclePredNotice(null),
+          style: {
+            flexShrink: 0,
+            cursor: "pointer",
+            fontFamily: "inherit",
+            fontSize: 12,
+            fontWeight: 600,
+            background: "var(--bg)",
+            border: "1px solid #fcd34d",
+            color: "#92400e",
+            borderRadius: 5,
+            padding: "4px 12px"
+          }
+        },
+        "Dismiss"
+      ));
     })(), driftNotice && driftNotice.length > 0 && (() => {
       const flat = driftNotice.flatMap((p) => (p.tasks || []).map((t) => ({ ...t, project: p.project, pid: p.pid })));
       const n = flat.length;
@@ -22131,12 +22253,13 @@ A backup snapshot of the current state is saved first.`,
         return null;
       }
     };
-    const reseedScheduleBaseline = (doc) => {
+    const reseedScheduleBaseline = (doc, exceptPids) => {
       try {
         if (!scheduleRowsAuthoritative || !doc || typeof doc !== "object" || !doc.projects) return;
         const decomposed = decomposeForDualWrite(stripViewState(doc));
         if (!decomposed) return;
         decomposed.schedules.forEach((s) => {
+          if (exceptPids && exceptPids.has(String(s.id))) return;
           scheduleBase[String(s.id)] = _deepClone(s.data);
         });
         indexBase = _deepClone(decomposed.index);
