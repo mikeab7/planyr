@@ -401,7 +401,7 @@ export const stripAncestorPredecessors = tasks => {
   return { tasks: fixed, removed };
 };
 
-// Banner-every-load fix (2026-12-01, Grand Port Master Schedule: #370 Execute Contract <-> #371 Provide
+// Banner-every-load fix (2026-12-01, Grand Port Master Schedule: row 370 "Execute Contract" and row 371 "Provide
 // Lender Consent named each other as predecessor). A plain predecessor LOOP can never converge either:
 // each recompute pushes both rows later, the 12-pass cap stops mid-ratchet, the un-converged dates are
 // saved and the next load ratchets further (04/16/27 became 06/24/27 and the task silently stopped being
