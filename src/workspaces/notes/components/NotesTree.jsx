@@ -228,9 +228,6 @@ function DeleteStrip({ id, depth, count, narrow = false, onYes, onNo }) {
         ref={keepRef} type="button" data-testid={`notes-del-${id}-no`} onClick={onNo}
         style={{ ...btn, border: "1px solid var(--border-strong)", background: "transparent", color: "var(--text-primary)" }}
       >Keep</button>
-      {narrow ? null : (
-        <span style={{ flex: "1 1 100%", fontSize: 12, color: "var(--text-secondary)" }}>Esc or a click anywhere else keeps them.</span>
-      )}
     </div>
   );
 }
@@ -583,7 +580,6 @@ function TreeRow({
         background: doomed ? "var(--danger-bg)" : selected ? "var(--accent-notes)" : dropping ? "var(--surface-page)" : hover ? "var(--surface-page)" : "transparent",
         color: doomed ? "var(--text-primary)" : selected ? "var(--on-accent-notes)" : "var(--text-primary)",
         borderColor: doomed ? "var(--danger-border)" : dropping ? "var(--accent-notes)" : selected ? "var(--accent-notes)" : "transparent",
-        ...(doomed ? { boxShadow: "inset 3px 0 0 var(--danger-text)" } : null),
         ...(narrow ? { minHeight: 44 } : null),
       }}
     >
