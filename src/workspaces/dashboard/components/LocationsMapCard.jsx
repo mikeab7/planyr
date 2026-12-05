@@ -67,6 +67,7 @@ import { resolveLabelVisibility } from "../lib/labelCollide.js";
 // sources, used by BOTH surfaces"). Importing the entry rather than writing a second literal is
 // what keeps this card's imagery the same provider as the rest of the app by construction.
 import { BASEMAPS } from "../../site-planner/lib/basemaps.js";
+import { withPlaceholderFallback } from "../../../shared/basemaps/placeholderFallback.js";
 import { FREE_ZOOM_OPTIONS, attachFreeWheelZoom } from "../../../shared/map/freePinchZoom.js";
 
 const MAX_ZOOM = 19;
@@ -299,7 +300,7 @@ export default function LocationsMapCard({ projects, comps, onOpenProject, onFix
     const map = mapRef.current;
     if (!map) return undefined;
     const src = BASEMAPS.esri;
-    const layer = L.tileLayer(src.tiles, { maxZoom: MAX_ZOOM, maxNativeZoom: src.maxNative, attribution: src.attr }).addTo(map);
+    const layer = withPlaceholderFallback(L.tileLayer(src.tiles, { maxZoom: MAX_ZOOM, maxNativeZoom: src.maxNative, attribution: src.attr, crossOrigin: true })).addTo(map);
     return () => { try { map.removeLayer(layer); } catch (_) { /* map already torn down */ } };
   }, [hasMap]);
 

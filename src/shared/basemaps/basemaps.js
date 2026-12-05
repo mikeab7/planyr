@@ -233,7 +233,7 @@ export function resolveBasemapChoice(key) {
 export function basemapTileLayers(choice, { dpr = 1 } = {}) {
   const c = choice || SATELLITE_BASEMAP;
   const opts = {
-    maxZoom: 21, attribution: c.imagery.attr, zIndex: 1,
+    maxZoom: 21, attribution: c.imagery.attr, zIndex: 1, crossOrigin: true, // crossOrigin: placeholderFallback reads tile pixels
     ...densityTileOptions(c.imagery.maxNative, dpr),
   };
   if (c.graded) opts.className = IMAGERY_GRADE.className;

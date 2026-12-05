@@ -1,3 +1,4 @@
+import { withPlaceholderFallback } from "../../shared/basemaps/placeholderFallback.js";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment, lazy, Suspense, useSyncExternalStore } from "react";
 import { useFileDragActive } from "../../shared/files/fileDrag.js";
 import { flushSync, createPortal } from "react-dom";
@@ -2047,6 +2048,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       preserveTilesAcrossSetView(t); // NEW-7: the big one — a fractional-zoom commit keeps its tiles
       throttleTilePruning(t); // B854832: coalesce Leaflet's own per-tile prune into one per burst
       paceTileLoads(t); // B2225425: a whole grid never answers in one main-thread burst
+      withPlaceholderFallback(t); // never show the provider's "Map data not yet available" tile; draw the parent tile instead
       t.on("tileload", () => { if (geoBaseRef.current === t) setBasemapStatus("loaded"); });
       t.setZIndex(1); t.addTo(geoMapRef.current); geoBaseRef.current = t;
       // NEW-7 (4): an explicit ceiling, so a long session can't grow the tile cache without
