@@ -1,6 +1,6 @@
 /* sliderGesture — pure gesture rules for the rating slider (RatingSlider.jsx). No React, no DOM.
  *
- * WHY THIS REPLACED sliderScrollGuard.js (2026-12-05, owner: "I slide it and it doesn't stick, sometimes it removes my rating"):
+ * WHY THIS REPLACED the old scroll-guard hook (2026-12-05, owner: "I slide it and it doesn't stick, sometimes it removes my rating"):
  * the old guard let the NATIVE range input commit a value the instant a finger landed, then — if the finger's first real movement was
  * vertical (always true of a thumb drifting while it presses) — "put back" the value from before the touch. For an unrated slider
  * that value is null, so the rating was CLEARED; for a rated one the drag was undone. The fix is not to commit until the gesture is
