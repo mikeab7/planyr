@@ -13,6 +13,9 @@ describe("food map locate-me", () => {
   it("shared control honours a position hook, defaulting to bottomleft", () => {
     expect(ctl).toMatch(/hooks\.position \|\| "bottomleft"/);
   });
+  it("has its browser harness (ui-audit/verify-food-locate-me.mjs, run on demand against a preview build)", () => {
+    expect(readFileSync("ui-audit/verify-food-locate-me.mjs", "utf8")).toMatch(/locate-me-btn/);
+  });
   it("never imports site-planner (bundle isolation)", () => {
     expect(food).not.toMatch(/^import .*workspaces\/site-planner/m);
   });
