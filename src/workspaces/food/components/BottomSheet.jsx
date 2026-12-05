@@ -69,6 +69,7 @@ import { heightForSnap, resolveRelease, releaseVelocity, dragBounds, dragVisible
 import { currentKeyboardInset, visualViewportBox } from "../lib/keyboardInset.js";
 import { reportSheetSideways, reportSheetStuck } from "../lib/foodStore.js";
 import { opensKeyboard } from "../lib/textEntry.js";
+import { isIosLike } from "../../../shared/ui/noAutofill.js";
 import { publishBottomSheetHeight } from "../../../shared/ui/bottomSheetTracker.js";
 
 // NEW-1 (2026-10-23): the handle's TOUCH zone stays 56 high (B2243584 — a forgiving grab) but only HANDLE_ZONE_PX - HANDLE_OVERLAP_PX of it takes layout
@@ -79,6 +80,10 @@ const HANDLE_ZONE_PX = 56;
 const HANDLE_OVERLAP_PX = 32;
 const TOP_INSET = 64; // px of the map always left visible above the sheet, even at "full"
 const TRANSITION_MS = 220;
+// iOS 26 Safari draws a floating strip (the site pill + the ^ v ✓ accessory bar) OVER the bottom of the visual viewport without
+// shrinking it, so the sheet's last rows sat under that strip and a focused Notes field was half hidden (owner's iPhone, 2026-12-05).
+// While the keyboard is up on an iOS-like device the reveal keeps fields above it and the content gets matching end padding to scroll into.
+const IOS_ACCESSORY_RESERVE_PX = 96;
 const REVEAL_MARGIN = 12; // breathing room between a revealed field and the sheet's visible edge
 const FOCUS_RECHECK_MS = [0, 120, 350, 700];
 const FLICK_DOWN = 0.35; // px/ms — a keyboard-up pull this fast puts the keyboard away even if short
@@ -205,7 +210,8 @@ export default function BottomSheet({ open, onDismiss, initialSnap = "half", pee
       if (s.dataset.sheetSticky === "bottom" && Math.abs(sr.bottom - b.bottom) <= 2) bottomReserve = Math.max(bottomReserve, b.bottom - sr.top);
     });
     const lo = visTop + topReserve + REVEAL_MARGIN;
-    const hi = visBottom - bottomReserve - REVEAL_MARGIN;
+    const accessory = vvBoxRef.current && isIosLike(typeof navigator !== "undefined" ? navigator : null) ? IOS_ACCESSORY_RESERVE_PX : 0;
+    const hi = visBottom - bottomReserve - accessory - REVEAL_MARGIN;
     // Reveal the field's whole CARD (`data-edit-card`: the dish editor, a visit-form row) when it
     // fits; when it does not, keep the field visible with as much of the card above it as fits.
     const f = el.getBoundingClientRect();
@@ -531,7 +537,7 @@ export default function BottomSheet({ open, onDismiss, initialSnap = "half", pee
         <span aria-hidden="true" style={{ width: 36, height: 4, borderRadius: 999, background: "var(--border-strong, var(--border-default))" }} />
       </div>
       <div ref={contentRef} onScroll={onContentScroll} style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", touchAction: "pan-y" }}>
-        <div ref={innerRef} style={{ display: "flow-root" }}>{children}</div>
+        <div ref={innerRef} style={{ display: "flow-root", paddingBottom: kbOpen && isIosLike(typeof navigator !== "undefined" ? navigator : null) ? IOS_ACCESSORY_RESERVE_PX : 0 }}>{children}</div>
       </div>
     </div>
     {vvBox && (
