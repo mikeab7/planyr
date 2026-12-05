@@ -8,14 +8,17 @@
  *  - the thumb travels exactly between inset(THUMB/2) ends, and the tick row uses the SAME inset, so each
  *    number is centred under the thumb's position for that value at every width (NEW-3);
  *  - no - / + buttons (owner: not needed).
- * A vertical swipe that starts on it scrolls the card and leaves the value alone (sliderScrollGuard.js).
+ * The drag is driven by POINTER events on the wrapper (the native input is inert to the pointer, still the keyboard / screen-reader
+ * / .fill() control): a touch commits nothing until it is known to be a sideways drag or a tap, so a vertical swipe scrolls the card
+ * and can never clear or move the rating (lib/sliderGesture.js, 2026-12-05). A press on the thumb grabs it without jumping.
  * Scale: lib/ratingScale.js (1-10, step 0.25). Owner constraint #16. */
-import { useScrollSafeSlider } from "../lib/sliderScrollGuard.js";
+import { useRef, useState } from "react";
+import { classifyTouch, grabOffset, valueForPointer } from "../lib/sliderGesture.js";
 import { colorForRating, textColorForRating } from "../lib/ratingColor.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { chipBox } from "../lib/chipStyle.js";
 import {
-  RATING_MIN, RATING_MAX, RATING_STEP, RATING_TICKS, RATING_SLIDER_REST, THUMB_PX, ratingFraction, ratingFromClientX,
+  RATING_MIN, RATING_MAX, RATING_STEP, RATING_TICKS, RATING_SLIDER_REST, THUMB_PX, ratingFraction,
 } from "../lib/ratingScale.js";
 
 export default function RatingSlider({
@@ -26,10 +29,36 @@ export default function RatingSlider({
   const active = value != null;
   const shown = active ? value : RATING_SLIDER_REST;
   const color = active ? (colorForRating(shown) || "var(--accent-food)") : "var(--border-default)";
-  const scrollGuard = useScrollSafeSlider(value, onChange);
   const rowPx = isMobile ? 52 : 44; // the whole row is the grab target (the thumb is centred in it by --rs-h)
-  // A tap that lands exactly on the idle thumb changes nothing natively, so no change event would fire — rate it on release.
-  const rateOnTap = (e) => { if (!active) onChange(ratingFromClientX(e.clientX, e.currentTarget.getBoundingClientRect())); };
+  const g = useRef(null); // the gesture in flight: { id, touch, x, y, offset, locked, rect }
+  const latest = useRef(value); latest.current = value;
+  const [dragging, setDragging] = useState(false);
+  const commit = (e, s) => {
+    const v = valueForPointer(e.clientX, s.rect, s.offset);
+    if (v === latest.current) return;
+    if (latest.current != null && Math.floor(v) !== Math.floor(latest.current)) { try { navigator.vibrate?.(8); } catch { /* not everywhere */ } }
+    latest.current = v; onChange(v);
+  };
+  const lock = (e, s) => { s.locked = true; setDragging(true); try { e.currentTarget.setPointerCapture(s.id); } catch { /* already gone */ } };
+  const onPointerDown = (e) => {
+    if (e.button > 0 || !e.isPrimary || e.target.closest?.("button")) return;
+    const rect = e.currentTarget.querySelector("input").getBoundingClientRect();
+    const s = { id: e.pointerId, touch: e.pointerType === "touch", x: e.clientX, y: e.clientY, offset: grabOffset(e.clientX, rect, latest.current), locked: false, rect };
+    g.current = s;
+    if (!s.touch) { lock(e, s); commit(e, s); } // a mouse / pen has no scroll to wait for
+  };
+  const onPointerMove = (e) => {
+    const s = g.current; if (!s || e.pointerId !== s.id) return;
+    if (s.locked) { commit(e, s); return; }
+    const c = classifyTouch(e.clientX - s.x, e.clientY - s.y);
+    if (c === "drag") { lock(e, s); commit(e, s); } else if (c === "scroll") g.current = null; // the card's gesture: nothing was committed
+  };
+  const onPointerUp = (e) => {
+    const s = g.current; if (!s || e.pointerId !== s.id) return;
+    if (!s.locked) commit(e, s); // a tap: rate where it landed
+    g.current = null; setDragging(false);
+  };
+  const onPointerCancel = (e) => { const s = g.current; if (s && e.pointerId === s.id) { g.current = null; setDragging(false); } }; // keeps whatever a drag already set
   return (
     <div data-testid={ids.root} data-no-sheet-drag="">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", minHeight: 24 }}>
@@ -53,14 +82,17 @@ export default function RatingSlider({
           </button>
         )}
       </div>
+      <div className="food-rating-hit" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
+        onLostPointerCapture={onPointerCancel} data-dragging={dragging ? "1" : "0"} style={{ position: "relative" }}>
       <input
         className="food-rating-slider" data-active={active ? "1" : "0"}
         type="range" min={RATING_MIN} max={RATING_MAX} step={RATING_STEP}
-        value={shown} onChange={(e) => onChange(Number(e.target.value))} onPointerUp={rateOnTap}
+        value={shown} onChange={(e) => onChange(Number(e.target.value))}
         aria-label={label} aria-valuetext={active ? `${shown} out of ${RATING_MAX}` : "not rated"}
-        data-testid={ids.slider} {...scrollGuard}
+        data-testid={ids.slider}
         style={{ "--rs-color": color, "--rs-frac": ratingFraction(shown), "--rs-thumb": `${THUMB_PX}px`, "--rs-h": `${rowPx}px`, height: rowPx }}
       />
+      </div>
       <div aria-hidden="true" data-testid="rating-slider-ticks" style={{ position: "relative", height: 14, marginTop: -2 }}>
         {RATING_TICKS.map((t) => (
           <span key={t} data-tick={t} style={{

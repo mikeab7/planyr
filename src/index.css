@@ -1201,7 +1201,11 @@ html[data-notes-typing="1"] [data-testid="help-report-fab"] { display: none !imp
 .food-rating-slider {
   -webkit-appearance: none; appearance: none; display: block; width: 100%; margin: 0; padding: 0;
   background: transparent; cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent;
+  pointer-events: none; /* the wrapper (.food-rating-hit) owns the pointer; the input stays the keyboard / screen-reader control */
 }
+.food-rating-hit { touch-action: pan-y; -webkit-tap-highlight-color: transparent; outline: none; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.food-rating-hit[data-dragging="1"] .food-rating-slider::-webkit-slider-thumb { transform: scale(1.3); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.food-rating-hit[data-dragging="1"] .food-rating-slider::-moz-range-thumb { transform: scale(1.3); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 /* NEW-6 (2026-10-23): the visit sheet's Date field. iOS Safari draws a native date control whose inner "value" box has its own minimum width
    and centres its text, so inside a narrow sheet it could run past the right edge (owner screenshot). Take the native chrome off, pin the box
    to the column (width/max-width 100%, min-width 0), left-align the value like every other field, and keep an empty value one line tall. */
