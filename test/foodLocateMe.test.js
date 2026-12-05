@@ -1,3 +1,4 @@
+// source-scan: pins that the Food map wires the ONE shared locate control (a wiring contract; the behaviour is covered by ui-audit/verify-food-locate-me.mjs)
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
