@@ -305,6 +305,8 @@ import {
   SATELLITE_BASEMAP, VECTOR_SOURCE, FOOD_BASEMAP_CHOICES, resolveBasemapChoice, basemapTileLayers, basemapAttribution, IMAGERY_GRADE,
 } from "../../../shared/basemaps/basemaps.js";
 import { addVectorLabels } from "../../../shared/basemaps/vectorLabelLayer.js";
+import { useTransientMessage } from "../lib/useTransientMessage.js";
+import { addLocateControl } from "../../../shared/map/locateControl.js";
 import { safeAreaInsets } from "../../../shared/ui/safeAreaInsets.js";
 import { SIDE_CARD_MAX, SIDE_CARD_VW_SHARE, visibleMapBox, centringPan } from "../lib/phoneLayout.js";
 
@@ -531,6 +533,9 @@ export default function FoodMap({
   // click is read at event time, not something the resolver effect needs to re-subscribe over).
   const pinIndexRef = useRef([]);
   const [tooSmall, setTooSmall] = useState(false);
+  // The shared "my location" control's messages (blocked permission, no GPS, timeout, vague fix) ride the
+  // one bottom message stack like every other map notice, and clear themselves.
+  const [locateMsg, showLocateMsg] = useTransientMessage(6000);
   const [basemap, setBasemap] = useState(readStoredBasemap); // stale-ok: a per-device display preference nothing else writes or reads (NEW-1) — "hybrid" (default) | "satellite"
   const [bordersOn, setBordersOn] = useState(readStoredBorders); // stale-ok: per-device display preference, same as `basemap`
   const [basemapError, setBasemapError] = useState(false);
@@ -610,6 +615,14 @@ export default function FoodMap({
     const canvasRenderer = L.canvas();
     layerRef.current = L.layerGroup([], { renderer: canvasRenderer }).addTo(map);
     mapRef.current = map;
+    // The SAME locate control the Site map uses (src/shared/map/locateControl.js), top-left directly under the
+    // zoom +/− (added after it, so Leaflet stacks it below). Top, not bottom: on a phone the place sheet owns the bottom.
+    const locateCtl = addLocateControl(L, map, {
+      position: "topleft",
+      isAlive: () => !!mapRef.current,
+      onNotice: (m) => showLocateMsg(m),
+      onError: (m) => showLocateMsg(m),
+    });
 
     const report = () => {
       setTooSmall(map.getZoom() < MIN_PIN_ZOOM);
@@ -645,7 +658,7 @@ export default function FoodMap({
       resizeObserver.observe(hostRef.current);
     }
 
-    return () => { resizeObserver?.disconnect(); detachFreeWheel(); if (window.__foodMap === map) window.__foodMap = null; map.remove(); mapRef.current = null; };
+    return () => { resizeObserver?.disconnect(); locateCtl.destroy(); detachFreeWheel(); if (window.__foodMap === map) window.__foodMap = null; map.remove(); mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1234,6 +1247,11 @@ export default function FoodMap({
         {labelsStatus === "failed" && (
           <div data-testid="food-labels-fallback" role="status" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
             {basemap === "satellite" ? "City names and boundary lines unavailable right now" : "Crisp road labels unavailable — showing basic labels"}
+          </div>
+        )}
+        {locateMsg && (
+          <div data-testid="food-locate-notice" role="status" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
+            {locateMsg}
           </div>
         )}
         {tooSmall && (

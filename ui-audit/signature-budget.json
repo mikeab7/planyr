@@ -92,6 +92,17 @@
       ],
       "count": 8,
       "reason": "NEW-1 (owner-approved 'Imagery & Layers' mockup, round 3, 2026-10-20) replaced the Map finder's collapsed Layers chip with an OPEN two-pane card, so the crawl now measures the controls that card is made of for the first time on this surface: the layer-row checkbox, the row's ▾ caret, the group-list tab (unselected and selected — two signatures by construction, the selected one differs by its fill), the 'Collapse Imagery & Layers' title button, the 'Hide Layers' pill, the ⋯ more-options icon button, the Satellite-source select and the on-but-dormant status dot (the old chip's two shapes are gone, net +8 against the pre-change crawl of 20/24/20). Every one is built from existing tokens and primitives (FONT_SIZE.control, RADIUS, ToggleChip, IconButton, the shared field style); none is a bespoke off-scale value. A code fix cannot remove them without dropping a control the owner's mockup specifies by name or forcing the panel's wrapping group names into a fixed-height tab, which would clip them (the owner's 'names wrap' requirement)."
+    },
+    {
+      "id": "B2671351-food-locate-me",
+      "date": "2026-12-05",
+      "surfaces": [
+        "Food map (phone)",
+        "Food map — Hybrid (phone)",
+        "Food map (desktop)"
+      ],
+      "count": 1,
+      "reason": "Owner asked for the Food map to get the same self-locate feature the Site map has (B2671351). It is the ONE shared control (src/shared/map/locateControl.js, `.leaflet-control-locate`), the same navigation-arrow button the Site map already carries (and budgets for), not a Food-specific invention: a Leaflet bar button beside the zoom stack whose arrow glyph and state styling differ from the zoom +/− buttons, so it counts as one extra control shape on each Food map surface. A code fix cannot remove the signature without restyling the shared control away from the Site map's, which would make the two maps disagree."
     }
   ],
   "writtenAt": "2026-09-02",
