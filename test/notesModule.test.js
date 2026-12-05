@@ -69,6 +69,8 @@ const ALL_NOTES_FILES = [
   "lib/notesConflictDiff.js",
   // The follow-up brief's NEW-2 — the block-aware, formatting-preserving redline.
   "lib/notesRedline.js",
+  // Owner constraint #65 — which pages a delete takes, whether it asks, and the words.
+  "lib/notesDeletePlan.js",
   "lib/notesModel.js", "lib/notesStore.js", "lib/notesCloud.js", "lib/notesMarkdown.js", "lib/notesExtensions.js",
   "lib/notesTime.js", "lib/notesPrint.js", "lib/notesImageDb.js", "lib/notesImageIntake.js",
   "lib/notesImageNode.js", "lib/notesSearchHighlight.js", "lib/notesDocHtml.js", "lib/notesTabKey.js",
@@ -474,9 +476,9 @@ describe("no dialog boxes anywhere in the module (owner rule)", () => {
     expect(tree).toContain("RenameField");
   });
 
-  it("delete asks with an inline confirmation row, not a modal", () => {
-    expect(src("components/NotesTree.jsx")).toContain("ConfirmDelete");
-    expect(src("components/NotesTree.jsx")).toMatch(/Delete\?/);
+  it("delete asks (only when subpages would go, constraint #65) inline in the list, not a modal", () => {
+    expect(src("components/NotesTree.jsx")).toContain("function DeleteStrip");
+    expect(src("components/NotesTree.jsx")).toMatch(/deletePlan\(/);
   });
 
   it("toolbar controls cancel mousedown so the caret survives a click", () => {
