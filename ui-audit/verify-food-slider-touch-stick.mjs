@@ -4,11 +4,13 @@
  * Arms (unrated AND rated slider): vertical swipe leaves it alone (never clears); sideways drag that wobbles vertically keeps the drag;
  * a tap rates; a press on the thumb does not jump it; drag back down the range (shrink) and up (grow); mouse drag. */
 import { chromium, devices } from "playwright";
+import { assertMeasurable } from "./lib/tabTiming.mjs";
 const BASE = process.argv.find((a) => a.startsWith("http")) || "http://localhost:5199";
 const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 const ctx = await b.newContext({ ...devices["iPhone 15"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
 await page.goto(`${BASE}/ui-audit/fixtures/food-panel.html`);
+await assertMeasurable(page, "verify-food-slider-touch-stick");
 await page.locator('[data-testid="food-log-visit-btn"]').tap();
 let failed = 0; const check = (n, ok, d = "") => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}  — ${d}`); };
 const sl = page.locator('[data-testid="rating-slider"]').first();

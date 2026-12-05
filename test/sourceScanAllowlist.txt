@@ -174,7 +174,6 @@ foodRatingSlider.test.js
 foodRestaurantPanel.test.js
 foodSearchProximity.test.js
 foodSearchSpeed.test.js
-foodSliderScrollGuard.test.js
 foodVisitSheetFixes.test.js
 foodVisitSheetLayout.test.js
 foodWarmSearch.test.js

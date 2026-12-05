@@ -1,5 +1,6 @@
 /* foodSliderGesture — the rating slider never clears or moves a rating on a vertical swipe (owner 2026-12-05: "I slide it and it
  * removes my rating"). Pure rules in lib/sliderGesture.js; the component commits nothing until the touch is known. */
+// source-scan: guards that RatingSlider never regrows the revert-to-before touch path (a behaviour test needs a real touch pipeline: ui-audit/verify-food-slider-touch-stick.mjs).
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { classifyTouch, grabOffset, valueForPointer, GESTURE_SLOP_PX } from "../src/workspaces/food/lib/sliderGesture.js";
