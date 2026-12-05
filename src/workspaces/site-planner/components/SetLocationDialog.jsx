@@ -25,6 +25,7 @@ import { isCoarsePointer } from "../../../shared/ui/coarsePointer.js";
 import { contactField } from "../../../shared/ui/noAutofill.js";
 import L from "leaflet";
 import { BASEMAPS } from "../lib/basemaps.js";
+import { withPlaceholderFallback } from "../../../shared/basemaps/placeholderFallback.js";
 import { parseLatLon, normalizeOrigin } from "../lib/sitePlacement.js";
 import { geocodeAddress } from "../lib/geocode.js";
 
@@ -49,7 +50,7 @@ export default function SetLocationDialog({ origin, PAL, onCancel, onConfirm }) 
     const start = pickedRef.current;
     const map = L.map(mapBoxRef.current, { attributionControl: false, zoomControl: true })
       .setView(start ? [start.lat, start.lon] : [31.0, -97.5], start ? 16 : 6);
-    L.tileLayer(BASEMAPS.esri.tiles, { maxNativeZoom: BASEMAPS.esri.maxNative, maxZoom: 21 }).addTo(map);
+    withPlaceholderFallback(L.tileLayer(BASEMAPS.esri.tiles, { maxNativeZoom: BASEMAPS.esri.maxNative, maxZoom: 21, crossOrigin: true })).addTo(map);
     installPlannerCursorStyle();
     setMapCursor(map.getContainer(), "crosshair"); // a click here IS one of the ways to answer — the aerial is a pick surface
     map.on("click", (e) => {

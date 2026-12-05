@@ -27,6 +27,7 @@ import { tileCacheLimit } from "./lib/tileBudget.js";
 import { boundTileCache, capTileCache, armBlankTileHeal, throttleTilePruning } from "./lib/tileLifecycle.js";
 import { reportClientEvent } from "../../shared/telemetry/clientErrors.js";
 import { BASEMAPS, FINDER_BASEMAP_CHOICES, ROAD_NAMES_TILES, SITE_PLAN_BASEMAP, IMAGERY_GRADE, densityTileOptions, siteStack } from "../../shared/basemaps/basemaps.js";
+import { withPlaceholderFallback } from "../../shared/basemaps/placeholderFallback.js";
 // B427410 (×2) — the ONE gate for the "Road names" overlay below, shared with LayerPanel's
 // dormant note so the map's opacity switch and the panel's explanation can't disagree.
 // B427411 — the ONE corner-radius scale. Never a bare number at a call site: eight of them
@@ -1972,10 +1973,11 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     // on-screen aerial carries the tone grade class (exports stitch their own canvas — never graded).
     // B2426464 ×2 — the new zoom's imagery level waits out of sight until the zoom lands (a cached tile level otherwise slides; shared/map/steadyZoomLevels.js)
     const layer = holdNewZoomLevels(withTileRetry(L.tileLayer(bm.tiles, {
-      maxZoom: 21, attribution: bm.attr, // NOT graded: the Site map keeps its own look (the grade is Hybrid-only)
+      maxZoom: 21, attribution: bm.attr, crossOrigin: true, // NOT graded: the Site map keeps its own look (the grade is Hybrid-only)
      
       ...densityTileOptions(bm.maxNative, window.devicePixelRatio || 1),
     })));
+    withPlaceholderFallback(layer); // never show the provider's "Map data not yet available" tile: draw the parent tile instead
     layer.setZIndex(1);
     throttleTilePruning(layer); // B854832's coalescing: with fadeAnimation off every loaded tile prunes, once per tile otherwise
     layer.addTo(map);

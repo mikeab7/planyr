@@ -305,6 +305,7 @@ import {
   SATELLITE_BASEMAP, VECTOR_SOURCE, FOOD_BASEMAP_CHOICES, resolveBasemapChoice, basemapTileLayers, basemapAttribution, IMAGERY_GRADE,
 } from "../../../shared/basemaps/basemaps.js";
 import { addVectorLabels } from "../../../shared/basemaps/vectorLabelLayer.js";
+import { withPlaceholderFallback } from "../../../shared/basemaps/placeholderFallback.js";
 import { useTransientMessage } from "../lib/useTransientMessage.js";
 import { addLocateControl } from "../../../shared/map/locateControl.js";
 import { safeAreaInsets } from "../../../shared/ui/safeAreaInsets.js";
@@ -683,7 +684,7 @@ export default function FoodMap({
       // density on a dpr>1 screen, tone-graded via the layer's className. Roads and labels are the
       // shared VECTOR layer below — its own pane sits above the tile pane and under the pins.
       specs.forEach((spec, i) => {
-        const layer = L.tileLayer(spec.url, spec.opts).addTo(map);
+        const layer = withPlaceholderFallback(L.tileLayer(spec.url, spec.opts)).addTo(map); // never show the provider's "Map data not yet available" tile
         layers.push(layer);
         if (i === 0) {
           layer.bringToBack(); // stays under the marker layer regardless of add order
