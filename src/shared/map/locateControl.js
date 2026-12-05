@@ -24,7 +24,7 @@ const WATCHDOG_MS = 12000;
 const HEADING_THROTTLE_MS = 80;
 const GLIDE_MS = 600;
 
-/* hooks: { onNotice(msg), onError(msg), onFix(e), onStateChange(state), isAlive() }
+/* hooks: { onNotice(msg), onError(msg), onFix(e), onStateChange(state), isAlive(), position (Leaflet corner, default "bottomleft") }
  * returns { button, getState, destroy } */
 export function addLocateControl(L, map, hooks = {}) {
   const onNotice = hooks.onNotice || (() => {});
@@ -227,7 +227,7 @@ export function addLocateControl(L, map, hooks = {}) {
     }, WATCHDOG_MS);
   });
 
-  const ctrl = L.control({ position: "bottomleft" });
+  const ctrl = L.control({ position: hooks.position || "bottomleft" });
   ctrl.onAdd = () => container;
   ctrl.addTo(map);
   map.on("locationfound", onFound);
