@@ -104,6 +104,11 @@ METROS = [
     # Philadelphia, Mississippi (owner, 2026-11-26: "add Philadelphia MS restaurants so I can add
     # a sonic"). Neshoba County: the town plus the Highway 16/19 strips and Choctaw. One config row.
     {"name": "Philadelphia MS", "bbox": (-89.35, 32.58, -88.85, 32.95)},
+    # Tahiti and Bora Bora, French Polynesia (owner, 2026-12-05, while travelling there). Tahiti
+    # = the whole island, cut at the west so Moorea (a separate island) stays out (Papeete, Faa'a, Punaauia, Paea, Teahupoo, Tahiti Iti); Bora Bora = the
+    # main island plus the motu (Matira, Vaitape, the resort islets). Two config rows.
+    {"name": "Tahiti", "bbox": (-149.70, -17.95, -149.05, -17.45)},
+    {"name": "Bora Bora", "bbox": (-151.85, -16.62, -151.62, -16.38)},
 ]
 DEFAULT_MIN_CONFIDENCE = 0.5
 
