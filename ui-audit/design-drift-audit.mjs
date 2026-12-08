@@ -138,6 +138,9 @@ export const DRAWING_SURFACE_FILES = [
   "src/workspaces/notes/components/PasteIcons.jsx",
   "src/workspaces/notes/lib/notesTablePicture.js",
   "src/workspaces/food/lib/ratingColor.js",
+  "src/workspaces/food/lib/foodPins.js", // Food globe — the pin ink painted into the MapLibre style (the same palette the old Leaflet markers used), map ink not chrome
+  "src/shared/basemaps/glBasemap.js", // Food globe — the colour of space and of the ground behind imagery inside the map style, map ink not chrome
+  "src/shared/map/locateControlGL.js", // Food globe — the blue "you are here" dot drawn on the map (Google's own blue, as the Leaflet control did), map ink not chrome
   "src/shared/theme/familyInk.js",
   // B711329 — a KML/KMZ export renders in GOOGLE EARTH, a third-party app with no access to our
   // CSS custom properties, so its feature colors and placemark-balloon inline styles can never be

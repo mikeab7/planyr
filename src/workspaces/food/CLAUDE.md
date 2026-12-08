@@ -67,7 +67,7 @@ own `React.lazy` entry in the app Shell's workspace registry, measured separatel
 - `FoodApp.jsx` — workspace root (lazy chunk). Owns view state (map/list), the visit CRUD
   flow, and the manual-pin drop flow. No projects, no cross-workspace navigation — this module
   is deliberately outside the Site Planner's project model.
-- `components/FoodMap.jsx` — Leaflet map, canvas-rendered pins; basemap = Satellite (photo only, default) or Hybrid, defined in the shared basemaps registry under src/shared/ (NEW-1/B2025280 — never inline a tile URL here)
+- `components/FoodMap.jsx` — MapLibre GLOBE (owner 2026-12-08, "just go for the globe thing"; no tilt, no terrain; flattens to the ordinary map at street level), pins are one GeoJSON source drawn by `lib/foodPins.js`, `lib/foodMapProbe.js` is the Leaflet-vocabulary test shim (`window.__foodMap`, zoom in Leaflet numbers; `.gl` is the real map), shared pieces (in src/shared: the GL basemap style builder, the aerial tile protocol that repairs gray placeholder tiles, the lazy MapLibre loader, the GL locate control); browser harness is the verify-food-globe script in ui-audit; basemap = Satellite (photo only, default) or Hybrid, defined in the shared basemaps registry under src/shared/ (NEW-1/B2025280 — never inline a tile URL here)
   (not SVG — the snapshot query can return up to ~2,000 points). Logged vs not-yet-logged vs
   manual pins are three distinct colors, per the brief.
 - `db/food_browse_qualify_gis_operator.sql` + `db/test/food_browse_rpc.test.sql` (B2079808) — the browse RPC's PostGIS operator must stay `OPERATOR(extensions.&&)` under its pinned search_path (a bare `&&` broke every browse call); a failed browse shows "Couldn't load restaurants here — Retry" and logs to `client_errors` via `foodStore.reportBrowseError` (food's own client, never shared telemetry).
@@ -85,7 +85,7 @@ own `React.lazy` entry in the app Shell's workspace registry, measured separatel
   the layout height comes from a fixed-position probe, NEVER `innerHeight` (on iOS it moves both ways). ⛔ ×3: while a
   field has focus the sheet pins to the VISUAL viewport's own box (no layout-height math can open a map gap), hangs a
   sheet-coloured skirt under itself, tucks "Log a visit" and every sticky bar (`data-typing`), reveals the field's whole
-  `data-edit-card`; the Leaflet host is `isolation: isolate` so map controls never draw over it. The PICTURE harness —
+  `data-edit-card`; the map host is `isolation: isolate` so map controls never draw over it. The PICTURE harness —
   full app, iOS keyboard + accessory bar drawn, GAP/CARD/CONTROLS/OVERLAY asserted, screenshots — is
   verify-food-ios-screens (ui-audit); verify-food-ios-keyboard is the fixture-page check. There is NO "What I had" input any more; old
   visits' saved `what_i_had` text stays readable and is never rewritten. Visit Food/Ambiance ratings are ONE quarter-step

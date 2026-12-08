@@ -145,3 +145,7 @@ export function withPlaceholderFallback(layer) {
   };
   return layer;
 }
+
+/** True when a decoded picture (`<img>`, canvas or ImageBitmap) is the provider's "no data" tile.
+ *  Shared with the globe map's tile protocol (`aerialProtocol.js`). Unreadable pixels count as real. */
+export function imageIsPlaceholder(img) { return safeJudge(img); }

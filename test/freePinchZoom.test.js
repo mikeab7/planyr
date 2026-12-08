@@ -31,7 +31,7 @@ describe("freePinchZoom — pure rules", () => {
 });
 
 describe("freePinchZoom — wiring on the three browse maps", () => {
-  const files = ["site-planner/MapFinder.jsx", "dashboard/components/LocationsMapCard.jsx", "food/components/FoodMap.jsx"];
+  const files = ["site-planner/MapFinder.jsx", "dashboard/components/LocationsMapCard.jsx"];
   for (const f of files) {
     it(`${f} creates its map with FREE_ZOOM_OPTIONS and attaches the wheel handler`, () => {
       const s = src(f);
@@ -40,6 +40,11 @@ describe("freePinchZoom — wiring on the three browse maps", () => {
       expect(s).toMatch(/detachFreeWheel\(\)/);
     });
   }
+  it("Food is MapLibre: pinch and wheel zoom are continuous natively, so it needs neither the Leaflet options nor the handler", () => {
+    const s = src("food/components/FoodMap.jsx");
+    expect(s).not.toMatch(/FREE_ZOOM_OPTIONS|attachFreeWheelZoom/);
+    expect(s).not.toMatch(/scrollZoom:\s*false|touchZoomRotate:\s*false/);
+  });
   it("the site-plan backdrop map is left alone (already zoomSnap 0, own gesture code)", () => {
     expect(plannerSource()).not.toMatch(/FREE_ZOOM_OPTIONS/);
   });
