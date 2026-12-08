@@ -32,8 +32,10 @@ export const LOADER_SKINS = {
 const FALLBACK = "#e8590c";
 
 /** Resolve a module id to { accent, kind, label }. Unknown ids fall back to the
- *  generic gantt skin + default accent — never throws, never blank. */
+ *  neutral Stack skin + default accent — never throws, never blank. */
 export function resolveLoaderTheme(module) {
-  const skin = LOADER_SKINS[module] || { kind: "gantt", label: "Loading…" };
+  // Unlisted ids (food, dashboard, anything new) get the neutral Stack mark, never a
+  // module's own skeleton: the Gantt belongs to Schedule-family modules only (B-food-loader).
+  const skin = LOADER_SKINS[module] || { kind: "stack", label: "Loading…" };
   return { accent: MODULE_ACCENT[module] || FALLBACK, kind: skin.kind, label: skin.label };
 }

@@ -117,11 +117,11 @@ function GanttSkin({ accent, reduce }) {
     <svg width="100%" height="100%" viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="xMidYMid meet"
       style={{ display: "block", maxHeight: "78vh" }} aria-hidden="true">
       {/* timeline header */}
-      <rect x="0" y="0" width={VB_W} height={HEAD_H} fill="#eef1f6" />
+      <rect x="0" y="0" width={VB_W} height={HEAD_H} style={{ fill: "var(--surface-base)" }} />
       {[0.18, 0.36, 0.54, 0.72, 0.9].map((f, i) => (
-        <rect key={i} x={barX(f)} y="12" width="34" height="9" rx="4" fill="#d4d9e3" />
+        <rect key={i} x={barX(f)} y="12" width="34" height="9" rx="4" style={{ fill: "var(--border-strong)" }} />
       ))}
-      <line x1={COL_X} y1="0" x2={COL_X} y2={VB_H} stroke="#e2e6ec" strokeWidth="1.5" />
+      <line x1={COL_X} y1="0" x2={COL_X} y2={VB_H} style={{ stroke: "var(--border-default)" }} strokeWidth="1.5" />
 
       {GANTT_ROWS.map((r, i) => {
         const y = TOP + i * ROW_H;
@@ -136,9 +136,9 @@ function GanttSkin({ accent, reduce }) {
         return (
           <g key={i}>
             {/* zebra band — reuses the real banding tints */}
-            <rect x="0" y={y} width={VB_W} height={ROW_H} fill={i % 2 ? "#f6f8fb" : "#ffffff"} style={bandStyle} />
+            <rect x="0" y={y} width={VB_W} height={ROW_H} style={{ ...bandStyle, fill: i % 2 ? "var(--surface-base)" : "var(--surface-raised)" }} />
             {/* ghost task-name line in the left column */}
-            <rect x={24 + (r.s > 0.2 ? 14 : 0)} y={y + ROW_H / 2 - 4} width={r.name * (COL_X - 60)} height="9" rx="4.5" fill="#e4e8ef" style={bandStyle} />
+            <rect x={24 + (r.s > 0.2 ? 14 : 0)} y={y + ROW_H / 2 - 4} width={r.name * (COL_X - 60)} height="9" rx="4.5" style={{ ...bandStyle, fill: "var(--border-default)" }} />
             {/* bar or milestone diamond in the chart area */}
             {r.kind === "bar" ? (
               <rect x={barX(r.s)} y={y + ROW_H / 2 - 6} width={Math.max(14, r.w * CH_W)} height="12" rx="6"
