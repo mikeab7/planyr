@@ -9,6 +9,17 @@ describe("isPlaceholderPixels", () => {
     const withText = flat(203, 203, 203); withText.set([240, 240, 240, 255], 40); // a few lighter text pixels
     expect(isPlaceholderPixels(withText)).toBe(true);
   });
+  it("still flags it when the white text and corner specks (pure white) are in the sample (Bora Bora, iPhone)", () => {
+    const d = flat(203, 203, 203, 4096);
+    for (let i = 0; i < 4096; i += 14) d.set([255, 255, 255, 255], i * 4); // ~7% pure-white pixels
+    d.set([255, 255, 255, 255], 0);
+    expect(isPlaceholderPixels(d)).toBe(true);
+  });
+  it("does not flag grey with a big textured share (cloud/fog-like)", () => {
+    const d = flat(203, 203, 203, 4096);
+    for (let i = 0; i < 4096; i += 5) d.set([150, 150, 150, 255], i * 4); // 20% darker
+    expect(isPlaceholderPixels(d)).toBe(false);
+  });
   it("does not flag real imagery: ocean blue, vegetation, dark, snow-white, textured grey, transparent", () => {
     expect(isPlaceholderPixels(flat(20, 60, 110))).toBe(false);
     expect(isPlaceholderPixels(flat(70, 100, 50))).toBe(false);

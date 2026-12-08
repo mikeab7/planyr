@@ -22,26 +22,34 @@
  * Pure helpers (`isPlaceholderPixels`, `parentOf`) are unit-tested without a browser. */
 
 export const MAX_LEVELS_UP = 6;
-const SAMPLE = 16; // the tile is shrunk to SAMPLE x SAMPLE before it is judged
+const SAMPLE = 64; // the tile is shrunk to SAMPLE x SAMPLE before it is judged
 const CACHE_MAX = 48;
 
 /** RGBA pixel array (length 4*n) → true when it looks like the provider's "no data" tile:
- *  every pixel neutral grey (channel spread ≤ 6) and light (luma 170..245) with almost no variance.
- *  Real imagery — even fog, snow or open ocean — carries colour or texture the placeholder lacks. */
+ *  the great majority of pixels (>= 88%) are one light neutral grey (median luma 170..245, channel
+ *  spread <= 8, within 8 of the median). The placeholder's own text and tile-corner specks are PURE
+ *  WHITE and sit outside that band, and on iPhone Safari the 256 → 64 shrink samples them sparsely, so
+ *  one stray white pixel must not rescue the tile (the 2026-12-08 Bora Bora recurrence: the old
+ *  every-pixel test failed on any pixel brighter than 245). Real imagery, even fog or open ocean,
+ *  carries colour or texture across far more than 12% of the tile. */
 export function isPlaceholderPixels(data) {
   const n = Math.floor(data.length / 4);
   if (n < 4) return false;
-  let sum = 0, sum2 = 0;
+  const lumas = new Array(n);
+  let opaque = 0;
   for (let i = 0; i < n; i++) {
-    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], a = data[i * 4 + 3];
-    if (a < 250) return false; // already transparent: not the provider's opaque grey
-    if (Math.max(r, g, b) - Math.min(r, g, b) > 6) return false;
-    const l = (r + g + b) / 3;
-    if (l < 170 || l > 245) return false;
-    sum += l; sum2 += l * l;
+    if (data[i * 4 + 3] >= 250) opaque++;
+    lumas[i] = (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3;
   }
-  const mean = sum / n;
-  return Math.sqrt(Math.max(0, sum2 / n - mean * mean)) < 8;
+  if (opaque < n * 0.95) return false; // transparent: not the provider's opaque grey
+  const m = [...lumas].sort((a, b) => a - b)[n >> 1];
+  if (m < 170 || m > 245) return false;
+  let near = 0;
+  for (let i = 0; i < n; i++) {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    if (Math.max(r, g, b) - Math.min(r, g, b) <= 8 && Math.abs(lumas[i] - m) <= 8) near++;
+  }
+  return near >= n * 0.88;
 }
 
 /** The ancestor tile k levels up, and the sub-square of it that covers tile (x, y).
