@@ -109,6 +109,12 @@ METROS = [
     # main island plus the motu (Matira, Vaitape, the resort islets). Two config rows.
     {"name": "Tahiti", "bbox": (-149.70, -17.95, -149.05, -17.45)},
     {"name": "Bora Bora", "bbox": (-151.85, -16.62, -151.62, -16.38)},
+    # Joao Pessoa, Paraiba, Brazil (owner, 2026-12-08, while travelling there). The city from
+    # Bessa in the north through Manaira, Tambau and Cabo Branco to Altiplano and the historic centre.
+    # Tulum, Quintana Roo, Mexico (owner, 2026-12-08, while travelling). The pueblo along Av. Tulum
+    # plus the beach-road hotel zone south toward the Sian Ka'an gate.
+    {"name": "Tulum", "bbox": (-87.52, 19.90, -87.40, 20.25)},
+    {"name": "Joao Pessoa", "bbox": (-34.97, -7.24, -34.79, -7.03)},
 ]
 DEFAULT_MIN_CONFIDENCE = 0.5
 
