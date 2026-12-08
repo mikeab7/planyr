@@ -35,9 +35,9 @@ describe("moduleLoaderTheme — reusable per-module loader theming (B224)", () =
     expect(t.label).not.toBe("Loading…");
   });
 
-  it("falls back to a generic gantt skin + default accent for an unknown module (never blank)", () => {
+  it("falls back to the neutral Stack skin + default accent for an unknown module (never a Gantt, never blank)", () => {
     const t = resolveLoaderTheme("does-not-exist");
-    expect(t.kind).toBe("gantt");
+    expect(t.kind).toBe("stack");
     expect(t.accent).toBe("#e8590c");
     expect(typeof t.label).toBe("string");
     expect(t.label.length).toBeGreaterThan(0);
@@ -46,5 +46,10 @@ describe("moduleLoaderTheme — reusable per-module loader theming (B224)", () =
   it("only reveals after a perceptible threshold so fast loads don't flash", () => {
     expect(SHOW_DELAY_MS).toBeGreaterThanOrEqual(200);
     expect(SHOW_DELAY_MS).toBeLessThanOrEqual(300);
+  });
+
+  it("food and dashboard never get the Schedule Gantt skeleton", () => {
+    ["food", "dashboard"].forEach((id) => expect(resolveLoaderTheme(id).kind).toBe("stack"));
+    ["scheduler", "doc-review", "library", "notes", "model"].forEach((id) => expect(resolveLoaderTheme(id).kind).toBe("gantt"));
   });
 });
