@@ -947,6 +947,23 @@ kbd {
    the same scale as everything else rather than from a vendor default. Scoped to the control we
    place; Leaflet's other widgets are untouched. */
 .leaflet-control-zoom.leaflet-bar { border-radius: var(--radius-md); overflow: hidden; }
+/* GLOBE MAP (/food) — MapLibre's own +/− stack and the shared "my location" button, dressed in the same chrome the
+ * Leaflet bars wear: the overlay surface, the app's radius, themed icons. Scoped to `.maplibregl-ctrl-group` so nothing
+ * else changes. The stock icons are dark line art; the dark theme inverts them. */
+.maplibregl-ctrl-group, .maplibregl-ctrl-group:not(:empty) { background: var(--surface-overlay); border-radius: var(--radius-md); overflow: hidden; box-shadow: none; border: 1px solid var(--border-default); }
+.maplibregl-ctrl-group button { background-color: transparent; color: var(--chrome-text); }
+.maplibregl-ctrl-group button:not(:disabled):hover, .maplibregl-ctrl-group button:focus-visible { background-color: var(--chrome-bg-elev); }
+.maplibregl-ctrl-group button + button { border-top-color: var(--border-default); }
+[data-theme="dark"] .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
+.maplibregl-ctrl-locate button { display: flex; align-items: center; justify-content: center; }
+.maplibregl-ctrl-locate button svg { fill: none; }
+.maplibregl-ctrl-locate button[data-locate-state="following"], .maplibregl-ctrl-locate button[data-locate-state="located"] { color: var(--locate-blue); }
+.maplibregl-ctrl-locate button[data-locate-state="following"] svg { fill: currentColor; }
+.maplibregl-map .locate-marker { pointer-events: none; }
+/* The empty space round the globe when zoomed all the way out (dark in both themes, like every globe). */
+:root { --map-space: #0b1018; }
+.maplibregl-map { background: var(--map-space); }
+
 /* NEW-1 (DeSoto / Olive Branch, B2507057) — the pipe-size label on a utility line (layers.js buildFeatureLayer, cfg.lineLabel): bare text with a halo of the
    surface colour so it reads over aerial imagery in both themes; no box, no pointer events. */
 .leaflet-tooltip.pf-line-label {
