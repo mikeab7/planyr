@@ -1,7 +1,8 @@
 /* vectorBasemap — NEW-1 (B2018608). The vector roads/labels style + source contract, pure (no browser;
  * the live render is ui-audit/verify-vector-basemap.mjs). */
 import { describe, it, expect } from "vitest";
-import { VECTOR_SOURCE, VECTOR_ZOOM_OFFSET, SITE_ROADS_FROM } from "../src/shared/basemaps/basemaps.js";
+import { vectorPart } from "../src/shared/basemaps/glBasemap.js";
+import { SATELLITE_BASEMAP, HYBRID_BASEMAP, VECTOR_SOURCE, VECTOR_ZOOM_OFFSET, SITE_ROADS_FROM } from "../src/shared/basemaps/basemaps.js";
 import { buildVectorStyle, visibleRoadClassesAt, LOCAL_STREETS_FROM } from "../src/shared/basemaps/vectorStyle.js";
 import { vectorLayerOptions, VECTOR_PANE } from "../src/shared/basemaps/vectorLabelLayer.js";
 
@@ -160,5 +161,21 @@ describe("names & lines (/food boundaries + state names)", () => {
   });
   it("labels and lines are never interactive", () => {
     expect(vectorLayerOptions(VECTOR_SOURCE, { mode: "borders", boundaries: true }).interactive).toBe(false);
+  });
+});
+
+describe("country lines + names (owner 2026-12-09)", () => {
+  it("Satellite draws ONLY the country line and the country name — no roads, states, cities", () => {
+    const ids = vectorPart(SATELLITE_BASEMAP, "https://x.test").layers.map((l) => l.id);
+    expect(ids).toEqual(["boundary-country-casing", "boundary-country", "place-country"]);
+  });
+  it("Hybrid has country lines AND the country name", () => {
+    const ids = vectorPart(HYBRID_BASEMAP, "https://x.test").layers.map((l) => l.id);
+    expect(ids).toEqual(expect.arrayContaining(["boundary-country", "place-country", "place-state", "road-freeway"]));
+  });
+  it("country name layer reads class=country and never over a neighbourhood", () => {
+    const l = vectorPart(SATELLITE_BASEMAP, "https://x.test").layers.find((x) => x.id === "place-country");
+    expect(l.filter).toEqual(["==", ["get", "class"], "country"]);
+    expect(l.maxzoom).toBeLessThan(7);
   });
 });

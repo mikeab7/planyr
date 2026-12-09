@@ -45,7 +45,7 @@ async function open(browser, { tiles = "fake", vector = "fake", geo = null, plac
   const ctx = await browser.newContext({ ...devices["iPhone 15"], ...(geo ? { geolocation: geo, permissions: ["geolocation"] } : null) });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|GPU stall|net::ERR|vector roads|labels unavailable/.test(m.text())) errors.push(`console[${page.__arm || "?"}]: ${m.text().split("\n")[0]}`); });
+  page.on("console", (m) => { if (vector === "none" && /openfreemap/.test(m.text())) return; /* this arm CUTS the vector host on purpose */ if (m.type() === "error" && !/Failed to load resource|GPU stall|net::ERR|vector roads|labels unavailable/.test(m.text())) errors.push(`console[${page.__arm || "?"}]: ${m.text().split("\n")[0]}`); });
   const state = makeFixture({ variant: "plain" });
   state.places.push(TAHITI);
   await installFixture(page, state);
@@ -211,14 +211,18 @@ try {
     row("BASEMAP Hybrid draws the vector roads/names, no fallback notice", hy.vec && hy.roads > 5 && !hy.fallbackNotice, JSON.stringify(hy));
     await page.getByRole("button", { name: "Satellite", exact: true }).tap();
     await page.waitForTimeout(1500);
-    const sat = await page.evaluate(() => { const m = window.__foodMap.gl; return { vec: !!m.getSource("vec"), n: m.getStyle().layers.filter((l) => l.source === "vec").length, pins: !!m.getLayer("pins") }; });
-    row("BASEMAP Satellite draws no roads or names; the pins stay", !sat.vec && sat.n === 0 && sat.pins, JSON.stringify(sat));
+    const sat = await page.evaluate(() => { const m = window.__foodMap.gl; const ids = m.getStyle().layers.filter((l) => l.source === "vec").map((l) => l.id); return { ids, pins: !!m.getLayer("pins") }; });
+    row("BASEMAP Satellite draws ONLY country lines + country names (no roads, states, cities); the pins stay", sat.ids.join() === "boundary-country-casing,boundary-country,place-country" && sat.pins, JSON.stringify(sat));
     await ctx.close();
   }
   {
     const { page, ctx } = await open(browser, { vector: "none" });
     page.__arm = "fallback";
     await ctx.route("https://tiles.openfreemap.org/**", (r) => r.abort());
+    // Satellite (the default) wants only country lines + names: when the source is down it says so and NEVER swaps in raster road names.
+    await page.waitForSelector('[data-testid="food-countries-failed"]', { timeout: 20000 }).then(
+      () => row("BASEMAP Satellite with the vector source down says so and draws no road names", true, "notice shown"),
+      () => row("BASEMAP Satellite with the vector source down says so and draws no road names", false, "no notice within 20 s"));
     await page.getByRole("button", { name: "Hybrid", exact: true }).tap();
     await page.waitForSelector('[data-testid="food-labels-fallback"]', { timeout: 20000 }).then(
       () => row("BASEMAP an unreachable vector source falls back to the raster road names and SAYS so", true, "notice shown"),

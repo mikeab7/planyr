@@ -37,7 +37,13 @@ export function imageryTileSize(dpr) { return Number(dpr) > 1 ? 128 : 256; }
 
 /* The vector sub-style (roads/names/lines) a choice adds, or null for Satellite. */
 export function vectorPart(choice, origin) {
-  if (!choice || !choice.vector) return null;
+  if (!choice) return null;
+  /* Satellite stays the photo, plus ONLY country lines and country names (owner 2026-12-09). */
+  if (!choice.vector) {
+    if (!choice.countryOverlay) return null;
+    const c = buildVectorStyle(choice.countryOverlay, absoluteGlyphsUrl(choice.countryOverlay, origin), { mode: "countries" });
+    return { source: c.sources.vec, layers: c.layers };
+  }
   const s = buildVectorStyle(choice.vector, absoluteGlyphsUrl(choice.vector, origin), { includePois: false, mode: "hybrid", boundaries: true });
   return { source: s.sources.vec, layers: s.layers };
 }
