@@ -201,7 +201,7 @@ export const HYBRID_BASEMAP = {
   graded: true,
 };
 
-/* SATELLITE — /food's default (B2070433): the aerial photo and NOTHING else, at every zoom. No vector
+/* SATELLITE — /food's default (B2070433): the aerial photo at every zoom, plus ONLY country lines and country names (owner 2026-12-09, `countryOverlay`). No vector
  * roads, no road names, no city names, no label overlay of any kind (`vector: null`, `vectorMode: null`).
  * Same imagery definition as the Site Plan map (`SITE_PLAN_BASEMAP.imagery`, so the same high-density
  * tiles and the same untoned look) — one source for the imagery itself; only the label stack differs. */
@@ -213,6 +213,7 @@ export const SATELLITE_BASEMAP = {
   imagery: SITE_PLAN_BASEMAP.imagery,
   vector: null,
   vectorMode: null,
+  countryOverlay: VECTOR_SOURCE, // owner 2026-12-09: country lines + country names only, nothing else
   graded: SITE_PLAN_BASEMAP.graded,
 };
 
@@ -243,7 +244,8 @@ export function basemapTileLayers(choice, { dpr = 1 } = {}) {
 /* The credit line for a choice — imagery credit, plus the vector source's when labels are drawn. */
 export function basemapAttribution(choice) {
   const c = choice || SATELLITE_BASEMAP;
-  return c.vector ? `${c.imagery.attr} · ${c.vector.attribution}` : c.imagery.attr;
+  const v = c.vector || c.countryOverlay; // the country overlay is OpenStreetMap data too: credit required
+  return v ? `${c.imagery.attr} · ${v.attribution}` : c.imagery.attr;
 }
 
 /* Fallback credit when the raster reference overlay is swapped in. */

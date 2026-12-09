@@ -27,7 +27,7 @@
  *
  * ⛔ BASEMAP. Two choices, never a gallery (`shared/basemaps/basemaps.js` is the ONE place tile sources live — never paste
  * a tile URL here; test/basemapsShared.test.js): Satellite = the aerial photo and nothing else; Hybrid = photo + roads +
- * names + state lines / city limits (owner 2026-12-05: no "Names & lines" option). The aerial is key-less Esri World
+ * names + state lines / city limits (owner 2026-12-05: no "Names & lines" option); BOTH also draw country lines + country names (owner 2026-12-09: "add the country lines and names back"), Satellite getting only those two. The aerial is key-less Esri World
  * Imagery (B811520's lesson: never a provider that watermarks key-less tiles). BUNDLE ISOLATION: nothing under
  * `src/workspaces/food/` may import from `src/workspaces/site-planner/`; MapLibre itself is a lazy shared chunk.
  *
@@ -98,7 +98,7 @@ const MIN_STACK_ROOM_PX = 140; // map height above the sheet below which the bot
 // (B634981: never pass `subdomains: undefined`; axis order is {z}/{y}/{x}) are enforced inside the
 // shared `basemapTileLayers()` and its unit test.
 const BASEMAP_STORAGE_KEY = "planyr:food:basemap"; // per-user, per-device last choice (NEW-1)
-// There is NO "Names & lines" switch (owner 2026-12-05, removed for good): Satellite = the photo only,
+// There is NO "Names & lines" switch (owner 2026-12-05, removed for good): Satellite = the photo + country lines/names only (2026-12-09),
 // Hybrid = photo + roads + names + state lines/city limits.
 function readStoredBasemap() {
   try { return resolveBasemapChoice(window.localStorage.getItem(BASEMAP_STORAGE_KEY)).key; }
@@ -501,6 +501,8 @@ export default function FoodMap({
         if (settled) return;
         settled = true; cleanupListeners();
         console.error("FoodMap: vector roads/labels unavailable — using the raster road names", why);
+        // Satellite only ever wanted country lines + names: never swap in raster ROAD names there.
+        if (!choice.vector) { try { removeVector(); } catch (_) { /* gone */ } setLabelsStatus("countries-failed"); return; }
         try {
           removeVector();
           map.addSource(FALLBACK_SOURCE, { type: "raster", tiles: [ROAD_NAMES_TILES.url.replace("{z}", "{z}")], tileSize: 256, maxzoom: ROAD_NAMES_TILES.maxNative });
@@ -787,6 +789,11 @@ export default function FoodMap({
         {labelsStatus === "failed" && (
           <div data-testid="food-labels-fallback" role="status" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
             Crisp road labels unavailable — showing basic labels
+          </div>
+        )}
+        {labelsStatus === "countries-failed" && (
+          <div data-testid="food-countries-failed" role="status" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
+            Country names unavailable
           </div>
         )}
         {locateMsg && (

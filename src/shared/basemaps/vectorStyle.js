@@ -140,6 +140,29 @@ function boundaryLayers() {
   ];
 }
 
+/* Country LINES only (the Satellite overlay: no states, no city limits). */
+function countryBoundaryLayers() { return boundaryLayers().filter((l) => l.id.startsWith("boundary-country")); }
+
+/* Country NAMES — the biggest, most spaced-out labels on the map, so a country reads as a country at
+ * world zoom and gives way to state names, then cities, as you zoom in. Hidden once zoomed in past
+ * country scale (a country name over a neighbourhood is noise). */
+export const COUNTRY_NAMES_UNTIL = 7; // Leaflet zoom
+function countryNameLayer() {
+  return {
+    id: "place-country", type: "symbol", source: "vec", "source-layer": "place",
+    minzoom: 0, maxzoom: gl(COUNTRY_NAMES_UNTIL),
+    filter: ["==", ["get", "class"], "country"],
+    layout: {
+      "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]],
+      "text-font": FONT_MEDIUM, "text-transform": "uppercase", "text-letter-spacing": 0.22,
+      "text-size": ["interpolate", ["linear"], ["zoom"], 0, 10, gl(4), 14, gl(7), 18],
+      "text-max-width": 8, "symbol-sort-key": ["coalesce", ["get", "rank"], 99],
+      "text-padding": 10, "text-allow-overlap": false, "text-ignore-placement": false,
+    },
+    paint: { "text-color": TEXT.color, "text-halo-color": TEXT.halo, "text-halo-width": 1.5, "text-halo-blur": 1 },
+  };
+}
+
 /* State NAMES — large, letter-spaced, uppercase, so they read as a region name and never as a place. */
 function stateNameLayer() {
   return {
@@ -209,6 +232,12 @@ function poiLayer() {
 /* The style. `glyphsUrl` must be ABSOLUTE (the MapLibre worker cannot resolve a relative URL);
  * `source` is the `VECTOR_SOURCE` config entry. */
 export function buildVectorStyle(source, glyphsUrl, { includePois = true, mode = "hybrid", boundaries = false } = {}) {
+  /* "countries" = country lines + country names ONLY (owner 2026-12-09): what Satellite shows over the photo. */
+  if (mode === "countries") {
+    return { version: 8, name: "planyr-countries", glyphs: glyphsUrl,
+      sources: { vec: { type: "vector", url: source.tilejson } },
+      layers: [...countryBoundaryLayers(), countryNameLayer()] };
+  }
   /* "site" = the Site Plan map's close-zoom roads: road lines + road names ONLY, nothing before
    * SITE_ROADS_FROM, no vector places (the city names are Planyr's own layer there) and no POIs.
    * "hybrid" = the full Apple/Google-like style with everything phasing in by importance. */
@@ -221,6 +250,7 @@ export function buildVectorStyle(source, glyphsUrl, { includePois = true, mode =
   if (borders || boundaries) layers.push(...boundaryLayers());
   if (!site) layers.push(...(borders ? placeLayers().slice(0, 2) : placeLayers()));
   if (borders || boundaries) layers.push(stateNameLayer());
+  if (borders || boundaries) layers.push(countryNameLayer());
   if (!site && !borders && includePois) layers.push(poiLayer());
   return {
     version: 8,
