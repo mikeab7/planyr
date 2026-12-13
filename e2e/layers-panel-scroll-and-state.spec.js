@@ -184,15 +184,32 @@ test.describe("NEW-2 — a source that cannot serve the site is NOT OFFERED (it 
 
   test("Colorado shows none of the Texas Railroad Commission / TxDOT / Houston rows, and no 'not available' reveal exists", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    // Every request to the Texas Railroad Commission's GIS host (direct or through the relay) — the Texas pipelines source.
+    const rrcHits = [];
+    page.on("request", (r) => { if (/rrc\.texas\.gov/i.test(r.url())) rrcHits.push(r.url()); });
     await openLayers(page, CO_SITE);
     const labels = await allRowLabels(page);
     // #2664 (coloradoLayers.js `co_ecmc_wells`, 2026-10-29) gave Colorado its OWN "Oil & Gas Wells" row, from the state's ECMC
     // well register. A label alone can no longer tell the Texas RRC row from Colorado's, so each row is judged by its registry id:
     // any row carrying a Texas-only label must be one of Colorado's own (`co_…`), never the Texas source.
     const rows = await allRowIdsAndLabels(page);
+    // #2584 (080ca16b, B2479568, 2026-10-28) "Pipelines outside Texas is the national EIA row": the merged `pipelines` row is now offered on
+    // every site, and on a Colorado site it drives Colorado's ECMC flowlines + the national EIA pipelines (siteLayerPills.js byRegion.CO,
+    // #2664), never the Railroad Commission's T-4 routes. The row id is the merge key on every state, so the proof it is not the Texas
+    // source is what it fetches: switched on here, it must not ask the RRC host for anything (checked just below).
     for (const t of TX_ONLY) {
       const offered = rows.filter((r) => r.label.startsWith(t));
-      expect(offered.filter((r) => !r.id.startsWith("co_")), `a Texas-only row (${t}) is offered on a Colorado site`).toEqual([]);
+      expect(offered.filter((r) => !r.id.startsWith("co_") && !(t === "Pipelines" && r.id === "pipelines")), `a Texas-only row (${t}) is offered on a Colorado site`).toEqual([]);
+    }
+    if (rows.some((r) => r.id === "pipelines")) {
+      const panel = page.locator(PANEL);
+      for (const key of await groupKeys(panel)) {
+        await selectGroup(panel, key);
+        const cb = panel.getByTestId("layer-row-pipelines").locator('input[type="checkbox"]').first();
+        if (await cb.count()) { await cb.check({ force: true }); break; }
+      }
+      await page.waitForTimeout(3000);
+      expect(rrcHits, "Colorado's Pipelines row fetched from the Texas Railroad Commission").toEqual([]);
     }
     expect(rows.find((r) => r.label.startsWith("Oil & Gas Wells"))?.id, "Colorado's own wells row").toBe("co_ecmc_wells");
     // ⛔ The old reveal list is retired by owner decision (2026-10-11) — no row, no line, no hint of "not available in Colorado".

@@ -74,7 +74,7 @@ const TX_DLON = 0.0012;     // ≈ 380 ft east — its own longitude, so it neve
  * lot) — so the click selected the parcel and no card could ever open. The point moves into the parcel's
  * interior, clear of the boundary, the setback ring, the transmission line and substation B. */
 const SUB_A_DLAT = -0.0010; // ≈ 360 ft south of the origin
-const SUB_A_DLON = 0.0024;  // ≈ 760 ft east — ~380 ft east of the transmission line
+const SUB_A_DLON = 0.0005;  // ≈ 160 ft east — still WEST of the transmission line (≈ 220 ft clear), so the card it opens stays clear of the Layers card at the right
 const TX_LON = LON + TX_DLON;
 
 const SUBSTATION_FC = {
