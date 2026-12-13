@@ -16397,36 +16397,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * lands, so a re-render can move (or replace) the glyph under a stationary cursor and the browser
    * retargets `click#2`/`dblclick` to a common ancestor OUTSIDE this `<g>` — see `ACTION_ATTR`'s
    * header in featureTarget.js for the measured trace. */
-  /* ⛔ B912 × NEW-5 — AN ACTION CONTROL THAT PRESS 1 MOUNTED MUST NOT EAT PRESS 2 (CHROME-NEVER-EATS-A-PRESS, clauses 4 and 6).
-   * Since NEW-5 (2026-10-30, lib/buildingButtons.js) a selected building's "+ / −" pair sits OUTSIDE each wall at its middle — exactly where
-   * the building's own dimension number sits once it is slid to the end of the footprint (B592's clamp). Press 1 on that number selects the
-   * building, which mounts the pair right under the still cursor; press 2 then landed on the green "+" and ADDED a side zone, so a
-   * double-click on the number edited the plan instead of opening its length editor. The rule: when THIS press is the second half of a
-   * double-click whose first half landed on a FEATURE (the shared `lastTapRef`, same point, inside the native budget) — and NOT on an action
-   * control (`gestureActionRef` empty: two presses of the same "+" stay two presses of it, B1342704) — the control does nothing and the
-   * press goes to what lies beneath it: a dimension number gets its own double-tap (`onDimNumberDown`), anything else the root's own
-   * double-click resolution (`onBgDouble`). A single press on the control is untouched. */
-  const actionPressEndsFeatureDouble = (e) => {
-    if (gestureActionRef.current) return false;
-    const prev = lastTapRef.current;
-    if (!prev || prev.id == null) return false;
-    return pairsWithLastTap(prev, { id: prev.id, t: tapTime(e), x: e.clientX, y: e.clientY });
-  };
-  const forwardFeatureDouble = (e) => {
-    const stack = hitStackAt(e.clientX, e.clientY);
-    const under = stack.find((en) => !en.handle && en.feature);
-    if (under && under.dim && under.feature.startsWith("el:")) { onDimNumberDown(e, under.feature.slice(3)); return; }
-    onBgDouble(e);   // the ONE root resolution (same anchor/options as the native dblclick and the E2E hook)
-  };
-  const actionPress = (e, act) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    if (actionPressEndsFeatureDouble(e)) { forwardFeatureDouble(e); return; }
-    act();
-  };
   const featNode = (key, pos, exists, color, addTitle, onAdd, onRemove, r = FEAT_CTRL_R) => (
     <g key={key} data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => actionPress(e, () => (exists ? onRemove() : onAdd()))}
+      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); exists ? onRemove() : onAdd(); }}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{exists ? "Remove this — click to subtract" : addTitle}</title>
       <circle cx={pos.x} cy={pos.y} r={r} fill={exists ? "#b91c1c" : color} stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16440,7 +16413,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // the building, not a single toggle that hides the "+" once something's there.
   const glyphPlus = (cx, cy, color, r, title, onClick) => (
     <g data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => actionPress(e, onClick)}
+      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{title}</title>
       <circle cx={cx} cy={cy} r={r} fill={color} stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16450,7 +16423,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   );
   const glyphMinus = (cx, cy, r, title, onClick) => (
     <g data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => actionPress(e, onClick)}
+      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{title}</title>
       <circle cx={cx} cy={cy} r={r} fill="#b91c1c" stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16492,7 +16465,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const r = RAMP_BTN_R;
     return (
       <g key={key} data-el-action="1" data-ramp-add="1" style={{ cursor: "pointer" }}
-        onPointerDown={(e) => actionPress(e, onClick)}
+        onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
         onDoubleClick={(e) => e.stopPropagation()}>
         <title>{title}</title>
         <circle cx={cx} cy={cy} r={r} fill="#475569" stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />

@@ -1,6 +1,1 @@
 e2e/split-parking-add-aisle.spec.js
-e2e/feature-edit-zoom.spec.js
-e2e/dblclick-onshape-controls.spec.js
-e2e/drive-in-ramp.spec.js
-e2e/hidden-group-handles.spec.js
-e2e/chrome-swallows-press.spec.js

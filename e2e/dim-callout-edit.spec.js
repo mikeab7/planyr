@@ -190,7 +190,7 @@ test.describe("B912 — editable dimension length", () => {
     // Double-tap the number in clear space → the inline numeric editor opens (an <input type=number>).
     // ⛔ Slid to the end of the footprint, the number sits exactly where NEW-5 (2026-10-30) puts the selected building's
     // "+ / −" pair — outside the wall, at its middle — and press 1 mounts that pair under the cursor. Press 2 must still
-    // reach the NUMBER: the "+" used to take it and ADD a side zone, so the double-click edited the plan. Pinned here by
+    // reach the NUMBER: the green "+" used to take it and ADD a sidewalk to that wall, so the double-click edited the plan. Pinned by
     // counting the plan's elements across the gesture (CHROME-NEVER-EATS-A-PRESS clause 6: a double-click never edits).
     const elCount = () => firstSite(page).then((s) => (s.els || []).length);
     const elsBefore = await elCount();
