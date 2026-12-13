@@ -80,7 +80,7 @@ export const CHAMBERS_MERGE_GROUPS = {
     note: "The City of Mont Belvieu's storm sewer: gravity mains (orange), culverts (dark orange) and outfalls. One switch for all three. Click one for its size, material and owner.",
   },
   tx_mb_plan_basins: {
-    label: "Drainage Plan Watersheds (Mont Belvieu)",
+    label: "Drainage Plan Basins (Mont Belvieu)", // was "…Watersheds…": cut off in the desktop Layers pane (e2e/layers-card-divider-gap.spec.js)
     note: "The six watersheds of the City of Mont Belvieu's Master Drainage Plan (Cherry Point Gully, Cotton Bayou, Hackberry Gully, Smith Gully, Old River, Cedar Bayou), Cherry Point's subbasins and the Grand Parkway contributing areas. One switch for all.",
   },
   tx_mb_plan_projects: {

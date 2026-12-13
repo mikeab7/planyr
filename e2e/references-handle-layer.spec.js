@@ -155,7 +155,11 @@ test.describe("reference overlays: handle layer + z-order (NEW-1 / NEW-2)", () =
     await openPlan(page);
     await selectReference(page);
 
-    await page.locator('[data-testid="reference-above-ov1"]').check();
+    // The Overlays panel redesign (NEW-1, owner-approved 2026-10-08; "Draws toggle" two-segment style, constraint 35a)
+    // made "above" one segment of the Draws switch ("Behind the plan" | "In front") — a button with aria-pressed,
+    // no longer a checkbox — so it is pressed, and its pressed state is the checked state.
+    await page.locator('[data-testid="reference-above-ov1"]').click();
+    await expect(page.locator('[data-testid="reference-above-ov1"]')).toHaveAttribute("aria-pressed", "true");
     await page.waitForTimeout(400);
     expect((await referenceVsParcel(page)).referenceUnderParcel).toBe(false);
     await expect(page.locator('[data-reference-band="above"]')).toHaveCount(1);

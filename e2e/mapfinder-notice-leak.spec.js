@@ -101,6 +101,15 @@ test.describe("NEW-1 (B2041360) — a Site-map hint must not survive leaving the
       await expect(tip).toBeVisible();
 
       await page.evaluate((h) => { window.location.hash = h; }, hash);
+      if (label === "Dashboard") {
+        // #3058 (owner constraint #62, test/dashboardOwnerOnly.test.js) made the Dashboard OWNER-ONLY: signed
+        // out (this lane), `#/` redirects to the Map (`#/site`) and the Dashboard never mounts — so there is no
+        // Dashboard here for the tip to paint over, and the tip staying on its own Map is correct. What this arm
+        // can still prove logged out is that redirect; the tip-over-Dashboard check needs the owner's session.
+        await expect.poll(() => page.evaluate(() => window.location.hash), { timeout: 15_000 }).toBe("#/site");
+        await expect(page.getByTestId("map-toolbar-draw"), "signed out, #/ lands back on the Site map").toBeVisible();
+        return;
+      }
       await expect(page.getByTestId("map-toolbar-draw"), "the Site map must no longer be on screen").toBeHidden({ timeout: 15_000 });
       // `#/spreadsheet` with no project is the "No spreadsheet open" empty state (no canvas); the project-scoped arm below it mounts the Univer grid — wait for it
       if (/Univer grid/.test(label)) await expect(page.locator('canvas[id^="univer-sheet-main-canvas"]')).toBeVisible({ timeout: 60_000 });

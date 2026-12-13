@@ -67,6 +67,19 @@ async function allRowLabels(page) {
   return out.map((t) => t.replace(/\s+/g, " ").trim());
 }
 
+/* Every offered row as { id, label } — the id is the registry key the row's testid carries (`layer-row-<id>`). */
+async function allRowIdsAndLabels(page) {
+  const panel = page.locator(PANEL);
+  const out = [];
+  for (const key of await groupKeys(panel)) {
+    await selectGroup(panel, key);
+    out.push(...await panel.locator('[data-testid^="layer-row-"]:not([data-testid$="-menu"])').evaluateAll((els) => els
+      .filter((e) => e.querySelector("label span[title]"))
+      .map((e) => ({ id: e.getAttribute("data-testid").replace(/^layer-row-/, ""), label: e.querySelector("label span[title]").innerText.replace(/\s+/g, " ").trim() }))));
+  }
+  return out;
+}
+
 test.describe("NEW-1 — the Layers panel scrolls, and the last row is reachable", () => {
   // It failed at EVERY realistic height, not only short ones: the card resolved to its full content height regardless of the room it
   // was given, so the overflow scaled with the viewport instead of the shortfall. The card must be BOUNDED at every height; where a
@@ -173,7 +186,15 @@ test.describe("NEW-2 — a source that cannot serve the site is NOT OFFERED (it 
     await page.setViewportSize({ width: 1280, height: 900 });
     await openLayers(page, CO_SITE);
     const labels = await allRowLabels(page);
-    for (const t of TX_ONLY) expect(labels.some((l) => l.startsWith(t)), `a Texas-only row (${t}) is offered on a Colorado site`).toBe(false);
+    // #2664 (coloradoLayers.js `co_ecmc_wells`, 2026-10-29) gave Colorado its OWN "Oil & Gas Wells" row, from the state's ECMC
+    // well register. A label alone can no longer tell the Texas RRC row from Colorado's, so each row is judged by its registry id:
+    // any row carrying a Texas-only label must be one of Colorado's own (`co_…`), never the Texas source.
+    const rows = await allRowIdsAndLabels(page);
+    for (const t of TX_ONLY) {
+      const offered = rows.filter((r) => r.label.startsWith(t));
+      expect(offered.filter((r) => !r.id.startsWith("co_")), `a Texas-only row (${t}) is offered on a Colorado site`).toEqual([]);
+    }
+    expect(rows.find((r) => r.label.startsWith("Oil & Gas Wells"))?.id, "Colorado's own wells row").toBe("co_ecmc_wells");
     // ⛔ The old reveal list is retired by owner decision (2026-10-11) — no row, no line, no hint of "not available in Colorado".
     expect(await page.locator(PANEL).innerText()).not.toMatch(/not available in/i);
     // …and Colorado's OWN sources are there.
