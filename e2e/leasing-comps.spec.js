@@ -100,7 +100,9 @@ test("the Drop-a-pin flow arms, opens the create form pre-filled, and a signed-o
   const location = await cellUnder(sheet, 0, "Location");
   await expect(location).not.toHaveText(/^\s*$/);
 
-  // A row with a location is savable (#1289's NEW-5: Executed is no longer required).
+  // The required fields now (validateComp): a comp type and a location — Executed no longer is.
+  // The location came from the pick; choose the type, and the one row is ready to save.
+  await choose(sheet, 0, "Type", "land");
   await page.getByRole("button", { name: "Save 1 comp" }).click();
 
   // LOUD-FAILURE: the save must say so — never a silent no-op. Which honest message appears
