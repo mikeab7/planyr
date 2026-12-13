@@ -16,6 +16,7 @@ import { recordSourceResult } from "./sourceHealth.js";
 import { isPlaceholderValue, countyRecord, composeSitus, situsAddress } from "./appraisal.js";
 import { findColumn, hasAddrParts } from "./addrParts.js";
 import { normalizeIdFor } from "./tnParcelId.js";
+import { paddedAddressPattern } from "./statewideLot.js";
 
 // A field name gets interpolated into the where-clause and may come from a live (or a
 // user-pasted) layer's metadata, so it must be a plain identifier — reject anything
@@ -91,7 +92,7 @@ export function idLikePattern(v, { tokens = true, spread = false } = {}) {
  * field exists). Throws a plain Error for a config problem (missing/odd field name) —
  * distinct from a ParcelFetchError, so a caller can tell "bad query" from "server
  * down". */
-export function buildParcelWhere({ meta, mode, value, idField, addrField, addrParts = null, scopeWhere, idTokens = true, idSpread = false }) {
+export function buildParcelWhere({ meta, mode, value, idField, addrField, addrParts = null, scopeWhere, idTokens = true, idSpread = false, addrPadded = false }) {
   if (idField && !okField(idField)) throw new Error("Unexpected parcel-ID field name on this layer.");
   if (addrField && !okField(addrField)) throw new Error("Unexpected address field name on this layer.");
   const v = String(value ?? "").trim();
@@ -114,7 +115,8 @@ export function buildParcelWhere({ meta, mode, value, idField, addrField, addrPa
     if (byParts) where = byParts;
     else {
       if (!addrField) throw new Error("No address field on this layer — try an account/ID search.");
-      where = `UPPER(${addrField}) LIKE UPPER('%${esc}%')`;
+      // addrPadded (Ohio statewide, "305  LAKEVIEW DR  MASON 45040"): match the typed words in order across any run of spaces (lib/statewideLot.js).
+      where = `UPPER(${addrField}) LIKE UPPER('%${addrPadded ? paddedAddressPattern(v).replace(/'/g, "''") : esc}%')`;
     }
   }
   // Statewide layers (TxGIO covers all 254 counties) need a county scope or an
@@ -185,12 +187,12 @@ export function idAttrFor(county, attrs) {
 
 // Run one ID/address query against a single layer; returns the matched features plus
 // the resolved layer + detected field names (so the caller can import a result).
-async function queryOneLayer(rawUrl, { mode, value, idHint, addrHint, addrParts, scopeWhere, idTokens, idSpread, pinId, pinAddr, timeoutMs }) {
+async function queryOneLayer(rawUrl, { mode, value, idHint, addrHint, addrParts, scopeWhere, idTokens, idSpread, addrPadded, pinId, pinAddr, timeoutMs }) {
   const layerUrl = await resolveLayerUrl(rawUrl, { timeoutMs });
   const meta = await getLayerInfo(layerUrl, { timeoutMs });
   const idField = resolveSearchField(meta.fields, "id", idHint, pinId);
   const addrField = resolveSearchField(meta.fields, "address", addrHint, pinAddr);
-  const where = buildParcelWhere({ meta, mode, value, idField, addrField, addrParts, scopeWhere, idTokens, idSpread });
+  const where = buildParcelWhere({ meta, mode, value, idField, addrField, addrParts, scopeWhere, idTokens, idSpread, addrPadded });
   // NEW-1 (Iowa second pass) — a layer that stacks rows on one lot (counties.js `pointOrderBy`) is asked newest-first, and one lot is listed once.
   const orderBy = pointOrderByForUrl(layerUrl);
   /* NEW-1/2/3 (stacked rows, lib/parcelStack.js) — a layer that returns several rows for one lot declares `dedupeBy`; the search then lists a LOT once. Bartow (`distinct`) asks the server for the distinct
@@ -230,16 +232,18 @@ export async function lookupParcels({ county, lookupUrl, mode, value, timeoutMs 
    * "156 027.00 000" finds `156-027.00-000`. Only a county that declares an `idNormalizer` is touched, and only an id search. */
   if (mode === "id" && COUNTIES[county]?.idNormalizer) value = normalizeIdFor(COUNTIES[county].idNormalizer, value);
   try {
+    const row = COUNTIES[county] || COUNTIES_MAP[county]; // a statewide composite (oh_statewide) lives only in COUNTIES_MAP and still declares its search hints
     const r = await queryOneLayer(lookupUrl, {
       mode, value,
-      idHint: COUNTIES[county]?.idField,
-      addrHint: COUNTIES[county]?.addrField,
-      addrParts: COUNTIES[county]?.addrParts,
-      scopeWhere: COUNTIES[county]?.scopeWhere,
+      idHint: row?.idField,
+      addrHint: row?.addrField,
+      addrParts: row?.addrParts,
+      scopeWhere: row?.scopeWhere,
       idTokens: !COUNTIES[county]?.idNormalizer,
-      idSpread: !!COUNTIES[county]?.idPadded,
-      pinId: !!COUNTIES[county]?.pinIdField,
-      pinAddr: !!COUNTIES[county]?.pinAddrField,
+      idSpread: !!row?.idPadded,
+      addrPadded: !!row?.addrPadded,
+      pinId: !!row?.pinIdField,
+      pinAddr: !!row?.pinAddrField,
       timeoutMs,
     });
     recordSourceResult(county, true);
