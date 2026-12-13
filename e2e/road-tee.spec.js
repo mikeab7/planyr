@@ -12,6 +12,10 @@ const canvas = (p) => p.getByTestId("planner-canvas");
 
 async function startBlank(page) {
   await armPlannerHooks(page);
+  // PR #1900 (B1989504) docked the "Start your site" card to the canvas's top-left on a blank plan; it is
+  // intended product behaviour and sits over the (20,20) focus click below, so dismiss it the way a user
+  // would have once (its own ✕ persists this key), as e2e/drive-follows-parking.spec.js does.
+  await page.addInitScript(() => localStorage.setItem("planarfit:startHintDismissed", "1"));
   await page.goto("/");
   await page.getByTestId("map-toolbar-draw").click();
   await expect(canvas(page)).toBeVisible();
