@@ -56,6 +56,21 @@ async function drawParcelAt(page, box, fracPts, { plan = "Concept A", expect: n 
   });
 }
 
+/* Lock the (single) drawn parcel deliberately, through its Land-list padlock. B2179972 (2026-10-06, owner NEW-5)
+ * made a parcel BORN UNLOCKED (Lock now means "even Edit parcels can't touch it"), so the locked boundary the
+ * reported repro hit has to be made on purpose now — closePoly no longer produces it. */
+async function lockOnlyParcel(page) {
+  await page.locator('[data-rail-tab="parcel"]').click();
+  const pad = page.locator('[data-testid^="parcel-row-lock-"]');
+  await expect(pad).toHaveCount(1);
+  await expect(pad).toHaveAttribute("data-locked", "0");
+  await pad.click();
+  await expect(pad).toHaveAttribute("data-locked", "1");
+  await expect.poll(async () => { const pc = (await siteRecord(page))?.parcels?.[0]; return !!(pc && pc.locked && pc.lockSem === 2); }).toBe(true);
+  await page.locator('[data-rail-tab="parcel"]').click(); // close the panel again, as drawParcelAt leaves it
+  await expect(page.locator('[data-rail-tab="parcel"]')).toHaveAttribute("aria-pressed", "false");
+}
+
 const enterBoundaryEdit = async (page) => {
   await page.locator('[data-testid="rail-parcel-tools"]').click();
   await page.locator('[data-testid="parcel-menu-boundary"]').click();
@@ -94,6 +109,7 @@ test.describe("NEW-1 (B1264944) — Edit boundary corners owns its own cursor, n
     // being edited genuinely has a building on it (the owner's exact repro), not just nearby.
     await drawBuilding(page, box);
     await drawParcelAt(page, box, [[0.50, 0.18], [0.86, 0.18], [0.86, 0.52], [0.50, 0.52]]);
+    await lockOnlyParcel(page); // the reported repro's LOCKED parcel (born unlocked since B2179972)
 
     const bldg = await buildingCenter(page);
     const ring = await parcelScreenRing(page); // [top-left, top-right, bottom-right, bottom-left]
@@ -118,7 +134,7 @@ test.describe("NEW-1 (B1264944) — Edit boundary corners owns its own cursor, n
     // THE REPORTED CASE, all four readings from BACKLOG's own repro table.
     expect(await cursorAt(page, bareX, bareY), "bare map must read the corner-editing cursor").toBe("crosshair");
     expect(await cursorAt(page, bldg.x, bldg.y), "a building on the plan must never show \"move\" in this mode").toBe("crosshair");
-    // The freshly-drawn parcel arrives LOCKED (closePoly) — same state the reported repro hit.
+    // The parcel is LOCKED (lockOnlyParcel above) — same state the reported repro hit.
     expect(await cursorAt(page, edgeX, edgeY), "a locked parcel's own edge must read the corner-editing cursor, not \"default\"").toBe("crosshair");
     expect(await cursorAt(page, interiorX, interiorY), "empty parcel interior must read the corner-editing cursor, not \"grab\"").toBe("crosshair");
 
@@ -130,6 +146,7 @@ test.describe("NEW-1 (B1264944) — Edit boundary corners owns its own cursor, n
     await startBlank(page);
     const box = await canvas(page).boundingBox();
     await drawParcelAt(page, box, [[0.30, 0.20], [0.66, 0.20], [0.66, 0.54], [0.30, 0.54]]);
+    await lockOnlyParcel(page); // locked on purpose (born unlocked since B2179972), so the banner offers its Unlock
     await enterBoundaryEdit(page);
 
     // Unlock — the banner's own escape hatch — so the drag/insert gestures the mode teaches are

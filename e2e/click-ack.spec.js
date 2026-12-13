@@ -26,7 +26,7 @@ async function arm(page, mode) {
     const json = (body) => route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(body) });
     if (/\/MapServer\/0\/query/.test(url)) {
       if (!/esriGeometryPoint/.test(url)) return json({ features: [] });
-      pointQueries += 1;
+      pointQueries += 1; console.log("DIAG ack point query", Date.now(), url.slice(0, 400)); // DIAG
       if (mode !== "instant") await gate; // the slow county server, held open until released
       if (mode === "none") return json({ geometryType: "esriGeometryPolygon", features: [] });
       let x = -95.37, y = 29.76;
@@ -80,14 +80,18 @@ test("a held-open county request still shows a ring at the cursor within a frame
 
 test("a drag (pan) is not a click: the ring clears and nothing is queried", async ({ page }) => {
   const { box, pointQueries } = await arm(page, "held");
+  console.log("DIAG ack armed", Date.now(), "queries so far", pointQueries()); // DIAG
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await nextFrame(page);
   await expect(ack(page)).toHaveCount(1);
+  console.log("DIAG ack before move", Date.now(), pointQueries()); // DIAG
   await page.mouse.move(x + 90, y + 40, { steps: 6 });
+  console.log("DIAG ack before up", Date.now(), pointQueries()); // DIAG
   await page.mouse.up();
   await expect(ack(page)).toHaveCount(0);
+  console.log("DIAG ack after up", Date.now(), pointQueries()); // DIAG
   expect(pointQueries()).toBe(0);
 });
 

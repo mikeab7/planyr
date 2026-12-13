@@ -18,6 +18,15 @@ import { test, expect } from "@playwright/test";
 import { armPlannerHooks } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
+
+// The "Start your site" card (data-testid="start-hint") is docked at the canvas's top-left on a plan with no lot and
+// no site element — and markups / measurements do not count as either — so it is still up where this file clicks
+// empty canvas to deselect, and it takes that click. The card is intended product behaviour (the empty-state card,
+// NEW-1/NEW-2 2026-09-30, SitePlanner.jsx); this file is not about it, so it is dismissed for good up front, exactly
+// as its own ✕ does (same key as e2e/drive-follows-parking.spec.js).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem("planarfit:startHintDismissed", "1"); } catch (_) {} });
+});
 const vertexDots = (p) => p.locator("[data-measure-vertex]");
 
 function measureCount(page) {

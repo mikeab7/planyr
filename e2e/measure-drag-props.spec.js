@@ -35,6 +35,15 @@ async function armMeasure(page, mode) {
   await page.getByRole("button", { name: mode, exact: true }).click();
 }
 
+// Hand over to the Select tool (the rail's "Select V"), as a person does before picking a finished measurement.
+// Owner constraint #56 (B2671280, PR #2958): while a Measure tool is armed a left press is ALWAYS a new point, so a
+// finished measurement is no longer grabbed (dragged / double-clicked) from the Measure tool — only from Select.
+async function toSelect(page) {
+  const b = page.getByRole("button", { name: /^Select V$/ });
+  await b.click();
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+}
+
 async function drawLength(page, x1, y1, x2, y2) {
   const before = await measureCount(page);
   await page.mouse.click(x1, y1);
@@ -65,6 +74,7 @@ test.describe("measurement drag / properties / label LOD (logged out)", () => {
 
     const before = (await measures(page))[0];
     const midX = Math.round((x1 + x2) / 2);
+    await toSelect(page); // #56 — a drag of a finished measurement happens in Select, never from the armed Measure tool
 
     // Press on the line body and DRAG it down by ~80px — the whole measurement should translate.
     await page.mouse.move(midX, y);
@@ -94,6 +104,7 @@ test.describe("measurement drag / properties / label LOD (logged out)", () => {
     const x1 = box.x + 300, y = box.y + 260, x2 = box.x + 520;
     await drawLength(page, x1, y, x2, y);
     const midX = Math.round((x1 + x2) / 2);
+    await toSelect(page); // #56 — the double-click lands on the finished measurement in Select, not as Measure-tool points
 
     await page.mouse.dblclick(midX, y);
     // The docked Properties inspector appears, headed with the measurement's own name ("Distance" — propsPanelTitle). (It used to match
@@ -166,7 +177,10 @@ test.describe("measurement drag / properties / label LOD (logged out)", () => {
     const addLandBtn = page.getByTitle(/Add land to this plan/i);
     if (await addLandBtn.count()) await addLandBtn.click(); // NEW-1 (B1239328): zero parcels renders the empty state directly, no ＋ Add icon to open first
     await page.getByRole("button", { name: /Draw a new boundary/i }).click();
-    await expect(page.getByRole("button", { name: /Draw/, pressed: true })).toBeVisible();
+    // The parcel tool's armed state is its banner. It used to show a pressed "Draw" half of a Draw / Remove switch;
+    // that switch was retired when click-to-delete went away (owner constraint #31, 2026-10-22, B2416672 — the
+    // SitePlanner.jsx parcel-tool banner comment says so), so the tool only draws and the banner is the proof.
+    await expect(page.getByText(/drop boundary points/i)).toBeVisible();
     const box = await canvas(page).boundingBox();
     const corners = [[box.x + 220, box.y + 150], [box.x + 540, box.y + 150], [box.x + 540, box.y + 420], [box.x + 220, box.y + 420]];
     for (const [x, y] of corners) { await page.mouse.click(x, y); await page.waitForTimeout(60); }

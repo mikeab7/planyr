@@ -22,8 +22,11 @@ import { readFileSync } from "node:fs";
 import { armPlannerHooks } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
-const undoBtn = (p) => p.getByRole("button", { name: "Undo" });
-const redoBtn = (p) => p.getByRole("button", { name: "Redo" });
+// `exact: true` — the Undo/Redo buttons each have a caret beside them ("Recent actions to undo" / "…to redo",
+// the Excel-style history dropdown, NEW-2 B648353), whose accessible names CONTAIN "undo"/"redo", so a
+// substring match now resolves to two buttons. The control under test is still the button named exactly "Undo".
+const undoBtn = (p) => p.getByRole("button", { name: "Undo", exact: true });
+const redoBtn = (p) => p.getByRole("button", { name: "Redo", exact: true });
 
 /* The owner's own Bain plan — the plan the defect was reported on. Seeded rather than drawn,
  * because DRAWING is itself an undoable action and would arm the very button under test; the state

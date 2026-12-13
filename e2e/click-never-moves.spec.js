@@ -136,6 +136,9 @@ test.describe("NEW-1: a click selects and never moves", () => {
     await startBlank(page);
     const c = await drawBuilding(page);
     const before = await settled(page);
+    console.log("DIAG cnm pressed:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('button[aria-pressed="true"]')].map((b) => (b.textContent || b.getAttribute("aria-label") || "").trim().slice(0, 30))))); // DIAG
+    console.log("DIAG cnm at centre:", JSON.stringify(await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? { tag: el.tagName, cls: String(el.getAttribute("class") || ""), f: el.closest("[data-feature]")?.getAttribute("data-feature") || null, cur: getComputedStyle(el).cursor, h: el.closest("[data-handle]")?.getAttribute("data-handle") || null, tid: el.closest("[data-testid]")?.getAttribute("data-testid") || null } : null; }, [c.cx, c.cy]))); // DIAG
+    page.on("console", (m) => { if (/DIAGAPP/.test(m.text())) console.log(m.text()); }); // DIAG
 
     await page.keyboard.down("Alt");
     await page.mouse.move(c.cx, c.cy);
@@ -151,6 +154,8 @@ test.describe("NEW-1: a click selects and never moves", () => {
     await page.mouse.up();
     await page.keyboard.up("Alt");
 
+    console.log("DIAG cnm after drag:", JSON.stringify(await buildings(page)), "before", JSON.stringify(before), "slop/arm", JSON.stringify([atSlop, atArm])); // DIAG
+    console.log("DIAG cnm toasts:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[role="status"],[role="alert"],[data-testid*="toast"],[data-testid*="warn"]')].map((n) => (n.textContent || "").trim().slice(0, 120))))); // DIAG
     await expect.poll(async () => (await first(page)).cx !== before.cx).toBe(true);
     const after = await settled(page);
     // It moved by the travel SINCE the drag began (87 − 7 px worth of feet), not by 87 and not by 0.
