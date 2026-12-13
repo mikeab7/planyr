@@ -52,7 +52,10 @@ test.describe("keep-alive module switching (logged out)", () => {
 
     // 'f' toggles fullscreen in the ACTIVE (Site) header…
     await page.keyboard.press("f");
-    expect(await page.evaluate(() => !!document.fullscreenElement), "'f' should enter REAL browser fullscreen (B1156)").toBe(true);
+    // requestFullscreen() resolves asynchronously, so `document.fullscreenElement` is set a beat
+    // after the key press; read it once and a slow (CI headless) browser reads it before it lands
+    // (triage F: entered fullscreen every time 800 ms later). Poll it, as fullscreen-gate.spec.js does.
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement), { message: "'f' should enter REAL browser fullscreen (B1156)" }).toBe(true);
     // …exactly ONE header claims the mode — the visible one. (Two claiming it is the "two stacked"
     // defect the #869 harness exists to catch, and it is invisible now that nothing floats.)
     await expect(page.locator('header[data-fullscreen="on"]')).toHaveCount(1);
@@ -117,21 +120,28 @@ test.describe("keep-alive module switching (logged out)", () => {
 });
 
 test.describe("open the app where you left off (logged out)", () => {
+  /* #1136 (B710736) — a module sitting on NO project ("#/library" alone is its project picker) is a
+   * generic placeholder, and "open where I left off" deliberately never restores one (lastRoute.js
+   * `isWorthRestoring`); only somewhere SPECIFIC is restored: a project, or a deliberate cross-project
+   * view. So the place left here is the Library's cross-project view, which is such a place. */
   test("an empty-hash boot reopens the last module", async ({ page }) => {
-    await page.goto("/#/library");
+    await page.goto("/#/all/library");
     await expect(page.getByTestId("library-root")).toBeVisible();
     // Fresh open with NO route: the stored last-route pointer seeds the URL pre-render.
     await page.goto("/");
     await expect(moduleTab(page, "library")).toHaveAttribute("aria-current", "page", { timeout: 15_000 });
-    expect(new URL(page.url()).hash).toBe("#/library");
+    expect(new URL(page.url()).hash).toBe("#/all/library");
   });
 
   test("an explicit deep link — including the dashboard '#/' — beats the stored pointer", async ({ page }) => {
-    await page.goto("/#/library");
+    // A pointer worth restoring (see the case above, #1136), so the deep link has something to beat.
+    await page.goto("/#/all/library");
     await expect(page.getByTestId("library-root")).toBeVisible();
     await page.goto("/#/");
     await expect(moduleTab(page, "site-planner")).toHaveAttribute("aria-current", "page", { timeout: 15_000 });
-    expect(new URL(page.url()).hash).toBe("#/");
+    // #3058 (constraint #62) — the Dashboard is owner-only: for anyone else (this logged-out run) a
+    // "#/" deep link redirects to the Map, "#/site". It still beats the stored Library pointer.
+    expect(new URL(page.url()).hash).toBe("#/site");
     await page.goto("/#/markup");
     await expect(moduleTab(page, "doc-review")).toHaveAttribute("aria-current", "page", { timeout: 15_000 });
   });

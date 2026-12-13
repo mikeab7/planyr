@@ -30,6 +30,12 @@ import {
 
 /** Open the Spreadsheet on a throwaway project via the LEGACY /model slug (route.js keeps it as a permanent alias, so every test
  *  here doubles as a live proof that the alias still works) and wait for the Univer grid. */
+/* These cases drive the REAL system clipboard (Univer's copy is navigator.clipboard.write). Headless
+ * Chromium denies clipboard write unless the context grants it (measured on the CI runner: "Write
+ * permission denied", nothing pasted; granted, the copy pastes). A person's browser allows it on a
+ * user-gesture copy, so grant it here exactly as e2e/copy-paste-system-clipboard.spec.js does. */
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
 const open = (page, id, opts = {}) => openSpreadsheet(page, id, { slug: "model", ...opts });
 
 /** The shared setup every test needs: a seeded project, on the Model route, with A1=500 and A2=300 (plain literals). */

@@ -18,6 +18,12 @@ import {
 } from "./lib/univerGrid.js";
 import { createHash } from "node:crypto";
 
+/* These cases drive the REAL system clipboard (Univer's copy is navigator.clipboard.write). Headless
+ * Chromium denies clipboard write unless the context grants it (measured on the CI runner: "Write
+ * permission denied", nothing pasted; granted, the copy pastes). A person's browser allows it on a
+ * user-gesture copy, so grant it here exactly as e2e/copy-paste-system-clipboard.spec.js does. */
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
 const open = (page, id) => openSpreadsheet(page, id, { name: "ZZ Selection e2e (throwaway)" });
 const a1s = async (page) => (await selection(page)).map((s) => s.a1);
 const hash = (b) => createHash("sha1").update(b).digest("hex");

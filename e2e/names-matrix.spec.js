@@ -195,7 +195,14 @@ async function newProjectFromSwitcher(page) {
   await page.locator('[data-mode-active="true"]').getByTestId("project-crumb").first().click();
   await page.getByTestId("project-new").click();
   await expect(page.locator('[data-testid="planner-canvas"]:visible')).toBeVisible({ timeout: 15_000 });
-  return page.evaluate(() => (location.hash.match(/project\/([^/]+)/) || [])[1]);
+  // The canvas above is the PREVIOUS project's, already on screen, so it proves nothing about the
+  // switch; the route moving off the seeded project is what says the new one is open. Reading the
+  // hash before it moved handed back OTHER_GID, and both cases below then renamed the seeded
+  // project instead of the new one (measured on the CI runner: store "p9 → Header Path Name",
+  // crumb still "Untitled site"). Wait for the route to name a different project.
+  const gidNow = () => page.evaluate(() => (location.hash.match(/project\/([^/]+)/) || [])[1]);
+  await expect.poll(gidNow, { message: "+ New project opens a project of its own", timeout: 15_000 }).not.toBe(OTHER_GID);
+  return gidNow();
 }
 const storedNew = (page, gid) => page.evaluate((g) => {
   const m = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}");
