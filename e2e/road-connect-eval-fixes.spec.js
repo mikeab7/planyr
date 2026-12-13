@@ -12,6 +12,31 @@ import { test, expect } from "@playwright/test";
 import { armPlannerHooks, netSurfaces } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
+
+/* PR #1784 (B1788912, constraint 10, 2026-09-19): site elements stack in CREATION ORDER, newest on top, and the fixed
+ * `road-network-layer` group that always painted first is gone. Each road cluster is now one `[data-road-cluster]` group in the
+ * same z-sorted stack as every element, at its newest member's `z`. So "a building always wins" is retired: a building paints
+ * over a junction exactly when it was drawn after that junction's roads. Read every building / road-cluster pair's real DOM
+ * order against the stored `z` (on-disk truth), never a re-implementation of the sort. */
+const paintOrder = (page) => page.evaluate(() => {
+  const map = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}");
+  const all = (map[Object.keys(map)[0]] || {}).els || [];
+  const z = new Map(all.map((e) => [e.id, Number.isFinite(e.z) ? e.z : 0]));
+  const svg = document.querySelector('[data-testid="planner-canvas"]');
+  if (!svg) return null;
+  const blds = all.filter((e) => e.type === "building")
+    .map((e) => ({ id: e.id, z: z.get(e.id), n: svg.querySelector(`g[data-el-id="${e.id}"][data-feature="el:${e.id}"]`) }))
+    .filter((b) => b.n);
+  const clusters = [...svg.querySelectorAll("[data-road-cluster]")].map((n) => {
+    const ids = n.getAttribute("data-road-cluster").split(",");
+    return { ids, z: Math.max(...ids.map((id) => z.get(id) ?? 0)), n };
+  });
+  const pairs = [];
+  for (const b of blds) for (const c of clusters) {
+    pairs.push({ b: b.id, roads: c.ids.join(","), bz: b.z, cz: c.z, buildingAfter: !!(c.n.compareDocumentPosition(b.n) & Node.DOCUMENT_POSITION_FOLLOWING) });
+  }
+  return { buildings: blds.length, clusters: clusters.length, pairs };
+});
 // NEW-2 — a weld no longer paints a seam patch; the two roads DISSOLVE into a single region. So the
 // signal for "these connected" is region count (1 region = welded, 2 = still separate), not a patch.
 
@@ -123,7 +148,7 @@ test.describe("B959/B960/B961 — road connect evaluation fixes", () => {
     await expect(netSurfaces(page)).toHaveCount(2);              // no connect → two separate pavements
   });
 
-  test("NEW-1: a building over a road junction paints ON TOP of the connection overlay (building always wins)", async ({ page }) => {
+  test("NEW-1: a building drawn over a road junction paints ON TOP of the connection overlay (newest on top)", async ({ page }) => {
     await startBlank(page);
     await canvas(page).click({ position: { x: 20, y: 20 } });
     const box = await canvas(page).boundingBox();
@@ -138,7 +163,8 @@ test.describe("B959/B960/B961 — road connect evaluation fixes", () => {
     await page.mouse.click(box.x + 490, box.y + 340);
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
-    await expect(page.locator('[data-testid="road-network-layer"]')).toBeAttached();
+    // PR #1784 (B1788912) retired the fixed `road-network-layer` group: the dissolved tee is one `[data-road-cluster]` group.
+    await expect(page.locator("[data-road-cluster]")).toHaveCount(1);
 
     // A building dragged over the junction.
     await page.getByRole("button", { name: "Building", exact: true }).click();
@@ -149,15 +175,13 @@ test.describe("B959/B960/B961 — road connect evaluation fixes", () => {
     await page.mouse.up();
     await page.keyboard.press("Escape");
 
-    // The building group (unique shadow filter) must come AFTER the overlay in document order, so it
-    // paints on top — connection pavement can never overlap a building.
-    const buildingPaintsOnTop = await page.evaluate(() => {
-      const svg = document.querySelector('[data-testid="planner-canvas"]');
-      const tee = svg && svg.querySelector('[data-testid="road-network-layer"]');
-      const bldg = svg && svg.querySelector('g[filter="url(#bldgShadow)"]');
-      if (!tee || !bldg) return null;
-      return !!(tee.compareDocumentPosition(bldg) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(buildingPaintsOnTop).toBe(true);
+    // The building was drawn AFTER the roads, so under creation order (newest on top, PR #1784 / constraint 10) its group must
+    // come AFTER the junction's cluster in document order: it paints on top, and the connection pavement can't cover it.
+    const po = await paintOrder(page);
+    expect(po).toBeTruthy();
+    expect(po.buildings).toBe(1);
+    expect(po.clusters).toBe(1);
+    expect(po.pairs[0].bz).toBeGreaterThan(po.pairs[0].cz);    // it really is the newest
+    expect(po.pairs[0].buildingAfter).toBe(true);
   });
 });

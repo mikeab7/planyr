@@ -74,7 +74,9 @@ test.describe("NEW-5 — a roundabout at a road terminus", () => {
     const pts = await drawRoad(page);
     await openTerminusMenu(page, pts);
     await expect(roundaboutItem(page)).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole("button", { name: /control point/i }).first()).toBeVisible();
+    // PR #1167 (B757920): on a road at its 2-point minimum the control-point row of this SAME vertex menu offers the delete
+    // the person actually wants, "✕ Delete road", instead of a dead "Delete control point (min reached)" row.
+    await expect(page.getByRole("button", { name: /Delete road/ }).first()).toBeVisible();
   });
 
   test("it lands as ONE dissolved region with the central island as a real HOLE", async ({ page }) => {

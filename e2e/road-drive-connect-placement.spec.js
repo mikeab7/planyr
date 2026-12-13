@@ -114,25 +114,26 @@ test.describe("B1612608 item 2 — road → paving connect ON PLACEMENT (no seco
     await drawRoad(page, box, [[550, 150], [550, 550]]);
     const road = await connectedRoad(page);
     expect(road).toBeTruthy();
-    // Never relocated: the endpoint sits well clear of every edge of its OWN connect target — if it
-    // had been snapped to the nearest edge (the near-edge behaviour, correct for THAT case) it would
-    // sit ON one. Read both elements back from storage and do the containment/edge-distance math in
-    // plan feet, with no dependency on the live view transform.
+    // PR #1810 (commit 6aa3a388, 2026-09-22, "Road pavement ends at the court face") changed WHERE a contained endpoint lands: a road
+    // whose last leg comes from OUTSIDE the pad is welded to the point where that leg crosses the pad's FACE (no tongue of
+    // pavement run into the court), instead of staying where it was clicked. The containment still makes the connection
+    // (the gap this case guards); the weld must sit exactly on the face the leg crosses, on the leg's own line (not slid
+    // sideways to some other nearest edge point). Read both elements back from storage and check in plan feet, with no
+    // dependency on the live view transform.
     const geom = await page.evaluate((targetId) => {
       const map = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}");
       const site = map[Object.keys(map)[0]] || {};
       const t = (site.els || []).find((e) => e.id === targetId);
       const r = (site.els || []).find((e) => e.type === "road" && e.driveTee && e.driveTee.targetId === targetId);
-      return { t: t ? { cx: t.cx, cy: t.cy, w: t.w, h: t.h } : null, last: r ? r.pts[r.pts.length - 1] : null };
+      return { t: t ? { cx: t.cx, cy: t.cy, w: t.w, h: t.h } : null, first: r ? r.pts[0] : null, last: r ? r.pts[r.pts.length - 1] : null };
     }, road.driveTee.targetId);
     expect(geom.t).toBeTruthy();
     expect(geom.last).toBeTruthy();
     const { cx, cy, w, h } = geom.t;
-    const distToNearestEdge = Math.min(Math.abs(geom.last.x - (cx - w / 2)), Math.abs((cx + w / 2) - geom.last.x), Math.abs(geom.last.y - (cy - h / 2)), Math.abs((cy + h / 2) - geom.last.y));
-    expect(distToNearestEdge).toBeGreaterThan(15); // genuinely well inside, not a near-edge snap
-    const insideX = geom.last.x >= cx - w / 2 && geom.last.x <= cx + w / 2;
-    const insideY = geom.last.y >= cy - h / 2 && geom.last.y <= cy + h / 2;
-    expect(insideX && insideY).toBe(true);
+    expect(Math.abs(geom.last.y - (cy - h / 2))).toBeLessThan(0.5);      // ON the top face the leg crosses
+    expect(Math.abs(geom.last.x - geom.first.x)).toBeLessThan(0.5);      // on the leg's own (vertical) line
+    expect(geom.last.x).toBeGreaterThan(cx - w / 2 + 15);                // well within the face, not a corner snap
+    expect(geom.last.x).toBeLessThan(cx + w / 2 - 15);
   });
 
   test("endpoint just outside the tolerance does NOT connect", async ({ page }) => {

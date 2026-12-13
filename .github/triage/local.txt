@@ -1,3 +1,4 @@
+e2e/zz-diag-a.spec.js
 e2e/planner-road-names.spec.js
 e2e/road-branch-and-label.spec.js
 e2e/road-connect-eval-fixes.spec.js

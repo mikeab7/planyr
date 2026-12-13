@@ -52,7 +52,9 @@ test.describe("B953 — clean tee intersection", () => {
 
     // The two roads dissolve into ONE pavement region with ONE outline, and the tee contributes two
     // real curb-return wedges. A sliver hole would stroke as the faint seam this render exists to kill.
-    await expect(page.locator('[data-testid="road-network-layer"]')).toBeAttached();
+    // PR #1784 (B1788912) retired the fixed `road-network-layer` group: the dissolved network paints one `[data-road-cluster]`
+    // group per connected cluster in the creation-order stack, so the tee's two roads are ONE cluster.
+    await expect(page.locator("[data-road-cluster]")).toHaveCount(1);
     await expect.poll(async () => (await roadNetwork(page))?.tees.length ?? 0).toBe(1);
     await expect(netSurfaces(page)).toHaveCount(1);
     const net = await roadNetwork(page);
@@ -103,6 +105,10 @@ test.describe("B953 — clean tee intersection", () => {
     await page.mouse.dblclick(box.x + 490, box.y + 205);
     await expect(page.getByTestId("property-panel")).toBeVisible();
     const panel = page.getByTestId("property-panel");
+    // PR #2344 (B2291792) rebuilt the road Properties panel: the junction params now live in an "Intersection" section that
+    // starts COLLAPSED (it remembers the person's choice). Open it the way a person would, then edit the same field.
+    const isec = panel.getByRole("button", { name: "Intersection", exact: true });
+    if ((await isec.getAttribute("aria-expanded")) !== "true") await isec.click();
     // Find the "Curb return (ft)" numeric input by its Field label.
     const curbReturn = panel.locator('xpath=.//*[contains(text(),"Curb return")]/following::input[1]');
     await curbReturn.fill("60");

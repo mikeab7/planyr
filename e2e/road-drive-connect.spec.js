@@ -82,6 +82,10 @@ test.describe("B955 — road → parking-drive connect", () => {
     // Drive curb return, and confirm the return polyline changes.
     await page.mouse.dblclick(box.x + 560, box.y + 300);
     await expect(page.getByTestId("property-panel")).toBeVisible();
+    // PR #2344 (B2291792) rebuilt the road Properties panel: the junction params now live in an "Intersection" section that
+    // starts COLLAPSED (it remembers the person's choice). Open it the way a person would, then edit the same field.
+    const isec = page.getByTestId("property-panel").getByRole("button", { name: "Intersection", exact: true });
+    if ((await isec.getAttribute("aria-expanded")) !== "true") await isec.click();
     const curbReturn = page.getByTestId("property-panel").locator('xpath=.//*[contains(text(),"Curb return")]/following::input[1]');
     await curbReturn.fill("45");
     await curbReturn.press("Enter");
