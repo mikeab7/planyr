@@ -1,1 +1,13 @@
-e2e/split-parking-add-aisle.spec.js
+e2e/boundary-corner-cursor.spec.js
+e2e/click-ack.spec.js
+e2e/click-contract.spec.js
+e2e/click-never-moves.spec.js
+e2e/dblclick-properties.spec.js
+e2e/delete-unconditional.spec.js
+e2e/dim-callout-edit.spec.js
+e2e/element-delete.spec.js
+e2e/markup-reach.spec.js
+e2e/measure-drag-props.spec.js
+e2e/measure-vertex-select-gate.spec.js
+e2e/paste-image-overlay.spec.js
+e2e/undo-selection-only.spec.js
