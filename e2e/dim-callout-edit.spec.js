@@ -188,17 +188,17 @@ test.describe("B912 — editable dimension length", () => {
       `the dimension number must sit clear of the footprint's left edge (${Math.round(x1)})`).toBeLessThanOrEqual(x1);
 
     // Double-tap the number in clear space → the inline numeric editor opens (an <input type=number>).
-    console.log("DIAG b912 dim box", JSON.stringify(db), "x1", x1, "stack", JSON.stringify(await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 6).map((el) => ({ tag: el.tagName, tid: el.getAttribute("data-testid"), f: el.getAttribute("data-feature"), pe: getComputedStyle(el).pointerEvents })), [db.x + db.width / 2, db.y + db.height / 2]))); // DIAG
-    await page.evaluate(() => { window.__b912 = []; for (const type of ["pointerdown", "pointerup", "click"]) document.addEventListener(type, (e) => { const t = e.target; window.__b912.push({ type, t: e.timeStamp | 0, tag: t.tagName, tid: t.getAttribute && t.getAttribute("data-testid"), f: t.closest && (t.closest("[data-feature]")?.getAttribute("data-feature") || null), h: t.closest && (t.closest("[data-handle]")?.getAttribute("data-handle") || null) }); }, true); }); // DIAG
-    await page.mouse.move(db.x + db.width / 2, db.y + db.height / 2); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(150); // DIAG
-    console.log("DIAG b912 after tap1", JSON.stringify(await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 4).map((n) => ({ html: n.outerHTML.slice(0, 260), anc: (() => { const a = []; let q = n.parentElement; for (let k = 0; q && k < 6; k++, q = q.parentElement) a.push([q.tagName, ...[...q.attributes].filter((at) => at.name.startsWith("data-") || at.name === "pointer-events" || at.name === "class").map((at) => at.name + "=" + at.value.slice(0, 40))].join(" ")); return a; })() })), [db.x + db.width / 2, db.y + db.height / 2]))); // DIAG
-    await page.waitForTimeout(600); // DIAG
+    // ⛔ Slid to the end of the footprint, the number sits exactly where NEW-5 (2026-10-30) puts the selected building's
+    // "+ / −" pair — outside the wall, at its middle — and press 1 mounts that pair under the cursor. Press 2 must still
+    // reach the NUMBER: the "+" used to take it and ADD a side zone, so the double-click edited the plan. Pinned here by
+    // counting the plan's elements across the gesture (CHROME-NEVER-EATS-A-PRESS clause 6: a double-click never edits).
+    const elCount = () => firstSite(page).then((s) => (s.els || []).length);
+    const elsBefore = await elCount();
     await doubleTap(page, db.x + db.width / 2, db.y + db.height / 2);
     const editor = page.locator('input[type="number"]');
-    console.log("DIAG b912 trace", JSON.stringify(await page.evaluate(() => window.__b912))); // DIAG
-    await page.waitForTimeout(500); // DIAG
-    console.log("DIAG b912 after tap: panel", await panel(page).count(), "inputs", await page.locator("input").count(), "dimEdit", await page.locator('[data-testid*="dim-edit"],[data-testid*="len-edit"]').count()); // DIAG
     await expect(editor.first()).toBeVisible({ timeout: 6000 });
+    await page.waitForTimeout(600); // the plan is persisted on a debounce — let any write land before claiming none happened
+    expect(await elCount(), "press 2 of the double-click was taken by the building's add button and added an element").toBe(elsBefore);
 
     // Type a new depth and commit → the building's depth axis resizes to ~200 ft.
     await editor.first().fill("200");
