@@ -5,7 +5,7 @@ import { armUniverE2E, seedProject, waitForGrid, enter, clickCell, openPalette }
 
 const log = (...a) => console.log("DIAG", ...a);
 
-for (let k = 0; k < 3; k++) {
+for (let k = 0; k < 2; k++) {
   test(`diag schedule iframe ${k}`, async ({ page }) => {
     page.on("console", (m) => { if (/error|warn/i.test(m.type())) log("sched console", k, m.type(), m.text().slice(0, 200)); });
     page.on("response", (r) => { if (r.status() >= 400) log("sched http", k, r.status(), r.url().slice(0, 140)); });

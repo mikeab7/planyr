@@ -19,6 +19,18 @@
  * form. This file was not brought forward for that rework (owned by the comps-grid sessions, out
  * of scope here) — treat every assertion past the first two per test as STALE until it is.
  *
+ * BROUGHT FORWARD (2026-12-13, e2e triage): #1289 (B986096/B986097 — "paste-into-the-grid batch
+ * entry", the change the B849232/B849233 note above describes) made the CompEntryGrid sheet the one
+ * create surface, and #1300 (B986096 ×6) turned it into a real spreadsheet in which EVERY column
+ * exists on EVERY row. So each case below now asks its ORIGINAL question of the sheet: the map pick
+ * still opens the create surface with the picked point as the row's location and a signed-out save
+ * still fails loudly; the rate's period is still a compact MO/YR choice right beside the rate with
+ * no separate Period field; free rent (months) is still a lease field; the party fields still accept
+ * a brand-new name with no friction. The one question that cannot be asked any more is the
+ * per-type RELABEL: #1300 replaced it with one fixed pair of party columns ("Landlord/Seller",
+ * "Tenant/Buyer") that every comp type fills, so that case now proves the pair is there and
+ * fillable for each of the three types instead.
+ *
  * The signed-in round trip (insert/update/delete actually landing in Supabase, team-visibility,
  * and everything the DETAIL view renders) is `Blocker: auth` — parked as V### items (see
  * BACKLOG.md/VERIFICATION.md) — Supabase sign-in is CORS-blocked from this sandbox. This spec
@@ -54,20 +66,42 @@ async function openCompCreateForm(page) {
   // B1892544 (2026-09-24) — "Log a comp" moved off the bar into the "Record info ▾" menu.
   await page.getByTestId("map-decide-record-info").click();
   await page.getByTestId("map-decide-verb-comp").click();
-  // The comp create form opens, pre-filled from that click (the Type field is the tell — it's
-  // unique to the form, unlike the list/detail views).
-  await expect(page.getByText("Type", { exact: true })).toBeVisible({ timeout: 10_000 });
+  // #1289 — the create surface is the comp entry SHEET now (it used to be a field form whose
+  // "Type" field was the tell). It opens with exactly ONE row, seeded from that click.
+  const sheet = page.getByRole("grid", { name: "Comp entry sheet" });
+  await expect(sheet).toBeVisible({ timeout: 10_000 });
+  await expect(sheet.locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByText("Type", { exact: true })).toBeVisible();
+  return sheet;
+}
+
+// The sheet's own column header row (the second header row; the first is the group band).
+const headerLabels = (sheet) => sheet.locator("thead tr").nth(1).locator("th").allTextContents()
+  .then((t) => t.map((x) => x.trim()));
+// Row `r`'s cell under the column headed `label`, found by that header's position.
+async function cellUnder(sheet, r, label) {
+  const labels = await headerLabels(sheet);
+  const i = labels.indexOf(label);
+  expect(i, `the sheet has a "${label}" column (headers: ${labels.join(" | ")})`).toBeGreaterThanOrEqual(0);
+  return sheet.locator("tbody tr").nth(r).locator("td").nth(i);
+}
+// Pick a choice cell's value the way a person does: one click mounts its <select>, choosing commits.
+async function choose(sheet, r, label, value) {
+  const cell = await cellUnder(sheet, r, label);
+  await cell.click();
+  await cell.locator("select").selectOption(value);
 }
 
 test("the Drop-a-pin flow arms, opens the create form pre-filled, and a signed-out save fails loudly", async ({ page }) => {
-  await openCompCreateForm(page);
+  const sheet = await openCompCreateForm(page);
 
-  const dateInput = page.locator('input[type="date"]');
-  await expect(dateInput).toBeVisible();
+  // Pre-filled from the click: the one row's Location is the picked point, not an empty cell
+  // waiting for a pick.
+  const location = await cellUnder(sheet, 0, "Location");
+  await expect(location).not.toHaveText(/^\s*$/);
 
-  // Required field per the spec: date. Type defaults to Land.
-  await dateInput.fill("2026-08-01");
-  await page.getByRole("button", { name: "Save comp" }).click();
+  // A row with a location is savable (#1289's NEW-5: Executed is no longer required).
+  await page.getByRole("button", { name: "Save 1 comp" }).click();
 
   // LOUD-FAILURE: the save must say so — never a silent no-op. Which honest message appears
   // depends on the build: "Sign in to add a comp" when Supabase is configured but no session
@@ -83,73 +117,69 @@ test("the Comps tab opens an honest empty list when signed out", async ({ page }
 });
 
 test("lease rate + period render inline on one row, as a compact labelled MO/YR control — no separate Period row", async ({ page }) => {
-  await openCompCreateForm(page);
-  // Type defaults to Land; switch to Lease to reach the rate/period row.
-  await page.locator("select").first().selectOption("lease");
+  const sheet = await openCompCreateForm(page);
+  // Type defaults to Land; switch to Lease to reach the rate/period cells.
+  await choose(sheet, 0, "Type", "lease");
 
-  const periodSelect = page.getByLabel("Rate period");
-  await expect(periodSelect).toBeVisible();
-  // Real labelled control, compact abbreviations.
-  await expect(periodSelect.locator("option")).toHaveText(["YR", "MO"]);
-  // No more standalone "Period" field label anywhere in the form.
+  // #1300 — the period is the "Per" column, immediately right of "Rate" in the same row.
+  const labels = await headerLabels(sheet);
+  expect(labels.indexOf("Per"), "Per sits directly beside Rate").toBe(labels.indexOf("Rate") + 1);
+  // No more standalone "Period" field label anywhere in the sheet.
   await expect(page.getByText("Period", { exact: true })).toHaveCount(0);
 
-  // Inline: the rate input and the period select share one row (same Y position, roughly).
-  const rateInput = page.locator('input[type="number"]').first();
-  const rateBox = await rateInput.boundingBox();
+  // A real labelled choice, compact abbreviations.
+  const perCell = await cellUnder(sheet, 0, "Per");
+  await perCell.click();
+  const periodSelect = perCell.locator("select");
+  await expect(periodSelect).toBeVisible();
+  await expect(periodSelect.locator("option:not([disabled])")).toHaveText(["MO", "YR"]);
+  // Inline with the rate: the rate cell and the period control share one row (same Y, roughly)…
+  const rateBox = await (await cellUnder(sheet, 0, "Rate")).boundingBox();
   const periodBox = await periodSelect.boundingBox();
   expect(Math.abs(rateBox.y - periodBox.y)).toBeLessThan(4);
+  // …and the control never overflows its own narrow column.
+  const perBox = await perCell.boundingBox();
+  expect(periodBox.x + periodBox.width).toBeLessThanOrEqual(perBox.x + perBox.width + 1);
+});
 
-  // Neither control overflows the rail panel's own narrow width — walk up from the field to the
-  // panel's positioned container (the rail box MapFinder renders both tabs and this form inside).
-  const panelBox = await periodSelect.evaluate((el) => {
-    let n = el;
-    while (n && n !== document.body) {
-      if (getComputedStyle(n).position === "absolute") {
-        const r = n.getBoundingClientRect();
-        return { x: r.x, width: r.width };
-      }
-      n = n.parentElement;
+test("free rent (months) is a lease field and takes a value", async ({ page }) => {
+  const sheet = await openCompCreateForm(page);
+  await choose(sheet, 0, "Type", "lease");
+  // #1300 — "Free (mo)" (full label "Free rent (months)") is a lease column, and it takes a value.
+  await expect(sheet.locator('th[title="Free rent (months)"]')).toBeVisible();
+  const free = await cellUnder(sheet, 0, "Free (mo)");
+  await free.click();
+  await page.keyboard.type("3");
+  await page.keyboard.press("Enter");
+  await expect(free).toHaveText("3");
+});
+
+test("party columns are one fixed Landlord/Seller + Tenant/Buyer pair, fillable on land, building-sale and lease rows", async ({ page }) => {
+  const sheet = await openCompCreateForm(page);
+  // #1300 — one fixed pair of party columns serves every comp type (no per-type relabel any more),
+  // so for each type the pair must be there AND fillable on that row (never a greyed "—").
+  for (const type of ["land", "building_sale", "lease"]) {
+    await choose(sheet, 0, "Type", type);
+    await expect(sheet.locator('th[title="Landlord / Seller"]')).toBeVisible();
+    await expect(sheet.locator('th[title="Tenant / Buyer"]')).toBeVisible();
+    for (const label of ["Landlord/Seller", "Tenant/Buyer"]) {
+      await expect(await cellUnder(sheet, 0, label), `${label} is fillable on a ${type} row`).not.toHaveText("—");
     }
-    return null;
-  });
-  expect(panelBox).not.toBeNull();
-  expect(periodBox.x + periodBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
+  }
 });
 
-test("free rent (months) is a field on the lease form, positioned next to Term", async ({ page }) => {
-  await openCompCreateForm(page);
-  await page.locator("select").first().selectOption("lease");
-  await expect(page.getByText("Free rent (mo)")).toBeVisible();
-});
-
-test("party fields relabel per comp type: lease=Owner/Developer+Tenant, land=Seller+Buyer, building_sale=Seller+Buyer/User", async ({ page }) => {
-  await openCompCreateForm(page);
-  const typeSelect = page.locator("select").first();
-
-  await typeSelect.selectOption("land");
-  await expect(page.getByText("Seller", { exact: true })).toBeVisible();
-  await expect(page.getByText("Buyer", { exact: true })).toBeVisible();
-
-  await typeSelect.selectOption("building_sale");
-  await expect(page.getByText("Seller", { exact: true })).toBeVisible();
-  await expect(page.getByText("Buyer/User", { exact: true })).toBeVisible();
-
-  await typeSelect.selectOption("lease");
-  await expect(page.getByText("Owner/Developer", { exact: true })).toBeVisible();
-  await expect(page.getByText("Tenant", { exact: true })).toBeVisible();
-});
-
-test("party fields are accessible comboboxes and never force a value — a brand-new name types with zero friction", async ({ page }) => {
-  await openCompCreateForm(page);
-  await page.locator("select").first().selectOption("lease");
-  const providerField = page.getByRole("combobox", { name: "Owner/Developer" });
+test("a party cell never forces a value — a brand-new name types with zero friction", async ({ page }) => {
+  const sheet = await openCompCreateForm(page);
+  await choose(sheet, 0, "Type", "lease");
+  const provider = await cellUnder(sheet, 0, "Landlord/Seller");
+  await provider.click();
+  const providerField = provider.locator("input");
   await expect(providerField).toBeVisible();
-  await expect(providerField).toHaveAttribute("aria-expanded", "false");
-
   await providerField.fill("Brand New Development Co");
   await expect(providerField).toHaveValue("Brand New Development Co");
   // No candidates exist signed-out (an empty comps list), so no suggestion list opens — and
   // nothing about typing a name with no match blocks or alters what was typed.
   await expect(page.locator('[role="listbox"]')).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(provider).toHaveText("Brand New Development Co");
 });
