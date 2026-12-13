@@ -6,12 +6,14 @@
  *   • the county's map spells a district several ways ("A-1", "A1CU", "A1 (wC)", "R-8 w/c", "BPD"); the base district is parsed out of the code and the suffix is
  *     said separately on the card — "(wC)" / "w/c" = WITH CONDITIONS, "CU" = CONDITIONAL USE — so a conditioned parcel is never presented as the plain district.
  *
- * SOURCE. Bartow County Zoning Ordinance (adopted 2019-09-11, amended through 2020-11-04 in the copy at
- * https://cms2.revize.com/revize/bartowga/ordinance%20updated%20thru%2011-04-20.pdf), Sec. 4.1, read by the dispatching chat 2026-11-01. The build sandbox
- * cannot reach that host (nor any text mirror of it), so this file was NOT re-read against the PDF on 2026-11-12, and a NEWER edition was NOT looked for: the county
- * updates its ordinance and publishes a newer "Zoning and Development Essentials" (2024) guide beside it. The citation below says "amended through November 4, 2020";
- * re-check a name against the current edition before relying on it for a rezoning. Names are exactly Sec. 4.1's wording plus the word "District"; where the ordinance
- * annotates a district in parentheses (R-2 duplex-quadraplex, R-3 multi-family, R-4 including manufactured housing) the annotation is kept as the ordinance wrote it.
+ * SOURCE. Bartow County Zoning Ordinance (adopted 2019-09-11, amended through 2020-11-04), Sec. 4.1, READ from the county's own PDF
+ * https://cms2.revize.com/revize/bartowga/ordinance%20updated%20thru%2011-04-20.pdf on 2026-12-13 — every name below is Sec. 4.1's wording verbatim (the first cut,
+ * written from a dispatch brief's paraphrase, had R-6 / R-7 / R-8 and the R-2..R-4 parentheticals wrong). The county publishes a later edition (a copy labelled "updated
+ * thru 07-10-24" exists on a third-party host this build could not open) — that edition was NOT read, so the citation says "amended through November 4, 2020" and the card
+ * tells the reader to confirm against the current ordinance. Where Sec. 4.1 puts a district's description in parentheses it is kept, as the ordinance wrote it.
+ *
+ * "(wC)" / "w/c" is the COUNTY MAP'S notation, not an ordinance term — the ordinance defines no such abbreviation; it is said on the card as the map's "with conditions".
+ * "CU" = conditional use (the ordinance's conditional-use permit).
  *
  * THE COUNTY'S "BPD" IS THE ORDINANCE'S "BP" (Business Park) — the county's GIS writes the code BPD, the ordinance's Sec. 4.1 lists BP; both resolve to the same row.
  *
@@ -26,15 +28,15 @@ export const BARTOW_ORDINANCE_CITATION = "Bartow County Zoning Ordinance, Sec. 4
 /* base district → { name, cls } — `cls` is the colour class (georgiaLayers BARTOW_COLORS). Names: Sec. 4.1. */
 export const BARTOW_ZONING_NAMES = {
   "A-1": { name: "Agricultural District", cls: "agricultural" },
-  "RE-1": { name: "Rural Estate District", cls: "residential" },
-  "RE-2": { name: "Rural Estate District", cls: "residential" },
-  "R-1": { name: "Residential District", cls: "residential" },
-  "R-2": { name: "Residential District (duplex to quadraplex)", cls: "residential" },
-  "R-3": { name: "Residential District (multi-family)", cls: "residential" },
-  "R-4": { name: "Residential District (including manufactured housing)", cls: "residential" },
-  "R-6": { name: "Manufactured Housing Park District", cls: "residential" },
-  "R-7": { name: "Residential High-Density Multi-Family District", cls: "residential" },
-  "R-8": { name: "Residential High-Density Single-Family District", cls: "residential" },
+  "RE-1": { name: "Rural Estate District (conventional or industrialized single-family)", cls: "residential" },
+  "RE-2": { name: "Rural Estate District (conventional, manufactured or industrialized single-family)", cls: "residential" },
+  "R-1": { name: "Residential District (conventional or industrialized single-family)", cls: "residential" },
+  "R-2": { name: "Residential District (conventional or industrialized duplexes, triplexes, or quadraplexes)", cls: "residential" },
+  "R-3": { name: "Residential District (multi-family conventional or industrialized housing)", cls: "residential" },
+  "R-4": { name: "Residential District (conventional, manufactured or industrialized single-family)", cls: "residential" },
+  "R-6": { name: "Manufactured Housing Parks District", cls: "residential" },
+  "R-7": { name: "Residential District (high-density multi-family housing)", cls: "residential" },
+  "R-8": { name: "Residential District (high-density single-family housing)", cls: "residential" },
   "O/I": { name: "Office and Institutional District", cls: "commercial" },
   "C-N": { name: "Neighborhood Business District", cls: "commercial" },
   "C-1": { name: "General Business District", cls: "commercial" },

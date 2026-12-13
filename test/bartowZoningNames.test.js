@@ -16,9 +16,15 @@ import { GEORGIA_LAYERS, bartowZoneClass, BARTOW_COLORS, BARTOW_CLASS_LABEL, bar
 /* Sec. 4.1, exactly as the dispatching chat read it (2026-11-01) — the pin. */
 const SEC_4_1 = {
   "A-1": "Agricultural District",
-  "RE-1": "Rural Estate District", "RE-2": "Rural Estate District",
-  "R-1": "Residential District", "R-2": "Residential District (duplex to quadraplex)", "R-3": "Residential District (multi-family)", "R-4": "Residential District (including manufactured housing)",
-  "R-6": "Manufactured Housing Park District", "R-7": "Residential High-Density Multi-Family District", "R-8": "Residential High-Density Single-Family District",
+  "RE-1": "Rural Estate District (conventional or industrialized single-family)",
+  "RE-2": "Rural Estate District (conventional, manufactured or industrialized single-family)",
+  "R-1": "Residential District (conventional or industrialized single-family)",
+  "R-2": "Residential District (conventional or industrialized duplexes, triplexes, or quadraplexes)",
+  "R-3": "Residential District (multi-family conventional or industrialized housing)",
+  "R-4": "Residential District (conventional, manufactured or industrialized single-family)",
+  "R-6": "Manufactured Housing Parks District",
+  "R-7": "Residential District (high-density multi-family housing)",
+  "R-8": "Residential District (high-density single-family housing)",
   "O/I": "Office and Institutional District", "C-N": "Neighborhood Business District", "C-1": "General Business District",
   "I-1": "General Industrial District", "I-2": "Heavy Industrial District", "M-1": "Mining District",
   PUD: "Planned Unit Development District", BP: "Business Park District",
