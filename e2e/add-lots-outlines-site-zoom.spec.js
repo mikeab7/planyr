@@ -110,7 +110,14 @@ async function zoomInto(page, lo, hi) {
   await page.mouse.move(cx, cy);
   for (let i = 0; i < 80; i++) {
     const z = await mapZoom(page);
-    if (z != null && z >= lo && z <= hi) { await page.waitForTimeout(400); const z2 = await mapZoom(page); if (z2 >= lo && z2 <= hi) return z2; }
+    if (z != null && z >= lo && z <= hi) {
+      /* Return only once the wheel's zoom has STOPPED (two reads 300 ms apart agree): on a slow CI runner the last wheel step was still
+       * animating 400 ms on, so the view kept moving after this returned — the "arming does not auto-zoom" check then saw the tail of
+       * the test's own wheel (0.16 of a level, triage run 49170222221 attempt 3) and the lot set never settled under the click. */
+      let z2 = await mapZoom(page);
+      for (let k = 0; k < 20; k++) { await page.waitForTimeout(300); const z3 = await mapZoom(page); if (Math.abs(z3 - z2) < 1e-3) break; z2 = z3; }
+      if (z2 >= lo && z2 <= hi) return z2;
+    }
     await page.mouse.wheel(0, z != null && z > hi ? 100 : -100);
     await page.waitForTimeout(60);
   }
