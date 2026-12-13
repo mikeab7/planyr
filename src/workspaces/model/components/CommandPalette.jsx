@@ -31,8 +31,17 @@ export default function CommandPalette({ open, ctx, onClose, commands = COMMANDS
 
   // A fresh open always starts from an empty query at row 0 — never the last search somebody
   // typed three actions ago.
-  useEffect(() => { if (open) { setQuery(""); setIndex(0); } }, [open]);
-  useEffect(() => { setIndex(0); }, [query]);
+  // ⛔ That reset used to be a passive effect keyed on `open`, which runs AFTER the reopened palette
+  // has painted the previous query. A keystroke that landed before the deferred reset applied was
+  // kept on top of the old text (React applies queued updates in order), so typing "bold" a second
+  // time read "boldbold", matched nothing, and Enter ran nothing — measured on the CI runner in 6 of
+  // 12 reopen-and-type tries. Resetting while rendering the open transition puts the empty query in
+  // the same commit that shows the palette, so there is no window for a keystroke to land in.
+  const [openSeen, setOpenSeen] = useState(open);
+  if (open !== openSeen) {
+    setOpenSeen(open);
+    if (open) { setQuery(""); setIndex(0); }
+  }
 
   // Focus/restore split from the outside-press listener below — bundling them (Notes'
   // `QuickOpen.jsx` documents the exact bug this avoids) re-runs the focus effect on every
@@ -113,7 +122,9 @@ export default function CommandPalette({ open, ctx, onClose, commands = COMMANDS
           value={query}
           placeholder="Type a command…"
           aria-label="Search commands"
-          onChange={(e) => setQuery(e.target.value)}
+          // Row 0 is the highlighted row for every new query — set with the query itself, not in a
+          // later effect, so an Enter pressed right after typing runs the top match (same race as above).
+          onChange={(e) => { setQuery(e.target.value); setIndex(0); }}
           style={{
             flex: "none", border: "none", borderBottom: "1px solid var(--border-default)",
             background: "transparent", color: "var(--text-primary)", font: "inherit",

@@ -15,6 +15,7 @@ import {
   parseNavState, deriveCurrentProject, findBySiteId, needsScheduleCarryIn, needsArrivalSelect,
   dashboardNavActions, shouldShowLinkPanel, shouldAdoptLinkedSiteIntoRoute, shouldNeutralizeToReports, isPickShowing,
   isGridMismatched, newProjectAction, resolveReportRowNavigation, scheduleListState, parseLoadState,
+  shouldSpendUnusableBootCarryOut,
 } from "./lib/navState.js";
 import { reportClientEvent } from "../../shared/telemetry/clientErrors.js";
 import { scheduleSaveState } from "./lib/saveState.js";
@@ -160,6 +161,9 @@ export default function Scheduler({
   // carry-out effect below spends it (sets it false) the moment it actually uses it, so even a
   // legitimate boot-time adoption never re-fires on a later revisit.
   const bootCarryOutRef = useRef(resumeAllowed);
+  // Flips once, when the privilege above is given up UNUSED (shouldSpendUnusableBootCarryOut), so the
+  // neutralize effect — which reads the ref — gets a render to re-run on.
+  const [bootCarrySpent, setBootCarrySpent] = useState(false);
   // The switcher pick the user last EXPLICITLY made (or null): `{ id, projectId }`, never a bare
   // id. Read by isPickShowing() below to let a deliberate pick of a cross-cutting unlinked
   // schedule (Operations/Pursuits) show its grid even on a routed project with no schedule of its
@@ -657,8 +661,15 @@ export default function Scheduler({
       // `userLeftProjectRef` elsewhere in this app: it authorises ONE resume, not a standing
       // license to keep silently re-adopting whatever the iframe shows on every later revisit.
       bootCarryOutRef.current = false;
+    } else if (shouldSpendUnusableBootCarryOut({
+      bootCarryOutAllowed: bootCarryOutRef.current, navConfirmed, section, projectId, linkedSiteId: linked,
+    })) {
+      // The embed confirmed a schedule with no site to adopt: give the privilege up, and re-run the
+      // neutralize effect below (a ref change alone re-runs nothing) — see the helper's header.
+      bootCarryOutRef.current = false;
+      setBootCarrySpent(true);
     }
-  }, [projects, activeId, section, projectId, onProjectChange, isActive]);
+  }, [projects, activeId, section, projectId, onProjectChange, isActive, navConfirmed]);
 
   // NEW-1 — the honest counterpart to the carry-out effect above. The route is project-less, this
   // ISN'T the app's boot-resume window (bootCarryOutRef spent or never granted), and the iframe is
@@ -697,7 +708,7 @@ export default function Scheduler({
       post({ type: "planar:nav-dashboard" });
     }, 380);
     return () => clearInterval(t);
-  }, [isActive, section, projectId, pickShowing]);
+  }, [isActive, section, projectId, pickShowing, bootCarrySpent]);
 
   // Picking a schedule from the breadcrumb is a USER action: switch to it, and if it's linked to a
   // site, carry that site into the route so the Site/Review tabs follow. One-shot (not a reactive
