@@ -5,7 +5,8 @@
  *          colour chip — checkbox right edge → name left edge EXACTLY 6 (it measured 27, then 18 with an empty reserved slot); the chip
  *          follows the name and exists only on an on row; names start at the same x in every row of every pane; nothing overlaps or clips.
  *   NEW-2  no row is faded: every row's computed opacity matches a normal row.
- *   NEW-3  a located plan at Grand Port and the finder centred on the same point list the same Flood & Drainage rows: FEMA + streams only.
+ *   NEW-3  a located plan at Grand Port and the finder centred on the same point list the same Flood & Drainage rows: FEMA + streams, plus
+ *          the evacuation zones (#2950) and Mont Belvieu's drainage plan (#2936) that cover Chambers County — never a Harris-only row.
  * Matrix: planner + finder × light + dark × desktop + phone. Red-proof: on bd89cc8 the divider, the gap and the Grand Port rows all fail. */
 import { test, expect } from "@playwright/test";
 import { panelSel, openPlannerLayers, groupKeys, selectGroup } from "./lib/layersPanel.js";
@@ -116,7 +117,10 @@ for (const surface of ["planner", "finder"]) {
         // ── NEW-3: Grand Port lists FEMA + streams only, on BOTH surfaces ──
         await selectGroup(panel, "flood");
         const flood = await panel.evaluate((p) => [...p.querySelectorAll('[data-testid="layer-pane"] [data-testid^="layer-row-"]')].filter((r) => !r.getAttribute("data-testid").endsWith("-menu")).map((r) => r.getAttribute("data-testid").replace("layer-row-", "")).sort());
-        expect(flood, "Chambers County: no HCFCD / City of Houston / BKDD row").toEqual(["fema", "nhd_flowlines"]);
+        // Still no HCFCD / City of Houston / BKDD row. Two later changes added rows that DO serve Grand Port (Chambers County):
+        // #2950 (B2671272) the Gulf-coast hurricane evacuation Zip-Zones (`tx_evac_zones`, Chambers included), and #2936
+        // (B2671239/B2671240) the City of Mont Belvieu Master Drainage Plan's watersheds and projects (`tx_mb_plan_*`).
+        expect(flood, "Chambers County: no HCFCD / City of Houston / BKDD row").toEqual(["fema", "nhd_flowlines", "tx_evac_zones", "tx_mb_plan_basins", "tx_mb_plan_projects"]);
       });
     }
   }
