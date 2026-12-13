@@ -122,8 +122,14 @@ test.describe("the drainage check's elevation leg (NEW-1/NEW-2/NEW-3)", () => {
     const log = await stubTheWorld(page, { elevDelayMs: SLOW_MS });
     await openSeededPlan(page);
 
+    // Open the Drainage tab FIRST, then arm the log: since NEW-1 (2026-09-05) split Drainage out of Yield, the ↻ lives
+    // behind its own rail tab, and opening it reflows the canvas so the aerial backdrop fetches World_Imagery tiles —
+    // `server.arcgisonline.com/…/tile/…` URLs the `**arcgis**` stub counts as "gis" ~4 s before the ↻ is even pressed.
+    // The measurement is the re-check's own pull, so the clock starts at the press.
+    const btn = await openDrainage(page);
+    await page.waitForTimeout(500);
     log.hits.length = 0; log.t0 = Date.now();
-    await recheck(page);
+    await btn.click();
     await expect.poll(() => log.hits.some((h) => h.kind === "elev"), { timeout: 20_000 }).toBe(true);
 
     const firstElev = log.hits.find((h) => h.kind === "elev");

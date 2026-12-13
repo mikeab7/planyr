@@ -1,5 +1,2 @@
-e2e/zz-diag-e.spec.js
-e2e/layer-point-hover-identify.spec.js
-e2e/layers-panel-scroll-and-state.spec.js
-e2e/mapfinder-notice-leak.spec.js
+e2e/layers-card-divider-gap.spec.js
 e2e/drainage-elevation-latency.spec.js
