@@ -38,7 +38,7 @@ test("diag z of a building drawn last", async ({ page }) => {
     const svg = document.querySelector('[data-testid="planner-canvas"]');
     const order = [...svg.querySelectorAll("[data-road-cluster], g[data-feature^='el:']")].filter((n) => n.matches("[data-road-cluster]") || n.getAttribute("data-el-id")).map((n) => n.getAttribute("data-road-cluster") ? "C(" + n.getAttribute("data-road-cluster") + ")" : n.getAttribute("data-el-id"));
     const all = [...svg.querySelectorAll("[data-road-cluster], g[data-el-id]")].map((n) => (n.getAttribute("data-road-cluster") ? "C" : n.getAttribute("data-el-id")) + "<" + (n.parentElement && (n.parentElement.getAttribute("data-el-id") || n.parentElement.getAttribute("data-testid") || n.parentElement.tagName)) + ">");
-    const panel = !!document.querySelector('[data-testid="property-panel"]');
+    const panel = [...document.querySelectorAll('[data-testid]')].map((n) => n.getAttribute("data-testid")).filter((t) => /prop|inspector|sel|handle/i.test(t)).slice(0, 12).join("|");
     return `${tag} panel=${panel} all=${JSON.stringify(all.slice(0, 40))} els=${JSON.stringify(els.map((e) => [e.type, e.id, e.z]))} dom=${JSON.stringify(order)} keys=${Object.keys(m).length}`;
   }, tag);
   const pickRoad = async () => { await page.getByRole("button", { name: "Road", exact: true }).click(); await page.getByRole("button", { name: "Road presets" }).click(); await page.getByRole("button", { name: /^\d+′$/ }).first().click(); };
@@ -54,4 +54,8 @@ test("diag z of a building drawn last", async ({ page }) => {
   await page.waitForTimeout(100); console.log("DIAGZ", await dump("bldg+100"));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(900); console.log("DIAGZ", await dump("bldg+1000"));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600); console.log("DIAGZ", await dump("esc2"));
+  await page.reload(); await expect(canvas(page)).toBeVisible(); await page.waitForTimeout(1500);
+  console.log("DIAGZ", await dump("reload"));
 });
