@@ -17,17 +17,17 @@ const FIXTURE = JSON.parse(readFileSync(new URL("../ui-audit/fixtures/tsakiris-c
 const SITE_ID = "e2e-branch-label";
 const LOOP = "e38duuwgj";                                  // the 40' truck loop
 
-async function loadPlan(page, tweak = (e) => e) {
+async function loadPlan(page, tweak = (e) => e, siteId = SITE_ID) {
   await armPlannerHooks(page);
   const site = {
-    id: SITE_ID, groupId: SITE_ID, site: "Tsakiris", name: "Concept A", origin: null, county: "waller",
+    id: siteId, groupId: siteId, site: "Tsakiris", name: "Concept A", origin: null, county: "waller",
     parcels: [], els: FIXTURE.els.map(tweak), measures: [], callouts: [], markups: [], settings: {},
     underlay: null, parcelDrawings: [], updatedAt: Date.now(),
   };
   await page.addInitScript(([id, rec]) => {
     localStorage.setItem("planarfit:sites:v1", JSON.stringify({ [id]: rec }));
     localStorage.setItem("planarfit:currentSite:v1", id);
-  }, [SITE_ID, site]);
+  }, [siteId, site]);
   await page.goto("/");
   await expect(canvas(page)).toBeVisible();
   await page.waitForFunction(() => !!window.__plannerView, null, { timeout: 20_000 });
@@ -83,9 +83,14 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
     .map((t) => ({ x: +t.getAttribute("x"), y: +t.getAttribute("y") }))
     .sort((a, b) => a.y - b.y || a.x - b.x));
 
+  // PR #2821 (B2200384, 2026-11-03) retired the whole-library device entry: each plan now lives in its own entry, and a legacy
+  // `planarfit:sites:v1` blob that reappears is only read-adopted for plans the device does NOT already hold. Re-seeding the SAME
+  // plan id on the next load is therefore ignored and every load after the first silently measured the first placement again.
+  // Each placement is seeded as its OWN plan id, so each load really is a freshly-seeded plan.
+  let seq = 0;
   const at = async (page, place) => {
     await loadPlan(page, (e) => (e.id === LOOP
-      ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelPlace: place, labelInside: place === "inside" } : e));
+      ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelPlace: place, labelInside: place === "inside" } : e), `${SITE_ID}-${place}-${++seq}`);
     await page.evaluate(() => window.__plannerView.centerOn(1645, 50, 0.6));
     await page.waitForTimeout(400);
     return label(page);
@@ -120,7 +125,7 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
   test("a plan saved before this existed renders exactly as it did", async ({ page }) => {
     test.setTimeout(150_000);
     // Only the old boolean present: true → inside, absent/false → just beside. No new field, no change.
-    await loadPlan(page, (e) => (e.id === LOOP ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelInside: true } : e));
+    await loadPlan(page, (e) => (e.id === LOOP ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelInside: true } : e), `${SITE_ID}-legacy`);
     await page.evaluate(() => window.__plannerView.centerOn(1645, 50, 0.6));
     await page.waitForTimeout(400);
     const legacy = await label(page);
