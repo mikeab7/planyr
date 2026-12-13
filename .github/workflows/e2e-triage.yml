@@ -23,7 +23,9 @@ jobs:
       - name: Run listed specs (logged out, local build)
         run: |
           set +e
+          [ -s .github/triage/local.txt ] || { echo "no local.txt: nothing to run"; exit 0; }
           SPECS=$(grep -v '^#' .github/triage/local.txt | tr '\n' ' ')
+          [ -n "${SPECS// }" ] || { echo "local.txt empty"; exit 0; }
           npm run e2e -- $SPECS --project=chromium --retries=0 --shard=${{ matrix.shard }}/4 --reporter=list 2>&1 | tee out.txt
           echo "=== SUMMARY ==="; grep -E '^\s+[0-9]+ (failed|flaky|passed|skipped|did not run)' out.txt
   prod:
@@ -43,6 +45,8 @@ jobs:
         run: |
           set +e
           echo "login key set: $([ -n "$E2E_LOGIN_KEY" ] && echo yes || echo no) · account set: $([ -n "$E2E_EMAIL" ] && echo yes || echo no)"
+          [ -s .github/triage/prod.txt ] || { echo "no prod.txt: nothing to run"; exit 0; }
           SPECS=$(grep -v '^#' .github/triage/prod.txt | tr '\n' ' ')
+          [ -n "${SPECS// }" ] || { echo "prod.txt empty"; exit 0; }
           npm run e2e -- $SPECS --retries=0 --reporter=list 2>&1 | tee out.txt
           echo "=== SUMMARY ==="; grep -E '^\s+[0-9]+ (failed|flaky|passed|skipped|did not run)' out.txt
