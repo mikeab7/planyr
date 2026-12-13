@@ -1,0 +1,10 @@
+e2e/building-number-panel.spec.js
+e2e/dock-zone-host-run.spec.js
+e2e/pond-design-buttons.spec.js
+e2e/pond-land-earthwork.spec.js
+e2e/side-park-explode-sidewalk.spec.js
+e2e/split-parking-add-aisle.spec.js
+e2e/trailer-over-roads.spec.js
+e2e/wall-kid-drift.spec.js
+e2e/wall-parking-buildup.spec.js
+e2e/yield-panel-layout.spec.js
