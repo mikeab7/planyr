@@ -146,7 +146,11 @@ test("at a site-scale zoom under 16 the county's lot lines draw by default, no '
   expect(z, "VOID: the view is not between zoom 15 and 16, so this does not test the reported case").toBeGreaterThanOrEqual(15);
   expect(z, "VOID: the view is at/over the county's own close-in zoom, where lines always drew").toBeLessThan(16);
 
+  const diagPos = async (tag) => console.log("DIAG-C4", tag, JSON.stringify(await page.getByTestId("planner-canvas").boundingBox()), JSON.stringify(await Promise.all(LOTS.map((l) => lotCentre(page, l)))), JSON.stringify(await page.evaluate(() => { const r = window.__geoMap.getContainer().getBoundingClientRect(); return [r.left, r.top, r.width, r.height, window.innerWidth]; })));
+  await diagPos("before-arm");
   await armAddLots(page);
+  await page.waitForTimeout(800);
+  await diagPos("after-arm");
   // the lines are on the map: the set says so, and the pane actually holds ink
   await expect.poll(async () => (await outlines(page))?.phase, { message: "the larger lots draw by default at this zoom", timeout: 15000 }).toBe("drawn");
   await expect.poll(() => paintedInk(page), { message: "lot lines are painted in the Parcels-in-front pane", timeout: 15000 }).toBeGreaterThan(200);
