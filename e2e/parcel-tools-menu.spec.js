@@ -214,6 +214,13 @@ test.describe("the right rail is the complete answer to 'what can I do to a parc
     // NOTE (2026-10-11): this last step already fails on main before NEW-1 (measured on an unmodified
     // build) — the corner-insert gesture drifted from this spec's coordinates; not touched here.
     const mid = await outlinePoint(page, 0, "edge");  // midpoint of the first boundary edge
+    console.log("DIAG-C", JSON.stringify(await page.evaluate(([x, y]) => {
+      const n = document.elementFromPoint(x, y); const ids = []; let c = n;
+      while (c && ids.length < 6) { ids.push(`${c.tagName}${c.getAttribute && c.getAttribute("data-testid") ? "#" + c.getAttribute("data-testid") : ""}`); c = c.parentElement; }
+      const b = document.querySelector('[data-testid="boundary-edit-banner"]'); const bb = b && b.getBoundingClientRect();
+      const poly = document.querySelector('[data-testid="parcel-outline"]');
+      return { mid: [x, y], ids, banner: bb && [bb.left, bb.top, bb.right, bb.bottom], outlines: document.querySelectorAll('[data-testid="parcel-outline"]').length, pts: poly && poly.getAttribute("points"), handles: document.querySelectorAll('[data-handle-layer] [data-testid="vtx-handle"]').length };
+    }, mid)));
     await page.mouse.move(...mid);                    // reveals the insert dot
     await page.waitForTimeout(200);
     await page.keyboard.down("Shift");

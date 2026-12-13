@@ -80,8 +80,9 @@ const badgeAcres = (page) => page.evaluate(() => {
 
 async function armSplitTool(page) {
   await page.getByTestId("rail-parcel-tools").click();
-  // "Split a parcel" by its full label — a bare /split/i also matches the plan-name crumb.
-  await page.getByRole("button", { name: /^Split a parcel/i }).first().click();
+  // B2243168 (PR #2268) relabelled the Parcel tools row "Split a parcel" → "Split"; a bare /split/i
+  // also matches the plan-name crumb, so the row is addressed by its stable `data-parcel-action` id.
+  await page.locator('[data-parcel-action="split"]').click();
 }
 
 const parcelBox = (page) => page.locator(`[data-feature="parcel:${PARCEL_ID}"] polygon`).first().boundingBox();
