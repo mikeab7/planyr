@@ -135,7 +135,8 @@ test.describe("NEW-2 · the legal description becomes the boundary when the coun
 
     const chip = page.getByTestId("parcel-misclosure");
     await expect(chip).toBeVisible({ timeout: 20_000 });
-    await expect(chip).toHaveText(/closes to 40′/);
+    // B2179968 (Parcels rework): the closure moved onto the parcel's own page (ParcelPage), which words it "The deed's calls close to N′".
+    await expect(chip).toHaveText(/calls close to 40′/);
     // The whole point: a 40′ closure is visibly flagged, not merely a different number.
     await expect(chip).toHaveText(/⚠/);
     const colour = await chip.evaluate((n) => getComputedStyle(n).color);

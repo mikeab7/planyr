@@ -171,6 +171,14 @@ test("at a site-scale zoom under 16 the county's lot lines draw by default, no '
   const before = log.pointAnswered;
   await page.mouse.click(pt.x, pt.y);
   await expect.poll(() => page.evaluate(() => window.__flash.sawAtFrame), { timeout: 3000 }).not.toBeNull();
+  console.log("DIAG-C2", JSON.stringify(await page.evaluate(([x, y]) => {
+    const n = document.elementFromPoint(x, y); const ids = []; let c = n;
+    while (c && ids.length < 8) { ids.push(`${c.tagName}.${(c.getAttribute && c.getAttribute("class") || "").slice(0, 40)}#${c.getAttribute && c.getAttribute("data-testid") || ""}`); c = c.parentElement; }
+    const o = window.__plannerParcelOutlines && window.__plannerParcelOutlines();
+    return { pt: [x, y], flash: window.__flash, flashNow: !!document.querySelector(".lot-click-flash"), ids, o, zoom: window.__geoMap && window.__geoMap.getZoom(), ack: !!document.querySelector('[class*="ack"]') };
+  }, [pt.x, pt.y])), JSON.stringify(log.points));
+  await page.waitForTimeout(400);
+  console.log("DIAG-C3", await page.evaluate(() => !!document.querySelector(".lot-click-flash")));
   expect(await page.evaluate(() => window.__flash.sawAtFrame), "the clicked lot is outlined the very next frame").toBe(true);
   expect(log.pointAnswered, "…while the county has NOT answered yet").toBe(before);
   const ink = await page.evaluate(() => { const p = document.querySelector(".lot-click-flash"); const b = p && p.getBoundingClientRect(); return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null; });
