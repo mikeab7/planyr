@@ -1,0 +1,2 @@
+e2e/smoke.spec.js
+e2e/markup-tools.spec.js

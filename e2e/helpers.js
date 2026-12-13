@@ -40,6 +40,11 @@ export async function signIn(page) {
   }
   await expect(emailField.first()).toBeVisible();
   await emailField.first().fill(E2E_EMAIL);
+  // B2671344 (#3103): an automated browser is shown the emailed-code layout first, and the password form waits
+  // behind "Use my password instead" (data-testid agent-use-password). Open it when it is showing; on a build or
+  // a browser without that layout the button is absent and this is a no-op.
+  const usePassword = page.getByTestId("agent-use-password");
+  if (await usePassword.waitFor({ state: "visible", timeout: 3_000 }).then(() => true, () => false)) await usePassword.click();
   const pwField = page.locator('input[type="password"]').first();
   await pwField.fill(E2E_PASSWORD);
   // Submit via Enter on the password field. The form renders TWO "Sign in" buttons (a mode tab

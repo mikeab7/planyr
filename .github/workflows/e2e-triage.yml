@@ -1,0 +1,50 @@
+name: E2E triage (scratch branch runner)
+# Scratch runner for triaging the nightly E2E failures. Runs only on pushes to e2e-triage/** branches and is
+# never merged: the branch that carries it is a scratch branch. Specs come from .github/triage/local.txt
+# (logged out, local build) and .github/triage/prod.txt (signed in, planyr.io), one spec path or file:line per line.
+on:
+  push:
+    branches: ["e2e-triage/**"]
+permissions:
+  contents: read
+jobs:
+  local:
+    if: hashFiles('.github/triage/local.txt') != ''
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run listed specs (logged out, local build)
+        run: |
+          set +e
+          SPECS=$(grep -v '^#' .github/triage/local.txt | tr '\n' ' ')
+          npm run e2e -- $SPECS --project=chromium --retries=0 --shard=${{ matrix.shard }}/4 --reporter=list 2>&1 | tee out.txt
+          echo "=== SUMMARY ==="; grep -E '^\s+[0-9]+ (failed|flaky|passed|skipped|did not run)' out.txt
+  prod:
+    if: hashFiles('.github/triage/prod.txt') != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run listed specs (signed in, planyr.io)
+        env:
+          BASE_URL: https://planyr.io
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_LOGIN_KEY: ${{ secrets.E2E_LOGIN_KEY }}
+        run: |
+          set +e
+          echo "login key set: $([ -n "$E2E_LOGIN_KEY" ] && echo yes || echo no) · account set: $([ -n "$E2E_EMAIL" ] && echo yes || echo no)"
+          SPECS=$(grep -v '^#' .github/triage/prod.txt | tr '\n' ' ')
+          npm run e2e -- $SPECS --retries=0 --reporter=list 2>&1 | tee out.txt
+          echo "=== SUMMARY ==="; grep -E '^\s+[0-9]+ (failed|flaky|passed|skipped|did not run)' out.txt
