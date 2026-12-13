@@ -51,6 +51,11 @@ function siteWithDeed(id, { pts, centerline, closed }) {
 
 async function open(page, id, rec) {
   await page.addInitScript(() => { window.__PLANYR_E2E = true; });
+  // A deed-only plan has no parcels and no elements, so the "Start your site" card (data-testid
+  // "start-hint", intended product behaviour) sits over the canvas's top-left and owns the press the
+  // inspector helper aims at the deed. Dismiss it the way a user does once — the stored flag — exactly
+  // as e2e/drive-follows-parking.spec.js does; the card itself is not what these cases test.
+  await page.addInitScript(() => { localStorage.setItem("planarfit:startHintDismissed", "1"); });
   // Seed ONCE — `addInitScript` re-runs on reload and would otherwise re-write the pre-promotion
   // record over whatever the app saved.
   await page.addInitScript(([sid, r]) => {
@@ -130,7 +135,8 @@ test.describe("NEW-2 · the legal description becomes the boundary when the coun
 
     const chip = page.getByTestId("parcel-misclosure");
     await expect(chip).toBeVisible({ timeout: 20_000 });
-    await expect(chip).toHaveText(/closes to 40′/);
+    // B2179968 (Parcels rework): the closure moved onto the parcel's own page (ParcelPage), which words it "The deed's calls close to N′".
+    await expect(chip).toHaveText(/calls close to 40′/);
     // The whole point: a 40′ closure is visibly flagged, not merely a different number.
     await expect(chip).toHaveText(/⚠/);
     const colour = await chip.evaluate((n) => getComputedStyle(n).color);
