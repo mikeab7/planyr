@@ -17,3 +17,4 @@ e2e/scheduler-multi-schedule-switcher.spec.js
 e2e/settings-drill-in.spec.js
 e2e/team-invite-inbox.spec.js
 e2e/team-settings-layout.spec.js
+e2e/zz-diag-f.spec.js

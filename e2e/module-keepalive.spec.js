@@ -117,21 +117,28 @@ test.describe("keep-alive module switching (logged out)", () => {
 });
 
 test.describe("open the app where you left off (logged out)", () => {
+  /* #1136 (B710736) — a module sitting on NO project ("#/library" alone is its project picker) is a
+   * generic placeholder, and "open where I left off" deliberately never restores one (lastRoute.js
+   * `isWorthRestoring`); only somewhere SPECIFIC is restored: a project, or a deliberate cross-project
+   * view. So the place left here is the Library's cross-project view, which is such a place. */
   test("an empty-hash boot reopens the last module", async ({ page }) => {
-    await page.goto("/#/library");
+    await page.goto("/#/all/library");
     await expect(page.getByTestId("library-root")).toBeVisible();
     // Fresh open with NO route: the stored last-route pointer seeds the URL pre-render.
     await page.goto("/");
     await expect(moduleTab(page, "library")).toHaveAttribute("aria-current", "page", { timeout: 15_000 });
-    expect(new URL(page.url()).hash).toBe("#/library");
+    expect(new URL(page.url()).hash).toBe("#/all/library");
   });
 
   test("an explicit deep link — including the dashboard '#/' — beats the stored pointer", async ({ page }) => {
-    await page.goto("/#/library");
+    // A pointer worth restoring (see the case above, #1136), so the deep link has something to beat.
+    await page.goto("/#/all/library");
     await expect(page.getByTestId("library-root")).toBeVisible();
     await page.goto("/#/");
     await expect(moduleTab(page, "site-planner")).toHaveAttribute("aria-current", "page", { timeout: 15_000 });
-    expect(new URL(page.url()).hash).toBe("#/");
+    // #3058 (constraint #62) — the Dashboard is owner-only: for anyone else (this logged-out run) a
+    // "#/" deep link redirects to the Map, "#/site". It still beats the stored Library pointer.
+    expect(new URL(page.url()).hash).toBe("#/site");
     await page.goto("/#/markup");
     await expect(moduleTab(page, "doc-review")).toHaveAttribute("aria-current", "page", { timeout: 15_000 });
   });
