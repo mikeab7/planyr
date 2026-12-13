@@ -9,7 +9,6 @@ permissions:
   contents: read
 jobs:
   local:
-    if: hashFiles('.github/triage/local.txt') != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -28,7 +27,6 @@ jobs:
           npm run e2e -- $SPECS --project=chromium --retries=0 --shard=${{ matrix.shard }}/4 --reporter=list 2>&1 | tee out.txt
           echo "=== SUMMARY ==="; grep -E '^\s+[0-9]+ (failed|flaky|passed|skipped|did not run)' out.txt
   prod:
-    if: hashFiles('.github/triage/prod.txt') != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
