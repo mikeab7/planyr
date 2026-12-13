@@ -3413,3 +3413,9 @@ Pinned by `test/tnSweepRouting.test.js` (the 95-county list and each county's ro
 | White | tn_statewide | pass | pass | pass | 093 049 01900 000 2027 · Sparta: 093 041L D 00900 000 2027 |  |
 | Williamson | tn_williamson | pass | pass | pass | 104 01308 00005104 · Franklin: 063J D 00100C00109063J |  |
 | Wilson | tn_statewide | pass | pass | pass | 095 092 04205 000 2026 · Lebanon: 095 068C E 02001 000 2026 |  |
+
+## Ohio statewide lots: data date, outline-only lots, search (2026-12-13, sweep NEW-1/NEW-2)
+- Every row carries `CurrentTo` (epoch ms; whole layer read 2023-08-14 on 2026-11-29). The registry row declares `asOfField: "CurrentTo"`; `lib/statewideLot.js` renders "Shown from Ohio's statewide parcel layer, data as of <Month Year>" per row, or "date not published" (#40, never a guess). Statewide rows stay out of `parcelCopies.js`.
+- Warren County: 46,003 of 106,237 lots are outline-only (LandArea / SitusAddressAll / StateLUC all null) and carry `CAMADataSite` = the bare auditor prefix ending `account_nbr=`. The card hides a link with an empty query value, offers the auditor's own search page (derived from that same prefix), says once the state's copy has no details, and labels acreage "measured from outline". Owner and value are not in the public view; the card says so once.
+- Search: `idField: LocalParcelID`, `addrField: SitusAddressAll` with `addrPadded` (the column is padded with runs of spaces, so typed words match in order across any gap). Not scoped to a county (a search has none in hand); the 8 s timeout above still applies.
+- NOT measured in this change (sandbox blocks services2.arcgis.com and the auditor host): per-county blank share and that the auditor search page loads: both are in the live check.
