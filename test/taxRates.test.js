@@ -51,4 +51,9 @@ describe("taxRates", () => {
       expect(TAX_COVERAGE[d.county].covered).toBe(true);
     }
   });
+  it("DeSoto County MS stays hidden with a stated reason until its district levies are sourced (#3, #4)", () => {
+    expect(TAX_COVERAGE.ms_desoto.covered).toBe(false);
+    expect(TAX_COVERAGE.ms_desoto.reason).toMatch(/Tax_District/);
+    for (const d of ["1300", "7308", "9999", ""]) expect(taxTableFor({ attrs: { Tax_District: d } }, { county: "ms_desoto" })).toBeNull();
+  });
 });

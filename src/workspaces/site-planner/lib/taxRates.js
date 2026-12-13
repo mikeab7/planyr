@@ -66,6 +66,14 @@ export const TAX_COVERAGE = {
    * Flip `covered` to true only when `pendingDistricts(bartowMillage)` is empty (test/georgiaMillage.test.js enforces it). */
   // Colorado (NEW-1, 2026-11-24): rendered by ParcelPage via lib/adamsCoTax.js — PIN → Property_Values (AREAID + MILLLEVY) → Tax_Districts authorities; shown only when they sum to the account's levy. `covered` stays the static-file flag.
   co_adams: { covered: false, server: true, reason: "Rendered from the county's own ArcGIS tables (lib/adamsCoTax.js): per-authority mill levies for the account's tax district, shown only when they add up exactly to the account's mill levy; otherwise hidden. Mills, primary levy only (the alternate levy's meaning is unconfirmed); no bill estimate." },
+  /* DeSoto County MS (NEW-1, 2026-12-13): HIDDEN, nothing invented (owner constraint #4). The county layer (ms_desoto) carries a
+   * Tax_District code on every lot, but the per-district levy list and the code legend ("1300", "7308" ...) were NOT reachable:
+   * gis.desotocountyms.gov, desotocountyms.gov and inq.dsmgov.com are blocked from the build sandbox. The only sourced numbers
+   * found (desotocounty.com/economic-development/taxes, rates effective 2025-10-01) are one all-in figure per city plus a county
+   * AVERAGE across 80 taxing areas, which is not a district's levy list. To ship: read the Tax Collector / Board of Supervisors
+   * millage schedule by district from a network that reaches desotocountyms.gov, build lib/data/msMillage-ms_desoto-<year>.json in
+   * the georgiaMillage.js shape, add it to MILLAGE_DATA, and flip `covered` only when pendingDistricts() is empty. */
+  ms_desoto: { covered: false, reason: "Every DeSoto lot carries a Tax_District code, but the county's per-district levy list and code legend are not yet sourced (only city-wide and county-average totals are published); hidden until each district's levies are transcribed from the county's own schedule." },
   ga_bartow: { covered: false, reason: "Bartow tax-district table built; 2025 millage not yet transcribed for Emerson, Euharlee, Kingston, Taylorsville, White, the Cartersville parks bond and Red Top Mtn CID (GA DOR 2025 digest PDF), and district 12's base jurisdiction is unnamed — hidden until complete." },
 };
 
