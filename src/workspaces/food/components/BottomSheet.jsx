@@ -66,6 +66,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { heightForSnap, resolveRelease, releaseVelocity, dragBounds, dragVisibleHeight, RUBBER_CAP } from "../lib/bottomSheetSnap.js";
+import { stillATap } from "../lib/sheetTouchIntent.js";
 import { currentKeyboardInset, visualViewportBox } from "../lib/keyboardInset.js";
 import { reportSheetSideways, reportSheetStuck } from "../lib/foodStore.js";
 import { opensKeyboard } from "../lib/textEntry.js";
@@ -423,7 +424,6 @@ export default function BottomSheet({ open, onDismiss, initialSnap = "half", pee
   useEffect(() => {
     const box = contentRef.current;
     if (!box) return undefined;
-    const SLOP = 6;
     const TOP_EPS = 2; // a list scrolled by a hair (iOS leaves fractional scrollTop) still counts as "at its top"
     const stopsNow = () => ({ peek: targetFor("peek"), half: targetFor("half"), full: targetFor("full") });
     const onStart = (e) => {
@@ -452,11 +452,11 @@ export default function BottomSheet({ open, onDismiss, initialSnap = "half", pee
       const { clientX: x, clientY: y } = e.touches[0];
       if (t.mode === "pending") {
         const dy = y - t.y0, dx = x - t.x0;
-        if (Math.max(Math.abs(dy), Math.abs(dx)) < SLOP) return;
+        if (stillATap(dx, dy, t.grab)) return; // a tap drifts a little: never a sheet pull / cancelled click (#3136)
         // A sideways-dominant finger is never the sheet's (the content is pan-y only, so it simply goes nowhere).
         if (Math.abs(dx) > Math.abs(dy)) { t.mode = "ignore"; return; }
         t.mode = canMove(dy < 0, t.grab) ? "sheet" : "scroll";
-        if (t.mode === "sheet") beginDrag(t.y0, { touch: true });
+        if (t.mode === "sheet") beginDrag(t.grab ? t.y0 : y, { touch: true }); // over the list the pull starts where the finger is NOW: no jump by the tap slop
       } else if (t.mode === "scroll") {
         // Standard nested-scroll hand-off: a list that has been scrolled back up to its top, with the finger still pulling down,
         // continues as a sheet drag from where the finger is NOW (no jump).
