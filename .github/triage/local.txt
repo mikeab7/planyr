@@ -1,2 +1,14 @@
 e2e/add-lots-outlines-site-zoom.spec.js
+e2e/assembly-tear-detector.spec.js
 e2e/deed-promote-to-parcel.spec.js
+e2e/parcel-chip-move-delete.spec.js
+e2e/parcel-escape-during-split.spec.js
+e2e/parcel-gap-request.spec.js
+e2e/parcel-handles-no-autoselect.spec.js
+e2e/parcel-merge-inactive-refusal.spec.js
+e2e/parcel-merge-mid-edge-corner.spec.js
+e2e/parcel-merge-pick-locked.spec.js
+e2e/parcel-outage-fallback.spec.js
+e2e/parcel-split-complex-cut.spec.js
+e2e/parcel-tools-menu.spec.js
+e2e/set-location-unlocated-plan.spec.js

@@ -146,11 +146,7 @@ test("at a site-scale zoom under 16 the county's lot lines draw by default, no '
   expect(z, "VOID: the view is not between zoom 15 and 16, so this does not test the reported case").toBeGreaterThanOrEqual(15);
   expect(z, "VOID: the view is at/over the county's own close-in zoom, where lines always drew").toBeLessThan(16);
 
-  const diagPos = async (tag) => console.log("DIAG-C4", tag, JSON.stringify(await page.getByTestId("planner-canvas").boundingBox()), JSON.stringify(await Promise.all(LOTS.map((l) => lotCentre(page, l)))), JSON.stringify(await page.evaluate(() => { const r = window.__geoMap.getContainer().getBoundingClientRect(); return [r.left, r.top, r.width, r.height, window.innerWidth]; })));
-  await diagPos("before-arm");
   await armAddLots(page);
-  await page.waitForTimeout(800);
-  await diagPos("after-arm");
   // the lines are on the map: the set says so, and the pane actually holds ink
   await expect.poll(async () => (await outlines(page))?.phase, { message: "the larger lots draw by default at this zoom", timeout: 15000 }).toBe("drawn");
   await expect.poll(() => paintedInk(page), { message: "lot lines are painted in the Parcels-in-front pane", timeout: 15000 }).toBeGreaterThan(200);
@@ -163,8 +159,15 @@ test("at a site-scale zoom under 16 the county's lot lines draw by default, no '
   // ── a click: the clicked lot's outline is on screen THIS frame, before the county answers ──
   // (let the lot set settle first: a click that lands in the instant a tile is being re-laid has nothing drawn under it to outline — the ring is its feedback then, not this)
   await expect.poll(async () => { const a = (await outlines(page)).lots; await page.waitForTimeout(700); return a === (await outlines(page)).lots; }, { timeout: 15000 }).toBe(true);
-  const target = LOTS[1];
-  const pt = await lotCentre(page, target);
+  /* The lot to click is one whose centre is ON the visible canvas. The wheel loop above settles anywhere in 15.1–15.9, and the lots sit
+   * east of where it zooms about, so the far column's centres move with that settle point: at 15.61 (CI triage run 49169852599) LOTS[1]'s
+   * centre was 6 px under the right tool rail (canvas right edge 1111.8, centre x 1118) and the press went to the rail, not the map — no
+   * lot, no flash. Not a product change: the press never reached the map. A centre that is on the canvas is the click the owner makes. */
+  const cbox = await page.getByTestId("planner-canvas").boundingBox();
+  const centres = await Promise.all(LOTS.map((l) => lotCentre(page, l)));
+  const ti = centres.findIndex((c) => c.x > cbox.x + 20 && c.x < cbox.x + cbox.width - 20 && c.y > cbox.y + 20 && c.y < cbox.y + cbox.height - 20);
+  expect(ti, "VOID: no county lot's centre is on the visible canvas, so there is no lot for the owner to click").toBeGreaterThanOrEqual(0);
+  const pt = centres[ti];
   await page.evaluate(() => {
     window.__flash = { sawAtFrame: null, atPointer: null };
     window.addEventListener("pointerup", () => {
@@ -175,14 +178,6 @@ test("at a site-scale zoom under 16 the county's lot lines draw by default, no '
   const before = log.pointAnswered;
   await page.mouse.click(pt.x, pt.y);
   await expect.poll(() => page.evaluate(() => window.__flash.sawAtFrame), { timeout: 3000 }).not.toBeNull();
-  console.log("DIAG-C2", JSON.stringify(await page.evaluate(([x, y]) => {
-    const n = document.elementFromPoint(x, y); const ids = []; let c = n;
-    while (c && ids.length < 8) { ids.push(`${c.tagName}.${(c.getAttribute && c.getAttribute("class") || "").slice(0, 40)}#${c.getAttribute && c.getAttribute("data-testid") || ""}`); c = c.parentElement; }
-    const o = window.__plannerParcelOutlines && window.__plannerParcelOutlines();
-    return { pt: [x, y], flash: window.__flash, flashNow: !!document.querySelector(".lot-click-flash"), ids, o, zoom: window.__geoMap && window.__geoMap.getZoom(), ack: !!document.querySelector('[class*="ack"]') };
-  }, [pt.x, pt.y])), JSON.stringify(log.points));
-  await page.waitForTimeout(400);
-  console.log("DIAG-C3", await page.evaluate(() => !!document.querySelector(".lot-click-flash")));
   expect(await page.evaluate(() => window.__flash.sawAtFrame), "the clicked lot is outlined the very next frame").toBe(true);
   expect(log.pointAnswered, "…while the county has NOT answered yet").toBe(before);
   const ink = await page.evaluate(() => { const p = document.querySelector(".lot-click-flash"); const b = p && p.getBoundingClientRect(); return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null; });
