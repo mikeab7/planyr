@@ -216,7 +216,9 @@ test.describe("parcel split — the pieces are named", () => {
     await expect.poll(async () => (await parcelKeys(page)).length, { timeout: 10_000 }).toBe(2);
 
     const names = await badgeNames(page);
-    expect(names.sort()).toEqual(["Parcel 1A", "Parcel 1B"]);
+    // B2134370 (owner chat block 2026-10-05, NEW-3) renamed split pieces "<name> · A" / "· B" so a name ending in a
+    // letter never fuses with it ("Kilgore P." → "Kilgore P. · A"); still numbered off the original, as B520560 asks.
+    expect(names.sort()).toEqual(["Parcel 1 · A", "Parcel 1 · B"]);
     expect(new Set(names).size).toBe(names.length);   // never two lots wearing one name
   });
 
@@ -228,7 +230,7 @@ test.describe("parcel split — the pieces are named", () => {
 
     const names = await badgeNames(page);
     expect(names.length).toBeGreaterThanOrEqual(3);
-    expect(names.every((n) => /^Parcel 1[A-Z]+$/.test(n))).toBe(true);
+    expect(names.every((n) => /^Parcel 1 · [A-Z]+$/.test(n))).toBe(true);   // B2134370: "<name> · A" pieces
     expect(new Set(names).size).toBe(names.length);
     expect(sumBadges(await badgeAcres(page))).toBeCloseTo(ORIGINAL_ACRES, 1);
   });
@@ -253,7 +255,8 @@ test.describe("parcel split — the pieces are named", () => {
     await expect.poll(async () => (await parcelKeys(page)).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
     const names = await badgeNames(page);
     // The re-cut piece's own children carry its letter and add a digit; its sibling is untouched.
-    expect(names.filter((n) => /^Parcel 1[A-Z]\d+$/.test(n)).length).toBeGreaterThanOrEqual(2);
+    // B2134370: a piece already ending in a generated suffix takes the next level bare — "Parcel 1 · A" → "Parcel 1 · A1".
+    expect(names.filter((n) => /^Parcel 1 · [A-Z]\d+$/.test(n)).length).toBeGreaterThanOrEqual(2);
     expect(new Set(names).size).toBe(names.length);
     expect(names).not.toContain(pieceId);
     expect(sumBadges(await badgeAcres(page))).toBeCloseTo(ORIGINAL_ACRES, 1);

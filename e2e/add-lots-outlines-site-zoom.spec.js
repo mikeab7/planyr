@@ -42,6 +42,13 @@ const FIELDS = [
 const HCAD_RELAY_B64 = Buffer.from("https://www.gis.hctx.net/arcgis/rest/services/HCAD/Parcels/MapServer/0").toString("base64url");
 async function mockCounty(page, log, { pointDelayMs = 1500 } = {}) {
   await page.route("**/*.jpg", (route) => route.abort());
+  /* Every OTHER parcel service stays unreachable, as the header assumes: the sandbox this was written in
+   * blocks the agency hosts, but the CI runner reaches them — and then a neighbouring county's or the
+   * state's real layer (lower draw floors, real lots) paints into the same view and answers for it, so
+   * the far-out view reads "drawn" and the click's outline is not the mocked lot's. Refusing them at
+   * the network boundary restores exactly the situation the spec measures; the HCAD handlers below are
+   * registered AFTER this and so take precedence (Playwright runs the newest matching route first). */
+  await page.context().route(/\/(MapServer|FeatureServer|ImageServer)(\/|\?|$)|\/gis-proxy\//i, (route) => route.abort("connectionrefused"));
   const handle = (viaRelay) => async (route) => {
     const req = route.request();
     const u = new URL(req.url());
