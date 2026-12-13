@@ -72,11 +72,20 @@ const readPlan = (page, ids) => page.evaluate(({ ids, hostId }) => {
     const g = document.querySelector(`[data-el-id="${id}"]`);
     if (!g) return null;
     const r = g.querySelector("rect");
-    if (!r) return null;
-    const m = r.getScreenCTM();                       // group transform included
+    /* #3083 (B2671336, owner constraint 63): a parking field a ROAD cuts is drawn TRACED to the road — its paved area and
+       planted islands as paths in the element's own rotated frame, never the full rect. Measure that drawn lot (the union
+       of the two, which is the field's rectangle minus the road's keep-out) instead of a <rect> it no longer has. */
+    const trim = r ? [] : [...g.querySelectorAll(':scope > [data-testid="park-trim-paved"], :scope > [data-testid="park-trim-island"]')];
+    if (!r && !trim.length) return null;
+    const m = (r || trim[0]).getScreenCTM();          // group transform included
     const pt = (x, y) => { const p = new DOMPoint(x, y).matrixTransform(m); return { x: p.x, y: p.y }; };
-    const x = +r.getAttribute("x"), y = +r.getAttribute("y");
-    const w = +r.getAttribute("width"), h = +r.getAttribute("height");
+    let x, y, w, h;
+    if (r) { x = +r.getAttribute("x"); y = +r.getAttribute("y"); w = +r.getAttribute("width"); h = +r.getAttribute("height"); }
+    else {
+      const bs = trim.map((n) => n.getBBox());
+      x = Math.min(...bs.map((b) => b.x)); y = Math.min(...bs.map((b) => b.y));
+      w = Math.max(...bs.map((b) => b.x + b.width)) - x; h = Math.max(...bs.map((b) => b.y + b.height)) - y;
+    }
     const c = pt(x + w / 2, y + h / 2);
     // The group's rotation is baked into the CTM, so the drawn centre comes back in screen px;
     // undo the canvas pan/zoom by working in px and dividing by ppf at the end.
@@ -116,7 +125,7 @@ async function assertRules(page, label) {
   const p = await readPlan(page, IDS);
   console.log("DBG-WKD", label, JSON.stringify(await page.evaluate(({ ids, host }) => {
     const map = JSON.parse(window.__planyrSitesRaw("planarfit:sites:v1") || "{}"); const rec = map[Object.keys(map)[0]] || {};
-    const kids = (rec.els || []).filter((e) => e.attachedTo === host).map((e) => [e.id, e.type, e.sideParkSide || e.sidewalkSide || "", Math.round(e.w), Math.round(e.h), e.dogEar ? "dog" : "", e.points ? "pts" : ""]);
+    const kids = (rec.els || []).filter((e) => e.attachedTo === host).map((e) => [e.id, e.type, e.sideParkSide || e.sidewalkSide || "", Math.round(e.w), Math.round(e.h), Math.round(e.cx), Math.round(e.cy), e.rot, e.dogEar ? "dog" : ""]).concat([["host", ...(((rec.els || []).find((e) => e.id === host)) ? [host, Math.round(rec.els.find((e) => e.id === host).w), Math.round(rec.els.find((e) => e.id === host).h), Math.round(rec.els.find((e) => e.id === host).cx), Math.round(rec.els.find((e) => e.id === host).cy)] : [])]]);
     const dom = ids.map((id) => { const g = document.querySelector(`[data-el-id="${id}"]`); return [id, !!g, g ? [...g.children].map((c) => c.tagName).slice(0, 5).join("/") : ""]; });
     return { kids, dom };
   }, { ids: IDS, host: B3 })));

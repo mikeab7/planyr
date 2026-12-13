@@ -71,7 +71,9 @@ test.describe("Yield panel — ⚡ Design pond gating (B909/B910, unified single
     await drawPond(page);
     await page.getByRole("button", { name: "Yield", exact: true }).click();
 
-    await expect(page.getByText("Site Yield", { exact: true })).toBeVisible();
+    // #1896 (B1996464, "one header row, no box inside a box") dropped the panel's own "Site Yield" title; the
+    // panel's ONE header row now carries its name, "Yield" (PanelChrome's title, shown in small caps).
+    await expect(page.locator('[data-panel-title="1"]').filter({ hasText: /^Yield$/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /⚡ Optimize pond/i })).toHaveCount(0);
     // No leftover "Design pond" naming (renamed to Optimize pond, G8) or two-button revision.
     await expect(page.getByRole("button", { name: /⚡ Design pond/i })).toHaveCount(0);

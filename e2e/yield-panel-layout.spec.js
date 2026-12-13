@@ -50,7 +50,9 @@ test.describe("Yield panel — v3 UI SPEC Part A top-level groups", () => {
     await page.getByRole("button", { name: "Yield", exact: true }).click();
 
     // A1 header.
-    await expect(page.getByText("Site Yield", { exact: true })).toBeVisible();
+    // #1896 (B1996464, "one header row, no box inside a box") dropped the panel's own "Site Yield" title; the
+    // panel's ONE header row now carries its name, "Yield" (PanelChrome's title, shown in small caps).
+    await expect(page.locator('[data-panel-title="1"]').filter({ hasText: /^Yield$/ })).toBeVisible();
 
     // The top-level groups (LAND USE open · BUILDINGS · COSTS closed). BUILDABILITY renders only
     // once a live drainage check has run (v3 item 6: the group is deleted when it has nothing to
