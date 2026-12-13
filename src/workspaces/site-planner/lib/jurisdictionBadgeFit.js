@@ -24,7 +24,7 @@
  * Pure — no DOM, no React. Guarded in test/headerNavPriority.test.js.
  */
 
-import { isNjNyState, municipalDisplayName, sortMunicipalNames } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
+import { isMunicipalFormState, municipalDisplayFor, sortMunicipalFor } from "./ohioJurisdiction.js"; // NEW-1 (New Jersey + New York + Ohio)
 
 /**
  * The badge's display segments in reading order, governing fact first.
@@ -111,8 +111,8 @@ export function governingIdentity(badge) {
   const part = one(badge.partialCities);
   /* NEW-1 (New Jersey + New York) — a municipality is named with its own type ("Village of Pleasantville"), never "City of …", and a
    * confirmed NJ / NY point with no municipality is a data gap, never "Unincorporated" (neither state has any). */
-  const nn = isNjNyState(badge.state);
-  const nameOf = (c) => (nn ? municipalDisplayName(c) : `City of ${c}`);
+  const nn = isMunicipalFormState(badge.state);
+  const nameOf = (c) => (nn ? municipalDisplayFor(badge.state, c) : `City of ${c}`);
   if (part) return `Part in ${nameOf(part)}`;
   /* NEW-1 (Tennessee) — a Metro government names itself ("Metro Nashville-Davidson County"), never "City of Nashville", and a point
    * inside it that no city polygon names is still inside it (it has no unincorporated land). */
@@ -121,12 +121,12 @@ export function governingIdentity(badge) {
     const g1 = one(badge.governingCities);
     if (!g1 || String(g1).trim().toLowerCase() === String(cons.city).trim().toLowerCase()) return cons.label;
   }
-  const gov = nn ? one(sortMunicipalNames(Array.isArray(badge.governingCities) ? badge.governingCities : [])) : one(badge.governingCities);
+  const gov = nn ? one(sortMunicipalFor(badge.state, Array.isArray(badge.governingCities) ? badge.governingCities : [])) : one(badge.governingCities);
   if (gov) return nameOf(gov);
   const etj = one(badge.etjLabels);
   if (etj) return `City of ${etj} ETJ`;
   if (badge.cityContainment === "unknown") return "Couldn't check city limits";
-  return badge.cityContainment === "none" ? (nn ? "No municipality found" : "Unincorporated") : null;
+  return badge.cityContainment === "none" ? (nn ? (String(badge.state).toUpperCase() === "OH" ? "No township found" : "No municipality found") : "Unincorporated") : null;
 }
 
 export function jurisdictionRungs(badge) {

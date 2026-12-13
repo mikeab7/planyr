@@ -303,6 +303,9 @@ export const LAYER_TIER = {
   fl_wmd: "context",
   ca_county: "context",            // NEW-1 (California)
   ca_city: "context",
+  oh_county: "context",            // NEW-1 (Ohio)
+  oh_city: "context",
+  oh_township: "context",
   nj_county: "context",            // NEW-1 (New Jersey + New York)
   nj_city: "context",
   ny_county: "context",
