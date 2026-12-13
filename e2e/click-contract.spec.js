@@ -162,11 +162,15 @@ async function draw(page, type) {
     await page.mouse.click(L, T);   // close the ring
     await expect.poll(() => count(page, "parcel")).toBeGreaterThanOrEqual(1);
     await page.keyboard.press("Escape");
-    // NEW-1 (B1239328): a freshly drawn parcel is born locked, and a locked parcel is click-through
-    // on the CANVAS by design (lock only ever affects the map, never the list). This generic
-    // contract is about canvas single/double-click semantics, so unlock it first via the Land
-    // tab's own list row — the one place lock never gates.
-    await page.getByTitle("Unlock this parcel's boundary").first().click();
+    // (This used to unlock the fresh parcel first through the Land list's "Unlock this parcel's boundary" button,
+    // because under NEW-1 B1239328 every parcel was born locked and a locked parcel was click-through on the canvas.
+    // B2179972 (2026-10-06, owner NEW-5) changed Lock's meaning: a parcel is born UNLOCKED, and a click selects a
+    // parcel whether locked or not — so there is nothing to unlock and no such button. The fresh parcel must be unlocked:)
+    await expect.poll(() => page.evaluate(() => {
+      const map = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}");
+      const site = map[Object.keys(map)[0]] || {};
+      return (site.parcels || []).map((p) => !!(p.locked && p.lockSem === 2));
+    })).toEqual([false]);
     await page.getByRole("button", { name: /^Select V$/ }).click();
     // The tool docks its own panel; the contract cases start from a CLOSED dock, so put it back.
     const docked = await dockState(page);
@@ -239,10 +243,10 @@ test.describe("click contract — single click never changes the left panel's op
     });
   }
 
-  /* NARROW (phone) keeps the B556 model — a tap only selects, the ✎ pill raises the companion — but
+  /* NARROW (phone) keeps the B556 model — a tap only selects, an explicit control raises the companion — but
    * the SAME invariant now holds there: the companion no longer follows the selection's lifetime, so
    * a deselect leaves it up on the "Nothing selected" state instead of yanking it away. */
-  test("narrow: a tap only selects; the ✎ pill opens the companion; a deselect does not close it", async ({ page }) => {
+  test("narrow: a tap only selects; the Panels tab opens Properties; a deselect does not close it", async ({ page }) => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.setViewportSize({ width: 700, height: 900 });
@@ -251,20 +255,28 @@ test.describe("click contract — single click never changes the left panel's op
     await page.keyboard.press("Escape");
     await settleTaps(page);
 
-    // a tap SELECTS and surfaces the ✎ pill — it does not raise the companion (B556, preserved)
+    // a tap SELECTS — it does not raise the companion (B556, preserved)
     await page.mouse.click(cx, cy);
-    const pill = page.getByRole("button", { name: /^✎ Properties$/ });
-    await expect(pill).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
-
-    // the pill is the explicit open
-    await pill.click();
+    // The standalone "✎ Properties" pill is GONE (B1598496, phone summon controls became screen-edge tabs: "the one
+    // control this redesign genuinely REMOVES … Properties is reached the same way as desktop, as a tab inside the
+    // Panels drawer"). So the explicit open on narrow is now Panels edge tab → its Properties tab.
+    await expect(page.getByRole("button", { name: /^✎ Properties$/ })).toHaveCount(0);
+    await page.getByTestId("mobile-panels-tab").click();
+    await page.locator('[data-rail-tab="properties"]').click();
     await expect(panel(page)).toBeVisible();
 
-    // …and a deselect on empty canvas leaves it OPEN, on the empty state
+    // …and a deselect on empty canvas leaves it OPEN, on the empty state. Since B1598496 Properties opens as a tab of the
+    // Panels drawer, a 320 px column over the canvas's left half at this width (the old ✎-pill companion did not sit
+    // there), so the canvas's horizontal middle is now UNDER the panel. The deselect press goes to the bare canvas to
+    // the right of the open panel instead — still empty ground, well below the building.
     const box = await canvas(page).boundingBox();
+    const pb = await panel(page).boundingBox();
     await settleTaps(page);
-    await page.mouse.click(Math.round(box.x + box.width * 0.5), Math.round(box.y + box.height * 0.92));
+    const emptyX = Math.round((pb.x + pb.width + box.x + box.width) / 2), emptyY = Math.round(box.y + box.height * 0.92);
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), [emptyX, emptyY]),
+      "the deselect press must land on the bare canvas, not on the panel").toBe("planner-canvas");
+    await page.mouse.click(emptyX, emptyY);
     await expect(panel(page)).toBeVisible();
     await expect(page.getByText(/Nothing selected/i)).toBeVisible();
 

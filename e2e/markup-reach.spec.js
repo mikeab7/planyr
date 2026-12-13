@@ -15,6 +15,15 @@
 import { test, expect } from "@playwright/test";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
+
+// The "Start your site" card (data-testid="start-hint") is docked at the canvas's top-left on a plan with no lot and
+// no site element — and markups / measurements do not count as either — so it is still up where this file clicks
+// empty canvas to deselect, and it takes that click. The card is intended product behaviour (the empty-state card,
+// NEW-1/NEW-2 2026-09-30, SitePlanner.jsx); this file is not about it, so it is dismissed for good up front, exactly
+// as its own ✕ does (same key as e2e/drive-follows-parking.spec.js).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem("planarfit:startHintDismissed", "1"); } catch (_) {} });
+});
 const selectedMk = (p) => p.getByTestId("markup-selected");
 const panel = (p) => p.getByTestId("property-panel");
 
@@ -90,7 +99,9 @@ test.describe("markup reachability + locked honesty (logged out)", () => {
     await page.mouse.down(); await page.mouse.up();
     await page.mouse.down(); await page.mouse.up();
     await expect(panel(page)).toBeVisible();
-    await expect(page.getByRole("button", { name: /Delete element/i })).toBeVisible();
+    // The BUILDING's own inspector: its header (name · number · padlock · ⋯ · ✕) — the building panel no longer
+    // carries a bottom "Delete element" chip; Delete building lives in that header's ⋯ menu (header ⋯ menus: B2240177, PR #2255).
+    await expect(page.getByTestId("building-header")).toBeVisible();
 
     // The markup itself is still reachable — by clicking near its (invisible) stroke.
     await page.locator('button[aria-label="Close properties"]').click().catch(() => {});
@@ -152,7 +163,10 @@ test.describe("markup reachability + locked honesty (logged out)", () => {
     await expect(panel(page).getByText(/Locked —/)).toHaveCount(0);
 
     // Lock it. The reshape hint must switch to the honest "unlock to move/reshape" line…
-    await panel(page).getByRole("button", { name: /Lock/ }).click();
+    // Anchored: the Lock toggle sits INSIDE the inspector's title row, which is itself a role="button" collapse
+    // toggle whose accessible name ("Rect Lock rect More rect") therefore also contains "Lock" — the markup header's
+    // padlock + ••• of the closed-markup header (its ••• menu: B2240177, PR #2255). The control is the one NAMED "Lock …".
+    await panel(page).getByRole("button", { name: /^Lock\b/ }).click();
     await expect(panel(page).getByText(/Locked —/)).toBeVisible();
     // …a 🔒 cue appears on the canvas…
     await expect(canvas(page).locator("[data-lock-cue]")).toBeVisible();
@@ -166,7 +180,7 @@ test.describe("markup reachability + locked honesty (logged out)", () => {
     expect(lockedCursor).not.toBe("move");
 
     // Unlock → the honest hint goes away (reshape instructions return).
-    await panel(page).getByRole("button", { name: /Unlock/ }).click();
+    await panel(page).getByRole("button", { name: /^Unlock\b/ }).click(); // anchored, same reason as Lock above
     await expect(panel(page).getByText(/Locked —/)).toHaveCount(0);
 
     expect(errors, errors.join("\n")).toEqual([]);
