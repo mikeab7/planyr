@@ -246,7 +246,7 @@ test.describe("click contract — single click never changes the left panel's op
   /* NARROW (phone) keeps the B556 model — a tap only selects, an explicit control raises the companion — but
    * the SAME invariant now holds there: the companion no longer follows the selection's lifetime, so
    * a deselect leaves it up on the "Nothing selected" state instead of yanking it away. */
-  test("narrow: a tap only selects; the ✎ pill opens the companion; a deselect does not close it", async ({ page }) => {
+  test("narrow: a tap only selects; the Panels tab opens Properties; a deselect does not close it", async ({ page }) => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.setViewportSize({ width: 700, height: 900 });
