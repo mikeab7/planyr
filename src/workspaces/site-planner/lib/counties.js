@@ -3026,6 +3026,15 @@ const COUNTIES_MAP_RAW = {
     // view (a MailAddressAll field exists as a mailing-address proxy).
     state: "OH", center: [40.4, -82.8], zoom: 7, mapServer: null, statewide: true,
     layerUrl: "https://services2.arcgis.com/MlJ0G8iWUyC7jAmu/arcgis/rest/services/OhioStatewidePacels_full_view/FeatureServer/0",
+    /* NEW-1/NEW-2 (2026-12-13, sweep) — what this layer says about itself (lib/statewideLot.js). Every row carries `CurrentTo` (epoch ms; the whole layer read 2023-08-14
+     * on 2026-11-29), so the card states the data date per lot. `detailFields` are the columns a COMPLETE row fills; Warren County holds 46,003 of 106,237 lots with all of
+     * them empty (outline only) and a `CAMADataSite` that is the bare auditor prefix ending `account_nbr=`. Search: `LocalParcelID` (the county's own number) and
+     * `SitusAddressAll` (one column, padded with runs of spaces → `addrPadded`). No county scope: a search has no county in hand (docs/STATEWIDE-PARCELS.md: 8 s timeout). */
+    asOfField: "CurrentTo", sourceName: "Ohio’s statewide parcel layer",
+    detailFields: ["LandArea", "SitusAddressAll", "StateLUC"], auditorLinkField: "CAMADataSite",
+    statewideNotes: "Owner and value are not published in Ohio’s statewide view.",
+    idField: "LocalParcelID", addrField: "SitusAddressAll", addrPadded: true,
+    help: "Search by the county’s own parcel number or by street address.",
   },
   ri_statewide: {
     // Verify: live — risegis.ri.gov is a state `.gov` host this build environment's egress

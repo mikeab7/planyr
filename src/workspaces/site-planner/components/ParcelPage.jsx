@@ -24,6 +24,7 @@ import { noteStaleRoll } from "../lib/taxRollStale.js";
 import { LINE, fmt, iconBtn, textBtn, LockGlyph, UnlockGlyph, MoreIcon, ZoomIcon, TrashIcon } from "./ParcelsPanel.jsx";
 import { countyRecord, apprAll, apprRows } from "../lib/appraisal.js";
 
+const StatewideLotNote = lazy(() => import("./StatewideLotNote.jsx")); // NEW-1/2 (2026-12-13) — statewide-layer lot: source + data date
 const ParcelCopyNote = lazy(() => import("./ParcelCopyNote.jsx")); // NEW-1 (2026-10-29) — the "this is a copy of the county's data" line, loaded only when a county lot's page opens
 const isHttp = (v) => /^https?:\/\//i.test(String(v ?? ""));
 import { agUseLine, AG_USE_RULES } from "../lib/agUseRules.js";
@@ -149,6 +150,7 @@ export default function ParcelPage({ parcel, name, unnamed, acres, included, ori
             <Fact label="Deed acres">{deedAc != null ? <>{fmt(deedAc)} <span style={{ color: "var(--text-secondary)" }}>· drawn {fmt(drawnAcresOf(parcel))}</span></> : null}</Fact>
             <div style={{ fontSize: FONT_SIZE.label, color: "var(--text-secondary)", marginTop: SPACE.sm }}>{[cadName ? `Source: ${cadName}` : "Source: county appraisal district", rec.taxYear ? `tax year ${rec.taxYear}` : null].filter(Boolean).join(" · ")}</div>
             {county && <Suspense fallback={null}><ParcelCopyNote county={county} testId="parcel-copy" /></Suspense>}
+            {county && parcel.attrs && <Suspense fallback={null}><StatewideLotNote county={county} attrs={parcel.attrs} testId="parcel-statewide" /></Suspense>}
             {(() => { const line = agUseLine(rec.agUse); return line ? (
               <div data-testid="parcel-ag-use" title={AG_USE_RULES[rec.agUse.ruleId].note} style={{ fontSize: FONT_SIZE.label, color: "var(--text-secondary)", marginTop: SPACE.sm, overflowWrap: "anywhere" }}>{line}</div>
             ) : null; })()}
