@@ -38,6 +38,14 @@ const CASES = [
     expect: [/I-1 — General Industrial District/, /I1 \(wC\)/, /with conditions/, /ARZ-2450-21/], link: /revize\.com\/revize\/bartowga\// },
   { name: "Bartow zoning · BPD is Business Park", row: "ga_bartow_zoning", group: "jur", needle: "BartowZoning/MapServer/0", zoom: 17, find: { url: `${COUNTY}/AGOServices/BartowZoning/MapServer/0`, where: "STZONECODE='BPD' AND REZONING='ARZ-2065'", kind: "polygon" },
     expect: [/BP — Business Park District/, /BPD/], link: /revize\.com\/revize\/bartowga\// },
+  /* 2026-12-13: the nine names corrected against the ordinance's Sec. 4.1 (R-1…R-4, R-6…R-8, RE-1/2) — a live card per one that the county's map carries. */
+  /* R-6: the county's map carries NO R-6 polygon (measured 2026-12-13, 0 returned) — its name is pinned by test/bartowZoningNames only. */
+  { name: "Bartow zoning · R-7 high-density multi-family", row: "ga_bartow_zoning", group: "jur", needle: "BartowZoning/MapServer/0", zoom: 17, find: { url: `${COUNTY}/AGOServices/BartowZoning/MapServer/0`, where: "STZONECODE IN ('R-7','R7')", kind: "polygon" },
+    expect: [/R-7 — Residential District \(high-density multi-family housing\)/], link: /revize\.com\/revize\/bartowga\// },
+  { name: "Bartow zoning · R-8 high-density single-family", row: "ga_bartow_zoning", group: "jur", needle: "BartowZoning/MapServer/0", zoom: 17, find: { url: `${COUNTY}/AGOServices/BartowZoning/MapServer/0`, where: "STZONECODE IN ('R-8','R8')", kind: "polygon" },
+    expect: [/R-8 — Residential District \(high-density single-family housing\)/], link: /revize\.com\/revize\/bartowga\// },
+  { name: "Bartow zoning · R-4 single-family incl. manufactured", row: "ga_bartow_zoning", group: "jur", needle: "BartowZoning/MapServer/0", zoom: 17, find: { url: `${COUNTY}/AGOServices/BartowZoning/MapServer/0`, where: "STZONECODE IN ('R-4','R4')", kind: "polygon" },
+    expect: [/R-4 — Residential District \(conventional, manufactured or industrialized single-family\)/], link: /revize\.com\/revize\/bartowga\// },
   { name: "KNOWN-GOOD · Bartow zoning · Incorporated is a city, no Ordinance link", row: "ga_bartow_zoning", group: "jur", needle: "BartowZoning/MapServer/0", zoom: 17, find: { url: `${COUNTY}/AGOServices/BartowZoning/MapServer/0`, where: "STZONECODE='Incorporated'", kind: "polygon", near: [34.17, -84.80] },
     expect: [/Inside a city/, /city zones this ground/], noLink: true },
   { name: "Bartow water mains", row: "water_sewer", group: "util", needle: "waterdepartmentapp/MapServer/21", zoom: 17, find: { url: `${COUNTY}/Water/waterdepartmentapp/MapServer/21`, where: "SIZE_D='16' AND MAT_D='DIP'", kind: "line", near: [34.24, -84.79] },
