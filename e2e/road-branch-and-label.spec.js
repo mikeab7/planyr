@@ -17,17 +17,17 @@ const FIXTURE = JSON.parse(readFileSync(new URL("../ui-audit/fixtures/tsakiris-c
 const SITE_ID = "e2e-branch-label";
 const LOOP = "e38duuwgj";                                  // the 40' truck loop
 
-async function loadPlan(page, tweak = (e) => e, siteId = SITE_ID) {
+async function loadPlan(page, tweak = (e) => e) {
   await armPlannerHooks(page);
   const site = {
-    id: siteId, groupId: siteId, site: "Tsakiris", name: "Concept A", origin: null, county: "waller",
+    id: SITE_ID, groupId: SITE_ID, site: "Tsakiris", name: "Concept A", origin: null, county: "waller",
     parcels: [], els: FIXTURE.els.map(tweak), measures: [], callouts: [], markups: [], settings: {},
     underlay: null, parcelDrawings: [], updatedAt: Date.now(),
   };
   await page.addInitScript(([id, rec]) => {
     localStorage.setItem("planarfit:sites:v1", JSON.stringify({ [id]: rec }));
     localStorage.setItem("planarfit:currentSite:v1", id);
-  }, [siteId, site]);
+  }, [SITE_ID, site]);
   await page.goto("/");
   await expect(canvas(page)).toBeVisible();
   await page.waitForFunction(() => !!window.__plannerView, null, { timeout: 20_000 });
@@ -83,15 +83,10 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
     .map((t) => ({ x: +t.getAttribute("x"), y: +t.getAttribute("y") }))
     .sort((a, b) => a.y - b.y || a.x - b.x));
 
-  // PR #2821 (B2200384, 2026-11-03) retired the whole-library device entry: each plan now lives in its own entry, and a legacy
-  // `planarfit:sites:v1` blob that reappears is only read-adopted for plans the device does NOT already hold. Re-seeding the SAME
-  // plan id on the next load is therefore ignored and every load after the first silently measured the first placement again.
-  // Each placement is seeded as its OWN plan id, so each load really is a freshly-seeded plan.
-  let seq = 0;
   // The planner re-frames ~120 ms after its view becomes active (SitePlanner.jsx, "Reframe when this view becomes active"), and only a
-  // real wheel / pinch / drag-pan cancels that pending framing (lib/viewFramingGate.js) — the `centerOn` hook is none of those. On a
-  // warm reload `__plannerView` is up before that timer fires, so a `centerOn` sent straight away was silently framed back to the
-  // whole plan (measured: 0.6 px/ft for one frame, then 0.288 again). Re-centre until the view really holds 0.6, then measure.
+  // real wheel / pinch / drag-pan cancels that pending framing (lib/viewFramingGate.js) — the `centerOn` hook is none of those. When
+  // `__plannerView` is up before that timer fires, a `centerOn` sent straight away is framed back to the whole plan (measured: 0.6
+  // px/ft for one frame, then 0.288 again). Re-centre until the view really holds 0.6, then measure.
   const centerHeld = async (page) => {
     await expect.poll(async () => {
       await page.evaluate(() => window.__plannerView.centerOn(1645, 50, 0.6));
@@ -99,11 +94,22 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
       return page.evaluate(() => window.__plannerView.get().ppf);
     }, { timeout: 15_000 }).toBe(0.6);
   };
-  const at = async (page, place) => {
-    await loadPlan(page, (e) => (e.id === LOOP
-      ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelPlace: place, labelInside: place === "inside" } : e), `${SITE_ID}-${place}-${++seq}`);
-    await centerHeld(page);
-    return label(page);
+  // PR #2821 (B2200384, 2026-11-03) moved each plan into its own device entry; a legacy `planarfit:sites:v1` blob that reappears is
+  // only read-adopted for plans the device does NOT already hold. Re-seeding the same page on the next load is therefore ignored, and
+  // every load after the first silently measured the FIRST placement again (center and beside came back identical). Each placement
+  // is now measured on a genuinely fresh device — its own browser context — which is what "freshly-seeded page" has to mean now.
+  const at = async (browser, place) => {
+    const { baseURL, ignoreHTTPSErrors, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = test.info().project.use;
+    const ctx = await browser.newContext({ baseURL, ignoreHTTPSErrors, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+    try {
+      const page = await ctx.newPage();
+      await loadPlan(page, (e) => (e.id === LOOP
+        ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelPlace: place, labelInside: place === "inside" } : e));
+      await centerHeld(page);
+      return await label(page);
+    } finally {
+      await ctx.close();
+    }
   };
 
   // Each placement is measured in its OWN freshly-seeded page — a reload silently reverts the setting
@@ -112,12 +118,12 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
   // one load alone runs to a good fraction of the 30s default. Budget for the reloads, as
   // project-delete-bin.spec.js does, rather than trading away the freshly-seeded page that makes the
   // measurement honest.
-  test("centre / beside / inside are three DISTINCT places, and centre is the one that rides the line", async ({ page }) => {
+  test("centre / beside / inside are three DISTINCT places, and centre is the one that rides the line", async ({ browser }) => {
     test.setTimeout(150_000);
-    const center = await at(page, "center");
+    const center = await at(browser, "center");
     expect(center.length, "the label must render at all").toBeGreaterThan(0);
-    const off = await at(page, "off");
-    const inside = await at(page, "inside");
+    const off = await at(browser, "off");
+    const inside = await at(browser, "inside");
     expect(off).toHaveLength(center.length);
     expect(inside).toHaveLength(center.length);
 
@@ -132,13 +138,13 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
     expect(shift(inside, off)).toBeGreaterThan(3);
   });
 
-  test("a plan saved before this existed renders exactly as it did", async ({ page }) => {
+  test("a plan saved before this existed renders exactly as it did", async ({ page, browser }) => {
     test.setTimeout(150_000);
     // Only the old boolean present: true → inside, absent/false → just beside. No new field, no change.
-    await loadPlan(page, (e) => (e.id === LOOP ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelInside: true } : e), `${SITE_ID}-legacy`);
+    await loadPlan(page, (e) => (e.id === LOOP ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelInside: true } : e));
     await centerHeld(page);
     const legacy = await label(page);
-    const inside = await at(page, "inside");
+    const inside = await at(browser, "inside");
     expect(legacy).toHaveLength(inside.length);
     for (let i = 0; i < legacy.length; i++) {
       expect(Math.hypot(legacy[i].x - inside[i].x, legacy[i].y - inside[i].y)).toBeLessThan(0.01);
