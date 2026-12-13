@@ -254,8 +254,6 @@ async function assertFits(page, row, label) {
   const sz = page.viewportSize();
   expect(await rowFit(row), `${label} · desktop`).toEqual([]);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(800);
-  console.log("DBG-WPB", label, JSON.stringify(await rowFit(row)), JSON.stringify(await row.evaluate((r) => ({ w: r.getBoundingClientRect().width, html: r.firstElementChild.outerHTML.replace(/<svg.*?<\/svg>/g, "").slice(0, 1500) }))));
   await expect.poll(async () => (await rowFit(row)).length, { message: `${label} · phone row fit` }).toBe(0);
   expect(await rowFit(row), `${label} · phone`).toEqual([]);
   await page.setViewportSize(sz);

@@ -87,9 +87,18 @@ for (const [label, roads] of [["a lone road", LONE], ["a road-network cluster", 
     test("hit test: the visible trailer is what a click picks; road-only ground still picks the road", async ({ page }) => {
       await open(page, roads);
       const p = await points(page);
-      console.log("DBG-TRL grid", label, JSON.stringify(await page.evaluate(() => { const t = document.querySelector('[data-el-id="trl"]').getBoundingClientRect(); const out = []; for (const fy of [0.1, 0.3, 0.5, 0.7, 0.9]) { const row = []; for (const fx of [0.05, 0.25, 0.5, 0.75, 0.95]) { const n = document.elementFromPoint(t.left + t.width * fx, t.top + t.height * fy); row.push((n?.closest("[data-feature]")?.getAttribute("data-feature") || "-") + ":" + (n?.getAttribute("data-testid") || n?.tagName)); } out.push(row.join(" | ")); } return { t: [t.left, t.top, t.width, t.height], kids: [...document.querySelector('[data-el-id="trl"]').children].map((c) => c.tagName + ":" + (c.getAttribute("data-testid") || "")), out }; })));
-      console.log("DBG-TRL", label, JSON.stringify(await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 8).map((n) => ({ tag: n.tagName, cls: n.getAttribute("class"), feat: n.closest("[data-feature]")?.getAttribute("data-feature"), lblFor: n.closest("[data-label-for]")?.getAttribute("data-label-for"), txt: (n.textContent || "").slice(0, 30), pe: getComputedStyle(n).pointerEvents })), [p.overlap.x, p.overlap.y])));
-      expect(await featureAt(page, p.overlap.x, p.overlap.y)).toBe("el:trl");
+      if (roads === LONE) {
+        // Updated for #3083 + #3096 (B2671336, constraint 63, lib/parkingRoadTrim.js): a trailer field that a road
+        // runs straight THROUGH now traces the road (the road's width + the 5 ft keep-back is road, not
+        // stalls), so there is no visible trailer left over the road for a click to find — the overlap is
+        // road ground and must pick the road. The trace itself must be drawn, so this is not a vacuous pass.
+        await expect(page.locator('[data-el-id="trl"] [data-testid="park-trim-outline"]')).toHaveCount(1);
+        expect(await featureAt(page, p.overlap.x, p.overlap.y)).toBe("el:rd");
+      } else {
+        // A cluster's road ENDS inside the field (a junction), which does not trim — the trailer still
+        // covers the road there and, painting above it (constraint 10's exception), is what a click picks.
+        expect(await featureAt(page, p.overlap.x, p.overlap.y)).toBe("el:trl");
+      }
       expect(await featureAt(page, p.roadOnly.x, p.roadOnly.y)).toMatch(/^el:rd/);
     });
 

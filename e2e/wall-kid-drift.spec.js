@@ -123,12 +123,6 @@ const gap = (strip, park) => innerFace(park) - outerFace(strip);
 
 async function assertRules(page, label) {
   const p = await readPlan(page, IDS);
-  console.log("DBG-WKD", label, JSON.stringify(await page.evaluate(({ ids, host }) => {
-    const map = JSON.parse(window.__planyrSitesRaw("planarfit:sites:v1") || "{}"); const rec = map[Object.keys(map)[0]] || {};
-    const kids = (rec.els || []).filter((e) => e.attachedTo === host).map((e) => [e.id, e.type, e.sideParkSide || e.sidewalkSide || "", Math.round(e.w), Math.round(e.h), Math.round(e.cx), Math.round(e.cy), e.rot, e.dogEar ? "dog" : ""]).concat([["host", ...(((rec.els || []).find((e) => e.id === host)) ? [host, Math.round(rec.els.find((e) => e.id === host).w), Math.round(rec.els.find((e) => e.id === host).h), Math.round(rec.els.find((e) => e.id === host).cx), Math.round(rec.els.find((e) => e.id === host).cy)] : [])]]);
-    const dom = ids.map((id) => { const g = document.querySelector(`[data-el-id="${id}"]`); return [id, !!g, g ? [...g.children].map((c) => c.tagName).slice(0, 5).join("/") : ""]; });
-    return { kids, dom };
-  }, { ids: IDS, host: B3 })));
   expect(p, `${label}: Building 3 did not render`).not.toBeNull();
   const wantRun = p.host.h + BUMP_PROJ;
 

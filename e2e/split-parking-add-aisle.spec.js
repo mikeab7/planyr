@@ -248,9 +248,25 @@ async function selectAndOpenProperties(page, elId) {
   await page.waitForTimeout(200);
 }
 
+/* Select ONE piece with a plain click. At the tight centerOn() zoom a 200′ piece is wider than the canvas,
+ * so its box's top-left corner sits under the docked Properties panel (data-testid="property-panel") and a
+ * click there never reached the plan — the selection silently stayed on the stack's newest (outermost)
+ * piece, whose "+" this test then pressed by accident. That only held while that "+" was still on screen:
+ * #1818 (B1807200 amendment, header rows 30 → 40 px) pushed the canvas down and the outer piece's "+" past
+ * the bottom of the window. So click the middle of the part of the piece that is actually ON the canvas,
+ * and prove the click landed on that piece before relying on it. */
 async function selectOnly(page, elId) {
-  const box = await page.locator(`[data-el-id="${elId}"]`).first().boundingBox();
-  await page.mouse.click(box.x + Math.min(8, box.width / 2), box.y + Math.min(4, box.height / 2));
+  const pt = await page.evaluate((id) => {
+    const cv = document.querySelector('[data-testid="planner-canvas"]').getBoundingClientRect();
+    const b = document.querySelector(`[data-el-id="${id}"]`).getBoundingClientRect();
+    const l = Math.max(b.left, cv.left), r = Math.min(b.right, cv.right), t = Math.max(b.top, cv.top), btm = Math.min(b.bottom, cv.bottom);
+    if (r <= l || btm <= t) return null;
+    const x = (l + r) / 2, y = (t + btm) / 2;
+    return { x, y, hit: document.elementFromPoint(x, y)?.closest("[data-feature]")?.getAttribute("data-feature") || null };
+  }, elId);
+  expect(pt, `piece ${elId} is visible on the canvas`).toBeTruthy();
+  expect(pt.hit, "the selecting click lands on that piece, not on a panel or a neighbour").toBe(`el:${elId}`);
+  await page.mouse.click(pt.x, pt.y);
   await page.waitForTimeout(200);
 }
 
@@ -326,13 +342,8 @@ test.describe("NEW-1 — a FREE-STANDING (not attached to a building) split fiel
     const mid = stack[2];
     await page.evaluate((p) => window.__plannerView.centerOn(p.cx, p.cy, p.ppf), { cx: mid.cx, cy: mid.cy, ppf: 6 });
     await page.waitForTimeout(150);
-    console.log("DBG-SPL pre", JSON.stringify(await page.evaluate((id) => { const cv = document.querySelector('[data-testid="planner-canvas"]').getBoundingClientRect(); const b = document.querySelector(`[data-el-id="${id}"]`).getBoundingClientRect(); const x = b.x + 8, y = b.y + 4; const n = document.elementFromPoint(x, y); const chain = []; for (let m = n; m && chain.length < 12; m = m.parentElement) chain.push(m.tagName + (m.getAttribute("data-testid") ? "#" + m.getAttribute("data-testid") : "") + (m.getAttribute("data-panel") ? "@" + m.getAttribute("data-panel") : "") + (m.getAttribute("aria-label") ? "[" + m.getAttribute("aria-label") + "]" : "")); return { cv: [cv.x, cv.y, cv.width, cv.height], win: [innerWidth, innerHeight], click: [x, y], chain }; }, mid.id)));
     await selectOnly(page, mid.id); // a middle "parking" row, not the outermost
-    console.log("DBG-SPL view", JSON.stringify(await page.evaluate((ids) => ({ v: window.__plannerView.get(), mid: ids.mid, boxes: ids.all.map((id) => { const r = document.querySelector(`[data-el-id="${id}"]`)?.getBoundingClientRect(); return r ? [id, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : [id, null]; }), sel: [...document.querySelectorAll("[data-el-id]")].filter((n) => n.querySelector("[stroke-dasharray]")).map((n) => n.getAttribute("data-el-id")).slice(0, 5) }), { mid: mid.id, all: stack.map((e) => e.id) })));
-    console.log("DBG-SPL titles", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("title")].map((t) => t.textContent).filter((t) => /row|aisle|Add|Remove/i.test(t)))));
-    console.log("DBG-SPL hit", JSON.stringify(await page.evaluate(() => { const t = [...document.querySelectorAll("title")].find((x) => x.textContent === "Add one parking row"); if (!t) return null; const g = t.closest("[data-el-action]") || t.parentElement; const r = g.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; return { r: [r.x, r.y, r.width, r.height], stack: document.elementsFromPoint(x, y).slice(0, 6).map((n) => ({ tag: n.tagName, feat: n.closest("[data-feature]")?.getAttribute("data-feature"), act: n.closest("[data-el-action]") ? 1 : 0, lbl: n.closest("[data-label-for]")?.getAttribute("data-label-for"), txt: (n.textContent || "").slice(0, 25) })) }; })));
     await clickFeatTitle(page, "Add one parking row", 0);
-    console.log("DBG-SPL after", JSON.stringify(byPiece(freePads(await readEls(page))).map((e) => [e.id, e.type, e.sideParkPiece, e.h])));
 
     els = await readEls(page);
     stack = byPiece(freePads(els));
