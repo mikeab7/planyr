@@ -6002,6 +6002,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // after closing could still pair with the double-click that just opened this panel (the fast-3-
     // click re-arm in isDoubleTap is deliberately generous) and misfire as another double-tap.
     lastTapRef.current = { ...EMPTY_TAP };
+    // NEW-2 (amends B1768384) — closing the inspector abandons a pending building-number
+    // Swap/Shift/Cancel choice, exactly like Cancel. The field's own Escape handler used to be the
+    // only thing that dropped it, but since Enter commits AND leaves the box (B2671335, #3085) the
+    // field no longer has focus while the choice is showing, so the Escape that closes the panel
+    // never reached it — the stale prompt then came back on the next double-click of that building.
+    setBldgNumConflict(null);
   };
   // B653 cross-links: after a "default ↗" jump lands on Standards, scroll the focused
   // section into view (it opens via its remount key); drop the focus when the panel closes
