@@ -52,7 +52,10 @@ test.describe("keep-alive module switching (logged out)", () => {
 
     // 'f' toggles fullscreen in the ACTIVE (Site) header…
     await page.keyboard.press("f");
-    expect(await page.evaluate(() => !!document.fullscreenElement), "'f' should enter REAL browser fullscreen (B1156)").toBe(true);
+    // requestFullscreen() resolves asynchronously, so `document.fullscreenElement` is set a beat
+    // after the key press; read it once and a slow (CI headless) browser reads it before it lands
+    // (triage F: entered fullscreen every time 800 ms later). Poll it, as fullscreen-gate.spec.js does.
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement), { message: "'f' should enter REAL browser fullscreen (B1156)" }).toBe(true);
     // …exactly ONE header claims the mode — the visible one. (Two claiming it is the "two stacked"
     // defect the #869 harness exists to catch, and it is invisible now that nothing floats.)
     await expect(page.locator('header[data-fullscreen="on"]')).toHaveCount(1);
