@@ -21,6 +21,31 @@ import { readFileSync } from "node:fs";
 import { armPlannerHooks, roadNetwork, netSurfaces, netEdges, ringArea } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
+
+/* PR #1784 (B1788912, constraint 10, 2026-09-19): site elements stack in CREATION ORDER, newest on top, and the fixed
+ * `road-network-layer` group that always painted first is gone. Each road cluster is now one `[data-road-cluster]` group in the
+ * same z-sorted stack as every element, at its newest member's `z`. So "a building always wins" is retired: a building paints
+ * over a junction exactly when it was drawn after that junction's roads. Read every building / road-cluster pair's real DOM
+ * order against the stored `z` (on-disk truth), never a re-implementation of the sort. */
+const paintOrder = (page) => page.evaluate(() => {
+  const map = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}");
+  const all = (map[Object.keys(map)[0]] || {}).els || [];
+  const z = new Map(all.map((e) => [e.id, Number.isFinite(e.z) ? e.z : 0]));
+  const svg = document.querySelector('[data-testid="planner-canvas"]');
+  if (!svg) return null;
+  const blds = all.filter((e) => e.type === "building")
+    .map((e) => ({ id: e.id, z: z.get(e.id), n: svg.querySelector(`g[data-el-id="${e.id}"][data-feature="el:${e.id}"]`) }))
+    .filter((b) => b.n);
+  const clusters = [...svg.querySelectorAll("[data-road-cluster]")].map((n) => {
+    const ids = n.getAttribute("data-road-cluster").split(",");
+    return { ids, z: Math.max(...ids.map((id) => z.get(id) ?? 0)), n };
+  });
+  const pairs = [];
+  for (const b of blds) for (const c of clusters) {
+    pairs.push({ b: b.id, roads: c.ids.join(","), bz: b.z, cz: c.z, buildingAfter: !!(c.n.compareDocumentPosition(b.n) & Node.DOCUMENT_POSITION_FOLLOWING) });
+  }
+  return { buildings: blds.length, clusters: clusters.length, pairs };
+});
 const FIXTURE = JSON.parse(readFileSync(new URL("../ui-audit/fixtures/goose-creek-plan1-copy.json", import.meta.url), "utf8"));
 const SITE_ID = "e2e-goose-creek-plan1-copy";
 
@@ -122,15 +147,13 @@ test.describe("NEW-2 — the road split resolves into one surface (owner's Goose
     expect(drive.R).toBeGreaterThan(0);
   });
 
-  test("a building over a junction still paints OVER the pavement (z-order preserved)", async ({ page }) => {
+  test("a building over a junction paints in creation order with the pavement (newest on top)", async ({ page }) => {
     await loadOwnerPlan(page);
-    const order = await page.evaluate(() => {
-      const svg = document.querySelector('[data-testid="planner-canvas"]');
-      const net = svg && svg.querySelector('[data-testid="road-network-layer"]');
-      const bldg = svg && svg.querySelector('g[filter="url(#bldgShadow)"]');
-      if (!net || !bldg) return null;
-      return !!(net.compareDocumentPosition(bldg) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(order).toBe(true);
+    const po = await paintOrder(page);
+    expect(po).toBeTruthy();
+    expect(po.buildings, "positive control: the plan's buildings are on the canvas").toBeGreaterThan(0);
+    expect(po.clusters, "positive control: its road clusters are on the canvas").toBeGreaterThan(0);
+    // Newest on top, pair by pair: a building paints after (over) a road cluster exactly when it is the newer of the two.
+    for (const p of po.pairs) expect(p.buildingAfter, `${p.b} (z ${p.bz}) vs roads ${p.roads} (z ${p.cz})`).toBe(p.bz > p.cz);
   });
 });

@@ -128,7 +128,9 @@ test.describe("NEW-3/NEW-4 — a corner that can't hold its class fixes itself",
       }, at);
       await page.evaluate(([x, y]) => window.__plannerView.centerOn(x, y, 1.2), world);
       await page.waitForTimeout(350);
-      await flags.first().locator("circle").click({ force: true });
+      // PR #965 (B278576/B278577) moved the one-click Fix off the corner DOT (which now selects its road, like any
+      // other press on that road) onto the LABEL PILL ("… Fix"), which is unfolded at this zoom. Press the Fix.
+      await flags.first().getByTestId("road-radius-flag-label").click({ force: true });
       await page.waitForTimeout(400);
     }
     await expect(flags, "every corner holds its class turn after the fix").toHaveCount(0);
