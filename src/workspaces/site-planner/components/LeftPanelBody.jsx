@@ -41,6 +41,7 @@ import { NO_AUTOFILL } from "../../../shared/ui/noAutofill.js";
 const GradingPanel = lazy(() => import("./GradingPanels.jsx").then((m) => ({ default: m.GradingPanel })));
 const SiteAnalysis = lazy(() => import("./SiteAnalysis.jsx"));
 const OverlaysPanel = lazy(() => import("./OverlaysPanel.jsx"));
+const StatewideLotNote = lazy(() => import("./StatewideLotNote.jsx")); // NEW-1/2 (2026-12-13) — statewide-layer lot: source + data date
 const ParcelCopyNote = lazy(() => import("./ParcelCopyNote.jsx")); // NEW-1 (2026-10-29) — the "this is a copy of the county's data" line
 
 export const LeftPanelBody = memo(function LeftPanelBody({
@@ -446,6 +447,7 @@ export const LeftPanelBody = memo(function LeftPanelBody({
                           {identifyRes.fromFallback && <div data-testid="identify-from-fallback" style={{ color: PAL.warn, marginBottom: 5 }}>{identifyRes.fromFallback}</div>}
                           {identifyRes.stackNote && <div data-testid="identify-stack" style={{ color: PAL.muted, marginBottom: 4 }}>{identifyRes.stackNote}</div>}
                           {identifyRes.county && <Suspense fallback={null}><ParcelCopyNote county={identifyRes.county} point={{ lat: identifyRes.lat, lng: identifyRes.lng }} testId="identify-copy" style={{ marginTop: 6, marginBottom: 4 }} /></Suspense>}
+                          {identifyRes.county && identifyRes.attrs && <Suspense fallback={null}><StatewideLotNote county={identifyRes.county} attrs={identifyRes.attrs} testId="identify-statewide" style={{ marginTop: 6, marginBottom: 4 }} /></Suspense>}
                           {apprRows(identifyRes.attrs).slice(0, 4).map((r) => (
                             <div key={r.label} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "2px 0" }}>
                               <span style={{ color: PAL.muted }}>{r.label}</span><span style={{ color: PAL.ink, fontWeight: 600 }}>{apprVal(r.label, r.value)}</span>
