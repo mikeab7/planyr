@@ -88,11 +88,21 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
   // plan id on the next load is therefore ignored and every load after the first silently measured the first placement again.
   // Each placement is seeded as its OWN plan id, so each load really is a freshly-seeded plan.
   let seq = 0;
+  // The planner re-frames ~120 ms after its view becomes active (SitePlanner.jsx, "Reframe when this view becomes active"), and only a
+  // real wheel / pinch / drag-pan cancels that pending framing (lib/viewFramingGate.js) — the `centerOn` hook is none of those. On a
+  // warm reload `__plannerView` is up before that timer fires, so a `centerOn` sent straight away was silently framed back to the
+  // whole plan (measured: 0.6 px/ft for one frame, then 0.288 again). Re-centre until the view really holds 0.6, then measure.
+  const centerHeld = async (page) => {
+    await expect.poll(async () => {
+      await page.evaluate(() => window.__plannerView.centerOn(1645, 50, 0.6));
+      await page.waitForTimeout(400);
+      return page.evaluate(() => window.__plannerView.get().ppf);
+    }, { timeout: 15_000 }).toBe(0.6);
+  };
   const at = async (page, place) => {
     await loadPlan(page, (e) => (e.id === LOOP
       ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelPlace: place, labelInside: place === "inside" } : e), `${SITE_ID}-${place}-${++seq}`);
-    await page.evaluate(() => window.__plannerView.centerOn(1645, 50, 0.6));
-    await page.waitForTimeout(400);
+    await centerHeld(page);
     return label(page);
   };
 
@@ -126,8 +136,7 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
     test.setTimeout(150_000);
     // Only the old boolean present: true → inside, absent/false → just beside. No new field, no change.
     await loadPlan(page, (e) => (e.id === LOOP ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelInside: true } : e), `${SITE_ID}-legacy`);
-    await page.evaluate(() => window.__plannerView.centerOn(1645, 50, 0.6));
-    await page.waitForTimeout(400);
+    await centerHeld(page);
     const legacy = await label(page);
     const inside = await at(page, "inside");
     expect(legacy).toHaveLength(inside.length);
