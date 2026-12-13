@@ -32,6 +32,17 @@ async function loadPlan(page, tweak = (e) => e) {
   await expect(canvas(page)).toBeVisible();
   await page.waitForFunction(() => !!window.__plannerView, null, { timeout: 20_000 });
 }
+// The planner re-frames ~120 ms after its view becomes active (SitePlanner.jsx, "Reframe when this view becomes active"), and only a
+// real wheel / pinch / drag-pan cancels that pending framing (lib/viewFramingGate.js) — the `centerOn` hook is none of those. When
+// `__plannerView` is up before that timer fires, a `centerOn` sent straight away is framed back to the whole plan (measured: 0.6
+// px/ft for one frame, then 0.288 again). Re-centre until the view really holds the zoom asked for, then measure.
+async function centerHeld(page, fx, fy, ppf) {
+  await expect.poll(async () => {
+    await page.evaluate(([x, y, p]) => window.__plannerView.centerOn(x, y, p), [fx, fy, ppf]);
+    await page.waitForTimeout(400);
+    return page.evaluate(() => window.__plannerView.get().ppf);
+  }, { timeout: 15_000 }).toBe(ppf);
+}
 const roads = (page) => page.evaluate(() => {
   const m = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}");
   const s = Object.values(m)[0] || {};
@@ -42,8 +53,7 @@ test.describe("NEW-8 — branch a road off another with a right-click", () => {
   test("the menu offers it, and the new road resolves as a REAL tee inheriting the parent's section", async ({ page }) => {
     await loadPlan(page);
     const CX = 1500, CY = 100, PPF = 0.5;
-    await page.evaluate(([x, y, p]) => window.__plannerView.centerOn(x, y, p), [CX, CY, PPF]);
-    await page.waitForTimeout(400);
+    await centerHeld(page, CX, CY, PPF);
     const box = await canvas(page).boundingBox();
     const v = await page.evaluate(() => window.__plannerView.get());
     const f2s = (fx, fy) => ({ x: box.x + v.w / 2 + (fx - CX) * PPF, y: box.y + v.h / 2 + (fy - CY) * PPF });
@@ -83,17 +93,6 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
     .map((t) => ({ x: +t.getAttribute("x"), y: +t.getAttribute("y") }))
     .sort((a, b) => a.y - b.y || a.x - b.x));
 
-  // The planner re-frames ~120 ms after its view becomes active (SitePlanner.jsx, "Reframe when this view becomes active"), and only a
-  // real wheel / pinch / drag-pan cancels that pending framing (lib/viewFramingGate.js) — the `centerOn` hook is none of those. When
-  // `__plannerView` is up before that timer fires, a `centerOn` sent straight away is framed back to the whole plan (measured: 0.6
-  // px/ft for one frame, then 0.288 again). Re-centre until the view really holds 0.6, then measure.
-  const centerHeld = async (page) => {
-    await expect.poll(async () => {
-      await page.evaluate(() => window.__plannerView.centerOn(1645, 50, 0.6));
-      await page.waitForTimeout(400);
-      return page.evaluate(() => window.__plannerView.get().ppf);
-    }, { timeout: 15_000 }).toBe(0.6);
-  };
   // PR #2821 (B2200384, 2026-11-03) moved each plan into its own device entry; a legacy `planarfit:sites:v1` blob that reappears is
   // only read-adopted for plans the device does NOT already hold. Re-seeding the same page on the next load is therefore ignored, and
   // every load after the first silently measured the FIRST placement again (center and beside came back identical). Each placement
@@ -105,7 +104,7 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
       const page = await ctx.newPage();
       await loadPlan(page, (e) => (e.id === LOOP
         ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelPlace: place, labelInside: place === "inside" } : e));
-      await centerHeld(page);
+      await centerHeld(page, 1645, 50, 0.6);
       return await label(page);
     } finally {
       await ctx.close();
@@ -142,7 +141,7 @@ test.describe("NEW-9 — a road's name label can ride the centre line", () => {
     test.setTimeout(150_000);
     // Only the old boolean present: true → inside, absent/false → just beside. No new field, no change.
     await loadPlan(page, (e) => (e.id === LOOP ? { ...e, inlineLabel: "BAUER HOCKLEY", labelSpacing: 600, labelInside: true } : e));
-    await centerHeld(page);
+    await centerHeld(page, 1645, 50, 0.6);
     const legacy = await label(page);
     const inside = await at(browser, "inside");
     expect(legacy).toHaveLength(inside.length);

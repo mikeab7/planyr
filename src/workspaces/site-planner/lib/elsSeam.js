@@ -10,8 +10,15 @@
  * and the dock-height ramp refit. They all call `setElsRaw` through `replacePlanContents` or directly. Never add another. */
 import { followDrives } from "./driveFollow.js";
 import { refitRamps, reseatRamps } from "./driveInRamp.js";
+import { withMissingZ } from "./zOrder.js";
 
+/* NEW-1 (2026-12-13) — and every element it writes leaves with a real `z`. Creation order IS paint order (constraint 10 / B1788912), so a
+ * freshly drawn element must land ON TOP the moment it is written. The canvas guard (`assemblyGuard` → `withMissingZ`) was the only
+ * stamp, and it is deferred while a gesture is in flight (`busyRef`) — exactly when a drag-drawn building is committed, on pointer-up —
+ * and its gesture-end re-run (`flushElems`) only exists for a signed-in tab. Measured logged out: a building dragged over a road
+ * junction stayed z-less in the canvas, painted as z 0, UNDER both roads it was drawn after, until a reload. Stamping here, at the one
+ * seam every local write passes, closes that for every write path. Identity-preserving when every element already has a z. */
 export function seamElements(prev, update, { gestureBase = null, restrip, rampSeatCtx, dockSidesOf, dockIn }) {
   const next = followDrives(gestureBase || prev, prev, typeof update === "function" ? update(prev) : update, { restrip });
-  return refitRamps(reseatRamps(gestureBase || prev, prev, next, rampSeatCtx()), dockSidesOf, dockIn);
+  return withMissingZ(refitRamps(reseatRamps(gestureBase || prev, prev, next, rampSeatCtx()), dockSidesOf, dockIn));
 }

@@ -1,1 +1,14 @@
-e2e/zz-diag-a.spec.js
+e2e/planner-road-names.spec.js
+e2e/road-branch-and-label.spec.js
+e2e/road-connect-eval-fixes.spec.js
+e2e/road-connect-radius.spec.js
+e2e/road-corner-selffix.spec.js
+e2e/road-drive-connect-placement.spec.js
+e2e/road-drive-connect.spec.js
+e2e/road-drive-junction-fillet.spec.js
+e2e/road-parking-approach.spec.js
+e2e/road-roundabout.spec.js
+e2e/road-sharp-turn-parity.spec.js
+e2e/road-split-curved.spec.js
+e2e/road-tee-oblique.spec.js
+e2e/road-tee.spec.js
