@@ -87,6 +87,7 @@ for (const [label, roads] of [["a lone road", LONE], ["a road-network cluster", 
     test("hit test: the visible trailer is what a click picks; road-only ground still picks the road", async ({ page }) => {
       await open(page, roads);
       const p = await points(page);
+      console.log("DBG-TRL", label, JSON.stringify(await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 8).map((n) => ({ tag: n.tagName, cls: n.getAttribute("class"), feat: n.closest("[data-feature]")?.getAttribute("data-feature"), lblFor: n.closest("[data-label-for]")?.getAttribute("data-label-for"), txt: (n.textContent || "").slice(0, 30), pe: getComputedStyle(n).pointerEvents })), [p.overlap.x, p.overlap.y])));
       expect(await featureAt(page, p.overlap.x, p.overlap.y)).toBe("el:trl");
       expect(await featureAt(page, p.roadOnly.x, p.roadOnly.y)).toMatch(/^el:rd/);
     });

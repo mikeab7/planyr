@@ -327,7 +327,10 @@ test.describe("NEW-1 — a FREE-STANDING (not attached to a building) split fiel
     await page.evaluate((p) => window.__plannerView.centerOn(p.cx, p.cy, p.ppf), { cx: mid.cx, cy: mid.cy, ppf: 6 });
     await page.waitForTimeout(150);
     await selectOnly(page, mid.id); // a middle "parking" row, not the outermost
+    console.log("DBG-SPL titles", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("title")].map((t) => t.textContent).filter((t) => /row|aisle|Add|Remove/i.test(t)))));
+    console.log("DBG-SPL hit", JSON.stringify(await page.evaluate(() => { const t = [...document.querySelectorAll("title")].find((x) => x.textContent === "Add one parking row"); if (!t) return null; const g = t.closest("[data-el-action]") || t.parentElement; const r = g.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; return { r: [r.x, r.y, r.width, r.height], stack: document.elementsFromPoint(x, y).slice(0, 6).map((n) => ({ tag: n.tagName, feat: n.closest("[data-feature]")?.getAttribute("data-feature"), act: n.closest("[data-el-action]") ? 1 : 0, lbl: n.closest("[data-label-for]")?.getAttribute("data-label-for"), txt: (n.textContent || "").slice(0, 25) })) }; })));
     await clickFeatTitle(page, "Add one parking row", 0);
+    console.log("DBG-SPL after", JSON.stringify(byPiece(freePads(await readEls(page))).map((e) => [e.id, e.type, e.sideParkPiece, e.h])));
 
     els = await readEls(page);
     stack = byPiece(freePads(els));

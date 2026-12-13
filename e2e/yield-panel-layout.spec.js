@@ -16,8 +16,11 @@ async function startBlank(page) {
 
 async function drawParcel(page) {
   const box = await canvas(page).boundingBox();
-  await page.getByRole("button", { name: "Parcel tools ▾", exact: true }).click();
-  await page.getByText("Draw new parcel", { exact: true }).click();
+  // The rail's one "Parcel tools ▾" button became a row + a separate caret pill in #1362 (both open the same
+  // menu; the caret's own name is "Parcel tools"), and #2268 renamed the menu's "Draw new parcel" row to
+  // "Draw a parcel". Open it by the rail row's test id and pick the row by its stable action id.
+  await page.getByTestId("rail-parcel-tools").click();
+  await page.locator('[data-parcel-action="draw"]').click();
   for (const [x, y] of [[80, 80], [700, 80], [700, 500], [80, 500]]) await page.mouse.click(box.x + x, box.y + y);
   await page.getByRole("button", { name: "Finish", exact: false }).first().click();
   const done = page.getByRole("button", { name: "Done", exact: true });
