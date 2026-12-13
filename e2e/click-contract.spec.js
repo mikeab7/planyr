@@ -266,14 +266,18 @@ test.describe("click contract — single click never changes the left panel's op
     await page.locator('[data-rail-tab="properties"]').click();
     await expect(panel(page)).toBeVisible();
 
-    // …and a deselect on empty canvas leaves it OPEN, on the empty state
+    // …and a deselect on empty canvas leaves it OPEN, on the empty state. Since B1598496 Properties opens as a tab of the
+    // Panels drawer, a 320 px column over the canvas's left half at this width (the old ✎-pill companion did not sit
+    // there), so the canvas's horizontal middle is now UNDER the panel. The deselect press goes to the bare canvas to
+    // the right of the open panel instead — still empty ground, well below the building.
     const box = await canvas(page).boundingBox();
+    const pb = await panel(page).boundingBox();
     await settleTaps(page);
-    console.log("DIAG narrow canvas", JSON.stringify(box), "panel", JSON.stringify(await panel(page).boundingBox()), "at", JSON.stringify(await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 5).map((n) => ({ tag: n.tagName, tid: n.getAttribute("data-testid"), f: n.getAttribute("data-feature") })), [Math.round(box.x + box.width * 0.5), Math.round(box.y + box.height * 0.92)]))); // DIAG
-    await page.mouse.click(Math.round(box.x + box.width * 0.5), Math.round(box.y + box.height * 0.92));
+    const emptyX = Math.round((pb.x + pb.width + box.x + box.width) / 2), emptyY = Math.round(box.y + box.height * 0.92);
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), [emptyX, emptyY]),
+      "the deselect press must land on the bare canvas, not on the panel").toBe("planner-canvas");
+    await page.mouse.click(emptyX, emptyY);
     await expect(panel(page)).toBeVisible();
-    await page.waitForTimeout(400); // DIAG
-    console.log("DIAG narrow panel text", JSON.stringify((await panel(page).innerText()).slice(0, 300)), "nothingSel", await page.getByText(/Nothing selected/i).count()); // DIAG
     await expect(page.getByText(/Nothing selected/i)).toBeVisible();
 
     // the ✕ is what closes it

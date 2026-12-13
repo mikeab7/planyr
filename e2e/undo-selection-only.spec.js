@@ -137,8 +137,13 @@ test("a selection click leaves Undo disabled; a 1 ft move enables it", async ({ 
      tried first and is the wrong instrument for a guard: it depends on where the press landed
      relative to the element's own grips, which is exactly the CHROME-NEVER-EATS-A-PRESS family.) */
   const count = () => page.locator(`[data-el-id="${c.id}"]`).count();
-  console.log("DIAG undo nodes", JSON.stringify(await page.evaluate((id) => [...document.querySelectorAll(`[data-el-id="${id}"]`)].map((n) => ({ tag: n.tagName, tid: n.getAttribute("data-testid"), f: n.getAttribute("data-feature"), parentTid: n.parentElement?.closest("[data-testid]")?.getAttribute("data-testid") || null })), c.id)), "type", JSON.stringify(await page.evaluate((id) => { const m = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}"); const st = m[Object.keys(m)[0]] || {}; const e = (st.els || []).find((x) => x.id === id); return e ? e.type : null; }, c.id))); // DIAG
-  expect(await count()).toBe(1);
+  /* `own` = the element's OWN root group, the one that carries its `data-feature`. Since PR #2610 (B2498960,
+     2026-10-29: "one target predicate" — a road now junctions with a field/court BONDED to a building too) the
+     fixture's attached truck court that this press resolves to is a drive target, so its outline is drawn as an
+     interrupted `rect-outline-cut` sub-group that carries the same `data-el-id` (B1017's marker). One element, two
+     nodes: "it is there" is the root group being there; "it is gone" is EVERY node of it gone (`count`, below). */
+  const own = () => page.locator(`[data-el-id="${c.id}"][data-feature]`).count();
+  expect(await own()).toBe(1);
   await page.keyboard.press("Delete");
   await expect.poll(count).toBe(0);
   await expect(undoBtn(page)).toBeEnabled();
@@ -146,6 +151,6 @@ test("a selection click leaves Undo disabled; a 1 ft move enables it", async ({ 
 
   // …and undoing it puts the drawing back, which is what "enabled" promised.
   await undoBtn(page).click();
-  await expect.poll(count).toBe(1);
+  await expect.poll(own).toBe(1);
   await expect(redoBtn(page)).toBeEnabled();
 });
