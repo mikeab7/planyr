@@ -123,6 +123,8 @@ test.describe("a double-click opens Properties", () => {
     // nothing in the app can intercept it first.
     await page.evaluate(() => {
       window.__dblTrace = [];
+      window.__diagTrace = []; let held = null; // DIAG
+      for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "lostpointercapture", "gotpointercapture"]) document.addEventListener(type, (e) => { const t = e.target; if (type === "pointerdown") held = t; window.__diagTrace.push({ type, tag: t && t.tagName ? t.tagName.toLowerCase() : String(t), f: t && t.closest ? (t.closest("[data-feature]")?.getAttribute("data-feature") || null) : null, d: e.detail, heldConnected: held ? held.isConnected : null, same: t === held }); }, true); // DIAG
       for (const type of ["pointerdown", "click", "dblclick"]) {
         document.addEventListener(type, (e) => {
           const t = e.target;
@@ -143,6 +145,8 @@ test.describe("a double-click opens Properties", () => {
     await page.mouse.down({ clickCount: 2 }); await page.mouse.up({ clickCount: 2 });
 
     const trace = await page.evaluate(() => window.__dblTrace);
+    console.log("DIAG dbl trace", JSON.stringify(await page.evaluate(() => window.__diagTrace))); // DIAG
+    await page.waitForTimeout(300); console.log("DIAG dbl panel", await panel(page).count()); // DIAG
     const shown = JSON.stringify(trace);
 
     /* ⛔ THE RETARGET IS THE ASSERTION — the event's OWN target, not merely that Properties opened.

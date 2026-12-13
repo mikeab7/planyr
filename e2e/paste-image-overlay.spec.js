@@ -82,7 +82,11 @@ test.describe("NEW-1 paste a clipboard image as an overlay", () => {
   });
 
   test("a clipboard image wins over a pending element paste (no double-fire)", async ({ page }) => {
-    page.on("console", (m) => { if (/clipboard|DIAG/i.test(m.text())) console.log("DIAG paste console:", m.text().slice(0, 200)); }); // DIAG
+    // A WORKING system clipboard is this case's precondition. Since B2382272 (2026-10-22) Ctrl+C also writes the
+    // copy to the SYSTEM clipboard, and when that write is REFUSED (headless Chromium without the permission) the
+    // app warns "system clipboard refused" and the in-app copy deliberately beats an image (`systemWriteFailed()`
+    // in the paste handler). Granted, as e2e/copy-paste-system-clipboard.spec.js does, the image wins as asked.
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await startBlank(page);
     const box = await canvas(page).boundingBox();
     await drawBuilding(page, box);
@@ -90,8 +94,6 @@ test.describe("NEW-1 paste a clipboard image as an overlay", () => {
     await page.mouse.click(box.x + box.width * 0.67, box.y + box.height * 0.36);
     await page.keyboard.press("Control+c");
     const before = Object.values(await plans(page))[0].els;
-    await page.waitForTimeout(400); // DIAG
-    console.log("DIAG paste after copy: warn text", JSON.stringify(await page.getByText(/system clipboard refused/i).count()), "focus", await page.evaluate(() => document.hasFocus())); // DIAG
     // Real keydown (arms the deferred internal paste) immediately followed by the image paste event.
     await page.evaluate(async () => {
       const c = document.createElement("canvas"); c.width = 50; c.height = 50; c.getContext("2d").fillRect(0, 0, 50, 50);

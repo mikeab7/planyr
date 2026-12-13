@@ -137,6 +137,7 @@ test("a selection click leaves Undo disabled; a 1 ft move enables it", async ({ 
      tried first and is the wrong instrument for a guard: it depends on where the press landed
      relative to the element's own grips, which is exactly the CHROME-NEVER-EATS-A-PRESS family.) */
   const count = () => page.locator(`[data-el-id="${c.id}"]`).count();
+  console.log("DIAG undo nodes", JSON.stringify(await page.evaluate((id) => [...document.querySelectorAll(`[data-el-id="${id}"]`)].map((n) => ({ tag: n.tagName, tid: n.getAttribute("data-testid"), f: n.getAttribute("data-feature"), parentTid: n.parentElement?.closest("[data-testid]")?.getAttribute("data-testid") || null })), c.id)), "type", JSON.stringify(await page.evaluate((id) => { const m = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}"); const st = m[Object.keys(m)[0]] || {}; const e = (st.els || []).find((x) => x.id === id); return e ? e.type : null; }, c.id))); // DIAG
   expect(await count()).toBe(1);
   await page.keyboard.press("Delete");
   await expect.poll(count).toBe(0);

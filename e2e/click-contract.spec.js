@@ -269,8 +269,11 @@ test.describe("click contract — single click never changes the left panel's op
     // …and a deselect on empty canvas leaves it OPEN, on the empty state
     const box = await canvas(page).boundingBox();
     await settleTaps(page);
+    console.log("DIAG narrow canvas", JSON.stringify(box), "panel", JSON.stringify(await panel(page).boundingBox()), "at", JSON.stringify(await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 5).map((n) => ({ tag: n.tagName, tid: n.getAttribute("data-testid"), f: n.getAttribute("data-feature") })), [Math.round(box.x + box.width * 0.5), Math.round(box.y + box.height * 0.92)]))); // DIAG
     await page.mouse.click(Math.round(box.x + box.width * 0.5), Math.round(box.y + box.height * 0.92));
     await expect(panel(page)).toBeVisible();
+    await page.waitForTimeout(400); // DIAG
+    console.log("DIAG narrow panel text", JSON.stringify((await panel(page).innerText()).slice(0, 300)), "nothingSel", await page.getByText(/Nothing selected/i).count()); // DIAG
     await expect(page.getByText(/Nothing selected/i)).toBeVisible();
 
     // the ✕ is what closes it

@@ -100,7 +100,7 @@ async function parcelScreenRing(page) {
 }
 
 test.describe("NEW-1 (B1264944) — Edit boundary corners owns its own cursor, not the object underneath", () => {
-  test("map, building, and a locked parcel edge all read the corner-editing cursor — not move/default/grab", async ({ page }) => {
+  test("map, building and parcel interior read the corner-editing cursor — a locked parcel's own edge reads grab, never default", async ({ page }) => {
     const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
     await startBlank(page);
     const box = await canvas(page).boundingBox();
@@ -134,8 +134,11 @@ test.describe("NEW-1 (B1264944) — Edit boundary corners owns its own cursor, n
     // THE REPORTED CASE, all four readings from BACKLOG's own repro table.
     expect(await cursorAt(page, bareX, bareY), "bare map must read the corner-editing cursor").toBe("crosshair");
     expect(await cursorAt(page, bldg.x, bldg.y), "a building on the plan must never show \"move\" in this mode").toBe("crosshair");
-    // The parcel is LOCKED (lockOnlyParcel above) — same state the reported repro hit.
-    expect(await cursorAt(page, edgeX, edgeY), "a locked parcel's own edge must read the corner-editing cursor, not \"default\"").toBe("crosshair");
+    // The parcel is LOCKED (lockOnlyParcel above) — same state the reported repro hit. Its own edge is the parcel's grab
+    // band, and since B2179972 (2026-10-06, owner NEW-5 of the Parcels rework) a drag there inside Edit parcels MOVES an
+    // unlocked parcel and PANS a locked one, so the band says so: `parcelBodyCursor` → "grab" for locked (pinned in
+    // test/plannerCursors.test.js). The reported defect — "default", i.e. the edge advertising nothing — stays refused.
+    expect(await cursorAt(page, edgeX, edgeY), "a locked parcel's own edge must read grab (a drag there pans), not \"default\"").toBe("grab");
     expect(await cursorAt(page, interiorX, interiorY), "empty parcel interior must read the corner-editing cursor, not \"grab\"").toBe("crosshair");
 
     expect(errors, errors.join("\n")).toEqual([]);

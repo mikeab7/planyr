@@ -73,13 +73,23 @@ test.describe("measurement drag / properties / label LOD (logged out)", () => {
     await drawLength(page, x1, y, x2, y);
 
     const before = (await measures(page))[0];
-    const midX = Math.round((x1 + x2) / 2);
     await toSelect(page); // #56 — a drag of a finished measurement happens in Select, never from the armed Measure tool
 
+    // Press on the line BODY, clear of its summary chip. In Select the chip (NEW-3: "draggable with a leader back to
+    // its anchor") is pointer-live and sits over the line's middle, so a press there drags the CHIP, not the
+    // measurement. The press used to land mid-line because it ran from the armed Measure tool, where the chip is
+    // pointer-transparent; #56 (B2671280, PR #2958) moved the grab to Select, so the press moves to the bare line:
+    // halfway between the start point and the chip's left edge.
+    const chip = page.locator("[data-measure-chip]").first();
+    await expect(chip).toBeVisible();
+    const cb = await chip.boundingBox();
+    expect(cb.x, "the chip must leave some bare line to the left of it").toBeGreaterThan(x1 + 16);
+    const pressX = Math.round((x1 + Math.min(cb.x, x2)) / 2);
+
     // Press on the line body and DRAG it down by ~80px — the whole measurement should translate.
-    await page.mouse.move(midX, y);
+    await page.mouse.move(pressX, y);
     await page.mouse.down();
-    await page.mouse.move(midX, y + 80, { steps: 8 });
+    await page.mouse.move(pressX, y + 80, { steps: 8 });
     await page.mouse.up();
 
     await expect.poll(async () => {

@@ -189,8 +189,10 @@ test.describe("B912 — editable dimension length", () => {
 
     // Double-tap the number in clear space → the inline numeric editor opens (an <input type=number>).
     console.log("DIAG b912 dim box", JSON.stringify(db), "x1", x1, "stack", JSON.stringify(await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 6).map((el) => ({ tag: el.tagName, tid: el.getAttribute("data-testid"), f: el.getAttribute("data-feature"), pe: getComputedStyle(el).pointerEvents })), [db.x + db.width / 2, db.y + db.height / 2]))); // DIAG
+    await page.evaluate(() => { window.__b912 = []; for (const type of ["pointerdown", "pointerup", "click"]) document.addEventListener(type, (e) => { const t = e.target; window.__b912.push({ type, t: e.timeStamp | 0, tag: t.tagName, tid: t.getAttribute && t.getAttribute("data-testid"), f: t.closest && (t.closest("[data-feature]")?.getAttribute("data-feature") || null), h: t.closest && (t.closest("[data-handle]")?.getAttribute("data-handle") || null) }); }, true); }); // DIAG
     await doubleTap(page, db.x + db.width / 2, db.y + db.height / 2);
     const editor = page.locator('input[type="number"]');
+    console.log("DIAG b912 trace", JSON.stringify(await page.evaluate(() => window.__b912))); // DIAG
     await page.waitForTimeout(500); // DIAG
     console.log("DIAG b912 after tap: panel", await panel(page).count(), "inputs", await page.locator("input").count(), "dimEdit", await page.locator('[data-testid*="dim-edit"],[data-testid*="len-edit"]').count()); // DIAG
     await expect(editor.first()).toBeVisible({ timeout: 6000 });
