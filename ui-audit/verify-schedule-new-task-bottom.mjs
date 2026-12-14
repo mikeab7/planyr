@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
+import { assertMeasurable } from "./lib/tabTiming.mjs";
 import { ensureVendored, rewriteCdn, serveVendored } from "./lib/vendorCdn.mjs";
 
 const ROOT = new URL("../public/", import.meta.url).pathname;
@@ -37,6 +38,7 @@ const server = createServer(async (req, res) => { try {
 await new Promise(r => server.listen(0, r));
 const browser = await chromium.launch({ executablePath: EXEC, args: ["--no-sandbox"] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+await assertMeasurable(page, "verify-schedule-new-task-bottom");
 const errs = []; page.on("pageerror", e => errs.push(e.message));
 await page.goto(`http://localhost:${server.address().port}/sequence/`, { waitUntil: "domcontentloaded" });
 await page.waitForSelector("[data-task-row]"); await page.waitForTimeout(800);
