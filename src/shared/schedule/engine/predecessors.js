@@ -14,24 +14,57 @@ export const normPreds = arr => {
   if (!Array.isArray(arr)) return [];
   return arr.map(x => {
     if (x === null || x === undefined) return null;
-    if (typeof x === "object") return {id: x.id, type: (x.type||"FS").toUpperCase(), lag: x.lag||0, ...(x.lagUnit === "calendar" ? {lagUnit: "calendar"} : {})};
+    if (typeof x === "object") return {id: x.id, type: (x.type||"FS").toUpperCase(), lag: x.lag||0, ...(x.lagUnit === "calendar" || x.lagUnit === "month" ? {lagUnit: x.lagUnit} : {})};
     if (typeof x === "number" && !isNaN(x)) return {id: x, type: "FS", lag: 0};
     return null;
   }).filter(Boolean);
 };
 
-export const parsePreds = raw => {
+// Lag units a person may type after the number. Months are CALENDAR months (same rule as a month
+// DURATION, B615): "FS+6mo" = six calendar months after the day the successor would otherwise start,
+// rolled forward to a working day. Weeks are 5 working days each. "cd"/"ed" = calendar ("elapsed") days.
+const LAG_UNITS = [
+  { re: /^(mo|mos|mon|mons|month|months)$/, kind: "month" },
+  { re: /^(w|wk|wks|week|weeks)$/,          kind: "week" },
+  { re: /^(cd|cds|ed|eds|calday|caldays|elapsed)$/, kind: "calendar" },
+  { re: /^(d|day|days|wd|wds|workday|workdays)$/,   kind: "work" },
+];
+const PRED_HELP = "try 12, 12FS+6mo, 3SS-2w, 4FF+10cd";
+const MAX_LAG = 100000;
+
+// parsePredsChecked: like parsePreds but NEVER drops an entry silently. Returns {preds, errors}:
+// `errors` is one plain-English line per piece of text that could not be read, so the caller can keep the
+// typed text and say what is wrong instead of erasing it.
+export const parsePredsChecked = raw => {
   const str = String(raw||"").trim();
-  if (!str) return [];
-  return str.split(/[,;]/).map(p => {
-    p = p.trim(); if (!p) return null;
-    // unit suffix: "cd" = calendar days, "d"/none = working days (default). Only meaningful when lag ≠ 0.
-    const m = p.match(/^(\d+)\s*(FS|FF|SS|SF)?\s*([+-]\s*\d+)?\s*(cd|d)?$/i);
-    if (!m) return null;
-    const lag = m[3] ? parseInt(m[3].replace(/\s/g,"")) : 0;
-    const cal = lag !== 0 && /^cd$/i.test(m[4] || "");
-    return {id: parseInt(m[1]), type: (m[2]||"FS").toUpperCase(), lag, ...(cal ? {lagUnit: "calendar"} : {})};
-  }).filter(Boolean);
+  const preds = [], errors = [];
+  if (!str) return { preds, errors };
+  str.split(/[,;]/).forEach(piece => {
+    const p = piece.trim(); if (!p) return;
+    const m = p.match(/^(\d+)\s*(FS|FF|SS|SF)?\s*([+-]\s*\d+)?\s*([a-z]+)?$/i);
+    if (!m) { errors.push(`Couldn't read "${p}": ${PRED_HELP}`); return; }
+    let lag = m[3] ? parseInt(m[3].replace(/\s/g,"")) : 0;
+    let unit = "work";
+    if (m[4]) {
+      const hit = LAG_UNITS.find(u => u.re.test(m[4].toLowerCase()));
+      if (!hit) { errors.push(`Unknown lag unit "${m[4]}" in "${p}": use d (working days), w (weeks), cd (calendar days), or mo (months)`); return; }
+      unit = hit.kind;
+    }
+    if (unit === "week") { lag *= 5; unit = "work"; }                   // weeks = 5 working days each
+    lag = Math.max(-MAX_LAG, Math.min(MAX_LAG, lag));
+    const lagUnit = lag !== 0 && unit === "calendar" ? "calendar" : lag !== 0 && unit === "month" ? "month" : null;
+    preds.push({id: parseInt(m[1]), type: (m[2]||"FS").toUpperCase(), lag, ...(lagUnit ? {lagUnit} : {})});
+  });
+  return { preds, errors };
+};
+
+export const parsePreds = raw => parsePredsChecked(raw).preds;
+
+// Plain-English size of a lag: "6 months", "5 calendar days", "3 working days".
+export const lagWords = p => {
+  const n = Math.abs(p.lag || 0);
+  if (p.lagUnit === "month") return `${n} month${n === 1 ? "" : "s"}`;
+  return `${n} ${p.lagUnit === "calendar" ? "calendar" : "working"} day${n === 1 ? "" : "s"}`;
 };
 
 // Format [{id,type,lag}] → display string
@@ -39,7 +72,7 @@ export const fmtPreds = preds => normPreds(preds).map(p => {
   let s = String(p.id);
   if (p.type !== "FS" || p.lag !== 0) {
     s += p.type;
-    if (p.lag !== 0) s += (p.lag > 0 ? "+" : "") + p.lag + (p.lagUnit === "calendar" ? "cd" : "d");
+    if (p.lag !== 0) s += (p.lag > 0 ? "+" : "") + p.lag + (p.lagUnit === "calendar" ? "cd" : p.lagUnit === "month" ? "mo" : "d");
   }
   return s;
 }).join(", ");
@@ -119,7 +152,9 @@ export const constrainedStartFrom = (pred, dep, taskDur) => {
   const lag = dep.lag || 0;
   // The LAG counts calendar days (addD) when lagUnit === "calendar", else working days (addBD).
   // The FS "next business day" base step stays business either way (split from the lag).
-  const addLag = (base, n) => dep.lagUnit === "calendar" ? addD(base, n) : addBD(base, n);
+  // lagUnit === "month": whole CALENDAR months (clamped to month end), then rolled forward to a working day.
+  const addLag = (base, n) => dep.lagUnit === "month" ? rollForwardToWorkday(addCalendarMonths(base, n))
+    : dep.lagUnit === "calendar" ? addD(base, n) : addBD(base, n);
   switch ((dep.type||"FS").toUpperCase()) {
     case "FS": return addLag(addBD(pred.end, 1), lag);                                   // next BD, then + lag
     case "SS": return addLag(pred.start, lag);                                           // same start + lag

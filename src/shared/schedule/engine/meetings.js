@@ -271,6 +271,7 @@ export const meetingDoubleLagFlag = (task, body) => {
   const hit = normPreds(task.predecessors).find(p => {
     const lagN = Math.abs(Number(p.lag) || 0);
     if (!lagN) return false;
+    if (p.lagUnit === "month") return false;   // a month lag is never the same wait as a day-count lead
     const lagUnit = p.lagUnit === "calendar" ? "calendar" : "business";
     return lagUnit === leadUnit && Math.abs(lagN - Number(lead.n)) <= 1;
   });

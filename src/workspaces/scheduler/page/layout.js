@@ -21,6 +21,12 @@ export const rowWindow = (winTop, viewH, total) => ({
   startIdx: Math.max(0, winTop - WIN_OVER),
   endIdx:   Math.min(total, winTop + WIN_CHUNK + Math.ceil(viewH / ROW_H) + 1 + WIN_OVER),
 });
+// Blank rows kept below the last task (the "+ New task" row sits first among them). Grid and Gantt MUST use the same
+// count so their scroll heights stay equal. It used to be 100+ rows, so scrolling to the very bottom parked the
+// "+ New task" row a hundred rows above the screen and the person saw only blank rows (2026-12-14: "I scroll to the
+// bottom and click the new task row, nothing happens"). Now it is about one screen minus a few rows, so at the
+// bottom of the scroll the "+ New task" row is still near the top of the view, with room under it to overscroll.
+export const emptyPadRows = vh => Math.max(8, Math.ceil(vh / ROW_H) - 4);
 // NEW-1 (recurrence of B463922, ×3) — `<ErrorBoundary key={data.view}>` (App's render, well above
 // GridView/GanttView) remounts the whole Grid/Split/Gantt subtree fresh on every view switch, so
 // neither pane's own scroll position survives one. Two small per-project memories, restored on

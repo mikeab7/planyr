@@ -304,15 +304,15 @@ describe("chrome is theme tokens only", () => {
     });
   }
 
-  it("FoodMap's only literal colours are the canvas marker palette — documented, not an oversight", () => {
-    const text = src("components/FoodMap.jsx");
-    const paletteBlock = text.slice(text.indexOf("const COLORS"), text.indexOf("function boundsOf"));
-    const all = [...text.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
-    // The canvas marker's white keyline stroke ("#fff") is also a Leaflet canvas style value,
-    // not CSS — same reasoning as the palette itself, so it's allowed alongside it.
-    const allowed = [...paletteBlock.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]).concat(["#fff"]);
+  it("FoodMap draws no raw colour of its own — the pin palette is lib/foodPins.js's documented literals (a GL paint value has no CSS cascade)", () => {
+    expect(stripComments(src("components/FoodMap.jsx")).match(/#[0-9a-fA-F]{3,8}\b/g) || []).toEqual([]);
+    const text = src("lib/foodPins.js");
+    const paletteBlock = text.slice(text.indexOf("export const COLORS"), text.indexOf("export const LIST_GROW"));
+    const all = [...stripComments(text).matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
+    // The white keyline ("#fff") and the neutral colours of invisible decorations ("#000") are GL paint values too.
+    const allowed = [...paletteBlock.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]).concat(["#fff", "#000", "#ffffff"]);
     expect(all.length).toBeGreaterThan(0);
-    for (const hex of all) expect(allowed, `${hex} is outside the documented canvas palette`).toContain(hex);
+    for (const hex of all) expect(allowed, `${hex} is outside the documented pin palette`).toContain(hex);
   });
 
   it("the module's chrome actually uses its accent tokens", () => {
@@ -603,7 +603,7 @@ describe("NEW-5 (revised) — colourful basemap, no clustering, his places alway
 
   it("below the zoom threshold, only loggedPlaces + manualPins draw — the reference snapshot is gated on !tooSmall", () => {
     const map = src("components/FoodMap.jsx");
-    const drawEffect = map.slice(map.indexOf("Redraw markers"), map.indexOf("const showCappedNotice"));
+    const drawEffect = map.slice(map.indexOf("Redraw the pins whenever"), map.indexOf("const showCappedNotice"));
     // His own places are drawn OUTSIDE any tooSmall gate.
     const hisPlacesBlock = drawEffect.slice(0, drawEffect.indexOf("if (!tooSmall)"));
     expect(hisPlacesBlock).toMatch(/for \(const p of loggedPlaces \|\| \[\]\)/);
@@ -644,18 +644,15 @@ describe("NEW-5 (revised) — colourful basemap, no clustering, his places alway
     expect(map).toMatch(/REFERENCE_PIN\s*=\s*\{\s*radius:\s*5,\s*fillOpacity:\s*0\.7\s*\}/);
     // His own places call addPin with no opts (full radius 7 / opacity 0.95 defaults);
     // the reference snapshot and live-search fallback both pass REFERENCE_PIN explicitly.
-    const drawEffect = map.slice(map.indexOf("Redraw markers"), map.indexOf("const showCappedNotice"));
-    const hisPlacesBlock = drawEffect.slice(
-      drawEffect.indexOf("for (const p of loggedPlaces"),
-      drawEffect.indexOf("const REFERENCE_PIN"),
-    );
+    const drawEffect = map.slice(map.indexOf("Redraw the pins whenever"), map.indexOf("const showCappedNotice"));
+    const hisPlacesBlock = drawEffect.slice(drawEffect.indexOf("for (const p of loggedPlaces"), drawEffect.indexOf("const REFERENCE_PIN"));
     expect(hisPlacesBlock).not.toContain("REFERENCE_PIN");
     const gatedBlock = drawEffect.slice(drawEffect.indexOf("if (!tooSmall)"));
-    const refCalls = [...gatedBlock.matchAll(/REFERENCE_PIN/g)];
-    // The snapshot pass, the live-search pass, and (B651872 ×3) the selected-place fallback —
-    // which reuses the SAME small/transparent treatment since it represents the same kind of
-    // place (unvisited, unflagged), just not yet present in the bounds-scoped snapshot.
-    expect(refCalls.length).toBe(3);
+    // The snapshot pass, the live-search pass, and (B651872 ×3) the selected-place fallback.
+    expect([...gatedBlock.matchAll(/REFERENCE_PIN/g)].length).toBe(3);
+    const pins = src("lib/foodPins.js");
+    expect(pins).toMatch(/opts\.radius \?\? 7/); // his own pins: radius 7
+    expect(pins).toMatch(/opts\.fillOpacity \?\? 0\.95/); // …at 0.95
   });
 });
 
@@ -674,20 +671,23 @@ describe("NEW-1 basemap control — Satellite (default) + Hybrid, one shared sou
     expect(map).toMatch(/catch \(_\) \{ return SATELLITE_BASEMAP\.key; \}/);
   });
 
-  it("the tile layers are swapped WHOLE on change (fresh layers + removal), never `setUrl` on a shared layer", () => {
+  it("the basemap is switched without rebuilding the map: the aerial layer stays, only the vector roads/names are added or removed under the pins", () => {
     const map = src("components/FoodMap.jsx");
-    const tileEffect = map.slice(map.indexOf("Basemap tile layer"), map.indexOf("}, [basemap]);"));
-    expect(tileEffect).toMatch(/L\.tileLayer\(spec\.url, spec\.opts\)/);
-    expect(tileEffect).toMatch(/map\.removeLayer\(layer\)/); // the cleanup that removes the PREVIOUS layers
+    const effect = map.slice(map.indexOf("Basemap: Satellite (photo only)"), map.indexOf("}, [basemap, mapReady]);"));
+    expect(effect).toMatch(/map\.removeLayer\(l\.id\)/);
+    expect(effect).toMatch(/map\.addLayer\(l, FIRST_PIN_LAYER\)/); // always UNDER the pins
+    expect(effect).toMatch(/setPaintProperty\("imagery"/); // the photo's tone grade is the only thing that changes on it
+    expect(map).not.toMatch(/setStyle\(/); // never a whole-style swap: it would drop the pins and re-flash the photo
     expect(map).not.toMatch(/\.setUrl\(/);
   });
 
-  it("every basemap is imagery, so the pin's wide white keyline always applies and no addPin hardcodes a thin one", () => {
+  it("every basemap is imagery, so the pin's wide white keyline always applies and no pin hardcodes a thin one", () => {
     const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/const strokeWeight = 3;/);
-    const drawEffect = map.slice(map.indexOf("Redraw markers"), map.indexOf("}, [places, loggedPlaces"));
-    expect(drawEffect).toMatch(/weight:\s*(strokeWeight|isSelected \? 4 : strokeWeight)/);
-    expect(drawEffect).not.toMatch(/weight:\s*2\b/);
+    expect(map).toMatch(/strokeWeight: 3/);
+    const pins = src("lib/foodPins.js");
+    expect(pins).toMatch(/sw: isSelected \? 4 : strokeWeight,/);
+    expect(pins).toMatch(/sc: isSelected \? SELECTED_ACCENT : "#fff"/);
+    expect(pins).not.toMatch(/\bsw: 2\b/);
   });
 });
 
@@ -709,11 +709,11 @@ describe("basemap crash fix — no explicit undefined subdomains, degrades inste
     expect(tileEffect.replace(/\/\/.*$/gm, "")).not.toMatch(/subdomains/);
   });
 
-  it("the tile-layer mount is wrapped in try/catch — a bad config degrades to an 'Imagery unavailable' state, never crashes the module", () => {
+  it("a map that cannot start degrades to an 'Imagery unavailable' state, never crashes the module", () => {
     const map = src("components/FoodMap.jsx");
     expect(map).toMatch(/const \[basemapError, setBasemapError\] = useState\(false\);/);
-    expect(map).toMatch(/try \{[\s\S]{0,400}?specs\.forEach/);
-    expect(map).toMatch(/\} catch \(err\) \{/);
+    expect(map).toMatch(/try \{ ml = await loadMaplibre\(\); \} catch \(err\) \{/); // the library failing to load
+    expect(map).toMatch(/try \{\s*map = new ml\.Map\(\{[\s\S]{0,1200}?\} catch \(err\) \{/); // the map failing to start
     expect(map).toMatch(/setBasemapError\(true\)/);
     expect(map).toMatch(/data-testid="food-basemap-error"/);
     expect(map).toContain("Imagery unavailable");
@@ -871,126 +871,82 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
 
   it("FoodMap flies to a search result, keyed on a nonce (so re-selecting the same place still flies)", () => {
     const map = src("components/FoodMap.jsx");
-    // Flies to a PANEL-OFFSET point derived from the target (see the panel-aware-centring
-    // describe block below), not the raw [lat, lon] directly — map.project/unproject shift it.
-    expect(map).toMatch(/map\.flyTo\(shiftedLatLng, targetZoom, \{ duration: FLY_DURATION_SEC \}\)/);
-    expect(map).toMatch(/map\.project\(\[flyToTarget\.lat, flyToTarget\.lon\], targetZoom\)/);
-    expect(map).toMatch(/\[flyToTarget\?\.nonce\]/);
+    // The panel-aware shift is MapLibre's own flyTo `offset`, not a hand-projected destination.
+    expect(map).toMatch(/map\.flyTo\(\{ center: dest, zoom: targetZoom, offset: \[-offsetX, 0\]/);
+    expect(map).toMatch(/\[flyToTarget\?\.nonce, mapReady\]/);
   });
 
-  it("B651872 (×3) — the flyTo duration is a fixed cap, not Leaflet's own distance-proportional default", () => {
-    // Root-caused live (see the header comment): Leaflet's own flyTo computes a duration from
-    // real-world distance with no cap — measured at ~7.8s for Houston->Maui, sweeping through
-    // every intermediate integer zoom level along the way and painting flat grey for the whole
-    // stretch. A fixed, short duration (measured to match what a local jump already takes
-    // naturally) removes the multi-second window entirely, for every jump, without a redraw or
-    // a timer.
+  it("B651872 (×3) — the flight duration is fixed (a short hop and a long jump each have ONE duration), never distance-proportional", () => {
     const map = src("components/FoodMap.jsx");
     expect(map).toMatch(/const FLY_DURATION_SEC = 1\.5;/);
-    expect(map).toMatch(/duration: FLY_DURATION_SEC/);
-    // Not a bounds-fit — the target zoom passed to flyTo is Math.max(current, literal), never
-    // computed from a fitBounds call anywhere in this file.
-    // NEW-1 (B2016112, owner-approved free pinch zoom): this block USED to assert there is no
-    // `zoomSnap:`/`zoomDelta:` here. That encoded only "the integer-zoom path wasn't the grey-tile
-    // cause" (B651872), never a requirement for integer zoom. The map now spreads
-    // FREE_ZOOM_OPTIONS (zoomSnap 0, zoomDelta 1) so a pinch lands where the fingers stop; the
-    // grey-tile fixes asserted below (fixed flyTo duration, long-jump setView) are independent
-    // of snap and are re-measured with fractional zoom in ui-audit/verify-free-pinch-zoom.mjs.
-    expect(map).toMatch(/\.\.\.FREE_ZOOM_OPTIONS/);
-    expect(map).not.toMatch(/zoomDelta:/); // the +/- step stays Leaflet's 1 via FREE_ZOOM_OPTIONS, never hand-set here
-    expect(map).not.toMatch(/\.fitBounds\(/); // no fitBounds CALL anywhere — the word appears only in this item's own explanatory comment
-    expect(map).toMatch(/const targetZoom = Math\.max\(map\.getZoom\(\), FLY_TO_ZOOM\);/);
+    expect(map).toMatch(/const FLY_LONG_DURATION_SEC = 3;/);
+    expect(map).toMatch(/duration: jump > LONG_JUMP_METERS \? FLY_LONG_DURATION_SEC \* 1000 : FLY_DURATION_SEC \* 1000/);
+    // Not a bounds-fit — the target zoom is Math.max(current, the pin zoom), never computed from fitBounds.
+    expect(map).not.toMatch(/\.fitBounds\(/);
+    expect(map).toMatch(/const targetZoom = Math\.max\(map\.getZoom\(\), leafletToGl\(FLY_TO_ZOOM\)\);/);
+    // Rotation and tilt stay OFF: globe only, north is always up.
+    expect(map).toMatch(/dragRotate: false, pitchWithRotate: false, maxPitch: 0, touchPitch: false,/);
   });
 
-  it("B651872 (×4) — beyond LONG_JUMP_METERS, a search-select jump goes straight to the destination (setView, no animation), never sweeping through intermediate zooms", () => {
-    // Owner's own live capture: tiles requested at zoom 5 mid-flight during a Houston->Maui
-    // search jump, before the camera ever reached the destination zoom 16 — the (x3) duration
-    // cap made the sweep faster, it never stopped it. Measured (.scratch-repro/verify-tile-perf.mjs
-    // this session): 136 tile requests across 12 zoom levels before this fix, 7 requests all at
-    // the destination zoom after — a 95% reduction, and the FIRST tile requested is now the
-    // destination's, not a wasted intermediate one.
+  it("B651872 (×4) — beyond LONG_JUMP_METERS a search-select jump is a longer FIXED flight that lifts out to the globe and comes back (Tahiti to Texas), not a straight cut", () => {
+    // The old Leaflet map cut straight to the destination on a long jump so it would not request tiles at every zoom on the way
+    // (and paint grey). On the globe the lift-out IS the point; MapLibre drops tiles that leave the screen, and the globe levels are
+    // cheap. Measured by ui-audit/verify-food-globe.mjs (JUMP arm): the camera dips far below both ends, then lands at pin zoom.
     const map = src("components/FoodMap.jsx");
     expect(map).toMatch(/const LONG_JUMP_METERS = 100_000;/);
     const flyEffect = map.slice(map.indexOf("Search or list result selected"), map.indexOf("Drop-a-pin mode"));
-    expect(flyEffect).toMatch(/const jumpMeters = map\.distance\(map\.getCenter\(\), shiftedLatLng\);/);
-    expect(flyEffect).toMatch(/if \(jumpMeters > LONG_JUMP_METERS\)/);
-    // The long-jump branch is a DIRECT setView — no flyTo call, no animation — the destination
-    // zoom's tiles are requested immediately rather than after an animated sweep.
-    const longBranch = flyEffect.slice(flyEffect.indexOf("if (jumpMeters > LONG_JUMP_METERS)"), flyEffect.indexOf("} else {"));
-    expect(longBranch).toMatch(/map\.setView\(shiftedLatLng, targetZoom, \{ animate: false \}\)/);
-    expect(longBranch).not.toMatch(/\.flyTo\(/);
-    // The short-jump branch is unchanged — still the capped, animated flyTo.
-    const shortBranch = flyEffect.slice(flyEffect.indexOf("} else {"));
-    expect(shortBranch).toMatch(/map\.flyTo\(shiftedLatLng, targetZoom, \{ duration: FLY_DURATION_SEC \}\)/);
+    expect(flyEffect).toMatch(/const jump = metersBetween\(/);
+    expect(flyEffect).toMatch(/essential: false/); // a reduced-motion setting turns the flight into a cut (MapLibre's own rule)
+    expect(flyEffect).not.toMatch(/\.jumpTo\(/);
+    expect(existsSync(join(REPO, "ui-audit", "verify-food-globe.mjs"))).toBe(true);
   });
 
-  it("B811520 — the url1x/retina gate is GONE from the LIVE code, not just unused: Esri's tile URLs have no {r} token to strip, so there is nothing left to gate (history-only mentions in prose comments are fine)", () => {
+  it("B811520 — no {r} retina token and no url1x gate in the live code: the aerial source is the shared registry's, sharp on a dense screen through the tile size", () => {
     const map = src("components/FoodMap.jsx");
-    // Neither tile-source object declares a url1x field any more.
     expect(map).not.toMatch(/url1x:\s*"/);
-    // No LIVE tile URL template contains the {r} retina placeholder (a literal `{r}` can still
-    // appear inside a prose comment explaining the OLD mechanism — that's history, not code).
     expect(map).not.toMatch(/url:\s*"[^"]*\{r\}/);
-    // The gate expression itself is gone from the tile-layer effect — never dead code left behind.
     expect(map).not.toMatch(/narrowViewport && source\.url1x/);
-    const tileEffectSrc = map.slice(map.indexOf("Basemap tile layer"), map.indexOf("}, [basemap]);"));
-    expect(tileEffectSrc).toMatch(/basemapTileLayers\(choice, \{ dpr: window\.devicePixelRatio \|\| 1 \}\)/);
+    const style = read(REPO, "src/shared/basemaps/glBasemap.js");
+    expect(style).toMatch(/maxzoom: imageryMaxZoom\(choice\)/); // the provider's own ceiling: a request can never land on the placeholder
+    expect(style).toMatch(/tileSize: imageryTileSize\(dpr\)/);
+    expect(map).toMatch(/dpr: window\.devicePixelRatio \|\| 1/);
   });
 
-  it("B651872 (×4) — a real loading treatment tied to the current tile layer's own events, never silent grey", () => {
+  it("B651872 (×4) — a real loading treatment tied to the imagery source's own events, never silent grey", () => {
     const map = src("components/FoodMap.jsx");
     expect(map).toMatch(/const \[tilesLoading, setTilesLoading\] = useState\(false\);/);
-    const tileEffect = map.slice(map.indexOf("Basemap tile layer"), map.indexOf("}, [basemap]);"));
-    expect(tileEffect).toMatch(/loadingLayer\.on\("loading", onLoading\);/);
-    expect(tileEffect).toMatch(/loadingLayer\.on\("load", onLoad\);/);
-    // Cleaned up on basemap change / unmount so a torn-down layer can never report stale loading.
-    expect(tileEffect).toMatch(/loadingLayer\.off\("loading", onLoading\)/);
-    expect(tileEffect).toMatch(/setTilesLoading\(false\)/);
+    expect(map).toMatch(/map\.on\("dataloading", \(e\) => \{ if \(e\.sourceId === "imagery"\) setTilesLoading\(true\); \}\);/);
+    expect(map).toMatch(/map\.on\("idle", \(\) => setTilesLoading\(false\)\);/); // clears itself, no timer
     expect(map).toMatch(/data-testid="food-tiles-loading"/);
     expect(map).toMatch(/Loading imagery…/);
   });
 
-  it("B651872 (×4) — a ResizeObserver on the host div calls invalidateSize the instant the container's real size changes, never on a timer", () => {
-    // Nothing previously told Leaflet when its container changed size OUTSIDE of a flyTo/setView
-    // (the only invalidateSize calls lived inside that one effect) — a device rotation or an iOS
-    // Safari dynamic-toolbar resize at any other moment left Leaflet's cached size stale with
-    // nothing to correct it. Verified live (.scratch-repro/verify-resize-observer.mjs this
-    // session): resizing the real browser viewport with NO flyTo/setView call in between still
-    // updated map.getSize() correctly.
+  it("a ResizeObserver on the host div re-fits the globe and resizes the map the instant the container's real size changes, never on a timer", () => {
     const map = src("components/FoodMap.jsx");
-    const mountEffect = map.slice(map.indexOf("Mount once."), map.indexOf("Basemap tile layer"));
+    const mountEffect = map.slice(map.indexOf("Mount once:"), map.indexOf("Basemap: Satellite"));
     expect(mountEffect).toMatch(/typeof ResizeObserver !== "undefined"/);
-    expect(mountEffect).toMatch(/new ResizeObserver\(\(\) => map\.invalidateSize\(\{ animate: false, pan: false \}\)\)/);
-    expect(mountEffect).toMatch(/resizeObserver\.observe\(hostRef\.current\)/);
+    expect(mountEffect).toMatch(/map\.setMinZoom\(globeMinZoom\(host\.clientWidth, host\.clientHeight\)\);/); // the ball still fits after a rotation
+    expect(mountEffect).toMatch(/map\.resize\(\);/);
+    expect(mountEffect).toMatch(/resizeObserver\.observe\(host\)/);
     expect(mountEffect).toMatch(/resizeObserver\?\.disconnect\(\)/); // cleaned up on unmount
     expect(mountEffect).not.toMatch(/setInterval\(/); // never a polling redraw
   });
 
-  it("B651872 (×5) — RECURRENCE: the ResizeObserver's own invalidateSize is pan:false, and Leaflet's own window-resize tracking is disabled — both are needed", () => {
-    // REPRODUCED live (real Playwright devices['iPhone 14 Pro'] context, real dev build, real
-    // 100dvh CSS, .scratch-repro/verify-grey-band-real.mjs): growing the real viewport height
-    // (simulating Safari's chrome collapsing, or a rotation) left `.leaflet-map-pane` translated
-    // by HALF the size delta even with the ResizeObserver's own call fixed to pan:false, because
-    // Leaflet's own `trackResize:true` default independently binds `window`'s 'resize' event to
-    // `invalidateSize({debounceMoveend:true})` with the default pan:true — no way to pass that
-    // call pan:false. Both had to change: this host is ALWAYS top-anchored (a fixed-height
-    // AppHeader above, flex:1 below), so a symmetric half-delta pan is never correct here, and the
-    // ResizeObserver (which watches the real container, not just window) fully supersedes what
-    // trackResize was for.
+  it("B651872 (×5) — the half-delta-pan grey band was a Leaflet mechanism: it cannot exist here (no invalidateSize, no trackResize), and the camera is never moved by a resize", () => {
     const map = src("components/FoodMap.jsx");
-    const mountEffect = map.slice(map.indexOf("Mount once."), map.indexOf("Basemap tile layer"));
-    expect(mountEffect).toMatch(/trackResize:\s*false/);
-    expect(mountEffect).toMatch(/new ResizeObserver\(\(\) => map\.invalidateSize\(\{ animate: false, pan: false \}\)\)/);
+    expect(map).not.toMatch(/invalidateSize|trackResize/);
+    const mountEffect = map.slice(map.indexOf("Mount once:"), map.indexOf("Basemap: Satellite"));
+    // The resize handler only re-fits the zoom floor and resizes the canvas; it never pans, flies or re-centres.
+    const ro = mountEffect.slice(mountEffect.indexOf("new ResizeObserver"), mountEffect.indexOf("resizeObserver.observe"));
+    expect(ro).not.toMatch(/panBy|panTo|flyTo|jumpTo|easeTo|setCenter/);
   });
 
   // B681520 — attribution: licence-required credit, relocated off the bottom, never deleted.
-  it("Leaflet's own default attribution control is replaced, never left in place — attributionControl:false at construction", () => {
-    // Owner screenshot: the default control (bottom-right, unaware of the sheet's z-index) was
-    // painting through the detail sheet's content. The fix removes Leaflet's own control
-    // entirely and replaces it with this file's React-rendered one (below), never simply
-    // deleting the credit — OSM/CARTO/Esri's licence terms require it stay reachable.
+  it("the map library's own default attribution control is replaced, never left in place — attributionControl:false at construction", () => {
+    // Owner screenshot: the default control (bottom-right, unaware of the sheet's z-index) was painting through the detail
+    // sheet's content. The credit is rendered by this file (below) — never simply deleted (the licences require it).
     const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/fadeAnimation: false, attributionControl: false,/);
+    expect(map).toMatch(/attributionControl: false,/);
   });
 
   it("B681520 (×2) — desktop gets a plain always-visible muted text credit, never a collapsed toggle", () => {
@@ -1107,32 +1063,13 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
     expect(sheet).toMatch(/setInterval\(measureViewport, VIEWPORT_WATCH_MS\)/);
   });
 
-  it("B651872 — a search-select flyTo forces a hard view reset once it settles, so the tile grid can never stay stale", () => {
-    // A programmatic flyTo can leave Leaflet's own tile-grid positioning stale (traced into
-    // Leaflet's source: GridLayer only computes a zoom level's pixel origin once, at creation,
-    // and can create it mid-flight from a not-yet-settled camera position; separately,
-    // GridLayer._onMoveEnd no-ops entirely while map._animatingZoom is true, a flag flyTo()
-    // never waits for) — reported live as the map painting flat grey until a manual zoom/pan.
-    // A manual zoom/pan "fixes" it because it forces Leaflet's own hard view-reset path
-    // (setView -> _resetView -> 'viewprereset'/'viewreset'), which wipes and rebuilds every
-    // cached tile level fresh. So the flyTo effect forces that SAME reset itself, once, the
-    // moment the flight's own moveend fires — no polling, no setInterval.
+  it("a search-select flight needs no forced view reset: the Leaflet tile-grid races it worked around do not exist, and landing re-centres once", () => {
     const map = src("components/FoodMap.jsx");
-    const flyCallIdx = map.indexOf("map.flyTo(shiftedLatLng, targetZoom,");
-    const flyEffect = map.slice(flyCallIdx - 400, flyCallIdx + 80);
-    expect(flyEffect).toMatch(/map\.once\(\s*"moveend"/);
-    expect(flyEffect).toMatch(/map\.invalidateSize\(/);
-    expect(flyEffect).toMatch(/map\.setView\(map\.getCenter\(\), map\.getZoom\(\), \{ reset: true/);
-    // The reset must be scheduled BEFORE flyTo is called (map.once must be registered ahead of
-    // the call whose moveend it's listening for), and it must never be a poll/interval — the
-    // house rule this item's own brief calls out explicitly ("do not fix it by adding a
-    // blanket setInterval redraw").
-    expect(flyEffect.indexOf("map.once(")).toBeGreaterThanOrEqual(0);
-    expect(flyEffect.indexOf("map.once(")).toBeLessThan(flyEffect.indexOf("map.flyTo(shiftedLatLng, targetZoom,"));
-    // A CALL is what the house rule bans — not the word itself, which the B651872 (×2) recurrence's
-    // own explanatory comment (of a DIFFERENT setInterval-shaped fix it deliberately avoided)
-    // legitimately needs to name in prose.
-    expect(map).not.toMatch(/\bsetInterval\(/);
+    expect(map).not.toMatch(/reset: true/);
+    const flyEffect = map.slice(map.indexOf("Search or list result selected"), map.indexOf("Drop-a-pin mode"));
+    // moveend is registered AFTER flyTo (flyTo first stops motion in progress, whose own moveend must not read as landing).
+    expect(flyEffect.indexOf("map.flyTo(")).toBeLessThan(flyEffect.indexOf('map.once("moveend"'));
+    expect(flyEffect).toMatch(/flyingRef\.current = false;\s*applySheetCentring\(\);/);
   });
 
   it("the live-Overpass path is REUSED, not duplicated — offered inline only when the snapshot has few/no good matches", () => {
@@ -1292,13 +1229,12 @@ describe("selected-place highlight — unmistakable pin, tied panel, centred pan
   });
 
   it("FoodMap draws the selected pin larger, with an accent-coloured ring AND a soft halo behind it — never just the plain white-stroke look every other state uses", () => {
-    const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/const SELECTED_ACCENT = "#BE3B22";/); // literal — canvas context, see COLORS' own comment
-    expect(map).toMatch(/radius: baseRadius \+ 12, weight: 0,/); // the halo, non-interactive
-    expect(map).toMatch(/fillColor: SELECTED_ACCENT, fillOpacity: 0\.22, interactive: false,/);
-    expect(map).toMatch(/const drawnRadius = isSelected \? baseRadius \+ 5 : baseRadius;/); // noticeably larger
-    expect(map).toMatch(/radius: drawnRadius,/);
-    expect(map).toMatch(/color: isSelected \? SELECTED_ACCENT : "#fff",/); // accent ring, not the usual white
+    const pins = src("lib/foodPins.js");
+    expect(pins).toMatch(/export const SELECTED_ACCENT = "#BE3B22";/); // literal — a GL paint value, see COLORS' own comment
+    expect(pins).toMatch(/push\("halo", lat, lon, \{ r: base \+ 12, sw: 0, sc: "#000", c: SELECTED_ACCENT, fo: 0\.22 \}/); // the soft halo, never tappable
+    expect(pins).toMatch(/const drawn = isSelected \? base \+ 5 : base;/); // noticeably larger
+    expect(pins).toMatch(/sc: isSelected \? SELECTED_ACCENT : "#fff"/); // accent ring, not the usual white
+    expect(pins).toMatch(/const key = \(slot\) => n \* 4 \+ slot \+ \(isSelected \? 1e8 : 0\);/); // and always on top
   });
 
   it("every addPin call carries a stable key matching selectedKey's own scheme — his places, the reference snapshot, and overpass results alike", () => {
@@ -1312,36 +1248,26 @@ describe("selected-place highlight — unmistakable pin, tied panel, centred pan
   });
 
   it("B651872 (×3) — a selected place with no pin yet (search-selected, not in the bounds-scoped snapshot) still gets ONE fallback pin, from FoodApp's own coordinates", () => {
-    // Owner's explicit ask: confirm whether the selected marker renders at the landing zoom, and
-    // say so plainly if it does not, rather than filing it as fixed. It did not — a place found
-    // via search but never visited/flagged only ever draws from `places` (bounds-scoped,
-    // refetched on 'moveend'), so right after a jump, before that refetch lands, there was
-    // nothing to attach the selection highlight to.
     const map = src("components/FoodMap.jsx");
     expect(map).toMatch(/selectedPlaceInfo/);
-    expect(map).toMatch(/let selectedDrawn = false;/);
-    // Every addPin/addHollowPin call marks selectedDrawn when it draws the selected key, so the
-    // fallback can tell whether it's still needed.
-    expect(map).toMatch(/if \(isSelected\) selectedDrawn = true;/);
-    const fallback = map.slice(map.indexOf("if (selectedKey && !selectedDrawn"));
+    // Every pin the builder draws marks selectedDrawn when it draws the selected key, so the fallback can tell whether it's still needed.
+    expect(src("lib/foodPins.js")).toMatch(/if \(isSelected\) \{ selectedDrawn = true; selectedPos = \[lat, lon\]; \}/);
+    const fallback = map.slice(map.indexOf("if (selectedKey && !b.isSelectedDrawn()"));
     expect(fallback).toMatch(/selectedPlaceInfo\?\.lat != null && selectedPlaceInfo\?\.lon != null/);
     expect(fallback).toMatch(/key: selectedKey/); // reuses the SAME key scheme, never a special-cased one
-    // FoodApp actually threads selectedPlaceInfo through as a prop, sourced from the search
-    // result's own lat/lon — never re-derived or re-fetched.
     const app = src("FoodApp.jsx");
     expect(app).toMatch(/const selectedPlaceInfo = selected\?\.kind === "place"/);
     expect(app).toMatch(/lat: selected\.place\.lat, lon: selected\.place\.lon, name: selected\.place\.name/);
     expect(app).toMatch(/selectedPlaceInfo=\{selectedPlaceInfo\}/);
   });
 
-  it("the fly-to pan offsets the destination by half the panel's width — lands in the VISIBLE area, not the raw map centre", () => {
+  it("the fly-to offsets the destination by half the panel's width — lands in the VISIBLE area, not the raw map centre", () => {
     const map = src("components/FoodMap.jsx");
     expect(map).toMatch(/const PANEL_WIDTH = 340;/); // matches VisitPanel's own literal width
     // Desktop keeps the right-rail shift; on a phone the panel is a bottom sheet, so no horizontal shift (B2046224).
     expect(map).toMatch(/const panelOffsetPx = narrowViewport \? 0 : Math\.min\(PANEL_WIDTH, containerWidth \* 0\.8\) \/ 2;/);
-    expect(map).toMatch(/map\.project\(\[flyToTarget\.lat, flyToTarget\.lon\], targetZoom\)/);
-    expect(map).toMatch(/targetPoint\.add\(\[panelOffsetPx, 0\]\)/);
-    expect(map).toMatch(/map\.flyTo\(shiftedLatLng, targetZoom, \{ duration: FLY_DURATION_SEC \}\)/);
+    expect(map).toMatch(/const offsetX = landscape \? landscapeOffsetPx : panelOffsetPx;/);
+    expect(map).toMatch(/offset: \[-offsetX, 0\]/);
   });
 
   it("selecting from the LIST also sets flyToTarget with real lat/lon — not just from search", () => {
@@ -1521,20 +1447,21 @@ describe("'What was good' — a liked-dishes shortlist, separate from 'What I ha
 });
 
 describe("B651872 (×2) — RECURRENCE: tile fade-in disabled, not patched around", () => {
-  it("the map is constructed with fadeAnimation:false — never a setTimeout/setInterval forcing opacity", () => {
+  it("no timer ever forces an opacity: tile fade is the library's own short fade, set once at construction", () => {
     const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/fadeAnimation: false, attributionControl: false,/);
-    expect(map).not.toMatch(/\bsetTimeout\(/);
+    expect(map).toMatch(/fadeDuration: 120,/);
     expect(map).not.toMatch(/\bsetInterval\(/);
     expect(map).not.toMatch(/\.style\.opacity\s*=/); // never hand-forcing a tile's opacity
+    expect(stripComments(map)).not.toMatch(/\bsetTimeout\(\s*\(\) => \{[^}]*opacity/);
   });
 });
 
 describe("B668193 — canvas pins get a wider, nearest-centre tap target on a coarse (touch) pointer only", () => {
-  it("desktop (fine pointer) is byte-identical: still a plain per-marker click listener, no touch-only branch taken", () => {
+  it("a mouse stays exact (the drawn radius); only a coarse pointer widens the target", () => {
+    const pins = src("lib/foodPins.js");
+    expect(pins).toMatch(/const limit = coarse \? Math\.max\(cand\.radius, minTapRadius\) : cand\.radius \+ 1\.5;/);
     const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/if \(coarsePointer\) pinIndexRef\.current\.push\(\{ lat, lon, radius: drawnRadius, onClick \}\);/);
-    expect(map).toMatch(/else m\.on\("click", onClick\);/);
+    expect(map).toMatch(/resolveTap\(e\.point, projected, \{ coarse: lv\.coarsePointer, minTapRadius: TOUCH_MIN_TAP_RADIUS \}\)\?\.onClick\(\);/);
   });
 
   it("pointer type is read reactively via matchMedia('(pointer: coarse)') — not a one-shot check, not a viewport-width guess", () => {
@@ -1544,28 +1471,24 @@ describe("B668193 — canvas pins get a wider, nearest-centre tap target on a co
     expect(map).toMatch(/mq\.addEventListener\("change", on\)/);
   });
 
-  it("the resolver picks the NEAREST candidate within tolerance, not the topmost/last-drawn one Leaflet's own canvas hit-test would pick", () => {
-    const map = src("components/FoodMap.jsx");
-    const resolver = map.slice(map.indexOf("coarse-pointer nearest-centre tap resolver"), map.indexOf("const showCappedNotice"));
+  it("the resolver picks the NEAREST candidate within tolerance, not the topmost/last-drawn one", () => {
+    const pins = src("lib/foodPins.js");
+    const resolver = pins.slice(pins.indexOf("export function resolveTap"));
     expect(resolver).toMatch(/let best = null, bestDist = Infinity;/);
     expect(resolver).toMatch(/if \(dist <= limit && dist < bestDist\) \{ bestDist = dist; best = cand; \}/);
-    // Never picks the last match unconditionally (that would be the draw-order-wins bug this
-    // item exists to avoid) — the comparison against bestDist is what makes it "nearest."
-    expect(resolver).not.toMatch(/best = cand;\s*\n\s*\}\s*\n\s*best\?\.onClick/);
   });
 
   it("the tap-target floor only widens the HIT AREA, never the drawn radius — visual density is untouched", () => {
     const map = src("components/FoodMap.jsx");
     expect(map).toMatch(/const TOUCH_MIN_TAP_RADIUS = 22;/);
-    expect(map).toMatch(/const limit = Math\.max\(cand\.radius, TOUCH_MIN_TAP_RADIUS\);/);
-    // The drawn circleMarker's own `radius:` option is computed identically to before this item
-    // (still just `drawnRadius`) — TOUCH_MIN_TAP_RADIUS never feeds into what's actually painted.
-    expect(map).not.toMatch(/radius: .*TOUCH_MIN_TAP_RADIUS/);
+    const pins = src("lib/foodPins.js");
+    // The drawn circle's own radius (`r`) never reads the tap floor — it only feeds resolveTap's limit.
+    expect(pins).not.toMatch(/\br: .*(TOUCH_MIN_TAP_RADIUS|minTapRadius)/);
   });
 
-  it("the resolver stands down while pinMode is active, so tapping an existing pin can't also drop a new manual pin at that spot", () => {
+  it("while pinMode is active a click only drops a pin — tapping an existing pin can't also open it", () => {
     const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/if \(!map \|\| !coarsePointer \|\| pinMode\) return undefined;/);
+    expect(map).toMatch(/if \(lv\.pinMode\) \{ lv\.onDropPin\?\.\(e\.lngLat\.lat, e\.lngLat\.lng\); return; \}/);
   });
 });
 
@@ -1833,19 +1756,17 @@ describe("FoodMap — hollow ring pin for a flagged-but-unvisited place, never a
   const map = src("components/FoodMap.jsx");
 
   it("defines a dedicated wishlist colour, distinct from the rating ramp / manual / unlogged colours", () => {
-    expect(map).toMatch(/wishlist:\s*"#3B7DDE"/);
+    expect(src("lib/foodPins.js")).toMatch(/wishlist:\s*"#3B7DDE"/);
   });
 
-  it("addHollowPin draws with zero fill opacity — a ring, never a filled marker", () => {
-    const fn = map.slice(map.indexOf("const addHollowPin"), map.indexOf("// HIS places"));
-    expect(fn).toMatch(/fillColor:\s*COLORS\.wishlist,\s*fillOpacity:\s*0,/);
-    expect(fn).toMatch(/color:\s*isSelected \? SELECTED_ACCENT : COLORS\.wishlist,/);
+  it("a want-to-try pin draws with zero fill opacity — a ring, never a filled marker", () => {
+    const pins = src("lib/foodPins.js");
+    expect(pins).toMatch(/push\("hollow", lat, lon, \{ r: drawn, sw: isSelected \? 4 : strokeWeight \+ 1, sc: isSelected \? SELECTED_ACCENT : COLORS\.wishlist, c: COLORS\.wishlist, fo: 0,/);
   });
 
   it("wishlist pins are drawn in the same unconditional section as loggedPlaces/manualPins — OUTSIDE the tooSmall-gated block, so they survive the zoomed-out gate", () => {
-    const drawEffect = map.slice(map.indexOf("Redraw markers"), map.indexOf("}, [places, loggedPlaces"));
-    const gateIdx = drawEffect.indexOf("const REFERENCE_PIN");
-    const hisPlacesBlock = drawEffect.slice(0, gateIdx);
+    const drawEffect = map.slice(map.indexOf("Redraw the pins whenever"), map.indexOf("const showCappedNotice"));
+    const hisPlacesBlock = drawEffect.slice(0, drawEffect.indexOf("const REFERENCE_PIN"));
     expect(hisPlacesBlock).toMatch(/for \(const p of wishlistPlaces \|\| \[\]\)/);
     expect(hisPlacesBlock).toMatch(/for \(const pin of wishlistManualPins \|\| \[\]\)/);
     expect(hisPlacesBlock).toMatch(/addHollowPin\(/);
@@ -2673,11 +2594,12 @@ describe("B842528 (2026-08-28) — continuous marker scaling REVERTED: it drew m
     expect(map).not.toMatch(/rendererRef/);
   });
 
-  it("the revert is documented with its root cause and the measured evidence, so a future session does not re-add the same mechanism blind", () => {
+  it("the B842528 class (a pin drawn at the wrong place mid-zoom) cannot exist now: pins are map data the GPU places, there is no per-frame marker transform to double up", () => {
     const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/B842528/);
-    expect(map).toMatch(/double transform/i);
-    expect(map).toMatch(/verify-marker-position\.mjs/);
+    expect(map).toMatch(/Pins are ONE GeoJSON source drawn by MapLibre circle layers/);
+    expect(map).not.toMatch(/setRadius|_updatePath|zoomanim/);
+    // The globe harness checks the pixel at a pin's projected spot (ui-audit/verify-food-globe.mjs FAR-SIDE / TAP arms).
+    expect(existsSync(join(REPO, "ui-audit", "verify-food-globe.mjs"))).toBe(true);
   });
 
   it("a real headless-browser guard exists proving the mechanism (ui-audit/verify-marker-position.mjs), not just the scratch-repro one", () => {

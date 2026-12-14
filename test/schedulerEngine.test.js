@@ -190,12 +190,12 @@ describe("anti-drift: the calendar-lag wiring exists VERBATIM in src + mirror", 
     expect(mjs).toMatch(/dep\.lagUnit === "calendar" \? addD\(base, n\) : addBD\(base, n\)/);
   });
   it("normPreds carries lagUnit:'calendar' through in both", () => {
-    expect(src).toMatch(/x\.lagUnit === "calendar" \? \{lagUnit: "calendar"\} : \{\}/);
-    expect(mjs).toMatch(/x\.lagUnit === "calendar" \? \{lagUnit: "calendar"\} : \{\}/);
+    expect(src).toMatch(/x\.lagUnit === "calendar" \|\| x\.lagUnit === "month" \? \{lagUnit: x\.lagUnit\} : \{\}/);
+    expect(mjs).toMatch(/x\.lagUnit === "calendar" \|\| x\.lagUnit === "month" \? \{lagUnit: x\.lagUnit\} : \{\}/);
   });
-  it("parsePreds tokenizes the (cd|d) unit suffix in both", () => {
-    expect(src).toMatch(/\(cd\|d\)\?\$/);
-    expect(mjs).toMatch(/\(cd\|d\)\?\$/);
+  it("parsePredsChecked tokenizes the lag-unit suffix ([a-z]+, resolved through LAG_UNITS) in both", () => {
+    expect(src).toMatch(/\(\[a-z\]\+\)\?\$/);
+    expect(mjs).toMatch(/\(\[a-z\]\+\)\?\$/);
   });
 });
 
@@ -548,7 +548,7 @@ describe("anti-drift: the schedule-input fixes still exist in the real source", 
     expect(src).toMatch(/if \(!raw\) \{ updateTask\(id,\{\[col\]:""\}\); return; \}/);
   });
   it("predecessor edits go through validatePredEdit (self / unknown / cycle)", () => {
-    expect(src).toMatch(/validatePredEdit\(proj\?\.tasks \|\| tasks, id, parsePreds\(val\)\)/);
+    expect(src).toMatch(/validatePredEdit\(proj\?\.tasks \|\| tasks, id, checked\.preds\)/);
     expect(src).toMatch(/would create a circular dependency/);
     expect(src).toMatch(/const validatePredEdit = \(tasks, id, parsed\) =>/);
   });
@@ -4236,7 +4236,9 @@ describe("NEW-1 — false-conflict fixes are wired into the real source (anti-dr
     expect(src).toMatch(/t\._sid \? t : \{ \.\.\.t, _sid: `legacy:\$\{pid\}:\$\{t\.id\}` \}/); // normalizeIds
   });
   it("duplicateTask mints a fresh _sid rather than inheriting the source's", () => {
-    expect(src).toMatch(/const copy = \{\.\.\.src, id: nid, _sid: _mintTaskSid\(\),/);
+    // minted at the top of duplicateTask (so the Focus pin for the new row can name it), never src's
+    expect(src).toMatch(/const duplicateTask = useCallback\(\(taskId\) => \{\s*const sid = _mintTaskSid\(\);/);
+    expect(src).toMatch(/const copy = \{\.\.\.src, id: nid, _sid: sid,/);
   });
   it("pasteTaskAfter mints fresh sids on copy, preserves them on cut (a move)", () => {
     expect(src).toMatch(/_sid: cb\.mode === "cut" \? t\._sid : _mintTaskSid\(\),/);

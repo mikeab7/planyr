@@ -49,8 +49,10 @@ describe("one definition of the Site Plan map", () => {
   it("Food and the map finder use the SAME vector-label helper (never a Food-only copy)", () => {
     const food = stripComments(read("src/workspaces/food/components/FoodMap.jsx"));
     const finder = stripComments(mapFinderSource());
-    for (const code of [food, finder]) expect(code).toMatch(/(from |import\()"(\.\.\/)+shared\/basemaps\/vectorLabelLayer\.js"/);
-    expect(food).not.toMatch(/maplibre|buildVectorStyle/);
+    expect(finder).toMatch(/(from |import\()"(\.\.\/)+shared\/basemaps\/vectorLabelLayer\.js"/);
+    // Food is MapLibre now: its labels come from the shared glBasemap style builder (same providers, same layers).
+    expect(food).toMatch(/shared\/basemaps\/glBasemap\.js/);
+    expect(food).not.toMatch(/from "leaflet"|import\("leaflet"\)/);
   });
 
   it("Food's DEFAULT is Satellite; Hybrid is the second option; a legacy stored \"siteplan\" (and any junk) migrates to Satellite", () => {
@@ -106,9 +108,9 @@ describe("layer stacks", () => {
   it("the offered choices are exactly Satellite (default) then Hybrid, each with its own credit", () => {
     expect(FOOD_BASEMAP_CHOICES.map((c) => c.key)).toEqual(["satellite", "hybrid"]);
     expect(FOOD_BASEMAP_CHOICES.map((c) => c.label)).toEqual(["Satellite", "Hybrid"]);
-    // Satellite: the imagery credit only (no vector source drawn → no OpenFreeMap credit). Hybrid: both.
-    expect(basemapAttribution(SATELLITE_BASEMAP)).toBe(BASEMAPS.esri.attr);
-    expect(basemapAttribution(SATELLITE_BASEMAP)).not.toContain("OpenFreeMap");
+    // Both draw OpenFreeMap/OSM data (Satellite: country lines + names only), so both carry that credit.
+    expect(basemapAttribution(SATELLITE_BASEMAP)).toContain(BASEMAPS.esri.attr);
+    expect(basemapAttribution(SATELLITE_BASEMAP)).toContain("OpenFreeMap");
     expect(basemapAttribution(HYBRID_BASEMAP)).toContain(BASEMAPS.esri.attr);
     expect(basemapAttribution(HYBRID_BASEMAP)).toContain("OpenFreeMap");
   });

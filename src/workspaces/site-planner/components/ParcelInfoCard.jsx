@@ -4,6 +4,8 @@ import { PinIcon, EmptyCircleIcon, WarnTriangleIcon } from "./icons.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import ParcelRequestLink from "./ParcelRequestLink.jsx";
 import ParcelCopyNote from "./ParcelCopyNote.jsx";
+import StatewideLotNote from "./StatewideLotNote.jsx";
+import { isBlankStatewideLot } from "../lib/statewideLot.js";
 
 /* ParcelInfoCard (B233, reshaped by NEW-1) — the card that drops in under the map
  * finder's search pill after a "Go". FOUR distinct states: found (the parcel's key
@@ -100,7 +102,11 @@ export default function ParcelInfoCard({
 
   const found = info.status === "found";
   const noSource = info.status === "no-source"; // B1597232 — this county has no parcel source wired at all
-  const { primary, more } = found ? parcelCardRows(info.attrs, { acct: info.acct, acres: info.acres }) : { primary: [], more: [] };
+  const rows = found ? parcelCardRows(info.attrs, { acct: info.acct, acres: info.acres }) : { primary: [], more: [] };
+  // NEW-2 (2026-12-13) — a lot the statewide layer holds only as an outline: its acreage is the outline's, and the row says so (never 0 or empty).
+  const blankOutline = found && isBlankStatewideLot(info.county, info.attrs);
+  const primary = blankOutline ? rows.primary.map((r) => (r.label === "Acreage (measured)" ? { ...r, label: "Acreage (measured from outline)" } : r)) : rows.primary;
+  const { more } = rows;
 
   return (
     <div style={{
@@ -163,6 +169,8 @@ export default function ParcelInfoCard({
           {/* NEW-1 (2026-10-29) — a lot that came from a COPY of the county's data says so, with the date, and offers the
               request; an official county / statewide row renders nothing here. */}
           <ParcelCopyNote county={info.county} testId="parcel-card-copy" />
+          {/* NEW-1/NEW-2 (2026-12-13) — a statewide-layer lot says where it came from and how old that copy is, and a lot with no details says so once. */}
+          <StatewideLotNote county={info.county} attrs={info.attrs} testId="parcel-card-statewide" />
 
           {/* NEW-1/2/3 (2026-11-12) — a layer that stacked several rows on this spot (co-owners, a second overlapping lot, two records of one id) says so in one plain line (lib/parcelStack.js). */}
           {info.stackNote && <div data-testid="parcel-card-stack" style={{ marginTop: 8, fontSize: 11, lineHeight: 1.45, color: "var(--text-secondary)" }}>{info.stackNote}</div>}

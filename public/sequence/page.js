@@ -179,9 +179,11 @@
     durTooltip: () => durTooltip,
     fmtPreds: () => fmtPreds,
     fmtTaskDuration: () => fmtTaskDuration,
+    lagWords: () => lagWords,
     normPreds: () => normPreds,
     parseDurationInput: () => parseDurationInput,
     parsePreds: () => parsePreds,
+    parsePredsChecked: () => parsePredsChecked,
     resolveDuration: () => resolveDuration,
     resolveTaskSpan: () => resolveTaskSpan,
     rollForwardToWorkday: () => rollForwardToWorkday,
@@ -195,29 +197,62 @@
     if (!Array.isArray(arr)) return [];
     return arr.map((x) => {
       if (x === null || x === void 0) return null;
-      if (typeof x === "object") return { id: x.id, type: (x.type || "FS").toUpperCase(), lag: x.lag || 0, ...x.lagUnit === "calendar" ? { lagUnit: "calendar" } : {} };
+      if (typeof x === "object") return { id: x.id, type: (x.type || "FS").toUpperCase(), lag: x.lag || 0, ...x.lagUnit === "calendar" || x.lagUnit === "month" ? { lagUnit: x.lagUnit } : {} };
       if (typeof x === "number" && !isNaN(x)) return { id: x, type: "FS", lag: 0 };
       return null;
     }).filter(Boolean);
   };
-  var parsePreds = (raw) => {
+  var LAG_UNITS = [
+    { re: /^(mo|mos|mon|mons|month|months)$/, kind: "month" },
+    { re: /^(w|wk|wks|week|weeks)$/, kind: "week" },
+    { re: /^(cd|cds|ed|eds|calday|caldays|elapsed)$/, kind: "calendar" },
+    { re: /^(d|day|days|wd|wds|workday|workdays)$/, kind: "work" }
+  ];
+  var PRED_HELP = "try 12, 12FS+6mo, 3SS-2w, 4FF+10cd";
+  var MAX_LAG = 1e5;
+  var parsePredsChecked = (raw) => {
     const str = String(raw || "").trim();
-    if (!str) return [];
-    return str.split(/[,;]/).map((p) => {
-      p = p.trim();
-      if (!p) return null;
-      const m = p.match(/^(\d+)\s*(FS|FF|SS|SF)?\s*([+-]\s*\d+)?\s*(cd|d)?$/i);
-      if (!m) return null;
-      const lag = m[3] ? parseInt(m[3].replace(/\s/g, "")) : 0;
-      const cal = lag !== 0 && /^cd$/i.test(m[4] || "");
-      return { id: parseInt(m[1]), type: (m[2] || "FS").toUpperCase(), lag, ...cal ? { lagUnit: "calendar" } : {} };
-    }).filter(Boolean);
+    const preds = [], errors = [];
+    if (!str) return { preds, errors };
+    str.split(/[,;]/).forEach((piece) => {
+      const p = piece.trim();
+      if (!p) return;
+      const m = p.match(/^(\d+)\s*(FS|FF|SS|SF)?\s*([+-]\s*\d+)?\s*([a-z]+)?$/i);
+      if (!m) {
+        errors.push(`Couldn't read "${p}": ${PRED_HELP}`);
+        return;
+      }
+      let lag = m[3] ? parseInt(m[3].replace(/\s/g, "")) : 0;
+      let unit = "work";
+      if (m[4]) {
+        const hit = LAG_UNITS.find((u) => u.re.test(m[4].toLowerCase()));
+        if (!hit) {
+          errors.push(`Unknown lag unit "${m[4]}" in "${p}": use d (working days), w (weeks), cd (calendar days), or mo (months)`);
+          return;
+        }
+        unit = hit.kind;
+      }
+      if (unit === "week") {
+        lag *= 5;
+        unit = "work";
+      }
+      lag = Math.max(-MAX_LAG, Math.min(MAX_LAG, lag));
+      const lagUnit = lag !== 0 && unit === "calendar" ? "calendar" : lag !== 0 && unit === "month" ? "month" : null;
+      preds.push({ id: parseInt(m[1]), type: (m[2] || "FS").toUpperCase(), lag, ...lagUnit ? { lagUnit } : {} });
+    });
+    return { preds, errors };
+  };
+  var parsePreds = (raw) => parsePredsChecked(raw).preds;
+  var lagWords = (p) => {
+    const n = Math.abs(p.lag || 0);
+    if (p.lagUnit === "month") return `${n} month${n === 1 ? "" : "s"}`;
+    return `${n} ${p.lagUnit === "calendar" ? "calendar" : "working"} day${n === 1 ? "" : "s"}`;
   };
   var fmtPreds = (preds) => normPreds(preds).map((p) => {
     let s = String(p.id);
     if (p.type !== "FS" || p.lag !== 0) {
       s += p.type;
-      if (p.lag !== 0) s += (p.lag > 0 ? "+" : "") + p.lag + (p.lagUnit === "calendar" ? "cd" : "d");
+      if (p.lag !== 0) s += (p.lag > 0 ? "+" : "") + p.lag + (p.lagUnit === "calendar" ? "cd" : p.lagUnit === "month" ? "mo" : "d");
     }
     return s;
   }).join(", ");
@@ -273,7 +308,7 @@
   };
   var constrainedStartFrom = (pred, dep, taskDur) => {
     const lag = dep.lag || 0;
-    const addLag = (base, n) => dep.lagUnit === "calendar" ? addD(base, n) : addBD(base, n);
+    const addLag = (base, n) => dep.lagUnit === "month" ? rollForwardToWorkday(addCalendarMonths(base, n)) : dep.lagUnit === "calendar" ? addD(base, n) : addBD(base, n);
     switch ((dep.type || "FS").toUpperCase()) {
       case "FS":
         return addLag(addBD(pred.end, 1), lag);
@@ -1214,6 +1249,7 @@
     const hit = normPreds(task.predecessors).find((p) => {
       const lagN = Math.abs(Number(p.lag) || 0);
       if (!lagN) return false;
+      if (p.lagUnit === "month") return false;
       const lagUnit = p.lagUnit === "calendar" ? "calendar" : "business";
       return lagUnit === leadUnit && Math.abs(lagN - Number(lead.n)) <= 1;
     });
@@ -1844,6 +1880,74 @@
   };
   var _mIdArr = (a) => Array.isArray(a) && a.length > 0 && a.every((e) => _mIsObj(e) && "id" in e);
   var _mKeyOf = (e) => _mIsObj(e) && e._sid != null ? "sid:" + e._sid : e && e.id;
+  var _isTaskList = (a) => Array.isArray(a) && a.length > 0 && a.every((e) => _mIsObj(e) && e._sid != null);
+  var _toSidSpace = (tasks) => {
+    const sidOf = _taskSidMap(tasks), ref = (id) => id == null ? id : sidOf.get(id) ?? "id:" + id;
+    return tasks.map((t) => {
+      const { id, ...rest } = t;
+      if (rest.parentId != null) rest.parentId = ref(rest.parentId);
+      if (Array.isArray(rest.predecessors)) rest.predecessors = rest.predecessors.map((p) => p && p.id != null ? { ...p, id: ref(p.id) } : p);
+      if (rest.deadlineForTaskId != null) rest.deadlineForTaskId = ref(rest.deadlineForTaskId);
+      if (rest.minMeetingsAfter && rest.minMeetingsAfter.taskId != null) rest.minMeetingsAfter = { ...rest.minMeetingsAfter, taskId: ref(rest.minMeetingsAfter.taskId) };
+      return rest;
+    });
+  };
+  var _fromSidSpace = (tasks) => {
+    const idOf = /* @__PURE__ */ new Map();
+    tasks.forEach((t, i) => {
+      if (t && t._sid != null) idOf.set(t._sid, i + 1);
+    });
+    const ref = (r) => idOf.get(r);
+    return tasks.map((t, i) => {
+      const out = { ...t, id: i + 1 };
+      if (out.parentId != null) out.parentId = ref(out.parentId) ?? null;
+      if (Array.isArray(out.predecessors)) {
+        const seen = /* @__PURE__ */ new Set();
+        out.predecessors = out.predecessors.flatMap((p) => {
+          if (!(p && p.id != null)) return [p];
+          const id = ref(p.id);
+          if (id == null || seen.has(id)) return [];
+          seen.add(id);
+          return [{ ...p, id }];
+        });
+      }
+      if (out.deadlineForTaskId != null) out.deadlineForTaskId = ref(out.deadlineForTaskId) ?? null;
+      if (out.minMeetingsAfter && out.minMeetingsAfter.taskId != null) {
+        const id = ref(out.minMeetingsAfter.taskId);
+        if (id != null) out.minMeetingsAfter = { ...out.minMeetingsAfter, taskId: id };
+        else delete out.minMeetingsAfter;
+      }
+      return out;
+    });
+  };
+  var _mergeIdArrays = (base, ours, theirs) => {
+    const bArr = Array.isArray(base) ? base : [];
+    const byKey = (arr) => {
+      const m = /* @__PURE__ */ new Map();
+      arr.forEach((e) => {
+        const k = _mKeyOf(e);
+        if (!m.has(k)) m.set(k, e);
+      });
+      return m;
+    };
+    const bM = byKey(bArr), tM = byKey(theirs), oSeen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const e of ours) {
+      const k = _mKeyOf(e);
+      if (oSeen.has(k)) continue;
+      oSeen.add(k);
+      const inT = tM.has(k), inB = bM.has(k);
+      if (inT) out.push(mergeCloudDoc(inB ? bM.get(k) : void 0, e, tM.get(k)));
+      else if (!(inB && _mEq(e, bM.get(k)))) out.push(e);
+    }
+    for (const e of theirs) {
+      const k = _mKeyOf(e);
+      if (oSeen.has(k)) continue;
+      const inB = bM.has(k);
+      if (!(inB && _mEq(e, bM.get(k)))) out.push(e);
+    }
+    return out;
+  };
   var mergeCloudDoc = (base, ours, theirs) => {
     if (_mEq(ours, theirs)) return theirs;
     if (_mEq(ours, base)) return theirs;
@@ -1851,32 +1955,11 @@
     const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
     if (Array.isArray(ours) && Array.isArray(theirs)) {
       if (!_mIdArr(ours) || !_mIdArr(theirs)) return ours;
-      const bArr = Array.isArray(base) ? base : [];
-      const byKey = (arr) => {
-        const m = /* @__PURE__ */ new Map();
-        arr.forEach((e) => {
-          const k = _mKeyOf(e);
-          if (!m.has(k)) m.set(k, e);
-        });
-        return m;
-      };
-      const bM = byKey(bArr), tM = byKey(theirs), oSeen = /* @__PURE__ */ new Set();
-      const out2 = [];
-      for (const e of ours) {
-        const k = _mKeyOf(e);
-        if (oSeen.has(k)) continue;
-        oSeen.add(k);
-        const inT = tM.has(k), inB = bM.has(k);
-        if (inT) out2.push(mergeCloudDoc(inB ? bM.get(k) : void 0, e, tM.get(k)));
-        else if (!(inB && _mEq(e, bM.get(k)))) out2.push(e);
+      if (_isTaskList(ours) && _isTaskList(theirs)) {
+        const bArr = Array.isArray(base) ? base : [];
+        return _fromSidSpace(_mergeIdArrays(_toSidSpace(bArr.map((e) => _mIsObj(e) ? e : {})), _toSidSpace(ours), _toSidSpace(theirs)));
       }
-      for (const e of theirs) {
-        const k = _mKeyOf(e);
-        if (oSeen.has(k)) continue;
-        const inB = bM.has(k);
-        if (!(inB && _mEq(e, bM.get(k)))) out2.push(e);
-      }
-      return out2;
+      return _mergeIdArrays(base, ours, theirs);
     }
     if (!_mIsObj(ours) || !_mIsObj(theirs)) return ours;
     const b = _mIsObj(base) ? base : {};
@@ -8039,6 +8122,7 @@ ${extraNote}` : list;
     startIdx: Math.max(0, winTop - WIN_OVER),
     endIdx: Math.min(total, winTop + WIN_CHUNK + Math.ceil(viewH / ROW_H) + 1 + WIN_OVER)
   });
+  var emptyPadRows = (vh) => Math.max(8, Math.ceil(vh / ROW_H) - 4);
   var GRID_SCROLL_MEMO = /* @__PURE__ */ new Map();
   var GANTT_SCROLL_MEMO = /* @__PURE__ */ new Map();
   var escapeHtml = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -8374,7 +8458,7 @@ ${extraNote}` : list;
       if (onScroll) onScroll(e);
     };
     const { startIdx, endIdx } = rowWindow(winTop, ref.current ? ref.current.clientHeight : window.innerHeight, tasks.length);
-    const emptyPad = Math.max(100, Math.ceil(vh / ROW_H) + 40);
+    const emptyPad = emptyPadRows(vh);
     const _zoom = (dir) => {
       if (onZoomChange) onZoomChange(dir > 0 ? Math.min(80, Math.ceil(ppd * 1.35)) : Math.max(1, Math.floor(ppd / 1.35)));
     };
@@ -11197,27 +11281,38 @@ ${resizeScript}
         SF: `Until task ${p.id} starts`
       }[p.type] || `After task ${p.id} finishes`;
       if (!p.lag) return base;
-      const n = Math.abs(p.lag), unit = p.lagUnit === "calendar" ? "calendar" : "working";
-      const days = `${n} ${unit} day${n === 1 ? "" : "s"}`;
+      const days = lagWords(p);
       return p.lag > 0 ? `${base}, then ${days}` : `${base}, ${days} earlier`;
     }).join(" · ");
   };
   function PredEditor({ seedVal, taskId, colKey, commit, commitAndAdvance, setEdit, tabStep }) {
     const [hint, setHint] = useState5(() => predLagPlainEnglish(seedVal));
+    const [bad, setBad] = useState5("");
     return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
       "input",
       {
         ...NO_AUTOFILL,
         autoFocus: true,
         className: "ei",
-        placeholder: "e.g. 2, 3SS, 4FF+2d  ·  add 'cd' for calendar days",
+        placeholder: "e.g. 2, 3SS, 4FF+2d, 12FS+6mo",
         defaultValue: seedVal,
-        onChange: (e) => setHint(predLagPlainEnglish(e.target.value)),
-        onBlur: (e) => commit(taskId, colKey, e.target.value),
+        onChange: (e) => {
+          setHint(predLagPlainEnglish(e.target.value));
+          setBad("");
+        },
+        onBlur: (e) => {
+          if (commit(taskId, colKey, e.target.value) === false) setBad(parsePredsChecked(e.target.value).errors.join(" · "));
+        },
         onKeyDown: (e) => {
           if (e.key === "Enter") {
             e.nativeEvent.stopImmediatePropagation();
-            commitAndAdvance(taskId, colKey, e.target.value);
+            const t = e.target.value;
+            if (parsePredsChecked(t).errors.length) {
+              setBad(parsePredsChecked(t).errors.join(" · "));
+              commit(taskId, colKey, t);
+              return;
+            }
+            commitAndAdvance(taskId, colKey, t);
             return;
           }
           if (e.key === "Escape") {
@@ -11228,7 +11323,14 @@ ${resizeScript}
           if (e.key === "Tab") {
             e.preventDefault();
             e.nativeEvent.stopImmediatePropagation();
-            commit(taskId, colKey, e.target.value);
+            const t = e.target.value;
+            const errs = parsePredsChecked(t).errors;
+            if (errs.length) {
+              setBad(errs.join(" · "));
+              commit(taskId, colKey, t);
+              return;
+            }
+            commit(taskId, colKey, t);
             tabStep(e.shiftKey);
           }
         }
@@ -11252,7 +11354,7 @@ ${resizeScript}
       whiteSpace: "normal",
       pointerEvents: "none",
       fontFamily: "'Inter', system-ui, sans-serif"
-    } }, hint ? /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--txt,#1f2328)", marginBottom: 3 } }, hint) : null, /* @__PURE__ */ React.createElement("div", { style: { color: "var(--mut,#57606a)" } }, "'d' = working days · 'cd' = calendar days (weekends counted)")));
+    } }, bad ? /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--danger,#d83a3a)", marginBottom: 3 } }, bad, ". Not saved yet: fix it or press Esc to cancel.") : null, hint ? /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--txt,#1f2328)", marginBottom: 3 } }, hint) : null, /* @__PURE__ */ React.createElement("div", { style: { color: "var(--mut,#57606a)" } }, "'d' = working days · 'w' = weeks · 'cd' = calendar days · 'mo' = calendar months")));
   }
   var TASK_ICON_PX = 16;
   var TASK_ICON_GAP = 2;
@@ -11790,7 +11892,7 @@ ${resizeScript}
             if (trace && trace.driver) {
               const { dep, predTask } = trace.driver;
               const typeWord = { FS: "finish-to-start", SS: "start-to-start", FF: "finish-to-finish", SF: "start-to-finish" }[(dep.type || "FS").toUpperCase()] || "finish-to-start";
-              const lagPhrase = dep.lag ? `, plus a ${Math.abs(dep.lag)}-${dep.lagUnit === "calendar" ? "calendar" : "working"}-day lag (${typeWord}),` : ` (${typeWord}, no lag)`;
+              const lagPhrase = dep.lag ? `, plus a lag of ${lagWords(dep)} (${typeWord}),` : ` (${typeWord}, no lag)`;
               traceLines.push(`Driven by "${predTask.name || "task " + predTask.id}", finishing ${fmtD(predTask.end || predTask.start)}${lagPhrase} ready no earlier than ${fmtD(trace.earliestDate)}.`);
               if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (agenda closed ${fmtD(sk.deadline)}, before the packet was ready)`).join("; ")}.`);
             }
@@ -12019,7 +12121,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const localRef = useRef6(null);
     const ref = scrollRef || localRef;
     const vh = (ref.current?.clientHeight || window.innerHeight) - 80;
-    const emptyPad = Math.max(100, Math.ceil(vh / ROW_H) + 40);
+    const emptyPad = emptyPadRows(vh);
     const totalRows = tasks.length + emptyPad;
     const { startIdx, endIdx } = rowWindow(winTop, ref.current?.clientHeight || window.innerHeight, totalRows);
     const isDraggingCells = useRef6(false);
@@ -12682,7 +12784,12 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         }
         updateTask(id, { durValue: parsed.value, durUnit: parsed.unit });
       } else if (col === "predecessors") {
-        const { preds, selfRemoved, unknownIds, cyclic, ancestor } = validatePredEdit(proj?.tasks || tasks, id, parsePreds(val));
+        const checked = parsePredsChecked(val);
+        if (checked.errors.length) {
+          showToast(checked.errors.join(" · "));
+          return false;
+        }
+        const { preds, selfRemoved, unknownIds, cyclic, ancestor } = validatePredEdit(proj?.tasks || tasks, id, checked.preds);
         if (selfRemoved) showToast(`Task ${id} can't be its own predecessor — removed.`);
         else if (cyclic.length) showToast(`That would create a circular dependency (task ${cyclic.join(", ")}) — ignored.`);
         else if (ancestor.length) showToast(`Task ${ancestor.join(", ")} is this task's own summary row — a summary's dates come FROM its tasks, not the other way around. Ignored.`);
@@ -12702,7 +12809,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         const ri = tasks.findIndex((t) => t.id === taskId);
         if (isHealthOp ? selTouchesRow(selRange, ri) : inRange(ri, ci)) {
           if (col === "name" || col === "notes" || col === "predecessors") {
-            applyUpdate(taskId, col, val);
+            return applyUpdate(taskId, col, val);
           } else {
             for (const r of selRowsOf(selRange, tasks.length - 1)) {
               if (!isHealthOp && !inRange(r, ci)) continue;
@@ -12713,16 +12820,16 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           return;
         }
       }
-      applyUpdate(taskId, col, val);
+      return applyUpdate(taskId, col, val);
     };
     const commit = (taskId, col, val) => {
-      applyCommit(taskId, col, val);
+      if (applyCommit(taskId, col, val) === false) return false;
       setEdit(null);
     };
     const commitAndAdvance = (taskId, col, val) => {
       const idxBefore = tasks.findIndex((t) => t.id === taskId);
       const nextIdBefore = tasks[idxBefore + 1]?.id ?? null;
-      commit(taskId, col, val);
+      if (commit(taskId, col, val) === false) return;
       if (nextIdBefore !== null) setSelectedId(nextIdBefore);
       if (col === "start" || col === "end" || col === "duration" || col === "predecessors") setSelRange(null);
     };
@@ -20217,7 +20324,34 @@ The current state is saved as a 'pre-restore' snapshot first.`,
         }
       });
     }, []);
+    const pinNewRowChain = (newSid, startParentId) => {
+      const live = latestData.current;
+      const rows = live ? live.projects[live.aPid]?.tasks || [] : [];
+      const sids = [newSid];
+      const seen = /* @__PURE__ */ new Set();
+      for (let p = startParentId; p != null && !seen.has(p); ) {
+        seen.add(p);
+        const par = rows.find((t) => t.id === p);
+        if (!par) break;
+        if (par._sid) sids.push(par._sid);
+        p = par.parentId;
+      }
+      setFocusPins((prev) => {
+        const n = new Set(prev);
+        sids.forEach((x) => n.add(x));
+        return n;
+      });
+    };
+    const lastVisualParentId = () => {
+      const live = latestData.current;
+      const rows = live ? live.projects[live.aPid]?.tasks || [] : [];
+      const vis = rows.length ? sortByVisualOrder(rows) : [];
+      const last = vis.length ? vis[vis.length - 1] : null;
+      return last ? last.parentId : null;
+    };
     const addTask = useCallback2(() => {
+      const sid = _mintTaskSid();
+      pinNewRowChain(sid, lastVisualParentId());
       setData((d) => {
         const pid = d.aPid;
         const maxId = Math.max(0, ...d.projects[pid].tasks.map((t) => t.id));
@@ -20225,7 +20359,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
         const visualOrder = sortByVisualOrder(d.projects[pid].tasks);
         const lastTask = visualOrder.length > 0 ? visualOrder[visualOrder.length - 1] : null;
         const newParentId = lastTask ? lastTask.parentId : null;
-        const task = mkt(id, "", "", "", newParentId);
+        const task = { ...mkt(id, "", "", "", newParentId), _sid: sid };
         let tasks = [...d.projects[pid].tasks, task];
         const anc = /* @__PURE__ */ new Set();
         {
@@ -20236,7 +20370,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             p = par ? par.parentId : null;
           }
         }
-        if (anc.size) tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true, focused: t.id === newParentId ? false : t.focused } : t);
+        if (anc.size) tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true } : t);
         const finalArr = sortByVisualOrder(tasks);
         revealRef.current = finalArr.indexOf(task) + 1;
         return { ...d, nTid: { ...d.nTid, [pid]: id + 1 }, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(finalArr) } } };
@@ -20288,6 +20422,13 @@ The current state is saved as a 'pre-restore' snapshot first.`,
       insertAboveAnchor(anchorId);
     }, [selectedId, selRange]);
     const insertTaskBelow = useCallback2((taskId) => {
+      const sid = _mintTaskSid();
+      {
+        const live = latestData.current;
+        const rows = live ? live.projects[live.aPid]?.tasks || [] : [];
+        const tgt = rows.find((t) => t.id === taskId);
+        pinNewRowChain(sid, tgt ? tgt.parentId : null);
+      }
       setData((d) => {
         const pid = d.aPid;
         const rawTasks = d.projects[pid].tasks;
@@ -20302,7 +20443,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
         const flatIdx = taskId !== null ? flatOrder.findIndex((t) => t.id === taskId) : flatOrder.length - 1;
         const targetTask = flatIdx >= 0 ? flatOrder[flatIdx] : null;
         const newParentId = targetTask ? targetTask.parentId : null;
-        const newTask = mkt(0, "", "", "", newParentId);
+        const newTask = { ...mkt(0, "", "", "", newParentId), _sid: sid };
         let tasks = [...rawTasks];
         if (!targetTask) {
           tasks.push(newTask);
@@ -20319,7 +20460,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             p = par ? par.parentId : null;
           }
         }
-        if (anc.size) tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true, focused: t.id === newParentId ? false : t.focused } : t);
+        if (anc.size) tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true } : t);
         revealRef.current = tasks.indexOf(newTask) + 1;
         return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(tasks) } } };
       });
@@ -20346,11 +20487,13 @@ The current state is saved as a 'pre-restore' snapshot first.`,
       });
     }, []);
     const addSubtask = useCallback2((taskId) => {
+      const sid = _mintTaskSid();
+      pinNewRowChain(sid, taskId);
       setData((d) => {
         const pid = d.aPid;
         const maxId = Math.max(0, ...d.projects[pid].tasks.map((t) => t.id));
         const id = Math.max(d.nTid[pid] ?? 1, maxId + 1);
-        const task = mkt(id, "", "", "", taskId);
+        const task = { ...mkt(id, "", "", "", taskId), _sid: sid };
         let tasks = [...d.projects[pid].tasks, task];
         const anc = /* @__PURE__ */ new Set([taskId]);
         {
@@ -20361,20 +20504,27 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             if (p != null) anc.add(p);
           }
         }
-        tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true, focused: t.id === taskId ? false : t.focused } : t);
+        tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true } : t);
         revealRef.current = id;
         return { ...d, nTid: { ...d.nTid, [pid]: id + 1 }, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks } } };
       });
       revealInserted();
     }, []);
     const duplicateTask = useCallback2((taskId) => {
+      const sid = _mintTaskSid();
+      {
+        const live = latestData.current;
+        const rows = live ? live.projects[live.aPid]?.tasks || [] : [];
+        const src0 = rows.find((t) => t.id === taskId);
+        pinNewRowChain(sid, src0 ? src0.parentId : null);
+      }
       setData((d) => {
         const pid = d.aPid;
         const tasks = d.projects[pid].tasks;
         const src = tasks.find((t) => t.id === taskId);
         if (!src) return d;
         const nid = Math.max(d.nTid[pid] ?? 1, Math.max(0, ...tasks.map((t) => t.id)) + 1);
-        const copy = { ...src, id: nid, _sid: _mintTaskSid(), name: src.name + " (Copy)", notes: src.notes.map((n) => ({ ...n })) };
+        const copy = { ...src, id: nid, _sid: sid, name: src.name + " (Copy)", notes: src.notes.map((n) => ({ ...n })) };
         const srcIdx = tasks.findIndex((t) => t.id === taskId);
         let newTasks = [...tasks];
         newTasks.splice(srcIdx + 1, 0, copy);
@@ -20387,7 +20537,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             p = par ? par.parentId : null;
           }
         }
-        if (anc.size) newTasks = newTasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true, focused: t.id === copy.parentId ? false : t.focused } : t);
+        if (anc.size) newTasks = newTasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true } : t);
         revealRef.current = newTasks.indexOf(copy) + 1;
         return { ...d, nTid: { ...d.nTid, [pid]: nid + 1 }, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(newTasks) } } };
       });
