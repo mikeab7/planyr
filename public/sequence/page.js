@@ -7785,7 +7785,7 @@ ${extraNote}` : list;
       };
       switch (col.k) {
         case "project":
-          return /* @__PURE__ */ React.createElement("td", { key: col.k, onClick: onCellClick, title: t.projLabel, style: { ...tdBase, color: "#1d4ed8", fontSize: 11 } }, t.projLabel);
+          return /* @__PURE__ */ React.createElement("td", { key: col.k, onClick: onCellClick, title: t.projLabel, style: { ...tdBase, color: "var(--blue)", fontSize: 11 } }, t.projLabel);
         case "id":
           return /* @__PURE__ */ React.createElement("td", { key: col.k, onClick: onCellClick, style: { ...tdBase, color: "var(--mut)", fontSize: 11 } }, t.id);
         case "parent":
@@ -7804,7 +7804,7 @@ ${extraNote}` : list;
                 if (e.key === "Escape") setLocalEdit(null);
               }
             }
-          ) : /* @__PURE__ */ React.createElement("span", { style: { color: "#1f2328", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", display: "block" } }, t.name));
+          ) : /* @__PURE__ */ React.createElement("span", { style: { color: "var(--txt)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", display: "block" } }, t.name));
         case "start":
           return /* @__PURE__ */ React.createElement("td", { key: col.k, onClick: onCellClick, style: { ...tdBase, fontSize: 11, color: "var(--mut)" } }, fmtDate(t.start));
         case "end":
@@ -8231,7 +8231,7 @@ ${extraNote}` : list;
         position: "sticky",
         top: 0,
         zIndex: 3,
-        background: "#fafbfc",
+        background: "var(--surf)",
         boxShadow: "inset -1px 0 0 var(--bd), inset 0 -1px 0 var(--bd2)"
       } }), displayCols.map((col) => {
         const isActive = masterSort.col === col.k;
@@ -8282,7 +8282,7 @@ ${extraNote}` : list;
               overflow: "hidden",
               cursor: sortable ? "pointer" : "grab",
               opacity: dragMCol === col.k ? 0.4 : 1,
-              background: "#fafbfc",
+              background: "var(--surf)",
               transition: "opacity .1s"
             }
           },
@@ -8323,7 +8323,7 @@ ${extraNote}` : list;
         position: "sticky",
         top: 0,
         zIndex: 3,
-        background: "#fafbfc",
+        background: "var(--surf)",
         boxShadow: "inset 0 -1px 0 var(--bd2)"
       } }))), /* @__PURE__ */ React.createElement("tbody", null, masterGroupBy === "project" ? (() => {
         return groupedRows.flatMap(({ projId, gRows, label, siteId, rank }, gi) => {
@@ -14222,7 +14222,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       card.appendChild(dotWrap);
       const text = document.createElement("span");
       const nameEl = document.createElement("div");
-      nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:#1f2328;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35;";
+      nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:var(--txt);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35;";
       nameEl.textContent = (taskName || "Task").toString();
       const subEl = document.createElement("div");
       subEl.style.cssText = "font-size:11px;font-weight:500;color:#15803d;line-height:1.35;";
@@ -14310,7 +14310,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       card.appendChild(dot);
       const text = document.createElement("span");
       const nameEl = document.createElement("div");
-      nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:#1f2328;line-height:1.35;";
+      nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:var(--txt);line-height:1.35;";
       nameEl.textContent = rowCount === 1 ? "1 row deleted" : `${rowCount} rows deleted`;
       const subEl = document.createElement("div");
       subEl.style.cssText = "font-size:11px;font-weight:500;color:#57606a;line-height:1.35;";
@@ -14360,7 +14360,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     cursor: "pointer",
     border: "1px solid #e5e7eb",
     background: "var(--bg)",
-    color: "#374151"
+    color: "var(--txt)"
   };
   function SuccessorPromptModal({ prompt, updateTask, onClose, onOpenTask }) {
     const { completedTask, projId, projName, successors } = prompt;
@@ -14427,7 +14427,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             fontFamily: "inherit",
             cursor: "pointer",
             border: cur === null ? "1.5px solid #6366f1" : "1px solid #d1d5db",
-            background: cur === null ? "#eef2ff" : "#f9fafb",
+            background: cur === null ? "var(--row-focus)" : "var(--surf)",
             color: cur === null ? "#4f46e5" : "#6b7280",
             fontWeight: cur === null ? 600 : 400
           }
@@ -14454,7 +14454,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
               fontFamily: "inherit",
               cursor: "pointer",
               border: sel ? `1.5px solid ${h.dot === "#ffffff" ? "#d1d5db" : h.dot}` : "1px solid #e5e7eb",
-              background: sel ? h.bar : "#f9fafb",
+              background: sel ? h.bar : "var(--surf)",
               color: sel ? HDARK[o.k] : "#6b7280",
               fontWeight: sel ? 600 : 400
             }
@@ -14482,7 +14482,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             padding: "10px 14px",
             borderRadius: 7,
             marginBottom: 8,
-            background: accent ? "#fafbff" : "#f9fafb",
+            background: accent ? "var(--row-focus)" : "var(--surf)",
             border: `1px solid ${accent ? "#e0e4f8" : "#e5e7eb"}`,
             borderLeft: activeId === task.id && rowOrder.length > 1 ? "3px solid #4f46e5" : void 0
           }
@@ -14490,7 +14490,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } }, /* @__PURE__ */ React.createElement("div", { style: {
           fontWeight: 500,
           fontSize: 13,
-          color: "#1f2328",
+          color: "var(--txt)",
           flex: 1,
           minWidth: 0,
           overflow: "hidden",
@@ -14575,7 +14575,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           display: "flex",
           alignItems: "center",
           justifyContent: "center"
-        } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "#16a34a", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("polyline", { points: "20 6 9 17 4 12" }))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, fontWeight: 600, color: "#16a34a", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 2 } }, "Task Completed"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1f2328", maxWidth: 340, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: completedTask.name }, completedTask.name))), /* @__PURE__ */ React.createElement(
+        } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "#16a34a", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("polyline", { points: "20 6 9 17 4 12" }))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, fontWeight: 600, color: "#16a34a", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 2 } }, "Task Completed"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--txt)", maxWidth: 340, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: completedTask.name }, completedTask.name))), /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: onClose,
@@ -14586,7 +14586,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           "✕"
         )), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#6b7280", marginTop: 8, paddingLeft: 42 } }, projName, " · ", successors.length, " successor", successors.length !== 1 ? "s" : "", " to review")),
         /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflowY: "auto", padding: "14px 20px" } }, readyToStart.length > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#6366f1", textTransform: "uppercase", letterSpacing: ".07em", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 } }, /* @__PURE__ */ React.createElement("span", { style: { width: 6, height: 6, borderRadius: "50%", background: "#6366f1" } }), " Ready to Start"), readyToStart.map((t) => /* @__PURE__ */ React.createElement(TaskRow, { key: t.id, task: t, accent: true }))), alreadyActive.length > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: ".07em", marginBottom: 8, marginTop: readyToStart.length ? 12 : 0, display: "flex", alignItems: "center", gap: 6 } }, /* @__PURE__ */ React.createElement("span", { style: { width: 6, height: 6, borderRadius: "50%", background: "#9ca3af" } }), " Already Active"), alreadyActive.map((t) => /* @__PURE__ */ React.createElement(TaskRow, { key: t.id, task: t, accent: false })))),
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "12px 20px", borderTop: "1px solid #e5e7eb", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, background: "#f9fafb", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "#9ca3af", marginRight: "auto" } }, changeCount > 0 ? `${changeCount} update${changeCount !== 1 ? "s" : ""} pending` : "No changes"), /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "12px 20px", borderTop: "1px solid var(--bd)", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, background: "var(--surf)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "#9ca3af", marginRight: "auto" } }, changeCount > 0 ? `${changeCount} update${changeCount !== 1 ? "s" : ""} pending` : "No changes"), /* @__PURE__ */ React.createElement(
           "button",
           {
             "data-successor-apply": "skip",
@@ -14656,8 +14656,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             if (e.key === "Escape") onCancel();
           }
         },
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "18px 20px 14px", borderBottom: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1f2328" } }, title), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#6b7280", marginTop: 6 } }, body, " Delete them too, or keep them — they'll move up to this task's parent, in the same order.")),
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, background: "#f9fafb" } }, /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "18px 20px 14px", borderBottom: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--txt)" } }, title), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#6b7280", marginTop: 6 } }, body, " Delete them too, or keep them — they'll move up to this task's parent, in the same order.")),
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, background: "var(--surf)" } }, /* @__PURE__ */ React.createElement(
           "button",
           {
             "data-delete-children-choice": "cancel",
@@ -14785,7 +14785,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             }
           }
         },
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 16px 10px", borderBottom: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1f2328", marginBottom: 8 } }, "Move ", sourceIds.length > 1 ? `${sourceIds.length} tasks` : "task", " to…"), /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 16px 10px", borderBottom: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--txt)", marginBottom: 8 } }, "Move ", sourceIds.length > 1 ? `${sourceIds.length} tasks` : "task", " to…"), /* @__PURE__ */ React.createElement(
           "input",
           {
             ...NO_AUTOFILL,
@@ -14820,8 +14820,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
               paddingLeft: 14 + o.level * 16,
               fontSize: 13,
               cursor: "pointer",
-              background: i === hi ? "#eff6ff" : "transparent",
-              color: o.id === null ? "#4b5563" : "#1f2328",
+              background: i === hi ? "var(--row-focus)" : "transparent",
+              color: o.id === null ? "var(--mut)" : "var(--txt)",
               fontStyle: o.id === null ? "italic" : "normal",
               whiteSpace: "nowrap",
               overflow: "hidden",
@@ -14830,7 +14830,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           },
           o.name
         ))),
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 16px", display: "flex", justifyContent: "flex-end", gap: 8, background: "#f9fafb", borderTop: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 16px", display: "flex", justifyContent: "flex-end", gap: 8, background: "var(--surf)", borderTop: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: onCancel,
@@ -16702,8 +16702,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
             e.target.value = "";
           }, style: { display: "none" } })
         ), /* @__PURE__ */ React.createElement("div", { style: { width: 1, height: 16, background: "var(--bd)" } }), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: refresh, disabled: busy, "aria-busy": busy || void 0, title: "Refresh" }, "↻"), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose }, "Close"))),
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 18px", fontSize: 11, color: "var(--mut)", background: "#fafbfc", borderBottom: "1px solid var(--bd)", flexShrink: 0 } }, "Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as ", /* @__PURE__ */ React.createElement("code", { style: { background: "#eef2ff", padding: "1px 4px", borderRadius: 2, fontSize: 10 } }, "pre-restore"), ". For an offline copy, ", /* @__PURE__ */ React.createElement("strong", null, "Backup file"), " downloads everything as .json — ", /* @__PURE__ */ React.createElement("strong", null, "Restore file"), " loads one back."),
-        /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto" } }, rows === null ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12, cursor: "progress" } }, "Loading…") : rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, loadFailed ? "Could not load version history." : "No snapshots yet."), /* @__PURE__ */ React.createElement("div", null, "If you've just enabled history, the ", /* @__PURE__ */ React.createElement("code", null, "planar_history"), " table needs to be created in Supabase.", /* @__PURE__ */ React.createElement("br", null), "See the setup SQL in the project README. Snapshots will appear here as you edit.")) : /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "#fafbfc", borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "When"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Schedule"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Label"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Projects"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Tasks"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Size"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Actions"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => {
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 18px", fontSize: 11, color: "var(--mut)", background: "var(--surf)", borderBottom: "1px solid var(--bd)", flexShrink: 0 } }, "Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as ", /* @__PURE__ */ React.createElement("code", { style: { background: "var(--row-focus)", padding: "1px 4px", borderRadius: 2, fontSize: 10 } }, "pre-restore"), ". For an offline copy, ", /* @__PURE__ */ React.createElement("strong", null, "Backup file"), " downloads everything as .json — ", /* @__PURE__ */ React.createElement("strong", null, "Restore file"), " loads one back."),
+        /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto" } }, rows === null ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12, cursor: "progress" } }, "Loading…") : rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, loadFailed ? "Could not load version history." : "No snapshots yet."), /* @__PURE__ */ React.createElement("div", null, "If you've just enabled history, the ", /* @__PURE__ */ React.createElement("code", null, "planar_history"), " table needs to be created in Supabase.", /* @__PURE__ */ React.createElement("br", null), "See the setup SQL in the project README. Snapshots will appear here as you edit.")) : /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "var(--surf)", borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "When"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Schedule"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Label"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Projects"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Tasks"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Size"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Actions"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => {
           const ls = labelStyle(r.label);
           return /* @__PURE__ */ React.createElement("tr", { key: r.id, style: { borderBottom: "1px solid var(--bd)" }, "data-testid": "history-row" }, /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, title: fmtAbs(r.created_at) }, fmtAgo(r.created_at)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, "data-testid": "history-schedule" }, scheduleNameOf(r)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", padding: "1px 7px", borderRadius: 9, fontSize: 10, fontWeight: 500, background: ls.bg, color: ls.fg } }, r.label || "auto")), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.project_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.task_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--mut)" } }, fmtBytes(r.byte_size)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doPreview(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Preview"), /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doDownload(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Download"), /* @__PURE__ */ React.createElement(
             "button",

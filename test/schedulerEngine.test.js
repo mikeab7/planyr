@@ -4571,7 +4571,7 @@ describe("B1873360/B1873361 — every cross-schedule display in MasterView/the s
     expect(renderBlock).not.toMatch(/groups\[t\.projName\]/);
   });
   it("the Project column, its sort, its autosize, and the jump tooltip all read projLabel — never the bare projName", () => {
-    expect(src).toMatch(/case "project":\s*\n\s*return <td key=\{col\.k\} onClick=\{onCellClick\} title=\{t\.projLabel\} style=\{\{\.\.\.tdBase,color:"#1d4ed8",fontSize:11\}\}>\{t\.projLabel\}<\/td>;/);
+    expect(src).toMatch(/case "project":\s*\n\s*return <td key=\{col\.k\} onClick=\{onCellClick\} title=\{t\.projLabel\} style=\{\{\.\.\.tdBase,color:"var\(--blue\)",fontSize:11\}\}>\{t\.projLabel\}<\/td>;/);
     expect(src).toMatch(/case "project":\s+av = `\$\{\(a\.projLabel\|\|""\)\.toLowerCase\(\)\}/);
     expect(src).toMatch(/case 'project': val = t\.projLabel\|\|''; break;/);
     expect(src).toMatch(/<button title=\{`Open row in \$\{t\.projLabel\}`\}/);
