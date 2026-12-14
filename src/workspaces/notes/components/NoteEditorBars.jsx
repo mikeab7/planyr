@@ -228,8 +228,14 @@ export function FindReplaceBar({ editor, find, onClose }) {
   useEffect(() => () => { if (editor && !editor.isDestroyed) editor.commands.setNoteSearch(""); }, [editor]);
 
   const step = (d) => editor?.commands.stepNoteSearch(d);
+  /* ⛔ A BUTTON-DRIVEN REPLACE HANDS FOCUS BACK TO THE DOCUMENT, WHICH IS WHAT KEEPS CTRL+Z WORKING. The Replace
+   * and Replace all buttons disable themselves the moment the last match is gone, and a disabled focused button
+   * drops focus to <body>, where Ctrl+Z reaches nothing (QA pass 2026-12-14: Replace all then Ctrl+Z did nothing
+   * although the toolbar Undo reversed it). Same family as the box-group undo in NoteEditor (B421489). The Enter
+   * path keeps its focus in the Replace box so repeated Enter keeps replacing. */
+  const refocusDoc = () => { if (editor && !editor.isDestroyed) editor.commands.focus(null, { scrollIntoView: false }); };
   const replaceOne = () => editor?.commands.replaceNoteSearch(replacement);
-  const replaceAll = () => editor?.commands.replaceAllNoteSearch(replacement);
+  const replaceAll = () => { editor?.commands.replaceAllNoteSearch(replacement); refocusDoc(); };
 
   const inputStyle = {
     height: 26, padding: "0 8px", borderRadius: RADIUS.control, border: "1px solid var(--border-default)",
@@ -264,7 +270,7 @@ export function FindReplaceBar({ editor, find, onClose }) {
         onChange={(e) => setReplacement(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); replaceOne(); } }}
         style={inputStyle} />
-      <button type="button" data-testid="note-replace-one" disabled={!count} onClick={replaceOne} style={btnFor(!!count)}>Replace</button>
+      <button type="button" data-testid="note-replace-one" disabled={!count} onClick={() => { replaceOne(); refocusDoc(); }} style={btnFor(!!count)}>Replace</button>
       <button type="button" data-testid="note-replace-all" disabled={!count} onClick={replaceAll} style={btnFor(!!count)}>Replace all</button>
       <button type="button" data-testid="note-find-replace-close" aria-label="Close find and replace" onClick={onClose}
         style={{ marginLeft: "auto", border: "none", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontSize: 14, lineHeight: 1 }}>✕</button>
