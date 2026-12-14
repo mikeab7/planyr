@@ -1696,6 +1696,15 @@ export function createElementSync(opts = {}) {
         // delete is pending: the canvas already dropped it; processResults owns the shadow transition.
         return { action: "ignore" };
       }
+      // FAST UNDO OF A DELETE — our own delete acked (tombstone rev recorded) and the undo's re-create
+      // is now the pending op; the delete's realtime tombstone echo then lands on top of it. Its rev is
+      // one WE produced (<= the delete rev we recorded), written by this account: it is our own echo,
+      // not another tab. A tombstone from another tab/session carries a rev ABOVE our delete's (or no
+      // recorded delete at all), so it still reaches the conflict matrix below.
+      if (row.deleted_at && !foreignAuthor(row)) {
+        const floor = Math.max(tomb ? tomb.rev : -1, maxDeleteRev.has(key) ? maxDeleteRev.get(key) : -1);
+        if (floor >= 0 && rev <= floor) return { action: "ignore" };
+      }
       const rowJson = !row.deleted_at && row.data ? stableStringify(row.data) : null;
       const sameData = rowJson != null && (
         (pendInflight && pendInflight.el && stableStringify(pendInflight.el) === rowJson) ||

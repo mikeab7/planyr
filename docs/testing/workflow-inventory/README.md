@@ -7,11 +7,11 @@ Every user-reachable control in Planyr, read out of the code (rendered labels, m
 | Module | Rows | ✅ pass | ❌ broken | ⚠️ inconsistent | ⛔ blocked | untested | Checklist |
 |---|---|---|---|---|---|---|---|
 | Map, Records & Reports | 1044 | 0 | 0 | 0 | 0 | 1044 | [map-records-reports.md](map-records-reports.md) |
-| Notes | 1180 | 0 | 0 | 0 | 0 | 1180 | [notes.md](notes.md) |
+| Notes | 1180 | 61 | 1 | 10 | 1 | 1107 | [notes.md](notes.md) |
 | Site Planner — canvas, tools & objects | 1666 | 0 | 0 | 0 | 0 | 1666 | [site-planner-canvas-tools-objects.md](site-planner-canvas-tools-objects.md) |
 | Site Planner — panels, inspectors & menus | 1912 | 0 | 0 | 0 | 0 | 1912 | [site-planner-panels-inspectors-menus.md](site-planner-panels-inspectors-menus.md) |
 | Review & Library | 1798 | 0 | 0 | 0 | 0 | 1798 | [review-library.md](review-library.md) |
-| Schedule | 1296 | 0 | 0 | 0 | 0 | 1296 | [schedule.md](schedule.md) |
+| Schedule | 1296 | 45 | 2 | 3 | 1 | 1245 | [schedule.md](schedule.md) |
 | App shell & account | 724 | 0 | 0 | 0 | 0 | 724 | [app-shell-account.md](app-shell-account.md) |
 | Spreadsheet & Food | 1835 | 0 | 0 | 0 | 0 | 1835 | [spreadsheet-food.md](spreadsheet-food.md) |
 
