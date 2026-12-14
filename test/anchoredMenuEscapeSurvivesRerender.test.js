@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
+// source-scan: a portal + effect-driven component with no lightweight mount path in this suite (see anchoredMenuScrimDismiss.test.js); live proof is the Review Escape check.
 const src = readFileSync("src/shared/ui/AnchoredMenu.jsx", "utf8");
 
 describe("AnchoredMenu Escape listener", () => {
