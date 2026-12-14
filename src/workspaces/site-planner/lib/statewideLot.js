@@ -48,22 +48,31 @@ export function isBlankStatewideLot(county, attrs) {
   return fields.every((f) => !present(get(attrs, f)));
 }
 
-/* The county auditor's record link carried by the row (`auditorLinkField`, Ohio `CAMADataSite`). A prefix with nothing after `=` is a DEAD link
- * (46,003 Warren lots) and is hidden (#45): the result is `{ href, label }` for a filled link, `{ href: <search page>, label, search: true }` when the
- * row carries only the auditor's own bare prefix of a known shape, else null. The county name comes from the row's own `County` column. */
+/* The county auditor's link carried by the row (`auditorLinkField`, Ohio `CAMADataSite`). Ohio's counties publish THREE shapes, and only one is dead:
+ *   1. a query link whose LAST value is empty (`…/Summary/Index?account_nbr=`, 46,003 Warren lots) — DEAD, hidden (#45);
+ *   2. a query link with its value filled — kept as the lot's record;
+ *   3. a link with NO query at all (a path-style record such as Franklin's, or a county search/landing page such as Cuyahoga's) — VALID, kept.
+ * (2026-12-14 regression: v1 required something after a `?`, so shape 3 vanished.) A dead Warren-shaped prefix is swapped for the auditor's own search
+ * page derived from that same prefix. A root-only URL (no path) is a search/landing page and is labelled as one. The county name comes from the row's `County`. */
 export function statewideAuditorLink(county, attrs) {
   const row = asRow(county);
   const f = row?.auditorLinkField;
   const raw = f && attrs ? get(attrs, f) : null;
   if (!present(raw)) return null;
   const url = String(raw).trim();
-  if (!/^https?:\/\//i.test(url)) return null;
-  const q = url.indexOf("?");
-  const tail = q >= 0 ? url.slice(q + 1) : "";
-  const filled = q >= 0 && tail.split("&").some((kv) => { const eq = kv.indexOf("="); return eq > 0 && kv.slice(eq + 1).trim() !== ""; });
+  if (!/^https?:\/\/[^/\s]+/i.test(url)) return null;
   const county_ = String(get(attrs, "County") ?? "").trim();
   const who = county_ ? `${county_} County Auditor` : "county auditor";
-  if (filled) return { href: url, label: `Open the ${who}’s record` };
+  const q = url.indexOf("?");
+  if (q < 0) {
+    const path = url.replace(/^https?:\/\/[^/]+/i, "").replace(/#.*$/, "");
+    const landing = path === "" || path === "/";
+    return { href: url, label: landing ? `Look up on the ${who}’s site` : `Open the ${who}’s record`, ...(landing ? { search: true } : {}) };
+  }
+  const params = url.slice(q + 1).replace(/#.*$/, "").split("&").filter(Boolean);
+  const last = params[params.length - 1] || "";
+  const dead = !last.includes("=") ? false : last.slice(last.indexOf("=") + 1).trim() === ""; // the trailing value is the record id; nothing after `=` is a dead link
+  if (!dead) return { href: url, label: `Open the ${who}’s record` };
   const m = /^(https?:\/\/[^/]+\/PropertySearch\/)Summary\/Index\?/i.exec(url); // the auditor's own search page, derived from the row's own bare prefix
   return m ? { href: m[1], label: `Look up on the ${who}’s site`, search: true } : null;
 }

@@ -11,6 +11,7 @@ import WatchOutChip from "./WatchOutChip.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { CF_PER_ACFT } from "../../../shared/units/areaUnits.js";
 import { NJNY_NOT_WIRED_FLAGS } from "../lib/njnyJurisdiction.js";
+import { OH_NOT_WIRED_FLAG } from "../lib/ohioJurisdiction.js"; // NEW-1 (Ohio)
 import { ruleBadge, AUTHORITY_SHORT } from "../lib/detentionRules.js";
 import { NAVD88_NOTE, NEWER_MODEL_NOTE, EXCLUSIONS_NOTE, OFFSITE_NOTE, DERIVED_BFE_NOTE, DERIVED_XS_WSEL_NOTE, DERIVED_WSE02_DRAFT_NOTE, DERIVED_WSE100_DRAFT_NOTE, BKDD_DATUM_NOTE, isEstimatedWseSrc, estWseNote, wseProvLabel, ffeBasisText } from "../lib/floodplainMitigation.js";
 import RowInfo from "../../../shared/ui/RowInfo.jsx";
@@ -340,14 +341,14 @@ export function buildDrainageBlocks(ctx) {
       coMhfd && req.panelLine
         ? req.panelLine
         // NEW-1 (Georgia) — the named "not available in Georgia yet" state; one line, the why rides the ⓘ.
-        : (req.flags || []).some((f) => f === "georgia-not-wired" || f === "california-not-wired" || NJNY_NOT_WIRED_FLAGS.includes(f))
+        : (req.flags || []).some((f) => f === "georgia-not-wired" || f === "california-not-wired" || NJNY_NOT_WIRED_FLAGS.includes(f) || f === OH_NOT_WIRED_FLAG)
           ? req.headline // PANEL-BREVITY: the carrier's own headline, so no new literal is added here
           : `${coSubject} — confirm the criteria your town has adopted.`,
       "co-detention",
       // The explanation rides the lazily-loaded Colorado tier (with the rest of the
       // Colorado prose). Until it lands, the visible line and its verdict are already
       // correct — only the ⓘ fills in a moment later.
-      (req.flags || []).some((f) => f === "georgia-not-wired" || f === "california-not-wired" || NJNY_NOT_WIRED_FLAGS.includes(f))
+      (req.flags || []).some((f) => f === "georgia-not-wired" || f === "california-not-wired" || NJNY_NOT_WIRED_FLAGS.includes(f) || f === OH_NOT_WIRED_FLAG)
         ? req.detail
         : d.coDetail
         ? `${d.coDetail}${d.coRegime ? ` Reviewing regime: ${d.coRegime.label} (${d.coRegime.criteria}). ${d.coRegime.note}` : ""}`

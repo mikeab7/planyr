@@ -1076,6 +1076,51 @@ export const GIS_SOURCES = {
     fullPurposeOnly: true,
     lastVerified: "2026-10-22",
   },
+  /* NEW-1 (Ohio, sweep 2026-11-29) — the State of Ohio's own boundary layers (maps.ohio.gov, hosted feature services, CORS-open from a planyr.io origin; no relay).
+   * Counties (`name`, `county_code`, `fips_code`), municipalities (`municipality`, `fips_code`; the layer does NOT say city vs village) and townships
+   * (`twp_name`, `cnty_code`, `status`). Ohio has no ETJ. Read in `jurisdiction.js` (`countyOh` / `cityOh` / `townshipOh`) and by the Counties & Cities rows. */
+  countyOh: {
+    key: "countyOh",
+    label: "County boundaries (Ohio)",
+    provider: "State of Ohio — Ohio County Boundaries (land only)",
+    serviceUrl: "https://maps.ohio.gov/arcgis/rest/services/Hosted/Ohio_County_Boundaries_Land_Only/FeatureServer/0",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "name", fips: "fips_code", code: "county_code", seat: "county_seat" },
+    coverage: "ohio",
+    states: ["OH"],
+    tier: "production",
+    lastVerified: "2026-11-29",
+  },
+  cityOh: {
+    key: "cityOh",
+    label: "Municipal boundaries (Ohio)",
+    provider: "State of Ohio — Ohio Municipal Boundaries (cities and villages)",
+    serviceUrl: "https://maps.ohio.gov/arcgis/rest/services/Hosted/Ohio_Municipal_Boundaries/FeatureServer/0",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "municipality", fips: "fips_code" },
+    coverage: "ohio",
+    states: ["OH"],
+    tier: "production",
+    // NEW-1 cityLimitClass rule: an Ohio municipality has no limited-purpose or strip-annexation class — one polygon, one government.
+    fullPurposeOnly: true,
+    lastVerified: "2026-11-29",
+  },
+  townshipOh: {
+    key: "townshipOh",
+    label: "Township boundaries (Ohio)",
+    provider: "State of Ohio — Ohio Township Boundaries",
+    serviceUrl: "https://maps.ohio.gov/arcgis/rest/services/Hosted/Ohio_Township_Boundaries/FeatureServer/0",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "twp_name", fips: "fips_code", countyCode: "cnty_code", status: "status" },
+    coverage: "ohio",
+    states: ["OH"],
+    tier: "production",
+    fullPurposeOnly: true,
+    lastVerified: "2026-11-29",
+  },
   city: {
     key: "city",
     label: "City limits",
@@ -2664,6 +2709,7 @@ export const SOURCE_FIXTURE_REACH = {
   // (Dixie) crosses Georgia, so a "state" fixture set would have to assert a guaranteed zero. The
   // fixtures instead prove the SERVICE answers on the Gulf Coast lines it does carry; the FL/GA
   // empty answer is legitimate and is rendered as "not confirmed", never clear.
+  townshipOh: ["regional", "Ohio township boundaries: the only township points measured so far are the four Warren County points of 2026-11-29 (maps.ohio.gov is unreachable from the build environment); widen to a statewide set when a live pass measures more."],
   eiaCrude: ["regional", "EIA crude trunk lines: none in FL/GA (measured 2026-09-30); fixtures probe the Gulf/Midcontinent lines the layer carries to prove the service answers."],
   eiaHgl: ["regional", "EIA HGL lines: only Dixie crosses GA and none reach FL (measured 2026-09-30); fixtures probe Dixie in GA plus the Mont Belvieu hub to prove the service answers."],
   // Houston-region drainage/utility districts — a county or a metro, not a state.
