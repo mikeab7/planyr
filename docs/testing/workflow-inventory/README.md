@@ -11,7 +11,7 @@ Every user-reachable control in Planyr, read out of the code (rendered labels, m
 | Site Planner — canvas, tools & objects | 1666 | 20 | 3 | 0 | 0 | 1643 | [site-planner-canvas-tools-objects.md](site-planner-canvas-tools-objects.md) |
 | Site Planner — panels, inspectors & menus | 1912 | 118 | 3 | 2 | 12 | 1777 | [site-planner-panels-inspectors-menus.md](site-planner-panels-inspectors-menus.md) |
 | Review & Library | 1798 | 16 | 1 | 0 | 0 | 1781 | [review-library.md](review-library.md) |
-| Schedule | 1296 | 45 | 2 | 3 | 1 | 1245 | [schedule.md](schedule.md) |
+| Schedule | 1296 | 47 | 1 | 2 | 1 | 1245 | [schedule.md](schedule.md) |
 | App shell & account | 724 | 0 | 0 | 0 | 0 | 724 | [app-shell-account.md](app-shell-account.md) |
 | Spreadsheet & Food | 1835 | 70 | 0 | 0 | 67 | 1698 | [spreadsheet-food.md](spreadsheet-food.md) |
 
