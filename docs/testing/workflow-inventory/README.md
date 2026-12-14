@@ -10,7 +10,7 @@ Every user-reachable control in Planyr, read out of the code (rendered labels, m
 | Notes | 1180 | 0 | 0 | 0 | 0 | 1180 | [notes.md](notes.md) |
 | Site Planner — canvas, tools & objects | 1666 | 0 | 0 | 0 | 0 | 1666 | [site-planner-canvas-tools-objects.md](site-planner-canvas-tools-objects.md) |
 | Site Planner — panels, inspectors & menus | 1912 | 0 | 0 | 0 | 0 | 1912 | [site-planner-panels-inspectors-menus.md](site-planner-panels-inspectors-menus.md) |
-| Review & Library | 1798 | 0 | 0 | 0 | 0 | 1798 | [review-library.md](review-library.md) |
+| Review & Library | 1798 | 16 | 1 | 0 | 0 | 1781 | [review-library.md](review-library.md) |
 | Schedule | 1296 | 0 | 0 | 0 | 0 | 1296 | [schedule.md](schedule.md) |
 | App shell & account | 724 | 0 | 0 | 0 | 0 | 724 | [app-shell-account.md](app-shell-account.md) |
 | Spreadsheet & Food | 1835 | 0 | 0 | 0 | 0 | 1835 | [spreadsheet-food.md](spreadsheet-food.md) |
