@@ -15,7 +15,7 @@ workflow. Covers the mature **Site Planner** and the **Document Review** module.
 > **Read on demand (only when the task touches it):** `docs/SHIPPED.md` (shipped-feature history) · `docs/ROADMAP.md` (not built yet) ·
 > `docs/REFERENCE.md` (Site Model, layer/GIS plumbing, Supabase DDL/RLS, sandbox Playwright quirk) ·
 > `docs/VERIFICATION-TRIAGE-2026-11-11.md` (+ `.json`; sort of every pending `V#`: start here for the verification queue, re-read each item's live text) ·
-> `docs/ACTIVE-AREAS.md` (weekly per-county sweep ledger) · `docs/testing/workflow-inventory/README.md` (the rerunnable every-workflow UI QA checklist + its results ledger; `node ui-audit/workflow-inventory.mjs --next <module>`) · **`docs/DATA.md`** (data bible) · **`docs/AGENT-RULES.md`** (verification, measurement and merge rules paid for by real incidents: **read before judging whether any change works**) ·
+> `docs/ACTIVE-AREAS.md` (weekly per-county sweep ledger) · `docs/testing/workflow-inventory/README.md` (the rerunnable every-workflow UI QA checklist + its results ledger; `node ui-audit/workflow-inventory.mjs --next <module>`; results in `results/<module>.json`) · **`docs/DATA.md`** (data bible) · **`docs/AGENT-RULES.md`** (verification, measurement and merge rules paid for by real incidents: **read before judging whether any change works**) ·
 > `docs/decisions/` (full text behind every rule here) · `docs/site-planner/` (Site Planner folder notes).
 
 ## Where to read first (pointers; the full text is in `docs/decisions/`)
