@@ -351,5 +351,166 @@
   "by": "Test every Notes workflow",
   "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
   "note": ""
+ },
+ "notes.rich-text-editor-toolbar.row-insert-row-above.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.row-insert-row-above.create": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.row-insert-row-below.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.row-insert-row-below.create": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.row-delete-row.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.row-delete-row.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.col-insert-column-left.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.col-insert-column-left.create": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.col-insert-column-right.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.col-insert-column-right.create": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.col-delete-column.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.col-delete-column.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.header-row.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.header-row.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.header-row.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.insert-table-size-grid-pick-a-table-size.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": "Drag grid shows '3 x 3 table'; one click inserted a single 3x3 table; toolbar swapped to the table group"
+ },
+ "notes.rich-text-editor-toolbar.text-colour-default-black-gray-red-orange-green-teal-blue-pu.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": "Red applied; Ctrl+Z removed it"
+ },
+ "notes.rich-text-editor-toolbar.insert-menu.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": "Esc dismisses"
+ },
+ "notes.rich-text-editor-toolbar.insert-menu.outside-click-dismiss": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": "Esc dismisses"
+ },
+ "notes.rich-text-editor-toolbar.highlight-colour-none-yellow-green-blue-pink-orange-purple.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.line-and-paragraph-spacing-popover.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": "popover has line spacing, space before/after, presets, Apply to whole page, Reset"
+ },
+ "notes.rich-text-editor-toolbar.line-and-paragraph-spacing-popover.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": "popover has line spacing, space before/after, presets, Apply to whole page, Reset"
+ },
+ "notes.rich-text-editor-toolbar.insert-menu.works": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
+  "note": "Insert menu lists Divider/Quote/Code block/Toggle as text rows, but the Callout row is an icon-only button with no visible label (aria-label only). Looks like CalloutControl's toolbar icon button is reused inside InsertMenu (NoteToolbar.jsx ~1996). Left for Michael: add a text label 'Callout' to match its siblings?"
  }
 }
