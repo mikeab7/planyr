@@ -7,7 +7,7 @@ Every user-reachable control in Planyr, read out of the code (rendered labels, m
 | Module | Rows | ✅ pass | ❌ broken | ⚠️ inconsistent | ⛔ blocked | untested | Checklist |
 |---|---|---|---|---|---|---|---|
 | Map, Records & Reports | 1044 | 0 | 0 | 0 | 0 | 1044 | [map-records-reports.md](map-records-reports.md) |
-| Notes | 1180 | 0 | 0 | 0 | 0 | 1180 | [notes.md](notes.md) |
+| Notes | 1180 | 9 | 1 | 1 | 0 | 1169 | [notes.md](notes.md) |
 | Site Planner — canvas, tools & objects | 1666 | 0 | 0 | 0 | 0 | 1666 | [site-planner-canvas-tools-objects.md](site-planner-canvas-tools-objects.md) |
 | Site Planner — panels, inspectors & menus | 1912 | 0 | 0 | 0 | 0 | 1912 | [site-planner-panels-inspectors-menus.md](site-planner-panels-inspectors-menus.md) |
 | Review & Library | 1798 | 0 | 0 | 0 | 0 | 1798 | [review-library.md](review-library.md) |
