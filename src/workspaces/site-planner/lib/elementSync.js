@@ -643,6 +643,11 @@ export function createElementSync(opts = {}) {
     if (draining) return;           // torn down: only drainSeed() may diff now (see stop)
     return diff(collections, opts);
   }
+  // The canvas the last COMPLETED diff saw (collections + the keys on it). processResults reads it to
+  // notice a create that was acked for an element the canvas has ALREADY dropped (add then Ctrl+Z
+  // while the create was in flight): no shadow entry existed when the undo's diff ran, so no delete
+  // was ever formed and the server kept a ghost row until some later unrelated edit.
+  let lastCanvas = null;
   function diff(collections, { busy, afterSeed, exempt } = {}) {
     if (stopped || !ready) return;  // not until the shadow is seeded from the DB (avoids load churn)
     if (busy) return;               // mid-drag: the flushGesture() hook re-runs this at gesture end
@@ -805,6 +810,7 @@ export function createElementSync(opts = {}) {
       if (onRowsCanonical) { try { onRowsCanonical(phantomCreates.map((f) => ({ kind: f.kind, id: f.id, el: null }))); } catch (_) { /* adoption is best-effort */ } }
     }
     pendingResurrect.clear(); // one-shot — consumed by (at most) this single diff pass
+    lastCanvas = { collections, seen }; // for the orphaned-create re-diff in processResults
     schedule(sawCreateOrDelete);
   }
 
@@ -1580,6 +1586,18 @@ export function createElementSync(opts = {}) {
       }
     } else if (acceptedKeys.size && !refusedKeys.size) {
       splitStreak = 0;                                                   // a clean batch clears the streak
+    }
+    // ORPHANED CREATE — an accepted create/restore/update whose element is no longer on the canvas
+    // and has nothing pending: re-run the diff against the canvas it last saw, which now finds the
+    // shadow entry with no canvas twin and forms the delete (the same one the next edit would form).
+    if (lastCanvas && acceptedKeys.size) {
+      let orphaned = false;
+      for (const e of batch) {
+        const key = skey(e.kind, e.id);
+        if (e.cls === "delete" || !acceptedKeys.has(key)) continue;
+        if (!lastCanvas.seen.has(key) && !dirty.has(key) && shadow.has(key)) { orphaned = true; break; }
+      }
+      if (orphaned) { report("element-orphaned-create", "a create acked after its element left the canvas — deleting it", { siteId }); diff(lastCanvas.collections, {}); }
     }
     return accepted;
   }
