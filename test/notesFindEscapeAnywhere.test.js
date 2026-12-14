@@ -1,3 +1,4 @@
+// source-scan: the toolbar/find bar needs a live editor and a window listener; the fix is one listener, a text check is the cheapest guard
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
