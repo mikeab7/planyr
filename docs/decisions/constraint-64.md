@@ -19,3 +19,20 @@ The rule:
 - The crumb trail is clipped to its own box and squeezes in steps with the same remembered-need rule: (1) the middle crumb becomes "…" (the phone rule), (2) the home crumb shows its icon only (the logo also goes home), (3) every crumb may ellipsise below the shared crumb floor. The inline actions always keep room for their centre group and More button. Found by the width sweep on the first CI run (Schedule's More sat under the switcher's caret).
 
 Guards: `test/shortChromeHeader.test.js`; `ui-audit/verify-width-sweep.mjs` (its short heights run this layout). Backlog B2671348.
+
+## Amendment 2026-12-14 — the switcher moves next to the logo; the crumbs lose their blank space
+
+Owner, 2026-12-14, with a screenshot of the Schedule header on his laptop: "The schedule drop down where I can switch between the modules should go … to the right of the planner icon. And then also, like, master schedule and grand port shouldn't have as much blank space to the right of them, like before that slash goes."
+
+Four options were rendered from the real header code at laptop, smaller-laptop, phone and tall-window sizes, light and dark, in an interactive comparison (https://claude.ai/artifact/AX3WbAs6NChuzqJCa7tLVj):
+- **A: today's labelled chip (module icon + name + ▾, in the module's colour) moved right after the logo. CHOSEN** — "ship a".
+- B: the module name as an unboxed title ("planyr | Schedule ▾"). Not chosen.
+- C: an icon-only launcher. Not chosen.
+- D: every module as an inline icon, no menu. Not chosen.
+
+The rule now:
+- In the short-window one-row header the `ModuleSwitcher` renders immediately after the logo button and before the crumb trail; it no longer carries its own "/" separator. Being outside the crumb clip, it is never squeezed with the crumbs.
+- Every breadcrumb segment (project crumb, Schedule crumb, Site plan chip) shares one padding, `CRUMB_PAD = "0 5px 0 8px"` (`ProjectBreadcrumb.jsx`): the right side used to be 12, which left visible blank space between the ▾ and the next "/". The Schedule crumb also dropped its flat `CRUMB_MIN_W` min-width for the name-following `crumbFloor`. The click area is unchanged (`tap-target` floors it).
+- Tall windows keep the row-2 module tabs; only the crumb spacing changes there. Phones are unchanged except the crumb spacing (whether phones get a switcher was left open).
+
+Guards: `test/shortChromeHeader.test.js` (switcher after the BrandMark and before the breadcrumb, exactly once), `test/crumbScope.test.js` (one `CRUMB_PAD` on all three segments, no flat floor on the Schedule crumb).

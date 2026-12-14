@@ -439,7 +439,8 @@ function ModuleTab({ m, isActive, onClick, iconOnly = false }) {
   );
 }
 
-/* B2671348 — SHORT-WINDOW CHROME: the module tabs become ONE switcher chip beside the project crumb,
+/* B2671348 — SHORT-WINDOW CHROME: the module tabs become ONE switcher chip right after the logo (moved from
+ * beside the project crumb by owner pick "A", 2026-12-14),
  * so the whole second header row is given back to the page. Owner photo 2026-11-28: a laptop at high
  * scaling + browser zoom is ~300 CSS px tall, and three chrome rows took 43% of it. The chip names the
  * module you are in (its accent, its icon) and opens the same list the tabs show, with the same
@@ -456,7 +457,6 @@ function ModuleSwitcher({ modules, activeId, onSwitch }) {
   );
   return (
     <>
-      <span aria-hidden="true" style={{ color: "var(--chrome-muted)", opacity: 0.55, flex: "none", padding: "0 3px" }}>/</span>
       <button
         ref={anchor}
         type="button"
@@ -467,7 +467,7 @@ function ModuleSwitcher({ modules, activeId, onSwitch }) {
         title="Switch module"
         onClick={() => setOpen((o) => !o)}
         style={{
-          display: "inline-flex", alignItems: "center", gap: 6, flex: "none", height: 28, padding: "0 8px",
+          display: "inline-flex", alignItems: "center", gap: 6, flex: "none", height: 28, padding: "0 8px", marginLeft: 2,
           borderRadius: RADIUS.sm, border: `1px solid ${LINE}`, background: "var(--chrome-bg)", color: ink,
           font: "inherit", fontSize: CHROME_FONT_CONTROL, fontWeight: 650, cursor: "pointer", whiteSpace: "nowrap",
         }}
@@ -1381,6 +1381,9 @@ export default function AppHeader({
                 coupled formula, keeping it the largest element in the row per the brief's KEEP). */}
             <BrandMark size={19} tile={false} wordmark={!narrow} surface={resolved === "dark" ? "dark" : "light"} />
           </button>
+          {/* B2671348 amended 2026-12-14 (owner pick "A"): the short-window module switcher sits RIGHT AFTER
+              the logo, ahead of the crumb trail, so it is never squeezed or clipped with the crumbs. */}
+          {shortMerge && <ModuleSwitcher modules={visibleModules} activeId={module} onSwitch={onSwitch} />}
 
           {/* Project breadcrumb / switcher (B191–B193) — immediately right of the wordmark */}
           {onSelectProject && (
@@ -1388,7 +1391,7 @@ export default function AppHeader({
               <span style={{ width: 1, height: 14, background: LINE, flex: "none", margin: "0 4px" }} />
               {/* Short window: the crumb row is CLIPPED to its own box. Squeezed below its natural width its children
                   paint past it; in the two-row header that spill ran off the zone's own clipped edge, but here the
-                  module switcher sits right after it and the spill (project name, plan chip) drew over the switcher. */}
+                  module toolbar sits right after it and the spill (project name, plan chip) drew over the switcher. */}
               <ShortCrumbClip on={shortMerge} clipRef={crumbClipRef} squeeze={crumbTight}>
               <ProjectBreadcrumb
                 currentProject={currentProject}
@@ -1414,7 +1417,6 @@ export default function AppHeader({
               </ShortCrumbClip>
             </>
           )}
-          {shortMerge && <ModuleSwitcher modules={visibleModules} activeId={module} onSwitch={onSwitch} />}
         </div>
 
         {/* Center zone — the jurisdiction badge.

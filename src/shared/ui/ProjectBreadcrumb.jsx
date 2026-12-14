@@ -132,6 +132,8 @@ const OrgIcon = ({ size = 13 }) => (
  * crowd out the name entirely, and a chip too small to aim at is a different way to lose the same
  * click the owner lost to the jurisdiction pill. */
 export const CRUMB_MIN_W = 92;
+/* One padding for every breadcrumb segment (project, schedule, plan), so they stay one geometry. */
+export const CRUMB_PAD = "0 5px 0 8px";
 
 /* NEW-2 — render-loop probe identity for the phone-narrow crumb-fit measurement below. Module
  * scope so naming a run costs no allocation. */
@@ -278,7 +280,9 @@ const RestoreIcon = ({ size = 12 }) => (
 // three previously-distinct chip families (crumb / plan-chip / cloud-off trigger) into one.
 const crumbBtn = (extra) => ({
   display: "flex", alignItems: "center", gap: 5, flex: "none",
-  height: 30, padding: "0 12px", borderRadius: RADIUS.md,
+  // 2026-12-14 (owner: "shouldn't have as much blank space to the right of them … before that slash"):
+  // the right side is trimmed so the ▾ sits close to its "/". `tap-target` keeps the click area.
+  height: 30, padding: CRUMB_PAD, borderRadius: RADIUS.md,
   border: "none", background: "transparent", cursor: "pointer",
   fontFamily: "inherit", fontSize: CHROME_FONT_CONTROL, fontWeight: 600, whiteSpace: "nowrap",
   ...extra,
@@ -1172,7 +1176,7 @@ export default function ProjectBreadcrumb({
         {homeIconOnly ? null : homeLabel}
       </button>
 
-      <span data-testid="crumb-sep" style={{ color: MUTED, opacity: 0.55, flex: "none", fontSize: 13, padding: "0 1px" }}>/</span>
+      <span data-testid="crumb-sep" style={{ color: MUTED, opacity: 0.55, flex: "none", fontSize: 13, padding: "0 2px" }}>/</span>
       </>)}
 
       {/* Project crumb (B191) — opens the switcher dropdown. In cross-project mode it
@@ -1251,7 +1255,7 @@ export default function ProjectBreadcrumb({
           anchor ref, so rendering it twice would fight over both) purely to read its width. */}
       {planSlot && (
         <>
-          <span data-testid="crumb-sep" style={{ color: MUTED, opacity: 0.55, flex: "none", fontSize: 13, padding: "0 1px" }}>/</span>
+          <span data-testid="crumb-sep" style={{ color: MUTED, opacity: 0.55, flex: "none", fontSize: 13, padding: "0 2px" }}>/</span>
           <span ref={planSlotRef} style={{ display: "flex", alignItems: "center", minWidth: 0 }}>{planSlot}</span>
         </>
       )}
