@@ -962,7 +962,10 @@ kbd {
 .maplibregl-map .locate-marker { pointer-events: none; }
 /* The empty space round the globe when zoomed all the way out (dark in both themes, like every globe). */
 :root { --map-space: #0b1018; }
-.maplibregl-map { background: var(--map-space); }
+.food-globe-host.maplibregl-map { background: var(--map-space); }
+/* GUARD: a MapLibre canvas hosted INSIDE Leaflet (the Site map's vector road-names layer, `.leaflet-gl-layer`) must stay
+ * transparent or it paints opaque over the aerial tiles beneath it. Never put a background on bare `.maplibregl-map`. */
+.leaflet-gl-layer.maplibregl-map { background: transparent; }
 
 /* NEW-1 (DeSoto / Olive Branch, B2507057) — the pipe-size label on a utility line (layers.js buildFeatureLayer, cfg.lineLabel): bare text with a halo of the
    surface colour so it reads over aerial imagery in both themes; no box, no pointer events. */
