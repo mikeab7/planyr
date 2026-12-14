@@ -1925,6 +1925,12 @@ export default function CompEntryGrid({
     <div style={{ flex: "none", padding: "10px 14px", borderBottom: "1px solid var(--border-default)" }}>
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
         <textarea
+          // QA 2026-12-14 (B2671373) — the sheet's Escape-to-close (NEW-8) is a bubbling handler on
+          // the panel, so it only worked once you had clicked INTO the sheet: opened from the
+          // Records tab, focus stayed on the "Paste comps" button outside it and Escape did nothing.
+          // Opening the sheet now puts the caret in the paste box (its whole point), so Escape works
+          // at once. Desktop only: on a phone autofocus would throw the keyboard over the sheet.
+          autoFocus={!isMobile}
           value={pasteText}
           onChange={handleChange}
           onPaste={handlePaste}

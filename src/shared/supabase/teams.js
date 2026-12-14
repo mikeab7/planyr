@@ -117,7 +117,10 @@ export async function listMyTeams() {
 export async function listMembers(teamId) {
   if (!supabase || !teamId) return [];
   const { data, error } = await supabase.rpc("list_team_members", { p_team: teamId });
-  if (error) return [];
+  // QA 2026-12-14 (B2671376) — LOUD-FAILURE: a failed roster read used to return [] and the Team
+  // panel then said "0 members" with the new-team welcome, as if the team were empty. Throw so the
+  // caller says it could not load (TeamPanel's roster loader shows its error; editorNames falls back).
+  if (error) throw new Error(`list_team_members failed: ${error.message || error.code || "unknown error"}`);
   return (data || []).map((r) => {
     const name = [r.first_name, r.last_name].filter(Boolean).join(" ").trim();
     return { userId: r.user_id, role: r.role, firstName: r.first_name || null, lastName: r.last_name || null,
