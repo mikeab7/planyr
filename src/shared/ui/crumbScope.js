@@ -30,8 +30,8 @@ export function trailingCrumbFor(module, slot) {
   return slot && trailingCrumbAllowed(module) ? slot : null;
 }
 
-// Horizontal chrome around a crumb's text: 12 + 12 padding, the 5 inner gap, and the ▾ caret.
-const CRUMB_CHROME_PX = 36;
+// Horizontal chrome around a crumb's text: 8 + 5 padding (CRUMB_PAD), the 5 inner gap, and the ▾ caret.
+const CRUMB_CHROME_PX = 25;
 
 /** A CSS `min-width` for a shrinkable crumb: never more than `cap`, never more than the name needs. */
 export function crumbFloor(label, cap) {

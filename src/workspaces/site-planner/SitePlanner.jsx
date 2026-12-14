@@ -191,7 +191,7 @@ import AppHeader from "../../shared/ui/AppHeader.jsx";
 /* NEW-2 — the ONE floor a header crumb may be squeezed to, shared with the project crumb so the
    plan chip beside it cannot be given a different one. No new module reaches any chunk: AppHeader
    above already imports this file. */
-import { CRUMB_MIN_W } from "../../shared/ui/ProjectBreadcrumb.jsx";
+import { CRUMB_MIN_W, CRUMB_PAD } from "../../shared/ui/ProjectBreadcrumb.jsx";
 import { crumbFloor } from "../../shared/ui/crumbScope.js";
 import RotationStepper, { normalizeDeg } from "../../shared/ui/RotationStepper.jsx";
 import { layerVisibility, dormantZoomLine } from "./lib/layerZoomGate.js";
@@ -19891,7 +19891,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         className="dbtn tap-target"
         style={{
           display: "flex", alignItems: "center", gap: 5, flex: "none",
-          height: 30, padding: "0 12px", borderRadius: RADIUS.md, border: "none",
+          height: 30, padding: CRUMB_PAD, borderRadius: RADIUS.md, border: "none",
           background: "transparent", cursor: "pointer", fontFamily: "inherit",
           fontSize: FONT_SIZE.control, fontWeight: 500, color: "var(--chrome-text)",
           maxWidth: 200, minWidth: crumbFloor(planLabel, CRUMB_MIN_W), whiteSpace: "nowrap",

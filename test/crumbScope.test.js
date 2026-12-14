@@ -31,15 +31,15 @@ describe("which tabs may show a trailing crumb", () => {
 describe("crumbFloor — a floor that never pads a short name", () => {
   const chars = (css) => Number(/calc\(([\d.]+)ch/.exec(css)[1]);
   it("is capped at the shared floor for any long name", () => {
-    expect(crumbFloor("x".repeat(80), 92)).toBe("min(92px, calc(32.0ch + 36px))");
+    expect(crumbFloor("x".repeat(80), 92)).toBe("min(92px, calc(32.0ch + 25px))");
   });
   it("grows with the name (so a one-letter crumb is floored far below 92)", () => {
-    expect(crumbFloor("A", 92)).toBe("min(92px, calc(0.4ch + 36px))");
+    expect(crumbFloor("A", 92)).toBe("min(92px, calc(0.4ch + 25px))");
     expect(chars(crumbFloor("GC", 92))).toBeLessThan(chars(crumbFloor("Academy", 92)));
   });
   it("counts characters, not UTF-16 units, and tolerates an empty / missing name", () => {
     expect(crumbFloor("😀", 92)).toBe(crumbFloor("A", 92));
-    expect(crumbFloor(undefined, 92)).toBe("min(92px, calc(0.0ch + 36px))");
+    expect(crumbFloor(undefined, 92)).toBe("min(92px, calc(0.0ch + 25px))");
   });
 });
 
@@ -55,5 +55,13 @@ describe("the wiring, read off the real source", () => {
   it("no crumb carries a flat min-width floor any more", () => {
     expect(read("src/shared/ui/ProjectBreadcrumb.jsx")).not.toMatch(/minWidth: CRUMB_MIN_W/);
     expect(plannerSource()).not.toMatch(/minWidth: CRUMB_MIN_W/);
+    // 2026-12-14: the Schedule crumb had kept the flat floor, padding "Master Schedule" out before its "/"
+    expect(read("src/workspaces/scheduler/components/ScheduleCrumb.jsx")).not.toMatch(/minWidth: CRUMB_MIN_W/);
+  });
+  it("every breadcrumb segment shares ONE trimmed padding, so no crumb sits in blank space before its slash", () => {
+    expect(read("src/shared/ui/ProjectBreadcrumb.jsx")).toMatch(/export const CRUMB_PAD = "0 5px 0 8px";/);
+    expect(read("src/shared/ui/ProjectBreadcrumb.jsx")).toMatch(/height: 30, padding: CRUMB_PAD,/);
+    expect(read("src/workspaces/scheduler/components/ScheduleCrumb.jsx")).toMatch(/height: 30, padding: CRUMB_PAD,/);
+    expect(plannerSource()).toMatch(/height: 30, padding: CRUMB_PAD,/);
   });
 });

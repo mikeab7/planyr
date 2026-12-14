@@ -148,7 +148,7 @@ describe("the layout rule, read off the real source", () => {
     expect(crumb).toContain(`maxWidth: crumbCompact ? 44 : 240, minWidth: crumbCompact ? 44 : crumbFloor(projectLabel, CRUMB_MIN_W)`);
     // The plan chip reads the SAME constant — two floors that can drift is how one of the pair
     // ends up squeezable again.
-    expect(planner).toContain(`import { CRUMB_MIN_W } from "../../shared/ui/ProjectBreadcrumb.jsx";`);
+    expect(planner).toMatch(/import \{ CRUMB_MIN_W(, CRUMB_PAD)? \} from "\.\.\/\.\.\/shared\/ui\/ProjectBreadcrumb\.jsx";/);
     expect(planner).toContain("minWidth: crumbFloor(planLabel, CRUMB_MIN_W), whiteSpace: \"nowrap\"");
     // …and the row itself must be shrinkable, or the zone's overflow clips the last caret off.
     expect(crumb).toContain(`gap: 2, minWidth: 0, flex: "0 1 auto"`);
