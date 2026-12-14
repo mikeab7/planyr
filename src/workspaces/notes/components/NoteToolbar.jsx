@@ -799,7 +799,7 @@ function CalloutControl({ editor, big }) {
   return (
     <span ref={wrapRef} style={{ position: "relative", display: "inline-flex" }}>
       <TBButton title={inside ? "Change this callout" : "Callout — a block that says “this matters”"}
-        testid="nt-callout" active={inside} big={big} onClick={() => setOpen((o) => !o)}>
+        testid="nt-callout" label="Callout" wide active={inside} big={big} onClick={() => setOpen((o) => !o)}>
         <Icon><rect x="2" y="3" width="12" height="10" rx="1.5" /><line x1="4.5" y1="3" x2="4.5" y2="13" /><line x1="7.5" y1="6.5" x2="12" y2="6.5" /><line x1="7.5" y1="9.5" x2="12" y2="9.5" /></Icon>
       </TBButton>
       {open && (
@@ -1646,11 +1646,11 @@ export default function NoteToolbar({
         <span style={{ textDecoration: "line-through", fontSize: 13 }}>S</span>
       </TBButton>
       <TBButton title="Superscript" testid="nt-sup" big={touch} pressed={supPressed}
-        onClick={() => (titleActive ? setTitleStyle({ sup: !titleStyle.sup, sub: false }) : chain().toggleSuperscript().run())}>
+        onClick={() => (titleActive ? setTitleStyle({ sup: !titleStyle.sup, sub: false }) : chain().unsetSubscript().toggleSuperscript().run())}>
         <SupIcon />
       </TBButton>
       <TBButton title="Subscript" testid="nt-sub" big={touch} pressed={subPressed}
-        onClick={() => (titleActive ? setTitleStyle({ sub: !titleStyle.sub, sup: false }) : chain().toggleSubscript().run())}>
+        onClick={() => (titleActive ? setTitleStyle({ sub: !titleStyle.sub, sup: false }) : chain().unsetSuperscript().toggleSubscript().run())}>
         <SubIcon />
       </TBButton>
     </>

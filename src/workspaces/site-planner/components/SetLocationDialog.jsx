@@ -24,10 +24,13 @@ import { Dialog } from "../../../shared/ui/controls.jsx";
 import { isCoarsePointer } from "../../../shared/ui/coarsePointer.js";
 import { contactField } from "../../../shared/ui/noAutofill.js";
 import L from "leaflet";
+import { installLeafletPopupRelease } from "../../../shared/basemaps/leafletPopupRelease.js";
 import { BASEMAPS } from "../lib/basemaps.js";
 import { withPlaceholderFallback } from "../../../shared/basemaps/placeholderFallback.js";
 import { parseLatLon, normalizeOrigin } from "../lib/sitePlacement.js";
 import { geocodeAddress } from "../lib/geocode.js";
+// B2671375 — a closed Leaflet popup must not keep eating Escape (see leafletPopupRelease.js).
+installLeafletPopupRelease(L);
 
 const f5 = (n) => (Number.isFinite(n) ? n.toFixed(5) : "—");
 

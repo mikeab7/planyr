@@ -234,3 +234,12 @@ describe("NEW-7 · undoRiskEnvelope — the local undo stack never holds a forei
     expect(undoOwnership(env, "sess-A").verdict).toBe("foreign");
   });
 });
+
+describe("describeOperation speaks plain words (QA 2026-12-14)", () => {
+  it("never prints a storage kind such as 'els'", () => {
+    const op = { opKind: "create", isMine: true, created: [{ id: "a", kind: "el" }, { id: "b", kind: "el" }], deleted: [], updated: [] };
+    expect(describeOperation(op)).toBe("You created 2 elements");
+    expect(describeOperation({ ...op, created: [{ id: "a", kind: "el" }] })).toBe("You created 1 element");
+    expect(describeOperation({ ...op, created: [{ id: "a", kind: "measure" }] })).toBe("You created 1 measurement");
+  });
+});

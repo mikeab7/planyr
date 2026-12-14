@@ -16242,6 +16242,33 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     MeetingCalendarsModal: [() => MeetingCalendarsModal]
   });
 
+  // src/workspaces/scheduler/lib/historyRows.js
+  var HISTORY_PAGE_SIZE = 50;
+  function scheduleIdOfKey(key) {
+    return typeof key === "string" && key.startsWith("schedule:") ? key.slice("schedule:".length) : null;
+  }
+  function sortNewestFirst(rows) {
+    return [...rows || []].sort((a, b) => {
+      const d = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      return d !== 0 ? d : Number(b.id) - Number(a.id);
+    });
+  }
+  function mergePage(existing, page) {
+    const seen = new Set((existing || []).map((r) => r.id));
+    return sortNewestFirst([...existing || [], ...(page || []).filter((r) => !seen.has(r.id))]);
+  }
+  function docForSnapshot(row, snapshot, currentDoc) {
+    const sid = scheduleIdOfKey(row && row.key);
+    if (sid == null) return snapshot;
+    const base = currentDoc && typeof currentDoc === "object" ? currentDoc : {};
+    return { ...base, projects: { ...base.projects || {}, [sid]: { ...snapshot, id: snapshot && snapshot.id != null ? snapshot.id : sid } } };
+  }
+  function previewProjects(row, snapshot) {
+    const sid = scheduleIdOfKey(row && row.key);
+    if (sid == null) return Object.entries(snapshot && snapshot.projects || {});
+    return [[sid, snapshot]];
+  }
+
   // src/workspaces/scheduler/page/panels/ContactsHistory.jsx
   var { useState: useState10, useEffect: useEffect9 } = React;
   function ContactsPanel({ data, setData, onClose }) {
@@ -16477,20 +16504,42 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const [previewRow, setPreviewRow] = useState10(null);
     const [previewData, setPreviewData] = useState10(null);
     const [busy, setBusy] = useState10(false);
-    useEffect9(() => {
-      let alive = true;
-      (async () => {
-        const list = await window.storage.getHistory("hs-v1", 100);
-        if (alive) setRows(list);
-      })();
-      return () => {
-        alive = false;
-      };
-    }, []);
-    const refresh = async () => {
+    const [more, setMore] = useState10(false);
+    const [loadFailed, setLoadFailed] = useState10(false);
+    const [loadingMore, setLoadingMore] = useState10(false);
+    const loadFirst = async () => {
       setRows(null);
-      const list = await window.storage.getHistory("hs-v1", 100);
-      setRows(list);
+      setLoadFailed(false);
+      const list = await window.storage.getHistory(null, HISTORY_PAGE_SIZE, 0);
+      if (list === null) {
+        setLoadFailed(true);
+        setRows([]);
+        setMore(false);
+        return;
+      }
+      setRows(mergePage([], list));
+      setMore(list.length === HISTORY_PAGE_SIZE);
+    };
+    const loadOlder = async () => {
+      setLoadingMore(true);
+      const list = await window.storage.getHistory(null, HISTORY_PAGE_SIZE, (rows || []).length);
+      setLoadingMore(false);
+      if (list === null) {
+        showToast("Could not load older snapshots.", { type: "error" });
+        return;
+      }
+      setRows((prev) => mergePage(prev || [], list));
+      setMore(list.length === HISTORY_PAGE_SIZE);
+    };
+    useEffect9(() => {
+      loadFirst();
+    }, []);
+    const refresh = loadFirst;
+    const scheduleNameOf = (row) => {
+      const sid = scheduleIdOfKey(row.key);
+      if (sid == null) return "All schedules";
+      const p = data && data.projects && data.projects[sid];
+      return p ? crossScheduleLabel(p) : `Schedule ${sid} (deleted)`;
     };
     const fmtAgo = (iso) => {
       const ms = Date.now() - new Date(iso).getTime();
@@ -16558,15 +16607,21 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const doRestore = async (row) => {
       if (!await askConfirm({
         title: `Restore the snapshot from ${fmtAbs(row.created_at)}?`,
-        body: `${row.task_count} tasks, ${row.project_count} projects.
+        body: `${row.task_count} tasks, ${row.project_count} project${row.project_count === 1 ? "" : "s"}${scheduleIdOfKey(row.key) != null ? ` (only ${scheduleNameOf(row)} is replaced)` : ""}.
 
-The current state is saved as a 'pre-restore' snapshot first.`,
+The current version is saved as a 'pre-restore' snapshot first, and that snapshot can itself be restored.`,
         confirmLabel: "Restore"
       })) return;
       setBusy(true);
       try {
         if (data) {
-          await window.storage.set("hs-v1", JSON.stringify(stripViewState(data)), { label: "pre-restore", skipSanity: true });
+          const sid = scheduleIdOfKey(row.key);
+          const stored = await window.storage.snapshotNow(data, "pre-restore", sid != null ? [sid] : void 0);
+          if (!stored) {
+            showToast("Could not back up the current version first, so nothing was restored.", { type: "error", duration: 6e3 });
+            setBusy(false);
+            return;
+          }
         }
         const valStr = await window.storage.getHistoryValue(row.id);
         if (!valStr) {
@@ -16574,7 +16629,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           setBusy(false);
           return;
         }
-        const parsed = JSON.parse(valStr);
+        const parsed = docForSnapshot(row, JSON.parse(valStr), data);
         if (applyLoadedData) applyLoadedData(parsed);
         else setData(parsed);
         showToast(`Restored snapshot from ${fmtAgo(row.created_at)}.`, { type: "success", duration: 4e3 });
@@ -16648,9 +16703,9 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           }, style: { display: "none" } })
         ), /* @__PURE__ */ React.createElement("div", { style: { width: 1, height: 16, background: "var(--bd)" } }), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: refresh, disabled: busy, "aria-busy": busy || void 0, title: "Refresh" }, "↻"), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose }, "Close"))),
         /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 18px", fontSize: 11, color: "var(--mut)", background: "#fafbfc", borderBottom: "1px solid var(--bd)", flexShrink: 0 } }, "Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as ", /* @__PURE__ */ React.createElement("code", { style: { background: "#eef2ff", padding: "1px 4px", borderRadius: 2, fontSize: 10 } }, "pre-restore"), ". For an offline copy, ", /* @__PURE__ */ React.createElement("strong", null, "Backup file"), " downloads everything as .json — ", /* @__PURE__ */ React.createElement("strong", null, "Restore file"), " loads one back."),
-        /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto" } }, rows === null ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12, cursor: "progress" } }, "Loading…") : rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "No snapshots yet."), /* @__PURE__ */ React.createElement("div", null, "If you've just enabled history, the ", /* @__PURE__ */ React.createElement("code", null, "planar_history"), " table needs to be created in Supabase.", /* @__PURE__ */ React.createElement("br", null), "See the setup SQL in the project README. Snapshots will appear here as you edit.")) : /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "#fafbfc", borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "When"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Label"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Projects"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Tasks"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Size"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Actions"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => {
+        /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto" } }, rows === null ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12, cursor: "progress" } }, "Loading…") : rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, loadFailed ? "Could not load version history." : "No snapshots yet."), /* @__PURE__ */ React.createElement("div", null, "If you've just enabled history, the ", /* @__PURE__ */ React.createElement("code", null, "planar_history"), " table needs to be created in Supabase.", /* @__PURE__ */ React.createElement("br", null), "See the setup SQL in the project README. Snapshots will appear here as you edit.")) : /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "#fafbfc", borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "When"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Schedule"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Label"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Projects"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Tasks"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Size"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Actions"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => {
           const ls = labelStyle(r.label);
-          return /* @__PURE__ */ React.createElement("tr", { key: r.id, style: { borderBottom: "1px solid var(--bd)" }, "data-testid": "history-row" }, /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, title: fmtAbs(r.created_at) }, fmtAgo(r.created_at)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", padding: "1px 7px", borderRadius: 9, fontSize: 10, fontWeight: 500, background: ls.bg, color: ls.fg } }, r.label || "auto")), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.project_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.task_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--mut)" } }, fmtBytes(r.byte_size)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doPreview(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Preview"), /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doDownload(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Download"), /* @__PURE__ */ React.createElement(
+          return /* @__PURE__ */ React.createElement("tr", { key: r.id, style: { borderBottom: "1px solid var(--bd)" }, "data-testid": "history-row" }, /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, title: fmtAbs(r.created_at) }, fmtAgo(r.created_at)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, "data-testid": "history-schedule" }, scheduleNameOf(r)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", padding: "1px 7px", borderRadius: 9, fontSize: 10, fontWeight: 500, background: ls.bg, color: ls.fg } }, r.label || "auto")), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.project_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.task_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--mut)" } }, fmtBytes(r.byte_size)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doPreview(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Preview"), /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doDownload(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Download"), /* @__PURE__ */ React.createElement(
             "button",
             {
               className: "btn",
@@ -16661,7 +16716,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             },
             "Restore"
           )));
-        })))),
+        }))), rows !== null && rows.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { padding: "12px 18px", textAlign: "center", fontSize: 11, color: "var(--mut)" } }, more ? /* @__PURE__ */ React.createElement("button", { className: "btn", "data-testid": "history-load-older", disabled: loadingMore || busy, "aria-busy": loadingMore || void 0, onClick: loadOlder }, loadingMore ? "Loading…" : "Load older") : "That is every snapshot.")),
         previewRow && previewData && /* @__PURE__ */ React.createElement(
           "div",
           {
@@ -16681,7 +16736,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
               setPreviewRow(null);
               setPreviewData(null);
             } }, "Close")),
-            /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto", padding: "12px 16px" } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Project"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Tasks"))), /* @__PURE__ */ React.createElement("tbody", null, Object.entries(previewData.projects || {}).map(([pid, p]) => /* @__PURE__ */ React.createElement("tr", { key: pid, style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px" } }, crossScheduleLabel(p)), /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, p.tasks?.length || 0)))))),
+            /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto", padding: "12px 16px" } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Project"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Tasks"))), /* @__PURE__ */ React.createElement("tbody", null, previewProjects(previewRow, previewData).map(([pid, p]) => /* @__PURE__ */ React.createElement("tr", { key: pid, style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px" } }, crossScheduleLabel(p)), /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, p.tasks?.length || 0)))))),
             /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 16px", borderTop: "1px solid var(--bd)", display: "flex", justifyContent: "flex-end", gap: 8 } }, /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: () => doDownload(previewRow) }, "Download JSON"), /* @__PURE__ */ React.createElement(
               "button",
               {
@@ -19518,6 +19573,22 @@ The current state is saved as a 'pre-restore' snapshot first.`,
     const prevHolKey = useRef14(null);
     const skipHolRecasc = useRef14(false);
     const prevHealthKey = useRef14(null);
+    const undoNow = () => {
+      if (history.current.length === 0) return;
+      const prev = history.current[history.current.length - 1];
+      history.current = history.current.slice(0, -1);
+      future.current = [...future.current, dataRef.current];
+      isUndoing.current = true;
+      setData(prev);
+    };
+    const redoNow = () => {
+      if (future.current.length === 0) return;
+      const next = future.current[future.current.length - 1];
+      future.current = future.current.slice(0, -1);
+      history.current = [...history.current, dataRef.current];
+      isUndoing.current = true;
+      setData(next);
+    };
     useEffect14(() => {
       if (!data) return;
       if (isUndoing.current) {
@@ -19977,24 +20048,12 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           const k = e.key.toLowerCase();
           if (k === "z" && !e.shiftKey) {
             e.preventDefault();
-            if (history.current.length > 0) {
-              const prev = history.current[history.current.length - 1];
-              history.current = history.current.slice(0, -1);
-              future.current = [...future.current, dataRef.current];
-              isUndoing.current = true;
-              setData(prev);
-            }
+            undoNow();
             return;
           }
           if (k === "y" || k === "z" && e.shiftKey) {
             e.preventDefault();
-            if (future.current.length > 0) {
-              const next = future.current[future.current.length - 1];
-              future.current = future.current.slice(0, -1);
-              history.current = [...history.current, dataRef.current];
-              isUndoing.current = true;
-              setData(next);
-            }
+            redoNow();
             return;
           }
           if (k === "c" && !e.shiftKey && selectedId !== null) {
@@ -21339,6 +21398,10 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         saveStatus,
         savePulse: !!savePulse,
         fileLinked: !!fileLinked,
+        // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
+        // which the capture effect above has already updated in this same commit (it is declared earlier).
+        canUndo: history.current.length > 0,
+        canRedo: future.current.length > 0,
         // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
         // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
         // on a failed initial cloud READ, offlineFallback is set while saveStatus still reads its
@@ -21380,6 +21443,12 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         const m = e.data;
         if (!m || m.source !== "planar-shell") return;
         switch (m.type) {
+          case "planar:undo":
+            undoNow();
+            break;
+          case "planar:redo":
+            redoNow();
+            break;
           case "planar:view-set":
             if (m.view) setData((d) => d ? { ...d, view: m.view } : d);
             break;
@@ -23510,14 +23579,60 @@ A backup snapshot of the current state is saved first.`,
           return null;
         }
       },
-      // List history snapshots for a key, newest first.
-      getHistory: async (k, limit = 100) => {
+      // List history snapshots newest first. `k` = one exact key, or null for EVERY key (whole-account "hs-v1"
+      // rows AND per-schedule "schedule:<id>" rows; RLS scopes it to the signed-in user). Paged with `offset`.
+      // Returns null on a failed read so the caller can say so instead of showing an empty list.
+      getHistory: async (k, limit = 100, offset = 0) => {
         try {
-          const { data, error } = await sb.from(HISTORY_TABLE).select("id, key, label, task_count, project_count, byte_size, created_at").eq("key", k).order("created_at", { ascending: false }).limit(limit);
-          if (error || !data) return [];
+          let q = sb.from(HISTORY_TABLE).select("id, key, label, task_count, project_count, byte_size, created_at");
+          if (k) q = q.eq("key", k);
+          const { data, error } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + limit - 1);
+          if (error || !data) return null;
           return data;
         } catch {
-          return [];
+          return null;
+        }
+      },
+      // Write a labelled history row for the CURRENT state, right now, awaited and unthrottled — the
+      // "pre-restore" safety net. (storage.set would write NOTHING when the document is unchanged since the
+      // last save, and 'auto' rows are throttled, so a restore could replace work that was never snapshotted.)
+      // On a rows-authoritative account this writes one "schedule:<id>" row per schedule in `onlyIds` (default:
+      // all of them) so each is restorable through the same per-schedule path; otherwise one "hs-v1" row.
+      // Returns true only if every row was stored; the caller must NOT proceed with the restore on false.
+      snapshotNow: async (doc, label, onlyIds) => {
+        try {
+          const clean = stripViewState(doc);
+          const rows = [];
+          if (scheduleRowsAuthoritative) {
+            const ids = onlyIds || Object.keys(clean && clean.projects || {});
+            for (const id of ids) {
+              const proj = clean && clean.projects && clean.projects[id];
+              if (!proj) continue;
+              let bytes = 0;
+              try {
+                bytes = JSON.stringify(proj).length;
+              } catch {
+              }
+              rows.push({ key: "schedule:" + id, value: proj, label, task_count: Array.isArray(proj.tasks) ? proj.tasks.length : 0, project_count: 1, byte_size: bytes });
+            }
+          } else {
+            let bytes = 0;
+            try {
+              bytes = JSON.stringify(clean).length;
+            } catch {
+            }
+            rows.push({ key: "hs-v1", value: clean, label, task_count: countTasks(clean), project_count: countProjects(clean), byte_size: bytes });
+          }
+          if (!rows.length) return false;
+          const { error } = await sb.from(HISTORY_TABLE).insert(rows);
+          if (error) {
+            console.error("[history] snapshotNow failed:", error);
+            return false;
+          }
+          return true;
+        } catch (e) {
+          console.error("[history] snapshotNow exception:", e);
+          return false;
         }
       },
       // Fetch the full value for a single history row.

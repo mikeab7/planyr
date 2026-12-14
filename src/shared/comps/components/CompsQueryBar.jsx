@@ -94,7 +94,11 @@ function FilterPanel({ filters, setFilters, comps, counts, onClearAll, onClose, 
     <RangeRow label={label} min={filters[field].min} max={filters[field].max} onChange={range(field)} labelWidth={LABEL_W} fontSize={RECORD_BODY.fontSize} {...extra} />
   );
   return (
-    <div id="comps-filter-panel" data-testid="comps-filter-panel" style={{ marginTop: 8, borderTop: RULE_HEAVY }}>
+    // QA 2026-12-14 (B2671373) — Escape anywhere in the open filter panel closes it, like the
+    // "Show N comps" button does (filters already apply live). Bubble-phase and stopped here so the
+    // map's own Escape (deselect) does not also fire; a field that claims Escape first wins.
+    <div id="comps-filter-panel" data-testid="comps-filter-panel" style={{ marginTop: 8, borderTop: RULE_HEAVY }}
+      onKeyDown={(e) => { if (e.key !== "Escape" || e.defaultPrevented) return; e.preventDefault(); e.stopPropagation(); const back = e.currentTarget.ownerDocument.querySelector('[aria-controls="comps-filter-panel"]'); onClose(); back?.focus(); }}>
       <FilterSection id="type" title="Type" value={sum.type}>
         <div style={CHIP_ROW}>
           {Object.keys(TYPE_FILTER_LABEL).map((t) => (
