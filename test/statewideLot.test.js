@@ -49,6 +49,28 @@ describe("Ohio outline-only lots (NEW-2)", () => {
   it("a filled link is kept (reverse case)", () => {
     expect(statewideAuditorLink("oh_statewide", COMPLETE)).toEqual({ href: BARE + "1110659", label: "Open the Warren County Auditor’s record" });
   });
+  /* 2026-12-14 regression: valid links with NO query string were hidden. Shapes below are the three the layer publishes; Franklin (path-style record) and
+   * Cuyahoga (county search/landing page) were the two live-check found vanishing. Warren is the only county that publishes the dead bare-prefix shape. */
+  it.each([
+    ["Franklin", "https://audr-apps.franklincountyohio.gov/PropertySearch/parcel/010-000001-00", "Open the Franklin County Auditor’s record", false],
+    ["Franklin", "https://audr-apps.franklincountyohio.gov/PropertySearch?pin=010-000001-00", "Open the Franklin County Auditor’s record", false],
+    ["Cuyahoga", "https://myplace.cuyahogacounty.gov", "Look up on the Cuyahoga County Auditor’s site", true],
+    ["Cuyahoga", "https://myplace.cuyahogacounty.gov/", "Look up on the Cuyahoga County Auditor’s site", true],
+    ["Hamilton", "https://wedge.hcauditor.org/view/re/0010001000100", "Open the Hamilton County Auditor’s record", false],
+    ["Summit", "https://fiscaloffice.summitoh.net/index.php/property-search?parcel=1&x=", "Look up on the Summit County Auditor’s site", false], // trailing value empty AND not Warren-shaped → hidden below
+  ])("%s: a link with no query / a filled query survives", (county, url, label, search) => {
+    const a = statewideAuditorLink("oh_statewide", { County: county, CAMADataSite: url });
+    if (county === "Summit") { expect(a).toBeNull(); return; }
+    expect(a).toEqual({ href: url, label, ...(search ? { search: true } : {}) });
+  });
+  it("full-detail AND blank lots keep a valid no-query link (every shape)", () => {
+    for (const url of ["https://audr-apps.franklincountyohio.gov/PropertySearch/parcel/010-000001-00", "https://myplace.cuyahogacounty.gov"]) {
+      expect(statewideAuditorLink("oh_statewide", { ...COMPLETE, County: "X", CAMADataSite: url }).href).toBe(url);
+      expect(statewideAuditorLink("oh_statewide", { ...blank("1"), County: "X", CAMADataSite: url }).href).toBe(url);
+      expect(html({ ...COMPLETE, CAMADataSite: url })).toContain(url);
+      expect(html({ ...blank("1"), CAMADataSite: url })).toContain(url);
+    }
+  });
   it("an unknown-shaped bare link is hidden, never shown dead", () => {
     expect(statewideAuditorLink("oh_statewide", { County: "X", CAMADataSite: "https://example.gov/rec?id=" })).toBeNull();
     expect(statewideAuditorLink("oh_statewide", { CAMADataSite: null })).toBeNull();
