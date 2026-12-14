@@ -1,0 +1,4331 @@
+{
+ "module": "Site Planner — panels, inspectors & menus",
+ "surfaces": [
+  {
+   "surface": "Site Planner — left module rail",
+   "entry": "Site Planner > left rail (data-testid left-module-rail)",
+   "elements": [
+    {
+     "name": "Parcels (rail tab, id parcel)",
+     "kind": "tab",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24023"
+    },
+    {
+     "name": "Analysis (rail tab)",
+     "kind": "tab",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17510"
+    },
+    {
+     "name": "Drainage (rail tab)",
+     "kind": "tab",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17510"
+    },
+    {
+     "name": "Grading (rail tab)",
+     "kind": "tab",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [
+      "owner-only",
+      "gradingOn"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17510"
+    },
+    {
+     "name": "Yield (rail tab)",
+     "kind": "tab",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17510"
+    },
+    {
+     "name": "Properties (rail tab)",
+     "kind": "tab",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [
+      "phone width: toggles bottom sheet"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17510"
+    },
+    {
+     "name": "Overlays (rail tab, id references)",
+     "kind": "tab",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17510"
+    },
+    {
+     "name": "Standards (rail tab)",
+     "kind": "tab",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17510"
+    },
+    {
+     "name": "Re-click rail icon of a floating panel closes it",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "panel floating"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24023"
+    },
+    {
+     "name": "Panels (phone edge tab, aria-label Panels)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "phone width",
+      "no panel open"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23975"
+    },
+    {
+     "name": "Rail summon backdrop (tap outside to dismiss)",
+     "kind": "button",
+     "actions": [
+      "close",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23995"
+    },
+    {
+     "name": "Drag to resize (left panel right-edge handle)",
+     "kind": "drag-handle",
+     "actions": [
+      "resize",
+      "drag"
+     ],
+     "conditions": [
+      "desktop only"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25039"
+    },
+    {
+     "name": "Set this plan's location (📍 CTA in Parcels)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "plan has no georeference"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:277"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — panel chrome (docked / floating)",
+   "entry": "Site Planner > left panel header (PanelChrome) / floating card (FloatingPanel)",
+   "elements": [
+    {
+     "name": "Panel title + icon + site · plan subtitle",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/shared/ui/PanelChrome.jsx:77"
+    },
+    {
+     "name": "Panel header drag area (detach by dragging)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "dock-undock"
+     ],
+     "conditions": [
+      "docked"
+     ],
+     "source": "src/shared/ui/PanelChrome.jsx:68"
+    },
+    {
+     "name": "Detach panel (Detach to a floating window)",
+     "kind": "button",
+     "actions": [
+      "dock-undock"
+     ],
+     "conditions": [
+      "docked"
+     ],
+     "source": "src/shared/ui/PanelChrome.jsx:92"
+    },
+    {
+     "name": "Dock panel (Dock to the left rail)",
+     "kind": "button",
+     "actions": [
+      "dock-undock"
+     ],
+     "conditions": [
+      "floating"
+     ],
+     "source": "src/shared/ui/PanelChrome.jsx:88"
+    },
+    {
+     "name": "Close panel (✕)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/PanelChrome.jsx:96"
+    },
+    {
+     "name": "Floating card drag (move, clamped to canvas)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [
+      "floating"
+     ],
+     "source": "src/shared/ui/FloatingPanel.jsx:101"
+    },
+    {
+     "name": "Floating card footer strip (Standards footer)",
+     "kind": "panel",
+     "actions": [],
+     "conditions": [
+      "floating Standards"
+     ],
+     "source": "src/shared/ui/FloatingPanel.jsx:36"
+    },
+    {
+     "name": "Drainage header: flood freshness dot (green/red) + status line",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Drainage open"
+     ],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:214"
+    },
+    {
+     "name": "Drainage header: ↻ Re-check flood data",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Drainage open",
+      "disabled while checking"
+     ],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:257"
+    },
+    {
+     "name": "Drainage header: ground elevation pending (…) / unavailable (!) glyph",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "elevation loading/failed"
+     ],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:230"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Parcels panel (empty state)",
+   "entry": "Site Planner > left rail > Parcels (no parcels)",
+   "elements": [
+    {
+     "name": "No land in this plan yet — add it one of four ways:",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "empty state"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:281"
+    },
+    {
+     "name": "🔍 Click a lot on the map",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "empty state",
+      "needs location -> opens Set location"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:283"
+    },
+    {
+     "name": "📍 Add by address (field, placeholder 123 Main St, Katy TX)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "empty state",
+      "georeferenced"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:297"
+    },
+    {
+     "name": "Find (add by address)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "empty state",
+      "disabled when empty/busy"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:303"
+    },
+    {
+     "name": "✏️ Draw a new boundary",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "empty state"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:317"
+    },
+    {
+     "name": "📜 Deed / Title — metes & bounds…",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "empty state"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:321"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Parcels panel (list)",
+   "entry": "Site Planner > left rail > Parcels",
+   "elements": [
+    {
+     "name": "Parcels summary line (site acres, active count, overlaps)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:299"
+    },
+    {
+     "name": "Filter parcels by name or account",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:310"
+    },
+    {
+     "name": "Parcel table column heads Name / Acres",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:212"
+    },
+    {
+     "name": "Source group heads: County lots / Combined / Drawn / Other",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:75"
+    },
+    {
+     "name": "Parcel row (select; lock + eye + ⋯ always shown)",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "lock",
+      "toggle",
+      "multi-select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:176"
+    },
+    {
+     "name": "Select <name> to combine (row checkbox)",
+     "kind": "button",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:172"
+    },
+    {
+     "name": "Row lock padlock (Lock/Unlock)",
+     "kind": "button",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:140"
+    },
+    {
+     "name": "Row eye (include/exclude from plan)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:140"
+    },
+    {
+     "name": "More actions for <name> (⋯)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:145"
+    },
+    {
+     "name": "Overlaps <names> indicator",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "overlapping parcels"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:185"
+    },
+    {
+     "name": "Split mode header: Draw a line across it on the map, double-click to finish.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "split mode"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:294"
+    },
+    {
+     "name": "Cancel (split)",
+     "kind": "button",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "split mode"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:296"
+    },
+    {
+     "name": "Selected-parcels action bar (Actions for the selected parcels)",
+     "kind": "panel",
+     "actions": [],
+     "conditions": [
+      "1+ rows ticked"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:323"
+    },
+    {
+     "name": "Combine (action bar)",
+     "kind": "button",
+     "actions": [
+      "multi-select",
+      "create"
+     ],
+     "conditions": [
+      "2+ ticked; disabled with reason"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:331"
+    },
+    {
+     "name": "Delete (action bar; Undo toast)",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [
+      "rows ticked"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:332"
+    },
+    {
+     "name": "Clear selection (✕)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "rows ticked"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:334"
+    },
+    {
+     "name": "+ Add parcels ▾ (data-testid land-add-btn)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:348"
+    },
+    {
+     "name": "Add menu: Pick lots on the map",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:352"
+    },
+    {
+     "name": "Add menu: 📍 Add by address (field + Find)",
+     "kind": "menu-item",
+     "actions": [
+      "edit",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:365"
+    },
+    {
+     "name": "Add menu: Draw a parcel",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:383"
+    },
+    {
+     "name": "Add menu: Plot from a deed",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:392"
+    },
+    {
+     "name": "Edit parcels (pencil)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelsPanel.jsx:341"
+    },
+    {
+     "name": "Adding lots — N added · Done (stop identify mode)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "identify mode armed"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:423"
+    },
+    {
+     "name": "Parcel outline status line (Loading parcels… / Zoom in … / No parcels here)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "identify mode"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:429"
+    },
+    {
+     "name": "Identify result card (Added <addr> + appraisal rows)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "after identify click"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:437"
+    },
+    {
+     "name": "⚖︎ Jurisdiction & road authority",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "identify result"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:462"
+    },
+    {
+     "name": "Jurisdiction rows County / City / ETJ / School dist. / Road maint.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "after check"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:468"
+    },
+    {
+     "name": "Stated vs measured acreage note",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "parcel page open, stated acreage"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:482"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Parcel menu (⋯ and right-click)",
+   "entry": "Site Planner > left rail > Parcels > row ⋯ ; canvas > right-click parcel",
+   "elements": [
+    {
+     "name": "Properties",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:33"
+    },
+    {
+     "name": "Rename",
+     "kind": "menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [
+      "combined/split rows only"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:34"
+    },
+    {
+     "name": "Zoom to",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:35"
+    },
+    {
+     "name": "Lock / Unlock",
+     "kind": "menu-item",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:36"
+    },
+    {
+     "name": "Hide acreage label / Show acreage label",
+     "kind": "menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:37"
+    },
+    {
+     "name": "Reset label position",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "label dragged"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:38"
+    },
+    {
+     "name": "Merge parcels (n)",
+     "kind": "menu-item",
+     "actions": [
+      "multi-select",
+      "create"
+     ],
+     "conditions": [
+      "map right-click, 2+ selected"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:40"
+    },
+    {
+     "name": "Clear selection",
+     "kind": "menu-item",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "map right-click, 2+ selected"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:41"
+    },
+    {
+     "name": "Un-combine (Brings back the n lots)",
+     "kind": "menu-item",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "combined parcel"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:45"
+    },
+    {
+     "name": "Delete parcel (hint Del; Undo toast; works when locked)",
+     "kind": "menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:46"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Parcel page",
+   "entry": "Site Planner > left rail > Parcels > click row (parcel page)",
+   "elements": [
+    {
+     "name": "← All parcels",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:96"
+    },
+    {
+     "name": "Parcel name (header)",
+     "kind": "notice",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:99"
+    },
+    {
+     "name": "Parcel lock padlock",
+     "kind": "button",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:102"
+    },
+    {
+     "name": "More actions (⋯): Zoom to, Delete",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:108"
+    },
+    {
+     "name": "Zoom to",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:111"
+    },
+    {
+     "name": "Delete",
+     "kind": "menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:112"
+    },
+    {
+     "name": "Your name for it (field, aria Your name for this parcel)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:120"
+    },
+    {
+     "name": "Source (provenance) + Made from list / Restore combined",
+     "kind": "notice",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "combined parcel"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:124"
+    },
+    {
+     "name": "County record: Owner / Account / Address / Assessor (Open record ↗) / Deed acres",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "county parcel"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:143"
+    },
+    {
+     "name": "More county fields (collapse) with Open ↗ links",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "county parcel"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:158"
+    },
+    {
+     "name": "Drawn record / misclosure",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "drawn parcel"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:173"
+    },
+    {
+     "name": "+ Add owner, account and deed acres",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "no facts"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:182"
+    },
+    {
+     "name": "Owner (field, placeholder Owner of record)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:185"
+    },
+    {
+     "name": "Account (field, placeholder County account number)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:186"
+    },
+    {
+     "name": "Deed acres (field)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:187"
+    },
+    {
+     "name": "Split from … / Restore original",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "split parcel"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:193"
+    },
+    {
+     "name": "Select deed (deed picker)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:200"
+    },
+    {
+     "name": "Tax rates (held / note / estimate / caption)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelPage.jsx:222"
+    },
+    {
+     "name": "Setbacks section: Building ft · all sections",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:160"
+    },
+    {
+     "name": "Setbacks: Show the building setback line inside the parcel boundary",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:166"
+    },
+    {
+     "name": "Setbacks: Paving ft · all sections",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:171"
+    },
+    {
+     "name": "Setbacks: Show the paving setback line",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:177"
+    },
+    {
+     "name": "Setbacks: Remove paving setback",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:179"
+    },
+    {
+     "name": "Setbacks: add paving setback",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:186"
+    },
+    {
+     "name": "Setbacks: Sketch shows (Building | Paving) segmented",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:194"
+    },
+    {
+     "name": "Setbacks: per-edge Building/Paving ft columns (setback-section-row fields)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:133"
+    },
+    {
+     "name": "Setbacks: split/join sections",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:207"
+    },
+    {
+     "name": "Setbacks: Reset",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetbackSections.jsx:225"
+    },
+    {
+     "name": "Style: All parcels (workspace default) | This parcel only",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelStylePanel.jsx:73"
+    },
+    {
+     "name": "Style: Boundary Colour / Weight / Line (dashed)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelStylePanel.jsx:78"
+    },
+    {
+     "name": "Style: Setback line Colour / Weight / Line (dashed)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelStylePanel.jsx:83"
+    },
+    {
+     "name": "Style: Dimension labels Show (toggle) / Colour / Size",
+     "kind": "field",
+     "actions": [
+      "toggle",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelStylePanel.jsx:88"
+    },
+    {
+     "name": "Style: reset (parcel-look-reset)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelStylePanel.jsx:96"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Overlays panel",
+   "entry": "Site Planner > left rail > Overlays",
+   "elements": [
+    {
+     "name": "Overlay row (thumb, name, sub-line; click selects)",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "reorder",
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:650"
+    },
+    {
+     "name": "Overlay eye (Show/Hide)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:650"
+    },
+    {
+     "name": "Lock/Unlock <name> padlock",
+     "kind": "button",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:659"
+    },
+    {
+     "name": "More actions for <name> (⋯)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:660"
+    },
+    {
+     "name": "Overlay name rename input (aria Overlay name)",
+     "kind": "field",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [
+      "renaming"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:642"
+    },
+    {
+     "name": "Show <name> on this plan (sibling-plan overlay)",
+     "kind": "button",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "foreign overlay row"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:688"
+    },
+    {
+     "name": "Add overlay (file PDF/image/DXF/DWG; also drop)",
+     "kind": "button",
+     "actions": [
+      "import"
+     ],
+     "conditions": [
+      "disabled while Loading…"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:736"
+    },
+    {
+     "name": "Overlay load error / basemap note",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "error"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:718"
+    },
+    {
+     "name": "Rotation: dial (Rotation dial)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "edit"
+     ],
+     "conditions": [
+      "works when locked"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:153"
+    },
+    {
+     "name": "Rotation in degrees (typed box + ▲▼)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:198"
+    },
+    {
+     "name": "Turn 90° counterclockwise",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:221"
+    },
+    {
+     "name": "Turn 90° clockwise",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:222"
+    },
+    {
+     "name": "Placement: Set scale",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:295"
+    },
+    {
+     "name": "Placement: Trace a length",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:296"
+    },
+    {
+     "name": "Placement: Match 2 points",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:297"
+    },
+    {
+     "name": "Scale preset select (Choose a scale: Read from the sheet / Engineering / Architectural)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:353"
+    },
+    {
+     "name": "Scale custom: Feet per inch (1\" = [ ] ')",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Custom mode"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:368"
+    },
+    {
+     "name": "This overlay is not scaled (notice, units assumed feet)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "unscaled"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:402"
+    },
+    {
+     "name": "Scale ratio / Drawing units readouts",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:410"
+    },
+    {
+     "name": "Calibration status + Apply N pts / Cancel",
+     "kind": "button",
+     "actions": [
+      "select",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "calibrating"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:424"
+    },
+    {
+     "name": "Page: Previous page / Next page (or re-add to change page)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "multi-page PDF"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:432"
+    },
+    {
+     "name": "Crop: switch in CROP heading (Crop)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:486"
+    },
+    {
+     "name": "Crop: Adjust (opens crop dialog)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "crop on"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:494"
+    },
+    {
+     "name": "Crop outline preview / dim",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:467"
+    },
+    {
+     "name": "Appearance: Opacity percent box (Overlay opacity percent)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:532"
+    },
+    {
+     "name": "Draws (above / below toggle)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "not map capture"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:542"
+    },
+    {
+     "name": "Knock out white paper",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "PDF/image overlay"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:549"
+    },
+    {
+     "name": "Menu: Rename…",
+     "kind": "menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:585"
+    },
+    {
+     "name": "Menu: Change page…",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "multi-page"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:586"
+    },
+    {
+     "name": "Menu: Lock in place / Unlock",
+     "kind": "menu-item",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:587"
+    },
+    {
+     "name": "Menu: Show / Hide",
+     "kind": "menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:588"
+    },
+    {
+     "name": "Menu: Zoom to",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:589"
+    },
+    {
+     "name": "Menu: Size to view",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "not map capture"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:590"
+    },
+    {
+     "name": "Menu: Copy",
+     "kind": "menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "not map capture"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:591"
+    },
+    {
+     "name": "Menu: Duplicate",
+     "kind": "menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [
+      "not map capture"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:592"
+    },
+    {
+     "name": "Menu: Align to parcel edge",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "needs parcel"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:593"
+    },
+    {
+     "name": "Menu: Convert back to deed",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "from deed"
+     ],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:594"
+    },
+    {
+     "name": "Menu: Move up",
+     "kind": "menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:595"
+    },
+    {
+     "name": "Menu: Move down",
+     "kind": "menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:596"
+    },
+    {
+     "name": "Menu: Remove overlay",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlaysPanel.jsx:598"
+    },
+    {
+     "name": "Crop “<name>” dialog (crop tool, commit/cancel)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/OverlayCropDialog.jsx:24"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Yield panel",
+   "entry": "Site Planner > left rail > Yield",
+   "elements": [
+    {
+     "name": "⚠ Active parcels overlap",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "overlap"
+     ],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:59"
+    },
+    {
+     "name": "Land use (collapse; summary acres)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:67"
+    },
+    {
+     "name": "Land-use bar segments + legend rows Buildings / Open space / Pond / Paving",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:72"
+    },
+    {
+     "name": "Drainage → (link on Pond row)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:95"
+    },
+    {
+     "name": "Site / Impervious (buildings + paving)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:103"
+    },
+    {
+     "name": "Buildings (collapse): Building, Bump-outs, Coverage, Car stalls, Trailer stalls",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:121"
+    },
+    {
+     "name": "Easements group: Easements / Restrict buildings / Restrict paving",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "easements drawn"
+     ],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:134"
+    },
+    {
+     "name": "Costs (collapse; summary)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:522"
+    },
+    {
+     "name": "Earthwork rows: Pond berms — fill, Floodplain mitigation cut, Graded surface cut/fill, incl. transition wedges, Net dirt (screening)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:569"
+    },
+    {
+     "name": "Set $/CY →",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "no unit price"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:567"
+    },
+    {
+     "name": "Unit prices (your bids)",
+     "kind": "panel",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:670"
+    },
+    {
+     "name": "Excavation / cut ($ field)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:672"
+    },
+    {
+     "name": "Fill shrink/swell (%) (field, bank→placed ⓘ)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:681"
+    },
+    {
+     "name": "Road: Paving / Curb · barrier / Curb · curb & gutter / Subtotal",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:728"
+    },
+    {
+     "name": "Road unit prices (your bids)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:732"
+    },
+    {
+     "name": "Back to the flattest class-band slopes",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "grading"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:609"
+    },
+    {
+     "name": "Assumptions & method ▸ (assumptions-method-toggle)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/yieldPanelParts.jsx:73"
+    },
+    {
+     "name": "Cost disclosure / provenance legend / footer disclaimer",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:500"
+    },
+    {
+     "name": "Dismiss / What this footprint could achieve (not applied)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/yieldPanelParts.jsx:192"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Drainage panel",
+   "entry": "Site Planner > left rail > Drainage",
+   "elements": [
+    {
+     "name": "Verdict strip rows (label + value + SHORT/OK/THIN status); ↻ recheck",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:273"
+    },
+    {
+     "name": "Trace mitigation requirement",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "mitigation required"
+     ],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:324"
+    },
+    {
+     "name": "FFE notices: FFE rule not settled / Two floodplain rules on this site / unmodelled / administrator / apron",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:375"
+    },
+    {
+     "name": "Buildings in the floodplain (collapse, In the floodplain? rows)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/YieldDrainagePanels.jsx:488"
+    },
+    {
+     "name": "Detention detail (group fold; Assumptions & method)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1743"
+    },
+    {
+     "name": "Mitigation detail (group fold)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "mitigation required"
+     ],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1744"
+    },
+    {
+     "name": "Ledger balancer (group fold)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "balancer present"
+     ],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1771"
+    },
+    {
+     "name": "Refresh the GIS fetch (Re-check ActionLink)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:231"
+    },
+    {
+     "name": "Pad / finished floor (FFE) (auto field, edit/clear/use auto)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1093"
+    },
+    {
+     "name": "Existing grade",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1135"
+    },
+    {
+     "name": "BFE (1% WSE)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1142"
+    },
+    {
+     "name": "0.2% (500-yr) WSE",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1223"
+    },
+    {
+     "name": "Dock-high drop: court below slab FF (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "dock elements present"
+     ],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1236"
+    },
+    {
+     "name": "Expert: average depth of fill below the flood elevation (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "expert"
+     ],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1245"
+    },
+    {
+     "name": "Set pad →",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1280"
+    },
+    {
+     "name": "✓ use → (accept suggested FFE)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1308"
+    },
+    {
+     "name": "See mitigation options (open pond sizing helper)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1516"
+    },
+    {
+     "name": "Pond list buttons (select pond; holds N)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:1539"
+    },
+    {
+     "name": "Apply inundated berm preview",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:480"
+    },
+    {
+     "name": "Clear field (back to blank/auto) buttons",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:961"
+    },
+    {
+     "name": "Info toggles: Which flood line the offset is owed to / Storage replaced level by level / Flood-level sensitivity / Why some storage doesn't count / Storage reconciliation / Time to empty",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:668"
+    },
+    {
+     "name": "Cut/fill heat-map exhibit toggle",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/drainageBlocks.jsx:590"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Grading panel",
+   "entry": "Site Planner > left rail > Grading",
+   "elements": [
+    {
+     "name": "Grade this plan (switch, grading-plan-switch)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:145"
+    },
+    {
+     "name": "Grading settings (disclosure)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:113"
+    },
+    {
+     "name": "Pavement slope",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:114"
+    },
+    {
+     "name": "Dock drop",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:115"
+    },
+    {
+     "name": "Max cut or fill under a pad",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:116"
+    },
+    {
+     "name": "Fill or cut past which a terrace or wall is usual",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:117"
+    },
+    {
+     "name": "Shoulder past the pavement",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:118"
+    },
+    {
+     "name": "Limit corner radius",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:119"
+    },
+    {
+     "name": "Max pavement slope",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:120"
+    },
+    {
+     "name": "Open-ground slope",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:121"
+    },
+    {
+     "name": "Max drive grade",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:122"
+    },
+    {
+     "name": "Drive landing length at the road",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:123"
+    },
+    {
+     "name": "Drive landing slope",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:124"
+    },
+    {
+     "name": "Undisturbed buffer along every property line",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:125"
+    },
+    {
+     "name": "Finished floor elevation (+ Back to the suggested floor)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:184"
+    },
+    {
+     "name": "Limits of disturbance: ft from property line (−1 / +1 ft buttons)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:194"
+    },
+    {
+     "name": "Edit outline / Done editing / Reset to auto",
+     "kind": "button",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:204"
+    },
+    {
+     "name": "Slopes: Grading slope ratio (n:1)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:211"
+    },
+    {
+     "name": "Haul / Cut / Fill readouts; No move within 240 ft clears it",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:232"
+    },
+    {
+     "name": "Haul by floor (import/export chart)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:303"
+    },
+    {
+     "name": "Other floors to try (table Floor / Haul / Deepest cut / Tallest fill)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:324"
+    },
+    {
+     "name": "On the map: Cut & fill / Proposed contours / Paper / Spot elevations toggles",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:377"
+    },
+    {
+     "name": "Fit the biggest building (grading-fit-building) + card: Use this / Dismiss / alternatives",
+     "kind": "button",
+     "actions": [
+      "select",
+      "close"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:418"
+    },
+    {
+     "name": "Ground / Buildings rows (flag markers)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:497"
+    },
+    {
+     "name": "↻ Retry / Couldn't read the ground / Reading the ground…",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "owner-only",
+      "error"
+     ],
+     "source": "src/workspaces/site-planner/components/GradingPanels.jsx:130"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Site Analysis panel",
+   "entry": "Site Planner > left rail > Analysis",
+   "elements": [
+    {
+     "name": "Needs a georeferenced plan notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "no origin"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:238"
+    },
+    {
+     "name": "Re-check from the map sources",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SiteAnalysis.jsx:174"
+    },
+    {
+     "name": "Who governs this site: County / City / School district / Roads",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SiteAnalysis.jsx:189"
+    },
+    {
+     "name": "Checked for you (finding rows; Checking the maps…)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SiteAnalysis.jsx:222"
+    },
+    {
+     "name": "On map (per-finding layer toggle)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SiteAnalysis.jsx:239"
+    },
+    {
+     "name": "Show on the map",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SiteAnalysis.jsx:285"
+    },
+    {
+     "name": "Calls to make (check these yourself checklist)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SiteAnalysis.jsx:315"
+    },
+    {
+     "name": "Drainage link (onOpenDrainage)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:254"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Standards panel",
+   "entry": "Site Planner > left rail > Standards",
+   "elements": [
+    {
+     "name": "Starting values for new objects (intro)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:795"
+    },
+    {
+     "name": "Section Parcels (collapse): Default setback",
+     "kind": "field",
+     "actions": [
+      "toggle",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:799"
+    },
+    {
+     "name": "Parcel line: Colour (outline/fill), Width, Pattern, fill checkbox, Opacity (Fill opacity)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:810"
+    },
+    {
+     "name": "Setback line: Line color / Line weight / Line style",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:834"
+    },
+    {
+     "name": "Section Measurements: Colour (line/fill), Width, Pattern, Opacity, Labels: Set at current zoom / Reset to default",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:860"
+    },
+    {
+     "name": "Section Buildings — structural grid: Speed bay (ft), Typ. bay — length, Typ. bay — depth, Bay band (min / max), Dock door — W / o.c.",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:895"
+    },
+    {
+     "name": "Section Buildings — program: Clear height tiers / Slab thickness tiers (▲ Move up, ▼ Move down, ✕ Remove this tier, add tier)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "reorder",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:945"
+    },
+    {
+     "name": "Buildings program: Reset to defaults",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:955"
+    },
+    {
+     "name": "Section Parking: Stall W / D, Drive aisle, Park angle (select)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:962"
+    },
+    {
+     "name": "Section Trailers: Trailer W / L, Trailer aisle",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:970"
+    },
+    {
+     "name": "Section Dock zones: Truck court (ft), Trailer parking (ft), Buffer (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:980"
+    },
+    {
+     "name": "Section Grading standards (rule rows with source tooltips)",
+     "kind": "notice",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:995"
+    },
+    {
+     "name": "Section Roads: Curb width (ft), Parking off road (ft), Road widths (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:1015"
+    },
+    {
+     "name": "Road classes — civil defaults: Default R, Design mph, Warn below R (per class)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:1035"
+    },
+    {
+     "name": "Section Colors: per-type Fill / Line colour, outline opacity %, line weight; Reset",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LeftPanelBody.jsx:1058"
+    },
+    {
+     "name": "● Unsaved changes marker",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "pending draft"
+     ],
+     "source": "src/workspaces/site-planner/components/StandardsBar.jsx:88"
+    },
+    {
+     "name": "Discard",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "pending draft"
+     ],
+     "source": "src/workspaces/site-planner/components/StandardsBar.jsx:92"
+    },
+    {
+     "name": "Apply to this plan (N) — one undo frame",
+     "kind": "button",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "applyCount>0"
+     ],
+     "source": "src/workspaces/site-planner/components/StandardsBar.jsx:104"
+    },
+    {
+     "name": "Save for this plan",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "dirty"
+     ],
+     "source": "src/workspaces/site-planner/components/StandardsBar.jsx:117"
+    },
+    {
+     "name": "Save for all projects",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "signed in (cloudReady)"
+     ],
+     "source": "src/workspaces/site-planner/components/StandardsBar.jsx:121"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — File menu, Undo/Redo, plan crumb",
+   "entry": "Site Planner > header toolbar",
+   "elements": [
+    {
+     "name": "File ▾",
+     "kind": "button",
+     "actions": [
+      "open",
+      "escape-dismiss",
+      "outside-click-dismiss",
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20054"
+    },
+    {
+     "name": "File: Export PNG",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20069"
+    },
+    {
+     "name": "File: Download PDF / pick frame…",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20070"
+    },
+    {
+     "name": "File: Export to Google Earth (KMZ) (file-export-kmz)",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "disabled without origin"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20075"
+    },
+    {
+     "name": "File: Export with 3D buildings (file-export-kmz-3d)",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "disabled without origin"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20078"
+    },
+    {
+     "name": "Undo (Ctrl+Z)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "disabled when none"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:19905"
+    },
+    {
+     "name": "Recent actions to undo (▾)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:19985"
+    },
+    {
+     "name": "Undo history menu rows (hover highlights the run; click runs N undos)",
+     "kind": "menu-item",
+     "actions": [
+      "undo",
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:19986"
+    },
+    {
+     "name": "Redo",
+     "kind": "button",
+     "actions": [
+      "redo"
+     ],
+     "conditions": [
+      "disabled when none"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:19996"
+    },
+    {
+     "name": "Recent actions to redo (▾)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "redo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20000"
+    },
+    {
+     "name": "Redo history menu rows",
+     "kind": "menu-item",
+     "actions": [
+      "redo",
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20007"
+    },
+    {
+     "name": "Group selection / Ungroup (toolbar)",
+     "kind": "button",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [
+      "multi-selection or group selected"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20104"
+    },
+    {
+     "name": "Switch or rename plan (plan crumb)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:19870"
+    },
+    {
+     "name": "Version history dialog: Restore / Close ✕ / Activity tab",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25113"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Print compose (Download PDF)",
+   "entry": "Site Planner > File > Download PDF / pick frame…",
+   "elements": [
+    {
+     "name": "Compose exhibit (preview + Exhibit settings)",
+     "kind": "panel",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:125"
+    },
+    {
+     "name": "Close without printing (✕)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:151"
+    },
+    {
+     "name": "Paper chips (primary sizes)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:154"
+    },
+    {
+     "name": "Other size (select)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:164"
+    },
+    {
+     "name": "Orientation: Landscape / Portrait",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "disabled when fit-to-frame"
+     ],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:170"
+    },
+    {
+     "name": "Scale (select; Scale to fit (NTS) + standard scales)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:181"
+    },
+    {
+     "name": "Sheet: Site summary strip",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:191"
+    },
+    {
+     "name": "Sheet: Buildings table",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "buildings printable"
+     ],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:194"
+    },
+    {
+     "name": "On the plan: Dimensions",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:201"
+    },
+    {
+     "name": "On the plan: Square feet labels",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:202"
+    },
+    {
+     "name": "On the plan: Scale bar",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:203"
+    },
+    {
+     "name": "On the plan: Map layers",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "map layers printable"
+     ],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:204"
+    },
+    {
+     "name": "On the plan: Overlay",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "overlay printable"
+     ],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:205"
+    },
+    {
+     "name": "Title block: Prepared by (Name or firm)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:211"
+    },
+    {
+     "name": "Markups: Flatten markups (unrecoverable) (OFF = editable PDF)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:217"
+    },
+    {
+     "name": "◂ Reposition",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:221"
+    },
+    {
+     "name": "Cancel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:223"
+    },
+    {
+     "name": "Download PDF / Preparing…",
+     "kind": "button",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "disabled with fit warning"
+     ],
+     "source": "src/workspaces/site-planner/components/PrintCompose.jsx:225"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Plan menu",
+   "entry": "Site Planner > header > plan crumb > plan menu",
+   "elements": [
+    {
+     "name": "Current plan row (double-click renames; padlock if shared-locked)",
+     "kind": "list-row",
+     "actions": [
+      "rename",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:130"
+    },
+    {
+     "name": "Plan name inline rename input (aria Plan name)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "renaming"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:90"
+    },
+    {
+     "name": "Plan row ⋯ (Actions for plan <name>)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:69"
+    },
+    {
+     "name": "Plan row right-click menu",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:123"
+    },
+    {
+     "name": "Find a plan",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "8+ plans"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:298"
+    },
+    {
+     "name": "No plan by that name.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "no match"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:309"
+    },
+    {
+     "name": "Other plan rows (click opens plan)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:285"
+    },
+    {
+     "name": "Menu: Rename",
+     "kind": "menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/planMenuModel.js:50"
+    },
+    {
+     "name": "Menu: Duplicate",
+     "kind": "menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/planMenuModel.js:51"
+    },
+    {
+     "name": "Menu: Lock to view-only for teammates / Locked — teammates can view only",
+     "kind": "menu-item",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [
+      "current plan, owner"
+     ],
+     "source": "src/workspaces/site-planner/lib/planMenuModel.js:55"
+    },
+    {
+     "name": "Menu: Delete plan",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "2+ plans"
+     ],
+     "source": "src/workspaces/site-planner/lib/planMenuModel.js:62"
+    },
+    {
+     "name": "Inline confirm: Delete / Cancel (plan-delete-go)",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "delete armed"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:112"
+    },
+    {
+     "name": "New plan (plan-new)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:315"
+    },
+    {
+     "name": "Duplicate (footer, plan-duplicate)",
+     "kind": "button",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:316"
+    },
+    {
+     "name": "Version history… (plan-version-history)",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:318"
+    },
+    {
+     "name": "Recently deleted (n) ›",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "deleted entries exist"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:322"
+    },
+    {
+     "name": "Bin: Plans (back row, plan-bin-back)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "bin view"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:260"
+    },
+    {
+     "name": "Bin row (plan or site-plan file; Deleted <date> line)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "bin view"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:166"
+    },
+    {
+     "name": "Bin: Restore plan / Restore site plan",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "bin view"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:181"
+    },
+    {
+     "name": "Bin: More for deleted plan (⋯) -> Delete forever",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "bin view"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:346"
+    },
+    {
+     "name": "Bin purge confirm: Delete / Cancel (permanent)",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "purge armed"
+     ],
+     "source": "src/workspaces/site-planner/components/PlanMenu.jsx:156"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: shell",
+   "entry": "Site Planner > left rail > Properties / double-click an element",
+   "elements": [
+    {
+     "name": "Nothing selected state",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "no selection"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24396"
+    },
+    {
+     "name": "Properties title (propsPanelTitle) — click to collapse",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24185"
+    },
+    {
+     "name": "Lock/Unlock <markup> (header)",
+     "kind": "button",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [
+      "simple closed markup"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24202"
+    },
+    {
+     "name": "More <markup> actions (•••) > Delete",
+     "kind": "menu-item",
+     "actions": [
+      "open",
+      "delete"
+     ],
+     "conditions": [
+      "simple closed markup"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24207"
+    },
+    {
+     "name": "Close properties (✕ — Esc)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "not phone Properties tab"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25012"
+    },
+    {
+     "name": "Phone bottom sheet (snap/drag handle)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24098"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: Building",
+   "entry": "Site Planner > Properties > selected building",
+   "elements": [
+    {
+     "name": "Building header (Building, building number field)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:50"
+    },
+    {
+     "name": "Lock in place (building-lock)",
+     "kind": "button",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:61"
+    },
+    {
+     "name": "More building actions > Delete building",
+     "kind": "menu-item",
+     "actions": [
+      "open",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:66"
+    },
+    {
+     "name": "Close properties",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:73"
+    },
+    {
+     "name": "Building summary",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:75"
+    },
+    {
+     "name": "Building number conflict: swap / shift / Cancel",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "duplicate number"
+     ],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:33"
+    },
+    {
+     "name": "Footprint: Edit outline (edit-outline) / Irregular footprint discard",
+     "kind": "button",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:55"
+    },
+    {
+     "name": "Footprint: Length / Depth",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "rectangular"
+     ],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:70"
+    },
+    {
+     "name": "Footprint: Rotation (footprint-rotation)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:78"
+    },
+    {
+     "name": "Docks & walls: loading type (Single-load / Cross-dock / No docks)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:122"
+    },
+    {
+     "name": "Docks & walls: doors count / wall picker (click wall; dashed corner adds bump-out)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:123"
+    },
+    {
+     "name": "Structure: Clear height (set ↺ revert to auto)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:142"
+    },
+    {
+     "name": "Structure: Slab (in) (set ↺)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:151"
+    },
+    {
+     "name": "Structure: grid overrides note + reset + Standards ↗",
+     "kind": "button",
+     "actions": [
+      "undo",
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:164"
+    },
+    {
+     "name": "Appearance: Outline/Fill Colour, Opacity, Set as default, Reset",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/BuildingInspectorSections.jsx:179"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: Road",
+   "entry": "Site Planner > Properties > selected road",
+   "elements": [
+    {
+     "name": "Road title (road-title)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:107"
+    },
+    {
+     "name": "Pin in place (road-lock)",
+     "kind": "button",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:108"
+    },
+    {
+     "name": "More road actions: Duplicate / Bring to front / Delete road",
+     "kind": "menu-item",
+     "actions": [
+      "open",
+      "duplicate",
+      "reorder",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:113"
+    },
+    {
+     "name": "Close properties",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:121"
+    },
+    {
+     "name": "Road summary",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/InspectorHeaders.jsx:123"
+    },
+    {
+     "name": "Road: Length (road-length, follows the line)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:21"
+    },
+    {
+     "name": "Road: Width (set by cross-section when applicable)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:30"
+    },
+    {
+     "name": "Road: Right-of-way (per side, from center)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:38"
+    },
+    {
+     "name": "Road: Class (select road-class) + Edit road class defaults in Standards",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:54"
+    },
+    {
+     "name": "Cross-section: Edit cross-section (edit-road-xsection)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:69"
+    },
+    {
+     "name": "Label: Name (road-name, e.g. MAIN STREET)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:81"
+    },
+    {
+     "name": "Intersection: Tee intersection Curb return / Throat flare",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:101"
+    },
+    {
+     "name": "Intersection: Drive params Curb return / Throat flare",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:116"
+    },
+    {
+     "name": "Taper",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:133"
+    },
+    {
+     "name": "Radius warning: Fix radius / Show",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "radius below minimum"
+     ],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:145"
+    },
+    {
+     "name": "Curve at vertex: Arc radius (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "vertex selected"
+     ],
+     "source": "src/workspaces/site-planner/components/RoadInspectorSections.jsx:167"
+    },
+    {
+     "name": "Road cross-section dialog",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RoadCrossSectionDialog.jsx:1"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: Parking / Trailer parking",
+   "entry": "Site Planner > Properties > selected parking or trailer field",
+   "elements": [
+    {
+     "name": "Stats: Stalls / Footprint / Acres + Standards ↗",
+     "kind": "notice",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24465"
+    },
+    {
+     "name": "Size & position: Width / Depth (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24473"
+    },
+    {
+     "name": "Size & position: Rotation (RotationStepper)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "locked disables"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24474"
+    },
+    {
+     "name": "Parking layout: Stall depth / Stall width / Drive aisle / Module",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24474"
+    },
+    {
+     "name": "Set as standard (parking layout)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24470"
+    },
+    {
+     "name": "Stall rows: Remove one row / Add one row",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24482"
+    },
+    {
+     "name": "Split rows/aisles",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24488"
+    },
+    {
+     "name": "Aisle side cards (flip)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24490"
+    },
+    {
+     "name": "Grading and elevation: Pad elev. (Auto)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24520"
+    },
+    {
+     "name": "Grading and elevation: Grading slope (Auto)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24525"
+    },
+    {
+     "name": "Appearance: Colour (outline/fill), Opacity, Set as default, Reset, Standards → Colors ↗",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24539"
+    },
+    {
+     "name": "Pin in place",
+     "kind": "button",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24556"
+    },
+    {
+     "name": "Delete element",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24557"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: Sidewalk / landscape / dock-zone / generic element",
+   "entry": "Site Planner > Properties > selected element",
+   "elements": [
+    {
+     "name": "Width (ft) / Length (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "sidewalk, landscape"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24682"
+    },
+    {
+     "name": "Size & position: Width (ft) / Rotation (°)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "pond/trailer etc."
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24725"
+    },
+    {
+     "name": "Docks (Single-load / Cross-dock / No docks)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "building"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24747"
+    },
+    {
+     "name": "Terminal curb",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "trailer"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24766"
+    },
+    {
+     "name": "Structure: Clear height (ft) / Slab (in)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "building"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24795"
+    },
+    {
+     "name": "Standards → Buildings ↗",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24812"
+    },
+    {
+     "name": "Pad elev. (ft NAVD88) (Auto)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24872"
+    },
+    {
+     "name": "Grading slope (%) (Auto)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24904"
+    },
+    {
+     "name": "Column grid / Stalls / Trailer stalls readout lines",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24836"
+    },
+    {
+     "name": "Pin in place / Delete element",
+     "kind": "button",
+     "actions": [
+      "lock",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:24927"
+    },
+    {
+     "name": "Dock-layer panel: Size/Grade/Style sections, pin, Remove (DockLayerPanel)",
+     "kind": "panel",
+     "actions": [
+      "edit",
+      "lock",
+      "delete"
+     ],
+     "conditions": [
+      "dock layer element"
+     ],
+     "source": "src/workspaces/site-planner/components/PropFields.jsx:239"
+    },
+    {
+     "name": "Dock subline: Select the building (dock-host-link)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "dock layer"
+     ],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:44"
+    },
+    {
+     "name": "Drive-in ramp inspector (Delete; This ramp is no longer attached)",
+     "kind": "panel",
+     "actions": [
+      "edit",
+      "delete"
+     ],
+     "conditions": [
+      "driveInRamp"
+     ],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:333"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: Pond",
+   "entry": "Site Planner > Properties > selected pond",
+   "elements": [
+    {
+     "name": "Pond name / verdict card (pond-verdict-card)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:465"
+    },
+    {
+     "name": "Right-size: Apply (pond-rightsize)",
+     "kind": "button",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:523"
+    },
+    {
+     "name": "Water area / Berm ring / Land take readouts",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:354"
+    },
+    {
+     "name": "Total depth (ft) (clear back to default)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:363"
+    },
+    {
+     "name": "Rim / Holds (gross)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:370"
+    },
+    {
+     "name": "Purpose",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:384"
+    },
+    {
+     "name": "Section sketch (grade · berm · storage bands)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:560"
+    },
+    {
+     "name": "Engineering assumptions: Detention storage Apply",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:569"
+    },
+    {
+     "name": "Freeboard (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:586"
+    },
+    {
+     "name": "Side slope (n:1 H:V)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:594"
+    },
+    {
+     "name": "Contour interval (ft) (Auto)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:618"
+    },
+    {
+     "name": "Permanent pool elev. (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:640"
+    },
+    {
+     "name": "Receiving water (100-yr tailwater) elev. (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:654"
+    },
+    {
+     "name": "Max excavation depth (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:677"
+    },
+    {
+     "name": "Top-of-bank / Water-surface / Bottom area / Water depth / Pond floor / Stored volume",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:686"
+    },
+    {
+     "name": "Usable detention / Below flood WSE / Permanent pool (dead)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:725"
+    },
+    {
+     "name": "Depth to water (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:788"
+    },
+    {
+     "name": "Sizing inputs: Drainage area (ac) (Site), Impervious % (Auto), Design storm, Allowable release (cfs), Use this →",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1010"
+    },
+    {
+     "name": "Expand this pond (Push banks out, Dig deeper, Fill colors, Reset to existing, Done)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1051"
+    },
+    {
+     "name": "Outlet & storms: Rate control Post ≤ Pre; Time of concentration",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1215"
+    },
+    {
+     "name": "Pumped outfall: Pumped share, Override pump rate (cfs)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1347"
+    },
+    {
+     "name": "+ Orifice / + Restrictor / + Add orifice / + Add weir / Remove the outlet / Remove this stage",
+     "kind": "button",
+     "actions": [
+      "create",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1386"
+    },
+    {
+     "name": "Orifice ⌀ (in) / Invert elev (ft) / Weir length (ft) / Crest elev (ft) / Max release (cfs)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1436"
+    },
+    {
+     "name": "Re-solve outlet",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1426"
+    },
+    {
+     "name": "Storm results table (STORM / ALLOWABLE / ROUTED / PEAK WSE / STORAGE)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1467"
+    },
+    {
+     "name": "Outlet sizing check (rate control)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1511"
+    },
+    {
+     "name": "Flood & datum / Drainage district: Governing district, Freeboard, Max side slope, Receiving water (outfall)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1539"
+    },
+    {
+     "name": "Appearance: Outline/Fill Colour, Opacity, Set as default, Reset, Standards → Colors ↗, New pond defaults",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:1600"
+    },
+    {
+     "name": "Pin in place / Delete",
+     "kind": "button",
+     "actions": [
+      "lock",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PondInspector.jsx:449"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: Markup, text box, callout, shape, line",
+   "entry": "Site Planner > Properties > selected markup",
+   "elements": [
+    {
+     "name": "Text: Text/Colour/Size/Style(Bold, Italic, Underline, Strikethrough, All caps)/Align/vertical align/Spacing",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:185"
+    },
+    {
+     "name": "Callout text edit (callout-edit-text)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:183"
+    },
+    {
+     "name": "Appearance: Outline|Fill Colour, Opacity, Weight, Pattern, Hatch colour",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/MarkupInspector.jsx:181"
+    },
+    {
+     "name": "Line: Colour / Opacity / Weight / Pattern / Inline label",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/MarkupInspector.jsx:203"
+    },
+    {
+     "name": "Size & position: Area / Perimeter / Width / Height / Arc size / Rotation / Length / Margin X,Y",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/MarkupInspector.jsx:209"
+    },
+    {
+     "name": "More: Subject / Comment / Status / Label / Layer / Author",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/MarkupInspector.jsx:244"
+    },
+    {
+     "name": "Reset style (Back to your Standards defaults)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:325"
+    },
+    {
+     "name": "Alt Z hint / Locked — click Unlock below…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "locked"
+     ],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:238"
+    },
+    {
+     "name": "Delete",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/MarkupInspector.jsx:280"
+    },
+    {
+     "name": "Easement: Type / Width (ft) / Status (Existing/Proposed) / Recording details (Holder / beneficiary, Recording ref) / Map label / Inline label / Notes",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "easement"
+     ],
+     "source": "src/workspaces/site-planner/components/MarkupInspector.jsx:66"
+    },
+    {
+     "name": "Easement: Appearance (Outline|Fill Colour, Opacity, Pattern, Revert) / Area / Delete",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo",
+      "delete"
+     ],
+     "conditions": [
+      "easement"
+     ],
+     "source": "src/workspaces/site-planner/components/MarkupInspector.jsx:117"
+    },
+    {
+     "name": "Measure inspector (Measurement Properties; line weight/pattern; Delete)",
+     "kind": "panel",
+     "actions": [
+      "edit",
+      "delete"
+     ],
+     "conditions": [
+      "measure"
+     ],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:250"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: Deed / encumbrance",
+   "entry": "Site Planner > Properties > selected deed",
+   "elements": [
+    {
+     "name": "Name & labels: Name, Text size, Text colour, Position, Rotation",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DeedInspector.jsx:144"
+    },
+    {
+     "name": "Course labels: Show calls (deed-show-calls), Text size, Text colour, Position",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DeedInspector.jsx:166"
+    },
+    {
+     "name": "Appearance: Outline|Fill Colour, Opacity, Weight, Pattern + Revert",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DeedInspector.jsx:186"
+    },
+    {
+     "name": "Closure: Perimeter / Area / closure error",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DeedInspector.jsx:201"
+    },
+    {
+     "name": "Courses list: Bearing of course N / Distance of course N / per-course show toggle / Show all",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DeedInspector.jsx:210"
+    },
+    {
+     "name": "Size & position: Rotation, promote (deed-promote)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DeedInspector.jsx:223"
+    },
+    {
+     "name": "Convert to overlay (deed-to-overlay)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DeedInspector.jsx:252"
+    },
+    {
+     "name": "Delete",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DeedInspector.jsx:253"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Properties: Multi-selection",
+   "entry": "Site Planner > select 2+ elements > Properties",
+   "elements": [
+    {
+     "name": "Multi-selection props (multi-props) — shared fields per type (Car parking / Trailer parking …)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "multi-select"
+     ],
+     "conditions": [
+      "multi-selection"
+     ],
+     "source": "src/workspaces/site-planner/components/MultiPropsInspector.jsx:31"
+    },
+    {
+     "name": "Label toggle (multi-prop-label-toggle)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "multi-selection"
+     ],
+     "source": "src/workspaces/site-planner/components/MultiPropsInspector.jsx:17"
+    },
+    {
+     "name": "Multi-style: Outline|Fill Colour, Weight, Line weight, Pattern, Opacity (shows Mixed)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "multi-select"
+     ],
+     "conditions": [
+      "multi-selection"
+     ],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:95"
+    },
+    {
+     "name": "Multi-style: Reset (revert every selected element to type default)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "multi-selection"
+     ],
+     "source": "src/workspaces/site-planner/components/ElementInspectors.jsx:149"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Layers (Imagery & Layers) panel",
+   "entry": "Site Planner > canvas top-right > Imagery & Layers",
+   "elements": [
+    {
+     "name": "Imagery & Layers expand button",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "collapsed"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23127"
+    },
+    {
+     "name": "Collapse Imagery & Layers (layers-collapse)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "expanded"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:743"
+    },
+    {
+     "name": "Hide layers toggle (layers-hide-toggle, session-only)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:754"
+    },
+    {
+     "name": "More layer options (layers-more): Turn all layers off, Layers with no data here, Nearby range (miles)",
+     "kind": "menu-item",
+     "actions": [
+      "open",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:759"
+    },
+    {
+     "name": "Layer group nav (Map Base, Topography, Jurisdictions, Flood & Drainage, Utilities, Environmental, Access) / group select (phone)",
+     "kind": "tab",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:324"
+    },
+    {
+     "name": "Layer row: checkbox · swatch · name · status dot · ▾",
+     "kind": "list-row",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:82"
+    },
+    {
+     "name": "Layer dropdown: Too far out to draw + Zoom In",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:217"
+    },
+    {
+     "name": "Layer dropdown: Opacity (slider + percent box)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:129"
+    },
+    {
+     "name": "Layer dropdown: Interval (Contour interval), Easement corridor total width, token field",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:229"
+    },
+    {
+     "name": "Layer dropdown: Draw above plan",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:260"
+    },
+    {
+     "name": "About <layer> (ⓘ) source text/link",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:185"
+    },
+    {
+     "name": "Map base: Satellite Imagery Source (select), Labels: Road Names / City Names, Your Data rows, Set location",
+     "kind": "field",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:653"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Deal dates (Map, outside planner rail)",
+   "entry": "Map finder > pursuit > date editor (context menu)",
+   "elements": [
+    {
+     "name": "Deal dates context menu (aria Deal dates)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "outside-click-dismiss",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5836"
+    },
+    {
+     "name": "Feasibility ends (date)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DealDatesForm.jsx:17"
+    },
+    {
+     "name": "LOI response due (date)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DealDatesForm.jsx:18"
+    },
+    {
+     "name": "Closing (date)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DealDatesForm.jsx:19"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Set location dialog",
+   "entry": "Site Planner > Parcels > Set this plan's location",
+   "elements": [
+    {
+     "name": "Set this plan's location (dialog)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetLocationDialog.jsx:108"
+    },
+    {
+     "name": "Address, or a latitude and longitude (set-location-search) + Find",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetLocationDialog.jsx:120"
+    },
+    {
+     "name": "Or click the map to drop the anchor (set-location-map)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetLocationDialog.jsx:127"
+    },
+    {
+     "name": "Anchor (set-location-picked) / error",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/SetLocationDialog.jsx:134"
+    }
+   ]
+  },
+  {
+   "surface": "Site Planner — Canvas context menu",
+   "entry": "Site Planner > right-click canvas/element",
+   "elements": [
+    {
+     "name": "Add control point (map-menu-add-control-point)",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "right-click on a line"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:155"
+    },
+    {
+     "name": "Edit / Arrange / Place groups",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:328"
+    }
+   ]
+  }
+ ]
+}

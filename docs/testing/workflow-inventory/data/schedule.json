@@ -1,0 +1,3021 @@
+{
+ "module": "Schedule",
+ "surfaces": [
+  {
+   "surface": "Schedule header (shell)",
+   "entry": "Header > Sequence Planyr module tab (route #/schedule)",
+   "elements": [
+    {
+     "name": "Sequence Planyr (Schedule module)",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/Shell.jsx:106"
+    },
+    {
+     "name": "Grid / Split / Gantt (View group)",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [
+      "Projects section",
+      "hidden while review inbox open"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:55"
+    },
+    {
+     "name": "Grid",
+     "kind": "tab",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:59"
+    },
+    {
+     "name": "Split",
+     "kind": "tab",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "phone width shows grid and Gantt stacked"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:59"
+    },
+    {
+     "name": "Gantt",
+     "kind": "tab",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:59"
+    },
+    {
+     "name": "Review suggested updates from forwarded emails",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [
+      "Projects section",
+      "badge shows unread count"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:166"
+    },
+    {
+     "name": "Zoom out",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "Split or Gantt view"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:187"
+    },
+    {
+     "name": "Zoom in",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "Split or Gantt view"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:189"
+    },
+    {
+     "name": "Zoom percent readout",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Split or Gantt view"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:188"
+    },
+    {
+     "name": "Export",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:71"
+    },
+    {
+     "name": "PDF / Print Exhibit",
+     "kind": "menu-item",
+     "actions": [
+      "export",
+      "open"
+     ],
+     "conditions": [
+      "Export menu"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:80"
+    },
+    {
+     "name": "Web Snapshot",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "Export menu; downloads .html"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:81"
+    },
+    {
+     "name": "Version history — browse & restore snapshots",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:203"
+    },
+    {
+     "name": "Contacts",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:215"
+    },
+    {
+     "name": "Automation rules",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [
+      "icon-only when header narrow"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:222"
+    },
+    {
+     "name": "Format — row height & bar labels",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [
+      "Projects section"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:236"
+    },
+    {
+     "name": "Settings",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:250"
+    },
+    {
+     "name": "More schedule actions",
+     "kind": "menu-item",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "header narrow: low-priority items fold in; Zoom out/Zoom in/Export rows listed"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:259"
+    },
+    {
+     "name": "Zoom out (N%) / Zoom in (More menu rows)",
+     "kind": "menu-item",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "More menu, Split or Gantt"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:178"
+    },
+    {
+     "name": "Export · PDF / Print Exhibit (More menu row)",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "More menu"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:211"
+    },
+    {
+     "name": "Export · Web Snapshot (.html) (More menu row)",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "More menu"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:212"
+    },
+    {
+     "name": "Cloud save badge / Retry now",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "save error state"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleToolbar.jsx:130"
+    }
+   ]
+  },
+  {
+   "surface": "Schedule picker (breadcrumb + owner list)",
+   "entry": "Header crumb > schedule level (Switch schedule)",
+   "elements": [
+    {
+     "name": "Switch schedule (crumb button; shows schedule name / Loading schedules… / Select a schedule)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleCrumb.jsx:50"
+    },
+    {
+     "name": "Schedule row (select schedule)",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "groups: project name, Organization, Other projects"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:440"
+    },
+    {
+     "name": "Organization (group heading)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:457"
+    },
+    {
+     "name": "Other projects (group heading)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "schedules linked to other projects exist"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:458"
+    },
+    {
+     "name": "No schedules here yet.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "empty group"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:440"
+    },
+    {
+     "name": "More actions for “<schedule>”",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "row hover/focus"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:309"
+    },
+    {
+     "name": "Rename “<schedule>” (Rename)",
+     "kind": "menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [
+      "kebab menu"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:333"
+    },
+    {
+     "name": "Duplicate “<schedule>” (Duplicate)",
+     "kind": "menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [
+      "kebab menu"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:339"
+    },
+    {
+     "name": "Delete “<schedule>” (Delete)",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "kebab menu"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:346"
+    },
+    {
+     "name": "Rename “<schedule>” (inline input; Enter commit, Esc cancel)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "rename mode"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:237"
+    },
+    {
+     "name": "Inline delete confirm (confirm / cancel)",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "confirming row"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:380"
+    },
+    {
+     "name": "Delete failure notice (NoticeCard, dismiss)",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "delete not verified"
+     ],
+     "source": "src/workspaces/scheduler/Scheduler.jsx:1174"
+    },
+    {
+     "name": "New schedule / New schedule in <Project> (create)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/ScheduleOwnerList.jsx:465"
+    },
+    {
+     "name": "New schedule dialog",
+     "kind": "dialog",
+     "actions": [
+      "create",
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/components/NewScheduleModal.jsx:131"
+    },
+    {
+     "name": "Name (Master Schedule)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "New schedule dialog"
+     ],
+     "source": "src/workspaces/scheduler/components/NewScheduleModal.jsx:146"
+    },
+    {
+     "name": "Lives under",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "New schedule dialog"
+     ],
+     "source": "src/workspaces/scheduler/components/NewScheduleModal.jsx:155"
+    },
+    {
+     "name": "Cancel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "New schedule dialog"
+     ],
+     "source": "src/workspaces/scheduler/components/NewScheduleModal.jsx:174"
+    },
+    {
+     "name": "Create schedule",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "New schedule dialog; disabled until valid"
+     ],
+     "source": "src/workspaces/scheduler/components/NewScheduleModal.jsx:176"
+    },
+    {
+     "name": "New project (in project dropdown)",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "ProjDropdown"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:133"
+    }
+   ]
+  },
+  {
+   "surface": "Schedule states (load / link / agenda)",
+   "entry": "Schedule route when no schedule or loading",
+   "elements": [
+    {
+     "name": "Loading your schedules… / Still loading… / Couldn’t reach your schedules. Nothing is lost.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "load state"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleLoadState.jsx:32"
+    },
+    {
+     "name": "Retry (load failure)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "load failed"
+     ],
+     "source": "src/workspaces/scheduler/components/ScheduleLoadState.jsx:51"
+    },
+    {
+     "name": "No schedule for “<project>” panel",
+     "kind": "panel",
+     "actions": [],
+     "conditions": [
+      "project with no linked schedule"
+     ],
+     "source": "src/workspaces/scheduler/components/LinkSchedulePanel.jsx:119"
+    },
+    {
+     "name": "Choose a schedule to link (select)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "no linked schedule"
+     ],
+     "source": "src/workspaces/scheduler/components/LinkSchedulePanel.jsx:160"
+    },
+    {
+     "name": "Link an existing schedule (button)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "no linked schedule"
+     ],
+     "source": "src/workspaces/scheduler/components/LinkSchedulePanel.jsx:119"
+    },
+    {
+     "name": "Create linked schedule (button)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "no linked schedule"
+     ],
+     "source": "src/workspaces/scheduler/components/LinkSchedulePanel.jsx:119"
+    },
+    {
+     "name": "Agenda (view)",
+     "kind": "panel",
+     "actions": [],
+     "conditions": [
+      "agenda surface instead of iframe"
+     ],
+     "source": "src/workspaces/scheduler/components/AgendaView.jsx:146"
+    },
+    {
+     "name": "Add agenda item input (Submit expenses, meet the BD contact…)",
+     "kind": "field",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Agenda"
+     ],
+     "source": "src/workspaces/scheduler/components/AgendaView.jsx:158"
+    },
+    {
+     "name": "＋ Add",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Agenda"
+     ],
+     "source": "src/workspaces/scheduler/components/AgendaView.jsx:160"
+    },
+    {
+     "name": "Recurrence select (How often this repeats)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Agenda"
+     ],
+     "source": "src/workspaces/scheduler/components/AgendaView.jsx:76"
+    },
+    {
+     "name": "Mark done / Mark not done",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Agenda item"
+     ],
+     "source": "src/workspaces/scheduler/components/AgendaView.jsx:59"
+    },
+    {
+     "name": "Agenda item text (Untitled item)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Agenda item"
+     ],
+     "source": "src/workspaces/scheduler/components/AgendaView.jsx:62"
+    },
+    {
+     "name": "Delete (×)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "Agenda item"
+     ],
+     "source": "src/workspaces/scheduler/components/AgendaView.jsx:85"
+    },
+    {
+     "name": "Overdue / Today / Upcoming / Someday buckets",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "Agenda"
+     ],
+     "source": "src/workspaces/scheduler/components/AgendaView.jsx:19"
+    }
+   ]
+  },
+  {
+   "surface": "Grid view",
+   "entry": "Schedule > Grid (data.view=grid) / left pane of Split",
+   "elements": [
+    {
+     "name": "Column header: ID",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Task",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Start",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Finish",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Dur",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Predecessor",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Successor",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: ● (Health)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Status",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Owner",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Cost",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Notes",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "default visible"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: % Comp",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "hidden by default; add via Columns"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Budget",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "hidden by default; add via Columns"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Actual",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "hidden by default; add via Columns"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Meeting",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "hidden by default; shown when meeting bodies exist/bound"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Float",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "hidden by default; shown when meeting bodies exist/bound"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header: Cost/miss",
+     "kind": "list-row",
+     "actions": [
+      "resize",
+      "reorder",
+      "select"
+     ],
+     "conditions": [
+      "hidden by default; shown when meeting bodies exist/bound"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/columns.js:15"
+    },
+    {
+     "name": "Column header drag to reorder",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "not Health/Status"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1119"
+    },
+    {
+     "name": "Column resize edge (drag; double-click to autosize)",
+     "kind": "drag-handle",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "not Health"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1141"
+    },
+    {
+     "name": "Column header right-click menu",
+     "kind": "context-menu-item",
+     "actions": [
+      "open",
+      "close",
+      "outside-click-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1125"
+    },
+    {
+     "name": "Hide this column",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "disabled for Task"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:436"
+    },
+    {
+     "name": "Insert column ▸ (hidden column list)",
+     "kind": "context-menu-item",
+     "actions": [
+      "create",
+      "select"
+     ],
+     "conditions": [
+      "disabled when no hidden columns"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:438"
+    },
+    {
+     "name": "Add formula column…",
+     "kind": "context-menu-item",
+     "actions": [
+      "create",
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:445"
+    },
+    {
+     "name": "Edit formula…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "formula column only"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:432"
+    },
+    {
+     "name": "Delete this formula column",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "formula column only"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:433"
+    },
+    {
+     "name": "Columns…",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:447"
+    },
+    {
+     "name": "Show, hide, add or reorder table columns (⋯ button)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1347"
+    },
+    {
+     "name": "Shown columns (chooser): Move up ▲ / Move down ▼",
+     "kind": "button",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "Columns chooser"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:377"
+    },
+    {
+     "name": "Hide column ✕ / locked (Task name can't be hidden)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Columns chooser"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:386"
+    },
+    {
+     "name": "Hidden columns list (click to show)",
+     "kind": "list-row",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Columns chooser"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:395"
+    },
+    {
+     "name": "Edit formula ✎ / Delete formula column 🗑",
+     "kind": "button",
+     "actions": [
+      "edit",
+      "delete"
+     ],
+     "conditions": [
+      "formula columns in chooser"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:384"
+    },
+    {
+     "name": "Create a column computed from an Excel-style formula",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Columns chooser"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:404"
+    },
+    {
+     "name": "Reset (columns to default)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "Columns chooser"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:408"
+    },
+    {
+     "name": "Formula column dialog: Column name / Formula / suggestions / Columns & functions you can use",
+     "kind": "dialog",
+     "actions": [
+      "create",
+      "edit",
+      "close"
+     ],
+     "conditions": [
+      "New/Edit formula column"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:549"
+    },
+    {
+     "name": "Formula dialog Delete / Cancel / Add column|Save",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "close",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:603"
+    },
+    {
+     "name": "Health column header (Change header style)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:65"
+    },
+    {
+     "name": "Column header style: Stoplight / Progress bar / Signal bars / Flag icon / \"Status\" text / Heart rate icon",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Health header popover"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:9"
+    },
+    {
+     "name": "Status ▾ header dropdown (Status options)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:181"
+    },
+    {
+     "name": "Status option rename ✎ / save ✓ / cancel ✕ / remove ×",
+     "kind": "button",
+     "actions": [
+      "rename",
+      "delete"
+     ],
+     "conditions": [
+      "Status options"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:206"
+    },
+    {
+     "name": "Add option (Option label…, color swatches, Add, Cancel)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Status options"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:231"
+    },
+    {
+     "name": "Notes header ··· menu: Text size Small/Medium/Large",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:271"
+    },
+    {
+     "name": "Change text size? Override all existing / New notes only / Cancel",
+     "kind": "dialog",
+     "actions": [
+      "select",
+      "close"
+     ],
+     "conditions": [
+      "notes exist"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/headers.jsx:331"
+    },
+    {
+     "name": "+ New task row",
+     "kind": "list-row",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "end of list"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1357"
+    },
+    {
+     "name": "Task row (click select / shift-click range / drag cell range)",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "multi-select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1273"
+    },
+    {
+     "name": "Task cell double-click edit",
+     "kind": "gesture",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "parent date/dur/cost locked"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1274"
+    },
+    {
+     "name": "Drag to move (row grip in ID cell)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder",
+      "nest"
+     ],
+     "conditions": [
+      "not in review"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1284"
+    },
+    {
+     "name": "Row drag zone: gap line above/below (reorder)",
+     "kind": "gesture",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "row drag"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1156"
+    },
+    {
+     "name": "Row drag zone: centre = Nest inside chip",
+     "kind": "gesture",
+     "actions": [
+      "drag",
+      "nest"
+     ],
+     "conditions": [
+      "row drag; smallest zone"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:151"
+    },
+    {
+     "name": "Row drag zone: blocked = Not allowed (red dashed)",
+     "kind": "gesture",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [
+      "self/descendant target"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:151"
+    },
+    {
+     "name": "Multi-selection drag refusal toast",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "multi-row selection"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:178"
+    },
+    {
+     "name": "Summary row toast (… is now a summary row)",
+     "kind": "notice",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "after nest into leaf"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:246"
+    },
+    {
+     "name": "Expand / Collapse chevron (task name cell)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "parent rows"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:186"
+    },
+    {
+     "name": "Focus chip (focus group toggle)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "rows with hideable children"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:217"
+    },
+    {
+     "name": "Task name editor (inline)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "Enter/Tab commit, Esc cancel"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:81"
+    },
+    {
+     "name": "Start/Finish date editor (M/D or M/D/YY)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:55"
+    },
+    {
+     "name": "Pinned start / Locked finish lock icon",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "date cells"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:284"
+    },
+    {
+     "name": "Duration editor (e.g. 10d, 3w, 30cd, 2mo)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:123"
+    },
+    {
+     "name": "Predecessor editor (e.g. 2, 3SS, 4FF+2d, 12FS+6mo)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "dependencies"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/pickers.jsx:262"
+    },
+    {
+     "name": "Successor cell (read only)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:480"
+    },
+    {
+     "name": "Set status (health dot picker)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "health column"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/pickers.jsx:90"
+    },
+    {
+     "name": "Health picker options (gray/yellow/red/green + custom)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Alt+Down also opens"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/pickers.jsx:117"
+    },
+    {
+     "name": "Status picker (Status column)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [
+      "status column"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/pickers.jsx:140"
+    },
+    {
+     "name": "Owner cell contact picker (Type a name… / Add another…; chips; drag to reorder)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "reorder",
+      "delete",
+      "select"
+     ],
+     "conditions": [
+      "Owner column"
+     ],
+     "source": "src/workspaces/scheduler/page/common.jsx:316"
+    },
+    {
+     "name": "Add \"<name>\" as new contact",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Owner picker"
+     ],
+     "source": "src/workspaces/scheduler/page/common.jsx:600"
+    },
+    {
+     "name": "Cost / Budget / Actual cell editor",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:514"
+    },
+    {
+     "name": "% Comp editor",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "parent rolls up, edit refused"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:499"
+    },
+    {
+     "name": "Meeting select (bind to meeting body)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Meeting column"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:435"
+    },
+    {
+     "name": "Notes cell (click opens notes; + when empty)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/Cell.jsx:530"
+    },
+    {
+     "name": "Task icons slot (Task icons)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "tasks with icons"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/pickers.jsx:388"
+    },
+    {
+     "name": "Choose task icons dialog: Search icons, Clear, Done",
+     "kind": "dialog",
+     "actions": [
+      "select",
+      "close",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/pickers.jsx:335"
+    },
+    {
+     "name": "Task row right-click menu",
+     "kind": "context-menu-item",
+     "actions": [
+      "open",
+      "close",
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "also closes on scroll/resize"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:218"
+    }
+   ]
+  },
+  {
+   "surface": "Task context menu",
+   "entry": "Schedule > grid > task row right-click",
+   "elements": [
+    {
+     "name": "Format mini-toolbar: Text size input",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:117"
+    },
+    {
+     "name": "Text size options (▾ sizes list)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:120"
+    },
+    {
+     "name": "Shrink text",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:134"
+    },
+    {
+     "name": "Grow text",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:135"
+    },
+    {
+     "name": "Bold",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:138"
+    },
+    {
+     "name": "Italic",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:139"
+    },
+    {
+     "name": "Underline",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:140"
+    },
+    {
+     "name": "Text color (+ Text color options swatches)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:94"
+    },
+    {
+     "name": "Highlight / fill (+ options swatches, None (clear))",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:94"
+    },
+    {
+     "name": "Clear formatting",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "disabled when no formatting"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:164"
+    },
+    {
+     "name": "N rows/cells Selected (readout)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:178"
+    },
+    {
+     "name": "Insert Row Above",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Ins"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:297"
+    },
+    {
+     "name": "Insert Row Below",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:298"
+    },
+    {
+     "name": "Add Subtask",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:299"
+    },
+    {
+     "name": "Duplicate Row",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:373"
+    },
+    {
+     "name": "Cut",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "Ctrl+X"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:374"
+    },
+    {
+     "name": "Copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "Ctrl+C"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:375"
+    },
+    {
+     "name": "Paste Below",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "Ctrl+V; disabled with empty clipboard"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:376"
+    },
+    {
+     "name": "Indent →",
+     "kind": "context-menu-item",
+     "actions": [
+      "indent"
+     ],
+     "conditions": [
+      "Alt+Shift+Right"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:378"
+    },
+    {
+     "name": "Outdent ←",
+     "kind": "context-menu-item",
+     "actions": [
+      "outdent"
+     ],
+     "conditions": [
+      "Alt+Shift+Left; disabled at top level"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:379"
+    },
+    {
+     "name": "Move to…",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:380"
+    },
+    {
+     "name": "Delete Row / Delete N Rows",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:382"
+    },
+    {
+     "name": "Next meeting · <date>",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "row bound to meeting body"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:306"
+    },
+    {
+     "name": "Previous meeting · <date>",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "row bound to meeting body"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:307"
+    },
+    {
+     "name": "Add a meeting calendar…",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "no meeting bodies anywhere"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:316"
+    },
+    {
+     "name": "Bind to meeting calendar / Bind N rows… / Meeting: <name> / Deadline for: <task> (flyout)",
+     "kind": "context-menu-item",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [
+      "meeting bodies exist"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:320"
+    },
+    {
+     "name": "Snap this row to / — none —",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "meeting flyout"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:332"
+    },
+    {
+     "name": "From other schedules (copy into this schedule)",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "meeting flyout"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:348"
+    },
+    {
+     "name": "+ Add deadline row (call/file-by date)",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "bound single leaf"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:355"
+    },
+    {
+     "name": "Use as deadline row for <task>",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "unbound single leaf"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:360"
+    },
+    {
+     "name": "Unlink (keep current date)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "deadline row"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:329"
+    },
+    {
+     "name": "Manage meeting calendars…",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "meeting flyout"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:364"
+    },
+    {
+     "name": "Set icon… / Change icon…",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:370"
+    },
+    {
+     "name": "Remove icon",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "has icons"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/TaskMenus.jsx:371"
+    }
+   ]
+  },
+  {
+   "surface": "Task dialogs and toasts",
+   "entry": "Schedule > grid > actions that raise dialogs",
+   "elements": [
+    {
+     "name": "Delete this task? / Delete N tasks? (Cancel / Keep subtasks / Delete all N)",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "close",
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "row has children"
+     ],
+     "source": "src/workspaces/scheduler/page/dialogs/taskDialogs.jsx:400"
+    },
+    {
+     "name": "Move task to… / Move N tasks to… (Search tasks…; — Top level —; Cancel)",
+     "kind": "dialog",
+     "actions": [
+      "reorder",
+      "nest",
+      "close",
+      "escape-dismiss",
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/dialogs/taskDialogs.jsx:445"
+    },
+    {
+     "name": "Task Completed successor prompt (pills: no change/status choices; Skip; apply update; ✕)",
+     "kind": "dialog",
+     "actions": [
+      "select",
+      "close",
+      "escape-dismiss",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "completing a task with successors"
+     ],
+     "source": "src/workspaces/scheduler/page/dialogs/taskDialogs.jsx:183"
+    },
+    {
+     "name": "N row(s) deleted toast",
+     "kind": "notice",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/dialogs/taskDialogs.jsx:121"
+    },
+    {
+     "name": "Task complete celebration toast",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/dialogs/taskDialogs.jsx:13"
+    },
+    {
+     "name": "Confirm dialog (Cancel / confirm; Enter confirms, Esc cancels)",
+     "kind": "dialog",
+     "actions": [
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/dialogs/confirm.jsx:7"
+    },
+    {
+     "name": "Notes modal (NOTES; Add a note…; change date; Delete note; Clear all notes; Close)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "create",
+      "edit",
+      "delete",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/NotesModal.jsx:230"
+    },
+    {
+     "name": "Error toasts: Finish can't be before Start; Couldn't read that date; circular dependency; % Complete roll-up",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:774"
+    }
+   ]
+  },
+  {
+   "surface": "Keyboard shortcuts (Grid)",
+   "entry": "Schedule > grid focused (SCHEDULE_GRID_ITEMS)",
+   "elements": [
+    {
+     "name": "Add a task [Insert]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "not typing"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:175"
+    },
+    {
+     "name": "Delete the selected task(s), or clear the selected cell/range [Del]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:177"
+    },
+    {
+     "name": "Undo [Ctrl/Cmd+Z]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:179"
+    },
+    {
+     "name": "Redo [Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:181"
+    },
+    {
+     "name": "Copy the selected task and its subtree [Ctrl/Cmd+C]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:183"
+    },
+    {
+     "name": "Cut the selected task [Ctrl/Cmd+X]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:185"
+    },
+    {
+     "name": "Paste as a sibling after the selected task [Ctrl/Cmd+V]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:187"
+    },
+    {
+     "name": "Indent (make a subtask of the row above) [Alt+Shift+Right]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:189"
+    },
+    {
+     "name": "Outdent (promote one level up) [Alt+Shift+Left]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:191"
+    },
+    {
+     "name": "Move to the next / previous column [Tab / Shift+Tab]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:193"
+    },
+    {
+     "name": "Extend the selection [Shift+Arrow]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:195"
+    },
+    {
+     "name": "Select the entire current row [Shift+Space]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:197"
+    },
+    {
+     "name": "Edit the selected cell (or open its picker) [Enter / F2]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:199"
+    },
+    {
+     "name": "Open the Health / Status picker [Alt+Down]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:201"
+    },
+    {
+     "name": "Move the active cell [Arrow keys]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:203"
+    },
+    {
+     "name": "Ctrl+Arrow jump to data edge (gridCtrlArrowTarget) [Ctrl+Arrow]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/grid/gridNav.js:80"
+    },
+    {
+     "name": "Ctrl/Cmd+wheel zooms the Schedule (Gantt/Split), not the page",
+     "kind": "gesture",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "Ctrl held; modifier forwarded from shell"
+     ],
+     "source": "src/workspaces/scheduler/page/main.jsx:1264"
+    }
+   ]
+  },
+  {
+   "surface": "Keyboard shortcuts (Suggested-task review)",
+   "entry": "Schedule > review inbox open (SCHEDULE_SUGGESTIONS_ITEMS)",
+   "elements": [
+    {
+     "name": "Next suggested task [J or Right]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:208"
+    },
+    {
+     "name": "Previous suggested task [K or Left]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:210"
+    },
+    {
+     "name": "Approve the current suggestion [A or Enter]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:212"
+    },
+    {
+     "name": "Dismiss the current suggestion [X, Backspace or Delete]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:214"
+    },
+    {
+     "name": "Switch between Grid and Gantt view [G]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:216"
+    },
+    {
+     "name": "Undo the last approve/dismiss [U]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:218"
+    },
+    {
+     "name": "Close review (Escape; closes mail reader first) [Esc]",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:541"
+    }
+   ]
+  },
+  {
+   "surface": "Gantt view",
+   "entry": "Schedule > Gantt / right pane of Split",
+   "elements": [
+    {
+     "name": "Gantt canvas (drag to pan; grab cursor)",
+     "kind": "gesture",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/gantt/GanttView.jsx:543"
+    },
+    {
+     "name": "Gantt row (click to select task)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/gantt/GanttView.jsx:647"
+    },
+    {
+     "name": "TODAY line",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/gantt/GanttView.jsx:585"
+    },
+    {
+     "name": "Dependency arrows",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "tasks with predecessors"
+     ],
+     "source": "src/workspaces/scheduler/page/gantt/GanttView.jsx:589"
+    },
+    {
+     "name": "Unscheduled label",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "task without dates"
+     ],
+     "source": "src/workspaces/scheduler/page/gantt/GanttView.jsx:657"
+    },
+    {
+     "name": "Task bars/milestones with start/end/owner labels and name alignment",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Format settings"
+     ],
+     "source": "src/workspaces/scheduler/page/gantt/GanttView.jsx:710"
+    },
+    {
+     "name": "Ctrl+wheel / pinch zoom of Gantt time scale",
+     "kind": "gesture",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/main.jsx:1264"
+    }
+   ]
+  },
+  {
+   "surface": "Split view",
+   "entry": "Schedule > Split",
+   "elements": [
+    {
+     "name": "Desktop split: resizable divider between grid and Gantt (drag, snap to column edge)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "desktop width"
+     ],
+     "source": "src/workspaces/scheduler/page/main.jsx:3749"
+    },
+    {
+     "name": "Phone split: stacked grid above Gantt with static divider",
+     "kind": "panel",
+     "actions": [],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/scheduler/page/main.jsx:3730"
+    },
+    {
+     "name": "Synchronized vertical scroll between panes",
+     "kind": "gesture",
+     "actions": [],
+     "conditions": [
+      "Split"
+     ],
+     "source": "src/workspaces/scheduler/page/main.jsx:3768"
+    },
+    {
+     "name": "Phone zoom − / % / + (Gantt or Split)",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/scheduler/page/main.jsx:3309"
+    },
+    {
+     "name": "More actions (phone ⋯): Link Backup File / Not saved — tap to retry, Web Snapshot, Version History, Export PDF, Automation",
+     "kind": "menu-item",
+     "actions": [
+      "open",
+      "export"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/scheduler/page/main.jsx:3325"
+    },
+    {
+     "name": "In-page toolbar (when not in shell iframe): Format, zoom, Export ▾, version history, Contacts, Automation, Settings",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "embedded app standalone"
+     ],
+     "source": "src/workspaces/scheduler/page/main.jsx:3378"
+    }
+   ]
+  },
+  {
+   "surface": "Project dropdown / context menu (in-app)",
+   "entry": "Schedule > in-app project dropdown (ProjDropdown) / right-click",
+   "elements": [
+    {
+     "name": "Project dropdown button (current project name)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "outside-click-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:50"
+    },
+    {
+     "name": "Project row (select project)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:81"
+    },
+    {
+     "name": "Rename (pencil, appears on row hover)",
+     "kind": "button",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:105"
+    },
+    {
+     "name": "Rename inline input (Enter commit, Esc cancel, blur commits)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:93"
+    },
+    {
+     "name": "New project",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:128"
+    },
+    {
+     "name": "Project right-click: Rename",
+     "kind": "context-menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:210"
+    },
+    {
+     "name": "Project right-click: Duplicate",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:211"
+    },
+    {
+     "name": "Project right-click: Delete",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "canDelete (more than one project)"
+     ],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:214"
+    },
+    {
+     "name": "RENAME PROJECT dialog (input, Cancel, Rename)",
+     "kind": "dialog",
+     "actions": [
+      "rename",
+      "close",
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/menus/ProjectMenus.jsx:143"
+    }
+   ]
+  },
+  {
+   "surface": "Task Report (Reports section)",
+   "entry": "Schedule > Dashboard/Reports section > TASK REPORT",
+   "elements": [
+    {
+     "name": "TASK REPORT",
+     "kind": "panel",
+     "actions": [],
+     "conditions": [
+      "section reports"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:842"
+    },
+    {
+     "name": "Filter ▾ (Status + Project checkboxes with counts)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "toggle",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:845"
+    },
+    {
+     "name": "Filter > Status: Not Started / In Progress / Needs Attention / Paused / Complete (+custom)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Filter menu"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:89"
+    },
+    {
+     "name": "Filter > Project checkboxes",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Filter menu"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:871"
+    },
+    {
+     "name": "Filter > Clear all",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "Filter menu"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:855"
+    },
+    {
+     "name": "Group by: None / Project",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:886"
+    },
+    {
+     "name": "Show ▾: Action items only (Hide phases and section headers)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:904"
+    },
+    {
+     "name": "Show: Top-level phases / Subtasks / Sub-subtasks / Deeper nesting",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Show menu"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:923"
+    },
+    {
+     "name": "Show: Show all",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "Show menu"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:947"
+    },
+    {
+     "name": "Columns ▾ (Show / Hide Columns): Project, ID, Parent Task, Task, Start, End, Dur, Status, % Done, Owner, Predecessors, Successors, Notes",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:50"
+    },
+    {
+     "name": "Columns: Reset to default",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:968"
+    },
+    {
+     "name": "Column header sort (↑ ↓ ↕)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "reorder"
+     ],
+     "conditions": [
+      "sortable columns"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:169"
+    },
+    {
+     "name": "Column header drag to reorder / resize",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder",
+      "resize"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:190"
+    },
+    {
+     "name": "Open row in <project> (row link)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:642"
+    },
+    {
+     "name": "Editable cells: Task, Dur, Status, % Done, Owner",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:53"
+    },
+    {
+     "name": "Drag to reorder (project group grip)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "Group by Project"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:1066"
+    },
+    {
+     "name": "Order options for <group> (⋯): Move to top / Move up / Move down / Move to bottom",
+     "kind": "menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "Group by Project"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:209"
+    },
+    {
+     "name": "Retry (project order load error)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "project order error"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:979"
+    },
+    {
+     "name": "No tasks match the filter / Clear filter",
+     "kind": "notice",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "empty result"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:1102"
+    },
+    {
+     "name": "No tasks match the Show setting / Show all",
+     "kind": "notice",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "empty result"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:1104"
+    }
+   ]
+  },
+  {
+   "surface": "Suggested-update review (inbox)",
+   "entry": "Schedule > header Review suggested updates",
+   "elements": [
+    {
+     "name": "Loading updates…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:914"
+    },
+    {
+     "name": "Suggestion queue list / Previous (K) / Next (J)",
+     "kind": "button",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:769"
+    },
+    {
+     "name": "Approve (A) icon button",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:632"
+    },
+    {
+     "name": "Dismiss (X) icon button",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:633"
+    },
+    {
+     "name": "Approve",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "matched task"
+     ],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:820"
+    },
+    {
+     "name": "Dismiss",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:821"
+    },
+    {
+     "name": "Create task",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "new-task suggestion"
+     ],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:774"
+    },
+    {
+     "name": "Task name (new task)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:750"
+    },
+    {
+     "name": "Match to a task",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:781"
+    },
+    {
+     "name": "Note (Add a note to the task… / new task…)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:796"
+    },
+    {
+     "name": "Don't apply this change (x) per field: Status/Duration/Owner/End date",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:149"
+    },
+    {
+     "name": "Proposed end/duration/owner editors (Click to edit)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "review grid"
+     ],
+     "source": "src/workspaces/scheduler/page/grid/GridView.jsx:1195"
+    },
+    {
+     "name": "Read full message",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:725"
+    },
+    {
+     "name": "Mail reader Close (Esc) / Quote toggle",
+     "kind": "button",
+     "actions": [
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:938"
+    },
+    {
+     "name": "Undo (toast after approve/dismiss)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:927"
+    },
+    {
+     "name": "Review preview grid / gantt (G toggles)",
+     "kind": "panel",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:575"
+    },
+    {
+     "name": "Pick a task in the panel below… / No dated tasks to show yet.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx:577"
+    }
+   ]
+  },
+  {
+   "surface": "Panels (Settings, Format, Automation, Contacts, History, Meeting calendars)",
+   "entry": "Schedule > header icons",
+   "elements": [
+    {
+     "name": "Settings panel (View: Default drag mode Snap/Free; Holidays toggles; Meeting calendars; Schedule: strip pinned dates; Local backup file)",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:97"
+    },
+    {
+     "name": "Default drag mode: Snap / Free",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:104"
+    },
+    {
+     "name": "Holiday toggles",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:148"
+    },
+    {
+     "name": "Strip all pinned dates and recalculate",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:179"
+    },
+    {
+     "name": "Format panel: Row height — grid & Gantt",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:274"
+    },
+    {
+     "name": "Gantt bar labels: Left of bar / Right of bar — None / Start date / End date / Owner",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:311"
+    },
+    {
+     "name": "Show year in dates",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:323"
+    },
+    {
+     "name": "Task name alignment: Left / Center / Right",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:327"
+    },
+    {
+     "name": "Automation panel: + Add rule, Add condition, + Add exception, Move up/Move down, Delete rule, Remove condition, Reset to suggested defaults",
+     "kind": "panel",
+     "actions": [
+      "create",
+      "reorder",
+      "delete",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/SettingsPanels.jsx:542"
+    },
+    {
+     "name": "Contacts panel: Name * / Email / Edit / × / + Add Contact / ✕",
+     "kind": "panel",
+     "actions": [
+      "create",
+      "edit",
+      "delete",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/ContactsHistory.jsx:81"
+    },
+    {
+     "name": "Version History: Download complete offline copy (.json), Replace from backup, Refresh ↻, Close, Preview / Download / Restore, Snapshot Preview > Download JSON",
+     "kind": "panel",
+     "actions": [
+      "export",
+      "import",
+      "open",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/ContactsHistory.jsx:289"
+    },
+    {
+     "name": "Meeting calendars modal: body list, Body name, Jurisdiction, Remove, Meets patterns, Cutoff time, Cancelled / blackout dates, Special-called / extra dates, Published calendar URL, Verified on, Import from another schedule…, Save changes, Keep editing / Discard, ✕ (Esc)",
+     "kind": "dialog",
+     "actions": [
+      "create",
+      "edit",
+      "delete",
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/MeetingCalendars.jsx:392"
+    }
+   ]
+  },
+  {
+   "surface": "PDF / Print Exhibit export",
+   "entry": "Schedule > header Export > PDF / Print Exhibit",
+   "elements": [
+    {
+     "name": "PDF / Print Exhibit dialog",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:265"
+    },
+    {
+     "name": "Cancel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:271"
+    },
+    {
+     "name": "Print / Save as PDF ↗",
+     "kind": "button",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:272"
+    },
+    {
+     "name": "Projects selector",
+     "kind": "field",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:285"
+    },
+    {
+     "name": "Layout: Size / Orientation (Landscape, Portrait) / Tasks (All, Active, Done) / Detail (All, L1, 1–2, 1–3)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:306"
+    },
+    {
+     "name": "Expand all / Collapse all",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:327"
+    },
+    {
+     "name": "Gantt / Today line / Dep. arrows / Time scale / Bar names / Name align",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:333"
+    },
+    {
+     "name": "Margins",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:355"
+    },
+    {
+     "name": "Header fields: Exhibit / Title / Prep. by / Prep. for / Date / Conf. tag",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:399"
+    },
+    {
+     "name": "Columns chooser + Reset (column widths)",
+     "kind": "field",
+     "actions": [
+      "toggle",
+      "resize",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:408"
+    },
+    {
+     "name": "PDF Preview (drag column edge to resize; click ▾ on a row to collapse)",
+     "kind": "panel",
+     "actions": [
+      "resize",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:455"
+    },
+    {
+     "name": "Preview Zoom − / % (reset to fit) / +",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:475"
+    },
+    {
+     "name": "Time − / + (compress/expand time axis)",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "Gantt included"
+     ],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:481"
+    },
+    {
+     "name": "Fit",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:485"
+    },
+    {
+     "name": "✋ Pan (drag to slide time window; wheel zoom)",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "drag",
+      "zoom"
+     ],
+     "conditions": [
+      "Gantt included"
+     ],
+     "source": "src/workspaces/scheduler/page/panels/PDFExportModal.jsx:489"
+    },
+    {
+     "name": "Web Snapshot (.html) export",
+     "kind": "button",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/main.jsx:3381"
+    }
+   ]
+  }
+ ]
+}
