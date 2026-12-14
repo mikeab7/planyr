@@ -211,6 +211,16 @@ export function FindReplaceBar({ editor, find, onClose }) {
   const index = find?.index || 0;
 
   useEffect(() => { findRef.current?.focus(); }, []);
+  /* ⛔ ESCAPE CLOSES THE BAR WHENEVER IT IS OPEN, NOT ONLY WHILE FOCUS IS INSIDE IT (QA 2026-12-14: after clicking the
+   * toolbar Undo, Esc did nothing). Bubble phase and `defaultPrevented` keep any menu/popover that already used the
+   * Escape (and the bar's own handler, which stops propagation) in charge of it first. */
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape" && !e.defaultPrevented) closeRef.current?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     editor.commands.setNoteSearch(term);
