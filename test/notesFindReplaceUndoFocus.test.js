@@ -1,3 +1,4 @@
+// source-scan: the Find bar buttons need a live editor in a browser; the fix is a refocus call
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
