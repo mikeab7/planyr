@@ -1646,11 +1646,11 @@ export default function NoteToolbar({
         <span style={{ textDecoration: "line-through", fontSize: 13 }}>S</span>
       </TBButton>
       <TBButton title="Superscript" testid="nt-sup" big={touch} pressed={supPressed}
-        onClick={() => (titleActive ? setTitleStyle({ sup: !titleStyle.sup, sub: false }) : chain().toggleSuperscript().run())}>
+        onClick={() => (titleActive ? setTitleStyle({ sup: !titleStyle.sup, sub: false }) : chain().unsetSubscript().toggleSuperscript().run())}>
         <SupIcon />
       </TBButton>
       <TBButton title="Subscript" testid="nt-sub" big={touch} pressed={subPressed}
-        onClick={() => (titleActive ? setTitleStyle({ sub: !titleStyle.sub, sup: false }) : chain().toggleSubscript().run())}>
+        onClick={() => (titleActive ? setTitleStyle({ sub: !titleStyle.sub, sup: false }) : chain().unsetSuperscript().toggleSubscript().run())}>
         <SubIcon />
       </TBButton>
     </>
