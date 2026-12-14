@@ -262,10 +262,8 @@ function VisitForm({ onSubmit, onCancel, pending, onSaved, initial, knownRows, s
         </div>
         <input type="date" value={visitedOn} onChange={(e) => setVisitedOn(e.target.value)} {...noAutofill("visit-day")} data-testid="visit-date-input" className="food-date-input" style={{ ...fieldStyle(), fontSize: INPUT_FONT_PX, minHeight: 44 }} />
       </label>
-      <label data-edit-card="" style={groupLabel}>
-        <span style={FOOD_TYPE.label}>Cost</span>
-        <input type="number" step="0.01" min="0" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0.00" {...noAutofill("visit-total")} data-testid="visit-cost-input" style={{ ...fieldStyle(), fontSize: INPUT_FONT_PX }} />
-      </label>
+      {/* The per-visit Cost box is retired (2026-12-14): price is the place's $ level on the card and in the List. `cost` stays in the
+          state so an old visit's stored value survives an edit; nothing asks for a new one. */}
       <label data-edit-card="" style={groupLabel}>
         <span style={FOOD_TYPE.label}>Notes</span>
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} {...noAutofill("visit-notes")} data-testid="visit-notes-input" style={{ ...fieldStyle(), fontSize: INPUT_FONT_PX, resize: "vertical" }} />
