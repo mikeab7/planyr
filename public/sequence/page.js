@@ -11322,10 +11322,14 @@ ${resizeScript}
           if (e.key === "Tab") {
             e.preventDefault();
             e.nativeEvent.stopImmediatePropagation();
-            if (commit(taskId, colKey, e.target.value) === false) {
-              setBad(parsePredsChecked(e.target.value).errors.join(" · "));
+            const t = e.target.value;
+            const errs = parsePredsChecked(t).errors;
+            if (errs.length) {
+              setBad(errs.join(" · "));
+              commit(taskId, colKey, t);
               return;
             }
+            commit(taskId, colKey, t);
             tabStep(e.shiftKey);
           }
         }

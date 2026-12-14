@@ -266,7 +266,7 @@ export function PredEditor({ seedVal, taskId, colKey, commit, commitAndAdvance, 
         onKeyDown={e => {
           if (e.key === "Enter")  { e.nativeEvent.stopImmediatePropagation(); const t = e.target.value; if (parsePredsChecked(t).errors.length) { setBad(parsePredsChecked(t).errors.join(" · ")); commit(taskId, colKey, t); return; } commitAndAdvance(taskId, colKey, t); return; }
           if (e.key === "Escape") { e.nativeEvent.stopImmediatePropagation(); setEdit(null); return; }
-          if (e.key === "Tab")    { e.preventDefault(); e.nativeEvent.stopImmediatePropagation(); if (commit(taskId, colKey, e.target.value) === false) { setBad(parsePredsChecked(e.target.value).errors.join(" · ")); return; } tabStep(e.shiftKey); }
+          if (e.key === "Tab")    { e.preventDefault(); e.nativeEvent.stopImmediatePropagation(); const t = e.target.value; const errs = parsePredsChecked(t).errors; if (errs.length) { setBad(errs.join(" · ")); commit(taskId, colKey, t); return; } commit(taskId, colKey, t); tabStep(e.shiftKey); }
         }} />
       <div style={{ position:"absolute", top:"100%", left:0, marginTop:2, zIndex:40,
         minWidth:210, maxWidth:340, background:"var(--surf,#f6f8fa)",
