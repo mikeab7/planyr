@@ -1780,7 +1780,26 @@ function App() {
     });
   }, []);
 
+  // A row added through the "+ New task" row, Insert Below, Add subtask or Duplicate starts blank = "Not Started", and
+  // a Focus-on group HIDES its not-started rows (a whole subtree of them too). So the new row, or a group above it
+  // that holds only not-started rows, could land hidden: the click "did nothing" (2026-12-14, Goose Creek PII: seven
+  // blank rows piled up unseen). Pin the new row and every ancestor so they show this session, exactly as the insert-
+  // above path already does for the new row. View-only memory (focusPins), never saved; Focus itself is untouched.
+  const pinNewRowChain = (newSid, startParentId) => {
+    const live = latestData.current; const rows = live ? (live.projects[live.aPid]?.tasks || []) : [];
+    const sids = [newSid]; const seen = new Set();
+    for (let p = startParentId; p != null && !seen.has(p); ) { seen.add(p); const par = rows.find(t => t.id === p); if (!par) break; if (par._sid) sids.push(par._sid); p = par.parentId; }
+    setFocusPins(prev => { const n = new Set(prev); sids.forEach(x => n.add(x)); return n; });
+  };
+  const lastVisualParentId = () => {
+    const live = latestData.current; const rows = live ? (live.projects[live.aPid]?.tasks || []) : [];
+    const vis = rows.length ? sortByVisualOrder(rows) : []; const last = vis.length ? vis[vis.length - 1] : null;
+    return last ? last.parentId : null;
+  };
+
   const addTask = useCallback(() => {
+    const sid = _mintTaskSid();
+    pinNewRowChain(sid, lastVisualParentId());
     setData(d => {
       const pid = d.aPid;
       // Collision-proof id: nTid can go stale (paste/duplicate grow the task
@@ -1793,11 +1812,11 @@ function App() {
       const visualOrder = sortByVisualOrder(d.projects[pid].tasks);
       const lastTask = visualOrder.length > 0 ? visualOrder[visualOrder.length - 1] : null;
       const newParentId = lastTask ? lastTask.parentId : null;
-      const task = mkt(id, "", "", "", newParentId);
+      const task = { ...mkt(id, "", "", "", newParentId), _sid: sid };
       let tasks = [...d.projects[pid].tasks, task];
       // expand & un-spotlight ancestors so the new row can't be hidden
       const anc = new Set(); { let p = newParentId; while (p != null) { anc.add(p); const par = tasks.find(t => t.id === p); p = par ? par.parentId : null; } }
-      if (anc.size) tasks = tasks.map(t => anc.has(t.id) ? {...t, isExpanded: true, focused: t.id === newParentId ? false : t.focused} : t);
+      if (anc.size) tasks = tasks.map(t => anc.has(t.id) ? {...t, isExpanded: true} : t);
       const finalArr = sortByVisualOrder(tasks);
       revealRef.current = finalArr.indexOf(task) + 1;
       return {...d, nTid: {...d.nTid, [pid]: id+1}, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(finalArr)}}};
@@ -1855,6 +1874,8 @@ function App() {
   //  extended to whole-selection scope by B<NEW> — see structuralTargets/rowRangeSelIds.)
 
   const insertTaskBelow = useCallback((taskId) => {
+    const sid = _mintTaskSid();
+    { const live = latestData.current; const rows = live ? (live.projects[live.aPid]?.tasks || []) : []; const tgt = rows.find(t => t.id === taskId); pinNewRowChain(sid, tgt ? tgt.parentId : null); }
     setData(d => {
       const pid = d.aPid;
       const rawTasks = d.projects[pid].tasks;
@@ -1870,12 +1891,12 @@ function App() {
       const targetTask = flatIdx >= 0 ? flatOrder[flatIdx] : null;
       const newParentId = targetTask ? targetTask.parentId : null;
       // New tasks start blank (see insertTask)
-      const newTask = mkt(0, "", "", "", newParentId);
+      const newTask = { ...mkt(0, "", "", "", newParentId), _sid: sid };
       let tasks = [...rawTasks];
       if (!targetTask) { tasks.push(newTask); }
       else { const rawIdx = tasks.findIndex(t => t.id === targetTask.id); tasks.splice(rawIdx + 1, 0, newTask); }
       const anc = new Set(); { let p = newParentId; while (p != null) { anc.add(p); const par = tasks.find(t => t.id === p); p = par ? par.parentId : null; } }
-      if (anc.size) tasks = tasks.map(t => anc.has(t.id) ? {...t, isExpanded: true, focused: t.id === newParentId ? false : t.focused} : t);
+      if (anc.size) tasks = tasks.map(t => anc.has(t.id) ? {...t, isExpanded: true} : t);
       revealRef.current = tasks.indexOf(newTask) + 1;
       return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(tasks) } } };
     });
@@ -1909,17 +1930,19 @@ function App() {
   }, []);
 
   const addSubtask = useCallback((taskId) => {
+    const sid = _mintTaskSid();
+    pinNewRowChain(sid, taskId);
     setData(d => {
       const pid = d.aPid;
       // Same collision guard as addTask — never trust a stale nTid
       const maxId = Math.max(0, ...d.projects[pid].tasks.map(t=>t.id));
       const id = Math.max(d.nTid[pid] ?? 1, maxId + 1);
       // New tasks start blank (see insertTask)
-      const task = mkt(id, "", "", "", taskId);
+      const task = { ...mkt(id, "", "", "", taskId), _sid: sid };
       let tasks = [...d.projects[pid].tasks, task];
       // expand & un-spotlight the parent and every ancestor so the new child can't be hidden
       const anc = new Set([taskId]); { let p = taskId; while (p != null) { const par = tasks.find(t => t.id === p); p = par ? par.parentId : null; if (p != null) anc.add(p); } }
-      tasks = tasks.map(t => anc.has(t.id) ? {...t, isExpanded: true, focused: t.id === taskId ? false : t.focused} : t);
+      tasks = tasks.map(t => anc.has(t.id) ? {...t, isExpanded: true} : t);
       revealRef.current = id;
       return {...d, nTid: {...d.nTid, [pid]: id+1}, projects: {...d.projects, [pid]: {...d.projects[pid], tasks}}};
     });
@@ -1927,6 +1950,8 @@ function App() {
   }, []);
 
   const duplicateTask = useCallback((taskId) => {
+    const sid = _mintTaskSid();
+    { const live = latestData.current; const rows = live ? (live.projects[live.aPid]?.tasks || []) : []; const src0 = rows.find(t => t.id === taskId); pinNewRowChain(sid, src0 ? src0.parentId : null); }
     setData(d => {
       const pid = d.aPid;
       const tasks = d.projects[pid].tasks;
@@ -1938,12 +1963,12 @@ function App() {
       // _sid rather than inheriting src's (spreading `...src` would otherwise carry src's _sid
       // straight onto the copy, and the diff/merge machinery would then see one identity claiming
       // to be two different rows).
-      const copy = {...src, id: nid, _sid: _mintTaskSid(), name: src.name + " (Copy)", notes: src.notes.map(n => ({...n}))};
+      const copy = {...src, id: nid, _sid: sid, name: src.name + " (Copy)", notes: src.notes.map(n => ({...n}))};
       const srcIdx = tasks.findIndex(t => t.id === taskId);
       let newTasks = [...tasks];
       newTasks.splice(srcIdx + 1, 0, copy);
       const anc = new Set(); { let p = copy.parentId; while (p != null) { anc.add(p); const par = newTasks.find(t => t.id === p); p = par ? par.parentId : null; } }
-      if (anc.size) newTasks = newTasks.map(t => anc.has(t.id) ? {...t, isExpanded: true, focused: t.id === copy.parentId ? false : t.focused} : t);
+      if (anc.size) newTasks = newTasks.map(t => anc.has(t.id) ? {...t, isExpanded: true} : t);
       revealRef.current = newTasks.indexOf(copy) + 1;
       return {...d, nTid: {...d.nTid, [pid]: nid+1}, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(newTasks)}}};
     });
