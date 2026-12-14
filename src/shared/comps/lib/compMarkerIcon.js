@@ -72,3 +72,20 @@ export function compMarkerSize(selected = false) {
   const s = selected ? 17 : 14;
   return { size: [s, s], anchor: [s / 2, s / 2] };
 }
+
+/** NEW-1 (owner pick "S1", 2026-12-14 — "Show on map" from a comp record) — the ring a SELECTED comp
+ * pin wears: the comp whose record is open, and the one the map just flew to. Two-tone (a white ring
+ * inside a dark one) because the pin can sit on a white warehouse roof OR dark grass, and one colour
+ * vanishes on one of them; plus a soft pulse that the `map-comp-ring-pulse` class animates three
+ * times (never under prefers-reduced-motion, index.css). `size` is the drawn marker's own size (the
+ * ring centres on it). Pure HTML string, no Leaflet. */
+export function compSelectedRingHtml(size = 17) {
+  const c = size / 2;
+  const ring = 30, pulse = 44;
+  return (
+    `<span data-comp-selected-ring="1" aria-hidden="true" style="position:absolute;left:${c - ring / 2}px;top:${c - ring / 2}px;width:${ring}px;height:${ring}px;` +
+    `box-sizing:border-box;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #1B1E26;pointer-events:none;z-index:-1"></span>` + // design-exempt: two-tone keyline on a photograph (white roof AND dark grass), fixed across themes like the pin keyline
+    `<span class="map-comp-ring-pulse" aria-hidden="true" style="position:absolute;left:${c - pulse / 2}px;top:${c - pulse / 2}px;width:${pulse}px;height:${pulse}px;` +
+    `box-sizing:border-box;border-radius:50%;border:3px solid #1D9E75;pointer-events:none;z-index:-2"></span>` // design-exempt: the Site accent on a photograph, SVG/HTML string can't read var() reliably inside Leaflet's divIcon
+  );
+}
