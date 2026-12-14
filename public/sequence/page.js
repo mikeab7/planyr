@@ -19601,6 +19601,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         prevData.current = data;
         return;
       }
+      if (prevData.current !== null && !coreChanged(prevData.current, data)) {
+        prevData.current = data;
+        return;
+      }
       if (prevData.current !== null) {
         history.current = [...history.current.slice(-19), prevData.current];
         future.current = [];

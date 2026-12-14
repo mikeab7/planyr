@@ -483,6 +483,10 @@ function App() {
     if (!data) return;
     if (isUndoing.current) { isUndoing.current = false; prevData.current = data; return; }
     if (isDerivedUpdate.current) { isDerivedUpdate.current = false; prevData.current = data; return; }
+    // A change to ONLY the view-state keys (which schedule is showing, Grid/Split/Gantt, column widths, sort…)
+    // is navigation, not an edit: it must not become an undo step, or Undo lights up on a plain page load and
+    // would "undo" a view switch instead of the user's work. Fold it into the current snapshot like a derived update.
+    if (prevData.current !== null && !coreChanged(prevData.current, data)) { prevData.current = data; return; }
     if (prevData.current !== null) {
       history.current = [...history.current.slice(-19), prevData.current]; // cap undo at 20 deep snapshots (was 50) to bound memory on large boards
       future.current = []; // any new edit invalidates the redo stack

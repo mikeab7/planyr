@@ -9,6 +9,9 @@ const shell = fs.readFileSync("src/workspaces/scheduler/Scheduler.jsx", "utf8");
 const bundle = fs.readFileSync("public/sequence/page.js", "utf8");
 
 describe("Schedule Undo / Redo buttons", () => {
+  it("a view-state-only change (switching schedule / Grid-Gantt) is not an undo step", () => {
+    expect(main).toMatch(/!coreChanged\(prevData\.current, data\)\) \{ prevData\.current = data; return; \}/);
+  });
   it("keyboard and buttons share undoNow / redoNow (one implementation)", () => {
     expect(main).toMatch(/const undoNow = \(\) =>/);
     expect(main).toMatch(/const redoNow = \(\) =>/);
