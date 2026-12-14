@@ -1,4 +1,5 @@
 // B2671381 — opening Move in the Notes tree must show the panel and Escape must close it.
+// source-scan: these are layout/wiring guards on a React component with no node-side render harness; the behaviour is live-verified.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 

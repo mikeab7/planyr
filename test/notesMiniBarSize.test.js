@@ -1,4 +1,5 @@
 // B2671380 — the right-click mini bar's size box must never show a size the text is not drawn at.
+// source-scan: these are layout/wiring guards on a React component with no node-side render harness; the behaviour is live-verified.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
