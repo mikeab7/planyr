@@ -188,8 +188,8 @@ describe("EDITOR-EXIT-CONTRACT — the tokens-class editor writes through; no ex
   it("applyCommit exists in BOTH grids and commit() is exactly applyCommit + close", () => {
     expect(seq, "the project grid splits the write out of commit")
       .toMatch(/const applyCommit = \(taskId, col, val\) => \{/);
-    expect(seq, "the project grid's commit is the write plus closing, nothing else")
-      .toMatch(/const commit = \(taskId, col, val\) => \{ applyCommit\(taskId, col, val\); setEdit\(null\); \};/);
+    expect(seq, "the project grid's commit is the write plus closing (a write that REFUSES unreadable text returns false and leaves the editor open with the text, never discarding it)")
+      .toMatch(/const commit = \(taskId, col, val\) => \{ if \(applyCommit\(taskId, col, val\) === false\) return false; setEdit\(null\); \};/);
     expect(seq, "the master table splits it the same way")
       .toMatch(/const applyCommit = \(t, col, val\) => \{/);
     expect(seq, "the master table's commit is the write plus closing")

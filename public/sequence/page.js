@@ -179,9 +179,11 @@
     durTooltip: () => durTooltip,
     fmtPreds: () => fmtPreds,
     fmtTaskDuration: () => fmtTaskDuration,
+    lagWords: () => lagWords,
     normPreds: () => normPreds,
     parseDurationInput: () => parseDurationInput,
     parsePreds: () => parsePreds,
+    parsePredsChecked: () => parsePredsChecked,
     resolveDuration: () => resolveDuration,
     resolveTaskSpan: () => resolveTaskSpan,
     rollForwardToWorkday: () => rollForwardToWorkday,
@@ -195,29 +197,62 @@
     if (!Array.isArray(arr)) return [];
     return arr.map((x) => {
       if (x === null || x === void 0) return null;
-      if (typeof x === "object") return { id: x.id, type: (x.type || "FS").toUpperCase(), lag: x.lag || 0, ...x.lagUnit === "calendar" ? { lagUnit: "calendar" } : {} };
+      if (typeof x === "object") return { id: x.id, type: (x.type || "FS").toUpperCase(), lag: x.lag || 0, ...x.lagUnit === "calendar" || x.lagUnit === "month" ? { lagUnit: x.lagUnit } : {} };
       if (typeof x === "number" && !isNaN(x)) return { id: x, type: "FS", lag: 0 };
       return null;
     }).filter(Boolean);
   };
-  var parsePreds = (raw) => {
+  var LAG_UNITS = [
+    { re: /^(mo|mos|mon|mons|month|months)$/, kind: "month" },
+    { re: /^(w|wk|wks|week|weeks)$/, kind: "week" },
+    { re: /^(cd|cds|ed|eds|calday|caldays|elapsed)$/, kind: "calendar" },
+    { re: /^(d|day|days|wd|wds|workday|workdays)$/, kind: "work" }
+  ];
+  var PRED_HELP = "try 12, 12FS+6mo, 3SS-2w, 4FF+10cd";
+  var MAX_LAG = 1e5;
+  var parsePredsChecked = (raw) => {
     const str = String(raw || "").trim();
-    if (!str) return [];
-    return str.split(/[,;]/).map((p) => {
-      p = p.trim();
-      if (!p) return null;
-      const m = p.match(/^(\d+)\s*(FS|FF|SS|SF)?\s*([+-]\s*\d+)?\s*(cd|d)?$/i);
-      if (!m) return null;
-      const lag = m[3] ? parseInt(m[3].replace(/\s/g, "")) : 0;
-      const cal = lag !== 0 && /^cd$/i.test(m[4] || "");
-      return { id: parseInt(m[1]), type: (m[2] || "FS").toUpperCase(), lag, ...cal ? { lagUnit: "calendar" } : {} };
-    }).filter(Boolean);
+    const preds = [], errors = [];
+    if (!str) return { preds, errors };
+    str.split(/[,;]/).forEach((piece) => {
+      const p = piece.trim();
+      if (!p) return;
+      const m = p.match(/^(\d+)\s*(FS|FF|SS|SF)?\s*([+-]\s*\d+)?\s*([a-z]+)?$/i);
+      if (!m) {
+        errors.push(`Couldn't read "${p}": ${PRED_HELP}`);
+        return;
+      }
+      let lag = m[3] ? parseInt(m[3].replace(/\s/g, "")) : 0;
+      let unit = "work";
+      if (m[4]) {
+        const hit = LAG_UNITS.find((u) => u.re.test(m[4].toLowerCase()));
+        if (!hit) {
+          errors.push(`Unknown lag unit "${m[4]}" in "${p}": use d (working days), w (weeks), cd (calendar days), or mo (months)`);
+          return;
+        }
+        unit = hit.kind;
+      }
+      if (unit === "week") {
+        lag *= 5;
+        unit = "work";
+      }
+      lag = Math.max(-MAX_LAG, Math.min(MAX_LAG, lag));
+      const lagUnit = lag !== 0 && unit === "calendar" ? "calendar" : lag !== 0 && unit === "month" ? "month" : null;
+      preds.push({ id: parseInt(m[1]), type: (m[2] || "FS").toUpperCase(), lag, ...lagUnit ? { lagUnit } : {} });
+    });
+    return { preds, errors };
+  };
+  var parsePreds = (raw) => parsePredsChecked(raw).preds;
+  var lagWords = (p) => {
+    const n = Math.abs(p.lag || 0);
+    if (p.lagUnit === "month") return `${n} month${n === 1 ? "" : "s"}`;
+    return `${n} ${p.lagUnit === "calendar" ? "calendar" : "working"} day${n === 1 ? "" : "s"}`;
   };
   var fmtPreds = (preds) => normPreds(preds).map((p) => {
     let s = String(p.id);
     if (p.type !== "FS" || p.lag !== 0) {
       s += p.type;
-      if (p.lag !== 0) s += (p.lag > 0 ? "+" : "") + p.lag + (p.lagUnit === "calendar" ? "cd" : "d");
+      if (p.lag !== 0) s += (p.lag > 0 ? "+" : "") + p.lag + (p.lagUnit === "calendar" ? "cd" : p.lagUnit === "month" ? "mo" : "d");
     }
     return s;
   }).join(", ");
@@ -273,7 +308,7 @@
   };
   var constrainedStartFrom = (pred, dep, taskDur) => {
     const lag = dep.lag || 0;
-    const addLag = (base, n) => dep.lagUnit === "calendar" ? addD(base, n) : addBD(base, n);
+    const addLag = (base, n) => dep.lagUnit === "month" ? rollForwardToWorkday(addCalendarMonths(base, n)) : dep.lagUnit === "calendar" ? addD(base, n) : addBD(base, n);
     switch ((dep.type || "FS").toUpperCase()) {
       case "FS":
         return addLag(addBD(pred.end, 1), lag);
@@ -1214,6 +1249,7 @@
     const hit = normPreds(task.predecessors).find((p) => {
       const lagN = Math.abs(Number(p.lag) || 0);
       if (!lagN) return false;
+      if (p.lagUnit === "month") return false;
       const lagUnit = p.lagUnit === "calendar" ? "calendar" : "business";
       return lagUnit === leadUnit && Math.abs(lagN - Number(lead.n)) <= 1;
     });
@@ -11244,27 +11280,38 @@ ${resizeScript}
         SF: `Until task ${p.id} starts`
       }[p.type] || `After task ${p.id} finishes`;
       if (!p.lag) return base;
-      const n = Math.abs(p.lag), unit = p.lagUnit === "calendar" ? "calendar" : "working";
-      const days = `${n} ${unit} day${n === 1 ? "" : "s"}`;
+      const days = lagWords(p);
       return p.lag > 0 ? `${base}, then ${days}` : `${base}, ${days} earlier`;
     }).join(" · ");
   };
   function PredEditor({ seedVal, taskId, colKey, commit, commitAndAdvance, setEdit, tabStep }) {
     const [hint, setHint] = useState5(() => predLagPlainEnglish(seedVal));
+    const [bad, setBad] = useState5("");
     return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
       "input",
       {
         ...NO_AUTOFILL,
         autoFocus: true,
         className: "ei",
-        placeholder: "e.g. 2, 3SS, 4FF+2d  ·  add 'cd' for calendar days",
+        placeholder: "e.g. 2, 3SS, 4FF+2d, 12FS+6mo",
         defaultValue: seedVal,
-        onChange: (e) => setHint(predLagPlainEnglish(e.target.value)),
-        onBlur: (e) => commit(taskId, colKey, e.target.value),
+        onChange: (e) => {
+          setHint(predLagPlainEnglish(e.target.value));
+          setBad("");
+        },
+        onBlur: (e) => {
+          if (commit(taskId, colKey, e.target.value) === false) setBad(parsePredsChecked(e.target.value).errors.join(" · "));
+        },
         onKeyDown: (e) => {
           if (e.key === "Enter") {
             e.nativeEvent.stopImmediatePropagation();
-            commitAndAdvance(taskId, colKey, e.target.value);
+            const t = e.target.value;
+            if (parsePredsChecked(t).errors.length) {
+              setBad(parsePredsChecked(t).errors.join(" · "));
+              commit(taskId, colKey, t);
+              return;
+            }
+            commitAndAdvance(taskId, colKey, t);
             return;
           }
           if (e.key === "Escape") {
@@ -11275,7 +11322,14 @@ ${resizeScript}
           if (e.key === "Tab") {
             e.preventDefault();
             e.nativeEvent.stopImmediatePropagation();
-            commit(taskId, colKey, e.target.value);
+            const t = e.target.value;
+            const errs = parsePredsChecked(t).errors;
+            if (errs.length) {
+              setBad(errs.join(" · "));
+              commit(taskId, colKey, t);
+              return;
+            }
+            commit(taskId, colKey, t);
             tabStep(e.shiftKey);
           }
         }
@@ -11299,7 +11353,7 @@ ${resizeScript}
       whiteSpace: "normal",
       pointerEvents: "none",
       fontFamily: "'Inter', system-ui, sans-serif"
-    } }, hint ? /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--txt,#1f2328)", marginBottom: 3 } }, hint) : null, /* @__PURE__ */ React.createElement("div", { style: { color: "var(--mut,#57606a)" } }, "'d' = working days · 'cd' = calendar days (weekends counted)")));
+    } }, bad ? /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--danger,#d83a3a)", marginBottom: 3 } }, bad, ". Not saved yet: fix it or press Esc to cancel.") : null, hint ? /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--txt,#1f2328)", marginBottom: 3 } }, hint) : null, /* @__PURE__ */ React.createElement("div", { style: { color: "var(--mut,#57606a)" } }, "'d' = working days · 'w' = weeks · 'cd' = calendar days · 'mo' = calendar months")));
   }
   var TASK_ICON_PX = 16;
   var TASK_ICON_GAP = 2;
@@ -11837,7 +11891,7 @@ ${resizeScript}
             if (trace && trace.driver) {
               const { dep, predTask } = trace.driver;
               const typeWord = { FS: "finish-to-start", SS: "start-to-start", FF: "finish-to-finish", SF: "start-to-finish" }[(dep.type || "FS").toUpperCase()] || "finish-to-start";
-              const lagPhrase = dep.lag ? `, plus a ${Math.abs(dep.lag)}-${dep.lagUnit === "calendar" ? "calendar" : "working"}-day lag (${typeWord}),` : ` (${typeWord}, no lag)`;
+              const lagPhrase = dep.lag ? `, plus a lag of ${lagWords(dep)} (${typeWord}),` : ` (${typeWord}, no lag)`;
               traceLines.push(`Driven by "${predTask.name || "task " + predTask.id}", finishing ${fmtD(predTask.end || predTask.start)}${lagPhrase} ready no earlier than ${fmtD(trace.earliestDate)}.`);
               if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (agenda closed ${fmtD(sk.deadline)}, before the packet was ready)`).join("; ")}.`);
             }
@@ -12729,7 +12783,12 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         }
         updateTask(id, { durValue: parsed.value, durUnit: parsed.unit });
       } else if (col === "predecessors") {
-        const { preds, selfRemoved, unknownIds, cyclic, ancestor } = validatePredEdit(proj?.tasks || tasks, id, parsePreds(val));
+        const checked = parsePredsChecked(val);
+        if (checked.errors.length) {
+          showToast(checked.errors.join(" · "));
+          return false;
+        }
+        const { preds, selfRemoved, unknownIds, cyclic, ancestor } = validatePredEdit(proj?.tasks || tasks, id, checked.preds);
         if (selfRemoved) showToast(`Task ${id} can't be its own predecessor — removed.`);
         else if (cyclic.length) showToast(`That would create a circular dependency (task ${cyclic.join(", ")}) — ignored.`);
         else if (ancestor.length) showToast(`Task ${ancestor.join(", ")} is this task's own summary row — a summary's dates come FROM its tasks, not the other way around. Ignored.`);
@@ -12749,7 +12808,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         const ri = tasks.findIndex((t) => t.id === taskId);
         if (isHealthOp ? selTouchesRow(selRange, ri) : inRange(ri, ci)) {
           if (col === "name" || col === "notes" || col === "predecessors") {
-            applyUpdate(taskId, col, val);
+            return applyUpdate(taskId, col, val);
           } else {
             for (const r of selRowsOf(selRange, tasks.length - 1)) {
               if (!isHealthOp && !inRange(r, ci)) continue;
@@ -12760,16 +12819,16 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           return;
         }
       }
-      applyUpdate(taskId, col, val);
+      return applyUpdate(taskId, col, val);
     };
     const commit = (taskId, col, val) => {
-      applyCommit(taskId, col, val);
+      if (applyCommit(taskId, col, val) === false) return false;
       setEdit(null);
     };
     const commitAndAdvance = (taskId, col, val) => {
       const idxBefore = tasks.findIndex((t) => t.id === taskId);
       const nextIdBefore = tasks[idxBefore + 1]?.id ?? null;
-      commit(taskId, col, val);
+      if (commit(taskId, col, val) === false) return;
       if (nextIdBefore !== null) setSelectedId(nextIdBefore);
       if (col === "start" || col === "end" || col === "duration" || col === "predecessors") setSelRange(null);
     };

@@ -4,7 +4,7 @@ import { MULTI_SELECTION_MESSAGE, addRange, isMulti, makeSelection, rangesOf, se
 import { HEALTH, NO_AUTOFILL, measuredColWidth, showToast } from "../common.jsx";
 import { axisVelocity } from "../../../../shared/selection/edgeScroll.js";
 import { MEETING_BODY_INDEX } from "../../../../shared/schedule/engine/meetings.js";
-import { fmtPreds, normPreds, parseDurationInput, parsePreds, rollForwardToWorkday, validatePredEdit } from "../../../../shared/schedule/engine/predecessors.js";
+import { fmtPreds, normPreds, parseDurationInput, parsePredsChecked, rollForwardToWorkday, validatePredEdit } from "../../../../shared/schedule/engine/predecessors.js";
 import { NOW, pd } from "../../../../shared/schedule/engine/calendar.js";
 import { effectivePercentComplete } from "../../../../shared/schedule/healthEngine.js";
 import { ownerDisplayParts, ownerListOf } from "../../../../shared/schedule/engine/owners.js";
@@ -809,7 +809,10 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
       // Drop self-references (Fix #16), references to ids that don't exist, and references
       // that would create a circular dependency — each surfaced with a toast so the edit is
       // honest rather than silently stored-but-inert / silently-wrong.
-      const { preds, selfRemoved, unknownIds, cyclic, ancestor } = validatePredEdit(proj?.tasks || tasks, id, parsePreds(val));
+      // Unreadable text is NEVER silently dropped: keep what was typed (editor stays open), say what is wrong, change nothing.
+      const checked = parsePredsChecked(val);
+      if (checked.errors.length) { showToast(checked.errors.join(" · ")); return false; }
+      const { preds, selfRemoved, unknownIds, cyclic, ancestor } = validatePredEdit(proj?.tasks || tasks, id, checked.preds);
       if (selfRemoved) showToast(`Task ${id} can't be its own predecessor — removed.`);
       else if (cyclic.length) showToast(`That would create a circular dependency (task ${cyclic.join(", ")}) — ignored.`);
       else if (ancestor.length) showToast(`Task ${ancestor.join(", ")} is this task's own summary row — a summary's dates come FROM its tasks, not the other way around. Ignored.`);
@@ -834,7 +837,7 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
           // These are never range-filled (filling one name across many rows is destructive), but the
           // focused cell's OWN edit must still commit — the old loop skipped every row and returned,
           // silently discarding the typed value when a row/range selection covered the edited cell.
-          applyUpdate(taskId, col, val);
+          return applyUpdate(taskId, col, val);
         } else {
           // B2530690 — every range, not just the active one: a row is filled when the column's cell sits in a range
           // (a health/status fill takes every row any range touches).
@@ -850,17 +853,18 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
         return;
       }
     }
-    applyUpdate(taskId, col, val);
+    return applyUpdate(taskId, col, val);
   };
 
-  const commit = (taskId, col, val) => { applyCommit(taskId, col, val); setEdit(null); };
+  // A write that REFUSES the typed text (returns false) leaves the editor open with that text intact.
+  const commit = (taskId, col, val) => { if (applyCommit(taskId, col, val) === false) return false; setEdit(null); };
 
   const commitAndAdvance = (taskId, col, val) => {
     // Fix #6: capture the next task's id BEFORE commit so the date cascade
     // can't reshuffle rows and land the cursor on the wrong task.
     const idxBefore = tasks.findIndex(t => t.id === taskId);
     const nextIdBefore = tasks[idxBefore + 1]?.id ?? null;
-    commit(taskId, col, val);
+    if (commit(taskId, col, val) === false) return;
     if (nextIdBefore !== null) setSelectedId(nextIdBefore);
     // A date / dependency edit can re-sort rows via the cascade, so the flat-index selRange is now stale
     // (its highlight + Shift-Arrow anchor would point at whatever rows moved into that span); drop it so

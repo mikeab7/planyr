@@ -190,12 +190,12 @@ describe("anti-drift: the calendar-lag wiring exists VERBATIM in src + mirror", 
     expect(mjs).toMatch(/dep\.lagUnit === "calendar" \? addD\(base, n\) : addBD\(base, n\)/);
   });
   it("normPreds carries lagUnit:'calendar' through in both", () => {
-    expect(src).toMatch(/x\.lagUnit === "calendar" \? \{lagUnit: "calendar"\} : \{\}/);
-    expect(mjs).toMatch(/x\.lagUnit === "calendar" \? \{lagUnit: "calendar"\} : \{\}/);
+    expect(src).toMatch(/x\.lagUnit === "calendar" \|\| x\.lagUnit === "month" \? \{lagUnit: x\.lagUnit\} : \{\}/);
+    expect(mjs).toMatch(/x\.lagUnit === "calendar" \|\| x\.lagUnit === "month" \? \{lagUnit: x\.lagUnit\} : \{\}/);
   });
-  it("parsePreds tokenizes the (cd|d) unit suffix in both", () => {
-    expect(src).toMatch(/\(cd\|d\)\?\$/);
-    expect(mjs).toMatch(/\(cd\|d\)\?\$/);
+  it("parsePredsChecked tokenizes the lag-unit suffix ([a-z]+, resolved through LAG_UNITS) in both", () => {
+    expect(src).toMatch(/\(\[a-z\]\+\)\?\$/);
+    expect(mjs).toMatch(/\(\[a-z\]\+\)\?\$/);
   });
 });
 
@@ -548,7 +548,7 @@ describe("anti-drift: the schedule-input fixes still exist in the real source", 
     expect(src).toMatch(/if \(!raw\) \{ updateTask\(id,\{\[col\]:""\}\); return; \}/);
   });
   it("predecessor edits go through validatePredEdit (self / unknown / cycle)", () => {
-    expect(src).toMatch(/validatePredEdit\(proj\?\.tasks \|\| tasks, id, parsePreds\(val\)\)/);
+    expect(src).toMatch(/validatePredEdit\(proj\?\.tasks \|\| tasks, id, checked\.preds\)/);
     expect(src).toMatch(/would create a circular dependency/);
     expect(src).toMatch(/const validatePredEdit = \(tasks, id, parsed\) =>/);
   });
