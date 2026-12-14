@@ -8714,7 +8714,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setPrintFrame(resizeFrame({ opp: d.opp, sx: d.sx, sy: d.sy, wFt0: d.wFt0, hFt0: d.hFt0, fp, aspect: printAspect(), snap: e.shiftKey }));
       return;
     }
-    if (d.mode === "marquee") { setMarquee({ a: d.a, b: fp }); return; }
+    if (d.mode === "marquee") { d.b = fp; /* release reads this, not React state (a fast flick releases before the last render) */ setMarquee({ a: d.a, b: fp }); return; }
     if (d.mode === "groupMove") {
       const dx = fp.x - d.fx, dy = fp.y - d.fy;
       const eids = new Set(d.orig.els.map((o) => o.id)), mids = new Set(d.orig.markups.map((o) => o.id));
@@ -9219,8 +9219,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // every workspace. Covers drawn elements, markups, and measurements; parcels keep their own
       // merge interaction (the sanctioned divergence). featBBox returns {x0,y0,x1,y1}, a box form
       // normBox understands. A degenerate (zero-travel) marquee is treated as "clear" (empty box).
-      const box = { x0: Math.min(d.a.x, marquee?.b.x ?? d.a.x), y0: Math.min(d.a.y, marquee?.b.y ?? d.a.y),
-                    x1: Math.max(d.a.x, marquee?.b.x ?? d.a.x), y1: Math.max(d.a.y, marquee?.b.y ?? d.a.y) };
+      const end = d.b ?? marquee?.b ?? d.a; // d.b is written by the last move itself; React state can lag a fast release
+      const box = { x0: Math.min(d.a.x, end.x), y0: Math.min(d.a.y, end.y),
+                    x1: Math.max(d.a.x, end.x), y1: Math.max(d.a.y, end.y) };
       /* NEW-1 — A MARQUEE MAY ONLY CATCH WHAT THE OWNER CAN SEE. These three passes read the raw
          model, which is right for culling (a box-select should reach an element scrolled just off
          screen) and WRONG for hiding: dragging a box over a plan whose markups are hidden would
