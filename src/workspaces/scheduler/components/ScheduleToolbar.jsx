@@ -160,6 +160,28 @@ export function ScheduleActions({ toolbar, post }) {
   const projects = toolbar.section === "projects";
   const showIf = (available) => (toolbar.settled ? available : true);
   const items = [];
+  // Undo / Redo — lead the row like the Site Planner's (kept longest, priority 90). The iframe owns the history
+  // stack and reports canUndo / canRedo; these only post intent. Same stack as Ctrl+Z / Ctrl+Y.
+  const canUndo = !!toolbar.canUndo, canRedo = !!toolbar.canRedo;
+  items.push({
+    id: "undo-redo", label: "Undo / Redo", priority: 90,
+    menuRows: [
+      { id: "undo", label: "Undo", disabled: !canUndo, onSelect: () => post({ type: "planar:undo" }) },
+      { id: "redo", label: "Redo", disabled: !canRedo, onSelect: () => post({ type: "planar:redo" }) },
+    ],
+    render: () => (
+      <div style={{ display: "flex", alignItems: "center", gap: 2, marginRight: 2 }}>
+        <button onClick={() => post({ type: "planar:undo" })} disabled={!canUndo} aria-disabled={!canUndo}
+          title="Undo (Ctrl+Z)" aria-label="Undo" style={{ ...btn(false), opacity: canUndo ? 1 : 0.4, cursor: canUndo ? "pointer" : "default" }}>
+          <Glyph size={14}><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></Glyph>
+        </button>
+        <button onClick={() => post({ type: "planar:redo" })} disabled={!canRedo} aria-disabled={!canRedo}
+          title="Redo (Ctrl+Y)" aria-label="Redo" style={{ ...btn(false), opacity: canRedo ? 1 : 0.4, cursor: canRedo ? "pointer" : "default" }}>
+          <Glyph size={14}><path d="m15 14 5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h3" /></Glyph>
+        </button>
+      </div>
+    ),
+  });
   if (showIf(projects)) {
     items.push({
       id: "inbox", label: "Review suggested updates", priority: 80, ghost: !projects, badge: toolbar.reviewCount, active: toolbar.reviewOpen,

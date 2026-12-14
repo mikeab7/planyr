@@ -457,6 +457,25 @@ function App() {
   const skipHolRecasc = useRef(false);
   const prevHealthKey = useRef(null); // serialized customHealth+labelOverrides; detects real status-config changes (B5/M3)
 
+  // Undo / redo — ONE implementation shared by Ctrl+Z / Ctrl+Y and the header's Undo / Redo buttons
+  // (planar:undo / planar:redo over the shell bridge). Reads only refs, so a stale closure can't matter:
+  // push the LIVE current state (dataRef) onto the opposite stack, never a closure `data`.
+  const undoNow = () => {
+    if (history.current.length === 0) return;
+    const prev = history.current[history.current.length - 1];
+    history.current = history.current.slice(0, -1);
+    future.current = [...future.current, dataRef.current];
+    isUndoing.current = true;
+    setData(prev);
+  };
+  const redoNow = () => {
+    if (future.current.length === 0) return;
+    const next = future.current[future.current.length - 1];
+    future.current = future.current.slice(0, -1);
+    history.current = [...history.current, dataRef.current];
+    isUndoing.current = true;
+    setData(next);
+  };
   // Capture a snapshot AFTER every data change, except undo/redo operations and derived recomputes
   // (NEW-1 — a derived recompute folds into the CURRENT snapshot instead of becoming its own step,
   // exactly like an undo/redo restore already does).
@@ -1016,24 +1035,12 @@ function App() {
         const k = e.key.toLowerCase();
         if (k === "z" && !e.shiftKey) {
           e.preventDefault();
-          if (history.current.length > 0) {
-            const prev = history.current[history.current.length - 1];
-            history.current = history.current.slice(0, -1);
-            future.current = [...future.current, dataRef.current];  // push the LIVE current state (the keydown effect omits `data` from its deps, so the closure `data` is stale — using it stored wrong redo snapshots and lost the redone edit)
-            isUndoing.current = true;
-            setData(prev);
-          }
+          undoNow();
           return;
         }
         if (k === "y" || (k === "z" && e.shiftKey)) {
           e.preventDefault();
-          if (future.current.length > 0) {
-            const next = future.current[future.current.length - 1];
-            future.current = future.current.slice(0, -1);
-            history.current = [...history.current, dataRef.current];  // live current state, not the stale closure `data` (see undo branch)
-            isUndoing.current = true;
-            setData(next);
-          }
+          redoNow();
           return;
         }
         // Ctrl/Cmd+C — copy the selected task (and its whole subtree) to the task clipboard, or the
@@ -2642,6 +2649,9 @@ function App() {
       reviewCount: reviewRows.length,
       reviewOpen: !!reviewOpen,
       saveStatus, savePulse: !!savePulse, fileLinked: !!fileLinked,
+      // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
+      // which the capture effect above has already updated in this same commit (it is declared earlier).
+      canUndo: history.current.length > 0, canRedo: future.current.length > 0,
       // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
       // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
       // on a failed initial cloud READ, offlineFallback is set while saveStatus still reads its
@@ -2670,6 +2680,8 @@ function App() {
       const m = e.data;
       if (!m || m.source !== "planar-shell") return;
       switch (m.type) {
+        case "planar:undo": undoNow(); break;
+        case "planar:redo": redoNow(); break;
         case "planar:view-set":
           if (m.view) setData(d => d ? { ...d, view: m.view } : d);
           break;
@@ -4763,17 +4775,48 @@ installProjectOrderListener();
         return id;
       } catch (e) { console.error("[schedule rows] insertSchedule exception:", e); return null; }
     },
-    // List history snapshots for a key, newest first.
-    getHistory: async (k, limit = 100) => {
+    // List history snapshots newest first. `k` = one exact key, or null for EVERY key (whole-account "hs-v1"
+    // rows AND per-schedule "schedule:<id>" rows; RLS scopes it to the signed-in user). Paged with `offset`.
+    // Returns null on a failed read so the caller can say so instead of showing an empty list.
+    getHistory: async (k, limit = 100, offset = 0) => {
       try {
-        const { data, error } = await sb.from(HISTORY_TABLE)
-          .select("id, key, label, task_count, project_count, byte_size, created_at")
-          .eq("key", k)
-          .order("created_at", { ascending: false })
-          .limit(limit);
-        if (error || !data) return [];
+        let q = sb.from(HISTORY_TABLE)
+          .select("id, key, label, task_count, project_count, byte_size, created_at");
+        if (k) q = q.eq("key", k);
+        const { data, error } = await q
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .range(offset, offset + limit - 1);
+        if (error || !data) return null;
         return data;
-      } catch { return []; }
+      } catch { return null; }
+    },
+    // Write a labelled history row for the CURRENT state, right now, awaited and unthrottled — the
+    // "pre-restore" safety net. (storage.set would write NOTHING when the document is unchanged since the
+    // last save, and 'auto' rows are throttled, so a restore could replace work that was never snapshotted.)
+    // On a rows-authoritative account this writes one "schedule:<id>" row per schedule in `onlyIds` (default:
+    // all of them) so each is restorable through the same per-schedule path; otherwise one "hs-v1" row.
+    // Returns true only if every row was stored; the caller must NOT proceed with the restore on false.
+    snapshotNow: async (doc, label, onlyIds) => {
+      try {
+        const clean = stripViewState(doc);
+        const rows = [];
+        if (scheduleRowsAuthoritative) {
+          const ids = onlyIds || Object.keys((clean && clean.projects) || {});
+          for (const id of ids) {
+            const proj = clean && clean.projects && clean.projects[id];
+            if (!proj) continue;
+            let bytes = 0; try { bytes = JSON.stringify(proj).length; } catch {}
+            rows.push({ key: "schedule:" + id, value: proj, label, task_count: Array.isArray(proj.tasks) ? proj.tasks.length : 0, project_count: 1, byte_size: bytes });
+          }
+        } else {
+          let bytes = 0; try { bytes = JSON.stringify(clean).length; } catch {}
+          rows.push({ key: "hs-v1", value: clean, label, task_count: countTasks(clean), project_count: countProjects(clean), byte_size: bytes });
+        }
+        if (!rows.length) return false;
+        const { error } = await sb.from(HISTORY_TABLE).insert(rows);
+        if (error) { console.error("[history] snapshotNow failed:", error); return false; }
+        return true;
+      } catch (e) { console.error("[history] snapshotNow exception:", e); return false; }
     },
     // Fetch the full value for a single history row.
     getHistoryValue: async (id) => {

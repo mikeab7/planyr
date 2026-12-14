@@ -57,3 +57,13 @@ describe("Schedule confirmations (audit batch J3)", () => {
     expect(code).toContain("const askConfirm");
   });
 });
+
+describe("Schedule cell editors read the theme (QA 2026-12-14)", () => {
+  it(".ei (the in-grid input editors) takes its text colour from --txt, never a hard-coded dark ink", () => {
+    const rule = page.match(/\n\.ei \{([^}]*)\}/);
+    expect(rule, ".ei rule").toBeTruthy();
+    // The predecessor / date / duration editors typed invisible text in dark mode: #1f2328 ink on the dark field.
+    expect(rule[1]).toMatch(/color:\s*var\(--txt\)/);
+    expect(rule[1]).not.toMatch(/color:\s*#/);
+  });
+});

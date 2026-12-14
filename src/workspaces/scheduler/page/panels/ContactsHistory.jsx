@@ -4,6 +4,7 @@ import { crossScheduleLabel } from "../../../../shared/schedule/scheduleOwnershi
 import { askConfirm } from "../dialogs/confirm.jsx";
 import { stripViewState } from "../viewState.js";
 import { exposeToHarness } from "../harnessGlobals.js";
+import { HISTORY_PAGE_SIZE, scheduleIdOfKey, mergePage, docForSnapshot, previewProjects } from "../../lib/historyRows.js";
 
 const { useState, useEffect } = React;
 
@@ -171,20 +172,33 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
   const [previewData, setPreviewData] = useState(null); // parsed full snapshot
   const [busy, setBusy]           = useState(false);
 
-  // Fetch list on mount
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const list = await window.storage.getHistory("hs-v1", 100);
-      if (alive) setRows(list);
-    })();
-    return () => { alive = false; };
-  }, []);
+  const [more, setMore]     = useState(false);    // true while an older page may exist
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const refresh = async () => {
-    setRows(null);
-    const list = await window.storage.getHistory("hs-v1", 100);
-    setRows(list);
+  // Every key (whole-account AND per-schedule), newest first, one page at a time.
+  const loadFirst = async () => {
+    setRows(null); setLoadFailed(false);
+    const list = await window.storage.getHistory(null, HISTORY_PAGE_SIZE, 0);
+    if (list === null) { setLoadFailed(true); setRows([]); setMore(false); return; }
+    setRows(mergePage([], list)); setMore(list.length === HISTORY_PAGE_SIZE);
+  };
+  const loadOlder = async () => {
+    setLoadingMore(true);
+    const list = await window.storage.getHistory(null, HISTORY_PAGE_SIZE, (rows || []).length);
+    setLoadingMore(false);
+    if (list === null) { showToast("Could not load older snapshots.", { type: "error" }); return; }
+    setRows(prev => mergePage(prev || [], list)); setMore(list.length === HISTORY_PAGE_SIZE);
+  };
+  useEffect(() => { loadFirst(); }, []);
+  const refresh = loadFirst;
+
+  // Which schedule a per-schedule snapshot belongs to — read from the live document, never copied.
+  const scheduleNameOf = (row) => {
+    const sid = scheduleIdOfKey(row.key);
+    if (sid == null) return "All schedules";
+    const p = data && data.projects && data.projects[sid];
+    return p ? crossScheduleLabel(p) : `Schedule ${sid} (deleted)`;
   };
 
   const fmtAgo = (iso) => {
@@ -227,7 +241,7 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
     try {
       const parsed = JSON.parse(valStr);
       setPreviewRow(row);
-      setPreviewData(parsed);
+      setPreviewData(parsed);   // the raw snapshot; previewProjects() knows which shape it is
     } catch {
       showToast("Snapshot is not valid JSON.", { type: "error" });
     }
@@ -246,19 +260,24 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
   const doRestore = async (row) => {
     if (!(await askConfirm({
       title: `Restore the snapshot from ${fmtAbs(row.created_at)}?`,
-      body: `${row.task_count} tasks, ${row.project_count} projects.\n\nThe current state is saved as a 'pre-restore' snapshot first.`,
+      body: `${row.task_count} tasks, ${row.project_count} project${row.project_count === 1 ? "" : "s"}${scheduleIdOfKey(row.key) != null ? ` (only ${scheduleNameOf(row)} is replaced)` : ""}.\n\nThe current version is saved as a 'pre-restore' snapshot first, and that snapshot can itself be restored.`,
       confirmLabel: "Restore",
     }))) return;
     setBusy(true);
     try {
       // 1. Snapshot current state with pre-restore label
+      // Awaited, unthrottled, and it ABORTS the restore if it cannot be stored: never replace work that
+      // has no snapshot. A per-schedule restore backs up only that schedule; a whole-account one backs up all.
       if (data) {
-        await window.storage.set("hs-v1", JSON.stringify(stripViewState(data)), { label: "pre-restore", skipSanity: true });
+        const sid = scheduleIdOfKey(row.key);
+        const stored = await window.storage.snapshotNow(data, "pre-restore", sid != null ? [sid] : undefined);
+        if (!stored) { showToast("Could not back up the current version first, so nothing was restored.", { type: "error", duration: 6000 }); setBusy(false); return; }
       }
       // 2. Fetch the snapshot value
       const valStr = await window.storage.getHistoryValue(row.id);
       if (!valStr) { showToast("Could not load snapshot.", { type: "error" }); setBusy(false); return; }
-      const parsed = JSON.parse(valStr);
+      // A per-schedule snapshot replaces ONLY that schedule inside the current document.
+      const parsed = docForSnapshot(row, JSON.parse(valStr), data);
       // 3. Apply through the SAME normalize + cascade pipeline import/load use (B4). Applying a snapshot
       // RAW skipped B550 cycle-breaking (a parentId cycle → sortByVisualOrder infinite-recurses → white-
       // screen on render), id renumbering (B568 dup-id graph scramble), the holiday remerge, and the
@@ -312,8 +331,8 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
         </div>
 
         {/* Banner */}
-        <div style={{padding:"10px 18px",fontSize:11,color:"var(--mut)",background:"#fafbfc",borderBottom:"1px solid var(--bd)",flexShrink:0}}>
-          Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as <code style={{background:"#eef2ff",padding:"1px 4px",borderRadius:2,fontSize:10}}>pre-restore</code>. For an offline copy, <strong>Backup file</strong> downloads everything as .json — <strong>Restore file</strong> loads one back.
+        <div style={{padding:"10px 18px",fontSize:11,color:"var(--mut)",background:"var(--surf)",borderBottom:"1px solid var(--bd)",flexShrink:0}}>
+          Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as <code style={{background:"var(--row-focus)",padding:"1px 4px",borderRadius:2,fontSize:10}}>pre-restore</code>. For an offline copy, <strong>Backup file</strong> downloads everything as .json — <strong>Restore file</strong> loads one back.
         </div>
 
         {/* Body */}
@@ -322,14 +341,15 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
             <div style={{padding:"40px 18px",textAlign:"center",color:"var(--mut)",fontSize:12,cursor:"progress"}}>Loading…</div>
           ) : rows.length === 0 ? (
             <div style={{padding:"40px 18px",textAlign:"center",color:"var(--mut)",fontSize:12}}>
-              <div style={{marginBottom:8,fontSize:13,color:"var(--txt)",fontWeight:500}}>No snapshots yet.</div>
+              <div style={{marginBottom:8,fontSize:13,color:"var(--txt)",fontWeight:500}}>{loadFailed ? "Could not load version history." : "No snapshots yet."}</div>
               <div>If you've just enabled history, the <code>planar_history</code> table needs to be created in Supabase.<br/>See the setup SQL in the project README. Snapshots will appear here as you edit.</div>
             </div>
           ) : (
             <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
               <thead>
-                <tr style={{background:"#fafbfc",borderBottom:"1px solid var(--bd)"}}>
+                <tr style={{background:"var(--surf)",borderBottom:"1px solid var(--bd)"}}>
                   <th style={{textAlign:"left",padding:"8px 12px",fontWeight:600,color:"var(--mut)",fontSize:10,textTransform:"uppercase",letterSpacing:".05em"}}>When</th>
+                  <th style={{textAlign:"left",padding:"8px 12px",fontWeight:600,color:"var(--mut)",fontSize:10,textTransform:"uppercase",letterSpacing:".05em"}}>Schedule</th>
                   <th style={{textAlign:"left",padding:"8px 12px",fontWeight:600,color:"var(--mut)",fontSize:10,textTransform:"uppercase",letterSpacing:".05em"}}>Label</th>
                   <th style={{textAlign:"right",padding:"8px 12px",fontWeight:600,color:"var(--mut)",fontSize:10,textTransform:"uppercase",letterSpacing:".05em"}}>Projects</th>
                   <th style={{textAlign:"right",padding:"8px 12px",fontWeight:600,color:"var(--mut)",fontSize:10,textTransform:"uppercase",letterSpacing:".05em"}}>Tasks</th>
@@ -343,6 +363,7 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
                   return (
                     <tr key={r.id} style={{borderBottom:"1px solid var(--bd)"}} data-testid="history-row">
                       <td style={{padding:"8px 12px",color:"var(--txt)"}} title={fmtAbs(r.created_at)}>{fmtAgo(r.created_at)}</td>
+                      <td style={{padding:"8px 12px",color:"var(--txt)"}} data-testid="history-schedule">{scheduleNameOf(r)}</td>
                       <td style={{padding:"8px 12px"}}>
                         <span style={{display:"inline-block",padding:"1px 7px",borderRadius:9,fontSize:10,fontWeight:500,background:ls.bg,color:ls.fg}}>{r.label || "auto"}</span>
                       </td>
@@ -360,6 +381,13 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
                 })}
               </tbody>
             </table>
+          )}
+          {rows !== null && rows.length > 0 && (
+            <div style={{padding:"12px 18px",textAlign:"center",fontSize:11,color:"var(--mut)"}}>
+              {more
+                ? <button className="btn" data-testid="history-load-older" disabled={loadingMore || busy} aria-busy={loadingMore || undefined} onClick={loadOlder}>{loadingMore ? "Loading…" : "Load older"}</button>
+                : "That is every snapshot."}
+            </div>
           )}
         </div>
 
@@ -385,7 +413,7 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
                     </tr>
                   </thead>
                   <tbody>
-                    {Object.entries(previewData.projects || {}).map(([pid, p]) => (
+                    {previewProjects(previewRow, previewData).map(([pid, p]) => (
                       <tr key={pid} style={{borderBottom:"1px solid var(--bd)"}}>
                         {/* B1873361 — a version-history snapshot can hold two same-named schedules
                             same as the live document does, so this row names the schedule via

@@ -726,7 +726,7 @@ export function MasterView({data, setData, updateTask, setNotesCtx, goToTask}) {
       width:colWidths[col.k], minWidth:colWidths[col.k], maxWidth:colWidths[col.k], cursor:"default", ...selStyle};
     switch(col.k) {
       case "project":
-        return <td key={col.k} onClick={onCellClick} title={t.projLabel} style={{...tdBase,color:"#1d4ed8",fontSize:11}}>{t.projLabel}</td>;
+        return <td key={col.k} onClick={onCellClick} title={t.projLabel} style={{...tdBase,color:"var(--blue)",fontSize:11}}>{t.projLabel}</td>;
       case "id":
         return <td key={col.k} onClick={onCellClick} style={{...tdBase,color:"var(--mut)",fontSize:11}}>{t.id}</td>;
       case "parent":
@@ -737,7 +737,7 @@ export function MasterView({data, setData, updateTask, setNotesCtx, goToTask}) {
             ? <input {...NO_AUTOFILL} autoFocus style={{display:"block",width:"100%",height:"18px",border:"none",borderBottom:"1.5px solid var(--blue)",outline:"none",background:"transparent",fontSize:12,fontFamily:"inherit",color:"var(--txt)",padding:"0 2px"}} defaultValue={localEdit?.initChar ?? t.name}
                 onBlur={e=>commit(t,"name",e.target.value)}
                 onKeyDown={e=>{if(e.key==="Enter")commit(t,"name",e.target.value);if(e.key==="Escape")setLocalEdit(null);}} />
-            : <span style={{color:"#1f2328",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",display:"block"}}>{t.name}</span>}
+            : <span style={{color:"var(--txt)",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",display:"block"}}>{t.name}</span>}
         </td>;
       case "start":
         return <td key={col.k} onClick={onCellClick} style={{...tdBase,fontSize:11,color:"var(--mut)"}}>{fmtDate(t.start)}</td>;
@@ -991,7 +991,7 @@ export function MasterView({data, setData, updateTask, setNotesCtx, goToTask}) {
         <thead>
           <tr>
             <th key="__jump" data-grid-header="1" style={{width:30,minWidth:30,maxWidth:30,padding:0,
-              position:"sticky",top:0,zIndex:3,background:"#fafbfc",
+              position:"sticky",top:0,zIndex:3,background:"var(--surf)",
               boxShadow:"inset -1px 0 0 var(--bd), inset 0 -1px 0 var(--bd2)"}} />
             {displayCols.map(col => {
               const isActive = masterSort.col === col.k;
@@ -1014,7 +1014,7 @@ export function MasterView({data, setData, updateTask, setNotesCtx, goToTask}) {
                   width:colWidths[col.k],minWidth:colWidths[col.k],maxWidth:colWidths[col.k],
                   userSelect:"none",overflow:"hidden",
                   cursor:sortable?"pointer":"grab",opacity:dragMCol===col.k?0.4:1,
-                  background:"#fafbfc",transition:"opacity .1s"}}>
+                  background:"var(--surf)",transition:"opacity .1s"}}>
                 <span style={{display:"inline-flex",alignItems:"center",gap:4}}>
                   {col.label}
                   {sortable && (
@@ -1037,7 +1037,7 @@ export function MasterView({data, setData, updateTask, setNotesCtx, goToTask}) {
             {/* Filler column — soaks up leftover width on wide screens so the
                 grid closes flush against the card edge instead of ending mid-page */}
             <th key="__fill" aria-hidden="true" style={{width:"auto",minWidth:0,padding:0,
-              position:"sticky",top:0,zIndex:3,background:"#fafbfc",
+              position:"sticky",top:0,zIndex:3,background:"var(--surf)",
               boxShadow:"inset 0 -1px 0 var(--bd2)"}} />
           </tr>
         </thead>

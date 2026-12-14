@@ -1,1 +1,1098 @@
-{}
+{
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.food-globe-map.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.food-globe-map.basemap-switch-satellite-hybrid-aria-label-basemap.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Satellite and Hybrid both switch; restored to Hybrid",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-globe-map.basemap-switch-satellite-hybrid-aria-label-basemap.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Satellite and Hybrid both switch; restored to Hybrid",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-list-view-table-of-visits.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.food-list-view-table-of-visits.row-click-opens-the-place-card-and-flies-map-to-it.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "row click opens the card in the right rail; the table narrows and drops the last column",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-list-view-table-of-visits.row-click-opens-the-place-card-and-flies-map-to-it.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "row click opens the card in the right rail; the table narrows and drops the last column",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-list-view-table-of-visits.visits-table-columns-place-rating-ambiance-cost-date-had-wha.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3171: dead What was good column removed; Cost now shows the place price level (live: scratch place set to $$$ showed $$$, Cost sort put it first, clearing the level returned the cell to a dash). Note: the visit form still has a per-visit Cost box that no list column shows now",
+  "ref": "PR 3171",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.delete-list-delete-this-list-your-places-and-visits-stay-del.delete": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "inline \"Delete this list? Your places and visits stay. Delete list / Keep\"; chip removed",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.delete-list-delete-this-list-your-places-and-visits-stay-del.reverse-delete": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "inline \"Delete this list? Your places and visits stay. Delete list / Keep\"; chip removed",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.delete-list-delete-this-list-your-places-and-visits-stay-del.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "inline \"Delete this list? Your places and visits stay. Delete list / Keep\"; chip removed",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.list-colour-swatches-group-list-colour-aria-pressed.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "green swatch recolours the list",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.list-colour-swatches-group-list-colour-aria-pressed.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "green swatch recolours the list",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.new-list-chip-inline-input-new-list-label-enter-creates-esc-.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "+ New, typed name, Enter creates the chip and opens its panel",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.new-list-chip-inline-input-new-list-label-enter-creates-esc-.escape-dismiss": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "+ New, typed name, Enter creates the chip and opens its panel",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.new-list-chip-inline-input-new-list-label-enter-creates-esc-.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "+ New, typed name, Enter creates the chip and opens its panel",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.rename-list-button-input-aria-label-list-label-enter-commits.escape-dismiss": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Rename opens an inline field; typing then Escape abandons the typed text and keeps the name",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.rename-list-button-input-aria-label-list-label-enter-commits.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Rename opens an inline field; typing then Escape abandons the typed text and keeps the name",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.delete-this-visit-delete-visit-confirm-cancel.delete": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "inline \"Delete this visit? Keep / Delete\"; deleting returns the place to its empty state",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.delete-this-visit-delete-visit-confirm-cancel.reverse-delete": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "inline \"Delete this visit? Keep / Delete\"; deleting returns the place to its empty state",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.delete-this-visit-delete-visit-confirm-cancel.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "inline \"Delete this visit? Keep / Delete\"; deleting returns the place to its empty state",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.food-rating-slider-aria-label-food-rating-1-to-10-quarter-st.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "click on the 7 tick gives 7/10 with a Clear link",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.log-this-visit-save-changes-submit-shows-saving.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "visit saved, green \"Visit saved\" notice, then row \"No date \u00b7 Food 7.0\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.log-this-visit-save-changes-submit-shows-saving.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "visit saved, green \"Visit saved\" notice, then row \"No date \u00b7 Food 7.0\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-place-card-restaurant-panel-header-and-actions.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.food-place-card-restaurant-panel-header-and-actions.log-a-visit-primary-pinned-to-bottom.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3171 (B2671370): the Help button was on top of Log a visit / Want to try / Cancel; live build 84a6b0a: Help x1216-1246 now left of the rail (Log a visit starts x1277), in Map and List view, in the log form too",
+  "ref": "B2671370 / PR 3171",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-place-card-restaurant-panel-header-and-actions.place-card-desktop-right-rail.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3171: rail footer clear of the Help button live on build 84a6b0a",
+  "ref": "PR 3171",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-place-card-restaurant-panel-header-and-actions.place-card-desktop-right-rail.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3171: rail footer clear of the Help button live on build 84a6b0a",
+  "ref": "PR 3171",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-route-and-header.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.food-route-and-header.drop-a-pin-pin-click-the-map-tap-map-aria-label-drop-a-pin-f.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "armed pill reads \"Click the map\u2026\"; click creates a pin and opens the card",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-route-and-header.map-list-view-switch-segmentedcontrol-aria-label-view.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Map/List switch both ways",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-route-and-header.map-list-view-switch-segmentedcontrol-aria-label-view.toggle": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Map/List switch both ways",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-route-and-header.map-list-view-switch-segmentedcontrol-aria-label-view.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Map/List switch both ways",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-search.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.food-search.search-restaurants-filter-your-visits-aria-label-search-rest.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "misspelled \"chikfila\" still suggests Chik Fila / Chick-fil-A. FOUND+FIXED PR 3171: one Escape used to close the suggestions/clear the filter AND the place card; live build 84a6b0a: first Escape clears only the search, second closes the card",
+  "ref": "PR 3171",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-alt-key-tip-sequences-lib-keytips-js.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-cell-right-click-menu.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-column-header-right-click-menu.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.command-palette-dialog-aria-label-command-palette.close": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+K opens, typing filters, no-match shows \"No commands match\", Escape closes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.command-palette-dialog-aria-label-command-palette.escape-dismiss": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+K opens, typing filters, no-match shows \"No commands match\", Escape closes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.command-palette-dialog-aria-label-command-palette.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+K opens, typing filters, no-match shows \"No commands match\", Escape closes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.command-palette-dialog-aria-label-command-palette.reverse-open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+K opens, typing filters, no-match shows \"No commands match\", Escape closes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.command-palette-dialog-aria-label-command-palette.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+K opens, typing filters, no-match shows \"No commands match\", Escape closes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.ctrl-cmd-k-opens-palette.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+K opens, typing filters, no-match shows \"No commands match\", Escape closes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.ctrl-cmd-k-opens-palette.reverse-open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+K opens, typing filters, no-match shows \"No commands match\", Escape closes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-ctrl-k-command-palette.ctrl-cmd-k-opens-palette.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+K opens, typing filters, no-match shows \"No commands match\", Escape closes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-excel-keys-prompts-insert-delete-column-width-ro.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.download-active-sheet-as-csv.export": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.download-active-sheet-as-csv.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.download-as-excel-xlsx.export": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.download-as-excel-xlsx.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.file.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "File menu lists Open Excel or CSV, Download .xlsx, Download CSV, Import Excel, Import CSV",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.file.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "File menu lists Open Excel or CSV, Download .xlsx, Download CSV, Import Excel, Import CSV",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.hidden-file-inputs-open-xlsx-xlsm-xls-csv-import-xlsx-import.import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.hidden-file-inputs-open-xlsx-xlsm-xls-csv-import-xlsx-import.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.hidden-file-inputs-open-xlsx-xlsm-xls-csv-import-xlsx-import.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.hidden-file-inputs-open-xlsx-xlsm-xls-csv-import-xlsx-import.reverse-import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.hidden-file-inputs-open-xlsx-xlsm-xls-csv-import-xlsx-import.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.hidden-file-inputs-open-xlsx-xlsm-xls-csv-import-xlsx-import.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-csv-new-sheet.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-csv-new-sheet.import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-csv-new-sheet.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-csv-new-sheet.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-csv-new-sheet.reverse-create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-csv-new-sheet.reverse-import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-csv-new-sheet.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-csv-new-sheet.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-excel-replaces-workbook.import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-excel-replaces-workbook.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-excel-replaces-workbook.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-excel-replaces-workbook.reverse-import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-excel-replaces-workbook.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.import-excel-replaces-workbook.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.open-excel-or-csv-file.import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.open-excel-or-csv-file.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.open-excel-or-csv-file.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.open-excel-or-csv-file.reverse-import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.open-excel-or-csv-file.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.open-excel-or-csv-file.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.open-excel-or-csv-file.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace-this-workbook-s-n-sheets-wi.close": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace-this-workbook-s-n-sheets-wi.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace.delete": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace.import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace.reverse-delete": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace.reverse-import": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-file-menu-appheader-toolbar-and-import-export.replace-workbook-confirm-replace.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "file picker / download cannot be driven from the extension and downloads need Michael OK",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-find-replace-panel.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-find-replace-panel.close-find-and-replace.close": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Escape closes the panel and the selection lands on the match",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-find-replace-panel.close-find-and-replace.escape-dismiss": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Escape closes the panel and the selection lands on the match",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-find-replace-panel.close-find-and-replace.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Escape closes the panel and the selection lands on the match",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-find-replace-panel.find-input.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+F opens in-app Find; typing 12 + Enter highlights A3 1/1",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.type-to-replace-cell-contents-clear-and-start-editing.edit": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "typing 5 Enter 7 Enter =A1+A2 Enter gives 5, 7, 12",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.type-to-replace-cell-contents-clear-and-start-editing.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+Z removed the formula, Ctrl+Y restored it; reload kept values",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.type-to-replace-cell-contents-clear-and-start-editing.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+Z removed the formula, Ctrl+Y restored it; reload kept values",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.type-to-replace-cell-contents-clear-and-start-editing.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "Ctrl+Z removed the formula, Ctrl+Y restored it; reload kept values",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.type-to-replace-cell-contents-clear-and-start-editing.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "typing 5 Enter 7 Enter =A1+A2 Enter gives 5, 7, 12",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-inconsistent-formulas-panel.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-keyboard-chords-lib-keymap-js-chords.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-library-file-mode-opened-uploaded-excel-csv.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-name-manager-panel.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.new-workbook.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "created from Hillwood org picker; cells 5/7/=A1+A2 survived a reload",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.new-workbook.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "created from Hillwood org picker; cells 5/7/=A1+A2 survived a reload",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.new-workbook.reverse-create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "trash icon asks inline \"Delete this workbook? tick / x\" then the list returns to its empty state",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.new-workbook.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "created from Hillwood org picker; cells 5/7/=A1+A2 survived a reload",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.organization-spreadsheets-list-heading-explainer.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.organization-spreadsheets-list-heading-explainer.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.workbook-row-open-button-title-open-name.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "row opens the workbook; inline pencil rename committed on Enter",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.workbook-row-open-button-title-open-name.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "row opens the workbook; inline pencil rename committed on Enter",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-organization-workbook-list.workbook-row-open-button-title-open-name.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "row opens the workbook; inline pencil rename committed on Enter",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-route-and-states.__surface.empty": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "No spreadsheet open: says what to do. Note: Univer context-menu text (Delete/Copy/Rename/Protect Worksheet) is present in the DOM, hidden, on this empty state",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-route-and-states.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-route-and-states.no-spreadsheet-open-empty-state-go-to-dashboard-map-button.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "empty state text + Go to Dashboard shown (button press not exercised)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-route-and-states.no-spreadsheet-open-empty-state-go-to-dashboard-map-button.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "empty state text + Go to Dashboard shown (button press not exercised)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-route-and-states.spreadsheet-route-spreadsheet.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "#/spreadsheet with no project shows the empty state; #/org/spreadsheet shows the org picker",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-route-and-states.spreadsheet-route-spreadsheet.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "#/spreadsheet with no project shows the empty state; #/org/spreadsheet shows the org picker",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-row-header-right-click-menu.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-selection-navigation-keys-keymap-js-navaction-bi.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.add-sheet-button.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "+ adds Sheet2; Ctrl+Z removes it; Ctrl+Y restores it",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.add-sheet-button.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "+ adds Sheet2; Ctrl+Z removes it; Ctrl+Y restores it",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.add-sheet-button.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "+ adds Sheet2; Ctrl+Z removes it; Ctrl+Y restores it",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.add-sheet-button.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "+ adds Sheet2; Ctrl+Z removes it; Ctrl+Y restores it",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.sheet-tab-right-click-delete.delete": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "right-click menu opens upward and fits; Delete asks via a modal \"Confirm to delete this worksheet?\" OK/Cancel; Ctrl+Z restores the sheet. Note: this modal confirm differs from the inline Keep/Delete confirms used in Food and the workbook list",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.sheet-tab-right-click-delete.reverse-delete": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "right-click menu opens upward and fits; Delete asks via a modal \"Confirm to delete this worksheet?\" OK/Cancel; Ctrl+Z restores the sheet. Note: this modal confirm differs from the inline Keep/Delete confirms used in Food and the workbook list",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.sheet-tab-right-click-delete.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "right-click menu opens upward and fits; Delete asks via a modal \"Confirm to delete this worksheet?\" OK/Cancel; Ctrl+Z restores the sheet. Note: this modal confirm differs from the inline Keep/Delete confirms used in Food and the workbook list",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.sheet-tab-right-click-delete.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "right-click menu opens upward and fits; Delete asks via a modal \"Confirm to delete this worksheet?\" OK/Cancel; Ctrl+Z restores the sheet. Note: this modal confirm differs from the inline Keep/Delete confirms used in Food and the workbook list",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-univer-ribbon-collapsed-one-header-strip.__surface.phone": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
+  "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
+  "ref": "",
+  "status": "blocked"
+ }
+}

@@ -11,6 +11,7 @@
  * (lib/supabaseClient.js) instead of reusing site-planner's, so this route's bundle can never
  * grow because a planner file changed.
  */
+import { priceLevelForRow } from "./lib/restaurantPanel.js";
 import { warmSearchPath } from "./lib/warmSearch.js";
 import { supabase, SUPABASE_ORIGIN } from "./lib/supabaseClient.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -314,8 +315,13 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
       if (!dishNamesByVisit.has(d.visit_id)) dishNamesByVisit.set(d.visit_id, []);
       dishNamesByVisit.get(d.visit_id).push(d.name);
     }
+    // The Cost column is the place's PRICE LEVEL — the same food_place_prefs value the place card draws as "$$$" (QA 2026-12-14).
+    const levelFor = (r) => priceLevelForRow(placePrefs, (p) => (r.place_id
+      ? p.place_id === r.place_id
+      : !p.place_id && manualGroupKey(p.custom_name, p.custom_lat, p.custom_lon) === manualGroupKey(r.custom_name, r.custom_lat, r.custom_lon)));
     const visitRows = visits.map((v) => ({
       ...v,
+      priceLevel: levelFor(v),
       dishNames: (dishNamesByVisit.get(v.id) || []).join(", "),
       placeName: v.place_id ? (placeNames[v.place_id]?.name || "…") : v.custom_name,
       isWishlist: false,
@@ -327,10 +333,11 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
         custom_name: w.custom_name, custom_lat: w.custom_lat, custom_lon: w.custom_lon,
         placeName: w.place_id ? (placeNames[w.place_id]?.name || "…") : w.custom_name,
         rating: null, rating_ambiance: null, cost: null, visited_on: null, what_i_had: null, what_was_good: null,
+        priceLevel: levelFor(w),
         isWishlist: true,
       }));
     return [...visitRows, ...wishlistOnlyRows];
-  }, [visits, dishes, wishlist, placeNames, loggedIds, manualPinKeys]);
+  }, [visits, dishes, wishlist, placeNames, loggedIds, manualPinKeys, placePrefs]);
 
   const openManualPin = useCallback((pin) => { setSelected({ kind: "manualPin", pin }); setError(null); }, []);
   // B2046224 — opening a snapshot place that is really a restaurant he ALREADY has (a manual pin, or

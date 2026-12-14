@@ -267,8 +267,8 @@ describe("source-guarded — the fix is actually wired into the App component, n
     expect(matches.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("every explicit pre-X checkpoint save strips view state too (pre-restore/pre-delete/pre-import/pre-recascade)", () => {
-    for (const label of ["pre-restore", "pre-delete-project", "pre-import", "pre-recascade"]) {
+  it("every explicit pre-X checkpoint save strips view state too (pre-delete/pre-import/pre-recascade)", () => {
+    for (const label of ["pre-delete-project", "pre-import", "pre-recascade"]) {
       const i = SRC.indexOf(`label: "${label}"`);
       expect(i, `label "${label}" not found`).toBeGreaterThan(-1);
       const lineStart = SRC.lastIndexOf("\n", i);
@@ -278,6 +278,15 @@ describe("source-guarded — the fix is actually wired into the App component, n
   });
 });
 
+
+describe("the pre-restore backup (snapshotNow) strips view state and is awaited", () => {
+  it("snapshotNow runs stripViewState before it writes, and the restore aborts when it fails", () => {
+    const i = SRC.indexOf("snapshotNow: async");
+    expect(i).toBeGreaterThan(-1);
+    expect(SRC.slice(i, i + 400)).toMatch(/stripViewState\(doc\)/);
+    expect(SRC).toMatch(/window\.storage\.snapshotNow\(data, "pre-restore"/);
+  });
+});
 
 /* NEW-1 (2026-10-02) — Focus must HOLD. `focused` stays out of the cloud payload (2026-09-17 fix) but
  * is kept per browser in localStorage (planar:taskFocus:v1) and re-applied on every doc that enters
