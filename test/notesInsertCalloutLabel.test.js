@@ -1,3 +1,4 @@
+// source-scan: the Insert menu renders only in a browser; the fix is a label prop
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
