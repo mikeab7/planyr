@@ -16,7 +16,8 @@
  * highlighted PIN and VisitPanel uses as its own key — computed once in FoodApp so all three
  * agree without re-deriving the identity logic three times.
  *
- * "What was good" (B634979) gets its own column here too — each row shows THAT visit's own
+ * (RETIRED 2026-12-14: the "What was good" column — the field left the form 2026-10-11 and the column was "—" on every row; an old visit's saved text still shows in its own edit view.)
+ * "What was good" (B634979) USED to get its own column here — each row showed THAT visit's own
  * value (never an aggregate; the panel's own accumulated summary is a separate concern, see
  * VisitPanel.jsx's LikedDishes) — same shape as the "Had" column beside it (NEW-1: that column used to be "What I had"; it now lists the dishes
  * rated at the visit and falls back to the old saved free text for visits logged before dishes were captured).
@@ -37,6 +38,7 @@ import { ToggleChip } from "../../../shared/ui/controls.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { FOOD_TYPE } from "../lib/foodType.js";
+import { priceLevelText } from "../lib/restaurantPanel.js";
 
 const SORTS = {
   // A dateless visit's key is "" — the empty string, which string-compares BELOW every real
@@ -50,7 +52,7 @@ const SORTS = {
   // exists ("10.0" < "9.5" lexically), so both are coerced through Number() here.
   rating: { label: "Rating", get: (v) => (v.rating == null ? -1 : Number(v.rating)), dir: -1 },
   ambiance: { label: "Ambiance", get: (v) => (v.rating_ambiance == null ? -1 : Number(v.rating_ambiance)), dir: -1 },
-  cost: { label: "Cost", get: (v) => (v.cost == null ? -1 : Number(v.cost)), dir: -1 },
+  cost: { label: "Cost", get: (v) => (v.priceLevel == null ? -1 : Number(v.priceLevel)), dir: -1 }, // the place's price level (1-4), the same value the card draws as $$$
   name: { label: "Name", get: (v) => (v.placeName || "").toLowerCase(), dir: 1 },
 };
 
@@ -115,7 +117,6 @@ export default function VisitList({ visits, query, onSelect, selectedKey }) {
                 <th style={{ padding: "4px 8px", fontWeight: 700 }}>Cost</th>
                 <th style={{ padding: "4px 8px", fontWeight: 700 }}>Date</th>
                 <th style={{ padding: "4px 8px", fontWeight: 700 }}>Had</th>
-                <th style={{ padding: "4px 8px", fontWeight: 700 }}>What was good</th>
               </tr>
             </thead>
             <tbody>
@@ -174,10 +175,9 @@ export default function VisitList({ visits, query, onSelect, selectedKey }) {
                         <span style={{ color: "var(--text-tertiary)" }}>—</span>
                       )}
                     </td>
-                    <td style={{ padding: "7px 8px", color: "var(--text-primary)" }}>{v.cost != null ? `$${Number(v.cost).toFixed(2)}` : "—"}</td>
+                    <td style={{ padding: "7px 8px", color: "var(--text-primary)" }}>{v.priceLevel ? priceLevelText(v.priceLevel) : "—"}</td>
                     <td style={{ padding: "7px 8px", color: "var(--text-secondary)" }}>{v.visited_on || "—"}</td>
                     <td style={{ padding: "7px 8px", color: "var(--text-secondary)" }}>{v.dishNames || v.what_i_had || "—"}</td>
-                    <td style={{ padding: "7px 8px", color: "var(--text-secondary)" }}>{v.what_was_good || "—"}</td>
                   </tr>
                 );
               })}

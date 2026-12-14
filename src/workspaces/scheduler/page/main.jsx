@@ -4775,17 +4775,48 @@ installProjectOrderListener();
         return id;
       } catch (e) { console.error("[schedule rows] insertSchedule exception:", e); return null; }
     },
-    // List history snapshots for a key, newest first.
-    getHistory: async (k, limit = 100) => {
+    // List history snapshots newest first. `k` = one exact key, or null for EVERY key (whole-account "hs-v1"
+    // rows AND per-schedule "schedule:<id>" rows; RLS scopes it to the signed-in user). Paged with `offset`.
+    // Returns null on a failed read so the caller can say so instead of showing an empty list.
+    getHistory: async (k, limit = 100, offset = 0) => {
       try {
-        const { data, error } = await sb.from(HISTORY_TABLE)
-          .select("id, key, label, task_count, project_count, byte_size, created_at")
-          .eq("key", k)
-          .order("created_at", { ascending: false })
-          .limit(limit);
-        if (error || !data) return [];
+        let q = sb.from(HISTORY_TABLE)
+          .select("id, key, label, task_count, project_count, byte_size, created_at");
+        if (k) q = q.eq("key", k);
+        const { data, error } = await q
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .range(offset, offset + limit - 1);
+        if (error || !data) return null;
         return data;
-      } catch { return []; }
+      } catch { return null; }
+    },
+    // Write a labelled history row for the CURRENT state, right now, awaited and unthrottled — the
+    // "pre-restore" safety net. (storage.set would write NOTHING when the document is unchanged since the
+    // last save, and 'auto' rows are throttled, so a restore could replace work that was never snapshotted.)
+    // On a rows-authoritative account this writes one "schedule:<id>" row per schedule in `onlyIds` (default:
+    // all of them) so each is restorable through the same per-schedule path; otherwise one "hs-v1" row.
+    // Returns true only if every row was stored; the caller must NOT proceed with the restore on false.
+    snapshotNow: async (doc, label, onlyIds) => {
+      try {
+        const clean = stripViewState(doc);
+        const rows = [];
+        if (scheduleRowsAuthoritative) {
+          const ids = onlyIds || Object.keys((clean && clean.projects) || {});
+          for (const id of ids) {
+            const proj = clean && clean.projects && clean.projects[id];
+            if (!proj) continue;
+            let bytes = 0; try { bytes = JSON.stringify(proj).length; } catch {}
+            rows.push({ key: "schedule:" + id, value: proj, label, task_count: Array.isArray(proj.tasks) ? proj.tasks.length : 0, project_count: 1, byte_size: bytes });
+          }
+        } else {
+          let bytes = 0; try { bytes = JSON.stringify(clean).length; } catch {}
+          rows.push({ key: "hs-v1", value: clean, label, task_count: countTasks(clean), project_count: countProjects(clean), byte_size: bytes });
+        }
+        if (!rows.length) return false;
+        const { error } = await sb.from(HISTORY_TABLE).insert(rows);
+        if (error) { console.error("[history] snapshotNow failed:", error); return false; }
+        return true;
+      } catch (e) { console.error("[history] snapshotNow exception:", e); return false; }
     },
     // Fetch the full value for a single history row.
     getHistoryValue: async (id) => {

@@ -335,7 +335,7 @@ import JurisdictionBadge from "./components/JurisdictionBadge.jsx";
 import SourceTag from "./components/SourceTag.jsx";
 import ActionLink from "./components/ActionLink.jsx";
 import Collapse from "./components/Collapse.jsx";
-import { SegmentedControl, Button as UiButton } from "../../shared/ui/controls.jsx";
+import { SegmentedControl, Button as UiButton, Dialog } from "../../shared/ui/controls.jsx";
 import { roadRadiusReviewOn } from "./lib/roadRadiusFeature.js";
 import { xsStripBands, xsCaption, xsSummary, labelSummary as roadLabelSummary, xsButtonLabel } from "./lib/roadPanelModel.js";
 import { RoadXSectionStrip, RoadStripCaption } from "./components/RoadPanelParts.jsx";
@@ -25131,8 +25131,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           "site" section), reachable via "?" from anywhere, not just this workspace. */}
       {/* Version history (automatic local backups, B126) — restore an earlier saved version */}
       {versionsOpen && (
-        <div onClick={() => setVersionsOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(20,18,15,0.55)", display: "grid", placeItems: "center" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: SURF_RAISED, borderRadius: 14, boxShadow: "0 20px 60px rgba(0,0,0,0.35)", padding: 22, width: 460, maxWidth: "92vw", maxHeight: "82vh", overflowY: "auto" }}>
+        <Dialog onClose={() => setVersionsOpen(false)} label="Version history" testId="version-history-dialog" width="min(460px, 92vw)" padding={22} scrim="rgba(20,18,15,0.55)" style={{ maxHeight: "82vh", borderRadius: 14, background: SURF_RAISED }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
               <h2 style={{ margin: 0, fontSize: 16, color: PAL.ink }}>Version history</h2>
               <button className="gbtn" onClick={() => setVersionsOpen(false)} style={{ ...chip }}>Close ✕</button>
@@ -25214,8 +25213,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 )}
               </>
             )}
-          </div>
-        </div>
+        </Dialog>
       )}
       {/* Title reader + metes-and-bounds modal */}
       {titleOpen && (() => {
@@ -25240,8 +25238,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const ocrSuspects = ocrHelpers && mbText ? ocrHelpers.flagSuspectDistances(mbText) : [];
         const ocrCulprits = (ocrHelpers && calls.length && !closure.closes) ? ocrHelpers.culpritCalls(mbText, calls, ocrLcSpans, ocrSuspects) : [];
         return (
-        <div onClick={() => setTitleOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(20,18,15,0.55)", display: "grid", placeItems: "center" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: SURF_RAISED, borderRadius: 14, boxShadow: "0 20px 60px rgba(0,0,0,0.35)", padding: 22, width: 720, maxWidth: "94vw", maxHeight: "90vh", overflowY: "auto" }}>
+        <Dialog onClose={() => setTitleOpen(false)} label="Title reader and metes-and-bounds plotter" testId="title-reader-dialog" width="min(720px, 94vw)" padding={22} scrim="rgba(20,18,15,0.55)" style={{ maxHeight: "90vh", borderRadius: 14, background: SURF_RAISED }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 4 }}>
               <h2 style={{ margin: 0, fontSize: 16, color: PAL.ink }}>Title reader &amp; metes-and-bounds plotter</h2>
               <button className="gbtn" onClick={() => setTitleOpen(false)} style={{ ...chip }}>Close ✕</button>
@@ -25442,8 +25439,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 </div>
               )}
             </div>
-          </div>
-        </div>
+        </Dialog>
         );
       })()}
 
