@@ -414,7 +414,7 @@ export function DrainagePanel({
                       && drainage.administrator.unmodelledCandidates?.length > 0 && (
                       <div data-testid="yield-ffe-unmodelled" style={{ fontSize: 10.5, color: "var(--warn-text)", lineHeight: 1.45, marginTop: 2, whiteSpace: "normal" }}
                         title={drainage.administrator.unmodelledNote || ""}>
-                        <b>No rule on file for {drainage.administrator.unmodelledCandidates.map((u) => u.label).join(" and ")}</b> — {drainage.administrator.unmodelledCandidates.length === 1 ? "it administers" : "they administer"} part of this site.
+                        <b>No rule on file for {drainage.administrator.unmodelledCandidates.map((u) => u.label).join(" and ")}</b> — {drainage.administrator.unmodelledCandidates.length === 1 ? "it administers" : "they administer"} {drainage.administrator.unmodelledScope === "part" ? "part of this site" : "this site"}.
                         {drainage.administrator.governingLabel
                           ? ` Using ${drainage.administrator.governingLabel}${drainage.administrator.governingRuleText ? ` (${drainage.administrator.governingRuleText})` : ""} meanwhile${Number.isFinite(v.provisionalFfeFt) ? `, so pads screen at ${f1(v.provisionalFfeFt)}′` : ""} — a floor, not the final answer.`
                           : ""}
