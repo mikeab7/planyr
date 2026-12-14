@@ -103,7 +103,7 @@ try {
   /* ── 3. undo → back; delete again → pill → Restore → back ───────────────────── */
   await page.locator('[data-testid="trash-undo"] button', { hasText: "Undo" }).click(); await settle(page, 2500);
   ok("step 3: Undo puts it back in Unfiled", (await rowById(docxId).count()) === 1);
-  await rowById(docxId).locator('[data-testid="trash-delete"]').click(); await rowById(docxId).locator('[data-testid="trash-confirm"]').click(); await settle(page, 2500);
+  await rowById(docxId).locator('[data-testid="trash-kebab"]').click(); await page.locator('[data-testid="trash-delete"]').click(); await rowById(docxId).locator('[data-testid="trash-confirm"]').click(); await settle(page, 2500);
   await pill.click(); await settle(page, 600);
   ok("step 3: the bin lists it", (await page.locator(`[data-testid="deleted-row"][data-review-id="${docxId}"]`).count()) === 1);
   await page.locator(`[data-testid="deleted-row"][data-review-id="${docxId}"] [data-testid="deleted-restore"]`).click(); await settle(page, 2500);
@@ -114,7 +114,7 @@ try {
   ok("step 3: database — deleted_at cleared", db.rows && db.rows.some((r) => r.id === docxId && !r.deleted_at));
 
   /* ── 4. delete forever ───────────────────────────────────────────────────────── */
-  await rowById(docxId).locator('[data-testid="trash-delete"]').click(); await rowById(docxId).locator('[data-testid="trash-confirm"]').click(); await settle(page, 2500);
+  await rowById(docxId).locator('[data-testid="trash-kebab"]').click(); await page.locator('[data-testid="trash-delete"]').click(); await rowById(docxId).locator('[data-testid="trash-confirm"]').click(); await settle(page, 2500);
   if (!(await page.locator('[data-testid="recently-deleted"]').count())) await pill.click();
   await settle(page, 600);
   await page.locator(`[data-testid="deleted-row"][data-review-id="${docxId}"] [data-testid="deleted-purge"]`).click();
@@ -152,7 +152,7 @@ try {
   for (let guard = 0; guard < 6; guard++) { // strays from an aborted earlier run still live in Unfiled: bin them with the ✕ first
     const stray = page.locator('[data-testid="unfiled-row"]').filter({ hasText: "zzv1504304" });
     if (!(await stray.count())) break;
-    await stray.first().locator('[data-testid="trash-delete"]').click();
+    await stray.first().locator('[data-testid="trash-kebab"]').click(); await page.locator('[data-testid="trash-delete"]').click();
     await page.locator('[data-testid="trash-confirm"]').first().click(); await settle(page, 2500);
   }
   if (!(await page.locator('[data-testid="recently-deleted"]').count()) && (await pill.count())) await pill.click();
