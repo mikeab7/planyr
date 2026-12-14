@@ -7,6 +7,54 @@
   "ref": "",
   "status": "blocked"
  },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.dish-row-role-button-enter-opens-dish-sheet-name-score-chip-.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "tapping the dish row opens the dish editor with score, Yes/Maybe/No and note filled in (keyboard Enter not exercised)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.dish-row-role-button-enter-opens-dish-sheet-name-score-chip-.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "tapping the dish row opens the dish editor with score, Yes/Maybe/No and note filled in (keyboard Enter not exercised)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.maybe-n-dishes-section.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "after switching the dish to Maybe in its editor and Done, it regrouped under \"MAYBE - 1 DISH\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.maybe-n-dishes-section.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "after switching the dish to Maybe in its editor and Done, it regrouped under \"MAYBE - 1 DISH\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.what-to-order-n-dishes-section.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "a Yes dish listed under \"WHAT TO ORDER - 1 DISH\" with its score and note",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.what-to-order-n-dishes-section.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "a Yes dish listed under \"WHAT TO ORDER - 1 DISH\" with its score and note",
+  "ref": "",
+  "status": "pass"
+ },
  "spreadsheet-food.food-globe-map.__surface.phone": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
@@ -159,6 +207,62 @@
   "ref": "",
   "status": "blocked"
  },
+ "spreadsheet-food.food-log-edit-a-visit-form.add-a-dish-visit-dish-add.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "+ Add another dish adds a second row; a blank second row is dropped on save (1 dish saved)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.add-a-dish-visit-dish-add.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "+ Add another dish adds a second row; a blank second row is dropped on save (1 dish saved)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.edit": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
  "spreadsheet-food.food-log-edit-a-visit-form.delete-this-visit-delete-visit-confirm-cancel.delete": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
@@ -180,6 +284,38 @@
   "date": "2026-12-14",
   "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
   "note": "inline \"Delete this visit? Keep / Delete\"; deleting returns the place to its empty state",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.dishes-section-in-form-dish-name-field-rating-slider-order-a.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "dish name, slider (8/10 shown with a Clear link), Yes/Maybe/No and a note all took; saved as \"Visit saved - 1 dish\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.dishes-section-in-form-dish-name-field-rating-slider-order-a.edit": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "dish name, slider (8/10 shown with a Clear link), Yes/Maybe/No and a note all took; saved as \"Visit saved - 1 dish\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.dishes-section-in-form-dish-name-field-rating-slider-order-a.rate": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "dish name, slider (8/10 shown with a Clear link), Yes/Maybe/No and a note all took; saved as \"Visit saved - 1 dish\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.dishes-section-in-form-dish-name-field-rating-slider-order-a.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "dish name, slider (8/10 shown with a Clear link), Yes/Maybe/No and a note all took; saved as \"Visit saved - 1 dish\"",
   "ref": "",
   "status": "pass"
  },
