@@ -194,10 +194,14 @@ export default function AnchoredMenu({
   useEffect(() => {
     if (!open) return;
     if (swallowOutsidePress) return undefined; // the swallow effect below owns Esc for this menu
-    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    /* ⛔ Reads `onCloseRef`, never a bare `onClose` in the deps (same rule as the hashchange effect below). Every consumer passes an
+     * inline arrow, so a host whose own Escape handling re-renders it (Review's keydown handler sets state) tore this listener down
+     * and re-added it BEFORE the event reached `window` — a listener removed mid-dispatch is skipped, so Escape never closed the
+     * Reviews menu (measured locally: the handler logged 0 calls on a real Escape). */
+    const onKey = (e) => { if (e.key === "Escape") onCloseRef.current?.(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, swallowOutsidePress]);
+  }, [open, swallowOutsidePress]);
 
   /* ⛔ B1106256 — dismiss via a document-level, CAPTURE-phase `mousedown` listener rather than a
    * full-viewport interactive backdrop element. The backdrop used to sit on TOP of every control on
