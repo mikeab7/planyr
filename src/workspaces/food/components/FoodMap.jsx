@@ -727,7 +727,7 @@ export default function FoodMap({
       {/* isolation: the map's own controls (the + / − zoom stack) are confined to this box's stacking context, so they can
           never draw over the place sheet (B2046224 ×3, owner screenshot: the zoom control sat on top of the sheet's category line). */}
       {landscape && <style>{`.maplibregl-ctrl-top-left .maplibregl-ctrl{margin-left:calc(10px + env(safe-area-inset-left, 0px)) !important}`}</style>}
-      <div ref={hostRef} data-testid="food-map" className="food-globe-host" style={{ position: "absolute", inset: 0, isolation: "isolate", zIndex: 0 }} />
+      <div ref={hostRef} data-testid="food-map" style={{ position: "absolute", inset: 0, isolation: "isolate", zIndex: 0 }} className="food-globe-host" />
       {hoverTip && (
         <div data-testid="food-pin-tip" role="tooltip" style={{
           position: "absolute", left: hoverTip.x, top: hoverTip.y - 14, transform: "translate(-50%, -100%)", zIndex: 400, pointerEvents: "none",
