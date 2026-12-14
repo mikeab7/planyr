@@ -19518,6 +19518,22 @@ The current state is saved as a 'pre-restore' snapshot first.`,
     const prevHolKey = useRef14(null);
     const skipHolRecasc = useRef14(false);
     const prevHealthKey = useRef14(null);
+    const undoNow = () => {
+      if (history.current.length === 0) return;
+      const prev = history.current[history.current.length - 1];
+      history.current = history.current.slice(0, -1);
+      future.current = [...future.current, dataRef.current];
+      isUndoing.current = true;
+      setData(prev);
+    };
+    const redoNow = () => {
+      if (future.current.length === 0) return;
+      const next = future.current[future.current.length - 1];
+      future.current = future.current.slice(0, -1);
+      history.current = [...history.current, dataRef.current];
+      isUndoing.current = true;
+      setData(next);
+    };
     useEffect14(() => {
       if (!data) return;
       if (isUndoing.current) {
@@ -19977,24 +19993,12 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           const k = e.key.toLowerCase();
           if (k === "z" && !e.shiftKey) {
             e.preventDefault();
-            if (history.current.length > 0) {
-              const prev = history.current[history.current.length - 1];
-              history.current = history.current.slice(0, -1);
-              future.current = [...future.current, dataRef.current];
-              isUndoing.current = true;
-              setData(prev);
-            }
+            undoNow();
             return;
           }
           if (k === "y" || k === "z" && e.shiftKey) {
             e.preventDefault();
-            if (future.current.length > 0) {
-              const next = future.current[future.current.length - 1];
-              future.current = future.current.slice(0, -1);
-              history.current = [...history.current, dataRef.current];
-              isUndoing.current = true;
-              setData(next);
-            }
+            redoNow();
             return;
           }
           if (k === "c" && !e.shiftKey && selectedId !== null) {
@@ -21339,6 +21343,10 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         saveStatus,
         savePulse: !!savePulse,
         fileLinked: !!fileLinked,
+        // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
+        // which the capture effect above has already updated in this same commit (it is declared earlier).
+        canUndo: history.current.length > 0,
+        canRedo: future.current.length > 0,
         // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
         // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
         // on a failed initial cloud READ, offlineFallback is set while saveStatus still reads its
@@ -21380,6 +21388,12 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         const m = e.data;
         if (!m || m.source !== "planar-shell") return;
         switch (m.type) {
+          case "planar:undo":
+            undoNow();
+            break;
+          case "planar:redo":
+            redoNow();
+            break;
           case "planar:view-set":
             if (m.view) setData((d) => d ? { ...d, view: m.view } : d);
             break;

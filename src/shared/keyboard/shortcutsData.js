@@ -264,6 +264,16 @@ const LIBRARY_ITEMS = [
 /* ── Notes ────────────────────────────────────────────────────────────────────────────────────── */
 
 const NOTES_ITEMS = [
+  // QA pass 2026-12-14 (F5) — Notes had no Undo/Redo/Select all/Copy rows, so searching "undo" on this page listed every
+  // module except Notes.
+  item({ id: "notes.undo", label: "Undo", combo: ["mod", "z"], note: "Each page keeps its own history, even after you switch away and back.",
+    evidence: [{ file: "package.json", pattern: '"@tiptap/starter-kit"' }] }),
+  item({ id: "notes.redo", label: "Redo", combo: ["mod", "shift", "z"], note: "Ctrl/⌘+Shift+Z or Ctrl/⌘+Y.",
+    evidence: [{ file: "package.json", pattern: '"@tiptap/starter-kit"' }] }),
+  item({ id: "notes.select-all", label: "Select all", combo: ["mod", "a"], note: "In a box: that box's text (a table cell steps outward). With no caret: every box on the page.",
+    evidence: [{ file: "src/workspaces/notes/lib/notesSelectAll.js", pattern: '"Mod-a": () => {' }] }),
+  item({ id: "notes.copy", label: "Copy", combo: ["mod", "c"], note: "A selected box copies the whole box (dashed outline; paste makes a new box). Selected text copies the text only.",
+    evidence: [{ file: "src/workspaces/notes/lib/notesBoxClipboard.js", pattern: "COPYING A BOX IS NOT COPYING TEXT" }] }),
   item({ id: "notes.quickopen", label: "Jump to any note by name", combo: ["mod", "k"],
     evidence: [{ file: "src/workspaces/notes/lib/notesQuickOpen.js", pattern: "QUICK_OPEN_KEY" }] }),
   item({ id: "notes.paste-plain", label: "Paste as plain text", combo: ["mod", "shift", "v"],
