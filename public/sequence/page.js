@@ -1844,6 +1844,74 @@
   };
   var _mIdArr = (a) => Array.isArray(a) && a.length > 0 && a.every((e) => _mIsObj(e) && "id" in e);
   var _mKeyOf = (e) => _mIsObj(e) && e._sid != null ? "sid:" + e._sid : e && e.id;
+  var _isTaskList = (a) => Array.isArray(a) && a.length > 0 && a.every((e) => _mIsObj(e) && e._sid != null);
+  var _toSidSpace = (tasks) => {
+    const sidOf = _taskSidMap(tasks), ref = (id) => id == null ? id : sidOf.get(id) ?? "id:" + id;
+    return tasks.map((t) => {
+      const { id, ...rest } = t;
+      if (rest.parentId != null) rest.parentId = ref(rest.parentId);
+      if (Array.isArray(rest.predecessors)) rest.predecessors = rest.predecessors.map((p) => p && p.id != null ? { ...p, id: ref(p.id) } : p);
+      if (rest.deadlineForTaskId != null) rest.deadlineForTaskId = ref(rest.deadlineForTaskId);
+      if (rest.minMeetingsAfter && rest.minMeetingsAfter.taskId != null) rest.minMeetingsAfter = { ...rest.minMeetingsAfter, taskId: ref(rest.minMeetingsAfter.taskId) };
+      return rest;
+    });
+  };
+  var _fromSidSpace = (tasks) => {
+    const idOf = /* @__PURE__ */ new Map();
+    tasks.forEach((t, i) => {
+      if (t && t._sid != null) idOf.set(t._sid, i + 1);
+    });
+    const ref = (r) => idOf.get(r);
+    return tasks.map((t, i) => {
+      const out = { ...t, id: i + 1 };
+      if (out.parentId != null) out.parentId = ref(out.parentId) ?? null;
+      if (Array.isArray(out.predecessors)) {
+        const seen = /* @__PURE__ */ new Set();
+        out.predecessors = out.predecessors.flatMap((p) => {
+          if (!(p && p.id != null)) return [p];
+          const id = ref(p.id);
+          if (id == null || seen.has(id)) return [];
+          seen.add(id);
+          return [{ ...p, id }];
+        });
+      }
+      if (out.deadlineForTaskId != null) out.deadlineForTaskId = ref(out.deadlineForTaskId) ?? null;
+      if (out.minMeetingsAfter && out.minMeetingsAfter.taskId != null) {
+        const id = ref(out.minMeetingsAfter.taskId);
+        if (id != null) out.minMeetingsAfter = { ...out.minMeetingsAfter, taskId: id };
+        else delete out.minMeetingsAfter;
+      }
+      return out;
+    });
+  };
+  var _mergeIdArrays = (base, ours, theirs) => {
+    const bArr = Array.isArray(base) ? base : [];
+    const byKey = (arr) => {
+      const m = /* @__PURE__ */ new Map();
+      arr.forEach((e) => {
+        const k = _mKeyOf(e);
+        if (!m.has(k)) m.set(k, e);
+      });
+      return m;
+    };
+    const bM = byKey(bArr), tM = byKey(theirs), oSeen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const e of ours) {
+      const k = _mKeyOf(e);
+      if (oSeen.has(k)) continue;
+      oSeen.add(k);
+      const inT = tM.has(k), inB = bM.has(k);
+      if (inT) out.push(mergeCloudDoc(inB ? bM.get(k) : void 0, e, tM.get(k)));
+      else if (!(inB && _mEq(e, bM.get(k)))) out.push(e);
+    }
+    for (const e of theirs) {
+      const k = _mKeyOf(e);
+      if (oSeen.has(k)) continue;
+      const inB = bM.has(k);
+      if (!(inB && _mEq(e, bM.get(k)))) out.push(e);
+    }
+    return out;
+  };
   var mergeCloudDoc = (base, ours, theirs) => {
     if (_mEq(ours, theirs)) return theirs;
     if (_mEq(ours, base)) return theirs;
@@ -1851,32 +1919,11 @@
     const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
     if (Array.isArray(ours) && Array.isArray(theirs)) {
       if (!_mIdArr(ours) || !_mIdArr(theirs)) return ours;
-      const bArr = Array.isArray(base) ? base : [];
-      const byKey = (arr) => {
-        const m = /* @__PURE__ */ new Map();
-        arr.forEach((e) => {
-          const k = _mKeyOf(e);
-          if (!m.has(k)) m.set(k, e);
-        });
-        return m;
-      };
-      const bM = byKey(bArr), tM = byKey(theirs), oSeen = /* @__PURE__ */ new Set();
-      const out2 = [];
-      for (const e of ours) {
-        const k = _mKeyOf(e);
-        if (oSeen.has(k)) continue;
-        oSeen.add(k);
-        const inT = tM.has(k), inB = bM.has(k);
-        if (inT) out2.push(mergeCloudDoc(inB ? bM.get(k) : void 0, e, tM.get(k)));
-        else if (!(inB && _mEq(e, bM.get(k)))) out2.push(e);
+      if (_isTaskList(ours) && _isTaskList(theirs)) {
+        const bArr = Array.isArray(base) ? base : [];
+        return _fromSidSpace(_mergeIdArrays(_toSidSpace(bArr.map((e) => _mIsObj(e) ? e : {})), _toSidSpace(ours), _toSidSpace(theirs)));
       }
-      for (const e of theirs) {
-        const k = _mKeyOf(e);
-        if (oSeen.has(k)) continue;
-        const inB = bM.has(k);
-        if (!(inB && _mEq(e, bM.get(k)))) out2.push(e);
-      }
-      return out2;
+      return _mergeIdArrays(base, ours, theirs);
     }
     if (!_mIsObj(ours) || !_mIsObj(theirs)) return ours;
     const b = _mIsObj(base) ? base : {};
