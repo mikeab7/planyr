@@ -457,6 +457,25 @@ function App() {
   const skipHolRecasc = useRef(false);
   const prevHealthKey = useRef(null); // serialized customHealth+labelOverrides; detects real status-config changes (B5/M3)
 
+  // Undo / redo — ONE implementation shared by Ctrl+Z / Ctrl+Y and the header's Undo / Redo buttons
+  // (planar:undo / planar:redo over the shell bridge). Reads only refs, so a stale closure can't matter:
+  // push the LIVE current state (dataRef) onto the opposite stack, never a closure `data`.
+  const undoNow = () => {
+    if (history.current.length === 0) return;
+    const prev = history.current[history.current.length - 1];
+    history.current = history.current.slice(0, -1);
+    future.current = [...future.current, dataRef.current];
+    isUndoing.current = true;
+    setData(prev);
+  };
+  const redoNow = () => {
+    if (future.current.length === 0) return;
+    const next = future.current[future.current.length - 1];
+    future.current = future.current.slice(0, -1);
+    history.current = [...history.current, dataRef.current];
+    isUndoing.current = true;
+    setData(next);
+  };
   // Capture a snapshot AFTER every data change, except undo/redo operations and derived recomputes
   // (NEW-1 — a derived recompute folds into the CURRENT snapshot instead of becoming its own step,
   // exactly like an undo/redo restore already does).
@@ -1016,24 +1035,12 @@ function App() {
         const k = e.key.toLowerCase();
         if (k === "z" && !e.shiftKey) {
           e.preventDefault();
-          if (history.current.length > 0) {
-            const prev = history.current[history.current.length - 1];
-            history.current = history.current.slice(0, -1);
-            future.current = [...future.current, dataRef.current];  // push the LIVE current state (the keydown effect omits `data` from its deps, so the closure `data` is stale — using it stored wrong redo snapshots and lost the redone edit)
-            isUndoing.current = true;
-            setData(prev);
-          }
+          undoNow();
           return;
         }
         if (k === "y" || (k === "z" && e.shiftKey)) {
           e.preventDefault();
-          if (future.current.length > 0) {
-            const next = future.current[future.current.length - 1];
-            future.current = future.current.slice(0, -1);
-            history.current = [...history.current, dataRef.current];  // live current state, not the stale closure `data` (see undo branch)
-            isUndoing.current = true;
-            setData(next);
-          }
+          redoNow();
           return;
         }
         // Ctrl/Cmd+C — copy the selected task (and its whole subtree) to the task clipboard, or the
@@ -2642,6 +2649,9 @@ function App() {
       reviewCount: reviewRows.length,
       reviewOpen: !!reviewOpen,
       saveStatus, savePulse: !!savePulse, fileLinked: !!fileLinked,
+      // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
+      // which the capture effect above has already updated in this same commit (it is declared earlier).
+      canUndo: history.current.length > 0, canRedo: future.current.length > 0,
       // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
       // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
       // on a failed initial cloud READ, offlineFallback is set while saveStatus still reads its
@@ -2670,6 +2680,8 @@ function App() {
       const m = e.data;
       if (!m || m.source !== "planar-shell") return;
       switch (m.type) {
+        case "planar:undo": undoNow(); break;
+        case "planar:redo": redoNow(); break;
         case "planar:view-set":
           if (m.view) setData(d => d ? { ...d, view: m.view } : d);
           break;
@@ -4764,13 +4776,26 @@ installProjectOrderListener();
       } catch (e) { console.error("[schedule rows] insertSchedule exception:", e); return null; }
     },
     // List history snapshots for a key, newest first.
+    // Once an account is flipped (scheduleRowsAuthoritative) every new snapshot is written under
+    // "schedule:<id>" (writeScheduleHistorySnapshot), and the old whole-account "hs-v1" rows stop growing — so
+    // listing "hs-v1" alone showed only the last pre-flip snapshots (months old) at the top. For the account
+    // key we therefore merge both shapes and sort by time; RLS ("select own schedule history") scopes the
+    // schedule rows to the signed-in user.
     getHistory: async (k, limit = 100) => {
       try {
-        const { data, error } = await sb.from(HISTORY_TABLE)
-          .select("id, key, label, task_count, project_count, byte_size, created_at")
-          .eq("key", k)
-          .order("created_at", { ascending: false })
-          .limit(limit);
+        const cols = "id, key, label, task_count, project_count, byte_size, created_at";
+        const q = sb.from(HISTORY_TABLE).select(cols).eq("key", k).order("created_at", { ascending: false }).limit(limit);
+        if (k === "hs-v1" && scheduleRowsAuthoritative) {
+          const [legacy, perSchedule] = await Promise.all([
+            q,
+            sb.from(HISTORY_TABLE).select(cols).like("key", "schedule:%").order("created_at", { ascending: false }).limit(limit),
+          ]);
+          if (legacy.error && perSchedule.error) return [];
+          const all = [...(legacy.data || []), ...(perSchedule.data || [])];
+          all.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
+          return all.slice(0, limit);
+        }
+        const { data, error } = await q;
         if (error || !data) return [];
         return data;
       } catch { return []; }
