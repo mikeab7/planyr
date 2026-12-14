@@ -1,0 +1,1789 @@
+{
+ "module": "App shell & account",
+ "surfaces": [
+  {
+   "surface": "Routes (hash)",
+   "entry": "Type URL planyr.io/#/...",
+   "elements": [
+    {
+     "name": "#/ , #/dashboard (Dashboard)",
+     "kind": "route",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [
+      "owner-only (non-owner redirected to #/site)"
+     ],
+     "source": "src/app/route.js:isDashboardRoute"
+    },
+    {
+     "name": "#/site, #/schedule, #/markup, #/library, #/notes, #/spreadsheet (alias #/model), #/food",
+     "kind": "route",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [
+      "no project"
+     ],
+     "source": "src/app/route.js:MODULE_BY_SLUG"
+    },
+    {
+     "name": "#/project/<id>/<module>",
+     "kind": "route",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [
+      "project open",
+      "deleted project shows DeletedProjectNotice",
+      "bad id shows not-found notice"
+     ],
+     "source": "src/app/route.js:parseRoute"
+    },
+    {
+     "name": "#/all/<module> (cross-project)",
+     "kind": "route",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/app/route.js:parseRoute"
+    },
+    {
+     "name": "#/org/<module> (company scope; Site = all-sites map)",
+     "kind": "route",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [
+      "org-capable modules only"
+     ],
+     "source": "src/app/route.js:ORG_CAPABLE_MODULES"
+    },
+    {
+     "name": "#/admin and #/admin/<section> (e.g. #/admin/criteria)",
+     "kind": "route",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [
+      "owner-only",
+      "non-admin renders nothing"
+     ],
+     "source": "src/app/route.js:isAdminRoute"
+    },
+    {
+     "name": "#/design (primitive gallery)",
+     "kind": "route",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [
+      "dev-facing, no tab"
+     ],
+     "source": "src/app/route.js:isDesignRoute"
+    },
+    {
+     "name": "Unknown module slug -> default Site + update banner",
+     "kind": "route",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "stale build"
+     ],
+     "source": "src/app/route.js:unknownModuleSlug"
+    },
+    {
+     "name": "Invite link query (?invite...) -> InviteLanding",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "signed-out or signed-in"
+     ],
+     "source": "src/app/Shell.jsx:879"
+    },
+    {
+     "name": "Auth email link query (?auth=...) -> AuthLinkLanding",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "sign-in/reset link"
+     ],
+     "source": "src/app/Shell.jsx:880"
+    }
+   ]
+  },
+  {
+   "surface": "App header row 1 (logo, crumbs, actions)",
+   "entry": "Always visible at top",
+   "elements": [
+    {
+     "name": "Planyr logo / wordmark",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "wordmark hidden on phone width",
+      "owner: goes to Dashboard; others Map"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:1358"
+    },
+    {
+     "name": "Dashboard crumb (Dashboard/Map icon)",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "owner-only label; non-owner reads Map"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1167"
+    },
+    {
+     "name": "Project crumb (project name ▾) - opens project menu",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "outside-click-dismiss",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "compact crumb: aria-label Switch project — currently <name>"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1195"
+    },
+    {
+     "name": "Module switcher chip (<Module> — switch module)",
+     "kind": "menu-item",
+     "actions": [
+      "open",
+      "select",
+      "navigate",
+      "close"
+     ],
+     "conditions": [
+      "short mouse-driven window only (one-row header)"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:463"
+    },
+    {
+     "name": "Module switcher list items (Site Planyr, Sequence Planyr, Review, Library, Notes, Spreadsheet, Food)",
+     "kind": "menu-item",
+     "actions": [
+      "select",
+      "navigate"
+     ],
+     "conditions": [
+      "short window"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:480"
+    },
+    {
+     "name": "Cloud sync badge",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "popover only when error/offline/read-only",
+      "states: Syncing…, Saved on this device, Read-only — not saving, Sync problem, Synced"
+     ],
+     "source": "src/shared/ui/CloudSyncBadge.jsx:105"
+    },
+    {
+     "name": "Cloud sync popover Retry",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Sync problem state"
+     ],
+     "source": "src/shared/ui/CloudSyncBadge.jsx:169"
+    },
+    {
+     "name": "Full screen / Leave full screen",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "only where fullscreen supported"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:175"
+    },
+    {
+     "name": "Settings gear (Settings: display theme, smooth zoom)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "signed-out only (signed-in uses account menu)"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:248"
+    },
+    {
+     "name": "Cross-tab conflict notice 'Also open in another tab'",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "signed-in",
+      "same project open in two tabs"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:1763"
+    },
+    {
+     "name": "Full screen refused notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "browser refused"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:1757"
+    },
+    {
+     "name": "Module tab strip (one tab per module, 'More modules' overflow)",
+     "kind": "tab",
+     "actions": [
+      "select",
+      "navigate"
+     ],
+     "conditions": [
+      "normal-height windows; collapses to icons then More"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:495"
+    },
+    {
+     "name": "Phone-width module strip scroll arrows (Scroll left / Scroll right)",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:216"
+    }
+   ]
+  },
+  {
+   "surface": "Project menu (crumb dropdown)",
+   "entry": "Header > project crumb",
+   "elements": [
+    {
+     "name": "Search projects",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1274"
+    },
+    {
+     "name": "Project row",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "select",
+      "navigate"
+     ],
+     "conditions": [
+      "right-click opens Project actions"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:963"
+    },
+    {
+     "name": "Pin / Unpin project (row star)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1003"
+    },
+    {
+     "name": "Has a schedule icon",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1012"
+    },
+    {
+     "name": "Manage <name> (kebab, 'Rename or delete')",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "canManage"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1024"
+    },
+    {
+     "name": "Organization / company entry",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "navigate"
+     ],
+     "conditions": [
+      "org scope"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1358"
+    },
+    {
+     "name": "New project",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "lazy creation"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1392"
+    },
+    {
+     "name": "Recently deleted (n)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "toggle"
+     ],
+     "conditions": [
+      "only when binned projects exist"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1404"
+    },
+    {
+     "name": "Recently deleted: Projects (back)",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "bin view"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1304"
+    },
+    {
+     "name": "Recently deleted: Restore <name>",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "bin view"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1335"
+    },
+    {
+     "name": "Recently deleted: Permanently delete <name> / Delete forever / Cancel",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "bin view",
+      "confirm step"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1340"
+    }
+   ]
+  },
+  {
+   "surface": "Project actions menu (kebab or right-click on project row)",
+   "entry": "Header > project crumb > right-click row or kebab",
+   "elements": [
+    {
+     "name": "Pin to top / Unpin",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1444"
+    },
+    {
+     "name": "Rename",
+     "kind": "context-menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [
+      "canRename",
+      "inline editor: Enter commits, Escape cancels"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1456"
+    },
+    {
+     "name": "Duplicate",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [
+      "canDuplicate"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1468"
+    },
+    {
+     "name": "Delete",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "canDelete",
+      "opens confirm"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1489"
+    },
+    {
+     "name": "Delete confirm: Cancel / Delete (or Close for unsaved) / Move notes",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "note census warning"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1555"
+    }
+   ]
+  },
+  {
+   "surface": "Account control (row 1, right)",
+   "entry": "Header right side",
+   "elements": [
+    {
+     "name": "Sign in",
+     "kind": "button",
+     "actions": [
+      "sign-in",
+      "open"
+     ],
+     "conditions": [
+      "signed-out"
+     ],
+     "source": "src/app/AccountControl.jsx:314"
+    },
+    {
+     "name": "Reconnecting… placeholder (press to sign in again)",
+     "kind": "button",
+     "actions": [
+      "sign-in"
+     ],
+     "conditions": [
+      "auth unknown/slow network"
+     ],
+     "source": "src/app/AccountControl.jsx:276"
+    },
+    {
+     "name": "Cloud sync is off pill + dialog",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "cloud not configured"
+     ],
+     "source": "src/app/AccountControl.jsx:223"
+    },
+    {
+     "name": "Account: <name> avatar menu",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "outside-click-dismiss",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/app/AccountControl.jsx:332"
+    },
+    {
+     "name": "Team invitations section: Accept / Decline per invite",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "signed-in",
+      "pending invites"
+     ],
+     "source": "src/app/AccountControl.jsx:121"
+    },
+    {
+     "name": "Waiting invite card: Accept / Resend",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "signed-in",
+      "invite waiting"
+     ],
+     "source": "src/app/AccountControl.jsx:157"
+    },
+    {
+     "name": "Couldn't check for team invitations. Retry",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "invite fetch error"
+     ],
+     "source": "src/app/AccountControl.jsx:371"
+    },
+    {
+     "name": "Profile",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/app/AccountControl.jsx:377"
+    },
+    {
+     "name": "Team",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/app/AccountControl.jsx:380"
+    },
+    {
+     "name": "Settings",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/app/AccountControl.jsx:383"
+    },
+    {
+     "name": "Admin",
+     "kind": "menu-item",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/app/AccountControl.jsx:389"
+    },
+    {
+     "name": "Sign out",
+     "kind": "menu-item",
+     "actions": [
+      "sign-out"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/app/AccountControl.jsx:400"
+    }
+   ]
+  },
+  {
+   "surface": "Sign-in panel (AuthPanel, signed-out)",
+   "entry": "Header > Sign in",
+   "elements": [
+    {
+     "name": "Sign in / Sign up tab buttons",
+     "kind": "tab",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "signed-out"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:735"
+    },
+    {
+     "name": "First name / Last name / Organization or company",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Sign up mode"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:742"
+    },
+    {
+     "name": "Email",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "signed-out"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:748"
+    },
+    {
+     "name": "Password (show/hide)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "toggle"
+     ],
+     "conditions": [
+      "sign in/sign up"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:756"
+    },
+    {
+     "name": "Password hint (min length)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "sign up, focused"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:760"
+    },
+    {
+     "name": "Turnstile captcha / Finish the quick check / captcha unavailable Try again",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "captcha enabled",
+      "blocked state"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:764"
+    },
+    {
+     "name": "Sign in / Create account / Send reset email (submit)",
+     "kind": "button",
+     "actions": [
+      "sign-in",
+      "create"
+     ],
+     "conditions": [
+      "signed-out"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:785"
+    },
+    {
+     "name": "Email me a sign-in code (email-link-signin)",
+     "kind": "button",
+     "actions": [
+      "sign-in"
+     ],
+     "conditions": [
+      "sign in mode"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:790"
+    },
+    {
+     "name": "Forgot password?",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "sign in mode"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:802"
+    },
+    {
+     "name": "← Back to sign in",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "reset mode"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:799"
+    },
+    {
+     "name": "Use password instead (agent browser)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "agent browser layout"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:801"
+    },
+    {
+     "name": "Close (✕)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "Escape and backdrop also close"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:138"
+    },
+    {
+     "name": "Message actions (Sign in instead / Reset your password / send new link)",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "error states"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:154"
+    },
+    {
+     "name": "Sent view: code field, Verify, Resend, Back, support mailto",
+     "kind": "dialog",
+     "actions": [
+      "edit",
+      "select",
+      "navigate"
+     ],
+     "conditions": [
+      "after email link requested"
+     ],
+     "source": "src/workspaces/site-planner/components/EmailLinkSent.jsx:57"
+    },
+    {
+     "name": "Set a new password (recovery): New password, Update password, Link not working? Send a new one, Sign out instead",
+     "kind": "dialog",
+     "actions": [
+      "edit",
+      "sign-out"
+     ],
+     "conditions": [
+      "non-dismissable",
+      "password-reset link"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:686"
+    },
+    {
+     "name": "Signup success: Back to sign in",
+     "kind": "dialog",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "after sign up"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:724"
+    }
+   ]
+  },
+  {
+   "surface": "Account / Settings modal (AuthPanel signed-in)",
+   "entry": "Header > avatar > Profile / Team / Settings",
+   "elements": [
+    {
+     "name": "Settings section nav: Profile, Team, Account & security, Interface",
+     "kind": "tab",
+     "actions": [
+      "select",
+      "navigate"
+     ],
+     "conditions": [
+      "desktop; phone uses drill-in menu rows"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:465"
+    },
+    {
+     "name": "Phone settings menu rows + back '‹ Settings'",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:437"
+    },
+    {
+     "name": "First name / Last name / Organization",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Profile"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:379"
+    },
+    {
+     "name": "Save changes",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Profile",
+      "dirty only"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:391"
+    },
+    {
+     "name": "New password + Update password",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Account & security"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:402"
+    },
+    {
+     "name": "Sign out on all devices",
+     "kind": "button",
+     "actions": [
+      "sign-out"
+     ],
+     "conditions": [
+      "Account & security"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:409"
+    },
+    {
+     "name": "Interface: Theme Light/Dark/System",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/shared/theme/ThemePicker.jsx:42"
+    },
+    {
+     "name": "Interface: Smooth zoom checkbox",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/InterfaceSettings.jsx:46"
+    },
+    {
+     "name": "Discard changes? Keep editing / Discard",
+     "kind": "dialog",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "unsaved edits on close"
+     ],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:360"
+    },
+    {
+     "name": "Sign out",
+     "kind": "button",
+     "actions": [
+      "sign-out"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:469"
+    },
+    {
+     "name": "Close",
+     "kind": "button",
+     "actions": [
+      "close",
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/AuthPanel.jsx:139"
+    }
+   ]
+  },
+  {
+   "surface": "Team panel (Settings > Team)",
+   "entry": "Header > avatar > Team",
+   "elements": [
+    {
+     "name": "Team picker (aria Team)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "multiple teams"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:388"
+    },
+    {
+     "name": "Create a team: name field + Create",
+     "kind": "field",
+     "actions": [
+      "create",
+      "edit"
+     ],
+     "conditions": [
+      "no team yet"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:495"
+    },
+    {
+     "name": "+ New team / Cancel",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "has a team"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:512"
+    },
+    {
+     "name": "Team settings ⋯ menu: Rename team, Delete team",
+     "kind": "menu-item",
+     "actions": [
+      "rename",
+      "delete"
+     ],
+     "conditions": [
+      "team admin"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:372"
+    },
+    {
+     "name": "Rename team field",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:398"
+    },
+    {
+     "name": "Delete team confirm Cancel / Delete team",
+     "kind": "dialog",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:429"
+    },
+    {
+     "name": "+ Invite / Invite tile",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "admin"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:381"
+    },
+    {
+     "name": "Invite: Email address, Role select (Member/Admin), Send invite",
+     "kind": "field",
+     "actions": [
+      "share",
+      "create"
+     ],
+     "conditions": [
+      "admin"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:258"
+    },
+    {
+     "name": "Member row Options for <name> ⋯ menu: Admin, Member, Remove from team",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "delete"
+     ],
+     "conditions": [
+      "admin"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:325"
+    },
+    {
+     "name": "Pending invite menu: Resend invite, Cancel invite, Remove",
+     "kind": "context-menu-item",
+     "actions": [
+      "share",
+      "delete"
+     ],
+     "conditions": [
+      "pending/declined invite"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:274"
+    },
+    {
+     "name": "Resend invite link (cooldown)",
+     "kind": "button",
+     "actions": [
+      "share"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:310"
+    },
+    {
+     "name": "Auto-share new site plans switch + About auto-sharing (i) + Team for new projects select",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [
+      "Sharing section"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:345"
+    },
+    {
+     "name": "Leave this team / Leave confirm Cancel Leave",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "non-owner member"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:457"
+    },
+    {
+     "name": "Phone person bottom sheet",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/site-planner/components/TeamPanel.jsx:465"
+    }
+   ]
+  },
+  {
+   "surface": "Help & report (floating button)",
+   "entry": "Bottom-left floating button",
+   "elements": [
+    {
+     "name": "Help and report a problem (FAB)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "close",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "all routes"
+     ],
+     "source": "src/app/HelpReportControl.jsx:390"
+    },
+    {
+     "name": "Report a problem",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:441"
+    },
+    {
+     "name": "Something was slow just now",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "works signed-out"
+     ],
+     "source": "src/app/HelpReportControl.jsx:445"
+    },
+    {
+     "name": "Help",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:457"
+    },
+    {
+     "name": "Keyboard shortcuts",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:460"
+    },
+    {
+     "name": "Report form: description field, What will be sent with this, Back, Send",
+     "kind": "dialog",
+     "actions": [
+      "edit",
+      "create",
+      "navigate"
+     ],
+     "conditions": [
+      "Send disabled when empty; queued offline"
+     ],
+     "source": "src/app/HelpReportControl.jsx:484"
+    },
+    {
+     "name": "Help view text + Back",
+     "kind": "panel",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:527"
+    }
+   ]
+  },
+  {
+   "surface": "Keyboard Shortcuts page",
+   "entry": "Press ?  or Help > Keyboard shortcuts",
+   "elements": [
+    {
+     "name": "Keyboard shortcuts dialog",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "not while typing in a text control"
+     ],
+     "source": "src/app/ShortcutsPage.jsx:94"
+    },
+    {
+     "name": "Search shortcuts",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/app/ShortcutsPage.jsx:111"
+    },
+    {
+     "name": "Section filter chips (Global, Site, Schedule, Review, Library, Notes, Spreadsheet)",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/app/ShortcutsPage.jsx:127"
+    },
+    {
+     "name": "Close",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/app/ShortcutsPage.jsx:101"
+    }
+   ]
+  },
+  {
+   "surface": "Global keyboard shortcuts",
+   "entry": "Keyboard",
+   "elements": [
+    {
+     "name": "? (Shift+/) open Keyboard shortcuts",
+     "kind": "shortcut",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "not in text control"
+     ],
+     "source": "src/app/Shell.jsx:651"
+    },
+    {
+     "name": "Ctrl/Cmd+Shift+F toggle full screen",
+     "kind": "shortcut",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/AppHeader.jsx:1154"
+    },
+    {
+     "name": "F toggle full screen (bare)",
+     "kind": "shortcut",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "only where nothing editable on screen"
+     ],
+     "source": "src/shared/ui/AppHeader.jsx:1154"
+    },
+    {
+     "name": "Escape closes menus/dialogs (panels, auth, shortcuts)",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/controls.jsx:601"
+    }
+   ]
+  },
+  {
+   "surface": "Notices & banners (shell level)",
+   "entry": "Appear automatically",
+   "elements": [
+    {
+     "name": "Update banner: Reload / Dismiss",
+     "kind": "notice",
+     "actions": [
+      "select",
+      "close"
+     ],
+     "conditions": [
+      "newer build, route-miss, chunk-stuck"
+     ],
+     "source": "src/app/Shell.jsx:160"
+    },
+    {
+     "name": "Signed-out notice: Sign in / Dismiss",
+     "kind": "notice",
+     "actions": [
+      "sign-in",
+      "close"
+     ],
+     "conditions": [
+      "session expired"
+     ],
+     "source": "src/app/SignedOutNotice.jsx:19"
+    },
+    {
+     "name": "Waiting team invite notice: Resend / Email it to me again / Dismiss",
+     "kind": "notice",
+     "actions": [
+      "share",
+      "close"
+     ],
+     "conditions": [
+      "signed-in",
+      "invite waiting"
+     ],
+     "source": "src/app/WaitingInviteNotice.jsx:72"
+    },
+    {
+     "name": "Toast (action button e.g. Restore, auto-dismiss)",
+     "kind": "notice",
+     "actions": [
+      "select",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/Toast.jsx:159"
+    },
+    {
+     "name": "+n more / Show fewer toast pills",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "several toasts"
+     ],
+     "source": "src/shared/ui/Toast.jsx:199"
+    },
+    {
+     "name": "Name notice host (rename refused/failed)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/app/Shell.jsx:178"
+    },
+    {
+     "name": "Deleted project/plan notice: Go to Dashboard, Restore project/plan",
+     "kind": "notice",
+     "actions": [
+      "navigate",
+      "select"
+     ],
+     "conditions": [
+      "deleted link"
+     ],
+     "source": "src/shared/ui/DeletedProjectNotice.jsx:102"
+    },
+    {
+     "name": "Error boundary card: Try again / Reload page / Reload to update",
+     "kind": "notice",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "module crash or deploy"
+     ],
+     "source": "src/app/ErrorBoundary.jsx:264"
+    }
+   ]
+  },
+  {
+   "surface": "Invite landing",
+   "entry": "Open invite email link",
+   "elements": [
+    {
+     "name": "Create account & join form (Email readonly, First, Last, Organization, Password, Create account & join, I already have an account, Not now)",
+     "kind": "dialog",
+     "actions": [
+      "create",
+      "sign-in",
+      "close"
+     ],
+     "conditions": [
+      "signed-out"
+     ],
+     "source": "src/app/InviteLanding.jsx:123"
+    },
+    {
+     "name": "Accept / Decline",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/app/InviteLanding.jsx:74"
+    },
+    {
+     "name": "Switch to <email> / Not now",
+     "kind": "button",
+     "actions": [
+      "sign-out",
+      "close"
+     ],
+     "conditions": [
+      "wrong account"
+     ],
+     "source": "src/app/InviteLanding.jsx:238"
+    },
+    {
+     "name": "Go to my projects / See the team / Try again / Sign in / Close",
+     "kind": "button",
+     "actions": [
+      "navigate",
+      "close"
+     ],
+     "conditions": [
+      "result states"
+     ],
+     "source": "src/app/InviteLanding.jsx:220"
+    }
+   ]
+  },
+  {
+   "surface": "Auth link landing",
+   "entry": "Open sign-in/reset email link",
+   "elements": [
+    {
+     "name": "State card with action buttons (auth-link-<id>)",
+     "kind": "dialog",
+     "actions": [
+      "select",
+      "sign-in"
+     ],
+     "conditions": [
+      "success, expired, malformed, different account"
+     ],
+     "source": "src/app/AuthLinkLanding.jsx:192"
+    },
+    {
+     "name": "Send me a new link: Sign-in link / Password reset toggle, email field, Send, Back to sign in",
+     "kind": "dialog",
+     "actions": [
+      "edit",
+      "select",
+      "navigate"
+     ],
+     "conditions": [
+      "failed link"
+     ],
+     "source": "src/app/AuthLinkLanding.jsx:88"
+    },
+    {
+     "name": "Continue to Planyr",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "swapped account"
+     ],
+     "source": "src/app/AuthLinkLanding.jsx:163"
+    },
+    {
+     "name": "Support mailto",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/app/AuthLinkLanding.jsx:63"
+    }
+   ]
+  },
+  {
+   "surface": "Dashboard (owner-only)",
+   "entry": "#/ or header logo / Dashboard crumb",
+   "elements": [
+    {
+     "name": "Customize / Done",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/dashboard/Dashboard.jsx:495"
+    },
+    {
+     "name": "Reset layout",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "customizing"
+     ],
+     "source": "src/workspaces/dashboard/Dashboard.jsx:493"
+    },
+    {
+     "name": "Add a card chips (+ <card title>)",
+     "kind": "toggle",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "customizing"
+     ],
+     "source": "src/workspaces/dashboard/Dashboard.jsx:547"
+    },
+    {
+     "name": "Card drag handle (Drag to reorder)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder",
+      "resize"
+     ],
+     "conditions": [
+      "customizing"
+     ],
+     "source": "src/workspaces/dashboard/components/DashboardCard.jsx:66"
+    },
+    {
+     "name": "Remove this card",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "customizing"
+     ],
+     "source": "src/workspaces/dashboard/components/DashboardCard.jsx:83"
+    },
+    {
+     "name": "Jump back in: project/doc rows, show one fewer/one more",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/dashboard/components/DashboardCards.jsx:77"
+    },
+    {
+     "name": "Pipeline: status bar, project rows",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/dashboard/components/DashboardCards.jsx:122"
+    },
+    {
+     "name": "Schedule health rows",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/dashboard/components/DashboardCards.jsx:173"
+    },
+    {
+     "name": "Recent plans thumbnails",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/dashboard/components/RecentPlansCard.jsx:54"
+    },
+    {
+     "name": "Needs attention rows, Show all, Everything needing attention dialog, Close",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/dashboard/components/NeedsAttentionCard.jsx:155"
+    },
+    {
+     "name": "Pursuits table: row, Drag to reorder, Order options (Move to top/bottom), Retry",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "reorder",
+      "drag"
+     ],
+     "conditions": [
+      "canOrder"
+     ],
+     "source": "src/workspaces/dashboard/components/PursuitsCard.jsx:184"
+    },
+    {
+     "name": "Comps card: Rate period segmented, featured comp, + Add a comp",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "select",
+      "create"
+     ],
+     "conditions": [
+      "empty state for add"
+     ],
+     "source": "src/workspaces/dashboard/components/CompsCard.jsx:61"
+    },
+    {
+     "name": "Going quiet rows",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/dashboard/components/DashboardCards.jsx:152"
+    },
+    {
+     "name": "Since you were last here feed rows",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/dashboard/components/SinceLastHereCard.jsx:73"
+    },
+    {
+     "name": "Locations map: pins, Comps toggle chip, N project locations need fixing",
+     "kind": "panel",
+     "actions": [
+      "select",
+      "toggle",
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/dashboard/components/LocationsMapCard.jsx:390"
+    }
+   ]
+  },
+  {
+   "surface": "Admin (owner-only)",
+   "entry": "Header > avatar > Admin, or #/admin",
+   "elements": [
+    {
+     "name": "Back to Planyr",
+     "kind": "button",
+     "actions": [
+      "close",
+      "navigate"
+     ],
+     "conditions": [
+      "owner-only"
+     ],
+     "source": "src/workspaces/admin/AdminApp.jsx:110"
+    },
+    {
+     "name": "Admin sections nav: Overview, Users, Issues, Support, Usage, County requests, Parcel coverage, Password reset, Ops (+ badges)",
+     "kind": "tab",
+     "actions": [
+      "select",
+      "navigate"
+     ],
+     "conditions": [
+      "wide"
+     ],
+     "source": "src/workspaces/admin/AdminApp.jsx:62"
+    },
+    {
+     "name": "Admin section select",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "narrow"
+     ],
+     "source": "src/workspaces/admin/AdminApp.jsx:73"
+    },
+    {
+     "name": "Overview tiles (Accounts, Active 7/30 days, New sign-ups, Open support, Error groups) + Hide internal accounts + All users/All issues links",
+     "kind": "button",
+     "actions": [
+      "navigate",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/OverviewSection.jsx:58"
+    },
+    {
+     "name": "Users table (sortable), user detail: Close, Reset password…, Mark/Unmark internal",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/UsersSection.jsx:44"
+    },
+    {
+     "name": "Issues: Kind / Window segmented, Refresh, Search messages, sortable headers, Show more",
+     "kind": "field",
+     "actions": [
+      "select",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/IssuesSection.jsx:86"
+    },
+    {
+     "name": "Support: Hide internal, Open/Closed, Refresh, Close/Reopen, Close all/Yes close all/Cancel",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/SupportSection.jsx:130"
+    },
+    {
+     "name": "Usage: Refresh, 12-week chart",
+     "kind": "panel",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/UsageSection.jsx:65"
+    },
+    {
+     "name": "County requests: Refresh, table",
+     "kind": "panel",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/CriteriaRequestsSection.jsx:19"
+    },
+    {
+     "name": "Parcel coverage: county map, detail card (Close details, Copy layer URL, View requests, Verification note)",
+     "kind": "panel",
+     "actions": [
+      "select",
+      "close",
+      "copy"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/ParcelCoverageSection.jsx:160"
+    },
+    {
+     "name": "Password reset: Search users, Select a user, Reset password",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/AdminPasswordResetSection.jsx:84"
+    },
+    {
+     "name": "Ops: Refresh, Record manually (Sessions archived, Note, Save sweep)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/admin/OpsSection.jsx:100"
+    }
+   ]
+  },
+  {
+   "surface": "Design gallery (#/design)",
+   "entry": "#/design",
+   "elements": [
+    {
+     "name": "Primitive specimens (buttons, controls, tokens)",
+     "kind": "panel",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "dev-facing"
+     ],
+     "source": "src/workspaces/design-gallery/DesignGallery.jsx:119"
+    },
+    {
+     "name": "Exit gallery (onExit -> Dashboard)",
+     "kind": "button",
+     "actions": [
+      "close",
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/app/Shell.jsx:327"
+    }
+   ]
+  }
+ ]
+}
