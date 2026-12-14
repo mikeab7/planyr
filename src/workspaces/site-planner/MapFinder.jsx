@@ -158,7 +158,8 @@ import { cityNamesEffective, countiesCitiesOn } from "./lib/placeNamesSuppress.j
 import { setStateLineEmphasis } from "./lib/adminBoundaryGate.js";
 import { compHeadline } from "../../shared/comps/lib/comps.js";
 import { loadCompsRatePeriod } from "../../shared/comps/lib/compsRatePeriodPrefs.js";
-import { compMarkerSvg, compMarkerSize, compMarkerColor } from "../../shared/comps/lib/compMarkerIcon.js";
+import { compMarkerSvg, compMarkerSize, compMarkerColor, compSelectedRingHtml } from "../../shared/comps/lib/compMarkerIcon.js";
+import { drawnCompsFor, compJumpNote, compJumpZoom, COMP_JUMP_NOTE_TEXT } from "../../shared/comps/lib/compMapJump.js";
 import { BinBackRow } from "../../shared/ui/menuBin.jsx";
 // B1372144 (map notes) — a note is a comp's ANCHOR with a note's payload. It reuses this file's
 // existing ground-first plumbing wholesale (the dropped pin, the parcel selection, the decide bar)
@@ -939,6 +940,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // lets the Comps list's own "+ Site plan" button (no comp open yet — order (a), upload-first)
   // reach SitePlansSection's upload flow the same way `commitPlacementRef`/`dropIntakeRef` do.
   const [focusedComp, setFocusedComp] = useState(null);
+  // NEW-1 (owner pick S1, 2026-12-14) — the comp whose record (or edit form) is open draws selected on the map.
+  const selectedCompId = focusedComp?.id ?? null;
   const [docsSlot, setDocsSlot] = useState(null); // NEW-1: the node inside CompsPanel's scroller the Documents section portals into
   const startOverlayUploadRef = useRef(null);
   // NEW-6 (bug fix, 2026-09-27) — "+ Site plan" → "Place on map" with no project chosen used to
@@ -1214,6 +1217,14 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // The comp MARKERS follow it; `comps` itself (the KMZ export, everything else) stays the full list.
   const [visibleCompIds, setVisibleCompIds] = useState(null);
   const mapComps = useMemo(() => (visibleCompIds ? comps.filter((c) => visibleCompIds.has(c.id)) : comps), [comps, visibleCompIds]);
+  // NEW-1 (owner pick "S1", 2026-12-14) — "Show on map" from a comp record. `shownCompId` is the comp
+  // the map was asked to show: it is ALWAYS drawn (even with the Comps layer off or a Records filter
+  // hiding it, with a note saying so — compMapJump.js); `compBackPill` is the phone's way back to the
+  // record after the panel folded away to reveal the map.
+  const [shownCompId, setShownCompId] = useState(null);
+  const [compBackPill, setCompBackPill] = useState(false);
+  const drawnComps = useMemo(() => drawnCompsFor({ showCompsLayer, mapComps, comps, shownCompId }), [showCompsLayer, mapComps, comps, shownCompId]);
+  const compJumpWhy = compJumpNote({ showCompsLayer, mapComps, shownCompId });
   const toggleShowSitesLayer = (v) => { setShowSitesLayer(v); try { localStorage.setItem("planarfit:mapShowSites:v1", v ? "1" : "0"); } catch (_) {} };
   const toggleShowCompsLayer = (v) => { setShowCompsLayer(v); try { localStorage.setItem("planarfit:mapShowComps:v1", v ? "1" : "0"); } catch (_) {} };
   const [hoverRow, setHoverRow] = useState(null);
@@ -1631,12 +1642,12 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const a = siteAnchorLatLon(s, siteDrawParcels(s, parcelSummary)) || s.origin;
       pts.push({ id: `site:${s.id}`, lat: a.lat, lon: a.lon });
     }
-    if (showCompsLayer) for (const c of mapComps) if (c?.anchor) pts.push({ id: `comp:${c.id}`, lat: c.anchor.lat, lon: c.anchor.lon });
+    for (const c of drawnComps) if (c?.anchor) pts.push({ id: `comp:${c.id}`, lat: c.anchor.lat, lon: c.anchor.lon });
     if (showNotesLayer) for (const n of mapNotes) if (n?.anchor) pts.push({ id: `note:${n.id}`, lat: n.anchor.lat, lon: n.anchor.lon });
     const next = pinStacks(pts);
     return pinStacksSig(next) === pinStacksSig(pinOffsetsRef.current) ? pinOffsetsRef.current : next;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pursuitSites, parcelSummary, mapComps, mapNotes, showSitesLayer, showCompsLayer, showNotesLayer, nameFilter]);
+  }, [pursuitSites, parcelSummary, drawnComps, mapNotes, showSitesLayer, showNotesLayer, nameFilter]);
   pinOffsetsRef.current = pinOffsets;
   const placeOf = (id) => pinPlacement(pinOffsets, id, fannedStack);
   // A fan is only ever open at the zoom it was opened at: the map starting to zoom, or a press on
@@ -1652,6 +1663,31 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   useEffect(() => {
     if (fannedStack != null && ![...pinOffsets.values()].some((s) => s.key === fannedStack)) setFannedStack(null);
   }, [pinOffsets, fannedStack]);
+
+  /* NEW-1 (owner pick "S1", 2026-12-14: "the comp should have an option to take me to where it is on
+   * the map") — the record's map-pin button, and the Dashboard / feed arrivals, land here. The map
+   * flies to the comp (never zooming out), the pin draws selected with its ring, a stack it hides in
+   * fans open once the flight ends (a fan closes on zoomstart, so it can only open after), and on a
+   * phone the Records panel folds away so the map is visible, with a "Back to record" pill. */
+  const showCompOnMap = (comp) => {
+    const m = mapRef.current;
+    const a = comp && comp.anchor;
+    if (!m || !a || !Number.isFinite(a.lat) || !Number.isFinite(a.lon)) return;
+    setShownCompId(comp.id);
+    if (narrow) { setSitesPanelOpen(false); setCompBackPill(true); }
+    const fanIfStacked = () => {
+      const st = pinOffsetsRef.current && pinOffsetsRef.current.get(`comp:${comp.id}`);
+      if (st && st.members.filter((id) => !String(id).startsWith("site:")).length > 1) setFannedStack(st.key);
+    };
+    m.once("moveend", () => setTimeout(fanIfStacked, 0));
+    m.flyTo([a.lat, a.lon], compJumpZoom(m.getZoom()));
+  };
+  // The jump belongs to the record that asked for it: open another comp, or close the record, and the
+  // forced pin, its note and the phone pill all go.
+  useEffect(() => {
+    if (shownCompId && selectedCompId !== shownCompId) { setShownCompId(null); setCompBackPill(false); }
+  }, [selectedCompId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sitesPanelOpen) setCompBackPill(false); }, [sitesPanelOpen]);
 
   const clearHilites = () => {
     const map = mapRef.current;
@@ -2518,15 +2554,19 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const group = L.layerGroup();
       // B831778 (NEW-3) — gated ONLY on the "Comps" checkbox, never on `mode` or the rail tab —
       // the same decoupling rule as the sites layer above.
-      (showCompsLayer ? mapComps : []).forEach((c) => {
+      // NEW-1 (S1) — `drawnComps` = the layer's comps plus the one "Show on map" asked for (compMapJump.js).
+      drawnComps.forEach((c) => {
         if (!c?.anchor || typeof c.anchor.lat !== "number" || typeof c.anchor.lon !== "number") return;
         const pl = placeOf(`comp:${c.id}`);
         if (pl.hidden) return; // a member of a collapsed stack: its lead stands on the spot for it
-        const { size, anchor } = compMarkerSize(false);
-        const icon = L.divIcon({ className: "map-comp-feature", html: compMarkerSvg(c.compType) + pinStackHtml(pl, anchor, anchor[0]), iconSize: size, iconAnchor: placedAnchor(anchor, pl) });
+        // NEW-1 (S1) — the comp whose record is open draws SELECTED (the bigger tag + the two-tone
+        // ring); the selected size always existed in compMarkerIcon.js but the map never used it.
+        const sel = c.id === selectedCompId;
+        const { size, anchor } = compMarkerSize(sel);
+        const icon = L.divIcon({ className: "map-comp-feature", html: compMarkerSvg(c.compType, { selected: sel }) + (sel ? compSelectedRingHtml(size[0]) : "") + pinStackHtml(pl, anchor, anchor[0]), iconSize: size, iconAnchor: placedAnchor(anchor, pl) });
         // On a site's own spot the comp draws ABOVE the site pin (it is the smaller mark, and the
         // site stays clickable around it); a fanned stack rises above everything near it.
-        const marker = L.marker([c.anchor.lat, c.anchor.lon], { icon, interactive: !selectMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
+        const marker = L.marker([c.anchor.lat, c.anchor.lon], { icon, interactive: !selectMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: sel ? 4000 : pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
         // A building under construction has no executed date: its tooltip says when it delivers instead.
         const tipWhen = c.compType === "under_construction" ? (c.ucDeliveryDate ? `delivers ${c.ucDeliveryDate}` : "") : c.compType === "available" ? (c.avDate ? `available ${c.avDate}` : "") : (c.compDate || "");
         const tip = `${c.title || compHeadline(c, compsRatePeriod)} · ${tipWhen}`;
@@ -2553,7 +2593,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (pressedRef.current) { pendingCompsRebuildRef.current = build; return; }
     build();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapComps, selectMode, placingCompPin, showCompsLayer, compsRatePeriod, pinOffsets, fannedStack]);
+  }, [drawnComps, selectedCompId, selectMode, placingCompPin, compsRatePeriod, pinOffsets, fannedStack]);
 
   /* B1372144 — the MAP NOTES layer. Same construction as the comps layer above and gated the same
    * way: ONLY on its own "Notes" checkbox (B831778's rule — what is PAINTED is never a function of
@@ -5312,6 +5352,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                     if (!m || !anchor || typeof anchor.lat !== "number" || typeof anchor.lon !== "number") return;
                     m.flyTo([anchor.lat, anchor.lon], Math.max(m.getZoom(), 17));
                   }}
+                  onShowCompOnMap={showCompOnMap}
                   // ⛔ HARDENING-13 (B986096, owner P0 live-test) — arming a row's Location cell
                   // used to leave `placingCompPin` (this component's own "is the next map click a
                   // pin drop" switch) untouched, so "click Location, then click the map" did
@@ -5618,6 +5659,22 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           <FloatingNotice testId="parcel-source-notice" maxWidth="min(420px, calc(100vw - 120px))">
             {/* The shared banner look (NoticeCard, owner pick "B: Panel card", 2026-11-30); its ✕ is a 28 px target. */}
             <NoticeCard data-testid="map-status-toast" kind="warn" title={err} onDismiss={dismissSourceNotice} dismissLabel="Dismiss" dismissTestId="map-status-toast-dismiss" />
+          </FloatingNotice>
+        )}
+        {/* NEW-1 (owner pick S1, 2026-12-14) — "Show on map" put a comp on the map that the Comps switch or a
+            Records filter would hide: say so, with the one click that changes the setting (never changed silently). */}
+        {visible && isActive && compJumpWhy && (
+          <FloatingNotice testId="comp-jump-notice" maxWidth="min(460px, calc(100vw - 120px))">
+            <NoticeCard kind="notice" icon="info" title={COMP_JUMP_NOTE_TEXT[compJumpWhy]}
+              action={compJumpWhy === "layer" ? { label: "Show all comps", onClick: () => toggleShowCompsLayer(true), testId: "comp-jump-show-all" } : null}
+              onDismiss={() => setShownCompId(null)} dismissLabel="Hide this pin" dismissTestId="comp-jump-dismiss" />
+          </FloatingNotice>
+        )}
+        {/* NEW-1 (S1) — on a phone the Records panel folded away so the map could show the comp: one tap back. */}
+        {visible && isActive && compBackPill && !sitesPanelOpen && (
+          <FloatingNotice testId="comp-back-to-record">
+            <Button size="lg" variant="ghost" data-testid="comp-back-to-record-btn" style={{ boxShadow: "0 2px 10px rgba(0,0,0,.3)" }}
+              onClick={() => { setPanelTab("comp"); setSitesPanelOpen(true); }}>&larr; Back to record</Button>
           </FloatingNotice>
         )}
         {visible && isActive && backupNotice && !err && (

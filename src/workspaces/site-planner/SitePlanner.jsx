@@ -1728,6 +1728,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const ensureBasemapOn = useCallback(() => setBasemapSrc((s) => (s === "off" ? "esri" : s)), []);
   const [layersOpen, setLayersOpen] = useState(false); // planner Layers control expanded
   const [viewMenuOpen, setViewMenuOpen] = useState(false); // on-canvas View (eye) menu expanded (B653)
+  const viewMenuOpenRef = useRef(false); viewMenuOpenRef.current = viewMenuOpen;
+  const layersOpenRef = useRef(false); layersOpenRef.current = layersOpen;
   /* NEW-2 — the sub-pixel shift that welds the DRAWING onto wherever Leaflet actually
    * seated the basemap. Measured (never assumed) after every basemap commit and every
    * gesture transform, and applied as a CSS translate on the SVG canvas only: `view` stays
@@ -6539,6 +6541,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // the ✕ does). It runs BEFORE the catch-all below and consumes the key, so the panel can never
       // be a place you get stuck; a second Escape then falls through and deselects as always.
       if (e.key === "Escape" && inspectorShowingRef.current) { e.preventDefault(); closeInspector(); return; }
+      // QA 2026-12-14 — Escape closes the on-canvas View menu and the Imagery & Layers panel (they stayed
+      // open while Escape only disarmed the tool). Consumes the key like the inspector above, so a
+      // second Escape falls through and deselects as always.
+      if (e.key === "Escape" && (viewMenuOpenRef.current || layersOpenRef.current)) { e.preventDefault(); setViewMenuOpen(false); setLayersOpen(false); return; }
       if (e.key === "Escape") { setDraftPoly(null); setDraftRect(null); setDraftElPoly(null); setDraftRoadPts(null); branchSeedRef.current = null; setRoadVtxSel(null); setMeasDraft([]); setSplitPath([]); setCombineSel([]); setCalloutDraft(null); setAddLeaderFor(null); cancelEditCallout(); setMkRect(null); setMkPoly(null); setMkFreehand(null); setEaseDraft(null); setEaseEdges(null); setEaseMenu(false); setMarquee(null); setMulti([]); setDrillId(null); setPrintMode(false); setPrintFrame(null); setIdentifyMode(false); setIdentifyRes(null); setAttachFor(null); setAlignFor(null); setPobMode(null); setOvCalib(null); setOverlapWarn(""); setSel(null); setTypeMenu(null); setParcelMenu(null); setSelVtx(null); setVtxMenu(null); setInsHint(null); setToolMenu(false); setMeasureMenu(false); setOvMenu(null); setOvAlignBase(null); setBoundaryEdit(false); setMergePick(false); setGisHit(null); spaceRef.current = false; setSpacePan(false); abortGesture(); setTool("select"); lastTapRef.current = { ...EMPTY_TAP }; }
       if (e.key.startsWith("Arrow") && (multi.length > 1 || sel?.kind === "el")) { e.preventDefault(); nudgeSel(e.key, e.shiftKey ? 10 : 1); return; }
       if ((e.key === "Backspace" || e.key === "Delete") && removeLastVertex()) { e.preventDefault(); return; } // undo the last placed vertex mid-draw
@@ -25804,7 +25810,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {/* ── 3. Common actions — separated by ONE rule. ── */}
                   <div style={{ height: 1, background: PAL.panelLine, margin: "4px 0" }} />
                   {miRow({ icon: <PropertiesIcon />, text: "Properties…", onClick: () => { setSel({ kind: "el", id: typeMenu.id }); openInspector(); setTypeMenu(null); } })}
-                  {miRow({ icon: <CopyIcon />, text: "Copy", onClick: () => { copyRef({ kind: "el", id: typeMenu.id }); setTypeMenu(null); } })}
+                  {miRow({ icon: <CopyIcon />, text: "Copy", hint: `${MOD_LABEL}C`, onClick: () => { copyRef({ kind: "el", id: typeMenu.id }); setTypeMenu(null); } })}
                   {miRow({ icon: <MenuDuplicateIcon />, text: "Duplicate", hint: `${MOD_LABEL}D`, onClick: () => { duplicateEl(typeMenu.id); setTypeMenu(null); } })}
                   {miRow({ icon: <LockGlyph locked={!!t.locked} size={14} />, text: t.locked ? "Unlock" : "Lock", onClick: () => { toggleLock(typeMenu.id); setTypeMenu(null); } })}
                   {t.type === "trailer" && miRow({ icon: <LabelIcon />, text: t.labelHidden ? "Show label" : "Hide label", testId: "el-menu-label-toggle", onClick: () => { toggleElLabel(typeMenu.id); setTypeMenu(null); } })}
@@ -25812,7 +25818,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {t.attachedTo
                     ? miRow({ icon: <DetachIcon />, text: "Detach", onClick: () => { detach(typeMenu.id); setTypeMenu(null); } })
                     : miRow({ icon: <AttachIcon />, text: "Attach to…", onClick: () => { setAttachFor(typeMenu.id); setTypeMenu(null); } })}
-                  {miRow({ icon: <MenuDeleteIcon />, text: "Delete", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {miRow({ icon: <MenuDeleteIcon />, text: "Delete", hint: "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
                 </>
               );
             })()}
