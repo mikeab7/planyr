@@ -1,5 +1,5 @@
 import { HDARK, HEALTH, HK, MENU_STOPS_GRID, NO_AUTOFILL, anchorHidden, anchorSurroundings, useAnchoredPopover } from "../common.jsx";
-import { parsePreds } from "../../../../shared/schedule/engine/predecessors.js";
+import { lagWords, parsePreds, parsePredsChecked } from "../../../../shared/schedule/engine/predecessors.js";
 import { ROW_H } from "../layout.js";
 import { exposeToHarness } from "../harnessGlobals.js";
 
@@ -247,8 +247,7 @@ export const predLagPlainEnglish = raw => {
                    FF:`As task ${p.id} finishes`,   SF:`Until task ${p.id} starts` }[p.type]
                  || `After task ${p.id} finishes`;
     if (!p.lag) return base;
-    const n = Math.abs(p.lag), unit = p.lagUnit === "calendar" ? "calendar" : "working";
-    const days = `${n} ${unit} day${n === 1 ? "" : "s"}`;
+    const days = lagWords(p);
     return p.lag > 0 ? `${base}, then ${days}` : `${base}, ${days} earlier`;
   }).join(" · ");
 };
@@ -256,25 +255,27 @@ export const predLagPlainEnglish = raw => {
 // overflow:hidden while this cell is being edited so the hint can escape the 24px row.
 export function PredEditor({ seedVal, taskId, colKey, commit, commitAndAdvance, setEdit, tabStep }) {
   const [hint, setHint] = useState(() => predLagPlainEnglish(seedVal));
+  const [bad, setBad] = useState("");   // what is wrong with the typed text, set only after a failed save (the text is kept)
   return (
     <React.Fragment>
       <input {...NO_AUTOFILL} autoFocus className="ei"
-        placeholder="e.g. 2, 3SS, 4FF+2d  ·  add 'cd' for calendar days"
+        placeholder="e.g. 2, 3SS, 4FF+2d, 12FS+6mo"
         defaultValue={seedVal}
-        onChange={e => setHint(predLagPlainEnglish(e.target.value))}
-        onBlur={e => commit(taskId, colKey, e.target.value)}
+        onChange={e => { setHint(predLagPlainEnglish(e.target.value)); setBad(""); }}
+        onBlur={e => { if (commit(taskId, colKey, e.target.value) === false) setBad(parsePredsChecked(e.target.value).errors.join(" · ")); }}
         onKeyDown={e => {
-          if (e.key === "Enter")  { e.nativeEvent.stopImmediatePropagation(); commitAndAdvance(taskId, colKey, e.target.value); return; }
+          if (e.key === "Enter")  { e.nativeEvent.stopImmediatePropagation(); const t = e.target.value; if (parsePredsChecked(t).errors.length) { setBad(parsePredsChecked(t).errors.join(" · ")); commit(taskId, colKey, t); return; } commitAndAdvance(taskId, colKey, t); return; }
           if (e.key === "Escape") { e.nativeEvent.stopImmediatePropagation(); setEdit(null); return; }
-          if (e.key === "Tab")    { e.preventDefault(); e.nativeEvent.stopImmediatePropagation(); commit(taskId, colKey, e.target.value); tabStep(e.shiftKey); }
+          if (e.key === "Tab")    { e.preventDefault(); e.nativeEvent.stopImmediatePropagation(); if (commit(taskId, colKey, e.target.value) === false) { setBad(parsePredsChecked(e.target.value).errors.join(" · ")); return; } tabStep(e.shiftKey); }
         }} />
       <div style={{ position:"absolute", top:"100%", left:0, marginTop:2, zIndex:40,
         minWidth:210, maxWidth:340, background:"var(--surf,#f6f8fa)",
         border:"1px solid var(--bd2,#d0d7de)", borderRadius:6, boxShadow:"0 4px 14px rgba(0,0,0,0.14)",
         padding:"6px 9px", fontSize:11, lineHeight:1.45, textAlign:"left", whiteSpace:"normal",
         pointerEvents:"none", fontFamily:"'Inter', system-ui, sans-serif" }}>
+        {bad ? <div style={{ fontWeight:600, color:"var(--danger,#d83a3a)", marginBottom:3 }}>{bad}. Not saved yet: fix it or press Esc to cancel.</div> : null}
         {hint ? <div style={{ fontWeight:600, color:"var(--txt,#1f2328)", marginBottom:3 }}>{hint}</div> : null}
-        <div style={{ color:"var(--mut,#57606a)" }}>'d' = working days · 'cd' = calendar days (weekends counted)</div>
+        <div style={{ color:"var(--mut,#57606a)" }}>'d' = working days · 'w' = weeks · 'cd' = calendar days · 'mo' = calendar months</div>
       </div>
     </React.Fragment>
   );

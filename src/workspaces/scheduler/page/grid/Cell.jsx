@@ -2,7 +2,7 @@ import { ROW_H } from "../layout.js";
 import { fmtD, toShortDate } from "../../../../shared/schedule/engine/tasks.js";
 import { ContactPicker, DepCell, HEALTH, NO_AUTOFILL } from "../common.jsx";
 import { ownerDisplayParts, ownerListOf } from "../../../../shared/schedule/engine/owners.js";
-import { durTooltip, fmtPreds, fmtTaskDuration, normPreds, taskDurUnit, taskDurValue } from "../../../../shared/schedule/engine/predecessors.js";
+import { durTooltip, fmtPreds, lagWords, fmtTaskDuration, normPreds, taskDurUnit, taskDurValue } from "../../../../shared/schedule/engine/predecessors.js";
 import { MEETING_BODY_INDEX, agendaLeadSummary, cadenceSummary, dropDuplicateLagPatch, findMeetingBodyElsewhere, meetingBindingTrace, meetingBoundInfo, meetingCostDays, meetingDoubleLagFlag, meetingFloatBD, startIsPinned, unpinStartPatch } from "../../../../shared/schedule/engine/meetings.js";
 import { fdLocal } from "../../../../shared/schedule/engine/calendar.js";
 import { effectivePercentComplete } from "../../../../shared/schedule/healthEngine.js";
@@ -307,7 +307,7 @@ export function Cell({task, col, colMasterIdxs, edit, setEdit, commit, commitAnd
             if (trace && trace.driver) {
               const { dep, predTask } = trace.driver;
               const typeWord = {FS:"finish-to-start", SS:"start-to-start", FF:"finish-to-finish", SF:"start-to-finish"}[(dep.type||"FS").toUpperCase()] || "finish-to-start";
-              const lagPhrase = dep.lag ? `, plus a ${Math.abs(dep.lag)}-${dep.lagUnit === "calendar" ? "calendar" : "working"}-day lag (${typeWord}),` : ` (${typeWord}, no lag)`;
+              const lagPhrase = dep.lag ? `, plus a lag of ${lagWords(dep)} (${typeWord}),` : ` (${typeWord}, no lag)`;
               traceLines.push(`Driven by "${predTask.name || "task " + predTask.id}", finishing ${fmtD(predTask.end || predTask.start)}${lagPhrase} ready no earlier than ${fmtD(trace.earliestDate)}.`);
               if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map(sk => `${fmtD(sk.meetingDate)} (agenda closed ${fmtD(sk.deadline)}, before the packet was ready)`).join("; ")}.`);
             }
