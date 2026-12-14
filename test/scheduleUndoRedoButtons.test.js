@@ -1,4 +1,5 @@
 // Schedule header Undo / Redo buttons: one history stack shared with Ctrl+Z / Ctrl+Y, bridged to the shell.
+// source-scan: the Undo/Redo bridge is wiring between the iframe page and the shell header; a real-browser check drives the behaviour after deploy.
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 
