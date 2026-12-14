@@ -10,7 +10,7 @@
  *   <TrashNotice>       — the loud failure / stranded-bytes rail (never a silent dead click)
  *   <UndoToast>         — ~10s "Moved … to Recently deleted · Undo"
  *   <RecentlyDeletedList> — the bin: Restore + Delete forever (two-step)
- *   <DeleteButton>      — the ✕ with the confirm, for any file row (44px target on coarse pointers)
+ *   <DeleteButton> + <RowDeleteMenu> — the ⋯ / right-click delete with its two-step confirm, for a Home / Reviews-menu row (44px target on coarse pointers)
  */
 import { useEffect, useRef, useState } from "react";
 import { deleteReview, restoreReview, purgeReview } from "../../doc-review/lib/reviewStore.js";
@@ -19,6 +19,8 @@ import { friendlySaveError } from "../../../shared/sitePlans/lib/overlayErrors.j
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { useToast } from "../../../shared/ui/Toast.jsx";
+import ContextMenu from "../../../shared/ui/ContextMenu.jsx";
+import { menuPanelStyle, MenuItem } from "../../../shared/ui/controls.jsx";
 
 export const FileTypeIcon = ({ kind }) => (
   <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"
@@ -183,12 +185,15 @@ export function RecentlyDeletedList({ rows, pendingPurge, setPendingPurge, onRes
   );
 }
 
-/* The ✕ + its two-step confirm for one file row. `armed` = this row's confirm is showing. The 44px coarse-pointer
- * target comes from the `.trash-del` rule in index.css (a media query — inline styles cannot express it). */
-export function DeleteButton({ id, armed, onArm, onCancel, onConfirm, label = "file" }) {
+/* A file row's delete, the same way the Library file list does it (owner direction 2026-10-15: no inline ✕ on file rows,
+ * delete lives in the row's ⋯ / right-click menu). NOT armed: a ⋯ that opens `RowDeleteMenu` through `onMenu(x, y)` (the row's own
+ * onContextMenu calls the same `onMenu`). Armed (the menu's Delete was picked): the two-step confirm, on its OWN full-width line
+ * so the file's name keeps all the room it had (a side-by-side confirm squeezed a long name down to its date — QA 2026-12-14). The
+ * 44px coarse-pointer rule covers the ⋯ and the confirm buttons; `.file-row` supplies the hover-only ⋯ (index.css). */
+export function DeleteButton({ id, armed, onCancel, onConfirm, onMenu, label = "file" }) {
   if (armed) {
     return (
-      <span style={{ flex: "none", display: "flex", alignItems: "center", gap: 5, fontSize: FONT_SIZE.label, color: "var(--text-secondary)", fontWeight: 700, whiteSpace: "nowrap" }}>
+      <span style={{ flex: "1 0 100%", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5, fontSize: FONT_SIZE.label, color: "var(--text-secondary)", fontWeight: 700, whiteSpace: "nowrap" }}>
         Move to Recently deleted?
         <button className="trash-del" onClick={() => onConfirm(id)} title="Yes — move it (restorable ~30 days)" aria-label={`Yes, move “${label}” to Recently deleted`} data-testid="trash-confirm" autoFocus
           style={{ border: "none", background: "transparent", color: "var(--danger-text)", cursor: "pointer", fontSize: FONT_SIZE.emphasis, fontWeight: 700, padding: 2 }}>✓</button>
@@ -197,7 +202,18 @@ export function DeleteButton({ id, armed, onArm, onCancel, onConfirm, label = "f
     );
   }
   return (
-    <button className="trash-del" onClick={() => onArm(id)} title="Delete (moves to Recently deleted)" aria-label={`Delete “${label}” (moves to Recently deleted)`} data-testid="trash-delete"
-      style={{ flex: "none", border: "none", background: "transparent", color: "var(--danger-text)", cursor: "pointer", fontSize: FONT_SIZE.display, padding: 3 }}>✕</button>
+    <button className="trash-del file-kebab" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onMenu?.(r.left, r.bottom); }}
+      aria-label={`More actions for “${label}”`} aria-haspopup="menu" title="More actions" data-testid="trash-kebab"
+      style={{ flex: "none", border: "none", background: "transparent", cursor: "pointer", color: "var(--text-secondary)", fontSize: FONT_SIZE.display, fontWeight: 700, lineHeight: 1, padding: "2px 7px", borderRadius: RADIUS.md }}>⋯</button>
+  );
+}
+
+/* The row's ⋯ / right-click menu: one item, Delete (which arms the confirm above). The shared ContextMenu primitive, like the file list's. */
+export function RowDeleteMenu({ x, y, title, onClose, onDelete }) {
+  return (
+    <ContextMenu x={x} y={y} onClose={onClose} minWidth={190} zIndex={5000} className="" role="menu" ariaLabel={`Actions for ${title}`} testId="trash-row-menu" panelStyle={menuPanelStyle}>
+      <div style={{ padding: "4px 10px 6px", fontSize: 11, fontWeight: 700, color: "var(--text-tertiary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 260 }}>{title}</div>
+      <MenuItem role="menuitem" data-testid="trash-delete" autoFocus onClick={onDelete} style={{ color: "var(--danger-text)" }}>Delete…</MenuItem>
+    </ContextMenu>
   );
 }

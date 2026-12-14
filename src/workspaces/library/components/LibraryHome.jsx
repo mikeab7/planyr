@@ -23,7 +23,7 @@ import { listPins, removePin, subscribePins, pinnedFolderLabel } from "../../../
 import { listFolders } from "../lib/folders.js";
 import { listRecents } from "../../../shared/recents/recentDocs.js";
 import { listReviews, listDeletedReviews } from "../../doc-review/lib/reviewStore.js";
-import { useReviewTrash, useUndoToast, TrashNotice, RecentlyDeletedList, DeleteButton } from "./ReviewTrash.jsx";
+import { useReviewTrash, useUndoToast, TrashNotice, RecentlyDeletedList, DeleteButton, RowDeleteMenu } from "./ReviewTrash.jsx";
 import { listProjects as listLocalProjects, listTrackedProjects } from "../../../shared/projects/projects.js";
 import { useProjectNames } from "../../../shared/names/names.js";
 import { reportClientEvent } from "../../../shared/telemetry/clientErrors.js";
@@ -70,9 +70,10 @@ function TypeTag({ doc }) {
 export function FileCard({ pin, doc, missing = !doc, projectName, when, onOpen, onUnpin, trash, opening = false }) {
   const title = doc ? (doc.title || doc.item || "Untitled drawing") : (pin?.label || "Missing drawing");
   return (
-    <div style={{ ...cardBase, cursor: missing ? "default" : opening ? "progress" : "pointer" }} onClick={missing ? undefined : (e) => { if (e.target === e.currentTarget) onOpen?.(); }}>
+    <div className="file-row" data-menu-open={trash?.menuOpen ? "1" : undefined} style={{ ...cardBase, flexWrap: "wrap", cursor: missing ? "default" : opening ? "progress" : "pointer" }} onClick={missing ? undefined : (e) => { if (e.target === e.currentTarget) onOpen?.(); }}
+      onContextMenu={trash && doc ? (e) => { e.preventDefault(); trash.onMenu(e.clientX, e.clientY); } : undefined}>
       <button onClick={missing ? undefined : onOpen} disabled={missing} aria-busy={opening || undefined} title={missing ? undefined : "Open in Review"}
-        style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 9, textAlign: "left", border: "none", background: "transparent", padding: 0, fontFamily: "inherit", cursor: missing ? "default" : "pointer" }}>
+        style={{ flex: "1 1 160px", minWidth: 0, display: "flex", alignItems: "center", gap: 9, textAlign: "left", border: "none", background: "transparent", padding: 0, fontFamily: "inherit", cursor: missing ? "default" : "pointer" }}>
         <span aria-hidden style={{ flex: "none", color: "var(--accent-library-text)" }}>📄</span>
         <span style={{ minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: missing ? "var(--text-secondary)" : "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -116,7 +117,8 @@ function FolderCard({ pin, label, projectName, onOpen, onUnpin }) {
 export function UnfiledCard({ doc, projects = [], busy = false, onOpen, onMove, onHistory, trash, opening = false }) {
   const title = doc.title || doc.sfile || doc.item || "Untitled file";
   return (
-    <div data-testid="unfiled-row" data-review-id={doc.id} style={{ ...cardBase, cursor: opening ? "progress" : "pointer", flexWrap: "wrap" }} onClick={(e) => { if (e.target === e.currentTarget) onOpen?.(); }}>
+    <div className="file-row" data-testid="unfiled-row" data-review-id={doc.id} data-menu-open={trash?.menuOpen ? "1" : undefined} style={{ ...cardBase, cursor: opening ? "progress" : "pointer", flexWrap: "wrap" }} onClick={(e) => { if (e.target === e.currentTarget) onOpen?.(); }}
+      onContextMenu={trash ? (e) => { if (e.target.closest && e.target.closest("select")) return; e.preventDefault(); trash.onMenu(e.clientX, e.clientY); } : undefined}>
       <button onClick={onOpen} aria-busy={opening || undefined} title="Open in Review"
         style={{ flex: "1 1 160px", minWidth: 0, display: "flex", alignItems: "center", gap: 9, textAlign: "left", border: "none", background: "transparent", padding: 0, fontFamily: "inherit", cursor: "pointer", color: "inherit" }}>
         <span aria-hidden style={{ flex: "none", color: "var(--accent-library-text)" }}>📄</span>
@@ -210,7 +212,10 @@ export default function LibraryHome({ uid = null, active = true, onOpenFile, onO
   };
   const trash = useReviewTrash({ titleOf: (id) => { const d = byId.get(id); return d && (d.title || d.sfile || d.item); }, refresh: reloadAll });
   useUndoToast(trash.undoDel, trash.undoDelete, () => trash.setUndoDel(null));
-  const rowTrash = (id) => ({ armed: trash.pendingDel === id, onArm: trash.setPendingDel, onCancel: () => trash.setPendingDel(null), onConfirm: trash.del });
+  // The row's ⋯ / right-click menu (one shared ContextMenu, rendered once below); its Delete arms the row's confirm.
+  const [rowMenu, setRowMenu] = useState(null); // { id, x, y }
+  const rowTrash = (id) => ({ armed: trash.pendingDel === id, onArm: trash.setPendingDel, onCancel: () => trash.setPendingDel(null), onConfirm: trash.del,
+    onMenu: (x, y) => setRowMenu({ id, x, y }), menuOpen: rowMenu?.id === id });
   const docProject = (doc, fallback) => (doc && (doc.project_id || doc.projectId)) || fallback || null;
   const openHistory = (id) => { const doc = byId.get(id); onOpenHistory?.(doc || { id, project_id: null }); }; // B2034128
   const openDoc = (id, fallbackProjectId) => {
@@ -432,6 +437,11 @@ export default function LibraryHome({ uid = null, active = true, onOpenFile, onO
         </>)}
       </div>
     </div>
+    {rowMenu && (() => {
+      const d = byId.get(rowMenu.id);
+      const title = (d && (d.title || d.sfile || d.item)) || "file";
+      return <RowDeleteMenu x={rowMenu.x} y={rowMenu.y} title={title} onClose={() => setRowMenu(null)} onDelete={() => { trash.setPendingDel(rowMenu.id); setRowMenu(null); }} />;
+    })()}
     </div>
   );
 }

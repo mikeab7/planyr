@@ -105,7 +105,7 @@ try {
   const rec0 = await recentTitles(page);
   ok("Recent lists the 3 seeded recents", rec0.length === 3, JSON.stringify(rec0));
 
-  const delBtns = await page.locator('[data-testid="library-home"] [data-testid="trash-delete"]').count();
+  const delBtns = await page.locator('[data-testid="library-home"] [data-testid="trash-kebab"]').count();
   ok("a delete ✕ is present on every Recent row (3) and every Unfiled row (4)", delBtns === 7, `${delBtns} found`);
   const first = page.locator('[data-testid="unfiled-row"] [data-testid="trash-delete"]').first();
   ok('the ✕ carries title "Delete (moves to Recently deleted)"', (await first.getAttribute("title")) === "Delete (moves to Recently deleted)");
@@ -125,7 +125,7 @@ try {
 
   /* ── 2. in BOTH Recent and Unfiled: no ghost ───────────────────────────────────────────── */
   const bothRow = page.locator('[data-testid="unfiled-row"][data-review-id="u-both"]');
-  await bothRow.locator('[data-testid="trash-delete"]').click(); await bothRow.locator('[data-testid="trash-confirm"]').click(); await settle(page);
+  await bothRow.locator('[data-testid="trash-kebab"]').click(); await page.locator('[data-testid="trash-delete"]').click(); await bothRow.locator('[data-testid="trash-confirm"]').click(); await settle(page);
   ok("Recent+Unfiled: gone from Unfiled", !(await unfiledIds(page)).includes("u-both"));
   ok("Recent+Unfiled: gone from Recent (no ghost)", !(await recentTitles(page)).some((t) => /In Recent AND Unfiled/.test(t)), JSON.stringify(await recentTitles(page)));
 
@@ -153,7 +153,7 @@ try {
   const proj = page.locator('[data-testid="library-home"] >> text=Project drawing').first();
   ok("a project's file shows in Recent with its delete ✕", await proj.count() === 1);
   const card = proj.locator("xpath=ancestor::div[.//button[@title='Open in Review']][1]");
-  await card.locator('[data-testid="trash-delete"]').click(); await card.locator('[data-testid="trash-confirm"]').click(); await settle(page);
+  await card.locator('[data-testid="trash-kebab"]').click(); await page.locator('[data-testid="trash-delete"]').click(); await card.locator('[data-testid="trash-confirm"]').click(); await settle(page);
   ok("project file: soft-deleted, project_id untouched", !!dbRow("p-pdf").deleted_at && dbRow("p-pdf").project_id === PROJ);
   ok("project file: PATCH body is only deleted_at (nothing else rewritten)", Object.keys(JSON.parse(patches(wire).at(-1).body)).join() === "deleted_at");
   await pill.click(); await settle(page, 300);
@@ -164,14 +164,14 @@ try {
   /* ── 6. DOCX + PDF deletes ──────────────────────────────────────────────────────────────── */
   for (const id of ["u-docx", "u-pdf"]) {
     const r = page.locator(`[data-testid="unfiled-row"][data-review-id="${id}"]`);
-    await r.locator('[data-testid="trash-delete"]').click(); await r.locator('[data-testid="trash-confirm"]').click(); await settle(page);
+    await r.locator('[data-testid="trash-kebab"]').click(); await page.locator('[data-testid="trash-delete"]').click(); await r.locator('[data-testid="trash-confirm"]').click(); await settle(page);
     ok(`${id}: soft-deleted + left Unfiled`, !!dbRow(id).deleted_at && !(await unfiledIds(page)).includes(id));
   }
 
   /* ── 7. a failed delete is loud and the row stays ──────────────────────────────────────── */
   control.failWrites = true;
   const keep = page.locator('[data-testid="unfiled-row"][data-review-id="u-both"]');
-  await keep.locator('[data-testid="trash-delete"]').click(); await keep.locator('[data-testid="trash-confirm"]').click(); await settle(page);
+  await keep.locator('[data-testid="trash-kebab"]').click(); await page.locator('[data-testid="trash-delete"]').click(); await keep.locator('[data-testid="trash-confirm"]').click(); await settle(page);
   ok("failed delete: a visible notice, and the row is still listed", (await page.locator('[data-testid="trash-notice"]').count()) === 1 && (await unfiledIds(page)).includes("u-both") && dbRow("u-both").deleted_at === null);
   control.failWrites = false;
   await page.screenshot({ path: "ui-audit/screens/library/home-delete.png" }).catch(() => {});
@@ -198,7 +198,7 @@ try {
   if (!dbRow("u-png")) tables.doc_reviews.push(row("u-png", "Unfiled photo", "photo.png"));
   ({ ctx, page } = await newContext(browser, { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } }));
   ok("coarse pointer is really emulated", await page.evaluate(() => matchMedia("(pointer: coarse)").matches));
-  const boxes = await page.locator('[data-testid="library-home"] [data-testid="trash-delete"]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+  const boxes = await page.locator('[data-testid="library-home"] [data-testid="trash-kebab"]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
   ok("every ✕ is at least 44×44 on a coarse pointer", boxes.length >= 5 && boxes.every(([w, h]) => w >= 44 && h >= 44), JSON.stringify(boxes));
   await ctx.close();
 } finally { await browser.close(); }
