@@ -41,7 +41,7 @@ export function celebrateTaskComplete(taskName) {
     // textContent (not innerHTML) so task names can never inject markup
     const text = document.createElement("span");
     const nameEl = document.createElement("div");
-    nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:#1f2328;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35;";
+    nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:var(--txt);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35;";
     nameEl.textContent = (taskName || "Task").toString();
     const subEl = document.createElement("div");
     subEl.style.cssText = "font-size:11px;font-weight:500;color:#15803d;line-height:1.35;";
@@ -138,7 +138,7 @@ export function notifyRowsDeleted(rowCount, totalCount) {
 
     const text = document.createElement("span");
     const nameEl = document.createElement("div");
-    nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:#1f2328;line-height:1.35;";
+    nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:var(--txt);line-height:1.35;";
     nameEl.textContent = rowCount === 1 ? "1 row deleted" : `${rowCount} rows deleted`;
     const subEl = document.createElement("div");
     subEl.style.cssText = "font-size:11px;font-weight:500;color:#57606a;line-height:1.35;";
@@ -178,7 +178,7 @@ export function notifyRowsDeleted(rowCount, totalCount) {
 const FOOTER_BTN_STYLE = {
   fontSize:12, width:150, height:34, display:'flex', alignItems:'center', justifyContent:'center',
   borderRadius:6, fontFamily:'inherit', fontWeight:600, cursor:'pointer',
-  border:'1px solid #e5e7eb', background:'var(--bg)', color:'#374151',
+  border:'1px solid #e5e7eb', background:'var(--bg)', color:'var(--txt)',
 };
 export function SuccessorPromptModal({ prompt, updateTask, onClose, onOpenTask }) {
   const { completedTask, projId, projName, successors } = prompt;
@@ -239,7 +239,7 @@ export function SuccessorPromptModal({ prompt, updateTask, onClose, onOpenTask }
           <button data-successor-pill="nochange" tabIndex={-1} onClick={()=>pick(null)}
             style={{...ring(cur===null),fontSize:10,padding:'3px 8px',borderRadius:12,fontFamily:'inherit',cursor:'pointer',
               border: cur===null?'1.5px solid #6366f1':'1px solid #d1d5db',
-              background:cur===null?'#eef2ff':'#f9fafb',
+              background:cur===null?'var(--row-focus)':'var(--surf)',
               color:cur===null?'#4f46e5':'#6b7280',fontWeight:cur===null?600:400}}>
             No change
           </button>
@@ -252,7 +252,7 @@ export function SuccessorPromptModal({ prompt, updateTask, onClose, onOpenTask }
               style={{...ring(sel),display:'flex',alignItems:'center',gap:5,fontSize:10,padding:'3px 9px',
                 borderRadius:12,fontFamily:'inherit',cursor:'pointer',
                 border: sel?`1.5px solid ${h.dot==='#ffffff'?'#d1d5db':h.dot}`:'1px solid #e5e7eb',
-                background:sel?h.bar:'#f9fafb',
+                background:sel?h.bar:'var(--surf)',
                 color:sel?HDARK[o.k]:'#6b7280',fontWeight:sel?600:400}}>
               <span style={{width:7,height:7,borderRadius:'50%',flexShrink:0,
                 background:h.dot==='#ffffff'?'#d1d5db':h.dot}} />
@@ -270,11 +270,11 @@ export function SuccessorPromptModal({ prompt, updateTask, onClose, onOpenTask }
       <div data-successor-row={task.id} data-successor-active={activeId===task.id?'1':undefined}
         onMouseDown={()=>setActiveId(task.id)}
         style={{padding:'10px 14px',borderRadius:7,marginBottom:8,
-        background:accent?'#fafbff':'#f9fafb',
+        background:accent?'var(--row-focus)':'var(--surf)',
         border:`1px solid ${accent?'#e0e4f8':'#e5e7eb'}`,
         borderLeft:activeId===task.id&&rowOrder.length>1?'3px solid #4f46e5':undefined}}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
-          <div style={{fontWeight:500,fontSize:13,color:'#1f2328',flex:1,minWidth:0,
+          <div style={{fontWeight:500,fontSize:13,color:'var(--txt)',flex:1,minWidth:0,
             overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={task.name}>
             {task.name}
           </div>
@@ -336,7 +336,7 @@ export function SuccessorPromptModal({ prompt, updateTask, onClose, onOpenTask }
               </div>
               <div>
                 <div style={{fontSize:11,fontWeight:600,color:'#16a34a',textTransform:'uppercase',letterSpacing:'.05em',marginBottom:2}}>Task Completed</div>
-                <div style={{fontSize:14,fontWeight:600,color:'#1f2328',maxWidth:340,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={completedTask.name}>{completedTask.name}</div>
+                <div style={{fontSize:14,fontWeight:600,color:'var(--txt)',maxWidth:340,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={completedTask.name}>{completedTask.name}</div>
               </div>
             </div>
             <button onClick={onClose} style={{background:'none',border:'none',cursor:'pointer',color:'#9ca3af',fontSize:18,padding:'4px',borderRadius:4,lineHeight:1,flexShrink:0}}
@@ -367,7 +367,7 @@ export function SuccessorPromptModal({ prompt, updateTask, onClose, onOpenTask }
             press Update Successors — same outcome), and having it as its own control broke the
             row's visual balance. Completing a successor is still one click away; it just no
             longer gets its own footer button. */}
-        <div style={{padding:'12px 20px',borderTop:'1px solid #e5e7eb',display:'flex',alignItems:'center',justifyContent:'flex-end',gap:8,background:'#f9fafb',flexShrink:0}}>
+        <div style={{padding:'12px 20px',borderTop:'1px solid var(--bd)',display:'flex',alignItems:'center',justifyContent:'flex-end',gap:8,background:'var(--surf)',flexShrink:0}}>
           <span style={{fontSize:11,color:'#9ca3af',marginRight:'auto'}}>
             {changeCount>0?`${changeCount} update${changeCount!==1?'s':''} pending`:'No changes'}
           </span>
@@ -412,12 +412,12 @@ export function DeleteChildrenModal({ rowCount, totalCount, onCascade, onPromote
         tabIndex={-1} ref={el=>el?.focus()}
         onKeyDown={e=>{ if (e.key==='Escape') onCancel(); }}>
         <div style={{padding:'18px 20px 14px',borderBottom:'1px solid #e5e7eb'}}>
-          <div style={{fontSize:14,fontWeight:600,color:'#1f2328'}}>{title}</div>
+          <div style={{fontSize:14,fontWeight:600,color:'var(--txt)'}}>{title}</div>
           <div style={{fontSize:12,color:'#6b7280',marginTop:6}}>
             {body} Delete them too, or keep them — they'll move up to this task's parent, in the same order.
           </div>
         </div>
-        <div style={{padding:'14px 20px',display:'flex',alignItems:'center',justifyContent:'flex-end',gap:8,background:'#f9fafb'}}>
+        <div style={{padding:'14px 20px',display:'flex',alignItems:'center',justifyContent:'flex-end',gap:8,background:'var(--surf)'}}>
           <button data-delete-children-choice="cancel" onClick={onCancel} style={FOOTER_BTN_STYLE}
             onMouseEnter={e=>e.currentTarget.style.borderColor='#6b7280'} onMouseLeave={e=>e.currentTarget.style.borderColor='#e5e7eb'}>
             Cancel
@@ -486,7 +486,7 @@ export function MoveToModal({ tasks, sourceIds, onCommit, onCancel }) {
           if (e.key === 'Enter')    { e.preventDefault(); commit(options[hi]?.id); return; }
         }}>
         <div style={{padding:'14px 16px 10px',borderBottom:'1px solid #e5e7eb'}}>
-          <div style={{fontSize:14,fontWeight:600,color:'#1f2328',marginBottom:8}}>
+          <div style={{fontSize:14,fontWeight:600,color:'var(--txt)',marginBottom:8}}>
             Move {sourceIds.length > 1 ? `${sourceIds.length} tasks` : "task"} to…
           </div>
           <input {...NO_AUTOFILL} ref={inputRef} value={query} onChange={e=>{setQuery(e.target.value); setHi(0);}}
@@ -498,13 +498,13 @@ export function MoveToModal({ tasks, sourceIds, onCommit, onCancel }) {
           {options.map((o, i) => (
             <div key={o.id ?? '__top'} data-move-to-option={o.id ?? "top"} onMouseEnter={()=>setHi(i)} onClick={()=>commit(o.id)}
               style={{padding:'6px 14px',paddingLeft:14 + o.level * 16,fontSize:13,cursor:'pointer',
-                background: i === hi ? '#eff6ff' : 'transparent', color: o.id === null ? '#4b5563' : '#1f2328',
+                background: i === hi ? 'var(--row-focus)' : 'transparent', color: o.id === null ? 'var(--mut)' : 'var(--txt)',
                 fontStyle: o.id === null ? 'italic' : 'normal', whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
               {o.name}
             </div>
           ))}
         </div>
-        <div style={{padding:'10px 16px',display:'flex',justifyContent:'flex-end',gap:8,background:'#f9fafb',borderTop:'1px solid #e5e7eb'}}>
+        <div style={{padding:'10px 16px',display:'flex',justifyContent:'flex-end',gap:8,background:'var(--surf)',borderTop:'1px solid var(--bd)'}}>
           <button onClick={onCancel} style={FOOTER_BTN_STYLE}
             onMouseEnter={e=>e.currentTarget.style.borderColor='#6b7280'} onMouseLeave={e=>e.currentTarget.style.borderColor='#e5e7eb'}>
             Cancel

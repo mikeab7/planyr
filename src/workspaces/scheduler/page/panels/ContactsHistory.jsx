@@ -331,8 +331,8 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
         </div>
 
         {/* Banner */}
-        <div style={{padding:"10px 18px",fontSize:11,color:"var(--mut)",background:"#fafbfc",borderBottom:"1px solid var(--bd)",flexShrink:0}}>
-          Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as <code style={{background:"#eef2ff",padding:"1px 4px",borderRadius:2,fontSize:10}}>pre-restore</code>. For an offline copy, <strong>Backup file</strong> downloads everything as .json — <strong>Restore file</strong> loads one back.
+        <div style={{padding:"10px 18px",fontSize:11,color:"var(--mut)",background:"var(--surf)",borderBottom:"1px solid var(--bd)",flexShrink:0}}>
+          Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as <code style={{background:"var(--row-focus)",padding:"1px 4px",borderRadius:2,fontSize:10}}>pre-restore</code>. For an offline copy, <strong>Backup file</strong> downloads everything as .json — <strong>Restore file</strong> loads one back.
         </div>
 
         {/* Body */}
@@ -347,7 +347,7 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
           ) : (
             <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
               <thead>
-                <tr style={{background:"#fafbfc",borderBottom:"1px solid var(--bd)"}}>
+                <tr style={{background:"var(--surf)",borderBottom:"1px solid var(--bd)"}}>
                   <th style={{textAlign:"left",padding:"8px 12px",fontWeight:600,color:"var(--mut)",fontSize:10,textTransform:"uppercase",letterSpacing:".05em"}}>When</th>
                   <th style={{textAlign:"left",padding:"8px 12px",fontWeight:600,color:"var(--mut)",fontSize:10,textTransform:"uppercase",letterSpacing:".05em"}}>Schedule</th>
                   <th style={{textAlign:"left",padding:"8px 12px",fontWeight:600,color:"var(--mut)",fontSize:10,textTransform:"uppercase",letterSpacing:".05em"}}>Label</th>

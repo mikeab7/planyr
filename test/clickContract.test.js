@@ -215,7 +215,7 @@ describe("per-type click wiring (the pond regression, and the types the owner as
     // add/remove control (`gestureActionRef.current`), ahead of the resolution call below.
     // B2264880 — resolved into `t` first, so a double-click on empty land inside a lot can fall back to that lot.
     expect(SP).toMatch(/const onBgDouble = \(e\) => \{[\s\S]{0,1100}const t = resolveDoubleClickTarget\(hitStackAt\(e\.clientX, e\.clientY\), dblOpts\(e, e\.clientX, e\.clientY\)\);\s*\n\s*featureDoubleAction\(t \|\| interiorParcelTarget\(p2f\(e\.clientX, e\.clientY\)\), e\);/);
-    expect(SP, "a double-click mid-draw must still finish the shape, exactly like Enter").toMatch(/const onBgDouble = \(e\) => \{\s*\n\s*if \(finishActiveDrawing\(\)\) return;/);
+    expect(SP, "a double-click mid-draw must still finish the shape, exactly like Enter").toMatch(/const onBgDouble = \(e\) => \{\s*\n\s*if \(finishActiveDrawing\(true\)\) return;/);
     expect(SP, "the root resolver must use the browser's own hit-test, never a second geometric one").toMatch(/document\.elementsFromPoint\(x, y\)/);
     // Every family the resolver can name must actually be stamped on the render, or a double-click
     // there resolves to nothing at all.
