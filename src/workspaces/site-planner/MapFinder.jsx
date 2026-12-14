@@ -7,6 +7,7 @@ import { useCalibrationMarkers } from "./lib/useCalibrationMarkers.js";
 import { gestureJustEnded } from "./lib/handleGestureClock.js";
 import { validateName, announceNameNotice } from "../../shared/names/nameCore.js";
 import L from "leaflet";
+import { installLeafletPopupRelease } from "../../shared/basemaps/leafletPopupRelease.js";
 import "leaflet/dist/leaflet.css";
 import { COUNTIES, COUNTIES_MAP, stackRuleForCounty, candidateCountiesForPoint, lineNeighbourKeysForPoint, silentServerPhrase, sourceDisplayName, countyForView, countyKeyForName, countyKeyForNameLoaded, onParcelTablesLoaded, STATEWIDE_KEYS, SNAPSHOT_COUNTIES, isStatewideLayerUrl, trimLayerUrl, loadCountyPolygons, countyIdentity, ensureCountyGeometryAt, countyBboxIntersectsView, displaySourcesForView, statewideKeysForState, statewideBackupScope, displayFloorForView, displayMinZoomOf } from "./lib/counties.js";
 import { useParcelTablesVersion } from "./lib/useParcelTablesVersion.js";
@@ -180,6 +181,8 @@ import { holdNewZoomLevels } from "../../shared/map/steadyZoomLevels.js";
 import { lockstepZoomAnimation } from "../../shared/map/lockstepZoom.js";
 import { SQFT_PER_ACRE } from "../../shared/units/areaUnits.js";
 import { ringArea } from "./lib/ringMath.js";
+// B2671375 — a closed Leaflet popup must not keep eating Escape (see leafletPopupRelease.js).
+installLeafletPopupRelease(L);
 
 // Theme tokens (var(--…)) — MapFinder is DOM/inline-style only, so CSS vars resolve
 // and the panel themes live with no re-render. (B318)
