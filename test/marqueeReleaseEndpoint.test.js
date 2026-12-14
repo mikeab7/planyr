@@ -1,3 +1,4 @@
+// source-scan: the release endpoint is wiring inside a 24k-line component; the live drag-box check (verify on planyr.io) drives the real behaviour.
 // Select-multiple box: the release must use the endpoint written by the last pointer move
 // (drag.current.b), never only React state, which lags a fast flick (found by QA 2026-12-14).
 import { describe, it, expect } from "vitest";

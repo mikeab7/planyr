@@ -1,3 +1,4 @@
+// source-scan: the double-click finish is wiring inside a 24k-line component; the live check on planyr.io drives every polygon tool.
 // B2671374 — finishing a polygon with a double-click must not store the echo point (the second press
 // of the double-click lands ON the first). Enter and click-first-point have no echo and keep every point.
 import { describe, it, expect } from "vitest";
