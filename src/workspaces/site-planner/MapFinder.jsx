@@ -40,7 +40,7 @@ import { CONTROL_H, FONT_SIZE, SPACE } from "../../shared/ui/designTokens.js";
 // why its own RADIUS.control is deliberately overridden at every call site. (The collapsed
 // "Imagery & layers" corner chip is NOT rehomed onto `MenuTrigger` — measured, its own
 // MAP_CORNER_CHIP_STYLE is already byte-for-byte SIZE.md; see that constant's own note.)
-import { Button } from "../../shared/ui/controls.jsx";
+import { Button, Dialog } from "../../shared/ui/controls.jsx";
 import { NO_AUTOFILL } from "../../shared/ui/noAutofill.js";
 import { prefetchExtents, computeCoverage, boundsFromLeaflet, getNearbyRadiusMiles, subscribeRelevance } from "./lib/coverage.js";
 /* LAZY (B1064 tranche c). Converted in the same commit as SitePlanner.jsx's copy — see that
@@ -5852,23 +5852,25 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           />
         </ContextMenu>
       )}
+      {/* QA 2026-12-14 (B2671372) — was a hand-rolled overlay: no Escape, focus left on the page (so a
+          keyboard user could not reach Cancel/Delete), no role="dialog", raw hex, and titled "Delete
+          this site?" under a menu row that says "Delete project…". Now the shared Dialog primitive
+          (Escape closes, Tab is trapped, focus returns), named like the row that opened it. */}
       {confirmDel && (
-        <div onClick={() => setConfirmDel(null)} style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(20,18,15,0.5)", display: "grid", placeItems: "center" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--surface-raised)", borderRadius: RADIUS.lg, boxShadow: "0 18px 50px rgba(0,0,0,0.3)", padding: 20, width: 340, maxWidth: "92vw" }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: PAL.ink, marginBottom: 6 }}>Delete this site?</div>
-            <div style={{ fontSize: 12.5, color: PAL.muted, lineHeight: 1.5, marginBottom: 16 }}>“{confirmDel.site || confirmDel.name || "this site"}” and all of its plans move to Recently deleted. You can restore it from the project switcher for 30 days.</div>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button className="gbtn" style={{ padding: "8px 14px", fontSize: 12.5, borderRadius: RADIUS.md, border: `1px solid ${PAL.panelLine}`, background: "var(--surface-raised)", color: PAL.ink, cursor: "pointer", fontWeight: 600 }} onClick={() => setConfirmDel(null)}>Cancel</button>
-              <button style={{ padding: "8px 14px", fontSize: 12.5, borderRadius: RADIUS.md, border: "1px solid #b91c1c", background: "#b91c1c", color: "#fff", cursor: "pointer", fontWeight: 600 }} onClick={() => {
-                // NEW-4 — a pinned project that gets deleted must not leave a ghost pin (see the
-                // matching fix in ProjectBreadcrumb.jsx's doDelete, the same shared store).
-                if (pinnedSet.has(confirmDel.id)) togglePin(confirmDel.id);
-                onDeleteSite && onDeleteSite(confirmDel.id);
-                setConfirmDel(null);
-              }}>Delete</button>
-            </div>
+        <Dialog onClose={() => setConfirmDel(null)} label="Delete this project?" z={4000} width="min(340px, 92vw)" padding={20} testId="map-project-delete-confirm">
+          <div style={{ fontSize: 15, fontWeight: 700, color: PAL.ink, marginBottom: 6 }}>Delete this project?</div>
+          <div style={{ fontSize: 12.5, color: PAL.muted, lineHeight: 1.5, marginBottom: 16 }}>“{confirmDel.site || confirmDel.name || "this project"}” and all of its plans move to Recently deleted. You can restore it from the project switcher for 30 days.</div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <Button variant="secondary" autoFocus onClick={() => setConfirmDel(null)}>Cancel</Button>
+            <Button variant="danger" data-testid="map-project-delete-go" onClick={() => {
+              // NEW-4 — a pinned project that gets deleted must not leave a ghost pin (see the
+              // matching fix in ProjectBreadcrumb.jsx's doDelete, the same shared store).
+              if (pinnedSet.has(confirmDel.id)) togglePin(confirmDel.id);
+              onDeleteSite && onDeleteSite(confirmDel.id);
+              setConfirmDel(null);
+            }}>Delete</Button>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

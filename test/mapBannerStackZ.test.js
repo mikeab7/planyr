@@ -1,3 +1,4 @@
+// source-scan: JSX wiring (focus, key handler, z-order, which primitive renders) cannot run in node; this repo has no component-render environment. Live check on planyr.io covers behaviour.
 /* QA pass 2026-12-14 (F9) — the Map's bottom-left banner slot (share confirmation, sort/pin save warning, search error +
  * Try again) shares its left edge with the Sites panel, so it must sit in the ALERT band above the panel, never a bare
  * number under it. Source-asserted (MapFinder has no light mount path); the live check is the "…is no longer shared"

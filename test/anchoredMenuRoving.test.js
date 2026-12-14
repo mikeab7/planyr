@@ -1,3 +1,4 @@
+// source-scan: JSX wiring (focus, key handler, z-order, which primitive renders) cannot run in node; this repo has no component-render environment. Live check on planyr.io covers behaviour.
 /* QA pass 2026-12-14 (F4) — every AnchoredMenu (account menu, project switcher, rail flyouts) walks its rows with the
  * arrow keys, the same rule ContextMenu uses (`menuRoving.js`). Before this, typing in the project switcher's search
  * box left a keyboard user no way down into the results. Asserted on the source, like anchoredMenuScrimDismiss.test.js
