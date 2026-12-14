@@ -59,7 +59,8 @@
  * badge strings are pinned per shape against real recorded agency answers in
  * test/jurisdictionShapes.test.js. */
 
-import { municipalDisplayName, sortMunicipalNames, isNewYorkCity, nycBoroughOf } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
+import { isNewYorkCity, nycBoroughOf } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
+import { municipalDisplayFor, sortMunicipalFor } from "./ohioJurisdiction.js"; // NEW-1 (Ohio) — state-aware municipal names
 
 // The three separators, exported so no consumer re-types one and no test asserts a literal.
 export const SLOT_SEP = " · ";   // governing chain:  ·
@@ -120,8 +121,8 @@ function leadFor(model, shape) {
      * The remainder is named only when nothing else holds it — and it is never "unincorporated" or an ETJ. */
     const bare = String(model.splitNote || "").trim().replace(/^\((.*)\)$/, "$1");
     const note = bare ? ` (${bare})` : "";
-    const heldAll = sortMunicipalNames(gov).map(municipalDisplayName);
-    const partial = sortMunicipalNames(part).map((c) => `Part in ${municipalDisplayName(c)}${note}`);
+    const heldAll = sortMunicipalFor(model.state, gov).map((c) => municipalDisplayFor(model.state, c));
+    const partial = sortMunicipalFor(model.state, part).map((c) => `Part in ${municipalDisplayFor(model.state, c)}${note}`);
     return [...heldAll, ...partial, !gov.length ? model.remainderLabel : null].filter(Boolean);
   }
   if (shape === "split") {
@@ -152,7 +153,7 @@ function leadFor(model, shape) {
     /* NEW-1 (New Jersey + New York) — the municipality is named with its TYPE, as the state names it ("Township of Edison",
      * "Borough of Fort Lee"), never "City of Edison". New York's chain is several governments, each its own slot:
      * village → town ("Village of Pleasantville · Town of Mount Pleasant"). The state is not appended. */
-    return sortMunicipalNames(gov).map(municipalDisplayName);
+    return sortMunicipalFor(model.state, gov).map((c) => municipalDisplayFor(model.state, c));
   }
   if (gov.length) {
     /* NEW-1 (Georgia) — "City of X, GA". A consolidated city-county (Athens-Clarke, Augusta-Richmond,
@@ -175,7 +176,7 @@ function leadFor(model, shape) {
   if (list(model.etjReleased).length) return releasedText(list(model.etjReleased));
   /* NEW-1 (New Jersey + New York) — no ETJ, and NO unincorporated land. A confirmed NJ / NY point that no municipal layer named is a
    * data gap (open water, a boundary seam), said as exactly that — never "Unincorporated", which is false in both states. */
-  if (isMuni(model)) return "No municipality found";
+  if (isMuni(model)) return String(model.state).toUpperCase() === "OH" ? "No township found" : "No municipality found";
   /* NEW-1 (Tennessee) — a consolidated county (Davidson, Moore, Trousdale) has NO unincorporated land: a point in it that no city
    * polygon names is still inside the Metro government, and the lead says so ("Metro Lynchburg-Moore County, TN"). */
   if (isTn(model) && model.consolidated) return `${model.consolidated.label}, TN`;
@@ -200,7 +201,7 @@ const isTn = (model) => String(model.state || "").toUpperCase() === "TN";
 /* NEW-1 (New Jersey + New York) — municipal-form states: every acre is in a municipality, there is no ETJ, the municipality's type
  * is part of its name, and the county slot never leads. Deliberately NOT folded into `isGa` (whose branches say "Unincorporated
  * <County>, GA"). */
-const isMuni = (model) => ["NJ", "NY"].includes(String(model.state || "").toUpperCase());
+const isMuni = (model) => ["NJ", "NY", "OH"].includes(String(model.state || "").toUpperCase());
 const stateAbbr = (model) => String(model.state || "").toUpperCase();
 const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
@@ -289,7 +290,7 @@ export function formatJurisdictionLabel(model = {}) {
    * happen for a year. */
   const adjacent = list(model.adjacentCities);
   const unclassified = list(model.unclassifiedCities);
-  const touchName = (c) => (isMuni(model) ? municipalDisplayName(c) : `City of ${c}`);
+  const touchName = (c) => (isMuni(model) ? municipalDisplayFor(model.state, c) : `City of ${c}`);
   const touches = [
     adjacent.length ? `touches ${adjacent.map(touchName).join(", ")}` : null,
     unclassified.length ? `touches ${unclassified.map(touchName).join(", ")}, containment unchecked` : null,

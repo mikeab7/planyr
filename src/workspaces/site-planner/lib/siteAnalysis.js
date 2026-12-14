@@ -37,6 +37,7 @@ import { summarizeWells, STORAGE_WELL_CAVEAT } from "./wellStatus.js";
 import { siteState, US_STATE_NAMES } from "./siteRegion.js";
 import { GA_JURISDICTION_SOURCE_NAME } from "./georgiaJurisdiction.js";
 import { TN_JURISDICTION_SOURCE_NAME, tennesseeConsolidatedFor } from "./tennesseeJurisdiction.js"; // NEW-1 (Tennessee)
+import { isMunicipalFormState, municipalDisplayFor, sortMunicipalFor } from "./ohioJurisdiction.js"; // NEW-1 (Ohio)
 import { NJ_JURISDICTION_SOURCE_NAME, NY_JURISDICTION_SOURCE_NAME, isNjNyState, municipalDisplayName, sortMunicipalNames } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
 // NEW-1 (FL/GA pipelines) — the pure half of the "never clear outside Texas" rule (see that module).
 import { EIA_COMMODITIES, EIA_BUFFER_MI, isEiaScreenState } from "./eiaPipelineScreen.js";
@@ -919,15 +920,16 @@ export function buildJurisdictionFinding(j, state = null) {
   // data cannot speak to the point (or the lookup failed) they read "unavailable" instead.
   /* NEW-1 (New Jersey + New York) — every acre is in a municipality (none is "Unincorporated"), named with its type and, in New York,
    * village → town ("Village of Pleasantville + Town of Mount Pleasant"). The row keeps its "City" label across states. */
-  rows.push(["City", isNjNyState(state)
-    ? (j.city.length ? sortMunicipalNames(j.city).map(municipalDisplayName).join(" + ") : "No municipality found")
+  /* NEW-1 (Ohio) — the municipality when the site is inside one, else the township ("Turtle Creek Township"); never "Unincorporated", never "ETJ". */
+  rows.push(["City", isMunicipalFormState(state)
+    ? (j.city.length ? sortMunicipalFor(state, j.city).map((c) => municipalDisplayFor(state, c)).join(" + ") : state === "OH" ? "No township found" : "No municipality found")
     : j.unincorporated ? (j.etjUnavailable ? "Outside city limits" : "Unincorporated") : (j.city.length ? j.city.join(" + ") : tnCons ? "Within the Metro government (no separate city)" : j.city.join(" + ")), j.ages.city]);
   const etjState = (j.sources.find((s) => s.id === "etj") || {}).state;
   // NEW-2 — a disputed strip lists its CLAIMANTS as claims (never as an answer); a release area names the city.
   const undet = (j.etjUndetermined || []).length
     ? `ETJ undetermined (disputed)${(j.etjUndetermined || []).flatMap((u) => u.claimants || []).length ? " — claimed by " + [...new Set((j.etjUndetermined || []).flatMap((u) => u.claimants || []))].join(" and ") : ""}` : null;
   const rel = (j.etjReleased || []).length ? (j.etjReleased || []).map((n) => `${n} ETJ release area (SB 2038)`).join(" + ") : null;
-  const noEtjStates = state === "GA" || state === "CA" || state === "TN" || isNjNyState(state); // these states give a city no reach beyond its limits
+  const noEtjStates = state === "GA" || state === "CA" || state === "TN" || isMunicipalFormState(state); // these states give a city no reach beyond its limits
   /* NEW-1 (Tennessee) — NO "ETJ" ROW AT ALL on a Tennessee site (owner rule): the word is not printed, even to say "none". */
   if (state !== "TN") rows.push(["ETJ", noEtjStates ? `None in ${stateName(state)} — a city has no reach beyond its limits` : [j.etj.length ? j.etj.map((n) => `${n} ETJ`).join(" + ") : null, undet, rel].filter(Boolean).join(" · ") || (j.etjUnavailable ? "ETJ data unavailable here" : etjState === "unavailable" ? "no ETJ layer for this area" : "not in a city ETJ"), j.ages.etj]);
   // B764: the school district (ISD) — the biggest single line on most Texas tax bills. Only

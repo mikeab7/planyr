@@ -12118,7 +12118,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     ? computeRequiredDetention({ ...detReqInputsCo, authorityId: null })
     // NEW-1 (Georgia) — no modeled Georgia criteria: the guard's named "not available in Georgia yet"
     // carrier, regardless of whatever the (Texas-shaped) drainage context resolved.
-    : siteStateId === "GA" || siteStateId === "TN" || siteStateId === "CA" || isNjNyState(siteStateId) // NEW-1 (California; New Jersey + New York) — same carrier, "not available in <State> yet"
+    : siteStateId === "GA" || siteStateId === "TN" || siteStateId === "CA" || siteStateId === "OH" || isNjNyState(siteStateId) // NEW-1 (Ohio) — NEW-1 (California; New Jersey + New York) — same carrier, "not available in <State> yet"
     ? computeRequiredDetention({ ...detReqInputs, authorityId: null })
     : drainCtxData && siteSqft > 0 && drainAuthorityId
       ? computeRequiredDetention({ ...detReqInputs, authorityId: drainAuthorityId })
@@ -12126,7 +12126,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         ? { ...computeRequiredDetention({ ...detReqInputs, authorityId: null }), governingCounty: drainCountyUnmodeled }
         : null;
   // A boundary straddle leaves primary null — compute EVERY candidate, labeled (never default).
-  const detReqCandidates = siteStateId !== "CO" && siteStateId !== "GA" && siteStateId !== "TN" && siteStateId !== "CA" && !isNjNyState(siteStateId) && drainCtxData && siteSqft > 0 && !drainAuthorityId && drainCtxData.authority?.ambiguous?.length
+  const detReqCandidates = siteStateId !== "CO" && siteStateId !== "GA" && siteStateId !== "TN" && siteStateId !== "CA" && siteStateId !== "OH" && !isNjNyState(siteStateId) && drainCtxData && siteSqft > 0 && !drainAuthorityId && drainCtxData.authority?.ambiguous?.length
     ? drainCtxData.authority.ambiguous[0].candidates.filter(Boolean).map((aid) => ({ aid, r: computeRequiredDetention({ ...detReqInputs, authorityId: aid }) }))
     : null;
   // Tier + regime need flood facts — a FAILED flood query is an unknown, never "clean".

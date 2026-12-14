@@ -16,7 +16,7 @@ export const COUNTIES_CITIES_GROUP = "counties_cities";
 export function boundaryRoleOf(sourceId) {
   if (isCountyLinesId(sourceId)) return { role: "county", word: "County" };
   if (sourceId === "jur_etj") return { role: "etj", word: "ETJ" };
-  if (isCityLimitsId(sourceId)) return { role: "city", word: sourceId === "ny_town" ? "Town" : sourceId === "ny_village" ? "Village" : sourceId === "nj_city" ? "Municipality" : "City" };
+  if (isCityLimitsId(sourceId)) return { role: "city", word: sourceId === "ny_town" ? "Town" : sourceId === "ny_village" ? "Village" : sourceId === "nj_city" || sourceId === "oh_city" ? "Municipality" : "City" };
   return null;
 }
 

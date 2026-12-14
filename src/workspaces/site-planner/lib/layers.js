@@ -1054,6 +1054,33 @@ export const AHJ_LAYERS = {
     note: "Mississippi county lines (MDEQ, all 82 counties; DeSoto County's own outline is the separate row). A has-jurisdiction boundary, not a service area.",
     role: "line", group: "jurisdiction", order: 1,
   },
+  /* NEW-1 (Ohio) — county lines, municipal limits and (separately) townships for Ohio sites. Each row reads the State of Ohio's own boundary layer
+   * (registry `countyOh` / `cityOh` / `townshipOh`, CORS-open, no relay), `states: ["OH"]`. Ohio has NO ETJ, so there is deliberately no ETJ row. The county
+   * and municipal rows fold into the one "Counties & Cities" row (each municipality its own hue, #47). ⛔ TOWNSHIPS ARE NOT CITIES: `oh_township` is its own
+   * row outside that group (so it never takes a city hue), off until the person turns it on; its click card says it is a township. */
+  oh_county: {
+    kind: "vector", label: "County Boundaries (Ohio)", mergeGroup: "counties_cities", source: "State of Ohio",
+    url: GIS_SOURCES.countyOh.serviceUrl, states: ["OH"],
+    minZoom: 6, color: BOUNDARY_FALLBACK_INK, weight: 1.6, opacity: 0.4,
+    note: "Ohio county lines (State of Ohio, all 88 counties). A has-jurisdiction boundary, not a service area.",
+    role: "line", group: "jurisdiction", order: 1,
+  },
+  oh_city: {
+    kind: "vector", label: "City & Village Limits (Ohio)", mergeGroup: "counties_cities", source: "State of Ohio",
+    url: GIS_SOURCES.cityOh.serviceUrl, states: ["OH"],
+    minZoom: 9, color: "#1d4ed8", weight: 1.6, opacity: 0.4,
+    note: "Ohio municipal boundaries (State of Ohio — cities and villages; the layer does not say which). Inside = in the municipality; outside = in its township. Ohio has no ETJ. NOT proof of utility service.",
+    infoCaveat: "A boundary means the municipality HAS JURISDICTION here — not that it serves or will connect utilities to a parcel.",
+    role: "line", group: "jurisdiction", order: 2,
+  },
+  oh_township: {
+    kind: "vector", label: "Township Boundaries (Ohio)", source: "State of Ohio",
+    url: GIS_SOURCES.townshipOh.serviceUrl, states: ["OH"],
+    minZoom: 9, color: "#0f766e", weight: 1.2, opacity: 0.4,
+    note: "Ohio township boundaries (State of Ohio). Land outside every city and village is governed by its township (zoning) and the county. NOT proof of utility service.",
+    infoCaveat: "A boundary means the township HAS JURISDICTION here — not that it serves or will connect utilities to a parcel.",
+    role: "line", group: "jurisdiction", order: 3,
+  },
   ga_city: {
     kind: "vector", label: "City Limits (Georgia)", mergeGroup: "counties_cities", source: "Georgia DCA",
     url: GIS_SOURCES.cityGa.serviceUrl, states: ["GA"],

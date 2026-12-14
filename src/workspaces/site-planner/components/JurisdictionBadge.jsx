@@ -3,7 +3,7 @@ import { RADIUS } from "../../../shared/ui/radius.js";
 import { formatAge } from "../lib/gisCache.js";
 import { PinIcon } from "./icons.jsx";
 import { abbreviateJurisdiction, jurisdictionRungs } from "../lib/jurisdictionBadgeFit.js";
-import { isNjNyState, municipalDisplayName } from "../lib/njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
+import { isMunicipalFormState, municipalDisplayFor } from "../lib/ohioJurisdiction.js"; // NEW-1 (New Jersey + New York + Ohio)
 
 /* B763 — the passive jurisdiction badge in the site header. Display-only screening
  * info from the B93 identify, auto-run once per active-parcel activation (never per
@@ -116,7 +116,7 @@ export default function JurisdictionBadge({ badge }) {
 
   if (!badge || !badge.text) return null;
   // NEW-1 (New Jersey + New York) — a NJ / NY municipality is named with its own type ("Village of Pleasantville"), never "City of …".
-  const cityWord = (c) => (isNjNyState(badge.state) ? municipalDisplayName(c) : `City of ${c}`);
+  const cityWord = (c) => (isMunicipalFormState(badge.state) ? municipalDisplayFor(badge.state, c) : `City of ${c}`);
   const age = badge.ageMs != null ? formatAge(badge.ageMs) : null;
   const title = [
     // NEW-2 — the FULL line leads the tooltip, so a shortened pill is one hover from complete.

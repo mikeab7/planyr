@@ -840,6 +840,37 @@ export const SOURCE_FIXTURES = {
     { label: "Village of Lake Placid", point: [-73.9798, 44.2795], expectMinCount: 1 }, // live: Lake Placid (Town of North Elba)
   ],
   },
+  countyOh: {
+  fixtures: [
+    // NEW-1 (Ohio) · measured 2026-11-29 from a planyr.io origin: all four Warren County points answer "Warren" (fips 39165).
+    { label: "Warren County (Monroe)", point: [-84.32, 39.42], expectMinCount: 1 }, // live: Warren
+    { label: "Warren County (Franklin)", point: [-84.28, 39.52], expectMinCount: 1 }, // live: Warren
+    { label: "Warren County (Mason)", point: [-84.30, 39.36], expectMinCount: 1 }, // live: Warren
+    { label: "Warren County (Lebanon)", point: [-84.21, 39.43], expectMinCount: 1 }, // live: Warren
+    // The statewide reach rule needs points ≥200 km apart: each is the centre of a named Ohio county seat (a county polygon holds every point inside it).
+    { label: "Franklin County (Columbus)", point: [-83.0, 39.96], expectMinCount: 1 },
+    { label: "Cuyahoga County (Cleveland)", point: [-81.69, 41.5], expectMinCount: 1 },
+  ],
+  },
+  cityOh: {
+  fixtures: [
+    // NEW-1 (Ohio) · measured 2026-11-29. (Monroe's Warren County edge is disputed with the county's own layer — see test/ohioJurisdiction.test.js.)
+    { label: "Mason", point: [-84.30, 39.36], expectMinCount: 1 }, // live: Mason
+    { label: "Lebanon", point: [-84.21, 39.43], expectMinCount: 1 }, // live: Lebanon
+    { label: "Franklin", point: [-84.28, 39.52], expectMinCount: 1 }, // live: Franklin
+    // ≥200 km apart for the statewide reach rule: two city centres that are certainly inside their own municipal polygon.
+    { label: "Columbus", point: [-83.0, 39.96], expectMinCount: 1 },
+    { label: "Cleveland", point: [-81.69, 41.5], expectMinCount: 1 },
+  ],
+  },
+  townshipOh: {
+  fixtures: [
+    // NEW-1 (Ohio) · measured 2026-11-29.
+    { label: "Turtle Creek Township", point: [-84.21, 39.43], expectMinCount: 1 }, // live: Turtle Creek
+    { label: "Deerfield Township", point: [-84.30, 39.36], expectMinCount: 1 }, // live: Deerfield
+    { label: "Franklin Township", point: [-84.28, 39.52], expectMinCount: 1 }, // live: Franklin
+  ],
+  },
   city: {
   fixtures: [
     { label: "City of Houston", point: [-95.37, 29.76], expectMinCount: 1 },
@@ -2240,6 +2271,21 @@ export const SOURCE_DOCS = {
   villageNy: {
   notes:
     "NYS Civil Boundaries Villages (532). A village's own board approves zoning and site plans for land inside it, over the town that holds it.",
+  },
+  countyOh: {
+  notes:
+    "The Ohio counterpart of `county` / `countyNj`. The State of Ohio's County Boundaries (land only; 88 counties). A point in NO polygon is not in Ohio " +
+    "(the routing box also holds KY / IN / WV / PA / MI) — point-in-polygon decides, never the box.",
+  },
+  cityOh: {
+  notes:
+    "The State of Ohio's Municipal Boundaries (cities AND villages — the layer does not say which, so a name prints bare). Ohio has no ETJ; a city has no " +
+    "reach beyond its limits, and land in none of them is governed by its township.",
+  },
+  townshipOh: {
+  notes:
+    "The State of Ohio's Township Boundaries. A township governs the land outside every municipality (zoning) with the county. Not a city: it prints " +
+    "as '<Name> Township' and never takes a city colour.",
   },
   isdCo: {
   notes:

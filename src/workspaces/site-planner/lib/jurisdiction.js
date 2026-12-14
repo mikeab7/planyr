@@ -55,6 +55,7 @@ import {
   inNewJerseyEnvelope, inNewYorkEnvelope, inNjNyEnvelope, municipalName, municipalType, NY_COUNTY_DISPLAY,
   NJ_MUNICIPAL_NOTE, NY_MUNICIPAL_NOTE,
 } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
+import { inOhioEnvelope, withholdCoveredTownships, OH_GOVERNS_NOTE } from "./ohioJurisdiction.js"; // NEW-1 (Ohio — county, municipality, township)
 /* NEW-1 (DFW ETJ) — the one reader of a publisher's ETJ name column (overlap splits, prefix strips). */
 import { limitLineFlags, limitLineNote } from "./limitLineFlags.js";
 import { etjNamesOf } from "./etjNames.js";
@@ -274,6 +275,41 @@ export const JURISDICTION_SOURCES = {
     ttl: 14 * 24 * 3600 * 1000,
     sourceName: "NYS ITS Civil Boundaries (towns)",
     note: "New York town limits (NYS ITS). Land outside a city is in a town; a village inside it may be the zoning authority instead. Screening only — verify with the town.",
+  },
+  /* NEW-1 (Ohio) — the State of Ohio's county, municipal and township layers (maps.ohio.gov, CORS-open, no relay). The county decides "is this Ohio"
+   * (point-in-polygon, never the box). The city role is TWO tiers, like New York's: a municipality (bare name — the layer does not say city vs village), then
+   * the township that holds it ("Turtle Creek Township"). The township is withheld whenever a municipality holds the WHOLE site (#38; ohioJurisdiction.js).
+   * Ohio has no ETJ. */
+  countyOh: {
+    id: "countyOh", role: "county", label: "County", kind: "polygon",
+    url: GIS_SOURCES.countyOh.serviceUrl,
+    fields: { name: "name", fips: "fips_code" },
+    ttl: 30 * 24 * 3600 * 1000,
+    sourceName: "State of Ohio county boundaries",
+    note: "Ohio county boundary (State of Ohio, land only). Screening only — verify with the jurisdiction.",
+  },
+  cityOh: {
+    id: "cityOh", role: "city", label: "City / village limits", kind: "polygon",
+    url: GIS_SOURCES.cityOh.serviceUrl,
+    fields: { name: "municipality", fips: "fips_code" },
+    municipalTier: "municipality",
+    fullPurposeOnly: GIS_SOURCES.cityOh.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: "State of Ohio municipal boundaries",
+    note: "Ohio municipal limits (State of Ohio — cities and villages; the layer does not say which). Outside every municipality the township governs. Ohio has no ETJ. Screening only — verify with the municipality.",
+  },
+  townshipOh: {
+    id: "townshipOh", role: "city", label: "Township limits", kind: "polygon",
+    url: GIS_SOURCES.townshipOh.serviceUrl,
+    fields: { name: "twp_name", fips: "fips_code" },
+    municipal: { baseField: "twp_name", typeConst: "Township" },
+    municipalTier: "township",
+    fullPurposeOnly: GIS_SOURCES.townshipOh.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: "State of Ohio township boundaries",
+    note: "Ohio township boundary (State of Ohio). Land outside every municipality is governed by its township (zoning) and the county. Screening only — verify with the township.",
   },
   city: {
     id: "city", role: "city", label: "City limits", kind: "polygon",
@@ -775,6 +811,9 @@ export function countySourcesForPoint(lat, lng) {
     const nj = inNewJerseyEnvelope(lat, lng), ny = inNewYorkEnvelope(lat, lng);
     if (nj || ny) return [nj ? JURISDICTION_SOURCES.countyNj : null, ny ? JURISDICTION_SOURCES.countyNy : null].filter(Boolean);
   }
+  /* NEW-1 (Ohio) — same contract: the box only ROUTES (it also holds KY / IN / WV / PA / MI ground); the State's county layer answering with a polygon
+   * is what says "Ohio". Overlaps none of the other wired states' routing boxes. */
+  if (inOhioEnvelope(lat, lng)) return [JURISDICTION_SOURCES.countyOh];
   return []; // honest "no live county-boundary source configured here" — see countyAtPoint's offline floor
 }
 
@@ -865,6 +904,8 @@ export function citySourcesForPoint(lat, lng) {
       ];
     }
   }
+  /* NEW-1 (Ohio) — municipality first, then the township that holds it (the containment probe asks every `municipalTier` source). */
+  if (inOhioEnvelope(lat, lng)) return [JURISDICTION_SOURCES.cityOh, JURISDICTION_SOURCES.townshipOh];
   return CITY_SOURCES.filter((s) => {
     if (s.bbox) return bboxHas(s.bbox, lat, lng);
     if (s === JURISDICTION_SOURCES.city) return inEnvelope(TX_ENVELOPE, lat, lng); // the un-bboxed TxGIO statewide row
@@ -1657,7 +1698,7 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
       /* NEW-1 (Georgia) — Georgia has NO ETJ, so "no ETJ layer for this area yet" would be a false
        * promise of a coming feature (and would put ETJ wording on a Georgia site). The role is simply
        * not applicable there: silent, like every other role with nothing to ask. */
-      out.sources.push({ id: role, state: "unavailable", ageMs: null, msg: role === "etj" && !inEnvelope(GA_ENVELOPE, lat, lng) && !inTennesseeEnvelope(lat, lng) && !inDeSotoEnvelope(lat, lng) && !inCaliforniaEnvelope(lat, lng) && !inNjNyEnvelope(lat, lng) ? "No ETJ layer for this area yet." : null });
+      out.sources.push({ id: role, state: "unavailable", ageMs: null, msg: role === "etj" && !inEnvelope(GA_ENVELOPE, lat, lng) && !inTennesseeEnvelope(lat, lng) && !inDeSotoEnvelope(lat, lng) && !inCaliforniaEnvelope(lat, lng) && !inNjNyEnvelope(lat, lng) && !inOhioEnvelope(lat, lng) ? "No ETJ layer for this area yet." : null });
       return;
     }
     opts.onStatus && opts.onStatus(role, "loading");
@@ -1957,6 +1998,15 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
     if (out.county.length) out.state = ids.includes("countyNj") ? "NJ" : ids.includes("countyNy") ? "NY" : null;
     else if (cs && cs.state === "empty") { out.notInNjNy = true; out.city = []; out.cityAll = []; out.citySome = []; out.cityCentroid = []; }
   }
+  /* ⛔ NEW-1 (Ohio) — THE SAME RULE: POINT-IN-POLYGON DECIDES "IS THIS OHIO", NEVER THE BOX (KY / IN / WV / PA / MI ground sits inside it). County role
+   * routed to the State's layer + answered WITHOUT error + no county = not Ohio: nothing to report. A FAILED lookup stays an outage. And CITY LIMITS OUTRANK
+   * THE TOWNSHIP (#38): a township a municipality shares with the WHOLE site is withheld here, before containment is derived from the lists. */
+  const ohCountySrc = countySourcesForPoint(lat, lng)[0] === JURISDICTION_SOURCES.countyOh;
+  if (ohCountySrc && roles.includes("county")) {
+    const cs = out.sources.find((x) => x && x.id === "county");
+    if (out.county.length) { out.state = "OH"; Object.assign(out, withholdCoveredTownships(out)); }
+    else if (cs && cs.state === "empty") { out.notInOhio = true; out.city = []; out.cityAll = []; out.citySome = []; out.cityCentroid = []; }
+  }
   /* ⛔ B209506 — ONE DEFINITION OF "WHAT CITY IS THIS IN", AND IT IS CONTAINMENT.
    *
    * `unincorporated` was `out.city.length === 0` — the RING union, i.e. every city that so much as
@@ -2044,6 +2094,9 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
   /* NEW-1 (New Jersey + New York) — neither state has ANY unincorporated land, so "no municipality found" on a confirmed NJ / NY point
    * is a data gap (open water, a boundary seam), never "unincorporated". Said as its own flag so nothing reads silence as a finding. */
   if ((out.state === "NJ" || out.state === "NY") && out.cityContainment === "none") { out.unincorporated = false; out.noMunicipality = true; }
+  /* NEW-1 (Ohio) — unincorporated Ohio ground is a TOWNSHIP, and the township layer tiles the state: a confirmed Ohio point no layer names is a data gap
+   * (open water, a seam), never "unincorporated". */
+  if (out.state === "OH" && out.cityContainment === "none") { out.unincorporated = false; out.noMunicipality = true; }
   // Cities the ring touches that hold NO part of the site — the footnote set, never the headline.
   const held = [...(out.cityAll || []), ...out.citySome];
   out.edgeOnlyCities = out.cityAll === null ? [] : out.city.filter((c) => !held.some((k) => samePlace(k, c)));
@@ -2106,6 +2159,7 @@ export function formatJurisdictionBadge(j, opts = {}) {
   if (j.notInTennessee && !j.state) return null; // NEW-1 (Tennessee) — the same, for KY / VA / NC / AL / MS / AR / MO ground inside the routing box (a GA point in the overlap sets notInTennessee and state GA — it keeps its Georgia answer)
   if (j.notInMississippi && !j.state) return null; // NEW-1 (DeSoto MS) — the Tennessee line: a point the county layer does not hold is nothing to show here
   if (j.notInCalifornia) return null; // NEW-1 (California) — the same, for NV / OR / AZ / Baja ground inside the routing box
+  if (j.notInOhio) return null; // NEW-1 (Ohio) — KY / IN / WV / PA / MI ground inside the Ohio routing box
   if (j.notInNjNy) return null; // NEW-1 (New Jersey + New York) — the same, for PA / DE / CT / MA / VT ground inside a routing outline
   const cities = uniq((j.city || []).filter((v) => v != null && v !== "").map(String));
   // B209506 — dedupe an ETJ against the city limits by PLACE, not by string. "HOUSTON" from H-GAC and
@@ -2235,7 +2289,7 @@ export function formatJurisdictionBadge(j, opts = {}) {
   const ownEtj = etjsRaw.find((e) => partCities.some((c) => samePlace(c, e)));
   const remainderLabel = j.state === "TN" && tennesseeConsolidatedFor(counties)
     ? `rest in ${tennesseeConsolidatedFor(counties).label}` // NEW-1 (Tennessee) — a consolidated county has no unincorporated land
-    : (j.state === "NJ" || j.state === "NY")
+    : (j.state === "NJ" || j.state === "NY" || j.state === "OH")
     ? "rest outside the mapped municipality" // NEW-1 — there is no ETJ and no unincorporated land here; the rest is another municipality, open water or off the map
     : ownEtj
     ? "rest in its ETJ"
@@ -2288,7 +2342,7 @@ export function formatJurisdictionBadge(j, opts = {}) {
   const splitShare = partCities.length ? shareOfCity(partCities[0]) : null;
   /* NEW-1 (Georgia, California) — "GA" | "CA" on a point-in-polygon-confirmed site, else null. The field names
    * (`gaState`, `gaNote`) predate California and are kept: they are consumed by the badge component and tests. */
-  const gaState = ["GA", "CA", "TN", "MS", "NJ", "NY"].includes(j.state) ? j.state : null; // NEW-1 — NJ / NY / TN ride the same state-aware label model
+  const gaState = ["GA", "CA", "TN", "MS", "NJ", "NY", "OH"].includes(j.state) ? j.state : null; // NEW-1 — NJ / NY / TN ride the same state-aware label model
   const gaConsolidated = gaState === "GA" ? georgiaConsolidatedFor(counties, coreCities)
     : gaState === "CA" ? californiaConsolidatedFor(counties, coreCities)
     : gaState === "TN" ? tennesseeConsolidatedFor(counties) : null; // NJ / NY: no consolidated city-county
@@ -2345,7 +2399,7 @@ export function formatJurisdictionBadge(j, opts = {}) {
     // NEW-1 (Georgia) — "GA" on a confirmed Georgia site, plus the consolidated city-county it sits in
     // (or null) and the one tooltip note that says the county governs (no ETJ exists there).
     state: gaState, consolidated: gaConsolidated,
-    gaNote: gaState === "NJ" ? NJ_MUNICIPAL_NOTE : gaState === "NY" ? NY_MUNICIPAL_NOTE
+    gaNote: gaState === "NJ" ? NJ_MUNICIPAL_NOTE : gaState === "NY" ? NY_MUNICIPAL_NOTE : gaState === "OH" ? OH_GOVERNS_NOTE
       : gaState === "TN" ? [!coreCities.length && !partCities.length && !gaConsolidated ? TN_COUNTY_GOVERNS_NOTE : "", // only where the county IS the local government — on a city site it is noise
         gaConsolidated ? TN_CONSOLIDATED_NOTE : "", shelbyUdcApplies(counties, coreCities) ? SHELBY_UDC_NOTE : "",
         `City limits are the State of Tennessee's layer, last edited ${GIS_SOURCES.cityTn.dataLastEdited}; annexations since then are not shown — verify with the city.`].filter(Boolean).join(" ")
@@ -2441,6 +2495,15 @@ export async function countyAtPoint(lng, lat, opts = {}) {
   const isCa = src === JURISDICTION_SOURCES.countyCa; // NEW-1 (California)
   /* NEW-1 (New Jersey + New York) — the two outlines overlap on the Hudson, so a point there has TWO candidate sources; ask
    * them in turn and let the one that names a county decide the state. */
+  /* NEW-1 (Ohio) — the State of Ohio's county layer answers, else the offline floor; never the Texas branch at the bottom. */
+  if (src === JURISDICTION_SOURCES.countyOh) {
+    const orr = await identifySource(src, { lng, lat }, opts).fresh;
+    const of = orr.items.map((it) => normalizeFeature(src, it.attrs)).find((x) => x.name);
+    if (of) return { name: String(of.name), key: null, fips: of.fips ? String(of.fips) : null, state: "OH", ageMs: orr.ageMs, ts: orr.ts };
+    const ooff = resolveCounty(lat, lng);
+    if (ooff && ooff.status === "ok" && ooff.state === "OH") return { name: ooff.name, key: null, fips: ooff.fips || null, state: "OH", source: "offline-geometry", nearEdge: !!ooff.nearEdge, ageMs: orr.ageMs, error: orr.error ? humanize(orr.error) : null };
+    return { name: null, key: null, fips: null, state: null, ageMs: orr.ageMs, error: orr.error ? humanize(orr.error) : null };
+  }
   const njny = srcList.filter((x) => x === JURISDICTION_SOURCES.countyNj || x === JURISDICTION_SOURCES.countyNy);
   if (njny.length) {
     for (const nsrc of njny) {

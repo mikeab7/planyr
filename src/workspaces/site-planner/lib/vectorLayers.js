@@ -28,9 +28,9 @@ import { isShadedXSubtype } from "./floodZone.js";
 /* B1990960 — the Georgia county / city rows behave exactly like the Texas ones (county names in capitals, city
  * names de-duplicated against the place-names layer). ONE definition, shared with the export path below in
  * exportSheet.js so screen and PDF cannot drift (PDF-PARITY). */
-export const isCountyLinesId = (id) => id === "jur_county" || id === "ga_county" || id === "ca_county" || id === "nj_county" || id === "ny_county" || id === "tn_county" || id === "ms_county" || id === "ms_county_state" || id === "fl_county" || id === "ok_county";
+export const isCountyLinesId = (id) => id === "jur_county" || id === "ga_county" || id === "ca_county" || id === "nj_county" || id === "ny_county" || id === "tn_county" || id === "ms_county" || id === "ms_county_state" || id === "oh_county" || id === "fl_county" || id === "ok_county";
 export const isCityLimitsId = (id) => id === "jur_city" || id === "ok_city" || id === "ga_city" || id === "ca_city"
-  || id === "nj_city" || id === "ny_city" || id === "ny_town" || id === "ny_village" // NEW-1 (NJ + NY): same behaviour as every other state's county / municipal rows
+  || id === "oh_city" || id === "nj_city" || id === "ny_city" || id === "ny_town" || id === "ny_village" // NEW-1 (NJ + NY): same behaviour as every other state's county / municipal rows
   || id === "tn_city" || id === "fl_city"; // B2521584 (Tennessee)
 
 /* NEW-1 (owner 2026-11-05, Counties & Cities): the names of a county / city / ETJ layer stay on at EVERY zoom above their floor — they used to switch off at 13 / 14, which is
@@ -718,6 +718,86 @@ export const VECTOR_SOURCES = {
       ],
     },
     note: "New York village limits (NYS ITS Civil Boundaries).",
+  },
+  /* NEW-1 (Ohio) — the Ohio rows' VECTOR SOURCES, registered in the SAME commit as their layers.js rows (a `kind:"vector"` row with no entry here draws NOTHING).
+   * Field names are the State's own lowercase columns. Counties: one statewide pull serves every low / mid zoom; municipalities and townships tier by bbox like NY. */
+  oh_county: {
+    id: "oh_county",
+    stateAbbr: "OH", // the county label adds ", OH" only when the view is centred in a different state (B2507065)
+    label: "County boundaries (Ohio)",
+    labelField: "name",
+    labelZoom: { min: 6, max: 14 },
+    nameTemplate: "{name} County",
+    identifyNote: "This county has jurisdiction here (it plats, maintains county roads and taxes) — inside a city or village its own zoning applies, elsewhere the township zones. A boundary is not a utility service area. Screening only.",
+    sourceName: "State of Ohio",
+    liveFallback: true,
+    query: {
+      url: GIS_SOURCES.countyOh.serviceUrl + "/query",
+      outFields: ["name", "county_code", "fips_code"],
+      where: "1=1",
+      pageSize: 1000,
+      maxFeatures: 4000,
+      ttl: 30 * 24 * 3600 * 1000,
+      minVectorZoom: 0,
+      maxAreaDeg: Infinity,
+      tiers: [
+        { maxZoom: 11, scope: "all", offsetDeg: 0.002, precision: 4 },
+        { scope: "bbox", offsetDeg: 0.0002, precision: 5, cellDeg: 0.25 },
+      ],
+    },
+    note: "Ohio county lines (State of Ohio).",
+  },
+  oh_city: {
+    id: "oh_city",
+    label: "City & village limits (Ohio)",
+    labelField: "municipality",
+    labelZoom: { min: 9, max: 13 },
+    nameTemplate: "{name} — municipal boundary",
+    identifyNote: "Inside this line is in the municipality (it has jurisdiction — it zones and approves site plans). The layer does not say whether it is a city or a village. Ohio has no ETJ. NOT proof of utility service. Screening only.",
+    sourceName: "State of Ohio",
+    liveFallback: true,
+    query: {
+      url: GIS_SOURCES.cityOh.serviceUrl + "/query",
+      outFields: ["municipality", "fips_code"],
+      where: "1=1",
+      pageSize: 1000,
+      maxFeatures: 4000,
+      ttl: 14 * 24 * 3600 * 1000,
+      minVectorZoom: 0,
+      maxAreaDeg: Infinity,
+      tiers: [
+        { maxZoom: 10, scope: "bbox", offsetDeg: 0.003, precision: 3, cellDeg: 1 },
+        { maxZoom: 12, scope: "bbox", offsetDeg: 0.001, precision: 4, cellDeg: 0.5 },
+        { scope: "bbox", offsetDeg: 0.0002, precision: 5, cellDeg: 0.25 },
+      ],
+    },
+    note: "Ohio municipal boundaries (State of Ohio).",
+  },
+  oh_township: {
+    id: "oh_township",
+    label: "Township boundaries (Ohio)",
+    labelField: "twp_name",
+    labelZoom: { min: 9, max: 13 },
+    nameTemplate: "{name} Township",
+    identifyNote: "Inside this line is in the township. Land outside every city and village is governed by its township (zoning) and the county. A township is not a city. NOT proof of utility service. Screening only.",
+    sourceName: "State of Ohio",
+    liveFallback: true,
+    query: {
+      url: GIS_SOURCES.townshipOh.serviceUrl + "/query",
+      outFields: ["twp_name", "cnty_code", "fips_code", "status"],
+      where: "1=1",
+      pageSize: 1000,
+      maxFeatures: 4000,
+      ttl: 14 * 24 * 3600 * 1000,
+      minVectorZoom: 0,
+      maxAreaDeg: Infinity,
+      tiers: [
+        { maxZoom: 10, scope: "bbox", offsetDeg: 0.003, precision: 3, cellDeg: 1 },
+        { maxZoom: 12, scope: "bbox", offsetDeg: 0.001, precision: 4, cellDeg: 0.5 },
+        { scope: "bbox", offsetDeg: 0.0002, precision: 5, cellDeg: 0.25 },
+      ],
+    },
+    note: "Ohio township boundaries (State of Ohio).",
   },
   jur_etj: {
     id: "jur_etj",
