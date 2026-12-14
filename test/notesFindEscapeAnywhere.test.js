@@ -7,8 +7,8 @@ const src = readFileSync("src/workspaces/notes/components/NoteEditorBars.jsx", "
 
 describe("Find and replace closes on Escape from anywhere", () => {
   it("binds a window keydown for Escape while the bar is mounted and unbinds it", () => {
-    expect(src).toMatch(/window\.addEventListener\("keydown", onKey\)/);
-    expect(src).toMatch(/window\.removeEventListener\("keydown", onKey\)/);
+    expect(src).toMatch(/window\.addEventListener\("keydown", onKey, true\)/);
+    expect(src).toMatch(/window\.removeEventListener\("keydown", onKey, true\)/);
     expect(src).toMatch(/e\.key === "Escape" && !e\.defaultPrevented\) closeRef\.current/);
   });
 });

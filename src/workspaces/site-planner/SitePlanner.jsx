@@ -7979,9 +7979,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       : `${easementLabel(mk)} placed — ${Math.round(easementArea(mk)).toLocaleString()} SF.`, 7000);
   };
   // Finish a centerline / boundary easement being click-drawn.
-  const finishEaseDraft = () => {
+  const finishEaseDraft = (ptsOverride) => {
     if (!easeDraft) return;
-    const pts = easeDraft.pts.filter((p, i) => i === 0 || dist(p, easeDraft.pts[i - 1]) > 0.01);
+    const pts = (ptsOverride || easeDraft.pts).filter((p, i) => i === 0 || dist(p, easeDraft.pts[i - 1]) > 0.01);
     if (easeMode === "boundary") { if (pts.length >= 3) commitEasement(makeEasement({ mode: "boundary", pts })); }
     else if (pts.length >= 2) commitEasement(makeEasement({ mode: "centerline", centerline: pts, width: easeWidth }));
     setEaseDraft(null);
@@ -8717,7 +8717,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setPrintFrame(resizeFrame({ opp: d.opp, sx: d.sx, sy: d.sy, wFt0: d.wFt0, hFt0: d.hFt0, fp, aspect: printAspect(), snap: e.shiftKey }));
       return;
     }
-    if (d.mode === "marquee") { setMarquee({ a: d.a, b: fp }); return; }
+    if (d.mode === "marquee") { d.b = fp; /* release reads this, not React state (a fast flick releases before the last render) */ setMarquee({ a: d.a, b: fp }); return; }
     if (d.mode === "groupMove") {
       const dx = fp.x - d.fx, dy = fp.y - d.fy;
       const eids = new Set(d.orig.els.map((o) => o.id)), mids = new Set(d.orig.markups.map((o) => o.id));
@@ -9222,8 +9222,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // every workspace. Covers drawn elements, markups, and measurements; parcels keep their own
       // merge interaction (the sanctioned divergence). featBBox returns {x0,y0,x1,y1}, a box form
       // normBox understands. A degenerate (zero-travel) marquee is treated as "clear" (empty box).
-      const box = { x0: Math.min(d.a.x, marquee?.b.x ?? d.a.x), y0: Math.min(d.a.y, marquee?.b.y ?? d.a.y),
-                    x1: Math.max(d.a.x, marquee?.b.x ?? d.a.x), y1: Math.max(d.a.y, marquee?.b.y ?? d.a.y) };
+      const end = d.b ?? marquee?.b ?? d.a; // d.b is written by the last move itself; React state can lag a fast release
+      const box = { x0: Math.min(d.a.x, end.x), y0: Math.min(d.a.y, end.y),
+                    x1: Math.max(d.a.x, end.x), y1: Math.max(d.a.y, end.y) };
       /* NEW-1 — A MARQUEE MAY ONLY CATCH WHAT THE OWNER CAN SEE. These three passes read the raw
          model, which is right for culling (a box-select should reach an element scrolled just off
          screen) and WRONG for hiding: dragging a box over a plan whose markups are hidden would
@@ -9459,12 +9460,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     try { svgRef.current.releasePointerCapture(e.pointerId); } catch (_) {}
   };
 
-  const closePoly = () => {
-    if (draftPoly && draftPoly.length >= 3) {
+  const closePoly = (ptsOverride) => {
+    const pts = ptsOverride || draftPoly;
+    if (pts && pts.length >= 3) {
       pushHistory();
-      const pc = { id: uid(), points: draftPoly, source: "drawn", ...parcelDefaultStyle(settings) }; // B929: born with the user's Standards parcel defaults · source:"drawn" is the POSITIVE evidence a Drawn label needs (B2191xxx)
+      const pc = { id: uid(), points: pts, source: "drawn", ...parcelDefaultStyle(settings) }; // B929: born with the user's Standards parcel defaults · source:"drawn" is the POSITIVE evidence a Drawn label needs (B2191xxx)
       setParcels((a) => [...a, pc]);
-      flashPolyWarn(draftPoly, "Parcel");
+      flashPolyWarn(pts, "Parcel");
       requestFit();
     }
     setDraftPoly(null);
@@ -9473,12 +9475,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // (Previously this auto-switched to Select, which is exactly what made "how do I get out?"
     // unclear and forced re-opening the Parcel menu for each additional lot.)
   };
-  const closeElPoly = () => {
-    if (draftElPoly && draftElPoly.pts.length >= 3) {
-      const el = { id: uid(), type: draftElPoly.type, points: draftElPoly.pts, rot: 0 };
+  const closeElPoly = (ptsOverride) => {
+    const pts = ptsOverride || draftElPoly?.pts;
+    if (draftElPoly && pts && pts.length >= 3) {
+      const el = { id: uid(), type: draftElPoly.type, points: pts, rot: 0 };
       setEls((a) => [...a, el]);
       setSel({ kind: "el", id: el.id });
-      flashPolyWarn(draftElPoly.pts, "Element");
+      flashPolyWarn(pts, "Element");
     }
     setDraftElPoly(null);
     setTool("select");
@@ -9486,8 +9489,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // Commit the in-progress centerline road (B596/NEW-1). Dedupes coincident points (a
   // finishing double-click can drop the last point twice), defaults each INTERIOR vertex to
   // an Arc at the class default radius, stores the synced strip bbox, and single-step undoes.
-  const finishRoad = () => {
-    const raw = (draftRoadPts || []).filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) > 0.5);
+  const finishRoad = (ptsOverride) => {
+    const raw = (ptsOverride || draftRoadPts || []).filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) > 0.5);
     if (raw.length < 2) { setDraftRoadPts(null); setRoadSnapTarget(null); return; }
     const seed = branchSeedRef.current;                       // NEW-8 — set by "Branch a road from here"
     branchSeedRef.current = null;
@@ -9571,7 +9574,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // One shared completion path for EVERY multi-point tool, used by BOTH Enter and double-click,
   // so "finish / auto-close" behaves identically everywhere. Each finisher guards its own minimum
   // point count, so this no-ops (rather than cancelling the draft) when there aren't enough yet.
-  const finishActiveDrawing = () => {
+  const finishActiveDrawing = (fromDoubleClick = false) => {
+    /* B2671374 — the two presses of a finishing double-click are two ordinary clicks, so the second
+     * has already dropped a point ON the first's. Take that echo off (double-click only; Enter has
+     * no echo, so two genuinely close corners stay). Same rule the measure branch below applies. */
+    const trimEcho = (pts) => (fromDoubleClick && pts.length >= 2 && dist(f2p(pts[pts.length - 1]), f2p(pts[pts.length - 2])) <= DBLTAP_PX) ? pts.slice(0, -1) : pts;
     if (tool === "split" && splitPath.length >= 2) { finishSplit(); return true; }
     if (tool === "measure" && measDraft.length >= (measureMode === "area" ? 3 : measureMode === "count" ? 1 : 2)) {
       /* NEW-2 — the two presses of a double-click are two ordinary clicks, so the second has already
@@ -9586,14 +9593,24 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       else setMeasDraft(draft);
       return true;
     }
-    if (tool === "mpolyline" && mkPoly?.pts?.length >= 2) { finishMkPoly(); return true; }
-    if (tool === "mpolygon" && mkPoly?.pts?.length >= 3) { finishMkPoly(); return true; }
-    if (tool === "mcloud" && mkPoly?.kind === "mcloud" && mkPoly?.pts?.length >= 3) { finishMkPoly(); return true; }
-    if (tool === "parcel" && draftPoly?.length >= 3) { closePoly(); return true; }
-    if (draftElPoly?.pts?.length >= 3) { closeElPoly(); return true; } // any area element drawn as a polygon
-    if (tool === "road" && draftRoadPts?.length >= 2) { finishRoad(); return true; } // centerline road (B596)
+    if (mkPoly && ((tool === "mpolyline" && mkPoly.pts?.length >= 2) || (tool === "mpolygon" && mkPoly.pts?.length >= 3) || (tool === "mcloud" && mkPoly.kind === "mcloud" && mkPoly.pts?.length >= 3))) {
+      const pts = trimEcho(mkPoly.pts), min = tool === "mpolyline" ? 2 : 3;
+      if (pts.length >= min) finishMkPoly(pts); else setMkPoly({ ...mkPoly, pts });
+      return true;
+    }
+    if (tool === "parcel" && draftPoly?.length >= 3) { const pts = trimEcho(draftPoly); if (pts.length >= 3) closePoly(pts); else setDraftPoly(pts); return true; }
+    if (draftElPoly?.pts?.length >= 3) { // any area element drawn as a polygon
+      const pts = trimEcho(draftElPoly.pts);
+      if (pts.length >= 3) closeElPoly(pts); else setDraftElPoly({ ...draftElPoly, pts });
+      return true;
+    }
+    if (tool === "road" && draftRoadPts?.length >= 2) { const pts = trimEcho(draftRoadPts); if (pts.length >= 2) finishRoad(pts); else setDraftRoadPts(pts); return true; } // centerline road (B596)
     if (tool === "easement" && easeMode === "parceledge" && easeEdges?.idx?.length) { finishEaseEdges(); return true; }
-    if (tool === "easement" && easeDraft?.pts?.length >= (easeMode === "boundary" ? 3 : 2)) { finishEaseDraft(); return true; }
+    if (tool === "easement" && easeDraft?.pts?.length >= (easeMode === "boundary" ? 3 : 2)) {
+      const pts = trimEcho(easeDraft.pts);
+      if (pts.length >= (easeMode === "boundary" ? 3 : 2)) finishEaseDraft(pts); else setEaseDraft({ ...easeDraft, pts });
+      return true;
+    }
     return false;
   };
   // Remove the last placed vertex of whatever multi-point shape is in progress (Backspace/Delete
@@ -9717,7 +9734,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * monotonic clock `tapTime` uses, so the E2E hook (which has no event) is on one timeline with it. */
   const dblOpts = (e, x, y) => ({ anchor: gestureAnchorRef.current, at: { t: tapTime(e), x, y } });
   const onBgDouble = (e) => {
-    if (finishActiveDrawing()) return;
+    if (finishActiveDrawing(true)) return;
     if (tool !== "select" || !e) return;
     // B1342704 — this gesture began on an add/remove control (featNode/glyphPlus/glyphMinus); the
     // control already did its own job on each press, so the double-click is about the control, not
@@ -23541,7 +23558,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {draftPoly && draftPoly.length >= 1 ? `${draftPoly.length} point${draftPoly.length > 1 ? "s" : ""} — click the first dot or double-click to close` : "Click on the plan to drop boundary points"}
               </span>
               {draftPoly && draftPoly.length >= 3 && (
-                <button className="dbtn" style={{ ...btn(true), padding: "5px 12px" }} onClick={closePoly}>Finish ⏎</button>
+                <button className="dbtn" style={{ ...btn(true), padding: "5px 12px" }} onClick={() => closePoly()}>Finish ⏎</button>
               )}
               {draftPoly && draftPoly.length >= 1 && (
                 <button className="dbtn" style={{ ...chip, padding: "5px 10px" }} onClick={() => removeLastVertex()}>Undo point</button>
