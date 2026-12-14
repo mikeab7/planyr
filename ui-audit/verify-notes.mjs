@@ -781,10 +781,11 @@ ok("the branch about to be deleted has a SUBPAGE under it — a flat delete woul
 
 await rowAction(page1, "rm");
 await page.waitForTimeout(300);
-ok("delete asks inline rather than with a dialog box", await tb(`notes-del-${page1}-yes`).count() === 1);
-ok("...and it SAYS how many SUBPAGES are going — never counting the note itself (NEW-4)",
-  /Delete \+ \d+ subpages?\?/.test(await tb(`notes-del-${page1}-yes`).locator("xpath=..").innerText()),
-  (await tb(`notes-del-${page1}-yes`).locator("xpath=..").innerText()).replace(/\s+/g, " "));
+ok("a page WITH subpages asks, inline in the list rather than with a dialog box (constraint #65)", await tb(`notes-del-${page1}-yes`).count() === 1);
+ok("...and it SAYS how many pages go, counting the page itself, in the question and on the button",
+  new RegExp(`These ${doomedBranch.length} pages go to the Bin`).test(await tb(`notes-del-${page1}`).innerText())
+  && (await tb(`notes-del-${page1}-yes`).innerText()).trim() === `Delete ${doomedBranch.length} pages`,
+  (await tb(`notes-del-${page1}`).innerText()).replace(/\s+/g, " "));
 
 await tb(`notes-del-${page1}-yes`).click();
 await page.waitForTimeout(1200);
@@ -800,7 +801,7 @@ ok("THE BODIES ARE STILL ON DISK — a bin whose contents were already destroyed
   await pageKeyCount() === keysBefore, `${keysBefore} → ${await pageKeyCount()} key(s)`);
 ok("an UNDO is offered at the moment of the delete, not buried in a menu", await tb("notes-undo-bar").count() === 1);
 
-await tb("notes-undo").click();
+await tb("notes-undo-bar").getByRole("button", { name: "Undo" }).click();
 await page.waitForTimeout(1200);
 treeAfter = await readTree();
 ok("⛔ UNDO PUTS THE WHOLE SUBTREE BACK — every page, at every depth, in its old place",
