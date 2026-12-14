@@ -2,9 +2,9 @@
 // B2671374 — finishing a polygon with a double-click must not store the echo point (the second press
 // of the double-click lands ON the first). Enter and click-first-point have no echo and keep every point.
 import { describe, it, expect } from "vitest";
-import fs from "node:fs";
+import { plannerSource } from "./helpers/plannerSource.js";
 
-const src = fs.readFileSync("src/workspaces/site-planner/SitePlanner.jsx", "utf8");
+const src = plannerSource();
 
 describe("polygon finish echo", () => {
   it("only the double-click path trims the echo", () => {
