@@ -1,4 +1,4 @@
-import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useMapFileDrop } from "./lib/useMapFileDrop.js";
 import { useMapFocusRequests } from "./lib/useMapFocusRequests.js";
 import { useMyTeams } from "./lib/useMyTeams.js";
@@ -1401,7 +1401,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   };
   // Open the per-project menu and refresh the team list so newly-created teams appear.
   const openSiteMenu = (s, x, y) => { setStatusMenu({ site: s, x, y }); refreshTeams(); };
-  useMapEscapeKeys({ statusMenu, setStatusMenu, compMenu, setCompMenu, calibration, setCalibration, activeOverlayId, setActiveOverlayId });
+  const cancelPinPlacing = useCallback(() => { setPlacingCompPin(false); setPinDecideArmed(false); }, []);
+  useMapEscapeKeys({ statusMenu, setStatusMenu, compMenu, setCompMenu, calibration, setCalibration, activeOverlayId, setActiveOverlayId, placingPin: placingCompPin, cancelPinPlacing });
   useCalibrationMarkers({ mapRef, calibration, COMP_ACCENT, ON_COMP_ACCENT });
   // A comp's county key -> "County, ST" (mirrors CompsPanel.jsx's own countyEntry/countyDisplayName
   // — kept as a small local copy rather than a cross-component import, same as that file's own
