@@ -244,6 +244,7 @@ export default function Scheduler({
           offlineFallback: !!m.offlineFallback, // B566 — cloud-unreachable → badge shows honest "offline", not a false "synced"
           authRequired: !!m.authRequired, // B778/NEW-1 — signed-out (or not on the schedule's team)
           activePanel: m.activePanel || null,
+          canUndo: !!m.canUndo, canRedo: !!m.canRedo, // header Undo / Redo buttons enable from the page's own history stack
         });
         return;
       }
