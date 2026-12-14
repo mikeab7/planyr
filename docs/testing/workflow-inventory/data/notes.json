@@ -1,0 +1,2319 @@
+{
+ "module": "Notes",
+ "surfaces": [
+  {
+   "surface": "Notes route / shell",
+   "entry": "#/notes, #/notes/<project>, #/org/notes (org scope)",
+   "elements": [
+    {
+     "name": "#/notes",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/route.js:54"
+    },
+    {
+     "name": "#/org/notes (Organization scope; crumb reads \"Organization\")",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "org scope"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:416"
+    },
+    {
+     "name": "No page open (empty state) / ＋ New page",
+     "kind": "notice",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "empty notebook / no page open"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:346"
+    },
+    {
+     "name": "Opening the editor…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "editor chunk loading"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:391"
+    },
+    {
+     "name": "Storage error banner (message + Retry)",
+     "kind": "notice",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "storage error"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:270"
+    },
+    {
+     "name": "Undo bar: Deleted “<title>” … It is in the bin for 30 days. [Undo] [Dismiss]",
+     "kind": "notice",
+     "actions": [
+      "undo",
+      "close"
+     ],
+     "conditions": [
+      "after page delete"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:321"
+    },
+    {
+     "name": "Peek status bar (viewing binned page)",
+     "kind": "notice",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "bin peek"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:1807"
+    },
+    {
+     "name": "Back to the notes list",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:1807"
+    },
+    {
+     "name": "Go to a note — Ctrl/⌘+K QuickOpen (input 'Go to a note — type part of its name', list, IN TEXT tag, empty state)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "keyboard-nav",
+      "select",
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/QuickOpen.jsx:114"
+    },
+    {
+     "name": "Ctrl/⌘+H Find and replace",
+     "kind": "shortcut",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/Notes.jsx:1040"
+    }
+   ]
+  },
+  {
+   "surface": "Notes header actions (module action row)",
+   "entry": "Notes > header row",
+   "elements": [
+    {
+     "name": "Find and replace (Ctrl+H)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/Notes.jsx:227"
+    },
+    {
+     "name": "Page setup",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/Notes.jsx:236"
+    },
+    {
+     "name": "Version history (Earlier versions of this page)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/Notes.jsx:245"
+    },
+    {
+     "name": "Export this page",
+     "kind": "menu",
+     "actions": [
+      "open",
+      "outside-click-dismiss",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/Notes.jsx:183"
+    },
+    {
+     "name": "Export > PDF (Soon)",
+     "kind": "menu-item",
+     "actions": [],
+     "conditions": [
+      "disabled"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:200"
+    },
+    {
+     "name": "Export > Word (.docx) (Soon)",
+     "kind": "menu-item",
+     "actions": [],
+     "conditions": [
+      "disabled"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:201"
+    },
+    {
+     "name": "Export > Markdown",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/Notes.jsx:205"
+    },
+    {
+     "name": "Export > Print…",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/Notes.jsx:210"
+    },
+    {
+     "name": "Export · Markdown / Export · Print… (folded into More)",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "narrow width / folded"
+     ],
+     "source": "src/workspaces/notes/Notes.jsx:254"
+    }
+   ]
+  },
+  {
+   "surface": "Notes tree rail (pages and subpages)",
+   "entry": "Notes > left rail",
+   "elements": [
+    {
+     "name": "Search notes (input; placeholder 'Search notes — Ctrl+K to jump' / 'Search notes' narrow; Esc clears)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1234"
+    },
+    {
+     "name": "＋ Page",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1264"
+    },
+    {
+     "name": "New page from template (▾)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1291"
+    },
+    {
+     "name": "Template menu: <template names…>",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1300"
+    },
+    {
+     "name": "Template menu: Manage templates…",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1304"
+    },
+    {
+     "name": "Notes tree (role=tree)",
+     "kind": "panel",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1333"
+    },
+    {
+     "name": "Page row (click opens)",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:516"
+    },
+    {
+     "name": "Page row Enter/Space opens",
+     "kind": "shortcut",
+     "actions": [
+      "open",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "row focused"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:535"
+    },
+    {
+     "name": "Page row → expands / ← collapses",
+     "kind": "shortcut",
+     "actions": [
+      "toggle",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "row has children"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:536"
+    },
+    {
+     "name": "Page row Menu key / Shift+F10 opens right-click menu",
+     "kind": "shortcut",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "row focused"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:538"
+    },
+    {
+     "name": "Expand / Collapse",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "row has children"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:553"
+    },
+    {
+     "name": "Actions for <title> (row ⋯ button)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "hover/focus; touch"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:572"
+    },
+    {
+     "name": "Project group heading (drop target lifts page to top level)",
+     "kind": "list-row",
+     "actions": [
+      "toggle",
+      "drag"
+     ],
+     "conditions": [
+      "grouped / all-projects view"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:618"
+    },
+    {
+     "name": "Drag a page row onto another page (nest) / onto group heading (top level)",
+     "kind": "gesture",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "pointer not coarse"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1090"
+    },
+    {
+     "name": "Long-press row opens menu (row not draggable)",
+     "kind": "gesture",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "touch"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:123"
+    },
+    {
+     "name": "Right-click page > New subpage",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1066"
+    },
+    {
+     "name": "Right-click page > Rename",
+     "kind": "context-menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1067"
+    },
+    {
+     "name": "Right-click page > Move…",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1068"
+    },
+    {
+     "name": "Right-click page > Make a copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1072"
+    },
+    {
+     "name": "Right-click page > Belongs to…",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "root page only"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1073"
+    },
+    {
+     "name": "Right-click page > Export to Markdown",
+     "kind": "context-menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1074"
+    },
+    {
+     "name": "Right-click page > Print / save as PDF",
+     "kind": "context-menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1075"
+    },
+    {
+     "name": "Right-click page > Save as template…",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1080"
+    },
+    {
+     "name": "Right-click page > Delete",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1081"
+    },
+    {
+     "name": "Inline rename field (Enter commits, Esc cancels)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "rename mode"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:173"
+    },
+    {
+     "name": "Delete? confirm row: ✓ Confirm delete / ✕ Keep it",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "close"
+     ],
+     "conditions": [
+      "delete pending"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:199"
+    },
+    {
+     "name": "Move panel: ↑ Up / ↓ Down",
+     "kind": "button",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "move panel open"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:225"
+    },
+    {
+     "name": "Move panel: File under / destinations (Top level, page paths; HERE tag) / ✕ Close",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "close"
+     ],
+     "conditions": [
+      "move panel open"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1042"
+    },
+    {
+     "name": "Belongs to panel: Not in a project / Organization / This project / project names / ✕ Close",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "close"
+     ],
+     "conditions": [
+      "Belongs to… open"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:275"
+    },
+    {
+     "name": "Project list banner Retry",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "projects failed to load"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:374"
+    },
+    {
+     "name": "See all your notes",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "empty project scope"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1391"
+    },
+    {
+     "name": "Unfiled (footer; pages whose project was deleted)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "unfiled pages exist"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:909"
+    },
+    {
+     "name": "Bin (footer)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:925"
+    },
+    {
+     "name": "Bin list: The bin is empty.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "bin empty"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:685"
+    },
+    {
+     "name": "Bin row Read it (peek)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "bin"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:767"
+    },
+    {
+     "name": "Bin row Restore",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "bin"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:781"
+    },
+    {
+     "name": "Bin row Delete forever",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "bin"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:791"
+    },
+    {
+     "name": "Empty the bin",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "bin has items"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:855"
+    },
+    {
+     "name": "Delete the N empty ones forever",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "empty notes exist"
+     ],
+     "source": "src/workspaces/notes/components/NotesTree.jsx:1000"
+    }
+   ]
+  },
+  {
+   "surface": "Templates",
+   "entry": "Notes > rail > ▾ > Manage templates…",
+   "elements": [
+    {
+     "name": "Manage templates (dialog)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/TemplateManager.jsx:166"
+    },
+    {
+     "name": "＋ New template",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/TemplateManager.jsx:201"
+    },
+    {
+     "name": "Duplicate this template",
+     "kind": "button",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/TemplateManager.jsx:120"
+    },
+    {
+     "name": "Delete this template (✓ Confirm delete / ✕ Keep it)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/TemplateManager.jsx:121"
+    },
+    {
+     "name": "✕ Close",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/TemplateManager.jsx:185"
+    }
+   ]
+  },
+  {
+   "surface": "Rich-text editor toolbar",
+   "entry": "Notes > page > Formatting toolbar (role=toolbar)",
+   "elements": [
+    {
+     "name": "Undo",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "editor can undo"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1603"
+    },
+    {
+     "name": "Redo",
+     "kind": "button",
+     "actions": [
+      "redo"
+     ],
+     "conditions": [
+      "editor can redo"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1606"
+    },
+    {
+     "name": "Paragraph style (Body text, Heading 1-4; Title when title focused)",
+     "kind": "menu",
+     "actions": [
+      "format",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1613"
+    },
+    {
+     "name": "Font",
+     "kind": "menu",
+     "actions": [
+      "format",
+      "select"
+     ],
+     "conditions": [
+      "disabled in title"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1618"
+    },
+    {
+     "name": "Font size (value, Decrease size, Increase size)",
+     "kind": "field",
+     "actions": [
+      "format",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:955"
+    },
+    {
+     "name": "Bold (Ctrl+B)",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1632"
+    },
+    {
+     "name": "Italic",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1635"
+    },
+    {
+     "name": "Underline",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1638"
+    },
+    {
+     "name": "Strikethrough",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1645"
+    },
+    {
+     "name": "Superscript",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1648"
+    },
+    {
+     "name": "Subscript",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1652"
+    },
+    {
+     "name": "Text colour (Default, Black, Gray, Red, Orange, Green, Teal, Blue, Purple)",
+     "kind": "menu",
+     "actions": [
+      "format",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1660"
+    },
+    {
+     "name": "Highlight colour (None, Yellow, Green, Blue, Pink, Orange, Purple)",
+     "kind": "menu",
+     "actions": [
+      "format",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1667"
+    },
+    {
+     "name": "Alignment menu / Align left / Align center / Align right",
+     "kind": "menu",
+     "actions": [
+      "format",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1196"
+    },
+    {
+     "name": "Bulleted list",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1692"
+    },
+    {
+     "name": "Numbered list",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1693"
+    },
+    {
+     "name": "Checklist",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1698"
+    },
+    {
+     "name": "Decrease indent",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1699"
+    },
+    {
+     "name": "Increase indent",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1700"
+    },
+    {
+     "name": "Line and paragraph spacing (popover)",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1085"
+    },
+    {
+     "name": "Spacing: Line spacing options Tighter/Tight/Single/Default/1.5/Double",
+     "kind": "toggle",
+     "actions": [
+      "select",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSpacing.js:254"
+    },
+    {
+     "name": "Spacing: space before / after steppers",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1130"
+    },
+    {
+     "name": "Spacing presets Compact / Standard / Relaxed",
+     "kind": "toggle",
+     "actions": [
+      "select",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSpacing.js:274"
+    },
+    {
+     "name": "Apply to whole page",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1177"
+    },
+    {
+     "name": "Reset (spacing)",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1181"
+    },
+    {
+     "name": "Add link / Remove link",
+     "kind": "button",
+     "actions": [
+      "format",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:736"
+    },
+    {
+     "name": "Link field 'Paste or type a link' + Apply (Esc cancels)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "link popover open"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:765"
+    },
+    {
+     "name": "Insert table (size grid 'Pick a table size')",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:677"
+    },
+    {
+     "name": "Insert a picture",
+     "kind": "button",
+     "actions": [
+      "import"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1711"
+    },
+    {
+     "name": "Attach a file — a PDF, a spreadsheet, a drawing",
+     "kind": "button",
+     "actions": [
+      "import"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1712"
+    },
+    {
+     "name": "Insert (+) menu",
+     "kind": "menu",
+     "actions": [
+      "open",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "compact"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1940"
+    },
+    {
+     "name": "Insert > Picture",
+     "kind": "menu-item",
+     "actions": [
+      "import"
+     ],
+     "conditions": [
+      "compact"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1960"
+    },
+    {
+     "name": "Insert > Attach file",
+     "kind": "menu-item",
+     "actions": [
+      "import"
+     ],
+     "conditions": [
+      "compact"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1965"
+    },
+    {
+     "name": "Insert > Divider",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1972"
+    },
+    {
+     "name": "Insert > Quote",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1973"
+    },
+    {
+     "name": "Insert > Code block",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1974"
+    },
+    {
+     "name": "Insert > Toggle",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1975"
+    },
+    {
+     "name": "Callout button (Callout — a block that says “this matters” / Change this callout)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:800"
+    },
+    {
+     "name": "Callout tones: Note, Tip, Important, Warning, Caution",
+     "kind": "menu-item",
+     "actions": [
+      "select",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesCalloutNode.js:27"
+    },
+    {
+     "name": "Remove callout",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "caret in callout"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:820"
+    },
+    {
+     "name": "Connect two boxes with an arrow",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1730"
+    },
+    {
+     "name": "Hidden file input (nt-image-input / note-file-input)",
+     "kind": "field",
+     "actions": [
+      "import"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1740"
+    },
+    {
+     "name": "More formatting",
+     "kind": "button",
+     "actions": [
+      "open",
+      "toggle"
+     ],
+     "conditions": [
+      "narrow/compact fold"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1803"
+    },
+    {
+     "name": "More panel page actions: Find and replace / Page setup / Version history / Export (Markdown) / Print / save as PDF",
+     "kind": "button",
+     "actions": [
+      "open",
+      "export"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:4578"
+    },
+    {
+     "name": "Back to the notes list (pinned)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1568"
+    },
+    {
+     "name": "Table group (visible when caret in table): Select table",
+     "kind": "button",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1584"
+    },
+    {
+     "name": "Row ↑ (Insert row above)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1585"
+    },
+    {
+     "name": "Row ↓ (Insert row below)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1586"
+    },
+    {
+     "name": "Row ✕ (Delete row)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1587"
+    },
+    {
+     "name": "Col ← (Insert column left)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1588"
+    },
+    {
+     "name": "Col → (Insert column right)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1589"
+    },
+    {
+     "name": "Col ✕ (Delete column)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1590"
+    },
+    {
+     "name": "Merge/split (Merge or split cells)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1591"
+    },
+    {
+     "name": "Header row",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1592"
+    },
+    {
+     "name": "Delete table",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:1594"
+    }
+   ]
+  },
+  {
+   "surface": "Editor right-click menu (DocMenu) and mini bar",
+   "entry": "Notes > page > right-click in text / box / table",
+   "elements": [
+    {
+     "name": "Mini bar: Text size select",
+     "kind": "field",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:150"
+    },
+    {
+     "name": "Mini bar: Bold (Ctrl+B)",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:123"
+    },
+    {
+     "name": "Mini bar: Italic (Ctrl+I)",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:124"
+    },
+    {
+     "name": "Mini bar: Underline (Ctrl+U)",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:125"
+    },
+    {
+     "name": "Mini bar: Strikethrough",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:126"
+    },
+    {
+     "name": "Mini bar: Text colour swatches",
+     "kind": "menu",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:170"
+    },
+    {
+     "name": "Mini bar: Highlight swatches",
+     "kind": "menu",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:175"
+    },
+    {
+     "name": "Mini bar: Bullets",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:129"
+    },
+    {
+     "name": "Mini bar: Numbering",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:130"
+    },
+    {
+     "name": "Mini bar: Increase indent (Tab)",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:131"
+    },
+    {
+     "name": "Mini bar: Decrease indent (Shift+Tab)",
+     "kind": "button",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/MiniBar.jsx:132"
+    },
+    {
+     "name": "Cut (Ctrl+X)",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:189"
+    },
+    {
+     "name": "Copy (Ctrl+C)",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:190"
+    },
+    {
+     "name": "Paste ▸ Keep Source Formatting / Merge Formatting / Keep Text Only (Ctrl+Shift+V) / Keep Source Column Widths / Transpose / Values / Values and Source Formatting / Formatting only / Picture",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:192"
+    },
+    {
+     "name": "Link… / Remove link (Ctrl+K)",
+     "kind": "context-menu-item",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:203"
+    },
+    {
+     "name": "Convert table to text",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:210"
+    },
+    {
+     "name": "Header row (on/off)",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:117"
+    },
+    {
+     "name": "Fill ▸ No fill, Gray, Yellow, Orange, Pink, Purple, Blue, Teal, Green",
+     "kind": "context-menu-item",
+     "actions": [
+      "format"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/lib/notesFormatPalette.js:40"
+    },
+    {
+     "name": "Delete this box (Del)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "right-click on a box"
+     ],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:215"
+    },
+    {
+     "name": "Menu dismiss: Escape / outside pointerdown",
+     "kind": "gesture",
+     "actions": [
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "menu open"
+     ],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:102"
+    }
+   ]
+  },
+  {
+   "surface": "Page canvas: boxes",
+   "entry": "Notes > page > mat/sheet",
+   "elements": [
+    {
+     "name": "Page title (Page title, placeholder 'Untitled page'; Enter blurs, Tab goes into page)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5086"
+    },
+    {
+     "name": "Double-click anywhere to start a note. (double-tap on touch) — places a box",
+     "kind": "gesture",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "empty page"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5219"
+    },
+    {
+     "name": "Press in margin arms a caret; note created at first character",
+     "kind": "gesture",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5265"
+    },
+    {
+     "name": "Move a box by its border (edge bands n/s/e/w; cursor move)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesAnchorNode.js:669"
+    },
+    {
+     "name": "Resize handles nw n ne e se s sw w (Drag to resize — hold Shift to ignore proportions; e/w: Drag to change how wide this box is)",
+     "kind": "drag-handle",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "box selected"
+     ],
+     "source": "src/workspaces/notes/lib/notesAnchorNode.js:795"
+    },
+    {
+     "name": "Connect dot (Drag to another box to draw an arrow)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "create"
+     ],
+     "conditions": [
+      "box selected/hover"
+     ],
+     "source": "src/workspaces/notes/lib/notesAnchorNode.js:710"
+    },
+    {
+     "name": "Click box outline selects box (box-select stage)",
+     "kind": "gesture",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:2529"
+    },
+    {
+     "name": "Marquee drag on blank page (multi-select boxes)",
+     "kind": "gesture",
+     "actions": [
+      "multi-select",
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5231"
+    },
+    {
+     "name": "Boxes may overlap (placed boxes); growth from words pushes box below clear",
+     "kind": "gesture",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesBoxClearPlugin.js"
+    },
+    {
+     "name": "Arrow keys nudge selected box(es); Shift = larger step",
+     "kind": "shortcut",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [
+      "box selected"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:2191"
+    },
+    {
+     "name": "Delete / Backspace deletes selected boxes (one undo)",
+     "kind": "shortcut",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "box selected"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:2146"
+    },
+    {
+     "name": "Escape: leaves box text editing / clears box selection",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "box selected or editing"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:2124"
+    },
+    {
+     "name": "Backspace on an empty box removes it",
+     "kind": "shortcut",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "touch; caret in empty box"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:2113"
+    },
+    {
+     "name": "Ctrl+C with box selected (no text selection): moving dashed outline, new box on paste",
+     "kind": "shortcut",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "box selected"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:1032"
+    },
+    {
+     "name": "Ctrl+X with box selected",
+     "kind": "shortcut",
+     "actions": [
+      "copy",
+      "delete"
+     ],
+     "conditions": [
+      "box selected"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:1073"
+    },
+    {
+     "name": "Ctrl+V pastes copied box as new box",
+     "kind": "shortcut",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "box copied"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:1041"
+    },
+    {
+     "name": "Ctrl+C with any text selection (incl. Ctrl+A in a box): text only",
+     "kind": "shortcut",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "text selected"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:1038"
+    },
+    {
+     "name": "Escape clears the moving dashed outline",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "box copied"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:1098"
+    },
+    {
+     "name": "Ctrl+A: caret in box = that box's text; table cell steps outward; no caret = every box",
+     "kind": "shortcut",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:2211"
+    },
+    {
+     "name": "Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z (forwarded while boxes selected)",
+     "kind": "shortcut",
+     "actions": [
+      "undo",
+      "redo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:2139"
+    },
+    {
+     "name": "Box right-click > Delete this box",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:215"
+    },
+    {
+     "name": "Press-and-hold menu (touch)",
+     "kind": "gesture",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "touch"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:4052"
+    },
+    {
+     "name": "Arrow connect status: Click the box the arrow starts from. / Click the box the arrow points to. (Esc cancels)",
+     "kind": "notice",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "arrow mode"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5274"
+    },
+    {
+     "name": "Arrow lines between boxes (note-arrows)",
+     "kind": "drawn-object",
+     "actions": [
+      "select",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5193"
+    },
+    {
+     "name": "Page width grips left/right (Drag to change the page's width)",
+     "kind": "drag-handle",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5013"
+    },
+    {
+     "name": "Page height grips top/bottom (Drag to change the page's height)",
+     "kind": "drag-handle",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5034"
+    },
+    {
+     "name": "Edited timestamp (note-edited)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:5159"
+    }
+   ]
+  },
+  {
+   "surface": "Paste pipeline and Paste Options",
+   "entry": "Notes > page > paste",
+   "elements": [
+    {
+     "name": "Ctrl+V paste (source formatting; table/cells/box/text kinds detected)",
+     "kind": "shortcut",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:4776"
+    },
+    {
+     "name": "Ctrl+Shift+V Paste as plain text",
+     "kind": "shortcut",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:4776"
+    },
+    {
+     "name": "Paste Options (Ctrl) button — Paste Options (Ctrl) floating chip",
+     "kind": "button",
+     "actions": [
+      "open",
+      "toggle"
+     ],
+     "conditions": [
+      "after paste"
+     ],
+     "source": "src/workspaces/notes/components/PasteOptions.jsx:106"
+    },
+    {
+     "name": "Paste Options flyout: Keep Source Formatting (K)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "after paste"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:40"
+    },
+    {
+     "name": "Paste Options: Merge Formatting (M)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "text/table/cells"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:41"
+    },
+    {
+     "name": "Paste Options: Keep Text Only (T)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "text/box"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:42"
+    },
+    {
+     "name": "Paste Options: Keep Source Column Widths (W)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "table with widths"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:43"
+    },
+    {
+     "name": "Paste Options: Transpose (T)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "table paste"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:44"
+    },
+    {
+     "name": "Paste Options: Values (V)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "table/cells"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:45"
+    },
+    {
+     "name": "Paste Options: Values and Source Formatting (E)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "table/cells"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:46"
+    },
+    {
+     "name": "Paste Options: Formatting only (R)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "table/cells"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:47"
+    },
+    {
+     "name": "Paste Options: Picture (U)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "table paste"
+     ],
+     "source": "src/workspaces/notes/lib/notesPasteModes.js:48"
+    },
+    {
+     "name": "Paste Options: letter keys pick mode; Ctrl expands; Esc dismisses",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "flyout open"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditor.jsx:4437"
+    },
+    {
+     "name": "Image paste/drop intake (pictures stored in IndexedDB)",
+     "kind": "gesture",
+     "actions": [
+      "paste",
+      "import"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesImageIntake.js"
+    },
+    {
+     "name": "File drop / attach (Download <name>)",
+     "kind": "gesture",
+     "actions": [
+      "import"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesAttachNode.js:199"
+    }
+   ]
+  },
+  {
+   "surface": "Slash menu and block keys",
+   "entry": "Notes > page > type / at line start",
+   "elements": [
+    {
+     "name": "/ opens 'Insert a block' menu (↑ ↓ Enter Esc)",
+     "kind": "shortcut",
+     "actions": [
+      "open",
+      "keyboard-nav",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "start of line or after space"
+     ],
+     "source": "src/workspaces/notes/components/NoteSlashMenu.jsx:41"
+    },
+    {
+     "name": "Slash > Heading 1",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:42"
+    },
+    {
+     "name": "Slash > Heading 2",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:43"
+    },
+    {
+     "name": "Slash > Heading 3",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:44"
+    },
+    {
+     "name": "Slash > Heading 4",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:45"
+    },
+    {
+     "name": "Slash > Body text",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:46"
+    },
+    {
+     "name": "Slash > Bulleted list",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:47"
+    },
+    {
+     "name": "Slash > Numbered list",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:48"
+    },
+    {
+     "name": "Slash > Checklist",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:49"
+    },
+    {
+     "name": "Slash > Table",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:50"
+    },
+    {
+     "name": "Slash > Image",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:51"
+    },
+    {
+     "name": "Slash > Attachment",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:52"
+    },
+    {
+     "name": "Slash > Divider",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:53"
+    },
+    {
+     "name": "Slash > Callout",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:54"
+    },
+    {
+     "name": "Slash > Toggle",
+     "kind": "menu-item",
+     "actions": [
+      "create",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesSlashMenu.js:55"
+    },
+    {
+     "name": "Tab / Shift+Tab indent/outdent list item",
+     "kind": "shortcut",
+     "actions": [
+      "format"
+     ],
+     "conditions": [
+      "caret in list"
+     ],
+     "source": "src/workspaces/notes/lib/notesListIndent.js"
+    },
+    {
+     "name": "Ctrl+Shift+S Strikethrough, Ctrl+Shift+8/7/9 bullets/numbers/checklist, Ctrl+Shift+H highlight, Ctrl+Shift+L/E/R/J align",
+     "kind": "shortcut",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:266"
+    },
+    {
+     "name": "Ctrl+U Underline / Ctrl+I Italic",
+     "kind": "shortcut",
+     "actions": [
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:266"
+    },
+    {
+     "name": "Ctrl+K Link (in editor); Ctrl/⌘+K QuickOpen at workspace level",
+     "kind": "shortcut",
+     "actions": [
+      "open",
+      "format"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesQuickOpen.js"
+    },
+    {
+     "name": "Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+9 zoom in, out, 100%, fit page (also Ctrl+wheel)",
+     "kind": "shortcut",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesViewport.js"
+    },
+    {
+     "name": "Heading and toggle/callout nodes (collapsible toggle summary, callout blocks)",
+     "kind": "drawn-object",
+     "actions": [
+      "toggle",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/lib/notesToggleNode.js"
+    }
+   ]
+  },
+  {
+   "surface": "Tables inside boxes",
+   "entry": "Notes > page > table in a box",
+   "elements": [
+    {
+     "name": "Table insert size picker (hover grid)",
+     "kind": "gesture",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteToolbar.jsx:695"
+    },
+    {
+     "name": "Column resize by dragging cell borders",
+     "kind": "drag-handle",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "caret in table"
+     ],
+     "source": "src/workspaces/notes/lib/notesTableColumns.js"
+    },
+    {
+     "name": "Row height drag",
+     "kind": "drag-handle",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "table"
+     ],
+     "source": "src/workspaces/notes/lib/notesTableRowHeight.js:56"
+    },
+    {
+     "name": "Cell range select / Ctrl+click multi-range (structure commands refuse multi-range)",
+     "kind": "gesture",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [
+      "table"
+     ],
+     "source": "src/workspaces/notes/lib/notesTableMultiSelect.js"
+    },
+    {
+     "name": "Table copy/paste (Excel-style), Transpose, Values",
+     "kind": "gesture",
+     "actions": [
+      "copy",
+      "paste"
+     ],
+     "conditions": [
+      "table"
+     ],
+     "source": "src/workspaces/notes/lib/notesTableClipboard.js"
+    },
+    {
+     "name": "Table fill (right-click Fill ▸ colours)",
+     "kind": "context-menu-item",
+     "actions": [
+      "format"
+     ],
+     "conditions": [
+      "cell selected"
+     ],
+     "source": "src/workspaces/notes/components/DocMenu.jsx:119"
+    }
+   ]
+  },
+  {
+   "surface": "Find, zoom, page setup, history, outline",
+   "entry": "Notes > page",
+   "elements": [
+    {
+     "name": "Find bar: Previous match / Next match / Clear (Esc)",
+     "kind": "button",
+     "actions": [
+      "keyboard-nav",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "search term active"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditorBars.jsx:31"
+    },
+    {
+     "name": "Find and replace bar: Find / Replace inputs, ‹ ›, Replace, Replace all, Close find and replace",
+     "kind": "panel",
+     "actions": [
+      "edit",
+      "keyboard-nav",
+      "close"
+     ],
+     "conditions": [
+      "find open"
+     ],
+     "source": "src/workspaces/notes/components/NoteEditorBars.jsx:237"
+    },
+    {
+     "name": "Zoom out (−)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditorBars.jsx:93"
+    },
+    {
+     "name": "Zoom level",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditorBars.jsx:97"
+    },
+    {
+     "name": "Zoom in (+)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditorBars.jsx:103"
+    },
+    {
+     "name": "Fit width",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditorBars.jsx:124"
+    },
+    {
+     "name": "Page setup panel: Width (Fit to content + presets), Height reset, Close",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteEditorBars.jsx:154"
+    },
+    {
+     "name": "Version history panel: Restore, Close version history",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/notes/components/NoteHistory.jsx:73"
+    },
+    {
+     "name": "Show the outline / Hide the outline; Expand/Collapse heading rows",
+     "kind": "panel",
+     "actions": [
+      "toggle",
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "headings exist"
+     ],
+     "source": "src/workspaces/notes/components/NoteOutline.jsx:100"
+    }
+   ]
+  },
+  {
+   "surface": "Conflict, integrity and recovery notices",
+   "entry": "Notes > banners",
+   "elements": [
+    {
+     "name": "Conflict bar + open comparison",
+     "kind": "notice",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "sync conflict"
+     ],
+     "source": "src/workspaces/notes/components/ConflictNotice.jsx:36"
+    },
+    {
+     "name": "Compare versions of “<name>” (review dialog; Decide later close; pick-version buttons)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "select"
+     ],
+     "conditions": [
+      "sync conflict"
+     ],
+     "source": "src/workspaces/notes/components/ConflictReview.jsx:275"
+    },
+    {
+     "name": "Integrity banner: Open this note / File under… / Keep as loose / Move to bin / Keep both / Not the same / Show me / Dismiss",
+     "kind": "notice",
+     "actions": [
+      "open",
+      "select",
+      "delete",
+      "close"
+     ],
+     "conditions": [
+      "recovered or duplicate pages"
+     ],
+     "source": "src/workspaces/notes/components/IntegrityBanner.jsx:54"
+    }
+   ]
+  }
+ ]
+}

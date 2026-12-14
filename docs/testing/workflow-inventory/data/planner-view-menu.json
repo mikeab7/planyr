@@ -1,0 +1,16 @@
+{"module":"Site Planner — panels, inspectors & menus","surfaces":[{"surface":"View ▾ menu (what's shown on this drawing)","entry":"Site Planner > header View ▾","elements":[
+{"name":"View ▾ button","kind":"button","actions":["open","close","escape-dismiss","outside-click-dismiss"],"conditions":[],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:145"},
+{"name":"Hidden chip (Hidden: …)","kind":"notice","actions":["open"],"conditions":["a group is hidden"],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:153"},
+{"name":"Snap chip","kind":"notice","actions":["toggle"],"conditions":["snap on"],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:160"},
+{"name":"Show every hidden group again","kind":"button","actions":["toggle"],"conditions":["a group is hidden"],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:180"},
+{"name":"Content > Elements (show all elements)","kind":"toggle","actions":["toggle"],"conditions":["empty plan","loading"],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:209"},
+{"name":"Content > per-kind group rows (hide temporarily)","kind":"toggle","actions":["toggle"],"conditions":[],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:127"},
+{"name":"Overlays > per-overlay rows","kind":"toggle","actions":["toggle"],"conditions":["no overlays"],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:237"},
+{"name":"Labels > Areas (sq ft / acreage line)","kind":"toggle","actions":["toggle"],"conditions":[],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:248"},
+{"name":"Labels > Parcel acreage","kind":"toggle","actions":["toggle"],"conditions":["a lot hidden on its own"],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:251"},
+{"name":"Detail > Column grid","kind":"toggle","actions":["toggle"],"conditions":[],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:257"},
+{"name":"Detail > Dimensions","kind":"toggle","actions":["toggle"],"conditions":[],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:260"},
+{"name":"Detail > Right-of-way","kind":"toggle","actions":["toggle"],"conditions":[],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:263"},
+{"name":"Grid (ft)","kind":"field","actions":["edit"],"conditions":[],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:269"},
+{"name":"Snap to grid & flush","kind":"toggle","actions":["toggle"],"conditions":["session only"],"source":"src/workspaces/site-planner/components/ViewMenu.jsx:272"}
+]}]}
