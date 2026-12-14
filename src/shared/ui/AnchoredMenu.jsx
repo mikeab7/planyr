@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { placeMenu } from "./anchoredMenuPlacement.js";
 import { menuPanelStyle } from "./controls.jsx";
 import { MENU_LAYER_ATTR, pressBelongsToHigherMenu } from "./menuLayers.js";
+import { MENU_ROW_SELECTOR, nextMenuIndex } from "./menuRoving.js";
 
 /**
  * AnchoredMenu — a dropdown / flyout that renders in a PORTAL at document.body
@@ -198,6 +199,36 @@ export default function AnchoredMenu({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, swallowOutsidePress]);
+
+  // Roving focus — the same keyboard rule ContextMenu already uses (audit M2, `menuRoving.js`): ArrowDown / ArrowUp walk
+  // the menu's rows and wrap; Home / End jump to the ends. Every AnchoredMenu (account menu, project switcher, rail
+  // flyouts) used to ignore arrows entirely, so a keyboard user typed into the project switcher's search box and had
+  // no way down into the results (QA pass 2026-12-14, F4). A text field INSIDE the menu hands ↓/↑ to the rows (its caret
+  // has nowhere to go on one line) but keeps Home/End for its caret; a field OUTSIDE the menu keeps all its keys.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+      const panel = menuRef.current;
+      if (!panel) return;
+      const t = e.target;
+      const inField = t instanceof Element && !!t.closest("input,textarea,select,[contenteditable=''],[contenteditable='true']");
+      if (t instanceof Element && !panel.contains(t) && inField) return;
+      // Only a one-line text/search box hands ↓/↑ over; a number box keeps its own step keys, a textarea/select its own.
+      const oneLine = t instanceof HTMLInputElement && ["text", "search", ""].includes((t.getAttribute("type") || "").toLowerCase());
+      if (inField && (e.key === "Home" || e.key === "End" || !oneLine)) return;
+      const rows = Array.from(panel.querySelectorAll(MENU_ROW_SELECTOR)).filter((el) => el.offsetParent !== null);
+      const to = nextMenuIndex(e.key, rows.indexOf(document.activeElement), rows.length);
+      if (to === null) return;
+      e.preventDefault(); e.stopPropagation();
+      rows[to].focus();
+    };
+    // Bubble phase, after the menu's own handlers: a consumer that already handles an arrow (a listbox inside a menu)
+    // calls preventDefault and this steps aside.
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   /* ⛔ B1106256 — dismiss via a document-level, CAPTURE-phase `mousedown` listener rather than a
    * full-viewport interactive backdrop element. The backdrop used to sit on TOP of every control on
