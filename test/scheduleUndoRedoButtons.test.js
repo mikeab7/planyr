@@ -4,7 +4,6 @@ import fs from "node:fs";
 
 const main = fs.readFileSync("src/workspaces/scheduler/page/main.jsx", "utf8");
 const bar = fs.readFileSync("src/workspaces/scheduler/components/ScheduleToolbar.jsx", "utf8");
-const panel = fs.readFileSync("src/workspaces/scheduler/page/panels/ContactsHistory.jsx", "utf8");
 const bundle = fs.readFileSync("public/sequence/page.js", "utf8");
 
 describe("Schedule Undo / Redo buttons", () => {
@@ -24,12 +23,5 @@ describe("Schedule Undo / Redo buttons", () => {
   });
   it("the committed page bundle is rebuilt with it", () => {
     expect(bundle).toContain('case "planar:undo"');
-  });
-});
-
-describe("Version history lists per-schedule snapshots", () => {
-  it("merges schedule:<id> rows with hs-v1 rows, newest first", () => {
-    expect(main).toMatch(/like\("key", "schedule:%"\)/);
-    expect(panel).toMatch(/scheduleIdOf/);
   });
 });

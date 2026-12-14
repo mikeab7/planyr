@@ -4776,26 +4776,13 @@ installProjectOrderListener();
       } catch (e) { console.error("[schedule rows] insertSchedule exception:", e); return null; }
     },
     // List history snapshots for a key, newest first.
-    // Once an account is flipped (scheduleRowsAuthoritative) every new snapshot is written under
-    // "schedule:<id>" (writeScheduleHistorySnapshot), and the old whole-account "hs-v1" rows stop growing — so
-    // listing "hs-v1" alone showed only the last pre-flip snapshots (months old) at the top. For the account
-    // key we therefore merge both shapes and sort by time; RLS ("select own schedule history") scopes the
-    // schedule rows to the signed-in user.
     getHistory: async (k, limit = 100) => {
       try {
-        const cols = "id, key, label, task_count, project_count, byte_size, created_at";
-        const q = sb.from(HISTORY_TABLE).select(cols).eq("key", k).order("created_at", { ascending: false }).limit(limit);
-        if (k === "hs-v1" && scheduleRowsAuthoritative) {
-          const [legacy, perSchedule] = await Promise.all([
-            q,
-            sb.from(HISTORY_TABLE).select(cols).like("key", "schedule:%").order("created_at", { ascending: false }).limit(limit),
-          ]);
-          if (legacy.error && perSchedule.error) return [];
-          const all = [...(legacy.data || []), ...(perSchedule.data || [])];
-          all.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
-          return all.slice(0, limit);
-        }
-        const { data, error } = await q;
+        const { data, error } = await sb.from(HISTORY_TABLE)
+          .select("id, key, label, task_count, project_count, byte_size, created_at")
+          .eq("key", k)
+          .order("created_at", { ascending: false })
+          .limit(limit);
         if (error || !data) return [];
         return data;
       } catch { return []; }

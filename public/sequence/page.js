@@ -16492,13 +16492,6 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       const list = await window.storage.getHistory("hs-v1", 100);
       setRows(list);
     };
-    const scheduleIdOf = (row) => row && typeof row.key === "string" && row.key.startsWith("schedule:") ? row.key.slice(9) : null;
-    const scheduleNameOf = (row) => {
-      const id = scheduleIdOf(row);
-      if (id === null) return "All schedules";
-      const p = data && data.projects && data.projects[id];
-      return p ? crossScheduleLabel(p) : "Schedule " + id;
-    };
     const fmtAgo = (iso) => {
       const ms = Date.now() - new Date(iso).getTime();
       const s = Math.floor(ms / 1e3);
@@ -16565,7 +16558,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const doRestore = async (row) => {
       if (!await askConfirm({
         title: `Restore the snapshot from ${fmtAbs(row.created_at)}?`,
-        body: `${scheduleIdOf(row) !== null ? `${scheduleNameOf(row)}: ${row.task_count} tasks` : `${row.task_count} tasks, ${row.project_count} projects`}.
+        body: `${row.task_count} tasks, ${row.project_count} projects.
 
 The current state is saved as a 'pre-restore' snapshot first.`,
         confirmLabel: "Restore"
@@ -16581,16 +16574,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           setBusy(false);
           return;
         }
-        let parsed = JSON.parse(valStr);
-        const sid = scheduleIdOf(row);
-        if (sid !== null) {
-          if (!data || !data.projects || !data.projects[sid]) {
-            showToast("That schedule no longer exists, so its snapshot can't be restored here.", { type: "error" });
-            setBusy(false);
-            return;
-          }
-          parsed = { ...data, projects: { ...data.projects, [sid]: { ...parsed, id: data.projects[sid].id } } };
-        }
+        const parsed = JSON.parse(valStr);
         if (applyLoadedData) applyLoadedData(parsed);
         else setData(parsed);
         showToast(`Restored snapshot from ${fmtAgo(row.created_at)}.`, { type: "success", duration: 4e3 });
@@ -16664,9 +16648,9 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           }, style: { display: "none" } })
         ), /* @__PURE__ */ React.createElement("div", { style: { width: 1, height: 16, background: "var(--bd)" } }), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: refresh, disabled: busy, "aria-busy": busy || void 0, title: "Refresh" }, "↻"), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose }, "Close"))),
         /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 18px", fontSize: 11, color: "var(--mut)", background: "#fafbfc", borderBottom: "1px solid var(--bd)", flexShrink: 0 } }, "Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as ", /* @__PURE__ */ React.createElement("code", { style: { background: "#eef2ff", padding: "1px 4px", borderRadius: 2, fontSize: 10 } }, "pre-restore"), ". For an offline copy, ", /* @__PURE__ */ React.createElement("strong", null, "Backup file"), " downloads everything as .json — ", /* @__PURE__ */ React.createElement("strong", null, "Restore file"), " loads one back."),
-        /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto" } }, rows === null ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12, cursor: "progress" } }, "Loading…") : rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "No snapshots yet."), /* @__PURE__ */ React.createElement("div", null, "If you've just enabled history, the ", /* @__PURE__ */ React.createElement("code", null, "planar_history"), " table needs to be created in Supabase.", /* @__PURE__ */ React.createElement("br", null), "See the setup SQL in the project README. Snapshots will appear here as you edit.")) : /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "#fafbfc", borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "When"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Schedule"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Label"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Projects"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Tasks"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Size"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Actions"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => {
+        /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto" } }, rows === null ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12, cursor: "progress" } }, "Loading…") : rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "No snapshots yet."), /* @__PURE__ */ React.createElement("div", null, "If you've just enabled history, the ", /* @__PURE__ */ React.createElement("code", null, "planar_history"), " table needs to be created in Supabase.", /* @__PURE__ */ React.createElement("br", null), "See the setup SQL in the project README. Snapshots will appear here as you edit.")) : /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "#fafbfc", borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "When"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Label"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Projects"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Tasks"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Size"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Actions"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => {
           const ls = labelStyle(r.label);
-          return /* @__PURE__ */ React.createElement("tr", { key: r.id, style: { borderBottom: "1px solid var(--bd)" }, "data-testid": "history-row" }, /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, title: fmtAbs(r.created_at) }, fmtAgo(r.created_at)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, "data-testid": "history-schedule" }, scheduleNameOf(r)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", padding: "1px 7px", borderRadius: 9, fontSize: 10, fontWeight: 500, background: ls.bg, color: ls.fg } }, r.label || "auto")), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.project_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.task_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--mut)" } }, fmtBytes(r.byte_size)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doPreview(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Preview"), /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doDownload(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Download"), /* @__PURE__ */ React.createElement(
+          return /* @__PURE__ */ React.createElement("tr", { key: r.id, style: { borderBottom: "1px solid var(--bd)" }, "data-testid": "history-row" }, /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, title: fmtAbs(r.created_at) }, fmtAgo(r.created_at)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", padding: "1px 7px", borderRadius: 9, fontSize: 10, fontWeight: 500, background: ls.bg, color: ls.fg } }, r.label || "auto")), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.project_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.task_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--mut)" } }, fmtBytes(r.byte_size)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doPreview(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Preview"), /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doDownload(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Download"), /* @__PURE__ */ React.createElement(
             "button",
             {
               className: "btn",
@@ -16697,7 +16681,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
               setPreviewRow(null);
               setPreviewData(null);
             } }, "Close")),
-            /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto", padding: "12px 16px" } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Project"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Tasks"))), /* @__PURE__ */ React.createElement("tbody", null, Object.entries(previewData.projects || (scheduleIdOf(previewRow) !== null ? { [scheduleIdOf(previewRow)]: previewData } : {})).map(([pid, p]) => /* @__PURE__ */ React.createElement("tr", { key: pid, style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px" } }, crossScheduleLabel(p)), /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, p.tasks?.length || 0)))))),
+            /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto", padding: "12px 16px" } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Project"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Tasks"))), /* @__PURE__ */ React.createElement("tbody", null, Object.entries(previewData.projects || {}).map(([pid, p]) => /* @__PURE__ */ React.createElement("tr", { key: pid, style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px" } }, crossScheduleLabel(p)), /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, p.tasks?.length || 0)))))),
             /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 16px", borderTop: "1px solid var(--bd)", display: "flex", justifyContent: "flex-end", gap: 8 } }, /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: () => doDownload(previewRow) }, "Download JSON"), /* @__PURE__ */ React.createElement(
               "button",
               {
@@ -23541,26 +23525,9 @@ A backup snapshot of the current state is saved first.`,
         }
       },
       // List history snapshots for a key, newest first.
-      // Once an account is flipped (scheduleRowsAuthoritative) every new snapshot is written under
-      // "schedule:<id>" (writeScheduleHistorySnapshot), and the old whole-account "hs-v1" rows stop growing — so
-      // listing "hs-v1" alone showed only the last pre-flip snapshots (months old) at the top. For the account
-      // key we therefore merge both shapes and sort by time; RLS ("select own schedule history") scopes the
-      // schedule rows to the signed-in user.
       getHistory: async (k, limit = 100) => {
         try {
-          const cols = "id, key, label, task_count, project_count, byte_size, created_at";
-          const q = sb.from(HISTORY_TABLE).select(cols).eq("key", k).order("created_at", { ascending: false }).limit(limit);
-          if (k === "hs-v1" && scheduleRowsAuthoritative) {
-            const [legacy, perSchedule] = await Promise.all([
-              q,
-              sb.from(HISTORY_TABLE).select(cols).like("key", "schedule:%").order("created_at", { ascending: false }).limit(limit)
-            ]);
-            if (legacy.error && perSchedule.error) return [];
-            const all = [...legacy.data || [], ...perSchedule.data || []];
-            all.sort((a, b) => a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0);
-            return all.slice(0, limit);
-          }
-          const { data, error } = await q;
+          const { data, error } = await sb.from(HISTORY_TABLE).select("id, key, label, task_count, project_count, byte_size, created_at").eq("key", k).order("created_at", { ascending: false }).limit(limit);
           if (error || !data) return [];
           return data;
         } catch {
