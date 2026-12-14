@@ -4763,17 +4763,20 @@ installProjectOrderListener();
         return id;
       } catch (e) { console.error("[schedule rows] insertSchedule exception:", e); return null; }
     },
-    // List history snapshots for a key, newest first.
-    getHistory: async (k, limit = 100) => {
+    // List history snapshots newest first. `k` = one exact key, or null for EVERY key (whole-account "hs-v1"
+    // rows AND per-schedule "schedule:<id>" rows; RLS scopes it to the signed-in user). Paged with `offset`.
+    // Returns null on a failed read so the caller can say so instead of showing an empty list.
+    getHistory: async (k, limit = 100, offset = 0) => {
       try {
-        const { data, error } = await sb.from(HISTORY_TABLE)
-          .select("id, key, label, task_count, project_count, byte_size, created_at")
-          .eq("key", k)
-          .order("created_at", { ascending: false })
-          .limit(limit);
-        if (error || !data) return [];
+        let q = sb.from(HISTORY_TABLE)
+          .select("id, key, label, task_count, project_count, byte_size, created_at");
+        if (k) q = q.eq("key", k);
+        const { data, error } = await q
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .range(offset, offset + limit - 1);
+        if (error || !data) return null;
         return data;
-      } catch { return []; }
+      } catch { return null; }
     },
     // Fetch the full value for a single history row.
     getHistoryValue: async (id) => {
