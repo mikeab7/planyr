@@ -5524,7 +5524,12 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             the `flex-end` anchor in the direction opposite the anchor, i.e. back past the ceiling.
             Clipping there means the search bar can NEVER be covered even in that pathological
             case — a message truncated at the top is the honest failure, a hidden search box is not. */}
-        <div style={{ position: "absolute", left: 12, top: narrow ? SEARCH_BAR_CLEARANCE_PX : 0, bottom: ZOOM_CONTROL_CLEARANCE_PX, maxWidth: 380, zIndex: 1000, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 8, pointerEvents: "none", overflow: "hidden" }}>
+        {/* QA pass 2026-12-14 (F9) — `zIndex` is the shared ALERT band, not a bare 1000. This slot sits at the same left edge as
+            the Sites panel (MAP_CHROME_Z.panel = 1060), so at a bare 1000 every banner here — the share/unshare confirmation, a
+            failed sort/pin save, an address-search error with its Try again — painted UNDER the open panel and was half or wholly
+            hidden (measured live on a 1600×521 window: "…is no longer shared" sliced by the panel's right edge). The alert band
+            exists for exactly this ("a transient status pill / banner that must beat even an open panel"). */}
+        <div style={{ position: "absolute", left: 12, top: narrow ? SEARCH_BAR_CLEARANCE_PX : 0, bottom: ZOOM_CONTROL_CLEARANCE_PX, maxWidth: 380, zIndex: MAP_CHROME_Z.alert, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 8, pointerEvents: "none", overflow: "hidden" }}>
         {/* error toast — surfaced on an error, OR on the NEW-MAPCTRL-2 "you're far
             from your sites" offer alone (STEEL-MAN ix), which can stand with no error text at all. */}
         {((err && !sourceNoticeFloats) || locateFar) && (
