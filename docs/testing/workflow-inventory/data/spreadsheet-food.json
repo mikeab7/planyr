@@ -1,0 +1,6115 @@
+{
+ "module": "Spreadsheet & Food",
+ "surfaces": [
+  {
+   "surface": "Spreadsheet: route and states",
+   "entry": "#/spreadsheet",
+   "elements": [
+    {
+     "name": "Spreadsheet route (#/spreadsheet)",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/model/ModelApp.jsx:154"
+    },
+    {
+     "name": "No spreadsheet open (empty state) + 'Go to Dashboard/Map' button",
+     "kind": "notice",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "no project selected"
+     ],
+     "source": "src/workspaces/model/ModelApp.jsx:140"
+    },
+    {
+     "name": "Go to Dashboard",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "no project selected",
+      "owner sees Dashboard; others see Map label"
+     ],
+     "source": "src/workspaces/model/ModelApp.jsx:148"
+    },
+    {
+     "name": "Loading the spreadsheet…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "workbook/calc not ready"
+     ],
+     "source": "src/workspaces/model/ModelApp.jsx:1006"
+    },
+    {
+     "name": "Univer error panel (data-testid univer-error)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "grid failed to build"
+     ],
+     "source": "src/workspaces/model/components/UniverSheet.jsx:482"
+    },
+    {
+     "name": "Diverged-copies bar: 'Use the cloud copy'",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "project mode",
+      "device and cloud copies differ"
+     ],
+     "source": "src/workspaces/model/ModelApp.jsx:129"
+    },
+    {
+     "name": "Diverged-copies bar: 'Keep this device's copy'",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "project mode",
+      "device and cloud copies differ"
+     ],
+     "source": "src/workspaces/model/ModelApp.jsx:130"
+    },
+    {
+     "name": "Save-state indicator in AppHeader (saveState/saveDetail: not-provisioned, conflict, diverged)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "workbook open"
+     ],
+     "source": "src/workspaces/model/ModelApp.jsx:920"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Organization workbook list",
+   "entry": "Spreadsheet (Organization scope) > workbook list",
+   "elements": [
+    {
+     "name": "Organization spreadsheets (list heading + explainer)",
+     "kind": "panel",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "org scope",
+      "no workbook open"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:89"
+    },
+    {
+     "name": "+ New workbook",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "org scope"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:90"
+    },
+    {
+     "name": "Workbook row (open button, title 'Open “<name>”')",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [
+      "org scope"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:59"
+    },
+    {
+     "name": "Rename (✎) workbook",
+     "kind": "button",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [
+      "org scope"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:76"
+    },
+    {
+     "name": "Rename workbook inline input (Enter commits, Esc cancels, blur commits)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "edit",
+      "escape-dismiss",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "org scope",
+      "renaming"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:50"
+    },
+    {
+     "name": "Delete (🗑) workbook",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "org scope"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:77"
+    },
+    {
+     "name": "Delete this workbook? confirm: Delete",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "org scope",
+      "delete pending"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:71"
+    },
+    {
+     "name": "Delete this workbook? confirm: Cancel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "org scope",
+      "delete pending"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:72"
+    },
+    {
+     "name": "No organization workbooks yet (empty state)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "org scope",
+      "empty"
+     ],
+     "source": "src/workspaces/model/components/OrgWorkbookPicker.jsx:99"
+    },
+    {
+     "name": "‹ Workbooks (back to the workbook list)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "org scope",
+      "a workbook is open"
+     ],
+     "source": "src/workspaces/model/ModelApp.jsx:945"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: File menu (AppHeader toolbar) and import/export",
+   "entry": "Spreadsheet > header > File ▾",
+   "elements": [
+    {
+     "name": "File ▾",
+     "kind": "button",
+     "actions": [
+      "open",
+      "toggle",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "workbook open",
+      "disabled while busy"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:73"
+    },
+    {
+     "name": "Open Excel or CSV file…",
+     "kind": "menu-item",
+     "actions": [
+      "import",
+      "select"
+     ],
+     "conditions": [
+      "File menu open",
+      "onOpenFile provided"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:112"
+    },
+    {
+     "name": "Download as Excel (.xlsx)",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "File menu open"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:118"
+    },
+    {
+     "name": "Download active sheet as CSV",
+     "kind": "menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "File menu open"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:119"
+    },
+    {
+     "name": "Import Excel (replaces workbook)…",
+     "kind": "menu-item",
+     "actions": [
+      "import"
+     ],
+     "conditions": [
+      "File menu open"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:121"
+    },
+    {
+     "name": "Import CSV (new sheet)…",
+     "kind": "menu-item",
+     "actions": [
+      "import",
+      "create"
+     ],
+     "conditions": [
+      "File menu open"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:124"
+    },
+    {
+     "name": "Replace-workbook confirm: 'Replace this workbook's N sheets with “file”?' — Keep this workbook",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "xlsx import pending confirm"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:92"
+    },
+    {
+     "name": "Replace-workbook confirm: Replace",
+     "kind": "button",
+     "actions": [
+      "import",
+      "delete"
+     ],
+     "conditions": [
+      "xlsx import pending confirm"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:93"
+    },
+    {
+     "name": "File notice pill (info/error, role status)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "after import/export"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:97"
+    },
+    {
+     "name": "Hidden file inputs (open .xlsx/.xlsm/.xls/.csv; import .xlsx; import .csv)",
+     "kind": "field",
+     "actions": [
+      "import"
+     ],
+     "conditions": [
+      "File menu"
+     ],
+     "source": "src/workspaces/model/components/FileMenu.jsx:129"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Library file mode (opened uploaded Excel/CSV)",
+   "entry": "Library > right-click an .xlsx/.xls/.xlsm/.csv > open in Spreadsheet; or File ▾ > Open Excel or CSV file…",
+   "elements": [
+    {
+     "name": "File bar: file name + save-target line ('From your Library · edits save to this file' / 'to a new Excel copy' / 'Saving to your Library…')",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "file mode"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:22"
+    },
+    {
+     "name": "Try again (save retry)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "file mode",
+      "save error, no conflict"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:27"
+    },
+    {
+     "name": "Show the Library’s version",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "file mode",
+      "save conflict"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:28"
+    },
+    {
+     "name": "Download original",
+     "kind": "button",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "file mode",
+      "original stored"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:30"
+    },
+    {
+     "name": "Close file",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "file mode"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:31"
+    },
+    {
+     "name": "File notes strip (what won't carry over; unsupported/macros/formulas/merges/xls/hidden/stale-draft)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "file mode"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:43"
+    },
+    {
+     "name": "Got it (dismiss notes)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "file mode",
+      "notes shown"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:47"
+    },
+    {
+     "name": "Opening “<file>”… loading state",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "file mode",
+      "opening"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:70"
+    },
+    {
+     "name": "This file couldn’t be opened (problem panel)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "file mode",
+      "open failed"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:55"
+    },
+    {
+     "name": "Try again (open retry)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "file mode",
+      "open failed",
+      "retryable error code"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:60"
+    },
+    {
+     "name": "Back to the spreadsheet",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "file mode",
+      "open failed"
+     ],
+     "source": "src/workspaces/model/components/FileBar.jsx:61"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Univer ribbon (collapsed, one header strip)",
+   "entry": "Spreadsheet > ribbon (tab dropdown at left: Start / Formulas / Data / View)",
+   "elements": [
+    {
+     "name": "Ribbon tab dropdown (Start, Formulas, Data, View)",
+     "kind": "tab",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "workbook open"
+     ],
+     "source": "src/workspaces/model/components/univerFramework.js:40"
+    },
+    {
+     "name": "Undo",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema RibbonStartGroup.HISTORY (undo/redo registered by presets-core)"
+    },
+    {
+     "name": "Redo",
+     "kind": "button",
+     "actions": [
+      "redo"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema RibbonStartGroup.HISTORY"
+    },
+    {
+     "name": "Paste (split: Paste, Paste Value, Paste Format, Paste Column Width, Paste Besides Border Styles)",
+     "kind": "menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema PASTE_RIBBON_MENU_ID"
+    },
+    {
+     "name": "Paint format",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema FormatPainterMenuItemFactory"
+    },
+    {
+     "name": "Clear formatting",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/ui locale ui.clearFormatting"
+    },
+    {
+     "name": "Font family selector",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeFontFamilyCommand"
+    },
+    {
+     "name": "Font size selector",
+     "kind": "field",
+     "actions": [
+      "select",
+      "edit"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeFontSizeCommand"
+    },
+    {
+     "name": "Increase font size",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeFontIncreaseCommand"
+    },
+    {
+     "name": "Decrease font size",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeFontDecreaseCommand"
+    },
+    {
+     "name": "Bold",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeBoldCommand"
+    },
+    {
+     "name": "Italic",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeItalicCommand"
+    },
+    {
+     "name": "Underline",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeUnderlineCommand"
+    },
+    {
+     "name": "Strikethrough",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeStrickThroughCommand"
+    },
+    {
+     "name": "Text color (+ Reset)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRangeTextColorCommand"
+    },
+    {
+     "name": "Fill color (+ Reset)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetBackgroundColorCommand"
+    },
+    {
+     "name": "Border (top, bottom, left, right, none, all, outside, inside, horizontal, vertical, diagonals; line style/colour)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetBorderBasicCommand; locale borderLine"
+    },
+    {
+     "name": "Horizontal align (left, center, right)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetHorizontalTextAlignCommand"
+    },
+    {
+     "name": "Vertical align (top, middle, bottom)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetVerticalTextAlignCommand"
+    },
+    {
+     "name": "Text wrap (Overflow, Wrap, Clip)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetTextWrapCommand"
+    },
+    {
+     "name": "Shrink to fit",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetShrinkToFitCommand"
+    },
+    {
+     "name": "Text rotate (None, Tilt Up, Tilt Down, Stack Vertically, Rotate Up, Rotate Down)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetTextRotationCommand"
+    },
+    {
+     "name": "Merge cells (Merge all, Vertical merge, Horizontal merge, Cancel merge)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema AddWorksheetMergeCommand"
+    },
+    {
+     "name": "Protect rows and columns / sheet protection button",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema AddRangeProtectionFromToolbarCommand"
+    },
+    {
+     "name": "Number format group (percent, currency, +/- decimal, format dropdown; sheets-numfmt-ui)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Start tab"
+     ],
+     "source": "node_modules/@univerjs/preset-sheets-core (sheets-numfmt-ui)"
+    },
+    {
+     "name": "Functions / Common Functions / AutoSum (Quick Sum) / more functions",
+     "kind": "menu-item",
+     "actions": [
+      "select",
+      "open"
+     ],
+     "conditions": [
+      "Formulas tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-formula-ui locale formula.insert; shortcut.quick-sum"
+    },
+    {
+     "name": "Trace precedents (tooltip: Show which cells feed the selected one (click again for the next level))",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [
+      "Formulas tab",
+      "Planyr tool"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:401"
+    },
+    {
+     "name": "Trace dependents",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [
+      "Formulas tab",
+      "Planyr tool"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:402"
+    },
+    {
+     "name": "Remove arrows (Esc)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Formulas tab",
+      "Planyr tool"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:403"
+    },
+    {
+     "name": "Inconsistent formulas",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [
+      "Formulas tab",
+      "Planyr tool"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:404"
+    },
+    {
+     "name": "Name manager",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [
+      "Formulas tab",
+      "Planyr tool"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:405"
+    },
+    {
+     "name": "Input / formula colours (toggle automatic cell colouring)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Formulas tab",
+      "Planyr tool"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:406"
+    },
+    {
+     "name": "Command palette (Ctrl+K) ribbon button",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "Formulas tab",
+      "Planyr tool"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:407"
+    },
+    {
+     "name": "Calculation Options / Iterative Calculation dialog (enable iterative calc, Maximum iterations, Maximum change, Cancel, OK)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "edit",
+      "close"
+     ],
+     "conditions": [
+      "Formulas tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-formula-ui locale calculation.*"
+    },
+    {
+     "name": "Sort: Ascending / Descending / Custom Sort / Expand Ascending / Expand Descending",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Data tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-sort-ui locale general.*"
+    },
+    {
+     "name": "Custom Sort dialog (First row does not participate; Add condition; Delete condition; Cancel; Confirm)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "create",
+      "delete",
+      "close"
+     ],
+     "conditions": [
+      "Data tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-sort-ui locale dialog.*"
+    },
+    {
+     "name": "Sort Reminder dialog (Extend range sorting / Keep range sorting)",
+     "kind": "dialog",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "sorting with adjacent data"
+     ],
+     "source": "node_modules/@univerjs/sheets-sort-ui locale dialog.sort-reminder"
+    },
+    {
+     "name": "Toggle Filter",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Data tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-filter-ui locale toolbar.smart-toggle-filter-tooltip"
+    },
+    {
+     "name": "Clear Filter Conditions",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Data tab",
+      "filter on"
+     ],
+     "source": "node_modules/@univerjs/sheets-filter-ui locale toolbar.clear-filter-criteria"
+    },
+    {
+     "name": "Re-calc Filter Conditions",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Data tab",
+      "filter on"
+     ],
+     "source": "node_modules/@univerjs/sheets-filter-ui locale toolbar.re-calc-filter-conditions"
+    },
+    {
+     "name": "Column filter dropdown panel (By Values / By Colors / By Conditions; Select All; search; Clear Filter; Cancel; Confirm)",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "select",
+      "close"
+     ],
+     "conditions": [
+      "filter on"
+     ],
+     "source": "node_modules/@univerjs/sheets-filter-ui locale panel.*"
+    },
+    {
+     "name": "Find & Replace button",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "ribbon"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale toolbar"
+    },
+    {
+     "name": "Freeze (Freeze to active cell, row, column, first row, first column, Cancel freeze)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "View tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SHEET_FROZEN_TOOLBAR_MENU_ID"
+    },
+    {
+     "name": "Zoom ratio dropdown",
+     "kind": "field",
+     "actions": [
+      "zoom",
+      "select"
+     ],
+     "conditions": [
+      "View tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema ZOOM_RATIO_MENU_ID"
+    },
+    {
+     "name": "Toggle Gridlines",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "View tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema ToggleGridlinesCommand"
+    },
+    {
+     "name": "Fullscreen",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "View tab"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema ToggleFullscreenOperation"
+    },
+    {
+     "name": "More (ribbon overflow)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "narrow window"
+     ],
+     "source": "node_modules/@univerjs/ui locale ribbon.more"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Find & Replace panel",
+   "entry": "Spreadsheet > Ctrl+F / Ctrl+H / ribbon Find & Replace",
+   "elements": [
+    {
+     "name": "Find input",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale dialog.find-placeholder"
+    },
+    {
+     "name": "Replace input",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Replace mode"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale dialog.replace-placeholder"
+    },
+    {
+     "name": "Previous / Next match, Go to Next Match",
+     "kind": "button",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale shortcut"
+    },
+    {
+     "name": "Replace",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Replace mode"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale dialog.replace"
+    },
+    {
+     "name": "Replace All (+ confirm 'Are you sure to replace all matches?' OK/Cancel)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Replace mode"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale replace.confirm"
+    },
+    {
+     "name": "Advanced Searching & Replace: Case Sensitive, Match the Whole Cell, Find Direction (by row/column), Find Range (current sheet/workbook), Find By (value/formula)",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale dialog.*"
+    },
+    {
+     "name": "Close find and replace",
+     "kind": "button",
+     "actions": [
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale mobile.close"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: formula bar and cell editing",
+   "entry": "Spreadsheet > formula bar / double-click cell / type in selected cell",
+   "elements": [
+    {
+     "name": "Name box (cell address; type an address or defined name + Enter to jump)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui formula bar (UI preset)"
+    },
+    {
+     "name": "fx / function-list button in formula bar",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "workbook open"
+     ],
+     "source": "node_modules/@univerjs/sheets-formula-ui locale formula.insert.tooltip"
+    },
+    {
+     "name": "Formula input (edit active cell contents)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "cell selected"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui formula bar"
+    },
+    {
+     "name": "Formula bar expand/collapse chevron",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "resize"
+     ],
+     "conditions": [
+      "workbook open"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui formula bar"
+    },
+    {
+     "name": "Cancel (✕) / Confirm (✓) formula edit buttons ('press the ✓ in the formula bar')",
+     "kind": "button",
+     "actions": [
+      "escape-dismiss",
+      "edit"
+     ],
+     "conditions": [
+      "editing"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/index.js:76"
+    },
+    {
+     "name": "Enter commits a formula while the function-hint list is open (Planyr override)",
+     "kind": "shortcut",
+     "actions": [
+      "edit",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "formula hint list open"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/index.js:81"
+    },
+    {
+     "name": "Double-click a cell / F2 to edit in place",
+     "kind": "gesture",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "cell"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui locale shortcut.sheet.toggle-editing"
+    },
+    {
+     "name": "Type to replace cell contents (Clear and start editing)",
+     "kind": "gesture",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "cell selected"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui locale shortcut.sheet.delete-and-start-editing"
+    },
+    {
+     "name": "Cell fill handle drag (autofill)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "copy"
+     ],
+     "conditions": [
+      "range selected"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui (autofill)"
+    },
+    {
+     "name": "Click / drag to select cells; Shift+click extends; Ctrl+click multi-select",
+     "kind": "gesture",
+     "actions": [
+      "select",
+      "multi-select"
+     ],
+     "conditions": [
+      "grid"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui"
+    },
+    {
+     "name": "Row header click / column header click selects whole row / column; select-all corner",
+     "kind": "gesture",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "grid headers"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui"
+    },
+    {
+     "name": "Drag column/row header border to resize; double-click border autofits",
+     "kind": "drag-handle",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "grid headers"
+     ],
+     "source": "src/workspaces/model/components/UniverSheet.jsx:248"
+    },
+    {
+     "name": "Drag an already-selected row/column header to move it (no Shift needed; Planyr header-drag gate)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "row/column header selected"
+     ],
+     "source": "src/workspaces/model/components/UniverSheet.jsx:18"
+    },
+    {
+     "name": "Number stored as text: Convert to Number (cell corner indicator)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "text-number cell"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui locale info.convertToNumber"
+    },
+    {
+     "name": "Excel refuses on multiple selections notice (copy/cut/insert/delete on several ranges)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "multi-range selection"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/index.js:90"
+    },
+    {
+     "name": "Paste notice: nothing to paste — clipboard empty or unreadable",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "paste with empty clipboard"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/index.js:113"
+    },
+    {
+     "name": "Trace strip: 'Trace Precedents/Dependents (level N…)' + 'Remove arrows (Esc)'",
+     "kind": "notice",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "trace active"
+     ],
+     "source": "src/workspaces/model/components/UniverTools.jsx:31"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: cell right-click menu",
+   "entry": "Spreadsheet > cell right-click",
+   "elements": [
+    {
+     "name": "Copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; locale rightClick.copy"
+    },
+    {
+     "name": "Cut",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy",
+      "delete"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; rightClick.cut"
+    },
+    {
+     "name": "Paste",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; rightClick.paste"
+    },
+    {
+     "name": "Copy Special",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema COPY_SPECIAL_MENU_ID"
+    },
+    {
+     "name": "Paste Special > Paste Value / Paste Format / Paste Column Width / Paste Besides Border Styles",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema PASTE_SPECIAL_MENU_ID"
+    },
+    {
+     "name": "Clear > Clear Contents / Clear Formats / Clear All",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema CLEAR_SELECTION_MENU_ID"
+    },
+    {
+     "name": "Text to Number",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "cell right-click",
+      "text-number cells selected"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema TEXT_TO_NUMBER_CONTEXT_MENU_ID"
+    },
+    {
+     "name": "Protect Rows And Columns / Set Protection Range / Remove Protection Range / View All Protection Ranges",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SHEET_PERMISSION_CONTEXT_MENU_ID"
+    },
+    {
+     "name": "Insert > Insert Row Before / Insert Column Before / (Move Right) / (Move Down)",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema CELL_INSERT_MENU_ID"
+    },
+    {
+     "name": "Delete > Delete Selected Column / Delete Selected Row / Move Left / Move Up",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema (cell delete submenu)"
+    },
+    {
+     "name": "Freeze > Freeze to active cell / row / column / first row / first column / Cancel freeze",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "cell right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SHEET_FROZEN_MENU_ID"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: row header right-click menu",
+   "entry": "Spreadsheet > row header right-click",
+   "elements": [
+    {
+     "name": "Copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; locale rightClick.copy"
+    },
+    {
+     "name": "Cut",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy",
+      "delete"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; rightClick.cut"
+    },
+    {
+     "name": "Paste",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; rightClick.paste"
+    },
+    {
+     "name": "Copy Special",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema COPY_SPECIAL_MENU_ID"
+    },
+    {
+     "name": "Paste Special > Paste Value / Paste Format / Paste Column Width / Paste Besides Border Styles",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema PASTE_SPECIAL_MENU_ID"
+    },
+    {
+     "name": "Clear > Clear Contents / Clear Formats / Clear All",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema CLEAR_SELECTION_MENU_ID"
+    },
+    {
+     "name": "Text to Number",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "row header right-click",
+      "text-number cells selected"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema TEXT_TO_NUMBER_CONTEXT_MENU_ID"
+    },
+    {
+     "name": "Protect Rows And Columns / Set Protection Range / Remove Protection Range / View All Protection Ranges",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SHEET_PERMISSION_CONTEXT_MENU_ID"
+    },
+    {
+     "name": "Insert Row Before / Insert N rows above (count box) / Insert N rows after",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema InsertMultiRowsAbove/After; rightClick.insertRowsAbove"
+    },
+    {
+     "name": "Delete Selected Row",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema RemoveRowConfirmCommand"
+    },
+    {
+     "name": "Hide Selected Row",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema HideRowConfirmCommand"
+    },
+    {
+     "name": "Show Hide Row",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "row header right-click",
+      "hidden rows in selection"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetSelectedRowsVisibleCommand"
+    },
+    {
+     "name": "Row Height",
+     "kind": "context-menu-item",
+     "actions": [
+      "resize",
+      "edit"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetRowHeightCommand"
+    },
+    {
+     "name": "Fit for data (auto row height)",
+     "kind": "context-menu-item",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetWorksheetRowIsAutoHeightCommand"
+    },
+    {
+     "name": "Freeze > Freeze to row / first row / Cancel freeze",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "row header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SHEET_FROZEN_ROW_HEADER_MENU_ID"
+    },
+    {
+     "name": "Move row by dragging header (reorder)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "row header selected"
+     ],
+     "source": "src/workspaces/model/lib/univerHeaderMove.js:1"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: column header right-click menu",
+   "entry": "Spreadsheet > column header right-click",
+   "elements": [
+    {
+     "name": "Copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; locale rightClick.copy"
+    },
+    {
+     "name": "Cut",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy",
+      "delete"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; rightClick.cut"
+    },
+    {
+     "name": "Paste",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema QUICK; rightClick.paste"
+    },
+    {
+     "name": "Copy Special",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema COPY_SPECIAL_MENU_ID"
+    },
+    {
+     "name": "Paste Special > Paste Value / Paste Format / Paste Column Width / Paste Besides Border Styles",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema PASTE_SPECIAL_MENU_ID"
+    },
+    {
+     "name": "Clear > Clear Contents / Clear Formats / Clear All",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema CLEAR_SELECTION_MENU_ID"
+    },
+    {
+     "name": "Text to Number",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "column header right-click",
+      "text-number cells selected"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema TEXT_TO_NUMBER_CONTEXT_MENU_ID"
+    },
+    {
+     "name": "Protect Rows And Columns / Set Protection Range / Remove Protection Range / View All Protection Ranges",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SHEET_PERMISSION_CONTEXT_MENU_ID"
+    },
+    {
+     "name": "Insert Column Before / Insert N cols left / Insert N cols right",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema InsertMultiColsLeft/Right; rightClick.insertColsLeft"
+    },
+    {
+     "name": "Delete Selected Column",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema RemoveColConfirmCommand"
+    },
+    {
+     "name": "Hide Selected Column",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema HideColConfirmCommand"
+    },
+    {
+     "name": "Show Hide Column",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "column header right-click",
+      "hidden columns in selection"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetSelectedColsVisibleCommand"
+    },
+    {
+     "name": "Column Width",
+     "kind": "context-menu-item",
+     "actions": [
+      "resize",
+      "edit"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetColWidthCommand"
+    },
+    {
+     "name": "Fit for data (auto column width)",
+     "kind": "context-menu-item",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetWorksheetColAutoWidthCommand"
+    },
+    {
+     "name": "Freeze > Freeze to column / first column / Cancel freeze",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "column header right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SHEET_FROZEN_COLUMN_HEADER_MENU_ID"
+    },
+    {
+     "name": "Move column by dragging header (reorder)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "column header selected"
+     ],
+     "source": "src/workspaces/model/lib/univerHeaderMove.js:1"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: sheet tabs and footer",
+   "entry": "Spreadsheet > bottom footer (sheet tabs, + button, sheet list, zoom, status bar)",
+   "elements": [
+    {
+     "name": "Add sheet (+) button",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "footer"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui sheet bar; UNIVER_EXEC sheet-add -> sheet.command.insert-sheet at src/workspaces/model/lib/univerTools/palette.js:40"
+    },
+    {
+     "name": "All sheets list (☰) menu",
+     "kind": "button",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [
+      "footer"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui SHEET_BAR / FOOTER_MENU"
+    },
+    {
+     "name": "Sheet tab (click to switch)",
+     "kind": "tab",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "footer"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui sheet bar"
+    },
+    {
+     "name": "Sheet tab double-click to rename inline (errors: name empty / already exists / over 31 chars / illegal characters)",
+     "kind": "tab",
+     "actions": [
+      "rename",
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "footer"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui locale sheetConfig.rename, sheetName*Error"
+    },
+    {
+     "name": "Sheet tab drag to reorder",
+     "kind": "tab",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "footer",
+      "2+ sheets"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui sheet bar drag"
+    },
+    {
+     "name": "Sheet tab right-click > Delete",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "sheet tab right-click",
+      "2+ sheets"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema RemoveSheetConfirmCommand"
+    },
+    {
+     "name": "Delete worksheet confirm dialog ('Confirm to delete this worksheet?' OK/Cancel)",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "close"
+     ],
+     "conditions": [
+      "sheet tab delete"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui locale sheetConfig.deleteSheet"
+    },
+    {
+     "name": "Sheet tab right-click > Copy (duplicate sheet)",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate",
+      "create"
+     ],
+     "conditions": [
+      "sheet tab right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema CopySheetCommand"
+    },
+    {
+     "name": "Sheet tab right-click > Rename",
+     "kind": "context-menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [
+      "sheet tab right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema RenameSheetOperation"
+    },
+    {
+     "name": "Sheet tab right-click > Change color",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "sheet tab right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetTabColorCommand"
+    },
+    {
+     "name": "Sheet tab right-click > Hide",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "sheet tab right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema SetWorksheetHideCommand"
+    },
+    {
+     "name": "Sheet tab right-click > Unhide (list of hidden sheets)",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "sheet tab right-click",
+      "hidden sheets exist"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema ShowMenuListCommand"
+    },
+    {
+     "name": "Sheet tab right-click > Protect Worksheet / Unprotect Worksheet / Change Worksheet Permissions / View All Protection Ranges",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "sheet tab right-click"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema sheetPermission*SheetBar"
+    },
+    {
+     "name": "Footer menu > Toggle Gridlines",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "footer menu"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui menuSchema FOOTER_MENU"
+    },
+    {
+     "name": "Zoom slider, zoom in/out/reset, 'NNN%' readout",
+     "kind": "field",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "footer"
+     ],
+     "source": "node_modules/@univerjs/ui locale ui.accessibility.zoom*"
+    },
+    {
+     "name": "Status bar: Sum, Average, Min, Max, Numerical Count, Count (click to choose)",
+     "kind": "notice",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "range selected"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui locale statusbar"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Ctrl+K command palette",
+   "entry": "Spreadsheet > Ctrl/Cmd+K or Formulas tab > Command palette",
+   "elements": [
+    {
+     "name": "Command palette dialog (aria-label 'Command palette')",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "outside-click-dismiss",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "workbook open"
+     ],
+     "source": "src/workspaces/model/components/CommandPalette.jsx:99"
+    },
+    {
+     "name": "Search commands input ('Type a command…')",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/components/CommandPalette.jsx:115"
+    },
+    {
+     "name": "Arrow Up/Down moves highlight, Enter runs, Escape closes",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/components/CommandPalette.jsx:79"
+    },
+    {
+     "name": "Palette result row (click runs command; disabled rows inert; max 60 rows)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/components/CommandPalette.jsx:72"
+    },
+    {
+     "name": "Ctrl/Cmd+K opens palette",
+     "kind": "shortcut",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:375"
+    },
+    {
+     "name": "Palette-only extras: Insert Row Below / Insert Column Right / Show / Hide Gridlines",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "create",
+      "toggle"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:12"
+    },
+    {
+     "name": "Palette command: Undo (undo)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:62"
+    },
+    {
+     "name": "Palette command: Redo (redo)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:63"
+    },
+    {
+     "name": "Palette command: Format Painter (armed — click a cell) (format-painter)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:64"
+    },
+    {
+     "name": "Palette command: Clear Formatting (clear-formatting)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:65"
+    },
+    {
+     "name": "Palette command: Bold (bold)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:68"
+    },
+    {
+     "name": "Palette command: Italic (italic)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:69"
+    },
+    {
+     "name": "Palette command: Underline (underline)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:70"
+    },
+    {
+     "name": "Palette command: Strikethrough (strikethrough)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:71"
+    },
+    {
+     "name": "Palette command: Turn Off Automatic Cell Coloring (autocolor-toggle)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:74"
+    },
+    {
+     "name": "Palette command: Align Left (align-left)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:77"
+    },
+    {
+     "name": "Palette command: Align Center (align-center)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:78"
+    },
+    {
+     "name": "Palette command: Align Right (align-right)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:79"
+    },
+    {
+     "name": "Palette command: Vertical Align Top (valign-top)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:80"
+    },
+    {
+     "name": "Palette command: Vertical Align Middle (valign-middle)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:81"
+    },
+    {
+     "name": "Palette command: Vertical Align Bottom (valign-bottom)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:82"
+    },
+    {
+     "name": "Palette command: Wrap Text (wrap-text)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:83"
+    },
+    {
+     "name": "Palette command: Increase Indent (indent-increase)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:84"
+    },
+    {
+     "name": "Palette command: Decrease Indent (indent-decrease)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:85"
+    },
+    {
+     "name": "Palette command: Unmerge Cells (merge-toggle)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:86"
+    },
+    {
+     "name": "Palette command: Percent Style (percent-style)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:93"
+    },
+    {
+     "name": "Palette command: Currency Style (currency-style)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:94"
+    },
+    {
+     "name": "Palette command: Toggle Thousands Separator (thousands-toggle)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:95"
+    },
+    {
+     "name": "Palette command: Increase Decimal (decimal-increase)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:96"
+    },
+    {
+     "name": "Palette command: Decrease Decimal (decimal-decrease)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:97"
+    },
+    {
+     "name": "Palette command: Outline Border (border-outline)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:102"
+    },
+    {
+     "name": "Palette command: All Borders (border-all)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:103"
+    },
+    {
+     "name": "Palette command: No Border (border-none)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:104"
+    },
+    {
+     "name": "Palette command: Insert Row Above (insert-row)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:107"
+    },
+    {
+     "name": "Palette command: Insert Column Left (insert-column)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:108"
+    },
+    {
+     "name": "Palette command: Delete Row (delete-row)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:109"
+    },
+    {
+     "name": "Palette command: Delete Column (delete-column)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:110"
+    },
+    {
+     "name": "Palette command: Freeze Top Row (freeze-top-row)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:111"
+    },
+    {
+     "name": "Palette command: Freeze First Column (freeze-first-column)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:112"
+    },
+    {
+     "name": "Palette command: Name Manager (name-manager)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:117"
+    },
+    {
+     "name": "Palette command: Trace Precedents (trace-precedents)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:121"
+    },
+    {
+     "name": "Palette command: Trace Dependents (trace-dependents)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:122"
+    },
+    {
+     "name": "Palette command: Remove Arrows (trace-remove-arrows)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:123"
+    },
+    {
+     "name": "Palette command: Show Inconsistent Formulas (show-inconsistencies)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:124"
+    },
+    {
+     "name": "Palette command: Sort A to Z (sort-asc)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:127"
+    },
+    {
+     "name": "Palette command: Sort Z to A (sort-desc)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:128"
+    },
+    {
+     "name": "Palette command: Turn Off AutoFilter (filter-toggle)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:129"
+    },
+    {
+     "name": "Palette command: Find (find)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:132"
+    },
+    {
+     "name": "Palette command: Replace (replace)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:133"
+    },
+    {
+     "name": "Palette command: Add Sheet (sheet-add)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:136"
+    },
+    {
+     "name": "Palette command: Delete Sheet (sheet-delete)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:139"
+    },
+    {
+     "name": "Palette command: Number with Commas (number-comma-style)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:150"
+    },
+    {
+     "name": "Palette command: Number Format… (number-format-dialog)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:151"
+    },
+    {
+     "name": "Palette command: Thick Box Border (border-thick-box)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:152"
+    },
+    {
+     "name": "Palette command: Fill Colour… (fill-color-menu)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:153"
+    },
+    {
+     "name": "Palette command: Font Colour… (font-color-menu)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:154"
+    },
+    {
+     "name": "Palette command: Merge Cells (merge-cells)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:155"
+    },
+    {
+     "name": "Palette command: Merge & Center (merge-center)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:156"
+    },
+    {
+     "name": "Palette command: Unmerge Cells (unmerge-cells)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:157"
+    },
+    {
+     "name": "Palette command: Unfreeze Panes (freeze-toggle)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:158"
+    },
+    {
+     "name": "Palette command: Insert Current Date (insert-date)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:164"
+    },
+    {
+     "name": "Palette command: Insert Current Time (insert-time)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:165"
+    },
+    {
+     "name": "Palette command: Copy Formula from Cell Above (copy-above-formula)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:166"
+    },
+    {
+     "name": "Palette command: Copy Value from Cell Above (copy-above-value)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:167"
+    },
+    {
+     "name": "Palette command: Clear All (clear-all)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:170"
+    },
+    {
+     "name": "Palette command: Clear Contents (clear-contents)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:171"
+    },
+    {
+     "name": "Palette command: Insert… (insert-cells)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:172"
+    },
+    {
+     "name": "Palette command: Delete… (delete-cells)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:173"
+    },
+    {
+     "name": "Palette command: Hide Rows (hide-rows)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:174"
+    },
+    {
+     "name": "Palette command: Unhide Rows (unhide-rows)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:175"
+    },
+    {
+     "name": "Palette command: Hide Columns (hide-columns)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:176"
+    },
+    {
+     "name": "Palette command: Unhide Columns (unhide-columns)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:177"
+    },
+    {
+     "name": "Palette command: Autofit Column Width (autofit-column)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:178"
+    },
+    {
+     "name": "Palette command: Autofit Row Height (autofit-row)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:179"
+    },
+    {
+     "name": "Palette command: Column Width… (column-width)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:180"
+    },
+    {
+     "name": "Palette command: Row Height… (row-height)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:181"
+    },
+    {
+     "name": "Palette command: Previous Sheet (sheet-prev)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:182"
+    },
+    {
+     "name": "Palette command: Next Sheet (sheet-next)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:183"
+    },
+    {
+     "name": "Palette command: Zoom In (zoom-in)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:187"
+    },
+    {
+     "name": "Palette command: Zoom Out (zoom-out)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:188"
+    },
+    {
+     "name": "Palette command: Reset Zoom to 100% (zoom-reset)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:189"
+    },
+    {
+     "name": "Palette command: Number Format: <each format> (numfmt-*)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "palette open"
+     ],
+     "source": "src/workspaces/model/lib/commandRegistry.js:1"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Copy (copy)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Cut (cut)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Paste (paste)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Export to Excel (.xlsx) (export-xlsx)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Export Active Sheet to CSV (export-csv)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Import Excel File (import-xlsx)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Import CSV File (import-csv)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Save Now (save-now)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Duplicate Sheet (sheet-duplicate)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Rename Sheet (sheet-rename)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): AutoSum (autosum)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Repeat Last Action (repeat-last)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Fill Right (fill-right)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Top Border (subtotal row) (border-top)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Bottom Border, double (total row) (border-bottom-double)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Freeze Panes (at selection) (freeze-at-selection)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Unfreeze Panes (unfreeze)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    },
+    {
+     "name": "Palette command (listed in registry but NOT routed on Univer grid, hidden from palette): Cancel Cut (cancel-cut)",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "palette open",
+      "unrouted on Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/palette.js:11"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Name Manager panel",
+   "entry": "Spreadsheet > Formulas tab > Name manager / Ctrl+K > Name Manager",
+   "elements": [
+    {
+     "name": "Name Manager (dialog)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:166"
+    },
+    {
+     "name": "Close (Esc) ✕",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:179"
+    },
+    {
+     "name": "Search names…",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:185"
+    },
+    {
+     "name": "New name…",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "keyboard-nav",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:72"
+    },
+    {
+     "name": "Define (create named range from selection)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "valid name"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:82"
+    },
+    {
+     "name": "Name validation error line",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "invalid name typed"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:90"
+    },
+    {
+     "name": "Name row: Rename (pencil)",
+     "kind": "button",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [
+      "name exists"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:130"
+    },
+    {
+     "name": "Name row: Go (Jump to this name's target)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "name exists"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:134"
+    },
+    {
+     "name": "Name row: Use selection (Point this name at the current selection)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "name exists"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:135"
+    },
+    {
+     "name": "Name row: Delete \"<name>\" ✕",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "name exists"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:136"
+    },
+    {
+     "name": "No named ranges yet / No names match your search (empty states)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "panel open",
+      "empty"
+     ],
+     "source": "src/workspaces/model/components/NameManager.jsx:196"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Inconsistent Formulas panel",
+   "entry": "Spreadsheet > Formulas tab > Inconsistent formulas / Ctrl+K > Show Inconsistent Formulas",
+   "elements": [
+    {
+     "name": "Inconsistent Formulas (dialog)",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "src/workspaces/model/components/InconsistencyPanel.jsx:81"
+    },
+    {
+     "name": "Close (Esc) ✕",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "panel open"
+     ],
+     "source": "src/workspaces/model/components/InconsistencyPanel.jsx:94"
+    },
+    {
+     "name": "Search flagged cells…",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "panel open",
+      "flags exist"
+     ],
+     "source": "src/workspaces/model/components/InconsistencyPanel.jsx:101"
+    },
+    {
+     "name": "Flag row: Go to <address>",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "flag exists"
+     ],
+     "source": "src/workspaces/model/components/InconsistencyPanel.jsx:55"
+    },
+    {
+     "name": "Flag row: Dismiss (Dismiss this flag)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "flag exists"
+     ],
+     "source": "src/workspaces/model/components/InconsistencyPanel.jsx:58"
+    },
+    {
+     "name": "No inconsistencies found in this sheet / No flagged cells match your search",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "panel open",
+      "empty"
+     ],
+     "source": "src/workspaces/model/components/InconsistencyPanel.jsx:115"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Excel-keys prompts (Insert / Delete / Column width / Row height)",
+   "entry": "Spreadsheet > Ctrl+Shift+= / Ctrl+- / palette Column Width… / Row Height…",
+   "elements": [
+    {
+     "name": "Insert dialog: Shift cells right / Shift cells down / Entire row / Entire column (radio, letter keys i d r c)",
+     "kind": "dialog",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "cells selected"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:171"
+    },
+    {
+     "name": "Delete dialog: Shift cells left / Shift cells up / Entire row / Entire column (radio, letter keys l u r c)",
+     "kind": "dialog",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "cells selected"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:177"
+    },
+    {
+     "name": "Column width dialog (number input, OK, Cancel)",
+     "kind": "dialog",
+     "actions": [
+      "edit",
+      "close"
+     ],
+     "conditions": [
+      "columns selected"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/actions.js:221"
+    },
+    {
+     "name": "Row height dialog (number input, OK, Cancel)",
+     "kind": "dialog",
+     "actions": [
+      "edit",
+      "close"
+     ],
+     "conditions": [
+      "rows selected"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/actions.js:222"
+    },
+    {
+     "name": "Dialog OK / Cancel buttons (Enter OK, Esc Cancel)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "any Excel-keys dialog"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/dialogs.js:31"
+    },
+    {
+     "name": "Select a row, a column or some cells to insert/delete (sheet-wide selection notice)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "whole sheet selected"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/actions.js:87"
+    },
+    {
+     "name": "There is no cell above to copy from (Ctrl+' on row 1)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "row 1"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/actions.js:178"
+    },
+    {
+     "name": "That command isn't available right now (key-tip leaf with no trigger)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Alt key-tip"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/keyTipsController.js:100"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: keyboard chords (lib/keymap.js CHORDS)",
+   "entry": "Spreadsheet grid > keyboard",
+   "elements": [
+    {
+     "name": "Ctrl+B — Bold (bold)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Univer-native shortcut",
+      "also fires while editing a cell"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:30"
+    },
+    {
+     "name": "Ctrl+I — Italic (italic)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Univer-native shortcut",
+      "also fires while editing a cell"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:31"
+    },
+    {
+     "name": "Ctrl+U — Underline (underline)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Univer-native shortcut",
+      "also fires while editing a cell"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:32"
+    },
+    {
+     "name": "Ctrl+5 — Strikethrough (strikethrough)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin",
+      "also fires while editing a cell"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:33"
+    },
+    {
+     "name": "Ctrl+1 — Number Format… (number-format-dialog)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:34"
+    },
+    {
+     "name": "Ctrl+Shift+$ — Currency Style (currency-style)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:35"
+    },
+    {
+     "name": "Ctrl+Shift+% — Percent Style (percent-style)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:36"
+    },
+    {
+     "name": "Ctrl+Shift+! — Number with Commas (number-comma-style)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:37"
+    },
+    {
+     "name": "Ctrl+Shift+~ — numfmt-general (numfmt-general)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:38"
+    },
+    {
+     "name": "Ctrl+Shift+# — numfmt-date (numfmt-date)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:39"
+    },
+    {
+     "name": "Ctrl+Shift+& — Outline Border (border-outline)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:40"
+    },
+    {
+     "name": "Ctrl+Shift+_ — No Border (border-none)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:41"
+    },
+    {
+     "name": "Ctrl+R — Fill Right (fill-right)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Univer-native shortcut"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:43"
+    },
+    {
+     "name": "Ctrl+; — Insert Current Date (insert-date)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:44"
+    },
+    {
+     "name": "Ctrl+Shift+; — Insert Current Time (insert-time)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:45"
+    },
+    {
+     "name": "Ctrl+' — Copy Formula from Cell Above (copy-above-formula)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:46"
+    },
+    {
+     "name": "Ctrl+Shift+\" — Copy Value from Cell Above (copy-above-value)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:47"
+    },
+    {
+     "name": "Alt+= — AutoSum (autosum)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "NOT WIRED on Univer grid: Alt+= (AutoSum) is not wired to a Univer command yet"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:48"
+    },
+    {
+     "name": "F4 — Repeat Last Action (repeat-last)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "NOT WIRED on Univer grid: F4 outside the editor (repeat last action) has no Univer equivalent"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:49"
+    },
+    {
+     "name": "Ctrl+Shift+= — Insert… (insert-cells)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:51"
+    },
+    {
+     "name": "Ctrl+- — Delete… (delete-cells)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:52"
+    },
+    {
+     "name": "Ctrl+9 — Hide Rows (hide-rows)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:53"
+    },
+    {
+     "name": "Ctrl+Shift+9 — Unhide Rows (unhide-rows)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:54"
+    },
+    {
+     "name": "Ctrl+0 — Hide Columns (hide-columns)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:55"
+    },
+    {
+     "name": "Ctrl+Shift+0 — Unhide Columns (unhide-columns)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:56"
+    },
+    {
+     "name": "Shift+F11 — Add Sheet (sheet-add)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "NOT WIRED on Univer grid: Shift+F11 (new sheet) is the sheet-tab '+' button on the Univer grid"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:57"
+    },
+    {
+     "name": "Ctrl+PgUp — Previous Sheet (sheet-prev)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:58"
+    },
+    {
+     "name": "Ctrl+PgDn — Next Sheet (sheet-next)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "Planyr Excel-keys plugin"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:59"
+    },
+    {
+     "name": "Ctrl+S — Save Now (save-now)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "workbook open",
+      "grid focused",
+      "NOT WIRED on Univer grid: Ctrl+S is the host save path (UniverSheet's debounced flush), not a grid key"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:61"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: selection/navigation keys (keymap.js navAction + bindings.js nav-*)",
+   "entry": "Spreadsheet grid > keyboard",
+   "elements": [
+    {
+     "name": "Ctrl+A — select-all",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Ctrl+Space — select-column",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Shift+Space — select-row",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Home — row-start",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Shift+Home — extend-to-row-start",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Ctrl+Shift+Home — extend-to-start",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Ctrl+Shift+End — extend-to-used-end",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "PageDown — page-down",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "PageUp — page-up",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Shift+PageDown/PageUp — extend a page",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Alt+PageDown — page-across right",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Alt+PageUp — page-across left",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/keymap.js:80"
+    },
+    {
+     "name": "Univer binding nav-home (key36)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:72"
+    },
+    {
+     "name": "Univer binding nav-home-extend (Shift+key36)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:73"
+    },
+    {
+     "name": "Univer binding nav-start (Ctrl+key36)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:74"
+    },
+    {
+     "name": "Univer binding nav-start-extend (Ctrl+Shift+key36)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:75"
+    },
+    {
+     "name": "Univer binding nav-end (Ctrl+key35)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:76"
+    },
+    {
+     "name": "Univer binding nav-end-extend (Ctrl+Shift+key35)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:77"
+    },
+    {
+     "name": "Univer binding nav-page-down (key34)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:78"
+    },
+    {
+     "name": "Univer binding nav-page-up (key33)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:79"
+    },
+    {
+     "name": "Univer binding nav-page-down-extend (Shift+key34)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:80"
+    },
+    {
+     "name": "Univer binding nav-page-up-extend (Shift+key33)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:81"
+    },
+    {
+     "name": "Univer binding nav-across-right (Alt+key34)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:82"
+    },
+    {
+     "name": "Univer binding nav-across-left (Alt+key33)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:83"
+    },
+    {
+     "name": "Univer binding nav-across-right-extend (Shift+Alt+key34)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:84"
+    },
+    {
+     "name": "Univer binding nav-across-left-extend (Shift+Alt+key33)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "grid focused",
+      "Univer free build lacks these natively"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/bindings.js:85"
+    },
+    {
+     "name": "Ctrl+C / Ctrl+X / Ctrl+V (native clipboard events; refuse multi-range copy/cut)",
+     "kind": "shortcut",
+     "actions": [
+      "copy",
+      "paste"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/index.js:90"
+    },
+    {
+     "name": "Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z (Univer undo/redo)",
+     "kind": "shortcut",
+     "actions": [
+      "undo",
+      "redo"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "node_modules/@univerjs/ui locale shortcut.undo/redo"
+    },
+    {
+     "name": "Ctrl+F (Find) / Ctrl+H (Replace) / F3 next match",
+     "kind": "shortcut",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "node_modules/@univerjs/find-replace locale shortcut"
+    },
+    {
+     "name": "Arrow keys, Tab/Shift+Tab, Enter/Shift+Enter, Ctrl+Arrow (jump to value edge), Shift+Arrow expand, Delete/Backspace clear, F2 edit, Esc abort edit, Alt+Enter break line",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui locale shortcut.sheet.*"
+    },
+    {
+     "name": "Ctrl+scroll / zoom shortcuts (zoom-in, zoom-out, reset-zoom)",
+     "kind": "shortcut",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "node_modules/@univerjs/sheets-ui locale shortcut.sheet.zoom-*"
+    },
+    {
+     "name": "Escape clears trace arrows (when palette/dialog not open)",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "trace active"
+     ],
+     "source": "src/workspaces/model/lib/univerTools/index.js:378"
+    }
+   ]
+  },
+  {
+   "surface": "Spreadsheet: Alt key-tip sequences (lib/keyTips.js)",
+   "entry": "Spreadsheet grid > press and release Alt, then letters; Esc/Backspace backs out one level; any other key cancels",
+   "elements": [
+    {
+     "name": "Alt (press and release) opens key-tip strip 'Alt › …'",
+     "kind": "shortcut",
+     "actions": [
+      "open",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "grid focused"
+     ],
+     "source": "src/workspaces/model/lib/univerExcelKeys/keyTipsController.js:88"
+    },
+    {
+     "name": "Alt H 0 — Increase decimal (decimal-increase)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:24"
+    },
+    {
+     "name": "Alt H 1 — Bold (bold)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:19"
+    },
+    {
+     "name": "Alt H 2 — Italic (italic)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:20"
+    },
+    {
+     "name": "Alt H 3 — Underline (underline)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:21"
+    },
+    {
+     "name": "Alt H 5 — Decrease indent (indent-decrease)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:22"
+    },
+    {
+     "name": "Alt H 6 — Increase indent (indent-increase)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:23"
+    },
+    {
+     "name": "Alt H 9 — Decrease decimal (decimal-decrease)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:25"
+    },
+    {
+     "name": "Alt H K — Comma style (thousands-toggle)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:26"
+    },
+    {
+     "name": "Alt H P — Percent style (percent-style)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:27"
+    },
+    {
+     "name": "Alt H N — Number format… (number-format-dialog)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:28"
+    },
+    {
+     "name": "Alt H W — Wrap text (wrap-text)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:29"
+    },
+    {
+     "name": "Alt H H — Fill colour… (fill-color-menu)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:30"
+    },
+    {
+     "name": "Alt H B A — All borders (border-all)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:32"
+    },
+    {
+     "name": "Alt H B N — No border (border-none)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:33"
+    },
+    {
+     "name": "Alt H B T — Thick box border (border-thick-box)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:34"
+    },
+    {
+     "name": "Alt H B O — Outside borders (border-outline)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:35"
+    },
+    {
+     "name": "Alt H F C — Font colour… (font-color-menu)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:38"
+    },
+    {
+     "name": "Alt H F P — Format painter (format-painter)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:39"
+    },
+    {
+     "name": "Alt H A L — Align left (align-left)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:42"
+    },
+    {
+     "name": "Alt H A C — Align centre (align-center)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:43"
+    },
+    {
+     "name": "Alt H A R — Align right (align-right)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:44"
+    },
+    {
+     "name": "Alt H A T — Align top (valign-top)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:45"
+    },
+    {
+     "name": "Alt H A M — Align middle (valign-middle)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:46"
+    },
+    {
+     "name": "Alt H A B — Align bottom (valign-bottom)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:47"
+    },
+    {
+     "name": "Alt H M M — Merge cells (merge-cells)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:50"
+    },
+    {
+     "name": "Alt H M C — Merge & centre (merge-center)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:51"
+    },
+    {
+     "name": "Alt H M U — Unmerge cells (unmerge-cells)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:52"
+    },
+    {
+     "name": "Alt H I R — Insert row (insert-row)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:55"
+    },
+    {
+     "name": "Alt H I C — Insert column (insert-column)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:56"
+    },
+    {
+     "name": "Alt H D R — Delete row (delete-row)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:59"
+    },
+    {
+     "name": "Alt H D C — Delete column (delete-column)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:60"
+    },
+    {
+     "name": "Alt H O I — Autofit column width (autofit-column)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:63"
+    },
+    {
+     "name": "Alt H O A — Autofit row height (autofit-row)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:64"
+    },
+    {
+     "name": "Alt H O W — Column width… (column-width)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:65"
+    },
+    {
+     "name": "Alt H O H — Row height… (row-height)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:66"
+    },
+    {
+     "name": "Alt H E A — Clear all (clear-all)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:69"
+    },
+    {
+     "name": "Alt H E F — Clear formats (clear-formatting)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:70"
+    },
+    {
+     "name": "Alt H E C — Clear contents (clear-contents)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:71"
+    },
+    {
+     "name": "Alt H S S — Sort A to Z (sort-asc)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:74"
+    },
+    {
+     "name": "Alt H S O — Sort Z to A (sort-desc)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:75"
+    },
+    {
+     "name": "Alt H S F — Filter (filter-toggle)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:76"
+    },
+    {
+     "name": "Alt W F F — Freeze panes / unfreeze (freeze-toggle)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:81"
+    },
+    {
+     "name": "Alt W F R — Freeze top row (freeze-top-row)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:82"
+    },
+    {
+     "name": "Alt W F C — Freeze first column (freeze-first-column)",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "grid focused",
+      "Alt sequence"
+     ],
+     "source": "src/workspaces/model/lib/keyTips.js:83"
+    }
+   ]
+  },
+  {
+   "surface": "Food: route and header",
+   "entry": "#/food",
+   "elements": [
+    {
+     "name": "Food route (#/food), standalone, no module tabs",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/food/FoodApp.jsx:798"
+    },
+    {
+     "name": "Map | List view switch (SegmentedControl aria-label 'View')",
+     "kind": "toggle",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "header"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:809"
+    },
+    {
+     "name": "Drop a pin / Pin / Click the map… / Tap map (aria-label 'Drop a pin for a place not on the map')",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Map view"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:816"
+    },
+    {
+     "name": "Header collapses to ONE row",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "phone landscape"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:799"
+    },
+    {
+     "name": "Not connected to the cloud in this build banner",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Supabase not configured"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:835"
+    },
+    {
+     "name": "Sign in to log visits — browsing the map works either way banner",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "signed-out",
+      "not landscape"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:841"
+    }
+   ]
+  },
+  {
+   "surface": "Food: search",
+   "entry": "Food > header search box",
+   "elements": [
+    {
+     "name": "Search restaurants… / Filter your visits… (aria-label 'Search restaurants', type=search)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "Map view uses 'Search restaurants…'; List view uses 'Filter your visits…'"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:190"
+    },
+    {
+     "name": "Suggestions listbox (aria-label 'Restaurant suggestions'); Up/Down/Enter/Escape",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "keyboard-nav",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "query typed"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:205"
+    },
+    {
+     "name": "Suggestion row: place (flies to it and opens its card)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "query typed"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:171"
+    },
+    {
+     "name": "Suggestion row: manual pin",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "query typed"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:171"
+    },
+    {
+     "name": "'Been here' mark on suggestions you've logged",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "signed-in with visits"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:8"
+    },
+    {
+     "name": "Searching… / Searching live…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "search in flight"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:261"
+    },
+    {
+     "name": "Search live for “<query>” nearby",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "no/low results"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:265"
+    },
+    {
+     "name": "No matches[, even live] for “<query>”.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "no results"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:282"
+    },
+    {
+     "name": "Drop a pin for “<query>” — not in any dataset",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "no results"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:285"
+    }
+   ]
+  },
+  {
+   "surface": "Food: globe map",
+   "entry": "Food > Map view",
+   "elements": [
+    {
+     "name": "Globe map (MapLibre globe projection; pan/zoom, rotation and pitch off; north up)",
+     "kind": "gesture",
+     "actions": [
+      "pan",
+      "zoom"
+     ],
+     "conditions": [
+      "Map view"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:3"
+    },
+    {
+     "name": "Zoom + / − (NavigationControl, top-left)",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "Map view"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:368"
+    },
+    {
+     "name": "Find my location (locate control; titles: Find my location / Finding your location… / Following your location — tap to stop)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Map view"
+     ],
+     "source": "src/workspaces/food/../../shared/map/locateControlGL.js:66"
+    },
+    {
+     "name": "Locate notices (unavailable / approximate-location warnings)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "after locate"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:800"
+    },
+    {
+     "name": "Pin tap/click opens place card (logged, manual, wishlist, browse pins; fat-finger tap radius on touch)",
+     "kind": "gesture",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Map view"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:399"
+    },
+    {
+     "name": "Drop-a-pin mode: next map click creates a new pin and opens its card",
+     "kind": "gesture",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "pin mode on"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:402"
+    },
+    {
+     "name": "Hover tooltip with pin name (role tooltip)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "desktop, fine pointer"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:732"
+    },
+    {
+     "name": "Basemap switch: Satellite | Hybrid (aria-label 'Basemap')",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Map view"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:851"
+    },
+    {
+     "name": "Map data credit ⓘ toggle (aria-label 'Map data credit') + panel",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "narrow viewport"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:843"
+    },
+    {
+     "name": "Always-visible attribution line",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "desktop/wide viewport"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:866"
+    },
+    {
+     "name": "Search live for more here",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "zoomed in enough for pins"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:827"
+    },
+    {
+     "name": "Loading imagery…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "tiles loading"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:780"
+    },
+    {
+     "name": "Imagery unavailable",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "basemap error"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:785"
+    },
+    {
+     "name": "Crisp road labels unavailable — showing basic labels",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "labels failed"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:790"
+    },
+    {
+     "name": "Country names unavailable",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "countries failed"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:795"
+    },
+    {
+     "name": "Zoom in to browse restaurants near you / Showing places you've been or want to try — zoom in to browse everywhere else",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "zoomed out"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:805"
+    },
+    {
+     "name": "Browse error '<error> —' + Retry",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "places fetch failed"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:815"
+    },
+    {
+     "name": "Showing N of M here — zoom in for more",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "results capped"
+     ],
+     "source": "src/workspaces/food/components/FoodMap.jsx:821"
+    },
+    {
+     "name": "Selected-pin highlight and map recentring into the visible strip",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "card open",
+      "phone portrait: above sheet",
+      "phone landscape: left of side card",
+      "desktop: left of rail"
+     ],
+     "source": "src/workspaces/food/lib/phoneLayout.js:54"
+    }
+   ]
+  },
+  {
+   "surface": "Food: place card (restaurant panel) header and actions",
+   "entry": "Food > select a pin or search result",
+   "elements": [
+    {
+     "name": "Place card, desktop right rail",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "desktop / wide viewport"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:726"
+    },
+    {
+     "name": "Place card as bottom sheet (BottomSheet) with drag handle",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "phone portrait (max-width 760)"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:717"
+    },
+    {
+     "name": "Place card as docked SIDE panel on the right (SideDock; never bottom sheet)",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "phone landscape (orientation landscape, max-height 500, coarse pointer)"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:710"
+    },
+    {
+     "name": "Sheet drag handle (food-sheet-drag-handle): drag to peek/half/full; drag below peek dismisses",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "resize",
+      "close"
+     ],
+     "conditions": [
+      "phone portrait"
+     ],
+     "source": "src/workspaces/food/components/BottomSheet.jsx:527"
+    },
+    {
+     "name": "Sheet header/content pull gesture (header is a grab area; content drags sheet only past slop)",
+     "kind": "gesture",
+     "actions": [
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "phone portrait"
+     ],
+     "source": "src/workspaces/food/lib/sheetTouchIntent.js:13"
+    },
+    {
+     "name": "Sheet lifts above the on-screen keyboard and goes to full snap while a field is focused",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "phone portrait",
+      "keyboard open"
+     ],
+     "source": "src/workspaces/food/components/BottomSheet.jsx:44"
+    },
+    {
+     "name": "Close ✕ (aria-label 'Close', food-panel-close)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "card open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:382"
+    },
+    {
+     "name": "Escape closes the card (dish sheet first goes back)",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss",
+      "close"
+     ],
+     "conditions": [
+      "card open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:612"
+    },
+    {
+     "name": "Place title / accent dot",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "card open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:376"
+    },
+    {
+     "name": "Place name field 'What's this place called?' (aria-label 'Place')",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "new dropped pin"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:365"
+    },
+    {
+     "name": "Price level $ $$ $$$ $$$$ (aria-label '$…'; tap current level clears)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "signed-in, place with identity"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:331"
+    },
+    {
+     "name": "<street> · Directions link (opens maps in new tab)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "place has address"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:393"
+    },
+    {
+     "name": "Score pills: Food avg / Ambiance avg",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "place has visits"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:412"
+    },
+    {
+     "name": "Add to a list / On: <lists> ▾ pill (aria-label 'Add to a list' / 'Lists: on …')",
+     "kind": "button",
+     "actions": [
+      "open",
+      "toggle"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/workspaces/food/components/AddToListControl.jsx:35"
+    },
+    {
+     "name": "List checkbox rows (role checkbox; add/remove membership)",
+     "kind": "list-row",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "add-to-list open"
+     ],
+     "source": "src/workspaces/food/components/AddToListControl.jsx:55"
+    },
+    {
+     "name": "+ New list… inline (input 'New list label', placeholder 'e.g. Lunch spots'; Enter creates, Esc cancels)",
+     "kind": "field",
+     "actions": [
+      "create",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "add-to-list open"
+     ],
+     "source": "src/workspaces/food/components/AddToListControl.jsx:65"
+    },
+    {
+     "name": "Log a visit (primary, pinned to bottom)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "open"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:443"
+    },
+    {
+     "name": "Want to try / ✓ Want to try (aria-pressed toggle)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "signed-in",
+      "never visited"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:451"
+    },
+    {
+     "name": "Sign in to log a visit here. error",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "signed-out"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:940"
+    },
+    {
+     "name": "✓ Visit saved · N dishes / ✓ Changes saved confirmation",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "after save"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:662"
+    },
+    {
+     "name": "Edit visit (on saved confirmation)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "after new visit saved"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:669"
+    }
+   ]
+  },
+  {
+   "surface": "Food: log / edit a visit form",
+   "entry": "Food > place card > Log a visit (or tap a past visit row)",
+   "elements": [
+    {
+     "name": "Food rating slider (aria-label 'Food rating'; 1 to 10, quarter steps)",
+     "kind": "field",
+     "actions": [
+      "rate",
+      "drag",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:238"
+    },
+    {
+     "name": "Ambiance rating slider (aria-label 'Ambiance rating')",
+     "kind": "field",
+     "actions": [
+      "rate",
+      "drag",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:242"
+    },
+    {
+     "name": "Rating readout chip ('N / 10' or 'Not rated')",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/RatingSlider.jsx:74"
+    },
+    {
+     "name": "Clear (rating)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "rating set"
+     ],
+     "source": "src/workspaces/food/components/RatingSlider.jsx:77"
+    },
+    {
+     "name": "Rating slider tick labels",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/RatingSlider.jsx:96"
+    },
+    {
+     "name": "Dishes section in form: dish name field, rating slider, order-again, note ('Note (optional) — e.g. ask for extra sauce')",
+     "kind": "field",
+     "actions": [
+      "create",
+      "edit",
+      "rate"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:123"
+    },
+    {
+     "name": "Remove dish N (✕)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "dish row in form"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:137"
+    },
+    {
+     "name": "+ Add a dish (visit-dish-add)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:150"
+    },
+    {
+     "name": "Date (type=date) + clear",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:261"
+    },
+    {
+     "name": "Cost (number, placeholder 0.00)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:265"
+    },
+    {
+     "name": "Notes (textarea)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:269"
+    },
+    {
+     "name": "Would return? Yes",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:272"
+    },
+    {
+     "name": "Would return? No",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:279"
+    },
+    {
+     "name": "Log this visit / Save changes (submit; shows Saving…)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "edit"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:161"
+    },
+    {
+     "name": "Cancel (clears the draft)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:174"
+    },
+    {
+     "name": "Delete this visit? Delete visit → confirm / Cancel",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "editing existing visit"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:316"
+    },
+    {
+     "name": "Delete visit confirm",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "delete pending"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:313"
+    },
+    {
+     "name": "Form draft kept across close/re-open until Cancel or save (drafts store)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "form open"
+     ],
+     "source": "src/workspaces/food/lib/draftStore.js:1"
+    },
+    {
+     "name": "Past visit row (role button, aria-label visit date/scores; Enter opens edit)",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "edit",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "place has visits"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:504"
+    },
+    {
+     "name": "Visits section (two most recent) + Show N more",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "more than 2 visits"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:542"
+    },
+    {
+     "name": "Legacy 'What I had' / 'What was good' read-only text",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "old visits"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:228"
+    },
+    {
+     "name": "Dish error alert",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "dish save failed"
+     ],
+     "source": "src/workspaces/food/components/VisitPanel.jsx:245"
+    }
+   ]
+  },
+  {
+   "surface": "Food: dish list (the dish list is the order) and dish editor",
+   "entry": "Food > place card > What to order / Maybe / Skip",
+   "elements": [
+    {
+     "name": "What to order (N dishes) section",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "dishes with Order again = Yes"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:500"
+    },
+    {
+     "name": "Maybe (N dishes) section",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "dishes with Maybe"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:506"
+    },
+    {
+     "name": "Skip (N dishes) collapsible section toggle",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "dishes with No"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:513"
+    },
+    {
+     "name": "Dish row (role button; Enter opens dish sheet): name, score chip, subline (movement / Add a note / note)",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "dishes exist"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:357"
+    },
+    {
+     "name": "+ Add a dish",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "place card",
+      "signed-in"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:533"
+    },
+    {
+     "name": "Dish editor: heading New dish / Edit dish / Rate again + Close ✕",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "dish editor open"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:222"
+    },
+    {
+     "name": "Dish name field (aria-label 'Dish') with suggestions listbox ('Dishes already saved here')",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "select"
+     ],
+     "conditions": [
+      "new dish / edit"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:132"
+    },
+    {
+     "name": "Re-rate hint (dish already rated here)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "name matches saved dish"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:157"
+    },
+    {
+     "name": "Course select (Course…, Starter, Entrée, Side, Dessert, Drink)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "dish editor"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:246"
+    },
+    {
+     "name": "Price ($)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "dish editor"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:254"
+    },
+    {
+     "name": "Score rating slider",
+     "kind": "field",
+     "actions": [
+      "rate",
+      "drag",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "dish editor"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:29"
+    },
+    {
+     "name": "Order again: Yes ✓ / Maybe ~ / No ✕ (group 'Order again'; tap again clears)",
+     "kind": "toggle",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "dish editor"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:102"
+    },
+    {
+     "name": "Note (Optional)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "dish editor"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:265"
+    },
+    {
+     "name": "Done / Cancel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "dish editor"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:272"
+    },
+    {
+     "name": "Save & add another / Save",
+     "kind": "button",
+     "actions": [
+      "create",
+      "edit"
+     ],
+     "conditions": [
+      "dish editor"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:279"
+    },
+    {
+     "name": "Escape closes dish editor",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "dish editor"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:216"
+    },
+    {
+     "name": "Dish sheet: ‹ Back to <restaurant>",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "dish sheet open"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:412"
+    },
+    {
+     "name": "Dish sheet: Done",
+     "kind": "button",
+     "actions": [
+      "edit",
+      "close"
+     ],
+     "conditions": [
+      "dish sheet open"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:416"
+    },
+    {
+     "name": "Dish sheet: name (aria-label 'Dish'), Score slider, order again, Note ('How to order it next time')",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "rate"
+     ],
+     "conditions": [
+      "dish sheet open"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:422"
+    },
+    {
+     "name": "Dish sheet: History entries",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "dish has history"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:446"
+    },
+    {
+     "name": "Rate again (new dated rating; earlier stays in history)",
+     "kind": "button",
+     "actions": [
+      "rate",
+      "create"
+     ],
+     "conditions": [
+      "dish sheet open"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:455"
+    },
+    {
+     "name": "Delete dish → confirm Delete / Cancel",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "dish sheet open"
+     ],
+     "source": "src/workspaces/food/components/DishesSection.jsx:462"
+    }
+   ]
+  },
+  {
+   "surface": "Food: lists (overlay chips and list panel)",
+   "entry": "Food > Map view > floating list chips (signed-in)",
+   "elements": [
+    {
+     "name": "Overlay hidden while a card is open on upright phone",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "phone portrait",
+      "card open"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:903"
+    },
+    {
+     "name": "List chips group (aria-label 'Restaurant lists'): All",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "signed-in",
+      "Map view"
+     ],
+     "source": "src/workspaces/food/components/ListChips.jsx:48"
+    },
+    {
+     "name": "List chip per list (aria-pressed)",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "signed-in",
+      "lists exist"
+     ],
+     "source": "src/workspaces/food/components/ListChips.jsx:52"
+    },
+    {
+     "name": "+ New list chip → inline input 'New list label' (Enter creates, Esc cancels)",
+     "kind": "field",
+     "actions": [
+      "create",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/workspaces/food/components/ListChips.jsx:59"
+    },
+    {
+     "name": "List error alert",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "create failed"
+     ],
+     "source": "src/workspaces/food/components/ListChips.jsx:73"
+    },
+    {
+     "name": "List panel: name, N place(s) count, Collapse/Expand toggle (aria-expanded)",
+     "kind": "panel",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "a list selected"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:91"
+    },
+    {
+     "name": "Nothing on this list yet.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "list empty"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:93"
+    },
+    {
+     "name": "List member row: name (Open on the map)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "list has members"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:40"
+    },
+    {
+     "name": "Member status chip Been / Want to try / Not marked",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "list member"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:19"
+    },
+    {
+     "name": "Want to try toggle on member (Mark as want to try / Marked want to try — tap to clear)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "list member"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:28"
+    },
+    {
+     "name": "Remove <name> from list ✕ / Add <name> (picker action)",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "create"
+     ],
+     "conditions": [
+      "list member / picker row"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:38"
+    },
+    {
+     "name": "Add restaurants (opens picker)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "list panel"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:121"
+    },
+    {
+     "name": "Picker filter chips: All / Been / Want to try / Unmarked",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "picker mode"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:103"
+    },
+    {
+     "name": "Done (close picker)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "picker mode"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:105"
+    },
+    {
+     "name": "Picker hints: Not here? Search above or tap a pin / unmarked can't be browsed / Nothing left to pick",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "picker mode"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:110"
+    },
+    {
+     "name": "Rename list (button → input aria-label 'List label'; Enter commits, Esc cancels)",
+     "kind": "button",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "list panel"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:127"
+    },
+    {
+     "name": "List colour swatches (group 'List colour', aria-pressed)",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "list panel"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:138"
+    },
+    {
+     "name": "Delete list → 'Delete this list? Your places and visits stay.' Delete / Keep",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "list panel"
+     ],
+     "source": "src/workspaces/food/components/ListPanel.jsx:145"
+    },
+    {
+     "name": "Selected list's members emphasised on the map in the list colour",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "list selected"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:862"
+    }
+   ]
+  },
+  {
+   "surface": "Food: List view (table of visits)",
+   "entry": "Food > Map | List > List",
+   "elements": [
+    {
+     "name": "Sort chips: Date / Rating / Ambiance / Cost / Name",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "List view"
+     ],
+     "source": "src/workspaces/food/components/VisitList.jsx:41"
+    },
+    {
+     "name": "Want to try shortlist filter chip",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "List view"
+     ],
+     "source": "src/workspaces/food/components/VisitList.jsx:95"
+    },
+    {
+     "name": "Visits table (columns Place, Rating, Ambiance, Cost, Date, Had, What was good)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "List view",
+      "visits exist"
+     ],
+     "source": "src/workspaces/food/components/VisitList.jsx:126"
+    },
+    {
+     "name": "Row click opens the place card and flies map to it",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "open"
+     ],
+     "conditions": [
+      "List view"
+     ],
+     "source": "src/workspaces/food/FoodApp.jsx:880"
+    },
+    {
+     "name": "Empty states: Nothing logged yet — click a pin on the map to get started. / No visits match that search. / Nothing on your want-to-try list yet.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "List view"
+     ],
+     "source": "src/workspaces/food/components/VisitList.jsx:104"
+    },
+    {
+     "name": "Header search box filters the list by place name",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "List view"
+     ],
+     "source": "src/workspaces/food/components/SearchBox.jsx:188"
+    }
+   ]
+  }
+ ]
+}
