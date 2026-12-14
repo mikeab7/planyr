@@ -1,3 +1,4 @@
+// source-scan: the toolbar buttons need a live Tiptap editor in a browser; the fix is two chained commands
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
