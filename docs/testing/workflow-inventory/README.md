@@ -13,7 +13,7 @@ Every user-reachable control in Planyr, read out of the code (rendered labels, m
 | Review & Library | 1798 | 16 | 1 | 0 | 0 | 1781 | [review-library.md](review-library.md) |
 | Schedule | 1296 | 45 | 2 | 3 | 1 | 1245 | [schedule.md](schedule.md) |
 | App shell & account | 724 | 0 | 0 | 0 | 0 | 724 | [app-shell-account.md](app-shell-account.md) |
-| Spreadsheet & Food | 1835 | 0 | 0 | 0 | 0 | 1835 | [spreadsheet-food.md](spreadsheet-food.md) |
+| Spreadsheet & Food | 1835 | 70 | 0 | 0 | 67 | 1698 | [spreadsheet-food.md](spreadsheet-food.md) |
 
 **11455 rows in total.**
 
