@@ -3,7 +3,7 @@ import { normPreds } from "../../../../shared/schedule/engine/predecessors.js";
 import { computeDisplayHealth } from "../../../../shared/schedule/engine/health.js";
 import { HEALTH } from "../common.jsx";
 import { isCompleteTask, leafPercent } from "../../../../shared/schedule/healthEngine.js";
-import { GANTT_SCROLL_MEMO, ROW_H, TL_H, barLabelText, rowWindow, rowWindowTop } from "../layout.js";
+import { GANTT_SCROLL_MEMO, ROW_H, TL_H, barLabelText, rowWindow, rowWindowTop, emptyPadRows } from "../layout.js";
 import { exposeToHarness } from "../harnessGlobals.js";
 
 const { useState, useEffect, useRef, useMemo } = React;
@@ -451,7 +451,7 @@ export function GanttView({tasks, updateTask, pxPerDay, onZoomChange, scrollRef,
   };
   const { startIdx, endIdx } = rowWindow(winTop, (ref.current ? ref.current.clientHeight : window.innerHeight), tasks.length);
   // Fix #14: match GridView's bottom-padding formula so both panes have identical scroll heights
-  const emptyPad = Math.max(100, Math.ceil(vh / ROW_H) + 40);
+  const emptyPad = emptyPadRows(vh);
   const _zoom = dir => { if (onZoomChange) onZoomChange(dir > 0 ? Math.min(80, Math.ceil(ppd*1.35)) : Math.max(1, Math.floor(ppd/1.35))); };
 
   // Auto-scroll to today on mount

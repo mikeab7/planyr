@@ -1,4 +1,4 @@
-import { GRID_SCROLL_MEMO, ROW_H, TL_H, rowWindow, rowWindowTop } from "../layout.js";
+import { GRID_SCROLL_MEMO, ROW_H, TL_H, rowWindow, rowWindowTop, emptyPadRows } from "../layout.js";
 import { idPressMovesRows, parseFlexDate, rowDragArmed, rowDropIntent, rowFloatAtPointer, toShortDate } from "../../../../shared/schedule/engine/tasks.js";
 import { MULTI_SELECTION_MESSAGE, addRange, isMulti, makeSelection, rangesOf, selContains, selEdgesAt, selIsRange, selRowsOf, selTouchesCol, selTouchesRow, toggleCellOut, withActive } from "../../../../shared/selection/rangeSelection.js";
 import { HEALTH, NO_AUTOFILL, measuredColWidth, showToast } from "../common.jsx";
@@ -27,7 +27,7 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
   const localRef = useRef(null);
   const ref = scrollRef || localRef;
   const vh = (ref.current?.clientHeight || window.innerHeight) - 80;
-  const emptyPad = Math.max(100, Math.ceil(vh / ROW_H) + 40);
+  const emptyPad = emptyPadRows(vh);
   const totalRows = tasks.length + emptyPad;
   const { startIdx, endIdx } = rowWindow(winTop, (ref.current?.clientHeight || window.innerHeight), totalRows);
 

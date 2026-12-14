@@ -8122,6 +8122,7 @@ ${extraNote}` : list;
     startIdx: Math.max(0, winTop - WIN_OVER),
     endIdx: Math.min(total, winTop + WIN_CHUNK + Math.ceil(viewH / ROW_H) + 1 + WIN_OVER)
   });
+  var emptyPadRows = (vh) => Math.max(8, Math.ceil(vh / ROW_H) - 4);
   var GRID_SCROLL_MEMO = /* @__PURE__ */ new Map();
   var GANTT_SCROLL_MEMO = /* @__PURE__ */ new Map();
   var escapeHtml = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -8457,7 +8458,7 @@ ${extraNote}` : list;
       if (onScroll) onScroll(e);
     };
     const { startIdx, endIdx } = rowWindow(winTop, ref.current ? ref.current.clientHeight : window.innerHeight, tasks.length);
-    const emptyPad = Math.max(100, Math.ceil(vh / ROW_H) + 40);
+    const emptyPad = emptyPadRows(vh);
     const _zoom = (dir) => {
       if (onZoomChange) onZoomChange(dir > 0 ? Math.min(80, Math.ceil(ppd * 1.35)) : Math.max(1, Math.floor(ppd / 1.35)));
     };
@@ -12120,7 +12121,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const localRef = useRef6(null);
     const ref = scrollRef || localRef;
     const vh = (ref.current?.clientHeight || window.innerHeight) - 80;
-    const emptyPad = Math.max(100, Math.ceil(vh / ROW_H) + 40);
+    const emptyPad = emptyPadRows(vh);
     const totalRows = tasks.length + emptyPad;
     const { startIdx, endIdx } = rowWindow(winTop, ref.current?.clientHeight || window.innerHeight, totalRows);
     const isDraggingCells = useRef6(false);
