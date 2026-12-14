@@ -211,7 +211,14 @@ export function groupRowsIntoOperations(rows = [], { selfSessionId = null } = {}
  *   merge → "merged 2 parcels into 1"      (consumed → produced)
  *   split → "split 1 parcel into 2"
  * Everything else gets "<verb> <N nouns>". */
-export function describeOperation(op, { nameOf = () => "Someone", nounOf = (k, n) => `${n} ${k}${n === 1 ? "" : "s"}` } = {}) {
+// The row kinds are storage words ("el", "tombstone"); a person reads "2 elements", never "2 els" (QA 2026-12-14,
+// Version history → Activity showed "You created 2 els"). Unknown kinds fall back to the kind itself.
+const ROW_KIND_NOUN = { el: ["element", "elements"], markup: ["markup", "markups"], measure: ["measurement", "measurements"], callout: ["callout", "callouts"], parcel: ["parcel", "parcels"], tombstone: ["deleted item", "deleted items"], object: ["object", "objects"] };
+export function plainNounOf(k, n) {
+  const w = ROW_KIND_NOUN[k];
+  return `${n} ${w ? (n === 1 ? w[0] : w[1]) : `${k}${n === 1 ? "" : "s"}`}`;
+}
+export function describeOperation(op, { nameOf = () => "Someone", nounOf = plainNounOf } = {}) {
   if (!op) return "";
   const who = op.isMine ? "You" : nameOf(op.sessionId, op.userId);
   const kind = isOpKind(op.opKind) ? op.opKind : "unknown";
