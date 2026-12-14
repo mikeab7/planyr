@@ -17,7 +17,7 @@ const CLAUDE = readFileSync(resolve(ROOT, "CLAUDE.md"), "utf8");
 
 const CONSTRAINT_IDS = [
   ...Array.from({ length: 60 }, (_, i) => String(i + 1)).filter((n) => !["35", "41"].includes(n)),
-  "35a", "35b", "41a", "41b",
+  "35a", "35b", "41a", "41b", "66",
 ];
 const NAMED_RULES = [
   "LOUD-FAILURE", "AUDIT-FIRST", "PDF-PARITY", "MODULE-SCOPE-COMPONENTS", "VIEWPORT-STABLE", "CHROME-NEVER-EATS-A-PRESS",

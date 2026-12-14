@@ -21,7 +21,9 @@ const finder = readFileSync(resolve(here, "../src/workspaces/site-planner/MapFin
 
 describe("NEW-2 · the share menu states scope, confirms outcome, and stays honest", () => {
   it("names WHAT is shared, before the team buttons, inside the share section", () => {
-    const shareSection = finder.slice(finder.indexOf('{s.teamId ? "Sharing" : "Share with team"}'), finder.indexOf("myTeams.map((tm)"));
+    // 2026-12-14: the share block is drawn by the ONE shared ProjectMenu.jsx.
+    const menuSrc = readFileSync(resolve(here, "../src/shared/ui/ProjectMenu.jsx"), "utf8");
+    const shareSection = menuSrc.slice(menuSrc.indexOf('{r.shared ? "Sharing" : "Share with team"}'), menuSrc.indexOf('case "team":'));
     expect(shareSection).toMatch(/site plans/i);
     // Truthful about scope (B326416): never claims the whole project, notes, library, review or
     // schedule move — those have no team column and are never touched.
@@ -29,12 +31,13 @@ describe("NEW-2 · the share menu states scope, confirms outcome, and stays hone
   });
 
   it("confirms a clean share with a visible after-state naming the team", () => {
-    expect(finder).toMatch(/flashShareNotice\(teamId/);
-    expect(finder).toMatch(/Shared .*site plans with \$\{teamName\(teamId\)\}/);
+    const words = readFileSync(resolve(here, "../src/workspaces/site-planner/lib/shareResultText.js"), "utf8");
+    expect(finder).toMatch(/flashShareNotice\(r\.text\)/);
+    expect(words).toMatch(/Shared .*site plans with \$\{teamName\}/);
   });
 
   it("confirms a clean unshare too, not just a share", () => {
-    expect(finder).toMatch(/is private again/);
+    expect(readFileSync(resolve(here, "../src/workspaces/site-planner/lib/shareResultText.js"), "utf8")).toMatch(/is private again/);
   });
 
   it("never shows a stale error alongside a fresh confirmation, or vice versa", () => {

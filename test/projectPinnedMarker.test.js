@@ -77,6 +77,6 @@ describe("nothing else in the row was disturbed", () => {
   it("the per-row kebab, the search box and the Pin item in the kebab menu are all still present", () => {
     expect(body).toMatch(/data-testid=\{`project-kebab-\$\{p\.id\}`\}/);
     expect(crumb).toMatch(/onChange=\{\(e\) => setQ\(e\.target\.value\)\}/);
-    expect(crumb).toContain('data-testid="project-pin"');
+    expect(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/shared/ui/ProjectMenu.jsx"), "utf8")).toContain('data-testid="project-pin"');
   });
 });
