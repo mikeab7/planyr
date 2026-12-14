@@ -6,90 +6,90 @@
   "surfaces": {
     "map-landing": {
       "light": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "dark": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "light--phone": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "dark--phone": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       }
     },
     "site-planner-header": {
       "light": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "dark": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "light--phone": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "dark--phone": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       }
     },
     "site-planner-left-rail": {
       "light": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "dark": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "light--phone": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "dark--phone": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       }
     },
     "library": {
       "light": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "dark": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "light--phone": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       },
       "dark--phone": {
-        "approvedAt": "2026-11-30",
-        "approvedCommit": "2c4bc1ac6",
-        "note": "B2671342/B2671343: building and area labels switch to the app font (Inter) and the owner-approved reverse halo (option A, 2026-11-30) [CI-authored by run 46514094270 on 2c4bc1ac6e383d5592dc425c59dad3f17e2ba723]"
+        "approvedAt": "2026-12-14",
+        "approvedCommit": "816f707cd",
+        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
       }
     }
   }
