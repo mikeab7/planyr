@@ -11,6 +11,7 @@ import { DEFAULT_HEALTH_RULES, RULE_FIELDS, RULE_FIELD_BY_K, cascadeDelta, compl
 import { recascadeWithDrift, recomputeAfterStructureChange, recomputeSchedule, touchesSchedule } from "../../../shared/schedule/engine/cascade.js";
 import { computeDisplayHealth, computeRolledHealth, reconcileNeedsAttention } from "../../../shared/schedule/engine/health.js";
 import { loadDocument } from "../../../shared/schedule/engine/normalize.js";
+import { buildMsProjectXml } from "../../../shared/schedule/engine/msProjectXml.js";
 import { _deepClone, _mEq, _mIsObj, _mStripRev, changedProjectIds, countChangedTaskRows, decomposeForDualWrite, mergeCloudDoc, mergeLocationPhrase, recomposeFromRows } from "../../../shared/schedule/engine/merge.js";
 import { MULTI_SELECTION_MESSAGE, addRange, cellsOf, isMulti, makeSelection, rangesOf, selContains, selEdgesAt, selIsRange, selRowsOf, selTouchesCol, selTouchesRow, toggleCellOut, withActive } from "../../../shared/selection/rangeSelection.js";
 import { axisVelocity } from "../../../shared/selection/edgeScroll.js";
@@ -2686,7 +2687,7 @@ function App() {
           else if (m.dir === "out") setGanttPPD(z => Math.max(1, Math.floor(z / 1.35)));
           break;
         case "planar:export":
-          if (m.mode === "pdf") setPdfExportOpen(true); else exportHTML();
+          if (m.mode === "pdf") setPdfExportOpen(true); else if (m.mode === "msproject") exportMsProject(); else exportHTML();
           break;
         case "planar:save":
           if (saveStatus === "error") { if (latestData.current) attemptCloudSave(latestData.current); }
@@ -2923,6 +2924,34 @@ function App() {
     const title = names.length === 1 ? names[0] : "Planyr Schedule";
     dl(`<!DOCTYPE html><html><head><title>${escapeHtml(title)}</title><style>body{font-family:monospace;background:#0d1117;color:#e6edf3;padding:24px}h1{color:#e6a817;margin-bottom:24px}h2{color:#58a6ff;margin:24px 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;font-size:12px}th{background:#161b22;color:#8b949e}</style></head><body><h1>${escapeHtml(title)} — ${new Date().toLocaleDateString()}</h1>${rows}</body></html>`,
       `${scheduleExportName(Object.values(data.projects))}.html`, "text/html");  // match the Site Planner PDF filename format
+  };
+
+  // Microsoft Project (.xml, "MSPDI") — the ACTIVE schedule only (one Project file is one schedule).
+  // Pure builder in shared/schedule/engine/msProjectXml.js; what does not carry over is said out loud
+  // (LOUD-FAILURE) in the toast and in the file's own project notes.
+  const exportMsProject = () => {
+    const p = activeProjectOf(data);
+    if (!p) { showToast("Open a schedule first, then export it.", { type: "warn", duration: 3500 }); return; }
+    try {
+      const byId = {}; p.tasks.forEach(t => { byId[t.id] = t; });
+      const parentIdSet = new Set(p.tasks.filter(t => t.parentId != null).map(t => t.parentId));
+      const rolled = computeRolledHealth(p.tasks, data.settings);
+      const statusOf = t => {
+        const k = parentIdSet.has(t.id) ? (rolled[t.id] || t.health) : computeDisplayHealth(t, data.settings, byId);
+        return (HEALTH[k] || HEALTH.gray).label;
+      };
+      const name = crossScheduleLabel(p) || p.name || "Schedule";
+      const { xml, report } = buildMsProjectXml(p, { holidays: data.settings?.holidays, contacts: data.settings?.contacts, statusOf, title: name });
+      dl(xml, `${scheduleExportName([p])}.xml`, "application/xml");
+      const notes = report.slice(0, -1);   // the last line is the standing "stays in Planyr" note
+      showToast(notes.length
+        ? `Saved for Microsoft Project (open it with File › Open). ${notes.length === 1 ? "One thing to know" : `${notes.length} things to know`}: ${notes.join(" ")}`
+        : "Saved for Microsoft Project. Open it with File › Open; the dates match Planyr.",
+        { type: notes.length ? "warn" : "success", duration: notes.length ? 12000 : 4500 });
+    } catch (err) {
+      console.error("[msproject export]", err);
+      showToast(`Couldn't build the Microsoft Project file: ${err && err.message ? err.message : err}`, { type: "error", duration: 6000 });
+    }
   };
 
   const rolledHealthMap = useMemo(() => proj ? computeRolledHealth(proj.tasks, data.settings) : {}, [proj?.tasks, data?.settings]);
@@ -3345,6 +3374,13 @@ function App() {
                       <span style={{fontSize:10,color:"var(--mut)"}}>Quick plain task tables · .html</span>
                     </div>
                   </div>
+                  <div data-testid="export-msproject-mobile" onClick={()=>{exportMsProject();setMobMenuOpen(false);}} style={{padding:"10px 14px",cursor:"pointer",display:"flex",alignItems:"center",gap:9}}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{color:"var(--mut)",flexShrink:0}}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <div style={{display:"flex",flexDirection:"column",gap:1}}>
+                      <span style={{fontSize:13,color:"var(--txt)",fontWeight:500}}>Microsoft Project</span>
+                      <span style={{fontSize:10,color:"var(--mut)"}}>This schedule, links and all · .xml</span>
+                    </div>
+                  </div>
                   <div data-testid="open-history-mobile" onClick={()=>{setHistoryOpen(true);setMobMenuOpen(false);}} style={{padding:"10px 14px",cursor:"pointer",display:"flex",alignItems:"center",gap:9}}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{color:"var(--mut)",flexShrink:0}}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                     <div style={{display:"flex",flexDirection:"column",gap:1}}>
@@ -3401,7 +3437,7 @@ function App() {
           {/* Export menu — deliverables only; data backup/restore lives in Version History */}
           <div style={{position:"relative"}}>
             {dlOpen && <div style={{position:"fixed",inset:0,zIndex:998}} onClick={()=>setDlOpen(false)} />}
-            <button className="btn" onClick={()=>setDlOpen(o=>!o)} title="Export — PDF exhibit or web snapshot"
+            <button className="btn" onClick={()=>setDlOpen(o=>!o)} title="Export — PDF exhibit, web snapshot or Microsoft Project"
               style={{display:"flex",alignItems:"center",gap:4,padding:"0 8px",height:21,lineHeight:1}}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
               <span style={{fontSize:8,opacity:.5}}>▾</span>
@@ -3416,6 +3452,10 @@ function App() {
                 <div onClick={()=>{exportHTML();setDlOpen(false);}} style={{padding:"8px 14px",cursor:"pointer",display:"flex",flexDirection:"column",gap:2}} onMouseEnter={e=>e.currentTarget.style.background="#f6f8fa"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
                   <span style={{fontSize:12,color:"var(--txt)",fontWeight:500}}>Web Snapshot</span>
                   <span style={{fontSize:10,color:"var(--mut)"}}>Quick plain task tables · .html</span>
+                </div>
+                <div data-testid="export-msproject-standalone" onClick={()=>{exportMsProject();setDlOpen(false);}} style={{padding:"8px 14px",cursor:"pointer",display:"flex",flexDirection:"column",gap:2}} onMouseEnter={e=>e.currentTarget.style.background="#f6f8fa"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                  <span style={{fontSize:12,color:"var(--txt)",fontWeight:500}}>Microsoft Project</span>
+                  <span style={{fontSize:10,color:"var(--mut)"}}>This schedule, links and all · .xml</span>
                 </div>
               </div>
             )}

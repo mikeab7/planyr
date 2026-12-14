@@ -102,15 +102,45 @@
     "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. click selects element and opens handles"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-tools.select-multiple-m.works": {
-    "status": "blocked",
+    "status": "broken",
     "date": "2026-12-14",
     "by": "Test Site Planner canvas and tools",
-    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. tool arms (orange) but a driver drag marquee selected nothing and tool reverted to Select; hidden-tab frame pause and single-step drag make this unmeasurable here, not shown broken. Needs a manual or foreground check."
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. tool arms (orange) but a driver drag marquee selected nothing and tool reverted to Select; hidden-tab frame pause and single-step drag make this unmeasurable here, not shown broken. Needs a manual or foreground check.",
+    "note": "Superseded: see select / multi-select rows. Cause found in code; fix in PR 3176.",
+    "ref": "B2671367 / PR 3176"
   },
   "site-planner-canvas-tools-objects.drawn-objects.building-el-building-rect-drag-or-polygon-clicks-resize-corn.delete": {
     "status": "pass",
     "date": "2026-12-14",
     "by": "Test Site Planner canvas and tools",
     "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. select then Delete removed it; Ctrl+Z restored it"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.paving.persists": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3; reopened the plan from the Sites list, shape still drawn"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.detention-pond.persists": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3; reopened the plan from the Sites list, shape still drawn"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-tools.select-multiple-m.select": {
+    "status": "broken",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3; Select multiple + drag box around two shapes, then Delete says nothing selected (twice, two plans)",
+    "note": "cause found in code: box endpoint read from lagging React state on release",
+    "ref": "B2671367 / PR 3176"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-tools.select-multiple-m.multi-select": {
+    "status": "broken",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3; Select multiple + drag box around two shapes, then Delete says nothing selected (twice, two plans)",
+    "note": "cause found in code: box endpoint read from lagging React state on release",
+    "ref": "B2671367 / PR 3176"
   }
 }

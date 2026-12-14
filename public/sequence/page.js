@@ -1835,13 +1835,13 @@
         bTasks.forEach((t) => {
           if (t) bt[_taskKey(t)] = t;
         });
-        const at = {};
+        const at2 = {};
         aTasks.forEach((t) => {
-          if (t) at[_taskKey(t)] = t;
+          if (t) at2[_taskKey(t)] = t;
         });
         let changed = false;
-        (/* @__PURE__ */ new Set([...Object.keys(bt), ...Object.keys(at)])).forEach((key) => {
-          if (!_mEq(_taskFingerprint(bt[key], bSid), _taskFingerprint(at[key], aSid))) changed = true;
+        (/* @__PURE__ */ new Set([...Object.keys(bt), ...Object.keys(at2)])).forEach((key) => {
+          if (!_mEq(_taskFingerprint(bt[key], bSid), _taskFingerprint(at2[key], aSid))) changed = true;
         });
         if (changed) out.push(pid);
       });
@@ -2012,12 +2012,12 @@
         bTasks.forEach((t) => {
           if (t) bt[_taskKey(t)] = t;
         });
-        const at = {};
+        const at2 = {};
         aTasks.forEach((t) => {
-          if (t) at[_taskKey(t)] = t;
+          if (t) at2[_taskKey(t)] = t;
         });
-        (/* @__PURE__ */ new Set([...Object.keys(bt), ...Object.keys(at)])).forEach((key) => {
-          if (!_mEq(_taskFingerprint(bt[key], bSid), _taskFingerprint(at[key], aSid))) n++;
+        (/* @__PURE__ */ new Set([...Object.keys(bt), ...Object.keys(at2)])).forEach((key) => {
+          if (!_mEq(_taskFingerprint(bt[key], bSid), _taskFingerprint(at2[key], aSid))) n++;
         });
       });
       return n;
@@ -5394,7 +5394,7 @@
     out += text.slice(cursor);
     return out;
   };
-  var rewriteFormulaForStructuralShift = (formulaSrc, axis, at, delta, ownerSheetName = null, editedSheetName = null) => {
+  var rewriteFormulaForStructuralShift = (formulaSrc, axis, at2, delta, ownerSheetName = null, editedSheetName = null) => {
     const text = String(formulaSrc == null ? "" : formulaSrc);
     let toks;
     try {
@@ -5406,11 +5406,11 @@
     const shiftInterval = (min, max) => {
       let minN, maxN;
       if (delta > 0) {
-        minN = min >= at ? min + 1 : min;
-        maxN = max >= at ? max + 1 : max;
+        minN = min >= at2 ? min + 1 : min;
+        maxN = max >= at2 ? max + 1 : max;
       } else {
-        minN = min > at ? min - 1 : min;
-        maxN = max >= at ? max - 1 : max;
+        minN = min > at2 ? min - 1 : min;
+        maxN = max >= at2 ? max - 1 : max;
       }
       if (minN > maxN || minN < 1 || maxN > MAX) return null;
       return { min: minN, max: maxN };
@@ -5783,6 +5783,322 @@
       };
     };
   }
+
+  // src/shared/schedule/engine/msProjectXml.js
+  var NS = "http://schemas.microsoft.com/project";
+  var MIN_PER_DAY = 480;
+  var MSP_FIELD = { Text1: 188743731, Text2: 188743734, Text3: 188743737 };
+  var MSP_LINK_TYPE = { FF: 0, FS: 1, SF: 2, SS: 3 };
+  var MSP_LAG_FORMAT = { days: 7, edays: 8 };
+  var MSP_CONSTRAINT = { ASAP: 0, MSO: 2, MFO: 3, SNET: 4 };
+  var xmlText = (v) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  var isIso = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  var at = (iso, hhmm) => `${iso}T${hhmm}:00`;
+  var mspDuration = (workDays) => `PT${Math.max(0, Math.round(workDays * 8))}H0M0S`;
+  var planyrLagTarget = (type, pred, dep) => {
+    const base = type === "FS" ? addBD(pred.end, 1) : type === "SS" || type === "SF" ? pred.start : pred.end;
+    const n = dep.lag || 0;
+    if (dep.lagUnit === "month") return rollForwardToWorkday(addCalendarMonths(base, n));
+    if (dep.lagUnit === "calendar") return addD(base, n);
+    return addBD(base, n);
+  };
+  var anchorOf = (type, pred, predStartHour) => {
+    if (type === "FS" || type === "FF") return { day: pred.end, hour: 17 };
+    return { day: pred.start, hour: predStartHour === 17 ? 17 : 8 };
+  };
+  var mspLink = (dep, pred, ctx = {}) => {
+    const type = MSP_LINK_TYPE[dep.type] != null ? dep.type : "FS";
+    const code = MSP_LINK_TYPE[type];
+    const elapsed = !!(dep.lag && (dep.lagUnit === "month" || dep.lagUnit === "calendar")) && (type === "FS" || type === "SS") && !ctx.succMilestone;
+    if (!pred || !isIso(pred.start) || !isIso(pred.end)) {
+      const n2 = elapsed ? dep.lagUnit === "month" ? dep.lag * 30 : dep.lag : dep.lag || 0;
+      return { type: code, linkLag: n2 * (elapsed ? 1440 : MIN_PER_DAY) * 10, lagFormat: elapsed ? MSP_LAG_FORMAT.edays : MSP_LAG_FORMAT.days, lagDays: n2, typedLag: dep.lag || 0 };
+    }
+    const finishDriven = type === "FF" || type === "SF";
+    let D = planyrLagTarget(type, pred, dep);
+    if (finishDriven && !ctx.succMilestone && (ctx.succDuration || 0) > 1) {
+      const start = addBD(D, 1 - ctx.succDuration);
+      D = addBD(start, ctx.succDuration - 1);
+    }
+    const A = anchorOf(type, pred, ctx.predStartHour);
+    if (!elapsed) {
+      const aDay = A.hour === 17 ? A.day : addBD(A.day, -1);
+      const Y = finishDriven || ctx.succMilestone ? D : addBD(D, -1);
+      const n2 = difBD(aDay, Y);
+      return { type: code, linkLag: n2 * MIN_PER_DAY * 10, lagFormat: MSP_LAG_FORMAT.days, lagDays: n2, typedLag: dep.lag || 0 };
+    }
+    let n;
+    if (finishDriven) n = A.hour === 17 ? dif(A.day, D) : dif(A.day, D) + 1;
+    else if (ctx.succMilestone) n = dif(A.day, D);
+    else n = A.hour === 17 ? dif(A.day, D) - 1 : dif(A.day, D);
+    return { type: code, linkLag: n * 1440 * 10, lagFormat: MSP_LAG_FORMAT.edays, lagDays: n, typedLag: dep.lag || 0 };
+  };
+  var holidayExceptions = (holidays, fromYear, toYear) => {
+    const out = [];
+    const on = holidays && typeof holidays === "object" ? holidays : {};
+    for (let y = fromYear; y <= toYear; y++) {
+      HOLIDAY_DEFS.forEach((h) => {
+        if (on[h.k]) {
+          const d = h.fn(y);
+          if (isIso(d)) out.push({ date: d, name: h.label });
+        }
+      });
+    }
+    const seen = /* @__PURE__ */ new Set();
+    return out.filter((x) => seen.has(x.date) ? false : (seen.add(x.date), true)).sort((a, b) => a.date < b.date ? -1 : 1);
+  };
+  var durationUnitWords = { mo: "mo", y: "y", cd: "cd", w: "w", d: "d" };
+  var buildMsProjectXml = (project, opts = {}) => {
+    const now = opts.now || fdLocal(/* @__PURE__ */ new Date());
+    const title = String(opts.title || project && project.name || "Planyr Schedule");
+    const all = sortByVisualOrder((project && Array.isArray(project.tasks) ? project.tasks : []).filter((t) => t && typeof t === "object"));
+    const byId = {};
+    all.forEach((t) => {
+      byId[t.id] = t;
+    });
+    const parentIds = new Set(all.filter((t) => t.parentId != null && byId[t.parentId]).map((t) => t.parentId));
+    const report = [];
+    const stats = { tasks: all.length, links: 0, monthLags: 0, calendarLags: 0, droppedSummaryLinks: 0, droppedAncestorLinks: 0, droppedMissingLinks: 0, retimedLinks: 0, weekendEnds: 0, undated: 0, meetingHeld: 0, mso: 0, mfo: 0, resources: 0, notes: 0 };
+    const level = {}, outline = {}, childCount = {};
+    all.forEach((t) => {
+      const p = t.parentId != null && byId[t.parentId] ? t.parentId : null;
+      level[t.id] = p == null ? 1 : (level[p] || 1) + 1;
+      const key = p == null ? "root" : p;
+      childCount[key] = (childCount[key] || 0) + 1;
+      outline[t.id] = (p == null ? "" : outline[p] + ".") + childCount[key];
+    });
+    const isAncestor = (ancId, id) => {
+      let p = byId[id] && byId[id].parentId;
+      const seen = /* @__PURE__ */ new Set([id]);
+      while (p != null && byId[p] && !seen.has(p)) {
+        if (p === ancId) return true;
+        seen.add(p);
+        p = byId[p].parentId;
+      }
+      return false;
+    };
+    const kids = {};
+    all.forEach((t) => {
+      if (t.parentId != null && byId[t.parentId]) (kids[t.parentId] = kids[t.parentId] || []).push(t);
+    });
+    const hourMemo = {};
+    const startHour = (id, seen = /* @__PURE__ */ new Set()) => {
+      if (hourMemo[id] != null) return hourMemo[id];
+      const t = byId[id];
+      if (!t || seen.has(id)) return 8;
+      seen.add(id);
+      let h;
+      if (kids[id]) {
+        const dated2 = kids[id].filter((k) => isIso(k.start));
+        const first = dated2.reduce((a, k) => !a || k.start < a ? k.start : a, "");
+        h = first && dated2.filter((k) => k.start === first).every((k) => startHour(k.id, seen) === 17) ? 17 : 8;
+      } else h = isIso(t.start) && (Number(t.duration) || 0) === 0 ? 17 : 8;
+      return hourMemo[id] = h;
+    };
+    const contactEmail = {};
+    (Array.isArray(opts.contacts) ? opts.contacts : []).forEach((c) => {
+      if (c && c.name) contactEmail[String(c.name).trim().toLowerCase()] = c.email || "";
+    });
+    const resources = [];
+    const resUid = {};
+    all.forEach((t) => ownerListOf(t).forEach((n) => {
+      const k = String(n).trim().toLowerCase();
+      if (!k || resUid[k]) return;
+      resUid[k] = resources.length + 1;
+      resources.push({ uid: resources.length + 1, name: String(n).trim(), email: contactEmail[k] || "" });
+    }));
+    stats.resources = resources.length;
+    const dated = all.filter((t) => isIso(t.start) && isIso(t.end));
+    const minStart = dated.reduce((a, t) => !a || t.start < a ? t.start : a, "") || now;
+    const maxEnd = dated.reduce((a, t) => !a || t.end > a ? t.end : a, "") || now;
+    const holidays = holidayExceptions(opts.holidays, +minStart.slice(0, 4) - 1, +maxEnd.slice(0, 4) + 2);
+    const statusOn = typeof opts.statusOf === "function";
+    const L = [];
+    const el = (name, v) => `<${name}>${xmlText(v)}</${name}>`;
+    L.push(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`);
+    L.push(`<Project xmlns="${NS}">`);
+    L.push(
+      el("SaveVersion", 14),
+      el("Name", title + ".xml"),
+      el("Title", title),
+      el("Author", "Planyr"),
+      el("CreationDate", at(now, "08:00")),
+      el("ScheduleFromStart", 1),
+      el("StartDate", at(minStart, "08:00")),
+      el("FinishDate", at(maxEnd, "17:00")),
+      el("CalendarUID", 1),
+      el("DefaultStartTime", "08:00:00"),
+      el("DefaultFinishTime", "17:00:00"),
+      el("MinutesPerDay", MIN_PER_DAY),
+      el("MinutesPerWeek", MIN_PER_DAY * 5),
+      el("DaysPerMonth", 20),
+      el("DefaultTaskType", 1),
+      el("DurationFormat", 7),
+      el("HonorConstraints", 1),
+      el("NewTasksEffortDriven", 0),
+      el("WeekStartDay", 0),
+      el("CurrentDate", at(now, "08:00")),
+      el("NewTasksAreManual", 0)
+    );
+    L.push("<ExtendedAttributes>");
+    const defs = [];
+    if (statusOn) defs.push(["Text1", "Status"]);
+    defs.push(["Text2", "Planyr links"], ["Text3", "Planyr duration"]);
+    defs.forEach(([f, alias]) => L.push(`<ExtendedAttribute>${el("FieldID", MSP_FIELD[f])}${el("FieldName", f)}${el("Alias", alias)}</ExtendedAttribute>`));
+    L.push("</ExtendedAttributes>");
+    const workTimes = `<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>`;
+    L.push("<Calendars><Calendar>", el("UID", 1), el("Name", "Planyr Standard"), el("IsBaseCalendar", 1), el("IsBaselineCalendar", 0), el("BaseCalendarUID", -1), "<WeekDays>");
+    for (let d = 1; d <= 7; d++) {
+      const working = d >= 2 && d <= 6;
+      L.push(`<WeekDay>${el("DayType", d)}${el("DayWorking", working ? 1 : 0)}${working ? workTimes : ""}</WeekDay>`);
+    }
+    holidays.forEach((h) => L.push(`<WeekDay>${el("DayType", 0)}${el("DayWorking", 0)}<TimePeriod>${el("FromDate", at(h.date, "00:00"))}${el("ToDate", at(h.date, "23:59"))}</TimePeriod></WeekDay>`));
+    L.push("</WeekDays>");
+    if (holidays.length) {
+      L.push("<Exceptions>");
+      holidays.forEach((h) => L.push(`<Exception>${el("EnteredByOccurrences", 0)}<TimePeriod>${el("FromDate", at(h.date, "00:00"))}${el("ToDate", at(h.date, "23:59"))}</TimePeriod>${el("Occurrences", 1)}${el("Name", h.name)}${el("Type", 1)}${el("DayWorking", 0)}</Exception>`));
+      L.push("</Exceptions>");
+    }
+    L.push("</Calendar></Calendars>");
+    L.push("<Tasks>");
+    const summaryRowAt = L.length;
+    L.push("");
+    const assignments = [];
+    const meetingHeldNames = [], weekendNames = [], undatedNames = [], summaryLinkNames = [], missingLinkNames = [];
+    all.forEach((t) => {
+      const summary = parentIds.has(t.id);
+      const hasDates = isIso(t.start) && isIso(t.end);
+      const dur = Math.max(0, Number(t.duration) || 0);
+      if (!summary && hasDates && dur > 0 && addBD(addBD(t.end, -1), 1) !== t.end) {
+        stats.weekendEnds++;
+        weekendNames.push(t.name || `#${t.id}`);
+      }
+      const milestone = !summary && hasDates && dur === 0;
+      const parts = [];
+      parts.push(
+        el("UID", t.id),
+        el("ID", t.id),
+        el("Name", t.name || ""),
+        el("Manual", 0),
+        el("Type", 1),
+        el("OutlineNumber", outline[t.id]),
+        el("OutlineLevel", level[t.id])
+      );
+      if (hasDates) {
+        parts.push(
+          el("Start", at(t.start, milestone ? "17:00" : "08:00")),
+          el("Finish", at(milestone ? t.start : t.end, "17:00")),
+          el("Duration", mspDuration(milestone ? 0 : dur)),
+          el("DurationFormat", 7)
+        );
+      } else {
+        stats.undated++;
+        undatedNames.push(t.name || `#${t.id}`);
+      }
+      parts.push(el("EffortDriven", 0), el("Milestone", milestone ? 1 : 0), el("Summary", summary ? 1 : 0));
+      if (!summary) {
+        const pct = Math.max(0, Math.min(100, Math.round(effectivePercentComplete(t, all) || 0)));
+        const d0 = milestone || !hasDates ? 0 : dur;
+        const doneDays = Math.round(d0 * pct) / 100;
+        parts.push(el("PercentComplete", pct));
+        if (hasDates && pct > 0) parts.push(el("ActualStart", at(t.start, milestone ? "17:00" : "08:00")));
+        if (hasDates && pct >= 100) parts.push(el("ActualFinish", at(milestone ? t.start : t.end, "17:00")));
+        parts.push(el("ActualDuration", mspDuration(doneDays)), el("RemainingDuration", mspDuration(d0 - doneDays)));
+      }
+      const links = [];
+      normPreds(t.predecessors).forEach((dep) => {
+        const pred = byId[dep.id];
+        if (summary) {
+          stats.droppedSummaryLinks++;
+          if (!summaryLinkNames.includes(t.name)) summaryLinkNames.push(t.name || `#${t.id}`);
+          return;
+        }
+        if (!pred) {
+          stats.droppedMissingLinks++;
+          missingLinkNames.push(t.name || `#${t.id}`);
+          return;
+        }
+        if (isAncestor(dep.id, t.id)) {
+          stats.droppedAncestorLinks++;
+          return;
+        }
+        const lk = mspLink(dep, pred, { predStartHour: startHour(pred.id), succMilestone: milestone, succDuration: dur });
+        if (lk.lagFormat === MSP_LAG_FORMAT.days && !(dep.lagUnit === "month" || dep.lagUnit === "calendar") && lk.lagDays !== (dep.lag || 0)) stats.retimedLinks++;
+        if (dep.lagUnit === "month" && dep.lag) stats.monthLags++;
+        if (dep.lagUnit === "calendar" && dep.lag) stats.calendarLags++;
+        links.push(`<PredecessorLink>${el("PredecessorUID", dep.id)}${el("Type", lk.type)}${el("CrossProject", 0)}${el("LinkLag", lk.linkLag)}${el("LagFormat", lk.lagFormat)}</PredecessorLink>`);
+      });
+      stats.links += links.length;
+      if (!summary && hasDates) {
+        const startClock = milestone ? "17:00" : "08:00";
+        const meetingHeld = !!(t.meetingBound || t.deadlineForTaskId != null);
+        if (t.pinnedEnd) {
+          parts.push(el("ConstraintType", MSP_CONSTRAINT.MFO), el("ConstraintDate", at(t.end, "17:00")));
+          stats.mfo++;
+        } else if (meetingHeld) {
+          parts.push(el("ConstraintType", MSP_CONSTRAINT.SNET), el("ConstraintDate", at(t.start, startClock)));
+          stats.meetingHeld++;
+          meetingHeldNames.push(t.name || `#${t.id}`);
+        } else if (t.pinnedStart && links.length) {
+          parts.push(el("ConstraintType", MSP_CONSTRAINT.MSO), el("ConstraintDate", at(t.start, startClock)));
+          stats.mso++;
+        } else if (!links.length) parts.push(el("ConstraintType", MSP_CONSTRAINT.SNET), el("ConstraintDate", at(t.start, startClock)));
+        else parts.push(el("ConstraintType", MSP_CONSTRAINT.ASAP));
+      } else parts.push(el("ConstraintType", MSP_CONSTRAINT.ASAP));
+      const notes = (Array.isArray(t.notes) ? t.notes : []).filter((n) => n && String(n.text || "").trim());
+      if (notes.length) {
+        stats.notes += notes.length;
+        parts.push(el("Notes", notes.map((n) => (isIso(n.date) ? `${n.date}: ` : "") + String(n.text).trim()).join("\n")));
+      }
+      parts.push(...links);
+      const ext = [];
+      if (statusOn) {
+        const s = opts.statusOf(t);
+        if (s) ext.push([MSP_FIELD.Text1, s]);
+      }
+      const predText = fmtPreds(t.predecessors);
+      if (predText) ext.push([MSP_FIELD.Text2, predText]);
+      if (!summary) {
+        const u = taskDurUnit(t);
+        if (u !== "d") ext.push([MSP_FIELD.Text3, `${taskDurValue(t)}${durationUnitWords[u] || u}`]);
+      }
+      ext.forEach(([id, v]) => parts.push(`<ExtendedAttribute>${el("FieldID", id)}${el("Value", v)}</ExtendedAttribute>`));
+      L.push(`<Task>${parts.join("")}</Task>`);
+      if (!summary) ownerListOf(t).forEach((n) => {
+        const r = resUid[String(n).trim().toLowerCase()];
+        if (!r) return;
+        assignments.push({ task: t, res: r, work: milestone || !hasDates ? 0 : dur });
+      });
+    });
+    L.push("</Tasks>");
+    L.push("<Resources>");
+    L.push(`<Resource>${el("UID", 0)}${el("ID", 0)}${el("Type", 1)}${el("IsNull", 0)}</Resource>`);
+    resources.forEach((r) => L.push(`<Resource>${el("UID", r.uid)}${el("ID", r.uid)}${el("Name", r.name)}${el("Type", 1)}${el("IsNull", 0)}${r.email ? el("EmailAddress", r.email) : ""}${el("MaxUnits", "1.00")}${el("CalendarUID", -1)}</Resource>`));
+    L.push("</Resources>");
+    L.push("<Assignments>");
+    assignments.forEach((a, i) => {
+      const t = a.task, dated2 = isIso(t.start) && isIso(t.end);
+      L.push(`<Assignment>${el("UID", i + 1)}${el("TaskUID", t.id)}${el("ResourceUID", a.res)}${el("ActualWork", mspDuration(0))}${dated2 ? el("Finish", at(a.work ? t.end : t.start, "17:00")) : ""}${el("RemainingWork", mspDuration(a.work))}${dated2 ? el("Start", at(t.start, a.work ? "08:00" : "17:00")) : ""}${el("Units", 1)}${el("Work", mspDuration(a.work))}</Assignment>`);
+    });
+    L.push("</Assignments>");
+    L.push("</Project>");
+    const listNames = (arr) => {
+      const u = [...new Set(arr)];
+      return u.slice(0, 3).map((n) => `"${n}"`).join(", ") + (u.length > 3 ? ` and ${u.length - 3} more` : "");
+    };
+    if (stats.meetingHeld) report.push(`${stats.meetingHeld} task${stats.meetingHeld === 1 ? " follows" : "s follow"} a meeting calendar, which Project doesn't have, so ${stats.meetingHeld === 1 ? "it is" : "they are"} held on ${stats.meetingHeld === 1 ? "its" : "their"} current date${stats.meetingHeld === 1 ? "" : "s"} (${listNames(meetingHeldNames)}).`);
+    if (stats.monthLags) report.push(`${stats.monthLags} month lag${stats.monthLags === 1 ? " was" : "s were"} turned into calendar-day lags that land on the same dates (Project's "month" is a fixed 20 working days). The original wording is in the "Planyr links" column.`);
+    if (stats.retimedLinks) report.push(`${stats.retimedLinks} link${stats.retimedLinks === 1 ? " has" : "s have"} a one-day different lag in Project, because Project times milestones and start-to-finish links differently; the dates still match. The original wording is in the "Planyr links" column.`);
+    if (stats.weekendEnds) report.push(`${stats.weekendEnds} calendar-day task${stats.weekendEnds === 1 ? " ends" : "s end"} on a weekend or holiday; Project shows ${stats.weekendEnds === 1 ? "it" : "them"} finishing on the working day before (${listNames(weekendNames)}).`);
+    if (stats.droppedSummaryLinks) report.push(`Predecessors typed on ${new Set(summaryLinkNames).size} summary row${new Set(summaryLinkNames).size === 1 ? "" : "s"} were left out, because Planyr ignores them too (${listNames(summaryLinkNames)}).`);
+    if (stats.droppedMissingLinks) report.push(`${stats.droppedMissingLinks} predecessor${stats.droppedMissingLinks === 1 ? "" : "s"} pointed at a row that no longer exists and ${stats.droppedMissingLinks === 1 ? "was" : "were"} left out (${listNames(missingLinkNames)}).`);
+    if (stats.droppedAncestorLinks) report.push(`${stats.droppedAncestorLinks} predecessor${stats.droppedAncestorLinks === 1 ? "" : "s"} naming the row's own parent ${stats.droppedAncestorLinks === 1 ? "was" : "were"} left out (Planyr ignores them as well).`);
+    if (stats.undated) report.push(`${stats.undated} task${stats.undated === 1 ? " has" : "s have"} no dates yet; Project will place ${stats.undated === 1 ? "it" : "them"} at the project start (${listNames(undatedNames)}).`);
+    report.push("Row colours, icons, automation rules and meeting calendars stay in Planyr.");
+    const projectNote = [`Exported from Planyr on ${now}.`, ...report].join("\n");
+    L[summaryRowAt] = `<Task>${el("UID", 0)}${el("ID", 0)}${el("Name", title)}${el("Type", 1)}${el("OutlineNumber", 0)}${el("OutlineLevel", 0)}${el("Start", at(minStart, "08:00"))}${el("Finish", at(maxEnd, "17:00"))}${el("Summary", 1)}${el("Notes", projectNote)}</Task>`;
+    return { xml: L.join("\n"), report, stats };
+  };
 
   // src/workspaces/scheduler/page/harnessGlobals.js
   function exposeToHarness(table) {
@@ -7185,14 +7501,14 @@ ${extraNote}` : list;
       };
       const atFor = (y2) => {
         const hs = firstHeaders();
-        let at = 0;
+        let at2 = 0;
         for (const id of others) {
           const tr = hs.get(id);
           if (!tr) continue;
           const b = tr.getBoundingClientRect();
-          if (y2 > b.top + b.height / 2) at++;
+          if (y2 > b.top + b.height / 2) at2++;
         }
-        return at;
+        return at2;
       };
       let y = e.clientY, raf = 0, last = atFor(y);
       setGrpDrag({ siteId, at: last });
@@ -7201,10 +7517,10 @@ ${extraNote}` : list;
         const zone = 28;
         if (y < b.top + zone) wrap.scrollTop -= 8;
         else if (y > b.bottom - zone) wrap.scrollTop += 8;
-        const at = atFor(y);
-        if (at !== last) {
-          last = at;
-          setGrpDrag({ siteId, at });
+        const at2 = atFor(y);
+        if (at2 !== last) {
+          last = at2;
+          setGrpDrag({ siteId, at: at2 });
         }
         raf = requestAnimationFrame(tick);
       };
@@ -12331,13 +12647,13 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     }, []);
     useEffect5(() => {
       const NAV = /* @__PURE__ */ new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "PageUp", "PageDown", "Home", "End", "Enter"]);
-      const ptr = { x: null, y: null }, at = { x: null, y: null };
+      const ptr = { x: null, y: null }, at2 = { x: null, y: null };
       const onKey = (e) => {
         if (!NAV.has(e.key)) return;
         const el = ref.current;
         if (!el) return;
-        at.x = ptr.x;
-        at.y = ptr.y;
+        at2.x = ptr.x;
+        at2.y = ptr.y;
         el.setAttribute("data-kbnav", "1");
       };
       const onMove = (e) => {
@@ -12345,7 +12661,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         ptr.y = e.clientY;
         const el = ref.current;
         if (!el || !el.hasAttribute("data-kbnav")) return;
-        if (e.clientX !== at.x || e.clientY !== at.y) el.removeAttribute("data-kbnav");
+        if (e.clientX !== at2.x || e.clientY !== at2.y) el.removeAttribute("data-kbnav");
       };
       document.addEventListener("keydown", onKey, true);
       document.addEventListener("pointermove", onMove, true);
@@ -13012,8 +13328,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const showCol = (k, afterKey) => {
       if (!colByK[k] || colOrder.includes(k)) return;
       const next = [...colOrder];
-      const at = afterKey != null ? next.indexOf(afterKey) + 1 : next.length;
-      next.splice(at > 0 ? at : next.length, 0, k);
+      const at2 = afterKey != null ? next.indexOf(afterKey) + 1 : next.length;
+      next.splice(at2 > 0 ? at2 : next.length, 0, k);
       persistVisible(next);
     };
     const resetCols = () => writeGridCfg(setData, pid, { visible: [...DEFAULT_GRID_COLS], widths: {} });
@@ -21082,6 +21398,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
             break;
           case "planar:export":
             if (m.mode === "pdf") setPdfExportOpen(true);
+            else if (m.mode === "msproject") exportMsProject();
             else exportHTML();
             break;
           case "planar:save":
@@ -21327,6 +21644,36 @@ A backup snapshot of the current state is saved first.`,
         `${scheduleExportName(Object.values(data.projects))}.html`,
         "text/html"
       );
+    };
+    const exportMsProject = () => {
+      const p = activeProjectOf(data);
+      if (!p) {
+        showToast("Open a schedule first, then export it.", { type: "warn", duration: 3500 });
+        return;
+      }
+      try {
+        const byId = {};
+        p.tasks.forEach((t) => {
+          byId[t.id] = t;
+        });
+        const parentIdSet = new Set(p.tasks.filter((t) => t.parentId != null).map((t) => t.parentId));
+        const rolled = computeRolledHealth(p.tasks, data.settings);
+        const statusOf = (t) => {
+          const k = parentIdSet.has(t.id) ? rolled[t.id] || t.health : computeDisplayHealth(t, data.settings, byId);
+          return (HEALTH[k] || HEALTH.gray).label;
+        };
+        const name = crossScheduleLabel(p) || p.name || "Schedule";
+        const { xml, report } = buildMsProjectXml(p, { holidays: data.settings?.holidays, contacts: data.settings?.contacts, statusOf, title: name });
+        dl(xml, `${scheduleExportName([p])}.xml`, "application/xml");
+        const notes = report.slice(0, -1);
+        showToast(
+          notes.length ? `Saved for Microsoft Project (open it with File › Open). ${notes.length === 1 ? "One thing to know" : `${notes.length} things to know`}: ${notes.join(" ")}` : "Saved for Microsoft Project. Open it with File › Open; the dates match Planyr.",
+          { type: notes.length ? "warn" : "success", duration: notes.length ? 12e3 : 4500 }
+        );
+      } catch (err) {
+        console.error("[msproject export]", err);
+        showToast(`Couldn't build the Microsoft Project file: ${err && err.message ? err.message : err}`, { type: "error", duration: 6e3 });
+      }
     };
     const rolledHealthMap = useMemo5(() => proj ? computeRolledHealth(proj.tasks, data.settings) : {}, [proj?.tasks, data?.settings]);
     if (!data) return /* @__PURE__ */ React.createElement("div", { style: { height: "100vh", background: "var(--bg)", display: "flex", alignItems: "center", justifyContent: "center", color: "#e6a817", fontFamily: "'Inter',system-ui,sans-serif", fontSize: 14, letterSpacing: ".1em" } }, "LOADING...");
@@ -21752,7 +22099,10 @@ A backup snapshot of the current state is saved first.`,
       ), /* @__PURE__ */ React.createElement("div", { onClick: () => {
         exportHTML();
         setMobMenuOpen(false);
-      }, style: { padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 } }, /* @__PURE__ */ React.createElement("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { color: "var(--mut)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("path", { d: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" }), /* @__PURE__ */ React.createElement("polyline", { points: "7 10 12 15 17 10" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "15", x2: "12", y2: "3" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "Web Snapshot"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Quick plain task tables · .html"))), /* @__PURE__ */ React.createElement("div", { "data-testid": "open-history-mobile", onClick: () => {
+      }, style: { padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 } }, /* @__PURE__ */ React.createElement("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { color: "var(--mut)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("path", { d: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" }), /* @__PURE__ */ React.createElement("polyline", { points: "7 10 12 15 17 10" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "15", x2: "12", y2: "3" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "Web Snapshot"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Quick plain task tables · .html"))), /* @__PURE__ */ React.createElement("div", { "data-testid": "export-msproject-mobile", onClick: () => {
+        exportMsProject();
+        setMobMenuOpen(false);
+      }, style: { padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 } }, /* @__PURE__ */ React.createElement("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { color: "var(--mut)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("path", { d: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" }), /* @__PURE__ */ React.createElement("polyline", { points: "7 10 12 15 17 10" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "15", x2: "12", y2: "3" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "Microsoft Project"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "This schedule, links and all · .xml"))), /* @__PURE__ */ React.createElement("div", { "data-testid": "open-history-mobile", onClick: () => {
         setHistoryOpen(true);
         setMobMenuOpen(false);
       }, style: { padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 } }, /* @__PURE__ */ React.createElement("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { color: "var(--mut)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("circle", { cx: "12", cy: "12", r: "10" }), /* @__PURE__ */ React.createElement("polyline", { points: "12 6 12 12 16 14" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "Version History"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Browse & restore snapshots"))), /* @__PURE__ */ React.createElement("div", { onClick: () => {
@@ -21789,7 +22139,7 @@ A backup snapshot of the current state is saved first.`,
       {
         className: "btn",
         onClick: () => setDlOpen((o) => !o),
-        title: "Export — PDF exhibit or web snapshot",
+        title: "Export — PDF exhibit, web snapshot or Microsoft Project",
         style: { display: "flex", alignItems: "center", gap: 4, padding: "0 8px", height: 21, lineHeight: 1 }
       },
       /* @__PURE__ */ React.createElement("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("path", { d: "M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" }), /* @__PURE__ */ React.createElement("polyline", { points: "16 6 12 2 8 6" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "2", x2: "12", y2: "15" })),
@@ -21800,7 +22150,10 @@ A backup snapshot of the current state is saved first.`,
     }, style: { padding: "8px 14px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }, onMouseEnter: (e) => e.currentTarget.style.background = "#f6f8fa", onMouseLeave: (e) => e.currentTarget.style.background = "transparent" }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", fontWeight: 500 } }, "PDF / Print Exhibit"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Formatted pages — share or file")), /* @__PURE__ */ React.createElement("div", { style: { height: 1, background: "var(--bd)", margin: "2px 0" } }), /* @__PURE__ */ React.createElement("div", { onClick: () => {
       exportHTML();
       setDlOpen(false);
-    }, style: { padding: "8px 14px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }, onMouseEnter: (e) => e.currentTarget.style.background = "#f6f8fa", onMouseLeave: (e) => e.currentTarget.style.background = "transparent" }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", fontWeight: 500 } }, "Web Snapshot"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Quick plain task tables · .html")))), /* @__PURE__ */ React.createElement("div", { style: { width: 1, height: 20, background: "var(--bd2)", flexShrink: 0 } }), /* @__PURE__ */ React.createElement(
+    }, style: { padding: "8px 14px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }, onMouseEnter: (e) => e.currentTarget.style.background = "#f6f8fa", onMouseLeave: (e) => e.currentTarget.style.background = "transparent" }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", fontWeight: 500 } }, "Web Snapshot"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Quick plain task tables · .html")), /* @__PURE__ */ React.createElement("div", { "data-testid": "export-msproject-standalone", onClick: () => {
+      exportMsProject();
+      setDlOpen(false);
+    }, style: { padding: "8px 14px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }, onMouseEnter: (e) => e.currentTarget.style.background = "#f6f8fa", onMouseLeave: (e) => e.currentTarget.style.background = "transparent" }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", fontWeight: 500 } }, "Microsoft Project"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "This schedule, links and all · .xml")))), /* @__PURE__ */ React.createElement("div", { style: { width: 1, height: 20, background: "var(--bd2)", flexShrink: 0 } }), /* @__PURE__ */ React.createElement(
       "button",
       {
         className: "btn",

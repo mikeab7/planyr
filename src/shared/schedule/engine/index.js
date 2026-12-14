@@ -11,3 +11,4 @@ export * from "./tasks.js";
 export * from "./normalize.js";
 export * from "../healthEngine.js";
 export * from "../scheduleOwnership.js";
+export * from "./msProjectXml.js";
