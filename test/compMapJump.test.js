@@ -64,9 +64,10 @@ describe("selected comp pin", () => {
 // V2671321 live check (2026-12-14): on a phone the open Layers panel hid the comp's pin after the
 // jump. The phone branch now folds Layers too, as a TEMPORARY yield (never persisted), and
 // "Back to record" restores it.
-import { readFileSync as readSrc } from "node:fs";
+// source-scan: MapFinder pulls in Leaflet and has no component-render environment here; the live check V2671321 covers behaviour.
+import { srcRead } from "./helpers/srcRead.js";
 describe("phone jump folds the Layers panel without changing the saved setting", () => {
-  const mf = readSrc(new URL("../src/workspaces/site-planner/MapFinder.jsx", import.meta.url), "utf8");
+  const mf = srcRead("src/workspaces/site-planner/MapFinder.jsx");
   const start = mf.indexOf("const showCompOnMap = (comp) => {");
   const body = mf.slice(start, mf.indexOf("m.flyTo(", start));
   it("the narrow branch folds Layers through setLayersPanelOpen, not toggleLayersPanel", () => {
