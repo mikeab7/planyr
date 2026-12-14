@@ -1,1 +1,116 @@
-{}
+{
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.building.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. armed tool from rail, clicked points, Enter finished the shape"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.building.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. shape drawn and selected"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.parking.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. armed tool from rail, clicked points, Enter finished the shape"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.parking.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. shape drawn and selected"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.road.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. armed tool from rail, clicked points, Enter finished the shape"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.road.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. shape drawn and selected"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.paving.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. armed tool from rail, clicked points, Enter finished the shape"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.paving.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. shape drawn and selected"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.detention-pond.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. armed tool from rail, clicked points, Enter finished the shape"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.detention-pond.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. shape drawn and selected"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.building.persists": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. reloaded with cache-busting query, 3 elements back"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.parking.persists": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. reloaded with cache-busting query, 3 elements back"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.road.persists": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. reloaded with cache-busting query, 3 elements back"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.building.undo": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. Ctrl+Z removed it"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.building.redo": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. Ctrl+Y restored it"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-measure.measure.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. two clicks (first press over paving) made an 812 ft line; Ctrl+Z removed it (constraint 56 holds)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-tools.select-v.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. click selects element and opens handles"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-tools.select-multiple-m.works": {
+    "status": "blocked",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. tool arms (orange) but a driver drag marquee selected nothing and tool reverted to Select; hidden-tab frame pause and single-step drag make this unmeasurable here, not shown broken. Needs a manual or foreground check."
+  },
+  "site-planner-canvas-tools-objects.drawn-objects.building-el-building-rect-drag-or-polygon-clicks-resize-corn.delete": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Test Site Planner canvas and tools",
+    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. select then Delete removed it; Ctrl+Z restored it"
+  }
+}
