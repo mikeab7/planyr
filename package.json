@@ -65,6 +65,7 @@
     "verify:gridkeynav": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-grid-keynav-after-commit.mjs",
     "verify:schedulescroll": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-schedule-scroll-smooth.mjs",
     "verify:ctrlzoomhover": "node ui-audit/verify-schedule-ctrl-zoom-hover.mjs",
+    "verify:newtaskbottom": "node ui-audit/verify-schedule-new-task-bottom.mjs 60",
     "verify:ctrlzoomlive": "node ui-audit/verify-schedule-ctrl-zoom-live.mjs",
     "verify:gridrowhold": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-grid-row-hold.mjs",
     "verify:jurbadge": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-jurisdiction-badge-shapes.mjs",
