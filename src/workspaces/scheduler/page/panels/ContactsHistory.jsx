@@ -260,14 +260,18 @@ export function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, a
   const doRestore = async (row) => {
     if (!(await askConfirm({
       title: `Restore the snapshot from ${fmtAbs(row.created_at)}?`,
-      body: `${row.task_count} tasks, ${row.project_count} project${row.project_count === 1 ? "" : "s"}${scheduleIdOfKey(row.key) != null ? ` (only ${scheduleNameOf(row)} is replaced)` : ""}.\n\nThe current state is saved as a 'pre-restore' snapshot first.`,
+      body: `${row.task_count} tasks, ${row.project_count} project${row.project_count === 1 ? "" : "s"}${scheduleIdOfKey(row.key) != null ? ` (only ${scheduleNameOf(row)} is replaced)` : ""}.\n\nThe current version is saved as a 'pre-restore' snapshot first, and that snapshot can itself be restored.`,
       confirmLabel: "Restore",
     }))) return;
     setBusy(true);
     try {
       // 1. Snapshot current state with pre-restore label
+      // Awaited, unthrottled, and it ABORTS the restore if it cannot be stored: never replace work that
+      // has no snapshot. A per-schedule restore backs up only that schedule; a whole-account one backs up all.
       if (data) {
-        await window.storage.set("hs-v1", JSON.stringify(stripViewState(data)), { label: "pre-restore", skipSanity: true });
+        const sid = scheduleIdOfKey(row.key);
+        const stored = await window.storage.snapshotNow(data, "pre-restore", sid != null ? [sid] : undefined);
+        if (!stored) { showToast("Could not back up the current version first, so nothing was restored.", { type: "error", duration: 6000 }); setBusy(false); return; }
       }
       // 2. Fetch the snapshot value
       const valStr = await window.storage.getHistoryValue(row.id);
