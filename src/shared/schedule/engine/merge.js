@@ -77,6 +77,30 @@ export const _mIdArr = a => Array.isArray(a) && a.length > 0 && a.every(e => _mI
 // WRONG rows, or reading a merely-renumbered task as "deleted here, added there".
 export const _mKeyOf = e => (_mIsObj(e) && e._sid != null) ? ("sid:" + e._sid) : (e && e.id);
 
+
+// Predecessor lists name other tasks by POSITIONAL id, and every insert/delete/indent renumbers them
+// (the permanent identity is `_sid`). Merged as an id-keyed array across a renumber, ours' [2] and
+// theirs' stale [1] both survived as [2, 1] and the stale id pointed at an unrelated row: on the
+// Grand Port schedule (2026-12-01) a row insert left a summary row as a second predecessor of
+// "Submit Site Development Permit" and pushed the whole permitting chain five months later.
+// So the list is compared and chosen as ONE unit, in `_sid` terms: the side that changed it wins
+// (ours on a true conflict), then the ids are written back in the merged list's own numbering.
+export const _sidIdMap = tasks => { const m = new Map(); (tasks || []).forEach(t => { if (t && t._sid != null) m.set(t._sid, t.id); }); return m; };
+const _predsAsSid = (preds, sidOf) => Array.isArray(preds) ? preds.map(p => (p && p.id != null) ? { ...p, id: sidOf.get(p.id) ?? ("id:" + p.id) } : p) : preds;
+const _mergeTaskEl = (b, o, t, ctx) => {
+  if (_mEq(o, t)) return t;
+  if (_mEq(o, b)) return t;
+  if (_mEq(t, b)) return o;
+  const strip = x => (_mIsObj(x) ? omitKeys(x, ["predecessors"]) : x);
+  const out = mergeCloudDoc(strip(b), strip(o), strip(t));
+  const bs = b ? _predsAsSid(b.predecessors, ctx.b) : undefined;
+  const os = _predsAsSid(o.predecessors, ctx.o), ts = _predsAsSid(t.predecessors, ctx.t);
+  const pick = _mEq(os, bs) ? ts : (_mEq(ts, bs) ? os : os);
+  // left in `_sid` form; the list merge rewrites them to the merged array's own ids once every row's id is known
+  if (pick !== undefined) out.predecessors = pick;
+  return out;
+};
+
 export const mergeCloudDoc = (base, ours, theirs) => {
   if (_mEq(ours, theirs)) return theirs;
   if (_mEq(ours, base)) return theirs;
@@ -88,11 +112,15 @@ export const mergeCloudDoc = (base, ours, theirs) => {
     const byKey = arr => { const m = new Map(); arr.forEach(e => { const k = _mKeyOf(e); if (!m.has(k)) m.set(k, e); }); return m; };
     const bM = byKey(bArr), tM = byKey(theirs), oSeen = new Set();
     const out = [];
+    // A task list (every element carries a permanent `_sid`): its `predecessors` hold POSITIONAL ids,
+    // so merging them element-by-id across a renumber pairs the wrong rows. Merge them in sid terms.
+    const isTaskList = ours.every(e => _mIsObj(e) && e._sid != null) && theirs.every(e => _mIsObj(e) && e._sid != null);
+    const sidCtx = isTaskList ? { b: _taskSidMap(bArr), o: _taskSidMap(ours), t: _taskSidMap(theirs) } : null;
     for (const e of ours) {
       const k = _mKeyOf(e);
       if (oSeen.has(k)) continue; oSeen.add(k);
       const inT = tM.has(k), inB = bM.has(k);
-      if (inT) out.push(mergeCloudDoc(inB ? bM.get(k) : undefined, e, tM.get(k)));
+      if (inT) out.push(sidCtx ? _mergeTaskEl(inB ? bM.get(k) : undefined, e, tM.get(k), sidCtx) : mergeCloudDoc(inB ? bM.get(k) : undefined, e, tM.get(k)));
       else if (!(inB && _mEq(e, bM.get(k)))) out.push(e);
     }
     for (const e of theirs) {
@@ -100,6 +128,18 @@ export const mergeCloudDoc = (base, ours, theirs) => {
       if (oSeen.has(k)) continue;
       const inB = bM.has(k);
       if (!(inB && _mEq(e, bM.get(k)))) out.push(e);
+    }
+    if (sidCtx) {
+      const idOf = _sidIdMap(out);
+      out.forEach(e => {
+        if (!Array.isArray(e.predecessors) || !e.predecessors.some(p => p && typeof p.id === "string")) return;
+        e.predecessors = e.predecessors.flatMap(p => {
+          if (!(p && typeof p.id === "string")) return [p];
+          if (p.id.startsWith("id:")) return [{ ...p, id: Number(p.id.slice(3)) }];   // was dangling on its own side: unchanged
+          const id = idOf.get(p.id);
+          return id != null ? [{ ...p, id }] : [];   // the task it named is gone from the merged list
+        });
+      });
     }
     return out;
   }

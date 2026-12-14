@@ -1768,6 +1768,7 @@
     _mIsObj: () => _mIsObj,
     _mKeyOf: () => _mKeyOf,
     _mStripRev: () => _mStripRev,
+    _sidIdMap: () => _sidIdMap,
     _taskFingerprint: () => _taskFingerprint,
     _taskKey: () => _taskKey,
     _taskSidMap: () => _taskSidMap,
@@ -1844,6 +1845,26 @@
   };
   var _mIdArr = (a) => Array.isArray(a) && a.length > 0 && a.every((e) => _mIsObj(e) && "id" in e);
   var _mKeyOf = (e) => _mIsObj(e) && e._sid != null ? "sid:" + e._sid : e && e.id;
+  var _sidIdMap = (tasks) => {
+    const m = /* @__PURE__ */ new Map();
+    (tasks || []).forEach((t) => {
+      if (t && t._sid != null) m.set(t._sid, t.id);
+    });
+    return m;
+  };
+  var _predsAsSid = (preds, sidOf) => Array.isArray(preds) ? preds.map((p) => p && p.id != null ? { ...p, id: sidOf.get(p.id) ?? "id:" + p.id } : p) : preds;
+  var _mergeTaskEl = (b, o, t, ctx) => {
+    if (_mEq(o, t)) return t;
+    if (_mEq(o, b)) return t;
+    if (_mEq(t, b)) return o;
+    const strip = (x) => _mIsObj(x) ? omitKeys(x, ["predecessors"]) : x;
+    const out = mergeCloudDoc(strip(b), strip(o), strip(t));
+    const bs = b ? _predsAsSid(b.predecessors, ctx.b) : void 0;
+    const os = _predsAsSid(o.predecessors, ctx.o), ts = _predsAsSid(t.predecessors, ctx.t);
+    const pick = _mEq(os, bs) ? ts : _mEq(ts, bs) ? os : os;
+    if (pick !== void 0) out.predecessors = pick;
+    return out;
+  };
   var mergeCloudDoc = (base, ours, theirs) => {
     if (_mEq(ours, theirs)) return theirs;
     if (_mEq(ours, base)) return theirs;
@@ -1862,12 +1883,14 @@
       };
       const bM = byKey(bArr), tM = byKey(theirs), oSeen = /* @__PURE__ */ new Set();
       const out2 = [];
+      const isTaskList = ours.every((e) => _mIsObj(e) && e._sid != null) && theirs.every((e) => _mIsObj(e) && e._sid != null);
+      const sidCtx = isTaskList ? { b: _taskSidMap(bArr), o: _taskSidMap(ours), t: _taskSidMap(theirs) } : null;
       for (const e of ours) {
         const k = _mKeyOf(e);
         if (oSeen.has(k)) continue;
         oSeen.add(k);
         const inT = tM.has(k), inB = bM.has(k);
-        if (inT) out2.push(mergeCloudDoc(inB ? bM.get(k) : void 0, e, tM.get(k)));
+        if (inT) out2.push(sidCtx ? _mergeTaskEl(inB ? bM.get(k) : void 0, e, tM.get(k), sidCtx) : mergeCloudDoc(inB ? bM.get(k) : void 0, e, tM.get(k)));
         else if (!(inB && _mEq(e, bM.get(k)))) out2.push(e);
       }
       for (const e of theirs) {
@@ -1875,6 +1898,18 @@
         if (oSeen.has(k)) continue;
         const inB = bM.has(k);
         if (!(inB && _mEq(e, bM.get(k)))) out2.push(e);
+      }
+      if (sidCtx) {
+        const idOf = _sidIdMap(out2);
+        out2.forEach((e) => {
+          if (!Array.isArray(e.predecessors) || !e.predecessors.some((p) => p && typeof p.id === "string")) return;
+          e.predecessors = e.predecessors.flatMap((p) => {
+            if (!(p && typeof p.id === "string")) return [p];
+            if (p.id.startsWith("id:")) return [{ ...p, id: Number(p.id.slice(3)) }];
+            const id = idOf.get(p.id);
+            return id != null ? [{ ...p, id }] : [];
+          });
+        });
       }
       return out2;
     }
