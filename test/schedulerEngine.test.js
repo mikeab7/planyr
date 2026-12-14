@@ -4236,7 +4236,9 @@ describe("NEW-1 — false-conflict fixes are wired into the real source (anti-dr
     expect(src).toMatch(/t\._sid \? t : \{ \.\.\.t, _sid: `legacy:\$\{pid\}:\$\{t\.id\}` \}/); // normalizeIds
   });
   it("duplicateTask mints a fresh _sid rather than inheriting the source's", () => {
-    expect(src).toMatch(/const copy = \{\.\.\.src, id: nid, _sid: _mintTaskSid\(\),/);
+    // minted at the top of duplicateTask (so the Focus pin for the new row can name it), never src's
+    expect(src).toMatch(/const duplicateTask = useCallback\(\(taskId\) => \{\s*const sid = _mintTaskSid\(\);/);
+    expect(src).toMatch(/const copy = \{\.\.\.src, id: nid, _sid: sid,/);
   });
   it("pasteTaskAfter mints fresh sids on copy, preserves them on cut (a move)", () => {
     expect(src).toMatch(/_sid: cb\.mode === "cut" \? t\._sid : _mintTaskSid\(\),/);

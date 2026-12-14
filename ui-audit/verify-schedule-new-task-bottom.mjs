@@ -1,10 +1,14 @@
-/* 2026-12-14 — "I scroll to the bottom of the Schedule and click the + New task row and nothing happens".
- * Cause: Grid and Gantt kept 100+ blank rows under the last task, so the very bottom of the scroll showed only
- * blank rows and the "+ New task" row was a hundred rows above the screen. Fixed by `emptyPadRows` (layout.js).
+/* 2026-12-14 — "the + New task row, I click it and nothing happens".
+ * Two causes, both fixed: (1) Grid and Gantt kept 100+ blank rows under the last task, so the very bottom of the scroll
+ * showed only blank rows (`emptyPadRows`, layout.js); (2) the row WAS on screen and the click DID add a task, but a
+ * Focus-on group above it hides Not-Started rows (a new blank row is one), so it vanished: PII piled up 7 invisible
+ * blank rows. The add paths now pin the new row and its ancestors visible (`pinNewRowChain`, main.jsx).
+ * Mode "focus" (second arg) builds Leasing > Prospects > Walmart > Site Plan with Focus on at every level and a
+ * Not-Started leaf, the shape of the real PII plan.
  *
  * Runs against the app's own in-memory seed schedule (never a real account), padded with N extra tasks.
  * Real pointer + real keys only. Known-good arm: the add itself is counted before and after.
- * Run:  node ui-audit/verify-schedule-new-task-bottom.mjs [extraTasks]   (try 0, 60, 300) */
+ * Run:  node ui-audit/verify-schedule-new-task-bottom.mjs [extraTasks] [focus]   (try 0, 60, 300; 0 focus) */
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -16,6 +20,7 @@ const ROOT = new URL("../public/", import.meta.url).pathname;
 const EXEC = process.env.PW_CHROME || "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome";
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json" };
 const EXTRA = +process.argv[2] || 0;
+const FOCUS = process.argv[3] === "focus";
 const fails = [];
 const ok = (n, c, x = "") => { console.log((c ? "PASS" : "FAIL") + " — " + n + (x ? " :: " + x : "")); if (!c) fails.push(n); };
 
@@ -25,6 +30,12 @@ function rewriteSeed(html) {
   const base = proj.tasks.slice();
   let id = Math.max(...base.map(t => t.id));
   for (let i = 0; i < EXTRA; i++) { const s = base[i % base.length]; id++; proj.tasks.push({ ...s, id, _sid: undefined, parentId: null, predecessors: [], name: "Extra " + id }); }
+  if (FOCUS) {
+    const mk = (over) => { id++; return { ...base[0], id, _sid: undefined, predecessors: [], parentId: null, isExpanded: true, focused: false, ...over }; };
+    const L = mk({ name: "Leasing", focused: true }); const P = mk({ name: "Prospects", parentId: L.id, focused: true }); const W = mk({ name: "Walmart", parentId: P.id, focused: true });
+    const S = mk({ name: "Site Plan", parentId: W.id, health: "gray", percentComplete: 0 });
+    proj.tasks.push(L, P, W, S);
+  }
   return html.slice(0, a + tag.length) + JSON.stringify(doc) + html.slice(b);
 }
 await ensureVendored();
@@ -43,17 +54,17 @@ const errs = []; page.on("pageerror", e => errs.push(e.message));
 await page.goto(`http://localhost:${server.address().port}/sequence/`, { waitUntil: "domcontentloaded" });
 await page.waitForSelector("[data-task-row]"); await page.waitForTimeout(800);
 
-const total = () => page.evaluate(() => document.querySelectorAll("[data-task-row]").length);
+const total = () => page.evaluate(() => [...document.querySelectorAll("[data-task-row]")].filter(r => /New task/.test(r.innerText)).length);   // blank new rows the person can SEE
 const scrollEnd = () => page.evaluate(() => { let s = document.querySelector("[data-task-row]"); while (s && !(s.scrollHeight > s.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement; if (s) s.scrollTop = s.scrollHeight; });
 const inView = async () => { const r = page.locator("[data-new-task-row]"); if (!(await r.count())) return null; const b = await r.first().boundingBox(); return b && b.y >= 0 && b.y + b.height <= page.viewportSize().height ? b : null; };
 
 await scrollEnd(); await page.waitForTimeout(400);
 const box = await inView();
-ok(`at the very bottom of the plan (+${EXTRA} tasks) the "+ New task" row is on screen`, !!box, JSON.stringify(box));
+ok(`at the very bottom of the plan (+${EXTRA} tasks${FOCUS ? ", Focus on" : ""}) the "+ New task" row is on screen`, !!box, JSON.stringify(box));
 const before = await total();
 if (box) await page.mouse.click(box.x + 100, box.y + box.height / 2);
 await page.waitForTimeout(700);
-ok("one click adds exactly one task row", (await total()) === before + 1, `${before} -> ${await total()}`);
+ok("one click shows exactly one new blank row (visible, not hidden by Focus)", (await total()) === before + 1, `${before} -> ${await total()}`);
 await page.keyboard.press("Escape"); await page.waitForTimeout(300);
 await page.keyboard.press("Control+z"); await page.waitForTimeout(700);
 ok("Ctrl+Z removes it again (grow AND shrink)", (await total()) === before, `-> ${await total()}`);

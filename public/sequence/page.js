@@ -20324,7 +20324,34 @@ The current state is saved as a 'pre-restore' snapshot first.`,
         }
       });
     }, []);
+    const pinNewRowChain = (newSid, startParentId) => {
+      const live = latestData.current;
+      const rows = live ? live.projects[live.aPid]?.tasks || [] : [];
+      const sids = [newSid];
+      const seen = /* @__PURE__ */ new Set();
+      for (let p = startParentId; p != null && !seen.has(p); ) {
+        seen.add(p);
+        const par = rows.find((t) => t.id === p);
+        if (!par) break;
+        if (par._sid) sids.push(par._sid);
+        p = par.parentId;
+      }
+      setFocusPins((prev) => {
+        const n = new Set(prev);
+        sids.forEach((x) => n.add(x));
+        return n;
+      });
+    };
+    const lastVisualParentId = () => {
+      const live = latestData.current;
+      const rows = live ? live.projects[live.aPid]?.tasks || [] : [];
+      const vis = rows.length ? sortByVisualOrder(rows) : [];
+      const last = vis.length ? vis[vis.length - 1] : null;
+      return last ? last.parentId : null;
+    };
     const addTask = useCallback2(() => {
+      const sid = _mintTaskSid();
+      pinNewRowChain(sid, lastVisualParentId());
       setData((d) => {
         const pid = d.aPid;
         const maxId = Math.max(0, ...d.projects[pid].tasks.map((t) => t.id));
@@ -20332,7 +20359,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
         const visualOrder = sortByVisualOrder(d.projects[pid].tasks);
         const lastTask = visualOrder.length > 0 ? visualOrder[visualOrder.length - 1] : null;
         const newParentId = lastTask ? lastTask.parentId : null;
-        const task = mkt(id, "", "", "", newParentId);
+        const task = { ...mkt(id, "", "", "", newParentId), _sid: sid };
         let tasks = [...d.projects[pid].tasks, task];
         const anc = /* @__PURE__ */ new Set();
         {
@@ -20343,7 +20370,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             p = par ? par.parentId : null;
           }
         }
-        if (anc.size) tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true, focused: t.id === newParentId ? false : t.focused } : t);
+        if (anc.size) tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true } : t);
         const finalArr = sortByVisualOrder(tasks);
         revealRef.current = finalArr.indexOf(task) + 1;
         return { ...d, nTid: { ...d.nTid, [pid]: id + 1 }, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(finalArr) } } };
@@ -20395,6 +20422,13 @@ The current state is saved as a 'pre-restore' snapshot first.`,
       insertAboveAnchor(anchorId);
     }, [selectedId, selRange]);
     const insertTaskBelow = useCallback2((taskId) => {
+      const sid = _mintTaskSid();
+      {
+        const live = latestData.current;
+        const rows = live ? live.projects[live.aPid]?.tasks || [] : [];
+        const tgt = rows.find((t) => t.id === taskId);
+        pinNewRowChain(sid, tgt ? tgt.parentId : null);
+      }
       setData((d) => {
         const pid = d.aPid;
         const rawTasks = d.projects[pid].tasks;
@@ -20409,7 +20443,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
         const flatIdx = taskId !== null ? flatOrder.findIndex((t) => t.id === taskId) : flatOrder.length - 1;
         const targetTask = flatIdx >= 0 ? flatOrder[flatIdx] : null;
         const newParentId = targetTask ? targetTask.parentId : null;
-        const newTask = mkt(0, "", "", "", newParentId);
+        const newTask = { ...mkt(0, "", "", "", newParentId), _sid: sid };
         let tasks = [...rawTasks];
         if (!targetTask) {
           tasks.push(newTask);
@@ -20426,7 +20460,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             p = par ? par.parentId : null;
           }
         }
-        if (anc.size) tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true, focused: t.id === newParentId ? false : t.focused } : t);
+        if (anc.size) tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true } : t);
         revealRef.current = tasks.indexOf(newTask) + 1;
         return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(tasks) } } };
       });
@@ -20453,11 +20487,13 @@ The current state is saved as a 'pre-restore' snapshot first.`,
       });
     }, []);
     const addSubtask = useCallback2((taskId) => {
+      const sid = _mintTaskSid();
+      pinNewRowChain(sid, taskId);
       setData((d) => {
         const pid = d.aPid;
         const maxId = Math.max(0, ...d.projects[pid].tasks.map((t) => t.id));
         const id = Math.max(d.nTid[pid] ?? 1, maxId + 1);
-        const task = mkt(id, "", "", "", taskId);
+        const task = { ...mkt(id, "", "", "", taskId), _sid: sid };
         let tasks = [...d.projects[pid].tasks, task];
         const anc = /* @__PURE__ */ new Set([taskId]);
         {
@@ -20468,20 +20504,27 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             if (p != null) anc.add(p);
           }
         }
-        tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true, focused: t.id === taskId ? false : t.focused } : t);
+        tasks = tasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true } : t);
         revealRef.current = id;
         return { ...d, nTid: { ...d.nTid, [pid]: id + 1 }, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks } } };
       });
       revealInserted();
     }, []);
     const duplicateTask = useCallback2((taskId) => {
+      const sid = _mintTaskSid();
+      {
+        const live = latestData.current;
+        const rows = live ? live.projects[live.aPid]?.tasks || [] : [];
+        const src0 = rows.find((t) => t.id === taskId);
+        pinNewRowChain(sid, src0 ? src0.parentId : null);
+      }
       setData((d) => {
         const pid = d.aPid;
         const tasks = d.projects[pid].tasks;
         const src = tasks.find((t) => t.id === taskId);
         if (!src) return d;
         const nid = Math.max(d.nTid[pid] ?? 1, Math.max(0, ...tasks.map((t) => t.id)) + 1);
-        const copy = { ...src, id: nid, _sid: _mintTaskSid(), name: src.name + " (Copy)", notes: src.notes.map((n) => ({ ...n })) };
+        const copy = { ...src, id: nid, _sid: sid, name: src.name + " (Copy)", notes: src.notes.map((n) => ({ ...n })) };
         const srcIdx = tasks.findIndex((t) => t.id === taskId);
         let newTasks = [...tasks];
         newTasks.splice(srcIdx + 1, 0, copy);
@@ -20494,7 +20537,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             p = par ? par.parentId : null;
           }
         }
-        if (anc.size) newTasks = newTasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true, focused: t.id === copy.parentId ? false : t.focused } : t);
+        if (anc.size) newTasks = newTasks.map((t) => anc.has(t.id) ? { ...t, isExpanded: true } : t);
         revealRef.current = newTasks.indexOf(copy) + 1;
         return { ...d, nTid: { ...d.nTid, [pid]: nid + 1 }, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(newTasks) } } };
       });
