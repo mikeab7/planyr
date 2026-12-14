@@ -89,13 +89,38 @@ export function distanceFeetBetween(a, b) {
 // which the B1164192 family already showed can go missing while the group stays alive. Ties
 // (pre-existing duplicates at the same spot) resolve to the most recently updated group, never a
 // coin flip. Returns null when nothing at this ground exists yet, or `origin` is unusable.
-export function findProjectAtOrigin(records = [], origin, { excludeGroupId = null } = {}) {
+// F7 — "has this plan any content at all?" A plan is blank only when it holds none of the drawn
+// kinds (parcels, els, markups, measures, callouts) nor overlays/parcel drawings. Pure.
+const CONTENT_FIELDS = ["parcels", "els", "markups", "measures", "callouts", "sheetOverlays", "parcelDrawings"];
+export function planHasContent(rec) {
+  if (!rec) return false;
+  return CONTENT_FIELDS.some((f) => Array.isArray(rec[f]) && rec[f].length > 0);
+}
+
+// F7 — may the DRAW button adopt (reopen) the project at this ground? Only when EVERY plan of
+// that group is still empty: reopening a blank one loses nothing (the B1399568 protection), but a
+// project holding any work is never adopted — Draw's origin is just "where the map is looking",
+// not the ground's identity (a parcel plan's origin is, and keeps adopting unconditionally).
+export function groupIsEmpty(records = [], groupId) {
+  if (!groupId) return false;
+  let seen = false;
+  for (const s of records || []) {
+    if (!s || (s.groupId || s.id) !== groupId) continue;
+    seen = true;
+    if (planHasContent(s)) return false;
+  }
+  return seen;
+}
+
+// `onlyEmpty` (Draw): ignore every group that has any content.
+export function findProjectAtOrigin(records = [], origin, { excludeGroupId = null, onlyEmpty = false } = {}) {
   if (!origin || !Number.isFinite(origin.lat) || !Number.isFinite(origin.lon)) return null;
   let best = null;
   for (const s of records || []) {
     if (!s || !s.origin) continue;
     const groupId = s.groupId || s.id;
     if (!groupId || groupId === excludeGroupId) continue;
+    if (onlyEmpty && !groupIsEmpty(records, groupId)) continue;
     if (distanceFeetBetween(origin, s.origin) > SAME_GROUND_FT) continue;
     const updatedAt = Number(s.updatedAt) || 0;
     if (!best || updatedAt > best.updatedAt) best = { groupId, updatedAt };
