@@ -39,7 +39,8 @@
   "date": "2026-12-14",
   "by": "Test every Notes workflow",
   "evidence": "planyr.io build 8d05cf3, Michael's Chrome, dark theme, ~1600x465 window, throwaway page 'QA scratch 2026-12-14 notes'",
-  "note": "Replace all then Ctrl+Z did nothing (focus lands on the now-disabled button, i.e. body); toolbar Undo worked. Fix: refocus the document after Replace/Replace all (branch claude/project-thread-ivqgde)"
+  "note": "Replace all then Ctrl+Z did nothing (focus lands on the now-disabled button, i.e. body); toolbar Undo worked. Fix: refocus the document after Replace/Replace all (branch claude/project-thread-ivqgde)",
+  "ref": "B2671358 / PR 3169"
  },
  "notes.notes-route-shell.ctrl-h-find-and-replace.open": {
   "status": "pass",
@@ -53,7 +54,8 @@
   "date": "2026-12-14",
   "by": "Test every Notes workflow",
   "evidence": "planyr.io build 8d05cf3, Michael's Chrome, dark theme, ~1600x465 window, throwaway page 'QA scratch 2026-12-14 notes'",
-  "note": "Esc closes the find bar only while focus is inside the bar; after clicking toolbar Undo, Esc did nothing and the bar stayed open"
+  "note": "Esc closes the find bar only while focus is inside the bar; after clicking toolbar Undo, Esc did nothing and the bar stayed open",
+  "ref": "B2671361 / PR 3170"
  },
  "notes.notes-route-shell.undo-bar-deleted-title-it-is-in-the-bin-for-30-days-undo-dis.works": {
   "status": "pass",
@@ -75,5 +77,279 @@
   "by": "Test every Notes workflow",
   "evidence": "planyr.io build 8d05cf3, Michael's Chrome, dark theme, ~1600x465 window, throwaway page 'QA scratch 2026-12-14 notes'",
   "note": "+ Page created 'Untitled page' under 'Not in a project'; rename via title worked"
+ },
+ "notes.rich-text-editor-toolbar.bold-ctrl-b.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.bold-ctrl-b.format": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.bold-ctrl-b.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.bold-ctrl-b.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.italic.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.italic.format": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.italic.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.italic.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.underline.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.underline.format": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.underline.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.underline.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.strikethrough.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.strikethrough.format": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.strikethrough.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.strikethrough.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.bold-ctrl-b.undo": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Ctrl+Z removed bold, Ctrl+Y restored it"
+ },
+ "notes.rich-text-editor-toolbar.bold-ctrl-b.redo": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Ctrl+Z removed bold, Ctrl+Y restored it"
+ },
+ "notes.rich-text-editor-toolbar.superscript.works": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Sup and Sub can both be on the same text in the body (title path clears the other). Fix in PR 3175",
+  "ref": "B2671363 / PR 3175"
+ },
+ "notes.rich-text-editor-toolbar.superscript.format": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Sup and Sub can both be on the same text in the body (title path clears the other). Fix in PR 3175",
+  "ref": "B2671363 / PR 3175"
+ },
+ "notes.rich-text-editor-toolbar.superscript.toggle": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Sup and Sub can both be on the same text in the body (title path clears the other). Fix in PR 3175",
+  "ref": "B2671363 / PR 3175"
+ },
+ "notes.rich-text-editor-toolbar.superscript.reverse-toggle": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Sup and Sub can both be on the same text in the body (title path clears the other). Fix in PR 3175",
+  "ref": "B2671363 / PR 3175"
+ },
+ "notes.rich-text-editor-toolbar.subscript.works": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Sup and Sub can both be on the same text in the body (title path clears the other). Fix in PR 3175",
+  "ref": "B2671363 / PR 3175"
+ },
+ "notes.rich-text-editor-toolbar.subscript.format": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Sup and Sub can both be on the same text in the body (title path clears the other). Fix in PR 3175",
+  "ref": "B2671363 / PR 3175"
+ },
+ "notes.rich-text-editor-toolbar.subscript.toggle": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Sup and Sub can both be on the same text in the body (title path clears the other). Fix in PR 3175",
+  "ref": "B2671363 / PR 3175"
+ },
+ "notes.rich-text-editor-toolbar.subscript.reverse-toggle": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "Sup and Sub can both be on the same text in the body (title path clears the other). Fix in PR 3175",
+  "ref": "B2671363 / PR 3175"
+ },
+ "notes.rich-text-editor-toolbar.bulleted-list.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "switching between bullet, numbered and checklist replaces rather than nests"
+ },
+ "notes.rich-text-editor-toolbar.bulleted-list.format": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "switching between bullet, numbered and checklist replaces rather than nests"
+ },
+ "notes.rich-text-editor-toolbar.bulleted-list.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "switching between bullet, numbered and checklist replaces rather than nests"
+ },
+ "notes.rich-text-editor-toolbar.bulleted-list.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": "switching between bullet, numbered and checklist replaces rather than nests"
+ },
+ "notes.rich-text-editor-toolbar.numbered-list.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.numbered-list.format": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.numbered-list.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.numbered-list.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.checklist.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.checklist.format": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.checklist.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
+ },
+ "notes.rich-text-editor-toolbar.checklist.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "planyr.io build 8d05cf3, real clicks via ref, state read from ProseMirror DOM, Michael's Chrome",
+  "note": ""
  }
 }
