@@ -204,11 +204,11 @@
     "ref": "B2671371 / PR 3173"
   },
   "schedule.schedule-header-shell.__surface.theme-dark": {
-    "status": "pass",
+    "status": "inconsistent",
     "date": "2026-12-14",
     "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build e5e8d4a, light as served, dark by flipping data-theme in the page; computed colours read",
-    "note": "fixed: Version History banner uses --surf; Task Report names, project link and headers verified dark and light",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Version History banner was a near-white strip with grey text in dark",
     "ref": "B2671369 / PR 3181"
   },
   "schedule.grid-view.task-cell-double-click-edit.works": {
@@ -275,11 +275,11 @@
     "note": "server row kept the 6mo lag"
   },
   "schedule.grid-view.__surface.theme-dark": {
-    "status": "pass",
+    "status": "broken",
     "date": "2026-12-14",
     "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build e5e8d4a, light as served, dark by flipping data-theme in the page; computed colours read",
-    "note": "fixed: cell editors now read --txt (232,235,240 on dark); .ei rule live as var(--txt)",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "text typed in the predecessor (and other .ei) cell editors is invisible in dark: color rgb(31,35,40) on rgb(29,32,39)",
     "ref": "B2671362 / PR 3174"
   },
   "schedule.grid-view.focus-chip-focus-group-toggle.works": {
