@@ -53,6 +53,8 @@ import CloseX from "./CloseX.jsx";
 import { OrderAgainControl } from "./DishesSection.jsx";
 import RatingSlider from "./RatingSlider.jsx";
 import { cleanDraftDishes, newDraftDish } from "../lib/draftDishes.js";
+import { escapeBelongsToSearch } from "../lib/searchEscape.js";
+import { publishSideDockWidth } from "../../../shared/ui/bottomSheetTracker.js";
 import { noAutofill } from "../lib/noAutofill.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { createDraftStore, DraftStoreContext, useDraftStore, useDraftField } from "../lib/draftStore.js";
@@ -584,6 +586,21 @@ export default function VisitPanel({
   const handleCloseEdit = useCallback(() => setEditingVisitId(null), []);
   const peekRef = useRef(null);
   const [peekHeight, setPeekHeight] = useState(140);
+  // QA 2026-12-14 — the desktop right rail runs to the bottom-right corner, exactly where the global Help "?" sits, so the "?" lay on
+  // top of the right end of "Log a visit" (a press there opened Help). The landscape card already tells the Help button its width so it
+  // steps to the card's left edge; the desktop rail now does the same through the same signal (measured, never an assumed 340).
+  const railRef = useRef(null);
+  const onDesktopRail = !landscape && !isMobile;
+  useEffect(() => {
+    const el = railRef.current;
+    if (!onDesktopRail || !el) return undefined;
+    const report = () => publishSideDockWidth(Math.round(el.getBoundingClientRect().width));
+    report();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(report) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", report);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", report); publishSideDockWidth(0); };
+  }, [onDesktopRail]);
 
   const visits = useMemo(() => pastVisits || [], [pastVisits]);
   const everVisited = visits.length > 0;
@@ -611,7 +628,7 @@ export default function VisitPanel({
 
   // Escape: the dish sheet goes back first; otherwise clears the selection exactly like the close button.
   useEffect(() => {
-    const onKey = (e) => { if (e.key !== "Escape") return; if (dishSheetKey) setDishSheetKey(null); else onClose(); };
+    const onKey = (e) => { if (e.key !== "Escape") return; if (escapeBelongsToSearch(e.target)) return; if (dishSheetKey) setDishSheetKey(null); else onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, dishSheetKey]);
@@ -723,7 +740,7 @@ export default function VisitPanel({
 
   return (
     <DraftStoreContext.Provider value={drafts}>
-    <div data-testid="food-visit-panel" data-food-panel="" style={{
+    <div ref={railRef} data-testid="food-visit-panel" data-food-panel="" style={{
       position: "absolute", top: 0, right: 0, bottom: 0, width: 340, maxWidth: "90vw", // matches FoodMap.jsx's own PANEL_WIDTH (its fly-to pan-offset assumes this)
       background: "var(--surface-raised)", borderLeft: "1px solid var(--border-default)",
       boxShadow: "-8px 0 24px rgba(0,0,0,0.18)", zIndex: 600, display: "flex", flexDirection: "column",

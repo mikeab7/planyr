@@ -40,9 +40,9 @@ describe("NEW-2 — no 'What was good' input; saved text is kept read-only", () 
       if (f === "VisitPanel.jsx") expect(src.slice(src.indexOf("function VisitForm("), src.indexOf("/* The header"))).not.toMatch(/What was good|what_was_good/);
     }
   });
-  it("the visit card still shows saved text and the list keeps its column", () => {
+  it("the visit card still shows saved text; the list column is retired (QA 2026-12-14)", () => {
     expect(read("components/VisitPanel.jsx")).toMatch(/data-testid="visit-legacy-good"/); // read-only in the edit form (NEW-1, 2026-10-20)
-    expect(read("components/VisitList.jsx")).toMatch(/v\.what_was_good/);
+    expect(read("components/VisitList.jsx")).not.toMatch(/v\.what_was_good/);
   });
 });
 
