@@ -25,7 +25,20 @@ function minifySequencePage() {
     closeBundle() {
       const file = path.join(outDir, "sequence", "page.js");
       if (!fs.existsSync(file)) throw new Error("minify-sequence-page: " + file + " is missing from the build output");
-      fs.writeFileSync(file, transformSync(fs.readFileSync(file, "utf8"), { loader: "js", minify: true, charset: "utf8" }).code);
+      const code = transformSync(fs.readFileSync(file, "utf8"), { loader: "js", minify: true, charset: "utf8" }).code;
+      fs.writeFileSync(file, code);
+      // Cache-bust by CONTENT. Cloudflare serves any .js with a 4-hour browser cache no matter what _headers says
+      // (measured live 2026-12-14: /sequence/page.js came back max-age=14400 despite its no-cache rule), so an open
+      // or returning tab kept running the PREVIOUS Schedule code for hours after a deploy, and an old tab re-saving a
+      // newer schedule strips whatever the old code does not know (a "6mo" link lag became "6d"). A ?v=<hash> URL
+      // is a new cache key exactly when the bytes change. Done on the build COPY only: the committed index.html and
+      // the tests/harnesses that read it keep the plain tag.
+      const htmlFile = path.join(outDir, "sequence", "index.html");
+      const tag = '<script src="/sequence/page.js"></script>';
+      const html = fs.readFileSync(htmlFile, "utf8");
+      if (!html.includes(tag)) throw new Error("minify-sequence-page: the page.js script tag is missing from " + htmlFile);
+      const v = createHash("sha1").update(code).digest("hex").slice(0, 10);
+      fs.writeFileSync(htmlFile, html.replace(tag, `<script src="/sequence/page.js?v=${v}"></script>`));
     },
   };
 }
