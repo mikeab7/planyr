@@ -1,1 +1,556 @@
-{}
+{
+ "map-records-reports.comp-entry-grid-paste-comps.paste-textarea.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "sheet opens, placeholder + 'Paste a few comps above' empty state; Save disabled"
+ },
+ "map-records-reports.comp-entry-grid-paste-comps.close.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Close button closes with nothing saved"
+ },
+ "map-records-reports.comp-entry-grid-paste-comps.close.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Close button closes with nothing saved"
+ },
+ "map-records-reports.comp-entry-grid-paste-comps.__surface.keyboard": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Escape did nothing until the paste box was clicked: focus stays on the Records button outside the sheet — fixed in PR #3182 (merged); live recheck pending",
+  "ref": "B2671373 / PR #3182"
+ },
+ "map-records-reports.comp-entry-grid-paste-comps.__surface.empty": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "empty-state copy shown"
+ },
+ "map-records-reports.records-tab-comps-list.filter-type-chips.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Land on -> 'Show 0 comps', off -> 'Show 1 comp'; aria-pressed follows"
+ },
+ "map-records-reports.records-tab-comps-list.filter-type-chips.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Land on -> 'Show 0 comps', off -> 'Show 1 comp'; aria-pressed follows"
+ },
+ "map-records-reports.records-tab-comps-list.filter-type-chips.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Land on -> 'Show 0 comps', off -> 'Show 1 comp'; aria-pressed follows"
+ },
+ "map-records-reports.records-tab-comps-list.__surface.keyboard": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Escape did not close the open Filters panel — fixed in PR #3182 (merged); live recheck pending",
+  "ref": "B2671373 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.status-header-project-name.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "header names the right project (long name truncates)"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.status-options-one-per-statuses.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Active set with Undo toast; pin colour changes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.status-options-one-per-statuses.select": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Active set with Undo toast; pin colour changes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.pin-to-top-unpin.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Pin adds a Pinned group; Unpin removes it"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.pin-to-top-unpin.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Pin adds a Pinned group; Unpin removes it"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.pin-to-top-unpin.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Pin adds a Pinned group; Unpin removes it"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-feasibility-ends.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-feasibility-ends.edit": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-feasibility-ends.persists": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-loi-response-due.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-loi-response-due.edit": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-loi-response-due.persists": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-closing.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-closing.edit": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.deal-dates-editor-closing.persists": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Closing typed, saved ('now'), reopened shows 2027-01-15, cleared again; Escape closes"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.make-private.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "works; its confirmation banner was hidden under the Sites panel",
+  "ref": "B2671366 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.make-private.share": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "works; its confirmation banner was hidden under the Sites panel",
+  "ref": "B2671366 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.rename.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "empty name refused with a message; long name truncates cleanly"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.rename.rename": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "empty name refused with a message; long name truncates cleanly"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.rename.persists": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "empty name refused with a message; long name truncates cleanly"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-project.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "moves to Recently deleted after a short delay (row lingers a moment with no feedback)"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-project.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "moves to Recently deleted after a short delay (row lingers a moment with no feedback)"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-project.persists": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "moves to Recently deleted after a short delay (row lingers a moment with no feedback)"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-project.reverse-delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "moves to Recently deleted after a short delay (row lingers a moment with no feedback)"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-this-site-cancel-delete.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 57a80a2 (contains PR #3182 merge 8fb664f): dialog \"Delete this project?\", focus on Cancel, Escape closes, nothing deleted",
+  "note": "was broken on 3bb216a: Escape ignored, focus not in the dialog, title says 'site' under a 'Delete project…' row",
+  "ref": "B2671372 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-this-site-cancel-delete.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 57a80a2 (contains PR #3182 merge 8fb664f): dialog \"Delete this project?\", focus on Cancel, Escape closes, nothing deleted",
+  "note": "was broken on 3bb216a: Escape ignored, focus not in the dialog, title says 'site' under a 'Delete project…' row",
+  "ref": "B2671372 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-this-site-cancel-delete.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 57a80a2 (contains PR #3182 merge 8fb664f): dialog \"Delete this project?\", focus on Cancel, Escape closes, nothing deleted",
+  "note": "was broken on 3bb216a: Escape ignored, focus not in the dialog, title says 'site' under a 'Delete project…' row",
+  "ref": "B2671372 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-this-site-cancel-delete.outside-click-dismiss": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 57a80a2 (contains PR #3182 merge 8fb664f): dialog \"Delete this project?\", focus on Cancel, Escape closes, nothing deleted",
+  "note": "was broken on 3bb216a: Escape ignored, focus not in the dialog, title says 'site' under a 'Delete project…' row",
+  "ref": "B2671372 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-this-site-cancel-delete.undo": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 57a80a2 (contains PR #3182 merge 8fb664f): dialog \"Delete this project?\", focus on Cancel, Escape closes, nothing deleted",
+  "note": "was broken on 3bb216a: Escape ignored, focus not in the dialog, title says 'site' under a 'Delete project…' row",
+  "ref": "B2671372 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-this-site-cancel-delete.redo": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 57a80a2 (contains PR #3182 merge 8fb664f): dialog \"Delete this project?\", focus on Cancel, Escape closes, nothing deleted",
+  "note": "was broken on 3bb216a: Escape ignored, focus not in the dialog, title says 'site' under a 'Delete project…' row",
+  "ref": "B2671372 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-this-site-cancel-delete.persists": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 57a80a2 (contains PR #3182 merge 8fb664f): dialog \"Delete this project?\", focus on Cancel, Escape closes, nothing deleted",
+  "note": "was broken on 3bb216a: Escape ignored, focus not in the dialog, title says 'site' under a 'Delete project…' row",
+  "ref": "B2671372 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.delete-this-site-cancel-delete.reverse-delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 57a80a2 (contains PR #3182 merge 8fb664f): dialog \"Delete this project?\", focus on Cancel, Escape closes, nothing deleted",
+  "note": "was broken on 3bb216a: Escape ignored, focus not in the dialog, title says 'site' under a 'Delete project…' row",
+  "ref": "B2671372 / PR #3182"
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.escape-outside-click-closes-menu.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": ""
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.escape-outside-click-closes-menu.escape-dismiss": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": ""
+ },
+ "map-records-reports.project-actions-menu-right-click-status-dot-on-a-site-row.escape-outside-click-closes-menu.outside-click-dismiss": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": ""
+ },
+ "map-records-reports.project-switcher-dropdown-header-breadcrumb.recently-deleted-n.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "bin lists the deleted project; Restore brings it back with status intact"
+ },
+ "map-records-reports.project-switcher-dropdown-header-breadcrumb.recently-deleted-n.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "bin lists the deleted project; Restore brings it back with status intact"
+ },
+ "map-records-reports.project-switcher-dropdown-header-breadcrumb.recently-deleted-n.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "bin lists the deleted project; Restore brings it back with status intact"
+ },
+ "map-records-reports.map-layers-panel-imagery-layers.layer-row-checkbox.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Counties & Cities on/off"
+ },
+ "map-records-reports.map-layers-panel-imagery-layers.layer-row-checkbox.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Counties & Cities on/off"
+ },
+ "map-records-reports.map-layers-panel-imagery-layers.layer-row-checkbox.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Counties & Cities on/off"
+ },
+ "map-records-reports.map-layers-panel-imagery-layers.collapse-imagery-layers.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": ""
+ },
+ "map-records-reports.map-layers-panel-imagery-layers.collapse-imagery-layers.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": ""
+ },
+ "map-records-reports.map-click-cards-gis-identify.jurisdiction-card-counties-cities.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "click inside city opens ONE card; Escape closes it"
+ },
+ "map-records-reports.map-click-cards-gis-identify.jurisdiction-card-counties-cities.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "click inside city opens ONE card; Escape closes it"
+ },
+ "map-records-reports.map-click-cards-gis-identify.jurisdiction-card-counties-cities.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "click inside city opens ONE card; Escape closes it"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.drop-a-pin.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "arms 'Click the map to mark a point…'; map click gives 'Pin dropped'"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.drop-a-pin.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "arms 'Click the map to mark a point…'; map click gives 'Pin dropped'"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.drop-a-pin.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "arms 'Click the map to mark a point…'; map click gives 'Pin dropped'"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.cancel-pin-placement.works": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Escape did not cancel after any layer card had opened (Leaflet stale popup eats Escape) — fixed in PR #3182; on 57a80a2 Escape reaches the app again after a layer card closes; visual recheck of the pin pending",
+  "ref": "B2671375 / PR #3182"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.cancel-pin-placement.close": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Escape did not cancel after any layer card had opened (Leaflet stale popup eats Escape) — fixed in PR #3182; on 57a80a2 Escape reaches the app again after a layer card closes; visual recheck of the pin pending",
+  "ref": "B2671375 / PR #3182"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.escape-clears-decide-bar-selection.works": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "same Leaflet cause: Escape swallowed with a pin or parcel selected — fixed in PR #3182; on 57a80a2 Escape reaches the app again after a layer card closes; visual recheck of the pin pending",
+  "ref": "B2671375 / PR #3182"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.escape-clears-decide-bar-selection.escape-dismiss": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "same Leaflet cause: Escape swallowed with a pin or parcel selected — fixed in PR #3182; on 57a80a2 Escape reaches the app again after a layer card closes; visual recheck of the pin pending",
+  "ref": "B2671375 / PR #3182"
+ },
+ "map-records-reports.map-landing-decide-bar.selection-summary-n-parcels-x-ac-pin-dropped.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "1 parcel 0.18 AC -> 2 parcels 0.35 AC -> 1 parcel (add AND remove)"
+ },
+ "map-records-reports.map-landing-decide-bar.clear-selection-remove-the-pin.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "✕ clears pin and selection"
+ },
+ "map-records-reports.map-landing-decide-bar.clear-selection-remove-the-pin.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "✕ clears pin and selection"
+ },
+ "map-records-reports.map-landing-decide-bar.clear-selection-remove-the-pin.persists": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "✕ clears pin and selection"
+ },
+ "map-records-reports.map-landing-decide-bar.clear-selection-remove-the-pin.reverse-delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "✕ clears pin and selection"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.draw.works": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Draw adopted another project within 30 ft of the map centre and left the URL at #/site",
+  "ref": "PR #3178 (merged; live recheck pending)"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.draw.create": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Draw adopted another project within 30 ft of the map centre and left the URL at #/site",
+  "ref": "PR #3178 (merged; live recheck pending)"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.draw.undo": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Draw adopted another project within 30 ft of the map centre and left the URL at #/site",
+  "ref": "PR #3178 (merged; live recheck pending)"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.draw.redo": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Draw adopted another project within 30 ft of the map centre and left the URL at #/site",
+  "ref": "PR #3178 (merged; live recheck pending)"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.draw.persists": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Draw adopted another project within 30 ft of the map centre and left the URL at #/site",
+  "ref": "PR #3178 (merged; live recheck pending)"
+ },
+ "map-records-reports.map-landing-toolbar-modes-select-parcels-draw-drop-a-pin.draw.reverse-create": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Draw adopted another project within 30 ft of the map centre and left the URL at #/site",
+  "ref": "PR #3178 (merged; live recheck pending)"
+ }
+}

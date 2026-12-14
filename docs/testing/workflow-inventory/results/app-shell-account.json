@@ -1,1 +1,122 @@
-{}
+{
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.module-switcher-chip-module-switch-module.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "opens, selects, Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.module-switcher-chip-module-switch-module.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "opens, selects, Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.module-switcher-chip-module-switch-module.select": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "opens, selects, Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.module-switcher-chip-module-switch-module.navigate": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "opens, selects, Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.module-switcher-chip-module-switch-module.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "opens, selects, Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.module-switcher-chip-module-switch-module.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "opens, selects, Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.settings-gear-settings-display-theme-smooth-zoom.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "theme Dark then back to System; Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.settings-gear-settings-display-theme-smooth-zoom.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "theme Dark then back to System; Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.settings-gear-settings-display-theme-smooth-zoom.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "theme Dark then back to System; Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.settings-gear-settings-display-theme-smooth-zoom.outside-click-dismiss": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "theme Dark then back to System; Escape closes"
+ },
+ "app-shell-account.app-header-row-1-logo-crumbs-actions.settings-gear-settings-display-theme-smooth-zoom.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "theme Dark then back to System; Escape closes"
+ },
+ "app-shell-account.project-menu-crumb-dropdown.search-projects.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "filters; empty state 'No matching projects'"
+ },
+ "app-shell-account.project-menu-crumb-dropdown.__surface.keyboard": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "arrow keys did not move through rows",
+  "ref": "B2671359 / PR #3182"
+ },
+ "app-shell-account.routes-hash.dashboard-dashboard.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Dashboard renders; Customize opens, Done leaves"
+ },
+ "app-shell-account.routes-hash.dashboard-dashboard.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Dashboard renders; Customize opens, Done leaves"
+ },
+ "app-shell-account.routes-hash.dashboard-dashboard.navigate": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Dashboard renders; Customize opens, Done leaves"
+ },
+ "app-shell-account.routes-hash.dashboard-dashboard.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "thread Test every workflow in the app (session_01WsDQDPnFeq6UCyVuf6bzSA)",
+  "evidence": "live planyr.io build 3bb216a, Michael's browser, Chrome 1600x521 short header",
+  "note": "Dashboard renders; Customize opens, Done leaves"
+ }
+}
