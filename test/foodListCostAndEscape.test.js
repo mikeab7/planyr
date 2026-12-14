@@ -1,3 +1,4 @@
+// source-scan: wiring pin only — the component wiring cannot run in node (no component-render environment); the behaviour is verified live on planyr.io after deploy.
 // QA 2026-12-14 — (1) the List table's Cost column reads the place's PRICE LEVEL, the same value the card draws as "$$$";
 // (2) the first Escape in the search box belongs to the search box, not to the open place card.
 import { describe, it, expect } from "vitest";

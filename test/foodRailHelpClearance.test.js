@@ -1,3 +1,4 @@
+// source-scan: wiring pin only — the component wiring cannot run in node (no component-render environment); the behaviour is verified live on planyr.io after deploy.
 // QA 2026-12-14 — the desktop Food rail runs to the bottom-right corner where the global Help "?" sits; the "?" lay on top of the
 // right end of "Log a visit". The landscape card already told the Help button its width (bottomSheetTracker.publishSideDockWidth);
 // the desktop rail must report through the SAME signal, measured from its own box.
