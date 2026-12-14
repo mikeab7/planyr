@@ -1,0 +1,4070 @@
+{
+ "module": "Review & Library",
+ "surfaces": [
+  {
+   "surface": "Review: route and shell",
+   "entry": "#/markup (also #/project/<id>/markup, #/org/markup, #/all/markup)",
+   "elements": [
+    {
+     "name": "Review route (#/markup)",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "signed-in or signed-out",
+      "no file open = blank"
+     ],
+     "source": "src/app/route.js:54"
+    },
+    {
+     "name": "Review blank state (no tab open; no heading/buttons)",
+     "kind": "notice",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "no file open"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2597"
+    },
+    {
+     "name": "Drop a file onto blank Review (opens it)",
+     "kind": "gesture",
+     "actions": [
+      "upload",
+      "open"
+     ],
+     "conditions": [
+      "no file open",
+      "desktop"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2599"
+    },
+    {
+     "name": "Drop a file onto the canvas (opens it)",
+     "kind": "gesture",
+     "actions": [
+      "upload",
+      "open"
+     ],
+     "conditions": [
+      "file open"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2796"
+    },
+    {
+     "name": "🗂 Library (header centre button; title: Open the Library to browse this project's files)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "mode=review",
+      "also mode=stitch"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2515"
+    },
+    {
+     "name": "Opening <sheet>… overlay chip",
+     "kind": "notice",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "file opening"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2815"
+    },
+    {
+     "name": "Opening “<name>”… (Word/text editor loading fallback)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Word/txt tab loading"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2606"
+    },
+    {
+     "name": "sheet-open-error banner (Dismiss)",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "sheet failed to render"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2815"
+    },
+    {
+     "name": "Re-drop warning bar (⚠ message)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "file is not a PDF / re-drop"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2580"
+    },
+    {
+     "name": "Download (non-PDF offer, in warn bar)",
+     "kind": "button",
+     "actions": [
+      "download"
+     ],
+     "conditions": [
+      "non-PDF file opened"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2584"
+    },
+    {
+     "name": "Re-open file… (in warn bar)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "upload"
+     ],
+     "conditions": [
+      "re-drop warning shown"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2586"
+    },
+    {
+     "name": "Open error alert: Open Library…",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "open failed"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2594"
+    },
+    {
+     "name": "Open error alert: Dismiss ✕",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "open failed"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2595"
+    },
+    {
+     "name": "Tool hint status bar (<Tool>: hint; err text)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "PDF open",
+      "tool armed"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3042"
+    },
+    {
+     "name": "Add Leader status bar (click where the new leader should point — Esc to cancel)",
+     "kind": "notice",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "callout Add Leader active"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3036"
+    },
+    {
+     "name": "Header save badge / CloudSyncBadge (retry; conflict detail)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "signed-in",
+      "save failed or conflict"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2506"
+    },
+    {
+     "name": "Authorship/conflict: 'This review was changed in another session. Reload to merge…'",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "status=conflict"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2508"
+    }
+   ]
+  },
+  {
+   "surface": "Review: file tabs",
+   "entry": "Review > tab strip above toolbar (role=tablist 'Open files')",
+   "elements": [
+    {
+     "name": "Open files tab strip (hidden when no tabs)",
+     "kind": "panel",
+     "actions": [],
+     "conditions": [
+      "no file open = not shown"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewTabStrip.jsx:37"
+    },
+    {
+     "name": "File tab (title = name, project)",
+     "kind": "tab",
+     "actions": [
+      "select",
+      "keyboard-nav",
+      "reorder",
+      "drag"
+     ],
+     "conditions": [
+      "desktop drag; phone no drag"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewTabStrip.jsx:47"
+    },
+    {
+     "name": "Tab drag-to-reorder",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder"
+     ],
+     "conditions": [
+      "desktop only (not narrow)"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewTabStrip.jsx:50"
+    },
+    {
+     "name": "Tab Enter/Space activate",
+     "kind": "shortcut",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "tab focused"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewTabStrip.jsx:59"
+    },
+    {
+     "name": "Tab middle-click closes",
+     "kind": "gesture",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "desktop"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewTabStrip.jsx:58"
+    },
+    {
+     "name": "Close <name> (tab ×)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "phone: only on active tab"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewTabStrip.jsx:68"
+    },
+    {
+     "name": "Unsaved changes dot",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Word/text tab has unsaved edits"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewTabStrip.jsx:66"
+    },
+    {
+     "name": "Tab notice bar (role=status) + Dismiss",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "tab notice present"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewTabStrip.jsx:75"
+    },
+    {
+     "name": "Open tabs follow the account across devices (profiles.prefs.reviewTabs; last change wins)",
+     "kind": "gesture",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "signed-in",
+      "second device"
+     ],
+     "source": "src/workspaces/doc-review/lib/tabSync.js:1"
+    },
+    {
+     "name": "Tab restore on reload (per-device cache)",
+     "kind": "gesture",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "reload"
+     ],
+     "source": "src/workspaces/doc-review/lib/reviewTabs.js:1"
+    }
+   ]
+  },
+  {
+   "surface": "Review: close-file dialog",
+   "entry": "Review > close tab with unsaved Word/text edits",
+   "elements": [
+    {
+     "name": "Unsaved changes dialog: Save changes before closing?",
+     "kind": "dialog",
+     "actions": [
+      "close",
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "Word/text tab dirty"
+     ],
+     "source": "src/workspaces/doc-review/components/CloseFileDialog.jsx:16"
+    },
+    {
+     "name": "Cancel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "close dialog"
+     ],
+     "source": "src/workspaces/doc-review/components/CloseFileDialog.jsx:25"
+    },
+    {
+     "name": "Discard",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "close"
+     ],
+     "conditions": [
+      "close dialog"
+     ],
+     "source": "src/workspaces/doc-review/components/CloseFileDialog.jsx:26"
+    },
+    {
+     "name": "Save / Saving…",
+     "kind": "button",
+     "actions": [
+      "edit",
+      "close"
+     ],
+     "conditions": [
+      "close dialog"
+     ],
+     "source": "src/workspaces/doc-review/components/CloseFileDialog.jsx:27"
+    }
+   ]
+  },
+  {
+   "surface": "Review: toolbar (row 2, PriorityToolbar 'review-actions')",
+   "entry": "Review > toolbar",
+   "elements": [
+    {
+     "name": "Open… (title: Open a PDF, Word or text file; accepts .pdf .docx .doc .txt)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "upload"
+     ],
+     "conditions": [
+      "folds into 'More review actions' when narrow"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2534"
+    },
+    {
+     "name": "review-file-input (hidden file input)",
+     "kind": "field",
+     "actions": [
+      "upload"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2529"
+    },
+    {
+     "name": "⇄ Compare… (Compare two revisions…)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "upload"
+     ],
+     "conditions": [
+      "folds into More; needs 2 PDFs (multiple)"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2537"
+    },
+    {
+     "name": "compare-input (hidden multi-PDF input)",
+     "kind": "field",
+     "actions": [
+      "upload"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3119"
+    },
+    {
+     "name": "Stitch ▸ (Stitch sheets)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "folds into More"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2540"
+    },
+    {
+     "name": "Reviews ▾ (opens Reviews popover)",
+     "kind": "button",
+     "actions": [
+      "open",
+      "toggle"
+     ],
+     "conditions": [
+      "not collapsible"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:86"
+    },
+    {
+     "name": "Versions (Version history)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "file open with stored source"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2547"
+    },
+    {
+     "name": "↶ Undo",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "PDF open",
+      "disabled when nothing to undo"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2551"
+    },
+    {
+     "name": "↷ Redo",
+     "kind": "button",
+     "actions": [
+      "redo"
+     ],
+     "conditions": [
+      "PDF open",
+      "disabled when nothing to redo"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2552"
+    },
+    {
+     "name": "▤ Layers (show/hide parts of the drawing)",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [
+      "PDF with optional-content layers only"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2557"
+    },
+    {
+     "name": "Layers menu: per-layer checkbox",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "PDF has OCG layers"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2564"
+    },
+    {
+     "name": "More review actions (overflow menu)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "narrow width"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2533"
+    }
+   ]
+  },
+  {
+   "surface": "Review: Reviews popover (save/file this review)",
+   "entry": "Review > toolbar > Reviews ▾",
+   "elements": [
+    {
+     "name": "Sign-in hint: Use Sign in at the top right to save & file reviews",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "signed-out"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:96"
+    },
+    {
+     "name": "File this review: project select (Unfiled / 🏢 Organization / projects)",
+     "kind": "field",
+     "actions": [
+      "select",
+      "edit"
+     ],
+     "conditions": [
+      "org scope option"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:103"
+    },
+    {
+     "name": "Discipline… select",
+     "kind": "field",
+     "actions": [
+      "select",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:108"
+    },
+    {
+     "name": "Item / type",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:113"
+    },
+    {
+     "name": "Rev",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:114"
+    },
+    {
+     "name": "Date",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:116"
+    },
+    {
+     "name": "Name (placeholder = composed title)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:118"
+    },
+    {
+     "name": "New review button",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:120"
+    },
+    {
+     "name": "Saved reviews list row (Open <title>)",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:130"
+    },
+    {
+     "name": "Delete (moves to Recently deleted) — armed step",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:151"
+    },
+    {
+     "name": "Move to Recently deleted? ✓ Yes / ✕ Cancel",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "close"
+     ],
+     "conditions": [
+      "after arming delete"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:147"
+    },
+    {
+     "name": "Undo toast (undo delete) / Trash notice",
+     "kind": "notice",
+     "actions": [
+      "undo",
+      "close"
+     ],
+     "conditions": [
+      "after delete or refused delete"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:124"
+    },
+    {
+     "name": "No saved reviews yet.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "empty list"
+     ],
+     "source": "src/workspaces/doc-review/components/ReviewsBar.jsx:129"
+    }
+   ]
+  },
+  {
+   "surface": "Review: Version history sheet",
+   "entry": "Review > toolbar > Versions / Word-editor Version history",
+   "elements": [
+    {
+     "name": "Version history dialog",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "file open"
+     ],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:37"
+    },
+    {
+     "name": "Close version history ✕",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:41"
+    },
+    {
+     "name": "Scrim click closes",
+     "kind": "gesture",
+     "actions": [
+      "outside-click-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:36"
+    },
+    {
+     "name": "Version row (Version N · Latest/Viewing)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:44"
+    },
+    {
+     "name": "Open (read-only)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "non-current version, readable, Word/text"
+     ],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:54"
+    },
+    {
+     "name": "Restore",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "non-current version"
+     ],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:55"
+    },
+    {
+     "name": "Save a copy",
+     "kind": "button",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [
+      "signed-in"
+     ],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:56"
+    },
+    {
+     "name": "Back to latest",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "viewing an old version"
+     ],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:52"
+    },
+    {
+     "name": "PDF note: Drawings keep one stored file…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "PDF"
+     ],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:63"
+    },
+    {
+     "name": "Only one version so far…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "doc, 1 version"
+     ],
+     "source": "src/workspaces/doc-review/components/VersionHistorySheet.jsx:64"
+    }
+   ]
+  },
+  {
+   "surface": "Review: sheet navigation rail",
+   "entry": "Review > left sheet rail",
+   "elements": [
+    {
+     "name": "Sheet rail (data-testid sheet-rail)",
+     "kind": "panel",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2631"
+    },
+    {
+     "name": "‹ Previous sheet (←)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "page>1"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2637"
+    },
+    {
+     "name": "› Next sheet (→)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "page<numPages"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2639"
+    },
+    {
+     "name": "page N / total readout",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2638"
+    },
+    {
+     "name": "⟨ Hide the sheet list",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2640"
+    },
+    {
+     "name": "Sheets ▸ (Show the sheet list)",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [
+      "rail collapsed"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2626"
+    },
+    {
+     "name": "Sheet entry (code + title)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "title block read"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2686"
+    },
+    {
+     "name": "Sheet skeleton row (Page N, not read yet)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "before title-block read"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2680"
+    },
+    {
+     "name": "Sheet group row (collapsible logical sheet)",
+     "kind": "list-row",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [
+      "grouped plans"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2711"
+    },
+    {
+     "name": "Group child sheet entries",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "group expanded"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2723"
+    },
+    {
+     "name": "Drag to resize the sheet list",
+     "kind": "drag-handle",
+     "actions": [
+      "resize",
+      "drag"
+     ],
+     "conditions": [
+      "desktop"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2786"
+    }
+   ]
+  },
+  {
+   "surface": "Review: markup tool rail (right, ToolRail)",
+   "entry": "Review > right rail",
+   "elements": [
+    {
+     "name": "Select tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=mode",
+      "id=select"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:102"
+    },
+    {
+     "name": "Pan tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=mode",
+      "id=pan"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:103"
+    },
+    {
+     "name": "Marquee tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=mode",
+      "id=marquee"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:104"
+    },
+    {
+     "name": "Calibrate tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=mode",
+      "id=calibrate"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:105"
+    },
+    {
+     "name": "Distance tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=measure",
+      "id=distance"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:106"
+    },
+    {
+     "name": "Length tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=measure",
+      "id=polylength"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:107"
+    },
+    {
+     "name": "Perimeter tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=measure",
+      "id=perimeter"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:108"
+    },
+    {
+     "name": "Area tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=measure",
+      "id=area"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:109"
+    },
+    {
+     "name": "Count tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=measure",
+      "id=count"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:110"
+    },
+    {
+     "name": "Line tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=shape",
+      "id=line"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:111"
+    },
+    {
+     "name": "Polyline tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=shape",
+      "id=polyline"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:112"
+    },
+    {
+     "name": "Polygon tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=shape",
+      "id=polygon"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:113"
+    },
+    {
+     "name": "Rect tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=shape",
+      "id=rect"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:114"
+    },
+    {
+     "name": "Ellipse tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=shape",
+      "id=ellipse"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:115"
+    },
+    {
+     "name": "Cloud tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=shape",
+      "id=cloud"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:116"
+    },
+    {
+     "name": "Text tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=text",
+      "id=text"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:117"
+    },
+    {
+     "name": "Callout tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=text",
+      "id=callout"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:118"
+    },
+    {
+     "name": "Arc tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=shape",
+      "id=arc"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:119"
+    },
+    {
+     "name": "Dimension tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=shape",
+      "id=dimension"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:120"
+    },
+    {
+     "name": "Pen tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=freehand",
+      "id=pen"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:121"
+    },
+    {
+     "name": "Highlight tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=freehand",
+      "id=highlight"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:122"
+    },
+    {
+     "name": "Eraser tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=freehand",
+      "id=eraser"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:123"
+    },
+    {
+     "name": "Snapshot tool (rail; click arms, double-click keeps tool active)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "PDF open",
+      "category=capture",
+      "id=snapshot"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:124"
+    },
+    {
+     "name": "Takeoff (Show / hide the takeoff rollup)",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2288"
+    },
+    {
+     "name": "Zoom readout %",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2300"
+    },
+    {
+     "name": "Zoom In (In)",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2301"
+    },
+    {
+     "name": "Zoom Out (Out)",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2302"
+    },
+    {
+     "name": "Fit (Fit to width)",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2303"
+    },
+    {
+     "name": "Page (Fit the whole sheet — the zoom reset)",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2304"
+    }
+   ]
+  },
+  {
+   "surface": "Review: canvas gestures",
+   "entry": "Review > sheet canvas",
+   "elements": [
+    {
+     "name": "Wheel / Ctrl+scroll / trackpad pinch zooms toward cursor",
+     "kind": "gesture",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:1103"
+    },
+    {
+     "name": "Two-finger pinch on touch",
+     "kind": "gesture",
+     "actions": [
+      "zoom",
+      "pan"
+     ],
+     "conditions": [
+      "touch"
+     ],
+     "source": "src/workspaces/doc-review/lib/useReviewPinch.js:1"
+    },
+    {
+     "name": "Pan tool drag / Hold Space then drag",
+     "kind": "gesture",
+     "actions": [
+      "pan"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2182"
+    },
+    {
+     "name": "Click markup to select; drag to move",
+     "kind": "gesture",
+     "actions": [
+      "select",
+      "drag"
+     ],
+     "conditions": [
+      "Select tool"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:102"
+    },
+    {
+     "name": "Ctrl/⌘-click toggle, Shift-click add to selection",
+     "kind": "gesture",
+     "actions": [
+      "multi-select",
+      "select"
+     ],
+     "conditions": [
+      "Select tool"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:104"
+    },
+    {
+     "name": "Marquee drag box on empty canvas",
+     "kind": "gesture",
+     "actions": [
+      "multi-select",
+      "select"
+     ],
+     "conditions": [
+      "Marquee tool or Select on empty canvas"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:104"
+    },
+    {
+     "name": "Double-click markup opens Properties; double-click callout interior / selected text edits text",
+     "kind": "gesture",
+     "actions": [
+      "edit",
+      "open"
+     ],
+     "conditions": [
+      "Select tool"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2015"
+    },
+    {
+     "name": "Markup selection grips / vertex handles",
+     "kind": "drag-handle",
+     "actions": [
+      "resize",
+      "drag",
+      "edit"
+     ],
+     "conditions": [
+      "markup selected"
+     ],
+     "source": "src/shared/markup/SelectionChrome.jsx:1"
+    },
+    {
+     "name": "Delete this markup (Del) round × next to selection",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "one markup selected"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2897"
+    },
+    {
+     "name": "Delete this leader × at leader midpoint",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "callout selected"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2917"
+    },
+    {
+     "name": "Inline Text note editor (placeholder: Text note…)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "Text tool or edit text"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2954"
+    },
+    {
+     "name": "Inline Callout editor (Callout text… Shift+Enter for new line)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "Callout"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2945"
+    },
+    {
+     "name": "Hover cursor/grips highlighting",
+     "kind": "gesture",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2798"
+    }
+   ]
+  },
+  {
+   "surface": "Review: calibration & measurement",
+   "entry": "Review > Calibrate tool / measure tools",
+   "elements": [
+    {
+     "name": "Calibrate: click two known points",
+     "kind": "gesture",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Calibrate tool"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:105"
+    },
+    {
+     "name": "Real length entry (placeholder 120 or 38'-7\")",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "after two calibrate points"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2963"
+    },
+    {
+     "name": "Set (commit calibration)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2969"
+    },
+    {
+     "name": "Calibrate hint: Feet, or feet-inches. Enter to set · Esc to cancel.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2972"
+    },
+    {
+     "name": "Distance measure (two clicks)",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "edit",
+      "delete"
+     ],
+     "conditions": [
+      "calibrated sheet for real units"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:106"
+    },
+    {
+     "name": "Length / polylength measure",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "edit",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:107"
+    },
+    {
+     "name": "Perimeter measure",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "edit",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:108"
+    },
+    {
+     "name": "Area measure",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "edit",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:109"
+    },
+    {
+     "name": "Count markers",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "edit",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:110"
+    },
+    {
+     "name": "Enter / double-click finishes multi-point draft",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "draft active"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2188"
+    }
+   ]
+  },
+  {
+   "surface": "Review: drawn markup kinds",
+   "entry": "Review > rail tools create these",
+   "elements": [
+    {
+     "name": "line markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "polyline markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "polygon markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "rect markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "ellipse markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "cloud markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "arc markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "dimension markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "text markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "callout markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "pen markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "highlight markup",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "copy",
+      "paste",
+      "duplicate",
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "PDF open"
+     ],
+     "source": "src/shared/markup/tools.matrix.js"
+    },
+    {
+     "name": "Eraser sweeps Pen/Highlight strokes only",
+     "kind": "drawn-object",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "Eraser tool"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:123"
+    },
+    {
+     "name": "Snapshot capture region",
+     "kind": "drawn-object",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Snapshot tool"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:124"
+    }
+   ]
+  },
+  {
+   "surface": "Review: Properties panel",
+   "entry": "Review > left rail bottom > Properties / Tool style",
+   "elements": [
+    {
+     "name": "Properties / Tool style header; kind readout",
+     "kind": "panel",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "markup selected, or drawable tool armed, or opened empty"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2757"
+    },
+    {
+     "name": "Close properties ✕ (also Esc)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "props open"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2772"
+    },
+    {
+     "name": "Nothing selected. Click a markup to see its properties.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "props open, nothing selected"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2780"
+    },
+    {
+     "name": "Line color (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=color"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Line weight (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=number 0.5-64"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Dash (solid/dashed/dotted) (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=enum"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Opacity (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=range 0-1"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Fill color (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=color"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Fill opacity (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=range"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Start arrow (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=bool"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "End arrow (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=bool"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Text size (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=number"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Text color (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=color"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Bold (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=bool"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Italic (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=bool"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Underline (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=bool"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Align (left/center/right) (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=enum"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Line spacing (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=number"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Padding (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=number"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    },
+    {
+     "name": "Show label (measure caption) (Properties)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "markup selected or tool armed",
+      "type=bool"
+     ],
+     "source": "src/shared/markup/PropertyPanel.jsx:108"
+    }
+   ]
+  },
+  {
+   "surface": "Review: takeoff panel",
+   "entry": "Review > rail > Takeoff",
+   "elements": [
+    {
+     "name": "Takeoff panel",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "Takeoff toggled on"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2979"
+    },
+    {
+     "name": "▸ Hide the takeoff panel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2988"
+    },
+    {
+     "name": "Sheet N calibrated / scale from sheet · verify / NOT TO SCALE / not calibrated — use Calibrate",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2994"
+    },
+    {
+     "name": "This sheet markup row (Select this markup on the sheet)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "markups on sheet"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3008"
+    },
+    {
+     "name": "Delete this markup × (row)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3013"
+    },
+    {
+     "name": "Nothing on this sheet yet.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "empty sheet"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3005"
+    },
+    {
+     "name": "All sheets — rollup (Area/Perimeter/Distance/Count)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3020"
+    },
+    {
+     "name": "uncalibrated sheets excluded warning",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "uncalibrated measures"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3028"
+    },
+    {
+     "name": "Delete selected (N) button",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "multi-select"
+     ],
+     "conditions": [
+      "selection"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3030"
+    }
+   ]
+  },
+  {
+   "surface": "Review: right-click menus",
+   "entry": "Review > canvas right-click on a markup",
+   "elements": [
+    {
+     "name": "Arrange context menu (role=menu, aria 'Arrange')",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "outside-click-dismiss",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "right-click hits a markup; blank canvas shows native menu"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3070"
+    },
+    {
+     "name": "Bring to Front (Ctrl+Shift+])",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "disabled at top of stack"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3064"
+    },
+    {
+     "name": "Bring Forward (Ctrl+])",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "disabled at top"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3065"
+    },
+    {
+     "name": "Send Backward (Ctrl+[)",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "disabled at bottom"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3066"
+    },
+    {
+     "name": "Send to Back (Ctrl+Shift+[)",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "disabled at bottom"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3067"
+    },
+    {
+     "name": "Edit text…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "text markup"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3087"
+    },
+    {
+     "name": "Add Leader",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "callout"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3095"
+    },
+    {
+     "name": "Delete Leader",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "callout; right-click landed on a leader line"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3099"
+    },
+    {
+     "name": "Delete (Del)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:3109"
+    },
+    {
+     "name": "Right-click keeps multi-selection when on a member",
+     "kind": "gesture",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [
+      "multi-selection"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2144"
+    }
+   ]
+  },
+  {
+   "surface": "Review: keyboard shortcuts (REVIEW_ITEMS)",
+   "entry": "Review > keyboard (also Shortcuts help)",
+   "elements": [
+    {
+     "name": "Undo (peels a mid-draft vertex first) Ctrl/⌘+Z",
+     "kind": "shortcut",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:225"
+    },
+    {
+     "name": "Redo Ctrl/⌘+Y or Ctrl/⌘+Shift+Z",
+     "kind": "shortcut",
+     "actions": [
+      "redo"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:227"
+    },
+    {
+     "name": "Copy the selected markup Ctrl/⌘+C",
+     "kind": "shortcut",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:229"
+    },
+    {
+     "name": "Cut the selected markup Ctrl/⌘+X",
+     "kind": "shortcut",
+     "actions": [
+      "copy",
+      "delete"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:231"
+    },
+    {
+     "name": "Paste at the cursor Ctrl/⌘+V",
+     "kind": "shortcut",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:233"
+    },
+    {
+     "name": "Bring forward one step Ctrl/⌘+] (Shift = to front)",
+     "kind": "shortcut",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:235"
+    },
+    {
+     "name": "Send backward one step Ctrl/⌘+[ (Shift = to back)",
+     "kind": "shortcut",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:237"
+    },
+    {
+     "name": "Temporary pan: hold Space, then drag",
+     "kind": "shortcut",
+     "actions": [
+      "pan"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:239"
+    },
+    {
+     "name": "Finish the current markup draft: Enter",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:241"
+    },
+    {
+     "name": "Close the open menu/panel, or cancel the current draft: Esc",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:243"
+    },
+    {
+     "name": "Delete the selected markup(s): Del/Backspace",
+     "kind": "shortcut",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:245"
+    },
+    {
+     "name": "Previous sheet: ← or Page Up",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:247"
+    },
+    {
+     "name": "Next sheet: → or Page Down",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "Review active",
+      "not typing in an input"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:249"
+    },
+    {
+     "name": "Delete/Backspace ignored right after leaving a panel field (keyScope)",
+     "kind": "shortcut",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "canvasTouch=FIELD"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2169"
+    }
+   ]
+  },
+  {
+   "surface": "Review: Stitcher",
+   "entry": "Review > toolbar > Stitch ▸ (mode=stitch)",
+   "elements": [
+    {
+     "name": "‹ Exit Stitch (data-testid exit-stitch)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "mode=stitch"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2347"
+    },
+    {
+     "name": "Open PDFs… (multiple)",
+     "kind": "button",
+     "actions": [
+      "upload",
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1060"
+    },
+    {
+     "name": "Pan / Distance / Area / Calibrate buttons",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1062"
+    },
+    {
+     "name": "↶ Undo / ↷ Redo",
+     "kind": "button",
+     "actions": [
+      "undo",
+      "redo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1066"
+    },
+    {
+     "name": "− / + zoom and % readout",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1069"
+    },
+    {
+     "name": "Crop blocks toggle",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1073"
+    },
+    {
+     "name": "Details toggle (detail-callout hotspots)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1074"
+    },
+    {
+     "name": "Stitcher cloud save badge + Reviews ▾",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1076"
+    },
+    {
+     "name": "Tray: Sheets / Logical sheets label; 'grouped' / 'all pages' switch",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "groups detected"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1090"
+    },
+    {
+     "name": "Tray row (stitch-tray-row) click adds group/sheet",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1100"
+    },
+    {
+     "name": "Open or drop a PDF set — it'll group the pages…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "no sheets"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1097"
+    },
+    {
+     "name": "Reading sheets… / Reading scanned sheet (OCR)…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "reading"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1096"
+    },
+    {
+     "name": "Placed sheet row: Align",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "not first sheet"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1370"
+    },
+    {
+     "name": "Placed sheet row: Remove",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1371"
+    },
+    {
+     "name": "⚠ Not aligned — Align before measuring",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "unaligned sheet"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1366"
+    },
+    {
+     "name": "Align 4-step prompts (click reference point #1 …)",
+     "kind": "notice",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "aligning"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1050"
+    },
+    {
+     "name": "Real length entry + Set (Stitcher calibrate)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "calibrate"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1217"
+    },
+    {
+     "name": "Composite key legend (Hide ×)",
+     "kind": "panel",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "legend open"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1243"
+    },
+    {
+     "name": "Steer banner dismiss ×",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1307"
+    },
+    {
+     "name": "Detail popup: Fit, Close (Esc)",
+     "kind": "dialog",
+     "actions": [
+      "close",
+      "escape-dismiss",
+      "zoom"
+     ],
+     "conditions": [
+      "detail callout clicked"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1324"
+    },
+    {
+     "name": "Delete this measurement ×",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "measurements"
+     ],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1397"
+    },
+    {
+     "name": "Drop PDFs on stitcher",
+     "kind": "gesture",
+     "actions": [
+      "upload"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/Stitcher.jsx:1054"
+    }
+   ]
+  },
+  {
+   "surface": "Review: Compare revisions view",
+   "entry": "Review > toolbar > ⇄ Compare…",
+   "elements": [
+    {
+     "name": "Compare revisions overlay",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "2 PDFs picked"
+     ],
+     "source": "src/workspaces/doc-review/CompareView.jsx:197"
+    },
+    {
+     "name": "Close ✕",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/CompareView.jsx:208"
+    },
+    {
+     "name": "Page steppers A/B",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "multi-page"
+     ],
+     "source": "src/workspaces/doc-review/CompareView.jsx:203"
+    },
+    {
+     "name": "Legend: Removed/Added/Changed/Unchanged counts",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/CompareView.jsx:211"
+    },
+    {
+     "name": "Wheel zoom / drag pan on canvas",
+     "kind": "gesture",
+     "actions": [
+      "zoom",
+      "pan"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/CompareView.jsx:221"
+    },
+    {
+     "name": "Auto-alignment low confidence warning",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "low confidence"
+     ],
+     "source": "src/workspaces/doc-review/CompareView.jsx:218"
+    },
+    {
+     "name": "Comparing revisions… / No differences found / error",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/CompareView.jsx:224"
+    }
+   ]
+  },
+  {
+   "surface": "Review: Word/text document editor (DocEditor)",
+   "entry": "Review > open .docx/.doc/.txt tab",
+   "elements": [
+    {
+     "name": "Undo",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Redo",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Find and replace (Find)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Bold",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Italic",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Underline",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Strikethrough",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Text color",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Highlight",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Remove highlight",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Bulleted list",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Numbered list",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Indent",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Outdent",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Insert table",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Add row below",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Add column right",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Delete row",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Delete column",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Delete table",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Track changes toggle",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Comment",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Review pane toggle",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Version history",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Save as Word document",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Word/text file open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:178"
+    },
+    {
+     "name": "Paragraph style / Font / Font size selects",
+     "kind": "field",
+     "actions": [
+      "select",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:187"
+    },
+    {
+     "name": "Find / Replace with fields, Previous/Next match, Aa Match case, Replace, Replace all, Close find",
+     "kind": "panel",
+     "actions": [
+      "edit",
+      "close"
+     ],
+     "conditions": [
+      "Find open"
+     ],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:287"
+    },
+    {
+     "name": "Changes and comments pane (Comment input, Reply input)",
+     "kind": "panel",
+     "actions": [
+      "edit",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/docEditor/DocEditor.jsx:331"
+    },
+    {
+     "name": "Read-only version bar (Restore / copy / back)",
+     "kind": "notice",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "viewing old version"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:2609"
+    }
+   ]
+  },
+  {
+   "surface": "Review: open / upload formats",
+   "entry": "Review > Open… or drop",
+   "elements": [
+    {
+     "name": "PDF open (renders sheets, title-block read, auto-calibrate from scale)",
+     "kind": "gesture",
+     "actions": [
+      "open",
+      "upload"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:48"
+    },
+    {
+     "name": "Word .docx/.doc and .txt open in document editor",
+     "kind": "gesture",
+     "actions": [
+      "open",
+      "upload"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/doc-review/DocReview.jsx:48"
+    },
+    {
+     "name": "DXF/DWG rejected in Review: 'isn't a PDF we can open — use a PDF, Word (.docx/.doc) or text (.txt) file'",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "user picks CAD file"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:738"
+    },
+    {
+     "name": "Open from Library (Shell intent: onOpenReviewInDocReview, history mode)",
+     "kind": "gesture",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "from Library"
+     ],
+     "source": "src/workspaces/doc-review/DocReview.jsx:1"
+    }
+   ]
+  },
+  {
+   "surface": "Library: route and shell",
+   "entry": "#/library (also #/project/<id>/library, #/org/library, #/all/library)",
+   "elements": [
+    {
+     "name": "Library route",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "signed-in required for content"
+     ],
+     "source": "src/app/route.js:54"
+    },
+    {
+     "name": "Org scope: #/org/library (breadcrumb Organization)",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "org scope"
+     ],
+     "source": "src/workspaces/library/Library.jsx:262"
+    },
+    {
+     "name": "All-projects scope #/all/library (cross)",
+     "kind": "route",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "cross"
+     ],
+     "source": "src/workspaces/library/Library.jsx:262"
+    },
+    {
+     "name": "Sign in to see your files (empty state)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "signed-out"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:761"
+    },
+    {
+     "name": "Pick a project to see its files (empty state)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "no project"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:765"
+    },
+    {
+     "name": "Drop notice: Couldn't add … — open a project first (Dismiss ✕)",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "home, file dropped"
+     ],
+     "source": "src/workspaces/library/Library.jsx:306"
+    },
+    {
+     "name": "Organizer migration banner (running/done/error): Sign in, Retry, Dismiss ✕",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "one-time per account"
+     ],
+     "source": "src/workspaces/library/Library.jsx:322"
+    }
+   ]
+  },
+  {
+   "surface": "Library: home",
+   "entry": "Library > no project selected (signed in)",
+   "elements": [
+    {
+     "name": "Your Library home (empty copy: Pin the folders and drawings…)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "nothing pinned/recent"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:333"
+    },
+    {
+     "name": "↺ Recently deleted · N",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [
+      "deleted rows exist"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:297"
+    },
+    {
+     "name": "Pinned folder card (Open this folder in its project)",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "pinned folders"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:102"
+    },
+    {
+     "name": "Pinned/Recent file card (Open in Review)",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:74"
+    },
+    {
+     "name": "Unpin ★",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "pinned"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:91"
+    },
+    {
+     "name": "Recent card + trash delete",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "delete"
+     ],
+     "conditions": [
+      "recent"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:120"
+    },
+    {
+     "name": "Unfiled card: Version history",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "unfiled"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:131"
+    },
+    {
+     "name": "Unfiled card: Move “title” to a project (select)",
+     "kind": "field",
+     "actions": [
+      "move",
+      "select"
+     ],
+     "conditions": [
+      "unfiled; projects exist"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:133"
+    },
+    {
+     "name": "Unfiled note (moved/couldn't move)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:364"
+    },
+    {
+     "name": "Project card (Open this project's files)",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:394"
+    },
+    {
+     "name": "Record-only site card (Open this site's files)",
+     "kind": "list-row",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "tracked sites"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:415"
+    },
+    {
+     "name": "Loading your files…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "loading"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:313"
+    },
+    {
+     "name": "open note alert",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "open failed"
+     ],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:316"
+    },
+    {
+     "name": "To add drawings, open a project — … (dashed note)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/library/components/LibraryHome.jsx:430"
+    }
+   ]
+  },
+  {
+   "surface": "Library: FolderTree rail",
+   "entry": "Library > project > left rail (folder mode: signed-in + project)",
+   "elements": [
+    {
+     "name": "<Project> · Folders header",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FolderTree.jsx:447"
+    },
+    {
+     "name": "All files (clears folder filter; drop target = auto-sort)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "embedded"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:478"
+    },
+    {
+     "name": "Folder row (title: <name> — right-click for options)",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "open",
+      "drag",
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FolderTree.jsx:353"
+    },
+    {
+     "name": "Expand / Collapse caret",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "has children"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:395"
+    },
+    {
+     "name": "Folder name double-click: select + expand",
+     "kind": "gesture",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [
+      "embedded"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:343"
+    },
+    {
+     "name": "Folder rename inline input (Enter commits, Esc cancels, blur commits)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "rename active"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:402"
+    },
+    {
+     "name": "Folder move inline select (target list)",
+     "kind": "field",
+     "actions": [
+      "move",
+      "select"
+     ],
+     "conditions": [
+      "Move active"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:410"
+    },
+    {
+     "name": "Pinned ★ marker / rolled-up file count",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FolderTree.jsx:425"
+    },
+    {
+     "name": "Drop files onto folder row (OS files or in-app file row)",
+     "kind": "gesture",
+     "actions": [
+      "upload",
+      "move",
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FolderTree.jsx:388"
+    },
+    {
+     "name": "Folder actions context menu (right-click row) — header shows folder name",
+     "kind": "dialog",
+     "actions": [
+      "open",
+      "outside-click-dismiss",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "row"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:584"
+    },
+    {
+     "name": "Pin to Library home / Unpin from Library home",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "row, onTogglePin"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:595"
+    },
+    {
+     "name": "New folder (inside row)",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "row"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:600"
+    },
+    {
+     "name": "Rename",
+     "kind": "context-menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [
+      "row"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:603"
+    },
+    {
+     "name": "Move",
+     "kind": "context-menu-item",
+     "actions": [
+      "move"
+     ],
+     "conditions": [
+      "row"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:606"
+    },
+    {
+     "name": "Delete",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "row"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:609"
+    },
+    {
+     "name": "Empty tree space right-click -> Folders menu: New folder (top level)",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "empty space"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:470"
+    },
+    {
+     "name": "Delete “<folder>”? dialog (contents listing; Cancel / Delete)",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "close",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "after Delete"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:670"
+    },
+    {
+     "name": "Create the standard N-folder structure",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "no folders; preview"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:523"
+    },
+    {
+     "name": "Couldn't load folders — Try again",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "load failed"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:512"
+    },
+    {
+     "name": "Folder tree error alert + dismiss",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FolderTree.jsx:461"
+    },
+    {
+     "name": "Drive status badge: Synced / syncing / off / error",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FolderTree.jsx:625"
+    },
+    {
+     "name": "Sync now / Retry (Force full re-check)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "drive state not syncing"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:651"
+    },
+    {
+     "name": "Sign in (Drive)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "drive sign-in error"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:645"
+    },
+    {
+     "name": "Sign in to use project folders / Pick a project",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "signed-out / no project"
+     ],
+     "source": "src/workspaces/library/components/FolderTree.jsx:320"
+    },
+    {
+     "name": "Esc closes folder menu",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:258"
+    },
+    {
+     "name": "Folder rename Enter commits / Esc cancels",
+     "kind": "shortcut",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:260"
+    }
+   ]
+  },
+  {
+   "surface": "Library: FileBrowser toolbar & list",
+   "entry": "Library > project > right pane",
+   "elements": [
+    {
+     "name": "Search name, sheet number, or title… (Esc clears)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:858"
+    },
+    {
+     "name": "Sort select (Newest first / Name A–Z)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:863"
+    },
+    {
+     "name": "Upload files (multiple, any type)",
+     "kind": "button",
+     "actions": [
+      "upload"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:869"
+    },
+    {
+     "name": "Upload a folder (webkitdirectory)",
+     "kind": "button",
+     "actions": [
+      "upload"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:870"
+    },
+    {
+     "name": "⚑ Needs filing · N",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:872"
+    },
+    {
+     "name": "↺ Recently deleted · N",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "open"
+     ],
+     "conditions": [
+      "deleted rows exist or view open"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:883"
+    },
+    {
+     "name": "Show superseded checkbox",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "non-folder-mode tree"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:838"
+    },
+    {
+     "name": "Category tree (All files / category / sub rows) with caret",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [
+      "not folder mode"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:816"
+    },
+    {
+     "name": "File row (Open to review / mark up; Open in the document editor; Not a PDF — click for Download option)",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "select",
+      "drag",
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1005"
+    },
+    {
+     "name": "File row drag onto a tree folder",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "move"
+     ],
+     "conditions": [
+      "folder mode with folders"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1007"
+    },
+    {
+     "name": "File row ContextMenu key / Shift+F10",
+     "kind": "shortcut",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "row focused"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1010"
+    },
+    {
+     "name": "Badges: discipline, file type, sheet number, superseded, needs filing, on the map, reference",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1035"
+    },
+    {
+     "name": "☆/★ Pin to / Unpin from the Library home",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1049"
+    },
+    {
+     "name": "Open to place this drawing on the map",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "spatial PDF not on the map"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1055"
+    },
+    {
+     "name": "⋯ More actions (library-file-kebab)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1058"
+    },
+    {
+     "name": "Drop-anywhere overlay: Drop to file into <target>",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "drag over"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1106"
+    },
+    {
+     "name": "Empty: Drop files anywhere — Choose files / Choose a folder",
+     "kind": "button",
+     "actions": [
+      "upload"
+     ],
+     "conditions": [
+      "empty list"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1076"
+    },
+    {
+     "name": "Nothing waiting to be filed / No files match “q”",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:984"
+    },
+    {
+     "name": "Loading…",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:980"
+    },
+    {
+     "name": "Couldn't refresh your files — Try again / Dismiss",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "refresh failed"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:897"
+    },
+    {
+     "name": "Move notice / Folder read summary / Download notice dismissers",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:907"
+    },
+    {
+     "name": "Pending download consent: Download / Cancel",
+     "kind": "notice",
+     "actions": [
+      "download",
+      "close"
+     ],
+     "conditions": [
+      "non-PDF row clicked"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:936"
+    }
+   ]
+  },
+  {
+   "surface": "Library: file row context menu",
+   "entry": "Library > file row right-click / ⋯ (role=menu 'Actions for <title>')",
+   "elements": [
+    {
+     "name": "Open (or Open in Spreadsheet for spreadsheet rows)",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/lib/fileMove.js:53"
+    },
+    {
+     "name": "Download",
+     "kind": "context-menu-item",
+     "actions": [
+      "download"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/lib/fileMove.js:53"
+    },
+    {
+     "name": "Move to…",
+     "kind": "context-menu-item",
+     "actions": [
+      "move"
+     ],
+     "conditions": [
+      "folder mode"
+     ],
+     "source": "src/workspaces/library/lib/fileMove.js:54"
+    },
+    {
+     "name": "Rename…",
+     "kind": "context-menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/lib/fileMove.js:55"
+    },
+    {
+     "name": "Share link",
+     "kind": "context-menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/lib/fileMove.js:55"
+    },
+    {
+     "name": "Versions",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "PDF/doc row, history available"
+     ],
+     "source": "src/workspaces/library/lib/fileMove.js:56"
+    },
+    {
+     "name": "Pin to Library home / Unpin from Library home",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/lib/fileMove.js:57"
+    },
+    {
+     "name": "Place on the map",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "spatial PDF not mapped"
+     ],
+     "source": "src/workspaces/library/lib/fileMove.js:58"
+    },
+    {
+     "name": "Delete",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/lib/fileMove.js:59"
+    },
+    {
+     "name": "Inline rename input (aria Rename <title>; Enter commits, Esc cancels)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "Rename… chosen"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1019"
+    },
+    {
+     "name": "Move to: folder select + Move + Cancel (library-move-row)",
+     "kind": "field",
+     "actions": [
+      "move",
+      "select",
+      "close"
+     ],
+     "conditions": [
+      "Move to… chosen"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1150"
+    },
+    {
+     "name": "Share row: Link (read-only) Copy / Done / Close",
+     "kind": "field",
+     "actions": [
+      "copy",
+      "close",
+      "export"
+     ],
+     "conditions": [
+      "Share link chosen"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1224"
+    },
+    {
+     "name": "Re-file row: Category select, Discipline… , File this document",
+     "kind": "field",
+     "actions": [
+      "select",
+      "edit"
+     ],
+     "conditions": [
+      "needs filing or re-file"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1197"
+    }
+   ]
+  },
+  {
+   "surface": "Library: upload queue / auto-filing",
+   "entry": "Library > drop/upload files (upload-tray)",
+   "elements": [
+    {
+     "name": "Drop files anywhere on the pane (auto-file by title block when All files selected; into selected folder otherwise)",
+     "kind": "gesture",
+     "actions": [
+      "upload",
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:548"
+    },
+    {
+     "name": "Upload tray item statuses: Reading title block… / Uploading N% / Recording the file… / Filed · target / Already filed here",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "during/after upload"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1268"
+    },
+    {
+     "name": "Needs filing — confirm a discipline + Triage",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "status needs_filing"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1270"
+    },
+    {
+     "name": "Failed / Couldn't read this file + Dismiss",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "failed/rejected"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1306"
+    },
+    {
+     "name": "Duplicate: Replace existing / Keep both / Cancel",
+     "kind": "button",
+     "actions": [
+      "upload",
+      "delete"
+     ],
+     "conditions": [
+      "duplicate detected"
+     ],
+     "source": "src/workspaces/library/components/FileBrowser.jsx:1307"
+    }
+   ]
+  },
+  {
+   "surface": "Library: Recently deleted (trash)",
+   "entry": "Library > ↺ Recently deleted",
+   "elements": [
+    {
+     "name": "Recently deleted list (deleted-row)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/ReviewTrash.jsx:150"
+    },
+    {
+     "name": "Restore (Put this file back in the Library)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/ReviewTrash.jsx:168"
+    },
+    {
+     "name": "Permanently delete → Delete forever — markups too? ✓ confirm / Cancel",
+     "kind": "button",
+     "actions": [
+      "delete",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/ReviewTrash.jsx:173"
+    },
+    {
+     "name": "Trash notice (Dismiss)",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "delete/restore failed"
+     ],
+     "source": "src/workspaces/library/components/ReviewTrash.jsx:95"
+    },
+    {
+     "name": "Undo toast (Put it right back / Dismiss)",
+     "kind": "notice",
+     "actions": [
+      "undo",
+      "close"
+     ],
+     "conditions": [
+      "after delete"
+     ],
+     "source": "src/workspaces/library/components/ReviewTrash.jsx:134"
+    },
+    {
+     "name": "Row trash delete arm + confirm (Yes — move it)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/library/components/ReviewTrash.jsx:193"
+    }
+   ]
+  }
+ ]
+}

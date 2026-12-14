@@ -1,0 +1,2868 @@
+{
+ "module": "Site Planner — canvas, tools & objects",
+ "surfaces": [
+  {
+   "surface": "Right tool rail — Tools",
+   "entry": "Site Planner > canvas > right rail > TOOLS",
+   "elements": [
+    {
+     "name": "Select (V)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23642"
+    },
+    {
+     "name": "Select multiple (M)",
+     "kind": "button",
+     "actions": [
+      "select",
+      "multi-select",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23643"
+    },
+    {
+     "name": "Tools (phone edge tab)",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23600"
+    },
+    {
+     "name": "Panels (phone edge tab, opens left rail)",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "outside-click-dismiss"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23766"
+    },
+    {
+     "name": "Aerial isn't calibrated — distances may be wrong.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Measure tool armed",
+      "uncalibrated aerial"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23960"
+    }
+   ]
+  },
+  {
+   "surface": "Right tool rail — Parcel tools ▾",
+   "entry": "Site Planner > right rail > Parcel tools (row and ▾ both open the same flyout)",
+   "elements": [
+    {
+     "name": "Parcel tools",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "outside-click-dismiss",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23662"
+    },
+    {
+     "name": "Parcel tools ▾ (aria-label Parcel tools)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23662"
+    },
+    {
+     "name": "Add land (heading)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:40"
+    },
+    {
+     "name": "Draw a parcel — Click its corners on the map",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:82"
+    },
+    {
+     "name": "Pick county lots — Click lots to add them",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:83"
+    },
+    {
+     "name": "From a deed — Type the metes and bounds calls",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:84"
+    },
+    {
+     "name": "Find by address",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:85"
+    },
+    {
+     "name": "Edit (heading) > Split",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "needs a parcel"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:87"
+    },
+    {
+     "name": "Combine",
+     "kind": "menu-item",
+     "actions": [
+      "edit",
+      "multi-select"
+     ],
+     "conditions": [
+      "needs 2+ parcels"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:88"
+    },
+    {
+     "name": "Edit corners",
+     "kind": "menu-item",
+     "actions": [
+      "edit",
+      "toggle"
+     ],
+     "conditions": [
+      "needs a parcel"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:89"
+    },
+    {
+     "name": "This parcel > Lock boundary (switch)",
+     "kind": "toggle",
+     "actions": [
+      "lock",
+      "toggle"
+     ],
+     "conditions": [
+      "parcel selected"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:91"
+    },
+    {
+     "name": "Count in yield totals (switch)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "parcel selected"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:92"
+    },
+    {
+     "name": "Show acreage label (switch)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "parcel selected"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:93"
+    },
+    {
+     "name": "Reset label position",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "label was dragged"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:94"
+    },
+    {
+     "name": "Properties — Setbacks, style and record (Land ›)",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "parcel selected"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:95"
+    },
+    {
+     "name": "Delete parcel (Del)",
+     "kind": "menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [
+      "parcel selected",
+      "works on locked parcel (constraint 31)"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelActions.js:97"
+    },
+    {
+     "name": "Edit-corners banner: Unlock / Split / Done",
+     "kind": "button",
+     "actions": [
+      "lock",
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "boundary edit mode"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23560"
+    }
+   ]
+  },
+  {
+   "surface": "Right tool rail — Measure ▾",
+   "entry": "Site Planner > right rail > Measure / Measure ▾",
+   "elements": [
+    {
+     "name": "Measure",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23716"
+    },
+    {
+     "name": "Measure mode: <current> ▾ (pill)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23716"
+    },
+    {
+     "name": "Length — Two clicks, straight line",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/RailMenus.jsx:131"
+    },
+    {
+     "name": "Polylength — Click points; double-click or Enter to finish",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/plannerConstants.js:142"
+    },
+    {
+     "name": "Area — Click corners; double-click to close",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/plannerConstants.js:142"
+    },
+    {
+     "name": "Count — Click each item; double-click or Enter to finish",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/plannerConstants.js:142"
+    }
+   ]
+  },
+  {
+   "surface": "Right tool rail — Site elements",
+   "entry": "Site Planner > right rail > SITE ELEMENTS",
+   "elements": [
+    {
+     "name": "Building",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23744"
+    },
+    {
+     "name": "Building ▾ (Dock layout)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23744"
+    },
+    {
+     "name": "Dock layout: Single-load (1 side)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23752"
+    },
+    {
+     "name": "Dock layout: Cross-dock (2 sides)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23752"
+    },
+    {
+     "name": "Dock layout: No docks",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23752"
+    },
+    {
+     "name": "Parking",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23772"
+    },
+    {
+     "name": "Parking ▾ (type pill, shows stall W×D)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23772"
+    },
+    {
+     "name": "Car parking — Free draw (any size)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23785"
+    },
+    {
+     "name": "Car parking — Single row (<depth> deep)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23785"
+    },
+    {
+     "name": "Car parking — Double row (<depth> deep)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23785"
+    },
+    {
+     "name": "Trailer parking",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23788"
+    },
+    {
+     "name": "Road",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23799"
+    },
+    {
+     "name": "Road ▾ (width pill)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23799"
+    },
+    {
+     "name": "Road width presets (24/26/30/36/40 ft, from Standards → Roads)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23815"
+    },
+    {
+     "name": "Custom width… / Custom — N′",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23820"
+    },
+    {
+     "name": "Custom road width (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Custom width open"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23824"
+    },
+    {
+     "name": "Design cross-section… / Cross-section — N′",
+     "kind": "menu-item",
+     "actions": [
+      "select",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23835"
+    },
+    {
+     "name": "✕ Back to a plain width",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "cross-section active"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23838"
+    },
+    {
+     "name": "Paving",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23850"
+    },
+    {
+     "name": "Detention Pond",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23850"
+    },
+    {
+     "name": "Easement",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23858"
+    },
+    {
+     "name": "Easement ▾ Input mode: Centerline + width",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23863"
+    },
+    {
+     "name": "Easement ▾ Input mode: Boundary polygon",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23863"
+    },
+    {
+     "name": "Easement ▾ Input mode: Offset from parcel edge",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23863"
+    },
+    {
+     "name": "Easement ▾ Width (ft)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "mode is not Boundary"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23867"
+    },
+    {
+     "name": "Easement ▾ Type (default): Utility / PUE, Sanitary Sewer, Storm / Drainage, Water, Pipeline, Access / Ingress-Egress, Aerial / Overhead, Temporary Construction, Other",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/easements.js:31"
+    },
+    {
+     "name": "Easement rules ▸ (toggle) with Jurisdiction select, Water easement ft, verified/VERIFY checkbox, Request criteria for this county →",
+     "kind": "panel",
+     "actions": [
+      "toggle",
+      "edit"
+     ],
+     "conditions": [
+      "site has origin"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23880"
+    }
+   ]
+  },
+  {
+   "surface": "Right tool rail — Markup",
+   "entry": "Site Planner > right rail > MARKUP",
+   "elements": [
+    {
+     "name": "Polyline (⇧N)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23954"
+    },
+    {
+     "name": "Line (L)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23954"
+    },
+    {
+     "name": "Rectangle (R)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23954"
+    },
+    {
+     "name": "Ellipse (E)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23954"
+    },
+    {
+     "name": "Polygon (⇧P)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23954"
+    },
+    {
+     "name": "Cloud (C)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23954"
+    },
+    {
+     "name": "Callout (Q)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23957"
+    },
+    {
+     "name": "Text (T)",
+     "kind": "button",
+     "actions": [
+      "create",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23958"
+    }
+   ]
+  },
+  {
+   "surface": "Canvas chrome",
+   "entry": "Site Planner > canvas corners / header toolbar",
+   "elements": [
+    {
+     "name": "Zoom in",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23379"
+    },
+    {
+     "name": "Zoom out",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23380"
+    },
+    {
+     "name": "Zoom to fit",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:23381"
+    },
+    {
+     "name": "Undo",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "disabled when nothing to undo"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:19978"
+    },
+    {
+     "name": "Recent actions to undo (▾ history list)",
+     "kind": "menu-item",
+     "actions": [
+      "undo",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "disabled when nothing to undo",
+      "hover highlights run of N steps"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:19979"
+    },
+    {
+     "name": "Redo",
+     "kind": "button",
+     "actions": [
+      "redo"
+     ],
+     "conditions": [
+      "disabled when nothing to redo"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20003"
+    },
+    {
+     "name": "Recent actions to redo (▾ history list)",
+     "kind": "menu-item",
+     "actions": [
+      "redo",
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20004"
+    },
+    {
+     "name": "File ▾ > File · Export PNG",
+     "kind": "menu-item",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20028"
+    },
+    {
+     "name": "File ▾ > File · Download PDF / pick frame…",
+     "kind": "menu-item",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20029"
+    },
+    {
+     "name": "File ▾ > File · Export to Google Earth (KMZ)",
+     "kind": "menu-item",
+     "actions": [],
+     "conditions": [
+      "needs map origin"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20031"
+    },
+    {
+     "name": "File ▾ > File · Export with 3D buildings",
+     "kind": "menu-item",
+     "actions": [],
+     "conditions": [
+      "needs map origin"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:20032"
+    },
+    {
+     "name": "3D — open the full-screen 3D cut-and-fill view of the grading",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "owner-only (grading)",
+      "grading finished calculating"
+     ],
+     "source": "src/workspaces/site-planner/components/View3dButton.jsx:23"
+    },
+    {
+     "name": "3D view dialog (3D grading view): Close 3D view, Height stretch k×, Existing ground, Slice, Reset view, Cut/Fill/Untouched legend, compass, Reload/Close on error",
+     "kind": "dialog",
+     "actions": [
+      "escape-dismiss",
+      "toggle",
+      "drag"
+     ],
+     "conditions": [
+      "owner-only (grading)"
+     ],
+     "source": "src/workspaces/site-planner/components/Grading3DViewer.jsx:190"
+    },
+    {
+     "name": "Properties bottom sheet handle",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "resize"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17635"
+    },
+    {
+     "name": "Active-vertex / on-canvas banners (Add Leader hint, align hint, deed POB toast with Cancel/Align to parcel/Dismiss, overlay calibrate Apply N pts/Cancel)",
+     "kind": "notice",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "mode-dependent"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25456"
+    }
+   ]
+  },
+  {
+   "surface": "Drawn objects",
+   "entry": "Site Planner > canvas (create via right rail tools)",
+   "elements": [
+    {
+     "name": "Building (el: building) — rect drag or polygon clicks; resize corner/edge handles, rotate handle, Reshape footprint, bump-outs, dock zones, docks, drive-in ramps",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "group",
+      "snap",
+      "resize",
+      "rotate"
+     ],
+     "conditions": [
+      "locked blocks drag/resize/rotate; Delete still works"
+     ],
+     "source": "e2e/elementCapabilities.table.js:105"
+    },
+    {
+     "name": "Paving / Drive / Truck court (el: paving)",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "group",
+      "snap",
+      "resize",
+      "rotate"
+     ],
+     "conditions": [
+      "locked"
+     ],
+     "source": "e2e/elementCapabilities.table.js:118"
+    },
+    {
+     "name": "Road (el: road) — centerline, width, cross-section, per-vertex curve, roundabout at terminus, T-intersection branch, ROW band, taper",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "group",
+      "snap",
+      "resize"
+     ],
+     "conditions": [
+      "no rotate / size box (na)",
+      "locked road never follows"
+     ],
+     "source": "e2e/elementCapabilities.table.js:123"
+    },
+    {
+     "name": "Car Parking (el: parking) — single/double row presets, free draw, split rows/aisles, trims to roads",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "group",
+      "snap",
+      "resize",
+      "rotate"
+     ],
+     "conditions": [
+      "locked"
+     ],
+     "source": "e2e/elementCapabilities.table.js:131"
+    },
+    {
+     "name": "Trailer Parking (el: trailer) — show/hide label",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "group",
+      "snap",
+      "resize",
+      "rotate"
+     ],
+     "conditions": [
+      "locked"
+     ],
+     "source": "e2e/elementCapabilities.table.js:136"
+    },
+    {
+     "name": "Detention Pond (el: pond) — Pond settings, Sizing assistant, Set purpose",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "group",
+      "snap",
+      "resize",
+      "rotate"
+     ],
+     "conditions": [
+      "locked"
+     ],
+     "source": "e2e/elementCapabilities.table.js:141"
+    },
+    {
+     "name": "Sidewalk / Landscape buffer (el: sidewalk, landscape) — created via dock zones or Turn into sidewalk/landscape buffer; dock-zone buffers, court, trailer",
+     "kind": "drawn-object",
+     "actions": [
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select"
+     ],
+     "conditions": [
+      "attached to building dock sides"
+     ],
+     "source": "src/workspaces/site-planner/lib/planStyle.js:30"
+    },
+    {
+     "name": "Drive-in ramp (el: driveInRamp) — added via ramp glyph 'Add drive-in ramp' on a building wall",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo"
+     ],
+     "conditions": [
+      "position derived from wall; drag only selects"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:10965"
+    },
+    {
+     "name": "Line markup (mline)",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "resize",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "snap"
+     ],
+     "conditions": [
+      "no fill/size/rotate (na)"
+     ],
+     "source": "e2e/elementCapabilities.table.js:151"
+    },
+    {
+     "name": "Polyline markup (mpolyline)",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "resize",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "snap"
+     ],
+     "conditions": [
+      "vertex add (+) / Shift-click delete"
+     ],
+     "source": "e2e/elementCapabilities.table.js:161"
+    },
+    {
+     "name": "Polygon markup (mpolygon)",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "resize",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "snap"
+     ],
+     "conditions": [
+      "unfilled = clickable only on outline (constraint 61)"
+     ],
+     "source": "e2e/elementCapabilities.table.js:171"
+    },
+    {
+     "name": "Rectangle markup (mrect)",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "group",
+      "snap",
+      "resize",
+      "rotate"
+     ],
+     "conditions": [
+      "Shift = square"
+     ],
+     "source": "e2e/elementCapabilities.table.js:180"
+    },
+    {
+     "name": "Ellipse markup (mellipse)",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "group",
+      "snap",
+      "resize",
+      "rotate"
+     ],
+     "conditions": [
+      "Shift = circle"
+     ],
+     "source": "e2e/elementCapabilities.table.js:185"
+    },
+    {
+     "name": "Revision cloud (mcloud) — click or freehand drag, Arc size in Properties",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "resize",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "snap"
+     ],
+     "conditions": [],
+     "source": "e2e/elementCapabilities.table.js:190"
+    },
+    {
+     "name": "Easement (markup kind easement) — centerline+width / boundary / parcel-edge offset; label with Show/Hide area & Snap back to strip",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "resize",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "snap"
+     ],
+     "conditions": [
+      "no rotate (derived corridor)"
+     ],
+     "source": "e2e/elementCapabilities.table.js:199"
+    },
+    {
+     "name": "Deed (metes & bounds) (markup kind encumbrance) — plotted from deed text; Align to county parcel, Use as parcel boundary, Convert to overlay",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "copy",
+      "duplicate",
+      "lock",
+      "reorder"
+     ],
+     "conditions": [
+      "deed group with exceptions"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:168"
+    },
+    {
+     "name": "Callout (callouts) — click target then text box; multi-leader, Add/Delete Leader, width/height handles, rotate handle",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "resize",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select"
+     ],
+     "conditions": [
+      "blank callout discarded",
+      "double-click edits text",
+      "Alt+Z autosize"
+     ],
+     "source": "e2e/elementCapabilities.table.js:212"
+    },
+    {
+     "name": "Text box (callouts, noLeader)",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "resize",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select"
+     ],
+     "conditions": [
+      "Alt+Z autosize"
+     ],
+     "source": "e2e/elementCapabilities.table.js:222"
+    },
+    {
+     "name": "Measurement (measures) — Length / Polylength / Area / Count",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "drag",
+      "resize",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder",
+      "multi-select",
+      "snap"
+     ],
+     "conditions": [
+      "no rotate/dash/fill (na)"
+     ],
+     "source": "e2e/elementCapabilities.table.js:234"
+    },
+    {
+     "name": "Parcel (parcels) — draw, county pick, deed, address; split, combine, edit corners, lock, active, acreage chip",
+     "kind": "drawn-object",
+     "actions": [
+      "create",
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "redo",
+      "copy",
+      "paste",
+      "lock",
+      "multi-select"
+     ],
+     "conditions": [
+      "no duplicate/arrange/rotate/size (na)",
+      "locked parcel still deletes"
+     ],
+     "source": "e2e/elementCapabilities.table.js:248"
+    },
+    {
+     "name": "Sheet overlay (site_plan_overlays / sheetOverlays) — drag/scale/rotate handles (overlay-scale, overlay-rotate)",
+     "kind": "drawn-object",
+     "actions": [
+      "select",
+      "edit",
+      "delete",
+      "undo",
+      "drag",
+      "resize",
+      "rotate",
+      "copy",
+      "paste",
+      "duplicate",
+      "lock",
+      "reorder"
+     ],
+     "conditions": [
+      "Lock blocks only direct map drag (constraint 24)"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17350"
+    },
+    {
+     "name": "Group (groupId) — Group selection, Ungroup, Duplicate group; double-click to edit one member",
+     "kind": "drawn-object",
+     "actions": [
+      "select",
+      "drag",
+      "group",
+      "copy",
+      "paste",
+      "duplicate",
+      "delete",
+      "undo"
+     ],
+     "conditions": [
+      "inside group"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:6825"
+    }
+   ]
+  },
+  {
+   "surface": "Canvas gestures",
+   "entry": "Site Planner > canvas (mouse / touch)",
+   "elements": [
+    {
+     "name": "Place: drag rectangle (building, paving, parking, trailer, pond, markup rect/ellipse/line)",
+     "kind": "gesture",
+     "actions": [
+      "create",
+      "snap"
+     ],
+     "conditions": [
+      "tool armed"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:7022"
+    },
+    {
+     "name": "Place: click points, double-click / Enter / click first dot to close (polygon-type tools)",
+     "kind": "gesture",
+     "actions": [
+      "create",
+      "snap"
+     ],
+     "conditions": [
+      "tool armed"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:116"
+    },
+    {
+     "name": "Road/easement: click centerline points, Enter or double-click to finish, Backspace removes last point, Esc cancels",
+     "kind": "gesture",
+     "actions": [
+      "create",
+      "undo",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "Road or Easement tool"
+     ],
+     "source": "src/workspaces/site-planner/lib/plannerConstants.js:127"
+    },
+    {
+     "name": "Constrain a drag while drawing — Shift + drag (square / circle / 45°)",
+     "kind": "gesture",
+     "actions": [
+      "create",
+      "snap"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:115"
+    },
+    {
+     "name": "Close a shape back to its own start — Click the first dot",
+     "kind": "gesture",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:117"
+    },
+    {
+     "name": "Select: click",
+     "kind": "gesture",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "unfilled/unhatched shape selectable only on outline"
+     ],
+     "source": "src/workspaces/site-planner/lib/markupPick.js"
+    },
+    {
+     "name": "Multi-select: Shift-click add, Ctrl/⌘-click toggle, marquee drag (Select multiple / M)",
+     "kind": "gesture",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/plannerConstants.js:117"
+    },
+    {
+     "name": "Move / drag selection (snap aligns only; never bonds)",
+     "kind": "gesture",
+     "actions": [
+      "drag",
+      "snap"
+     ],
+     "conditions": [
+      "locked blocks"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:11104"
+    },
+    {
+     "name": "Place or drag freely ignoring snap — Alt + drag",
+     "kind": "gesture",
+     "actions": [
+      "snap",
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:122"
+    },
+    {
+     "name": "Resize handles (corner / edge)",
+     "kind": "drag-handle",
+     "actions": [
+      "resize"
+     ],
+     "conditions": [
+      "single selected object",
+      "locked blocks"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:16834"
+    },
+    {
+     "name": "Rotate handle",
+     "kind": "drag-handle",
+     "actions": [
+      "rotate"
+     ],
+     "conditions": [
+      "single selected object",
+      "locked blocks"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:16831"
+    },
+    {
+     "name": "Callout handles: width, height, tip (leader aim), elbow, rotate",
+     "kind": "drag-handle",
+     "actions": [
+      "resize",
+      "rotate",
+      "drag"
+     ],
+     "conditions": [
+      "callout selected"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17405"
+    },
+    {
+     "name": "Measurement vertex handle",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "edit"
+     ],
+     "conditions": [
+      "measure selected"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:17478"
+    },
+    {
+     "name": "Add a vertex on an edge — click the + on the edge",
+     "kind": "gesture",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "vertex-editable object selected"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:118"
+    },
+    {
+     "name": "Delete a vertex — Shift + click the vertex",
+     "kind": "gesture",
+     "actions": [
+      "edit",
+      "delete",
+      "undo"
+     ],
+     "conditions": [
+      "above minimum point count"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:119"
+    },
+    {
+     "name": "Double-click: edit text / open Properties / finish polygon",
+     "kind": "gesture",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:116"
+    },
+    {
+     "name": "Edit one member of a group in place — double-click inside the group",
+     "kind": "gesture",
+     "actions": [
+      "edit",
+      "select"
+     ],
+     "conditions": [
+      "inside group"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:121"
+    },
+    {
+     "name": "Choose which overlapping feature to act on — hold Alt, ↑/↓ highlight, Enter pick, Escape dismiss",
+     "kind": "gesture",
+     "actions": [
+      "select",
+      "keyboard-nav",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "overlapping stack"
+     ],
+     "source": "src/shared/keyboard/shortcutsData.js:123"
+    },
+    {
+     "name": "Hold Space and drag to pan; middle drag pans",
+     "kind": "gesture",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:91"
+    },
+    {
+     "name": "Wheel / pinch zoom; two-finger pan",
+     "kind": "gesture",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "touch"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:3038"
+    },
+    {
+     "name": "Right-click a feature opens its actions menu",
+     "kind": "gesture",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/shared/keyboard/shortcutsData.js:120"
+    },
+    {
+     "name": "Drive/road follows a parking field on a small move, lets go on a big one",
+     "kind": "gesture",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [
+      "unlocked road"
+     ],
+     "source": "src/workspaces/site-planner/lib/driveFollow.js"
+    },
+    {
+     "name": "Notice: ⚠ The keyboard is still on the panel. Click the plan, then press Delete.",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "focus in Properties field"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:262"
+    }
+   ]
+  },
+  {
+   "surface": "Right-click: element menu (typeMenu)",
+   "entry": "Site Planner > right-click a building / road / parking / trailer / pond / paving / sidewalk / landscape",
+   "elements": [
+    {
+     "name": "Add a road from here",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "parking field edge"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25639"
+    },
+    {
+     "name": "Add control point",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "click on an edge"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25647"
+    },
+    {
+     "name": "Add a T-intersection here",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "centerline road",
+      "unlocked"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25649"
+    },
+    {
+     "name": "Type > Turn into sidewalk / Turn into landscape buffer",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "sidewalk or landscape"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25661"
+    },
+    {
+     "name": "Footprint > Reshape…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "rectangular building"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25675"
+    },
+    {
+     "name": "Footprint > Reset to rectangle",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "reshaped building"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25680"
+    },
+    {
+     "name": "Footprint > Bump-outs (checkbox)",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle",
+      "undo"
+     ],
+     "conditions": [
+      "rectangular building; disabled when reshaped"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25700"
+    },
+    {
+     "name": "Dock zones > <Side> · <compass> with C / T / B chips (court, trailer, buffer, LIFO)",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle",
+      "undo"
+     ],
+     "conditions": [
+      "building with dock sides"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25718"
+    },
+    {
+     "name": "Parking > Split rows/aisles",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "parking field with 2+ pieces"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25756"
+    },
+    {
+     "name": "Group > Group selection (N)",
+     "kind": "context-menu-item",
+     "actions": [
+      "group"
+     ],
+     "conditions": [
+      "multi-selection"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25762"
+    },
+    {
+     "name": "Group > Duplicate group",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate",
+      "group"
+     ],
+     "conditions": [
+      "inside group"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25763"
+    },
+    {
+     "name": "Group > Ungroup",
+     "kind": "context-menu-item",
+     "actions": [
+      "group",
+      "undo"
+     ],
+     "conditions": [
+      "inside group"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25764"
+    },
+    {
+     "name": "Pond: Pond settings…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "pond"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25769"
+    },
+    {
+     "name": "Pond: Sizing assistant…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "pond"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25770"
+    },
+    {
+     "name": "Set purpose: Auto (from elevation) / Detention / Mitigation / Dual",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "pond"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25772"
+    },
+    {
+     "name": "Arrange > Bring to Front (Ctrl+⇧])",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "greyed when at front or lone element"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25778"
+    },
+    {
+     "name": "Arrange > Bring Forward (Ctrl+])",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25779"
+    },
+    {
+     "name": "Arrange > Send Backward (Ctrl+[)",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25780"
+    },
+    {
+     "name": "Arrange > Send to Back (Ctrl+⇧[)",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25781"
+    },
+    {
+     "name": "Properties…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25790"
+    },
+    {
+     "name": "Copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25791"
+    },
+    {
+     "name": "Duplicate (Ctrl+D)",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25792"
+    },
+    {
+     "name": "Lock / Unlock",
+     "kind": "context-menu-item",
+     "actions": [
+      "lock",
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25793"
+    },
+    {
+     "name": "Show label / Hide label",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "trailer parking"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25794"
+    },
+    {
+     "name": "Align rotation…",
+     "kind": "context-menu-item",
+     "actions": [
+      "rotate",
+      "edit"
+     ],
+     "conditions": [
+      "non-polygon element"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25795"
+    },
+    {
+     "name": "Attach to… / Detach",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25797"
+    },
+    {
+     "name": "Delete",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25799"
+    }
+   ]
+  },
+  {
+   "surface": "Right-click: markup / deed / easement menu",
+   "entry": "Site Planner > right-click a markup (mapMenu kind markup)",
+   "elements": [
+    {
+     "name": "Header: Markup / Easement / Deed (metes & bounds)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:166"
+    },
+    {
+     "name": "Add control point",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "right-click on the line edge"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:151"
+    },
+    {
+     "name": "Align to county parcel / Rotate to grid north",
+     "kind": "context-menu-item",
+     "actions": [
+      "rotate",
+      "edit"
+     ],
+     "conditions": [
+      "deed",
+      "locked disables"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:170"
+    },
+    {
+     "name": "Properties…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:172"
+    },
+    {
+     "name": "Use as parcel boundary / Already the parcel boundary",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "deed"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:178"
+    },
+    {
+     "name": "Convert to overlay",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "deed"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:184"
+    },
+    {
+     "name": "Lock / Unlock",
+     "kind": "context-menu-item",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:185"
+    },
+    {
+     "name": "Copy (Ctrl+C)",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:187"
+    },
+    {
+     "name": "Duplicate (Ctrl+D)",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:189"
+    },
+    {
+     "name": "Bring to Front / Bring Forward / Send Backward / Send to Back",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "greyed with reason when alone"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:128"
+    },
+    {
+     "name": "Send behind buildings / Bring in front (CROSS_BAND markup labels)",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:192"
+    },
+    {
+     "name": "Delete markup / Delete easement / Delete deed (+ exceptions)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:194"
+    },
+    {
+     "name": "Easement label menu: Hide area / Show area",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "easement label",
+      "locked disables"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:203"
+    },
+    {
+     "name": "Easement label menu: Snap back to strip",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "label was pulled"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:204"
+    },
+    {
+     "name": "Easement label menu: Easement properties…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:207"
+    }
+   ]
+  },
+  {
+   "surface": "Right-click: measurement menu",
+   "entry": "Site Planner > right-click a measurement",
+   "elements": [
+    {
+     "name": "Add control point",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "on edge"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:151"
+    },
+    {
+     "name": "Properties…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:222"
+    },
+    {
+     "name": "Arrange group (4 rows)",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:224"
+    },
+    {
+     "name": "Send behind buildings / Bring in front",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:225"
+    },
+    {
+     "name": "Lock / Unlock",
+     "kind": "context-menu-item",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:230"
+    },
+    {
+     "name": "Copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:231"
+    },
+    {
+     "name": "Duplicate",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:232"
+    },
+    {
+     "name": "Delete measurement (Del)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:234"
+    }
+   ]
+  },
+  {
+   "surface": "Right-click: callout / text box menu",
+   "entry": "Site Planner > right-click a callout or text box",
+   "elements": [
+    {
+     "name": "Properties…",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:253"
+    },
+    {
+     "name": "Add Leader",
+     "kind": "context-menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "locked disables"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:254"
+    },
+    {
+     "name": "Delete Leader",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "right-click on a leader",
+      "locked disables"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:255"
+    },
+    {
+     "name": "Lock / Unlock",
+     "kind": "context-menu-item",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:256"
+    },
+    {
+     "name": "Align rotation…",
+     "kind": "context-menu-item",
+     "actions": [
+      "rotate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:261"
+    },
+    {
+     "name": "Copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:262"
+    },
+    {
+     "name": "Duplicate",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:263"
+    },
+    {
+     "name": "Arrange group (Bring to Front, Bring Forward, Send Backward, Send to Back)",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:264"
+    },
+    {
+     "name": "Send behind buildings / Bring in front",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:265"
+    },
+    {
+     "name": "Delete callout / Delete text box (Del)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:268"
+    }
+   ]
+  },
+  {
+   "surface": "Right-click: empty map menu",
+   "entry": "Site Planner > right-click empty canvas",
+   "elements": [
+    {
+     "name": "Zoom to fit",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:277"
+    },
+    {
+     "name": "Paste (Ctrl+V)",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste",
+      "undo"
+     ],
+     "conditions": [
+      "disabled until something copied (cross-plan clipboard survives plan switch)"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:278"
+    }
+   ]
+  },
+  {
+   "surface": "Right-click: parcel menu",
+   "entry": "Site Planner > right-click a parcel (map or Parcels panel row / ⋯)",
+   "elements": [
+    {
+     "name": "Properties",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:34"
+    },
+    {
+     "name": "Rename",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "combined or split parcel only"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:35"
+    },
+    {
+     "name": "Zoom to",
+     "kind": "context-menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:36"
+    },
+    {
+     "name": "Lock / Unlock",
+     "kind": "context-menu-item",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:37"
+    },
+    {
+     "name": "Hide acreage label / Show acreage label",
+     "kind": "context-menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:38"
+    },
+    {
+     "name": "Reset label position",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "label dragged"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:39"
+    },
+    {
+     "name": "Merge parcels (N)",
+     "kind": "context-menu-item",
+     "actions": [
+      "multi-select",
+      "edit"
+     ],
+     "conditions": [
+      "2+ shift-picked"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:41"
+    },
+    {
+     "name": "Clear selection",
+     "kind": "context-menu-item",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [
+      "2+ shift-picked"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:42"
+    },
+    {
+     "name": "Un-combine — Brings back the N lots",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "combined tract"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:46"
+    },
+    {
+     "name": "Delete parcel (Del)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [
+      "works when locked"
+     ],
+     "source": "src/workspaces/site-planner/lib/parcelMenu.js:47"
+    }
+   ]
+  },
+  {
+   "surface": "Right-click: overlay menu",
+   "entry": "Site Planner > right-click a sheet overlay picture",
+   "elements": [
+    {
+     "name": "Edit > Copy",
+     "kind": "context-menu-item",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:322"
+    },
+    {
+     "name": "Edit > Duplicate",
+     "kind": "context-menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:323"
+    },
+    {
+     "name": "Edit > Paste",
+     "kind": "context-menu-item",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "disabled until overlay copied"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:324"
+    },
+    {
+     "name": "Convert back to deed",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "overlay from a deed"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:325"
+    },
+    {
+     "name": "Arrange > Bring to front",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:327"
+    },
+    {
+     "name": "Arrange > Send to back",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:328"
+    },
+    {
+     "name": "Send behind / Bring in front (overlay band toggle)",
+     "kind": "context-menu-item",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "not the map aerial row"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:329"
+    },
+    {
+     "name": "Place > Lock / Unlock",
+     "kind": "context-menu-item",
+     "actions": [
+      "lock"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:331"
+    },
+    {
+     "name": "Place > Align to base edge…",
+     "kind": "context-menu-item",
+     "actions": [
+      "rotate",
+      "edit"
+     ],
+     "conditions": [
+      "unlocked",
+      "needs parcel",
+      "not map aerial"
+     ],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:332"
+    },
+    {
+     "name": "Delete (Del)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlannerContextMenus.jsx:334"
+    }
+   ]
+  },
+  {
+   "surface": "Right-click: vertex / control-point menu",
+   "entry": "Site Planner > right-click a vertex or edge of a selected path",
+   "elements": [
+    {
+     "name": "＋ Add control point",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "undo"
+     ],
+     "conditions": [
+      "edge"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25485"
+    },
+    {
+     "name": "✕ Delete control point (min reached)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [
+      "vertex; disabled at minimum"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25494"
+    },
+    {
+     "name": "✕ <wholeDeleteLabel> (delete whole feature)",
+     "kind": "context-menu-item",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [
+      "2-point road/easement/measure/markup"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25493"
+    },
+    {
+     "name": "◎ Roundabout / ✕ Remove roundabout",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit",
+      "toggle"
+     ],
+     "conditions": [
+      "road terminus"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25513"
+    },
+    {
+     "name": "Diameter… (N′)",
+     "kind": "context-menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "road with roundabout"
+     ],
+     "source": "src/workspaces/site-planner/SitePlanner.jsx:25517"
+    }
+   ]
+  },
+  {
+   "surface": "Keyboard shortcuts",
+   "entry": "Site Planner > canvas focused (KEY_CONTRACT)",
+   "elements": [
+    {
+     "name": "Ctrl/⌘+Z — Undo",
+     "kind": "shortcut",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "works from panel chrome"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:47"
+    },
+    {
+     "name": "Ctrl/⌘+Y — Redo",
+     "kind": "shortcut",
+     "actions": [
+      "redo"
+     ],
+     "conditions": [
+      "works from panel chrome"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:47"
+    },
+    {
+     "name": "Escape — Cancel / close the inspector (guaranteed escape hatch)",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "works from panel chrome"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:47"
+    },
+    {
+     "name": "Ctrl/⌘+C — Copy selection",
+     "kind": "shortcut",
+     "actions": [
+      "copy"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Ctrl/⌘+X — Cut selection",
+     "kind": "shortcut",
+     "actions": [
+      "copy",
+      "delete"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Ctrl/⌘+V — Paste (works across plans)",
+     "kind": "shortcut",
+     "actions": [
+      "paste"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Ctrl/⌘+D — Duplicate",
+     "kind": "shortcut",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Ctrl/⌘+G — Group / Ungroup",
+     "kind": "shortcut",
+     "actions": [
+      "group"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Ctrl/⌘+] / Ctrl/⌘+[ (Shift = to front/back) — Bring forward / send backward",
+     "kind": "shortcut",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "V — Select tool",
+     "kind": "shortcut",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "M — Box-select tool",
+     "kind": "shortcut",
+     "actions": [
+      "multi-select"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "S — Toggle snap",
+     "kind": "shortcut",
+     "actions": [
+      "snap",
+      "toggle"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Q — Callout tool",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "T — Text tool",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "L — Markup line",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "R — Markup rectangle",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "E — Markup ellipse",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Shift+P — Markup polygon",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Shift+N — Markup polyline",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "C — Cloud tool",
+     "kind": "shortcut",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Space (hold) — Hold to pan",
+     "kind": "shortcut",
+     "actions": [
+      "drag"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Alt+Z — Autosize text box",
+     "kind": "shortcut",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Enter — Finish drawing / merge / open inspector",
+     "kind": "shortcut",
+     "actions": [
+      "create",
+      "edit"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Arrow keys — Nudge selection",
+     "kind": "shortcut",
+     "actions": [
+      "drag",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "Delete / Backspace — Delete selection",
+     "kind": "shortcut",
+     "actions": [
+      "delete",
+      "undo"
+     ],
+     "conditions": [
+      "canvas focus only (refused while typing in a field/slider/dropdown)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:64"
+    },
+    {
+     "name": "? — open app-wide Keyboard Shortcuts page",
+     "kind": "shortcut",
+     "actions": [],
+     "conditions": [
+      "global (Shell.jsx)"
+     ],
+     "source": "src/workspaces/site-planner/lib/keyContract.js:56"
+    }
+   ]
+  }
+ ]
+}
