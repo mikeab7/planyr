@@ -802,8 +802,9 @@ export default function App({
     // B1399568 — ADOPT, DON'T MINT: same guard as newSiteFromMap, for this project's other
     // birthplace (the located blank branch below). Only located blanks can collide — an
     // unlocated blank writes nothing, so it can never duplicate a project.
+    // F7 — Draw only re-opens a project at this spot while it is still EMPTY; one holding work is never adopted.
     if (o) {
-      const existingGroupId = findProjectAtOrigin(loadSitesList(), o);
+      const existingGroupId = findProjectAtOrigin(loadSitesList(), o, { onlyEmpty: true });
       if (existingGroupId) { openProjectGroup(existingGroupId); return; }
     }
     const id = newId();
