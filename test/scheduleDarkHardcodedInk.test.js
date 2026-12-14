@@ -1,3 +1,4 @@
+// source-scan: reads the Schedule page source files (dialogs, Task Report, history panel) for hard-coded light-theme colours; the page is a standalone bundle that cannot run in node.
 // source-scan (QA 2026-12-14, B2671369): the Schedule page's surfaces follow the theme, so text drawn on them may not use the
 // light theme's hard-coded ink (#1f2328). In dark mode that ink is invisible: the Task Report "Task" column, the completion
 // toast, and the completed-task / confirm / move-to dialogs all printed dark-on-dark.
