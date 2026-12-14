@@ -51,4 +51,29 @@ describe("mergeCloudDoc: predecessor lists across a renumber", () => {
     expect(m.tasks.find(t => t._sid === "C").name).toBe("C2");
     expect(idOf(m, "A")).toBe(1);
   });
+
+  it("a task added on one side while the other renumbered: ids stay unique and every reference lands on the right task", () => {
+    // ours inserted X on top (everything shifts); theirs, still on the old numbering, added D under parent B, after C
+    const theirs = [mk(1, "A", []), mk(2, "B", []), mk(3, "C", [P(1)]), mk(4, "D", [P(3)], { parentId: 2 })];
+    const m = mergeCloudDoc({ tasks: base }, { tasks: afterInsert }, { tasks: theirs });
+    expect(new Set(m.tasks.map(t => t.id)).size).toBe(m.tasks.length);
+    expect(targetsOf(m, "C")).toEqual(["A"]);
+    expect(targetsOf(m, "D")).toEqual(["C"]);
+    expect(m.tasks.find(t => t.id === m.tasks.find(x => x._sid === "D").parentId)._sid).toBe("B");
+  });
+  it("a task deleted on the stale side while the other renumbered: no link left to a missing row, nothing resurrected", () => {
+    const staleDeleted = [mk(1, "A", []), mk(2, "C", [P(1)])];   // B deleted, old numbering
+    const m = mergeCloudDoc({ tasks: base }, { tasks: afterInsert }, { tasks: staleDeleted });
+    expect(m.tasks.map(t => t._sid).sort()).toEqual(["A", "C", "X"]);
+    expect(targetsOf(m, "C")).toEqual(["A"]);
+  });
+  it("parents survive an insert merged with an edit on the stale side", () => {
+    const b = [mk(1, "P", []), mk(2, "K", [], { parentId: 1 })];
+    const o = [mk(1, "X", []), mk(2, "P", []), mk(3, "K", [], { parentId: 2 })];
+    const t = [mk(1, "P", []), mk(2, "K", [], { parentId: 1, name: "K2" })];
+    const m = mergeCloudDoc({ tasks: b }, { tasks: o }, { tasks: t });
+    const k = m.tasks.find(x => x._sid === "K");
+    expect(m.tasks.find(x => x.id === k.parentId)._sid).toBe("P");
+    expect(k.name).toBe("K2");
+  });
 });

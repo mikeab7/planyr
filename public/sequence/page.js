@@ -1768,7 +1768,6 @@
     _mIsObj: () => _mIsObj,
     _mKeyOf: () => _mKeyOf,
     _mStripRev: () => _mStripRev,
-    _sidIdMap: () => _sidIdMap,
     _taskFingerprint: () => _taskFingerprint,
     _taskKey: () => _taskKey,
     _taskSidMap: () => _taskSidMap,
@@ -1845,24 +1844,72 @@
   };
   var _mIdArr = (a) => Array.isArray(a) && a.length > 0 && a.every((e) => _mIsObj(e) && "id" in e);
   var _mKeyOf = (e) => _mIsObj(e) && e._sid != null ? "sid:" + e._sid : e && e.id;
-  var _sidIdMap = (tasks) => {
-    const m = /* @__PURE__ */ new Map();
-    (tasks || []).forEach((t) => {
-      if (t && t._sid != null) m.set(t._sid, t.id);
+  var _isTaskList = (a) => Array.isArray(a) && a.length > 0 && a.every((e) => _mIsObj(e) && e._sid != null);
+  var _toSidSpace = (tasks) => {
+    const sidOf = _taskSidMap(tasks), ref = (id) => id == null ? id : sidOf.get(id) ?? "id:" + id;
+    return tasks.map((t) => {
+      const { id, ...rest } = t;
+      if (rest.parentId != null) rest.parentId = ref(rest.parentId);
+      if (Array.isArray(rest.predecessors)) rest.predecessors = rest.predecessors.map((p) => p && p.id != null ? { ...p, id: ref(p.id) } : p);
+      if (rest.deadlineForTaskId != null) rest.deadlineForTaskId = ref(rest.deadlineForTaskId);
+      if (rest.minMeetingsAfter && rest.minMeetingsAfter.taskId != null) rest.minMeetingsAfter = { ...rest.minMeetingsAfter, taskId: ref(rest.minMeetingsAfter.taskId) };
+      return rest;
     });
-    return m;
   };
-  var _predsAsSid = (preds, sidOf) => Array.isArray(preds) ? preds.map((p) => p && p.id != null ? { ...p, id: sidOf.get(p.id) ?? "id:" + p.id } : p) : preds;
-  var _mergeTaskEl = (b, o, t, ctx) => {
-    if (_mEq(o, t)) return t;
-    if (_mEq(o, b)) return t;
-    if (_mEq(t, b)) return o;
-    const strip = (x) => _mIsObj(x) ? omitKeys(x, ["predecessors"]) : x;
-    const out = mergeCloudDoc(strip(b), strip(o), strip(t));
-    const bs = b ? _predsAsSid(b.predecessors, ctx.b) : void 0;
-    const os = _predsAsSid(o.predecessors, ctx.o), ts = _predsAsSid(t.predecessors, ctx.t);
-    const pick = _mEq(os, bs) ? ts : _mEq(ts, bs) ? os : os;
-    if (pick !== void 0) out.predecessors = pick;
+  var _fromSidSpace = (tasks) => {
+    const idOf = /* @__PURE__ */ new Map();
+    tasks.forEach((t, i) => {
+      if (t && t._sid != null) idOf.set(t._sid, i + 1);
+    });
+    const ref = (r) => idOf.get(r);
+    return tasks.map((t, i) => {
+      const out = { ...t, id: i + 1 };
+      if (out.parentId != null) out.parentId = ref(out.parentId) ?? null;
+      if (Array.isArray(out.predecessors)) {
+        const seen = /* @__PURE__ */ new Set();
+        out.predecessors = out.predecessors.flatMap((p) => {
+          if (!(p && p.id != null)) return [p];
+          const id = ref(p.id);
+          if (id == null || seen.has(id)) return [];
+          seen.add(id);
+          return [{ ...p, id }];
+        });
+      }
+      if (out.deadlineForTaskId != null) out.deadlineForTaskId = ref(out.deadlineForTaskId) ?? null;
+      if (out.minMeetingsAfter && out.minMeetingsAfter.taskId != null) {
+        const id = ref(out.minMeetingsAfter.taskId);
+        if (id != null) out.minMeetingsAfter = { ...out.minMeetingsAfter, taskId: id };
+        else delete out.minMeetingsAfter;
+      }
+      return out;
+    });
+  };
+  var _mergeIdArrays = (base, ours, theirs) => {
+    const bArr = Array.isArray(base) ? base : [];
+    const byKey = (arr) => {
+      const m = /* @__PURE__ */ new Map();
+      arr.forEach((e) => {
+        const k = _mKeyOf(e);
+        if (!m.has(k)) m.set(k, e);
+      });
+      return m;
+    };
+    const bM = byKey(bArr), tM = byKey(theirs), oSeen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const e of ours) {
+      const k = _mKeyOf(e);
+      if (oSeen.has(k)) continue;
+      oSeen.add(k);
+      const inT = tM.has(k), inB = bM.has(k);
+      if (inT) out.push(mergeCloudDoc(inB ? bM.get(k) : void 0, e, tM.get(k)));
+      else if (!(inB && _mEq(e, bM.get(k)))) out.push(e);
+    }
+    for (const e of theirs) {
+      const k = _mKeyOf(e);
+      if (oSeen.has(k)) continue;
+      const inB = bM.has(k);
+      if (!(inB && _mEq(e, bM.get(k)))) out.push(e);
+    }
     return out;
   };
   var mergeCloudDoc = (base, ours, theirs) => {
@@ -1872,46 +1919,11 @@
     const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
     if (Array.isArray(ours) && Array.isArray(theirs)) {
       if (!_mIdArr(ours) || !_mIdArr(theirs)) return ours;
-      const bArr = Array.isArray(base) ? base : [];
-      const byKey = (arr) => {
-        const m = /* @__PURE__ */ new Map();
-        arr.forEach((e) => {
-          const k = _mKeyOf(e);
-          if (!m.has(k)) m.set(k, e);
-        });
-        return m;
-      };
-      const bM = byKey(bArr), tM = byKey(theirs), oSeen = /* @__PURE__ */ new Set();
-      const out2 = [];
-      const isTaskList = ours.every((e) => _mIsObj(e) && e._sid != null) && theirs.every((e) => _mIsObj(e) && e._sid != null);
-      const sidCtx = isTaskList ? { b: _taskSidMap(bArr), o: _taskSidMap(ours), t: _taskSidMap(theirs) } : null;
-      for (const e of ours) {
-        const k = _mKeyOf(e);
-        if (oSeen.has(k)) continue;
-        oSeen.add(k);
-        const inT = tM.has(k), inB = bM.has(k);
-        if (inT) out2.push(sidCtx ? _mergeTaskEl(inB ? bM.get(k) : void 0, e, tM.get(k), sidCtx) : mergeCloudDoc(inB ? bM.get(k) : void 0, e, tM.get(k)));
-        else if (!(inB && _mEq(e, bM.get(k)))) out2.push(e);
+      if (_isTaskList(ours) && _isTaskList(theirs)) {
+        const bArr = Array.isArray(base) ? base : [];
+        return _fromSidSpace(_mergeIdArrays(_toSidSpace(bArr.map((e) => _mIsObj(e) ? e : {})), _toSidSpace(ours), _toSidSpace(theirs)));
       }
-      for (const e of theirs) {
-        const k = _mKeyOf(e);
-        if (oSeen.has(k)) continue;
-        const inB = bM.has(k);
-        if (!(inB && _mEq(e, bM.get(k)))) out2.push(e);
-      }
-      if (sidCtx) {
-        const idOf = _sidIdMap(out2);
-        out2.forEach((e) => {
-          if (!Array.isArray(e.predecessors) || !e.predecessors.some((p) => p && typeof p.id === "string")) return;
-          e.predecessors = e.predecessors.flatMap((p) => {
-            if (!(p && typeof p.id === "string")) return [p];
-            if (p.id.startsWith("id:")) return [{ ...p, id: Number(p.id.slice(3)) }];
-            const id = idOf.get(p.id);
-            return id != null ? [{ ...p, id }] : [];
-          });
-        });
-      }
-      return out2;
+      return _mergeIdArrays(base, ours, theirs);
     }
     if (!_mIsObj(ours) || !_mIsObj(theirs)) return ours;
     const b = _mIsObj(base) ? base : {};
