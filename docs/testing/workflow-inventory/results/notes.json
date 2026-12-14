@@ -511,6 +511,14 @@
   "date": "2026-12-14",
   "by": "Test every Notes workflow",
   "evidence": "planyr.io build 8d05cf3, real clicks via ref, table state read from DOM, Michael's Chrome, dark theme",
-  "note": "Insert menu lists Divider/Quote/Code block/Toggle as text rows, but the Callout row is an icon-only button with no visible label (aria-label only). Looks like CalloutControl's toolbar icon button is reused inside InsertMenu (NoteToolbar.jsx ~1996). Left for Michael: add a text label 'Callout' to match its siblings?"
+  "note": "Insert menu lists Divider/Quote/Code block/Toggle as text rows, but the Callout row is an icon-only button with no visible label (aria-label only). Looks like CalloutControl's toolbar icon button is reused inside InsertMenu (NoteToolbar.jsx ~1996). Left for Michael: add a text label 'Callout' to match its siblings? Michael OK'd the label via coordinator: fixed in PR 3179.",
+  "ref": "B2671365 / PR 3179"
+ },
+ "notes.notes-route-shell.__surface.phone": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test every Notes workflow",
+  "evidence": "Desktop Chrome only; a 390-wide iframe showed the page card clipped but has no touch or WebKit behaviour, so it is not trustworthy",
+  "note": "Use ui-audit/verify-phone-orientations.mjs (WebKit) per docs/PHONE-TESTING.md"
  }
 }
