@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 
+// source-scan: CSS has no behaviour to run in vitest; the rule text is the contract.
 // The dark "space" behind the Food globe must never leak onto the Site map's Leaflet-hosted MapLibre road-names layer
 // (it painted the aerial near-black, 2026-12-14).
 const css = fs.readFileSync("src/index.css", "utf8");
