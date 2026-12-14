@@ -54,6 +54,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
+import { installLeafletPopupRelease } from "../../../shared/basemaps/leafletPopupRelease.js";
 import "leaflet/dist/leaflet.css";
 import { usePalette } from "../../../shared/theme/ThemeProvider.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
@@ -69,6 +70,8 @@ import { resolveLabelVisibility } from "../lib/labelCollide.js";
 import { BASEMAPS } from "../../site-planner/lib/basemaps.js";
 import { withPlaceholderFallback } from "../../../shared/basemaps/placeholderFallback.js";
 import { FREE_ZOOM_OPTIONS, attachFreeWheelZoom } from "../../../shared/map/freePinchZoom.js";
+// B2671375 — a closed Leaflet popup must not keep eating Escape (see leafletPopupRelease.js).
+installLeafletPopupRelease(L);
 
 const MAX_ZOOM = 19;
 const SINGLE_POINT_ZOOM = 13;

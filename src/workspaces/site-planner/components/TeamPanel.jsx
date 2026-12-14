@@ -74,6 +74,11 @@ export default function TeamPanel({ user, setMsg, onTitle }) {
   const [teams, setTeams] = useState(null); // null = loading
   const [sel, setSel] = useState(null);     // selected team id
   const [members, setMembers] = useState([]);
+  // B2671376 — which team the roster on screen belongs to (null while it loads, or if it failed).
+  // Until it matches the selection, the header says "Loading members…" and the new-team welcome
+  // stays hidden: an empty list that has not arrived yet is not an empty team.
+  const [rosterFor, setRosterFor] = useState(null);
+  const [rosterFailed, setRosterFailed] = useState(false);
   const [invites, setInvites] = useState([]);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");      // new-team name
@@ -148,13 +153,13 @@ export default function TeamPanel({ user, setMsg, onTitle }) {
   const rosterLoader = useMemo(() => createRosterLoader({
     fetchMembers: listMembers, fetchInvites: listInvites,
     getSelected: () => selRef.current,
-    onApply: (_teamId, m, i) => { setMembers(m); setInvites(i); },
-    onError: () => say("err", "Couldn't load this team's members — check your connection."),
+    onApply: (teamId, m, i) => { setMembers(m); setInvites(i); setRosterFor(teamId); },
+    onError: () => { setRosterFailed(true); say("err", "Couldn't load this team's members — check your connection."); },
   }), [say]);
   const loadRoster = useCallback((teamId) => rosterLoader.load(teamId), [rosterLoader]);
   useEffect(() => {
     // Switching team empties the list at once (never the previous team's people under the new name).
-    setMembers([]); setInvites([]);
+    setMembers([]); setInvites([]); setRosterFor(null); setRosterFailed(false);
     loadRoster(sel); setConfirmLeave(false); setConfirmDelete(false); setMenuOpen(false); setRenaming(false); setPersonMenu(null); setShowInvite(false);
     return () => rosterLoader.cancel();
   }, [sel, loadRoster, rosterLoader]);
@@ -265,7 +270,8 @@ export default function TeamPanel({ user, setMsg, onTitle }) {
     </div>
   );
 
-  const isNewTeam = isAdmin && members.length <= 1 && invites.length === 0;
+  const rosterReady = !!sel && rosterFor === sel;
+  const isNewTeam = rosterReady && isAdmin && members.length <= 1 && invites.length === 0;
   const { sections, memberCount } = groupRoster(members, invites, myUid);
   const initial = (r) => initialsOf(r.kind === "invite" ? "" : r.name, r.email);
 
@@ -404,7 +410,7 @@ export default function TeamPanel({ user, setMsg, onTitle }) {
             <div data-team-header style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 20 /* design-exempt: pane-header team name */, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{current.name}</div>
-                <div style={{ fontSize: 12, color: PAL.muted }}>{countsLine(memberCount, sharedCount)}</div>
+                <div style={{ fontSize: 12, color: PAL.muted }}>{rosterReady ? countsLine(memberCount, sharedCount) : rosterFailed ? "Couldn't load members" : "Loading members…"}</div>
               </div>
               {inviteBtn}
               {teamMenu}
@@ -412,7 +418,7 @@ export default function TeamPanel({ user, setMsg, onTitle }) {
           )}
           {narrow && (
             <div data-team-tiles style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
-              <div style={tile}><span style={tileNum}>{memberCount}</span><span style={tileLbl}>Members</span></div>
+              <div style={tile}><span style={tileNum}>{rosterReady ? memberCount : "…"}</span><span style={tileLbl}>Members</span></div>
               <div style={tile}><span style={tileNum}>{sharedCount}</span><span style={tileLbl}>Projects</span></div>
               {isAdmin
                 ? <button data-team-invite onClick={() => setShowInvite((o) => !o)} aria-label="Invite" aria-expanded={showInvite || isNewTeam} style={{ ...tile, background: PAL.accent, borderColor: PAL.accent, color: "var(--on-accent)", cursor: "pointer", fontFamily: "inherit" }}><span style={{ ...tileNum, fontWeight: 500 }}>+</span><span style={{ ...tileLbl, color: "var(--on-accent)" }}>Invite</span></button>
