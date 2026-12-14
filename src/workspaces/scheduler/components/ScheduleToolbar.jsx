@@ -89,7 +89,7 @@ function ExportMenu({ post }) {
   return (
     <>
       <button ref={anchor} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
-        title="Export — PDF exhibit or web snapshot" aria-label="Export" style={btn(open)}>
+        title="Export — PDF exhibit, web snapshot or Microsoft Project" aria-label="Export" style={btn(open)}>
         <Glyph size={13}><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></Glyph>
         <span style={{ fontSize: 8, opacity: 0.6 }}>▾</span>
       </button>
@@ -97,6 +97,7 @@ function ExportMenu({ post }) {
         panelStyle={{ padding: 6, borderRadius: 10, background: "var(--surface-raised)", color: "var(--text-primary)", border: "1px solid var(--border-default)", boxShadow: "0 14px 34px rgba(0,0,0,0.28)", fontFamily: "system-ui, sans-serif" }}>
         <MenuItem label="PDF / Print Exhibit" hint="Formatted pages — share or file" onClick={() => { post({ type: "planar:export", mode: "pdf" }); setOpen(false); }} />
         <MenuItem label="Web Snapshot" hint="Quick plain task tables · .html" onClick={() => { post({ type: "planar:export", mode: "html" }); setOpen(false); }} />
+        <MenuItem label="Microsoft Project" hint="This schedule, links and all · .xml" onClick={() => { post({ type: "planar:export", mode: "msproject" }); setOpen(false); }} />
       </AnchoredMenu>
     </>
   );
@@ -201,6 +202,7 @@ export function ScheduleActions({ toolbar, post }) {
     menuRows: [
       { id: "export-pdf", label: "Export · PDF / Print Exhibit", onSelect: () => post({ type: "planar:export", mode: "pdf" }) },
       { id: "export-html", label: "Export · Web Snapshot (.html)", onSelect: () => post({ type: "planar:export", mode: "html" }) },
+      { id: "export-msproject", label: "Export · Microsoft Project (.xml)", onSelect: () => post({ type: "planar:export", mode: "msproject" }) },
     ],
     render: () => <ExportMenu post={post} />,
   });
