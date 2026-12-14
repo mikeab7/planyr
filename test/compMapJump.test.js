@@ -60,3 +60,20 @@ describe("selected comp pin", () => {
     expect(html).toContain("map-comp-ring-pulse");
   });
 });
+
+// V2671321 live check (2026-12-14): on a phone the open Layers panel hid the comp's pin after the
+// jump. The phone branch now folds Layers too, as a TEMPORARY yield (never persisted), and
+// "Back to record" restores it.
+import { readFileSync as readSrc } from "node:fs";
+describe("phone jump folds the Layers panel without changing the saved setting", () => {
+  const mf = readSrc(new URL("../src/workspaces/site-planner/MapFinder.jsx", import.meta.url), "utf8");
+  const start = mf.indexOf("const showCompOnMap = (comp) => {");
+  const body = mf.slice(start, mf.indexOf("m.flyTo(", start));
+  it("the narrow branch folds Layers through setLayersPanelOpen, not toggleLayersPanel", () => {
+    expect(body).toMatch(/if \(narrow\) \{[\s\S]*setLayersPanelOpen\(/);
+    expect(body).not.toMatch(/toggleLayersPanel\(|localStorage\.setItem/);
+  });
+  it("Back to record restores the Layers panel", () => {
+    expect(mf).toMatch(/onClick=\{\(\) => \{ restoreLayersAfterCompJump\(\); setPanelTab\("comp"\); setSitesPanelOpen\(true\); \}\}/);
+  });
+});

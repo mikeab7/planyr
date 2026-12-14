@@ -1669,12 +1669,24 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
    * flies to the comp (never zooming out), the pin draws selected with its ring, a stack it hides in
    * fans open once the flight ends (a fan closes on zoomstart, so it can only open after), and on a
    * phone the Records panel folds away so the map is visible, with a "Back to record" pill. */
+  const compJumpLayersRef = useRef(null); // non-null while a phone jump folded Layers: the value to restore
+  const restoreLayersAfterCompJump = () => {
+    if (compJumpLayersRef.current != null) { setLayersPanelOpen(compJumpLayersRef.current); compJumpLayersRef.current = null; }
+  };
   const showCompOnMap = (comp) => {
     const m = mapRef.current;
     const a = comp && comp.anchor;
     if (!m || !a || !Number.isFinite(a.lat) || !Number.isFinite(a.lon)) return;
     setShownCompId(comp.id);
-    if (narrow) { setSitesPanelOpen(false); setCompBackPill(true); }
+    if (narrow) {
+      // On a phone the Records panel AND an open Layers panel both cover the map, so both fold
+      // for the jump (live check, V2671321: the comp's pin sat under the Layers panel's bottom
+      // edge). The Layers fold is a temporary yield like the Adjust one above: it never writes
+      // `planarfit:layersPanelClosed:v1`, and "Back to record" restores it.
+      setSitesPanelOpen(false);
+      setCompBackPill(true);
+      setLayersPanelOpen((v) => { if (compJumpLayersRef.current == null) compJumpLayersRef.current = v; return false; });
+    }
     const fanIfStacked = () => {
       const st = pinOffsetsRef.current && pinOffsetsRef.current.get(`comp:${comp.id}`);
       if (st && st.members.filter((id) => !String(id).startsWith("site:")).length > 1) setFannedStack(st.key);
@@ -5674,7 +5686,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         {visible && isActive && compBackPill && !sitesPanelOpen && (
           <FloatingNotice testId="comp-back-to-record">
             <Button size="lg" variant="ghost" data-testid="comp-back-to-record-btn" style={{ boxShadow: "0 2px 10px rgba(0,0,0,.3)" }}
-              onClick={() => { setPanelTab("comp"); setSitesPanelOpen(true); }}>&larr; Back to record</Button>
+              onClick={() => { restoreLayersAfterCompJump(); setPanelTab("comp"); setSitesPanelOpen(true); }}>&larr; Back to record</Button>
           </FloatingNotice>
         )}
         {visible && isActive && backupNotice && !err && (
