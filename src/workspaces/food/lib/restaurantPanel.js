@@ -33,6 +33,15 @@ export function priceLevelText(level) {
   return PRICE_LEVELS.includes(level) ? "$".repeat(level) : "";
 }
 
+/** The price level (1-4 or null) a list row shows in its Cost column: the SAME food_place_prefs value the place card draws as "$$$"
+ *  (QA 2026-12-14: the table's Cost column read a per-visit dollar total nobody sets, so it was "—" on every row while the card showed
+ *  "$$$$" for the same place). `matchesRow(pref)` says whether a prefs row is this row's restaurant (identity logic stays in FoodApp). */
+export function priceLevelForRow(placePrefs, matchesRow) {
+  const hit = (placePrefs || []).find(matchesRow);
+  const level = hit ? Number(hit.price_level) : null;
+  return PRICE_LEVELS.includes(level) ? level : null;
+}
+
 /** Line 2 of the header: "<cuisine> · <city>" — the price level is drawn as its own control after it. */
 export function headerSubline({ cuisine, city }) {
   return [cuisine, city].filter(Boolean).join(" · ");

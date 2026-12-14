@@ -53,6 +53,7 @@ import CloseX from "./CloseX.jsx";
 import { OrderAgainControl } from "./DishesSection.jsx";
 import RatingSlider from "./RatingSlider.jsx";
 import { cleanDraftDishes, newDraftDish } from "../lib/draftDishes.js";
+import { escapeBelongsToSearch } from "../lib/searchEscape.js";
 import { publishSideDockWidth } from "../../../shared/ui/bottomSheetTracker.js";
 import { noAutofill } from "../lib/noAutofill.js";
 import { chipBox } from "../lib/chipStyle.js";
@@ -627,7 +628,7 @@ export default function VisitPanel({
 
   // Escape: the dish sheet goes back first; otherwise clears the selection exactly like the close button.
   useEffect(() => {
-    const onKey = (e) => { if (e.key !== "Escape") return; if (dishSheetKey) setDishSheetKey(null); else onClose(); };
+    const onKey = (e) => { if (e.key !== "Escape") return; if (escapeBelongsToSearch(e.target)) return; if (dishSheetKey) setDishSheetKey(null); else onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, dishSheetKey]);

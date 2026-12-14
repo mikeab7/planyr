@@ -1293,7 +1293,7 @@ describe("selected-place highlight — unmistakable pin, tied panel, centred pan
 
   it("Escape clears the selection exactly like the close button — same onClose, no separate escape state", () => {
     const panel = src("components/VisitPanel.jsx");
-    expect(panel).toMatch(/const onKey = \(e\) => \{ if \(e\.key !== "Escape"\) return; if \(dishSheetKey\) setDishSheetKey\(null\); else onClose\(\); \};/); // NEW-2: the dish sheet steps back first
+    expect(panel).toMatch(/const onKey = \(e\) => \{ if \(e\.key !== "Escape"\) return; if \(escapeBelongsToSearch\(e\.target\)\) return; if \(dishSheetKey\) setDishSheetKey\(null\); else onClose\(\); \};/); // NEW-2: the dish sheet steps back first
     expect(panel).toMatch(/window\.addEventListener\("keydown", onKey\)/);
     expect(panel).toMatch(/return \(\) => window\.removeEventListener\("keydown", onKey\)/);
   });
@@ -1439,10 +1439,10 @@ describe("'What was good' — a liked-dishes shortlist, separate from 'What I ha
     }
   });
 
-  it("VisitList shows 'What was good' as its own per-row column — that visit's own value, never an aggregate (the panel owns aggregation)", () => {
+  it("VisitList no longer has a 'What was good' column — the field is retired from the form (2026-10-11) and the column was '—' on every row (QA 2026-12-14)", () => {
     const list = src("components/VisitList.jsx");
-    expect(list).toContain('<th style={{ padding: "4px 8px", fontWeight: 700 }}>What was good</th>');
-    expect(list).toMatch(/\{v\.what_was_good \|\| "—"\}/);
+    expect(list).not.toContain(">What was good</th>");
+    expect(list).not.toMatch(/\{v\.what_was_good/);
   });
 });
 
