@@ -99,3 +99,25 @@ export function loadSiteSummaries() {
   summariesMemo = { key, raw: rawStr, models: sorted };
   return sorted.map((m) => ({ ...m }));
 }
+
+/* The project menu's per-project facts the list summaries above deliberately leave out: who owns it, which
+ * team it is shared with, and its three deal dates. Read for ONE project (all plans of a group) straight
+ * from the plan store, so the header's project menu can show Share and Deal dates in every module without
+ * the heavy storage engine. Read-only; never geometry. `null` when this device holds no plan of it
+ * (a pseudo-project such as Pursuits has none). */
+export function readProjectMeta(groupId) {
+  if (!groupId) return null;
+  let parsed = {};
+  try { parsed = planStore.readShared(sitesKeyNow()) || {}; } catch (_) { return null; }
+  const plans = Object.values(parsed).filter((p) => p && (p.groupId || p.id) === groupId);
+  if (!plans.length) return null;
+  const first = (k) => { for (const p of plans) if (p[k] != null && p[k] !== "") return p[k]; return null; };
+  return {
+    groupId,
+    teamId: first("teamId"),
+    ownerId: first("ownerId"),
+    feasibilityExpiry: first("feasibilityExpiry"),
+    loiDate: first("loiDate"),
+    closingDate: first("closingDate"),
+  };
+}

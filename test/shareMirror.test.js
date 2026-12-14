@@ -148,10 +148,12 @@ describe("NEW-1 — the share result names its outcome; no caller reads a row co
   });
 
   it('the false message is now reachable ONLY from the named not-found outcome', () => {
-    const msg = finder.indexOf("isn't in the cloud yet");
+    // 2026-12-14: the wording moved to shareResultText.js (one for both doors of the project menu).
+    const words = code("../src/workspaces/site-planner/lib/shareResultText.js");
+    const msg = words.indexOf("isn't in the cloud yet");
     expect(msg).toBeGreaterThan(-1);
     // The nearest preceding condition must be the outcome test, not a count test.
-    const before = finder.slice(Math.max(0, msg - 400), msg);
+    const before = words.slice(Math.max(0, msg - 400), msg);
     expect(before).toMatch(/outcome\s*===\s*"not-found"/);
   });
 
@@ -164,8 +166,9 @@ describe("NEW-1 — the share result names its outcome; no caller reads a row co
 
   it("NEW-3 · a half-landed share is reported loudly rather than patched quietly", () => {
     expect(sharing).toContain("mismatched");
-    expect(finder).toMatch(/mismatched\s*>\s*0/);
-    expect(finder).toMatch(/STILL shared/);   // the dangerous direction is named, not softened
+    const words = code("../src/workspaces/site-planner/lib/shareResultText.js");
+    expect(words).toMatch(/mismatched\s*>\s*0/);
+    expect(words).toMatch(/STILL shared/);   // the dangerous direction is named, not softened
   });
 });
 

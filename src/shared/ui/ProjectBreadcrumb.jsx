@@ -55,7 +55,7 @@
  * renamed/deleted as one — with the linked schedule carried along; only a schedule-only
  * pseudo-project (Pursuits / Operations, which no `sites` row describes) is bridge-only.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isCoarsePointer } from "./coarsePointer.js";
 import { RADIUS } from "./radius.js";
 import FloatingNotice from "./FloatingNotice.jsx";
@@ -78,9 +78,17 @@ import { useLiveSchedules, resolveScheduleHint } from "../schedule/liveScheduleI
 import { resolveCurrentName, withCurrentProject, unionProjectLists, resolveControlledId as resolveControlledIdPure, hasSavedProjectRecord, applyFrozenOrder } from "../projects/projectModel.js";
 import { readPinnedFromMirror, readOpenedMap, noteProjectOpened, lastOpenedAt, orderForSwitcher, relTimeShort, highlightParts, companyCardsFor } from "../projects/projectSwitcherModel.js";
 import { useOrgName } from "../profile/orgNameStore.js";
+import { useToast } from "./Toast.jsx";
+import { moveProjectNotesOut } from "../projects/projectNotesMove.js";
+import { togglePinnedIds } from "./projectMenuModel.js";
+import { readProjectMeta } from "../../workspaces/site-planner/lib/siteListLight.js";
 import { crumbNeedsCompact } from "./breadcrumbFit.js";
 import { crumbFloor } from "./crumbScope.js";
 import { noteEffectRun } from "../../app/renderLoopProbe.js";
+
+/* THE ONE PROJECT MENU (owner 2026-12-14) — drawn by ProjectMenu.jsx, the same component the Map's Sites list
+ * uses. Lazy: this file is on every route's boot chunk and the menu is needed only once someone opens it. */
+const ProjectMenu = lazy(() => import("./ProjectMenu.jsx"));
 
 // Crumbs sit on the chrome bar, which now themes WITH the app (B318) — so these are
 // chrome tokens, not the retired warm-dark hexes (white-on-light was the B341 bug).
@@ -147,25 +155,6 @@ const CRUMB_FIT_DEPS = Object.freeze(["narrow", "hasPlanSlot", "currentName", "c
  * family, both at the mercy of whatever font the platform picks, and the coloured one ignoring the
  * `--danger` red its own row is set in. Inheriting `currentColor` is the fix for that last part:
  * Delete's icon is now red because its row is red, rather than in spite of it. */
-const PencilIcon = ({ size = 13 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-    style={{ flex: "none", display: "block" }}>
-    <path d="M4 20h4L20 8l-4-4L4 16z" />
-    <path d="M14.5 5.5L18.5 9.5" />
-  </svg>
-);
-
-// NEW-2/B1080546 — Duplicate, same drawn-icon idiom as Pencil/Trash above (stroke, currentColor).
-const DuplicateIcon = ({ size = 13 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-    style={{ flex: "none", display: "block" }}>
-    <rect x="9" y="9" width="12" height="12" rx="2" />
-    <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
-  </svg>
-);
-
 // NEW-4/B1626032 — Pin, same drawn-icon idiom as Pencil/Duplicate/Trash above (stroke,
 // currentColor) — a pushpin, distinct from KebabIcon's dots and from the drag-grip glyph below.
 const PinIcon = ({ size = 13, filled = false }) => (
@@ -174,17 +163,6 @@ const PinIcon = ({ size = 13, filled = false }) => (
     style={{ flex: "none", display: "block" }}>
     <path d="M12 17v5" />
     <path d="M9 10.5V4h6v6.5l2 3.5H7z" />
-  </svg>
-);
-
-const TrashIcon = ({ size = 13 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-    style={{ flex: "none", display: "block" }}>
-    <path d="M4 7h16" />
-    <path d="M9 7V4h6v3" />
-    <path d="M6 7l1 13h10l1-13" />
-    <path d="M10 11v6M14 11v6" />
   </svg>
 );
 
@@ -288,12 +266,6 @@ const crumbBtn = (extra) => ({
   ...extra,
 });
 
-const panel = {
-  padding: 8, borderRadius: RADIUS.md, background: "var(--surface-raised)", color: "var(--text-primary)",
-  border: "1px solid var(--border-default)", boxShadow: "0 14px 34px rgba(0,0,0,0.28)",
-  fontFamily: "system-ui, sans-serif",
-};
-
 /* NEW-1 (switcher restyle) — the dropdown's own surface and its FIXED row slots. Every row's right
  * cluster is these four slots in this order (pin · calendar · time · menu); a slot is always
  * reserved, empty or not, which is what makes the columns line up on every row. */
@@ -327,11 +299,6 @@ const row = (extra) => ({
 
 // Per-row manage menu (B439) — Rename / Delete, rendered as its own portal layer ABOVE the
 // dropdown's click-away backdrop so a click inside it never closes the parent dropdown.
-const menuItem = (extra) => ({
-  display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left",
-  padding: "7px 9px", borderRadius: RADIUS.sm, border: "none", background: "transparent",
-  cursor: "pointer", fontFamily: "inherit", fontSize: CHROME_FONT_CONTROL, color: "var(--text-primary)", ...extra,
-});
 const btnSm = {
   cursor: "pointer", border: "none", borderRadius: RADIUS.sm, padding: "5px 11px",
   fontFamily: "inherit", fontSize: 12, fontWeight: 700,
@@ -783,40 +750,7 @@ export default function ProjectBreadcrumb({
     pendingRefocusIdRef.current = null;
     rowButtonRefs.current.get(id)?.focus();
   }, [editingId]);
-  /* ---- WHAT ELSE IS FILED HERE (NEW-3) ---------------------------------------------------
-   *
-   * ⛔ DELETING A PROJECT USED TO ORPHAN ITS NOTES IN SILENCE. The note-delete confirmation
-   * already does this well — it says "Delete 2?" and then "Deleted DEV COORDINATION and its
-   * 2 pages. It is in the bin for 30 days." — and project deletion said nothing at all, so
-   * notes filed to a deleted pursuit simply reappeared later under a "from a project you
-   * deleted" heading, which is where the owner found two of them a week afterwards. This is
-   * that same honesty, one level up.
-   *
-   * ⛔ THE NOTES MODULE IS REACHED BY A **DYNAMIC** IMPORT AND FOR A HARD REASON. This
-   * breadcrumb is chrome on every route; a static import would hoist the notes storage tier
-   * into the chunk every route downloads and breach the bundle budgets (the same rule that
-   * keeps the storage panel off the header). Loading it when the menu opens costs nothing
-   * until somebody actually goes to delete a project. A failure to load is NOT fatal and is
-   * NOT silent either: the count reads as unknown and the confirmation says so, rather than
-   * claiming a confident zero. */
-  const [noteCensus, setNoteCensus] = useState(null);   // { state, noteCount, pageCount } | null
-  useEffect(() => {
-    if (!menuFor?.confirm) { setNoteCensus(null); return undefined; }
-    let live = true;
-    setNoteCensus({ state: "loading" });
-    (async () => {
-      try {
-        const notes = await import("../../workspaces/notes/lib/notesProjectLink.js");
-        const c = notes.projectNotes(activeUid(), menuFor.id);
-        if (live) setNoteCensus(c.unknown ? { state: "failed" } : { state: "ready", ...c });
-      } catch (_) {
-        if (live) setNoteCensus({ state: "failed" });
-      }
-    })();
-    return () => { live = false; };
-  }, [menuFor?.confirm, menuFor?.id]);
-
-  /* B1442592 ("An empty new project is never written to the server") — a project born through the
+  /* B1442592 ("An empty new project is never written to the server") — the delete confirmation (ProjectMenu.jsx, `project.unsaved`) — a project born through the
    * Site Planner's LAZY "New project" flow (storage.js's `newBlankSite`/`newSiteFromMap` headers;
    * the root CLAUDE.md's "Project creation is deliberately LAZY" owner constraint) gets no
    * `public.sites` row — and no local plan record either — until its first real edit. Until then
@@ -831,7 +765,6 @@ export default function ProjectBreadcrumb({
    * different namespace `listProjects()` was never going to contain, so this must never fire there.
    * `hasSavedProjectRecord` (projectModel.js) is the pure decision; `listProjects()` here — never
    * `internalProjects`, which already includes the synthetic placeholder — is the real registry. */
-  const menuTargetUnsaved = !!(menuFor && menuFor.confirm && !controlled && !hasSavedProjectRecord(menuFor.id, listProjects()));
 
   const doDelete = (id, { moveNotes = false } = {}) => {
     /* ⛔ LOUD-FAILURE, B1358128 — a MISSING id is a defect in this component, not a project that
@@ -858,13 +791,7 @@ export default function ProjectBreadcrumb({
     /* Move FIRST, delete second. The other order leaves a window in which the project is
      * gone and its notes still point at it — which is precisely the orphan being avoided. */
     if (moveNotes) {
-      import("../../workspaces/notes/lib/notesProjectLink.js")
-        .then((notes) => {
-          const r = notes.moveNotesBetweenProjects(activeUid(), id, null);
-          if (!r.ok) flashToast(r.error || "Those notes couldn't be moved, so they are still filed under the deleted project.");
-          else if (r.moved) flashToast(`${r.moved === 1 ? "1 note" : `${r.moved} notes`} moved to “Not in a project”.`, 5000, "notice");
-        })
-        .catch(() => flashToast("Those notes couldn't be moved, so they are still filed under the deleted project."));
+      moveProjectNotesOut(id, flashToast);
     }
     /* ⛔ B1358128 — DELETING A PROJECT DELETES THE PROJECT, ON EVERY SURFACE THAT OFFERS IT.
      * This used to hand a controlled row STRAIGHT to the bridge and `return`, so in the Schedule
@@ -935,6 +862,48 @@ export default function ProjectBreadcrumb({
       refreshBin();
     }).catch(() => flashToast(`“${p.name}” couldn't be permanently deleted — check your connection and try again.`))
       .finally(() => setBinBusy(null));
+  };
+
+
+  /* ---- THE PROJECT MENU'S DATA AND ACTIONS (owner 2026-12-14: one full menu, identical everywhere) ----
+   * Status, deal dates and sharing are real writes to the project's plans, so they exist only for a project the
+   * site registry knows (`isRegistryProject`); a schedule-only pseudo-project (Pursuits / Operations) or a
+   * never-saved "New project" has no plans to write to, and those rows are simply absent for it. The facts shown
+   * are READ at render time from the store (never copied into state here); the writers are the same functions the
+   * Map door uses (`projectMetaWrite.js`, `shareResultText.js`, the one pin store). */
+  const menuRegistryRow = menuFor ? internalProjects.find((p) => p && p.id === menuFor.id) || null : null;
+  const menuProject = menuFor ? {
+    id: menuFor.id, groupId: menuFor.id,
+    name: (projects.find((p) => p && p.id === menuFor.id) || {}).name || menuFor.name,
+    status: menuRegistryRow ? menuRegistryRow.status : undefined,
+    ...(menuRegistryRow ? readProjectMeta(menuFor.id) : null),
+    unsaved: !controlled && !hasSavedProjectRecord(menuFor.id, listProjects()),
+  } : null;
+  const menuHasPlans = !!menuRegistryRow;
+  const menuCan = { status: menuHasPlans, dates: menuHasPlans, share: menuHasPlans, pin: true, rename: canRename, duplicate: canDuplicate, delete: canDelete };
+  const appToast = useToast();
+  const loadMetaWriter = () => import("../../workspaces/site-planner/lib/projectMetaWrite.js");
+  const metaHooks = {
+    refused: (message) => flashToast(message, 12000),
+    pushFailed: (message) => flashToast(message, 12000),
+    changed: () => { refresh(); },
+    statusChanged: ({ label, statusLabel, undo }) => appToast.show({ text: `${label} marked ${statusLabel}.`, action: { label: "Undo", onClick: undo } }),
+  };
+  const menuActions = {
+    setStatus: (id, st) => { loadMetaWriter().then((m) => { if (!m.setProjectStatus(id, st, metaHooks)) flashToast("That project isn't on this device, so its status wasn't changed. Open it once and try again."); }).catch(() => flashToast("Couldn't change the status — the editing tools didn't load. Check your connection and try again.")); },
+    setDates: (id, patch) => { loadMetaWriter().then((m) => { if (!m.setProjectDates(id, patch, metaHooks)) flashToast("That project isn't on this device, so its dates weren't saved. Open it once and try again."); }).catch(() => flashToast("Couldn't save the date — the editing tools didn't load. Check your connection and try again.")); },
+    share: (project, teamId, opts = {}) => import("../../workspaces/site-planner/lib/shareResultText.js")
+      .then((m) => m.runShare(project.groupId, teamId, { label: project.name, teamName: opts.teamName }))
+      .then((r) => { flashToast(r.text, r.kind === "error" ? 12000 : 7000, r.kind === "error" ? "warn" : "notice"); if (r.refresh) { refresh(); notifyStoreChange(); } })
+      .catch(() => flashToast("Couldn't update sharing — check your connection and try again.")),
+    togglePin: (project) => commitPinned(togglePinnedIds(pinnedIds, project)),
+    rename: (project) => startRename(project),
+    duplicate: (project) => {
+      const resolvedId = resolveControlledId(project.id);
+      if (resolvedId != null) onDuplicateProject(resolvedId);
+      else flashToast("This project has no schedule yet, so there's nothing to duplicate here.", 7000, "notice");
+    },
+    remove: (project, opts) => doDelete(project.id, opts),
   };
 
   const onDash = !currentProject; // we're at the all-projects view
@@ -1425,151 +1394,18 @@ export default function ProjectBreadcrumb({
           stands down for a press inside a higher one (menuLayers.js), and
           e2e/menu-layer-nesting.spec.js fails if a press in this menu ever closes the dropdown
           again. */}
-      {menuFor && (
-        <ContextMenu
-          x={menuFor.x} y={menuFor.y} onClose={() => setMenuFor(null)}
-          minWidth={180} zIndex={5000}
-          className="" role="menu" ariaLabel="Project actions" /* B557 */
-          testId="project-manage-menu"
-          panelStyle={{ ...panel, padding: 5 }}
-        >
-          <>
-            {!menuFor.confirm ? (
-              <>
-                {/* NEW-4 — pin/unpin lives in this SAME overflow menu, never a second control on
-                    the row (the owner's own instruction). Independent of canRename/canDelete/
-                    canDuplicate — it never touches the controlled bridge, only the shared
-                    account-scope pin store, so it is offered wherever this menu is reachable. */}
-                <button
-                  data-testid="project-pin"
-                  role="menuitem"
-                  onClick={() => { const id = menuFor.id; setMenuFor(null); togglePinned(id); }}
-                  title={pinnedIds.includes(menuFor.id) ? "Remove this project from the top of the list" : "Pin this project to the top of the list"}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover-ghost)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                  style={menuItem()}
-                >
-                  <PinIcon /> {pinnedIds.includes(menuFor.id) ? "Unpin" : "Pin to top"}
-                </button>
-                {canRename && (
-                  <button
-                    data-testid="project-rename"
-                    role="menuitem"
-                    onClick={() => startRename(menuFor)}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover-ghost)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                    style={menuItem()}
-                  >
-                    <PencilIcon /> Rename
-                  </button>
-                )}
-                {canDuplicate && (
-                  <button
-                    data-testid="project-duplicate"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuFor(null);
-                      // B1358128 — same registry-standin resolution as Rename/Delete; unlike
-                      // those two, Duplicate has no site-store fallback (see this file's own
-                      // top-of-file note), so a row with nothing behind it says so instead of
-                      // silently doing nothing.
-                      const resolvedId = resolveControlledId(menuFor.id);
-                      if (resolvedId != null) onDuplicateProject(resolvedId);
-                      else flashToast("This project has no schedule yet, so there's nothing to duplicate here.", 7000, "notice");
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover-ghost)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                    style={menuItem()}
-                  >
-                    <DuplicateIcon /> Duplicate
-                  </button>
-                )}
-                {canDelete && (
-                  <button
-                    data-testid="project-delete"
-                    role="menuitem"
-                    /* ⛔ B1358128 — `(m) => ({ ...m, confirm: true })` HERE IS HOW A PROJECT
-                       DELETE BECAME A NO-OP, and it is worth stating plainly because the shape
-                       looks harmless. If anything clears `menuFor` in the same React batch as
-                       this press (the `[open]` effect below did exactly that, because opening
-                       this second portal menu used to close the parent dropdown — see
-                       menuLayers.js), the spread of `null` yields `{ confirm: true }`, which is
-                       TRUTHY: the menu does not close, it re-renders its confirmation step with
-                       the project ERASED. The dialog then says "Delete this project?" and the
-                       confirm deletes `undefined` — a clean, silent, zero-row success. A lost
-                       target must CLOSE the menu, never survive as a partial one. */
-                    onClick={() => setMenuFor((m) => (m ? { ...m, confirm: true } : null))}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover-ghost)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                    style={menuItem({ color: "var(--danger, #dc2626)" })}
-                  >
-                    <TrashIcon /> Delete
-                  </button>
-                )}
-              </>
-            ) : (
-              <div style={{ padding: "5px 7px" }}>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.45, marginBottom: 9 }}>
-                  {/* NEW-1 — the delete is now recoverable, so the confirm says so instead of the
-                      old "can't be undone" (which is no longer true, and made the stakes read higher
-                      than they are). Permanent destruction lives behind "Delete forever" in the bin. */}
-                  {/* B1303825 — a destructive confirmation must always name its target; a falsy
-                      `menuFor.name` (never expected, but not provably impossible — `openManageMenu`
-                      snapshots `p.name` at click time) must never render as a blank "Delete ?". */}
-                  {/* B1442592 — a project that was never actually saved (lazy "New project" creation;
-                      see menuTargetUnsaved's own header above) has nothing anywhere to move to
-                      Recently deleted, so the confirmation must not promise that trip. */}
-                  {menuTargetUnsaved ? (
-                    <>
-                      <strong style={{ color: "var(--text-primary)" }}>{menuFor.name || "This project"}</strong> hasn't been saved yet — there's nothing on the server (or this device) to delete. Closing it just leaves it behind; it won't be in Recently deleted.
-                    </>
-                  ) : (
-                    <>
-                      Delete <strong style={{ color: "var(--text-primary)" }}>{menuFor.name || "this project"}</strong>? It moves to Recently deleted — you can restore it for {DELETED_RETENTION_DAYS} days.
-                    </>
-                  )}
-                  {/* NEW-3 — say what ELSE is filed here, in as many words, before it goes.
-                      Absent when there is nothing to say (PANEL-BREVITY); an unknown count is
-                      NAMED as unknown, never rendered as a confident zero. */}
-                  {noteCensus?.state === "ready" && noteCensus.noteCount > 0 ? (
-                    <div data-testid="project-delete-notes" data-note-count={noteCensus.noteCount} style={{ marginTop: 7, color: "var(--warn-text)", fontWeight: 600 }}>
-                      {/* ⛔ NOTES, THEN SUBPAGES — never a TOTAL (NEW-6). A note that has one
-                          page under it is one note, and the count in brackets used to fold the
-                          note itself into a "pages" figure, so two things read as three. */}
-                      {noteCensus.noteCount === 1 ? "1 note is" : `${noteCensus.noteCount} notes are`} filed here
-                      {noteCensus.pageCount > noteCensus.noteCount
-                        ? ` (+ ${noteCensus.pageCount - noteCensus.noteCount} ${noteCensus.pageCount - noteCensus.noteCount === 1 ? "subpage" : "subpages"})`
-                        : ""}. They stay in Notes either way.
-                    </div>
-                  ) : null}
-                  {noteCensus?.state === "failed" ? (
-                    <div data-testid="project-delete-notes-unknown" style={{ marginTop: 7, color: "var(--warn-text)", fontWeight: 600 }}>
-                      Couldn’t check whether any notes are filed here.
-                    </div>
-                  ) : null}
-                </div>
-                <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
-                  <button
-                    onClick={() => setMenuFor((m) => (m ? { ...m, confirm: false } : null))}
-                    style={{ ...btnSm, background: "var(--hover-menu)", color: "var(--text-primary)" }}
-                  >Cancel</button>
-                  {noteCensus?.state === "ready" && noteCensus.noteCount > 0 ? (
-                    <button
-                      data-testid="project-delete-move-notes"
-                      onClick={() => doDelete(menuFor.id, { moveNotes: true })}
-                      style={{ ...btnSm, background: "var(--hover-menu)", color: "var(--text-primary)" }}
-                    >Move notes out &amp; delete</button>
-                  ) : null}
-                  <button
-                    data-testid="project-delete-confirm"
-                    onClick={() => doDelete(menuFor.id)}
-                    style={{ ...btnSm, background: "var(--danger, #dc2626)", color: "#fff" }}
-                  >{menuTargetUnsaved ? "Close" : "Delete"}</button>
-                </div>
-              </div>
-            )}
-          </>
-        </ContextMenu>
+      {menuFor && menuProject && (
+        <Suspense fallback={null}>
+          <ProjectMenu
+            key={menuFor.id}
+            x={menuFor.x} y={menuFor.y} zIndex={5000}
+            project={menuProject}
+            pinnedIds={pinnedIds}
+            can={menuCan}
+            actions={menuActions}
+            onClose={() => setMenuFor(null)}
+          />
+        </Suspense>
       )}
 
       {/* Transient at-risk-switch notice (B193) — non-blocking, auto-dismiss.
