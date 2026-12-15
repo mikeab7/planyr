@@ -46,6 +46,33 @@ describe("projectMenuModel", () => {
     expect(m.sections.find((s) => s.id === "share").rows).toEqual([{ kind: "note", text: "Shared by a teammate" }]);
     expect(buildProjectMenu({ name: "x", teams: [], can: ALL }).sections.some((s) => s.id === "share")).toBe(false);
   });
+  it("while the team list is still loading the share block SAYS so instead of vanishing (V2671322)", () => {
+    const m = buildProjectMenu({ name: "x", teams: [], teamsStatus: "loading", can: ALL });
+    const share = m.sections.find((s) => s.id === "share");
+    expect(share.rows).toHaveLength(1);
+    expect(share.rows[0]).toMatchObject({ kind: "note", testId: "project-share-loading" });
+    // the block keeps its place between Deal dates and Pin, so the menu does not reshuffle when it lands
+    expect(m.sections.map((s) => s.id)).toEqual(["status", "dates", "share", "manage"]);
+  });
+  it("a team list that failed to load is said out loud, never an empty menu (LOUD-FAILURE)", () => {
+    const m = buildProjectMenu({ name: "x", teams: [], teamsStatus: "failed", can: ALL });
+    expect(m.sections.find((s) => s.id === "share").rows[0]).toMatchObject({ kind: "note", testId: "project-share-failed" });
+    expect(m.sections.find((s) => s.id === "share").rows[0].text).toMatch(/Couldn't load your teams/);
+  });
+  it("loading/failed notes never appear where the door cannot share", () => {
+    for (const teamsStatus of ["loading", "failed"]) {
+      const m = buildProjectMenu({ name: "x", teamsStatus, can: { ...ALL, share: false } });
+      expect(m.sections.some((s) => s.id === "share")).toBe(false);
+    }
+  });
+  it("the menu reads teams from the shared store, not a per-open fetch that starts empty", () => {
+    const menu = src("../src/shared/ui/ProjectMenu.jsx");
+    expect(menu).toMatch(/const \{ myUid, myTeams, teamsStatus \} = useMyTeams\(\)/);
+    expect(menu).toMatch(/teamsStatus,/);
+    const hook = src("../src/workspaces/site-planner/lib/useMyTeams.js");
+    expect(hook).toMatch(/useSyncExternalStore\(subscribeTeams/);
+    expect(hook).not.toMatch(/useState\(\[\]\)/);
+  });
   it("rows a door cannot do are absent, never disabled (Duplicate only where a real duplicate exists)", () => {
     const m = buildProjectMenu({ name: "x", teams, can: { ...ALL, duplicate: false, share: false, status: false } });
     expect(kinds(m)).not.toContain("duplicate");

@@ -131,7 +131,7 @@ export default function ProjectMenu({ x, y, zIndex = 4200, project, pinnedIds = 
   const [mode, setMode] = useState("menu");          // "menu" | "dates" | "delete"
   const [busy, setBusy] = useState(false);
   const [dates, setDates] = useState(project);       // live copy of the three date fields while the popover is open
-  const { myUid, myTeams } = useMyTeams();
+  const { myUid, myTeams, teamsStatus } = useMyTeams();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const done = () => closeRef.current?.();
@@ -143,6 +143,7 @@ export default function ProjectMenu({ x, y, zIndex = 4200, project, pinnedIds = 
     teamId: project.teamId,
     owned,
     teams: myTeams,
+    teamsStatus,
     pinned: isProjectPinned(pinnedIds, project),
     can,
   });
@@ -189,7 +190,7 @@ export default function ProjectMenu({ x, y, zIndex = 4200, project, pinnedIds = 
           </button>
         );
       case "note":
-        return <div key={`n-${i}`} style={{ ...micro, padding: "6px 12px" }}>{r.text}</div>;
+        return <div key={`n-${i}`} data-testid={r.testId} role={r.testId === "project-share-failed" ? "alert" : undefined} style={{ ...micro, padding: "6px 12px" }}>{r.text}</div>;
       case "shareState":
         return (
           <div key="share-state">
