@@ -23516,13 +23516,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               same position/zIndex/stopPropagation guard as the Merge banner below, a live point
               count, Finish once the cut is a real line, and Done always exits the tool cleanly —
               the same clear-and-return-to-select Escape already does, reachable with the mouse. */}
+          {/* Sits at top:56, below the View / Layers buttons like the Edit-corners banner: at top:14 its right end
+              (Finish / Done) ran under those buttons on a laptop-width canvas with the Land panel open, so a press on
+              Done opened the View menu instead. Only its buttons take presses (pointerEvents) — the rest of the pill
+              lets a cut point land on the map under it, since at this height it can sit over the lot's top. */}
           {tool === "split" && (
             <div onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
-              style={{ position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
+              style={{ position: "absolute", top: 56, pointerEvents: "none", left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
               <span data-testid="split-banner-text">{splitPath.length >= 2 ? `${splitPath.length} points on the cut — double-click or Finish to split` : splitTarget ? "Draw a line across it, double-click to finish" : "Click a cut line across a parcel, double-click to finish"}</span>
-              <button className="dbtn" style={{ ...btn(splitPath.length >= 2), padding: "5px 12px", opacity: splitPath.length >= 2 ? 1 : 0.5, cursor: splitPath.length >= 2 ? "pointer" : "default" }}
+              <button className="dbtn" style={{ ...btn(splitPath.length >= 2), pointerEvents: "auto", padding: "5px 12px", opacity: splitPath.length >= 2 ? 1 : 0.5, cursor: splitPath.length >= 2 ? "pointer" : "default" }}
                 disabled={splitPath.length < 2} onClick={finishSplit}>Finish ⏎</button>
-              <button className="dbtn" style={{ ...chip, padding: "5px 10px" }} onClick={() => { setSplitTarget(null); setSplitPath([]); setTool("select"); }}>{splitTarget ? "Cancel" : "Done"}</button>
+              <button className="dbtn" style={{ ...chip, pointerEvents: "auto", padding: "5px 10px" }} onClick={() => { setSplitTarget(null); setSplitPath([]); setTool("select"); }}>{splitTarget ? "Cancel" : "Done"}</button>
             </div>
           )}
 
@@ -23590,16 +23594,19 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             return (
             <div data-testid="boundary-edit-banner" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
               style={{ position: "absolute", top: 56, // below the View / Layers buttons (the banner grew a Split button and would otherwise sit under them)
+              // …which puts it over a just-fitted lot's TOP edge, the very edge this mode asks you to Shift-click. Only
+              // the buttons take presses; a press on the words reaches the map (and the edge) under them.
+              pointerEvents: "none",
               left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
               <span style={{ color: "rgba(255,255,255,0.92)" }}>{boundaryEditHint({ hasSelection: !!bp, locked: !!(bp && bp.locked) })}</span>
               {/* A drawn parcel arrives LOCKED, and a locked boundary has no editable path — so the
                   mode would teach three gestures and then swallow all of them. Say so, and put the
                   one control that fixes it right here (never unlock behind the user's back). */}
               {bp && bp.locked && (
-                <button className="dbtn" data-testid="boundary-edit-unlock" style={{ ...btn(true), padding: "5px 12px" }} onClick={() => toggleParcelLock(bp.id)}><span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}><LockGlyph locked size={13} />Unlock</span></button>
+                <button className="dbtn" data-testid="boundary-edit-unlock" style={{ ...btn(true), pointerEvents: "auto", padding: "5px 12px" }} onClick={() => toggleParcelLock(bp.id)}><span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}><LockGlyph locked size={13} />Unlock</span></button>
               )}
-              {bp && <button className="dbtn" data-testid="boundary-edit-split" style={{ ...chip, padding: "5px 13px" }} title="Draw a line across this parcel to split it in two" onClick={() => { exitBoundaryEdit(); startPanelSplit(bp.id); }}>Split</button>}
-              <button className="dbtn" style={{ ...chip, padding: "5px 13px" }} title="Finish reshaping (Esc)" onClick={exitBoundaryEdit}>Done</button>
+              {bp && <button className="dbtn" data-testid="boundary-edit-split" style={{ ...chip, pointerEvents: "auto", padding: "5px 13px" }} title="Draw a line across this parcel to split it in two" onClick={() => { exitBoundaryEdit(); startPanelSplit(bp.id); }}>Split</button>}
+              <button className="dbtn" style={{ ...chip, pointerEvents: "auto", padding: "5px 13px" }} title="Finish reshaping (Esc)" onClick={exitBoundaryEdit}>Done</button>
             </div>
             );
           })()}
