@@ -29,8 +29,19 @@ const postSeq = (page, msg) =>
 const navState = (projects, activeId, section = "projects") =>
   ({ type: "planar:nav-state", section, activeId, projects });
 
+/* This file's header promises to BYPASS the embedded app's own boot and drive the bridge by hand.
+ * That bypass used to happen by accident: the embed loaded React/Babel from a CDN the sandbox that
+ * wrote this file could not reach, so it never booted there. #3002 vendored those files (and #3022
+ * retired Babel), so the embed now boots everywhere, and its own first `planar:nav-state` (its seed
+ * list, none linked to this site) lands after the hand-posted one below and replaces it. Make the
+ * bypass explicit instead, the same way e2e/schedule-toolbar-settle.spec.js does: serve the embed an
+ * inert blank page. The shell, the bridge and every assertion below are untouched. */
+const blankEmbed = (page) => page.route(/\/sequence\//, (route) =>
+  route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><html><body></body></html>" }));
+
 test("a site with two linked schedules: the PROJECT crumb stays plain, the SCHEDULE crumb disambiguates and offers both rows", async ({ page }) => {
   await seed(page);
+  await blankEmbed(page);
   await page.goto(`/#/project/${GID}/schedule`, { waitUntil: "domcontentloaded" });
 
   const projectCrumb = page.locator('[data-testid="project-crumb"]:visible');

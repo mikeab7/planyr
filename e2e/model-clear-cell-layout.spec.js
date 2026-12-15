@@ -22,6 +22,12 @@ import {
   clickUniverCommand, chooseFromToolbarMenu, modClickCell, storedIndent, expectShown, waitForGrid, runPaletteCommand,
 } from "./lib/univerGrid.js";
 
+/* These cases drive the REAL system clipboard (Univer's copy is navigator.clipboard.write). Headless
+ * Chromium denies clipboard write unless the context grants it (measured on the CI runner: "Write
+ * permission denied", nothing pasted; granted, the copy pastes). A person's browser allows it on a
+ * user-gesture copy, so grant it here exactly as e2e/copy-paste-system-clipboard.spec.js does. */
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
 const hash = (buf) => createHash("sha1").update(buf).digest("hex");
 const INC = "planyr.sheet.command.increase-indent", DEC = "planyr.sheet.command.decrease-indent";
 const CURRENCY = "Control+Shift+$";
