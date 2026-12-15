@@ -1051,25 +1051,25 @@
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
   "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
-  "note": "Escape did nothing when the panel had no flags (no search box, nothing focusable). Fix PR 3204 (B-pending), not yet live-verified",
+  "note": "Escape did nothing with no flags (found build 4e2cc97); fixed in PR 3204, live PASS 2026-12-15 on build 6201b33 (B2671384)",
   "ref": "PR 3204",
-  "status": "broken"
+  "status": "pass"
  },
  "spreadsheet-food.spreadsheet-inconsistent-formulas-panel.inconsistent-formulas-dialog.close": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
   "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
-  "note": "Escape did nothing when the panel had no flags (no search box, nothing focusable). Fix PR 3204 (B-pending), not yet live-verified",
+  "note": "Escape did nothing with no flags (found build 4e2cc97); fixed in PR 3204, live PASS 2026-12-15 on build 6201b33 (B2671384)",
   "ref": "PR 3204",
-  "status": "broken"
+  "status": "pass"
  },
  "spreadsheet-food.spreadsheet-inconsistent-formulas-panel.inconsistent-formulas-dialog.escape-dismiss": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
   "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
-  "note": "Escape did nothing when the panel had no flags (no search box, nothing focusable). Fix PR 3204 (B-pending), not yet live-verified",
+  "note": "Escape did nothing with no flags (found build 4e2cc97); fixed in PR 3204, live PASS 2026-12-15 on build 6201b33 (B2671384)",
   "ref": "PR 3204",
-  "status": "broken"
+  "status": "pass"
  },
  "spreadsheet-food.spreadsheet-inconsistent-formulas-panel.no-inconsistencies-found-in-this-sheet-no-flagged-cells-matc.works": {
   "by": "Test Spreadsheet and Food workflows",
