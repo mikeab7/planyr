@@ -1,4 +1,5 @@
 import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { isPlausibleSiteLocation, OFF_MAP_START_MESSAGE } from "./lib/placementSanity.js";
 import { useMapFileDrop } from "./lib/useMapFileDrop.js";
 import { useMapFocusRequests } from "./lib/useMapFocusRequests.js";
 import { useMyTeams } from "./lib/useMyTeams.js";
@@ -3918,6 +3919,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const c = at || (mapRef.current ? mapRef.current.getCenter() : null);
       if (!c) { await onSkip?.(); return; }
       const origin = { lat: c.lat, lon: c.lon != null ? c.lon : c.lng };
+      // LOUD-FAILURE — never start a plan where there is no map to put behind it (open ocean etc.).
+      if (!isPlausibleSiteLocation(origin)) { setFallbackOffer(null); setErr(OFF_MAP_START_MESSAGE); return; }
       setErr(""); setFallbackOffer(null);
       let county = null;
       try {

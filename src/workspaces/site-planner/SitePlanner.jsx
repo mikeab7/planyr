@@ -1,4 +1,5 @@
 import { withPlaceholderFallback } from "../../shared/basemaps/placeholderFallback.js";
+import { isPlausibleSiteLocation, OFF_MAP_PLAN_MESSAGE } from "./lib/placementSanity.js";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment, lazy, Suspense, useSyncExternalStore } from "react";
 import { useFileDragActive } from "../../shared/files/fileDrag.js";
 import { flushSync, createPortal } from "react-dom";
@@ -21675,6 +21676,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           NOT clear it while the other tab is open (the lock is still held), which is the trap the owner
           hit — so we say so and offer "Take over editing here" (steal the lock + push the pent-up work)
           instead. Closes automatically (lock hand-off) when the other tab is closed. */}
+      {/* A plan anchored where there is no map data (open water / outside the US) used to open as a blank
+          dark canvas with no hint why. Say so and offer the one-click fix (Set location). */}
+      {origin && !isPlausibleSiteLocation(origin) && !setLocOpen && (
+        <div role="alert" data-testid="off-map-banner" style={{ ...topBanner, top: 118 }}>
+          <span style={bannerText}>📍 {OFF_MAP_PLAN_MESSAGE}</span>
+          <button onClick={() => setSetLocOpen(true)} data-testid="off-map-set-location" style={{ flex: "none", cursor: "pointer", background: "#d6b24a", color: "#2a2410", border: "none", borderRadius: 7, padding: "5px 11px", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}>Set location</button>
+        </div>
+      )}
       {readOnly && !localSaveFailed && (
         <div role="alert" data-testid="readonly-banner" style={topBanner}>
           <span style={bannerText}>👁 <b>Read-only</b> — this plan is open in another tab, which is the active editor. Your changes here are saved on <b>this device</b> but <b>aren't syncing to the cloud</b> yet. <b>Reloading won't help</b> while the other tab is open — take over here, or close the other tab.</span>
