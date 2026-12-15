@@ -16,8 +16,11 @@ async function startBlank(page) {
 
 async function drawParcel(page) {
   const box = await canvas(page).boundingBox();
-  await page.getByRole("button", { name: "Parcel tools ▾", exact: true }).click();
-  await page.getByText("Draw new parcel", { exact: true }).click();
+  // The rail's one "Parcel tools ▾" button became a row + a separate caret pill in #1362 (both open the same
+  // menu; the caret's own name is "Parcel tools"), and #2268 renamed the menu's "Draw new parcel" row to
+  // "Draw a parcel". Open it by the rail row's test id and pick the row by its stable action id.
+  await page.getByTestId("rail-parcel-tools").click();
+  await page.locator('[data-parcel-action="draw"]').click();
   for (const [x, y] of [[80, 80], [700, 80], [700, 500], [80, 500]]) await page.mouse.click(box.x + x, box.y + y);
   await page.getByRole("button", { name: "Finish", exact: false }).first().click();
   const done = page.getByRole("button", { name: "Done", exact: true });
@@ -47,7 +50,9 @@ test.describe("Yield panel — v3 UI SPEC Part A top-level groups", () => {
     await page.getByRole("button", { name: "Yield", exact: true }).click();
 
     // A1 header.
-    await expect(page.getByText("Site Yield", { exact: true })).toBeVisible();
+    // #1896 (B1996464, "one header row, no box inside a box") dropped the panel's own "Site Yield" title; the
+    // panel's ONE header row now carries its name, "Yield" (PanelChrome's title, shown in small caps).
+    await expect(page.locator('[data-panel-title="1"]').filter({ hasText: /^Yield$/ })).toBeVisible();
 
     // The top-level groups (LAND USE open · BUILDINGS · COSTS closed). BUILDABILITY renders only
     // once a live drainage check has run (v3 item 6: the group is deleted when it has nothing to
