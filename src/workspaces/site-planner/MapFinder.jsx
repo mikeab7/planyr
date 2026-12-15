@@ -564,6 +564,15 @@ const SUPPLY_CHOICES = [
   { type: "available", label: "Available space", subtitle: "A vacancy: direct or sublease" },
 ];
 
+/* What counts as a PHONE for the map's chrome: the full-width search bar with the side panels
+ * collapsed below it (`narrow`), and where the Layers and Sites panels start CLOSED (until the person chooses; their stored choice always wins).
+ * A narrow screen, AND a phone held sideways: short + touch. A sideways phone is wider than the
+ * 760 phone breakpoint, so it used to start OPEN and cover the search box, "Select parcels", Draw,
+ * Drop a pin and the Help button (WebKit, iPhone 15 / 15 Pro Max landscape, 2026-12-15). The same
+ * query decides whether opening Layers closes the Sites panel (both cannot fit side by side there).
+ * Short + COARSE only: a short desktop window (fine pointer) keeps its open default. */
+const LAYERS_START_CLOSED_QUERY = "(max-width: 760px), (max-height: 500px) and (pointer: coarse)";
+
 function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatus = {}, setLayerStatus, sites = [], allSites = null, parcelSummary = null, lastEditedByGroup = null, activeSiteId, onOpenSite, onDeleteSite, onSetStatus, onSetDates, onRenameSite, onSharedChange, onUseParcels, onSkip, comps = [], onPlaceComp, onCompClick, pendingCompAnchor = null, onCompAnchorConsumed, focusCompId = null, focusCompReveal = false, onCompFocusHandled, onCompsChange, onOpenReviewInDocReview, focusMissingLocations = null }) {
   const elRef = useRef(null);
   useNoticeAnchor(elRef); // floating banners centre on the map (owner, 2026-11-30)
@@ -1105,9 +1114,12 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // the desktop layout's three top panels (search pill, sites list, layers) sit side-by-side
   // and overlap — covering the "Select parcels" button — so narrow mode reflows them into a
   // full-width search bar with the two side panels collapsed to taps below it.
-  const [narrow, setNarrow] = useState(() => { try { return window.matchMedia("(max-width: 760px)").matches; } catch (_) { return false; } });
+  // A phone held SIDEWAYS is a phone here too (LAYERS_START_CLOSED_QUERY, 2026-12-15): wider than
+  // 760 but short, it got the desktop centred pill squeezed between two side panels, so Select
+  // parcels / Draw / Drop a pin read "Sele… D.. Dr…" and the open Layers card covered them.
+  const [narrow, setNarrow] = useState(() => { try { return window.matchMedia(LAYERS_START_CLOSED_QUERY).matches; } catch (_) { return false; } });
   useEffect(() => {
-    let mq; try { mq = window.matchMedia("(max-width: 760px)"); } catch (_) { return undefined; }
+    let mq; try { mq = window.matchMedia(LAYERS_START_CLOSED_QUERY); } catch (_) { return undefined; }
     const on = () => setNarrow(mq.matches);
     mq.addEventListener ? mq.addEventListener("change", on) : mq.addListener(on);
     return () => { mq.addEventListener ? mq.removeEventListener("change", on) : mq.removeListener(on); };
@@ -1135,8 +1147,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   }, []);
   // Sites panel: collapsible (persisted) + per-row hover-reveal of the crosshair/delete actions (B106).
   // On a phone it defaults CLOSED (owner request) so the map isn't buried under the list on open.
+  // A phone held SIDEWAYS counts as a phone here too (LAYERS_START_CLOSED_QUERY): open beside the
+  // map toolbar it crushed "Select parcels / Draw / Drop a pin" to "Sele… D.. Dr…" (2026-12-15).
   const [sitesPanelOpen, setSitesPanelOpen] = useState(() => {
-    try { if (window.matchMedia("(max-width: 760px)").matches) return false; } catch (_) {}
+    try { if (window.matchMedia(LAYERS_START_CLOSED_QUERY).matches) return false; } catch (_) {}
     try { return localStorage.getItem("planarfit:sitesPanelClosed:v1") !== "1"; } catch (_) { return true; }
   });
   const toggleSitesPanel = () => setSitesPanelOpen((v) => { const n = !v; try { localStorage.setItem("planarfit:sitesPanelClosed:v1", n ? "0" : "1"); } catch (_) {} return n; });
@@ -1156,7 +1170,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     try { stored = localStorage.getItem("planarfit:layersPanelClosed:v1"); } catch (_) { /* private mode */ }
     if (stored === "1") return false;
     if (stored === "0") return true;
-    try { return !window.matchMedia("(max-width: 760px)").matches; } catch (_) { return true; }
+    try { return !window.matchMedia(LAYERS_START_CLOSED_QUERY).matches; } catch (_) { return true; }
   });
   // NEW-1 (regression from B1310209, this item) — THE ADJUST PANEL COVERED THE LAYERS PANEL.
   // Both dock to the map's right edge (Layers at `topright`, Adjust at `bottomright`, per
@@ -1194,7 +1208,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (!v && sitePlanAdjustOpenRef.current) return v;
     const n = !v;
     try { localStorage.setItem("planarfit:layersPanelClosed:v1", n ? "0" : "1"); } catch (_) { /* private mode */ }
-    if (n) { try { if (window.matchMedia("(max-width: 760px)").matches) setSitesPanelOpen(false); } catch (_) {} }
+    if (n) { try { if (window.matchMedia(LAYERS_START_CLOSED_QUERY).matches) setSitesPanelOpen(false); } catch (_) {} }
     return n;
   });
   /* B831778 (NEW-3) — THE LOAD-BEARING REQUIREMENT: what's DRAWN on the map is independent of
@@ -5400,7 +5414,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           // that stacked above it (COMPS_TOGGLE_CLEARANCE_PX); Comps moved to the left rail
           // (NEW-2), so this is topright's sole occupant again and the plain 10/60px applies.
           ...(narrow
-            ? { top: 60, right: 8, zIndex: MAP_CHROME_Z.panel, width: layersPanelOpen ? "min(300px, calc(100vw - 16px))" : "auto" }
+            ? { top: 60, right: 8, zIndex: MAP_CHROME_Z.panel, width: layersPanelOpen ? "min(300px, calc(100vw - 16px))" : "auto",
+                // A phone held sideways is short: bound the open card to the map and let its body
+                // scroll (as desktop does), or its lower half runs off the bottom of the screen.
+                ...(layersPanelOpen ? { maxHeight: panelMaxHeight({ topPx: 60, bottomPx: 12, minPx: 120 }), display: "flex", flexDirection: "column" } : null) }
             /* B427409 — DESKTOP COLLAPSES TOO, and collapsing FREES THE MAP. The width and the
                height bound are now conditional on the same `layersPanelOpen` the phone uses:
                closed, the card shrinks to its header bar (`width: "auto"`, no max-height, no flex
