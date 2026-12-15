@@ -1340,6 +1340,7 @@ function App() {
       const _beforeTasks = d.projects[pid]?.tasks || [];   // NEW-1 — the pre-edit flags, for the "did THIS edit create a conflict" diff
       const _prevBoundStart = {};   // B816 — capture bound-task meeting dates BEFORE the edit, to detect rolls
       (d.projects[pid]?.tasks || []).forEach(t => { if (t.meetingBound && t.start) _prevBoundStart[t.id] = t.start; });
+      let _finishLockReleased = false;
       let tasks = d.projects[pid].tasks.map(t => {
         if (t.id !== taskId) return t;
         const u = {...t, ...updates, ...completionDelta(t, updates)};   // B1953795 (S2) — keep status + % consistent on every leaf edit
@@ -1373,6 +1374,10 @@ function App() {
         if ('duration' in updates && !('durValue' in updates) && !('durUnit' in updates)) { u.durUnit = 'd'; u.durValue = Math.max(0, Math.trunc(Number(updates.duration) || 0)); }
         if (('durValue' in updates) || ('durUnit' in updates)) { u.durUnit = u.durUnit || 'd'; if (u.durValue == null) u.durValue = 0; }
         const durEdited = ('duration' in updates) || ('durValue' in updates) || ('durUnit' in updates);
+        // A typed DURATION on a finish-locked row is a newer instruction than the old typed Finish: the lock is
+        // released and the finish flows from start + the new duration. Before this the edit was swallowed (the locked
+        // end "won"), so shortening a pushed task left its end — and every successor, e.g. a board meeting — where it was.
+        if (durEdited && !('end' in updates) && !('pinnedEnd' in updates) && u.pinnedEnd && u.end) { u.pinnedEnd = false; _finishLockReleased = true; }
         if ((durEdited || ('start' in updates)) && !('end' in updates)) {
           // Duration or start is the source of truth → derive end + working-day count from the unit.
           // EXCEPT when a finish is locked (B616): the locked end wins; cascadeDates back-calcs the
@@ -1415,6 +1420,7 @@ function App() {
         // updater can run either synchronously or on a deferred render, and only the ref survives
         // both timings (B1539585).
         const editedT = tasks.find(t => t.id === taskId);
+        if (_finishLockReleased && !rollToastRef.current) rollToastRef.current = `${(editedT && editedT.name) || "Task"}'s locked finish was released — the new duration moves it.`;
         // NEW-1 — the row the person edited announces ITS OWN move (below), never as an "agenda closed" roll.
         // B2642096 ×2 — settled against the CASCADED row: never announce a move the row didn't make.
         const _settled = settleBoundNotice(boundEdit, editedT && editedT.start);

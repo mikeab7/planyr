@@ -17080,6 +17080,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
           if (u.durValue == null) u.durValue = 0;
         }
         const durEdited = "duration" in patch || "durValue" in patch || "durUnit" in patch;
+        if (durEdited && !("end" in patch) && !("pinnedEnd" in patch) && u.pinnedEnd && u.end) u.pinnedEnd = false;
         if ((durEdited || "start" in patch) && !("end" in patch)) {
           if (!(u.pinnedEnd && u.end)) {
             const r = resolveDuration(u.start, taskDurValue(u), taskDurUnit(u));
@@ -20312,6 +20313,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         (d.projects[pid]?.tasks || []).forEach((t) => {
           if (t.meetingBound && t.start) _prevBoundStart[t.id] = t.start;
         });
+        let _finishLockReleased = false;
         let tasks = d.projects[pid].tasks.map((t) => {
           if (t.id !== taskId) return t;
           const u = { ...t, ...updates2, ...completionDelta(t, updates2) };
@@ -20339,6 +20341,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
             if (u.durValue == null) u.durValue = 0;
           }
           const durEdited = "duration" in updates2 || "durValue" in updates2 || "durUnit" in updates2;
+          if (durEdited && !("end" in updates2) && !("pinnedEnd" in updates2) && u.pinnedEnd && u.end) {
+            u.pinnedEnd = false;
+            _finishLockReleased = true;
+          }
           if ((durEdited || "start" in updates2) && !("end" in updates2)) {
             if (!(u.pinnedEnd && u.end)) {
               const r = resolveDuration(u.start, taskDurValue(u), taskDurUnit(u));
@@ -20378,6 +20384,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         if (touchesSchedule(updates2)) {
           tasks = recomputeSchedule(tasks);
           const editedT = tasks.find((t) => t.id === taskId);
+          if (_finishLockReleased && !rollToastRef.current) rollToastRef.current = `${editedT && editedT.name || "Task"}'s locked finish was released — the new duration moves it.`;
           const _settled = settleBoundNotice(boundEdit, editedT && editedT.start);
           if (_settled && !rollToastRef.current) rollToastRef.current = boundEditNotice(_settled, editedT && editedT.name, fmtD);
           for (const t of tasks) {
