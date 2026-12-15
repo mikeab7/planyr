@@ -63,10 +63,13 @@ export function togglePinnedIds(pinnedIds, project) {
  * @param {string|null} [p.teamId]  team the project is shared with, if any
  * @param {boolean} [p.owned]       the signed-in person owns it (only owners may share)
  * @param {Array<{id:string,name:string}>} [p.teams]  teams the person belongs to
+ * @param {"loading"|"ready"|"failed"} [p.teamsStatus]  whether that list has been read yet. While it is
+ *        loading (or the read failed) the share block SAYS so instead of disappearing — the first menu
+ *        opened after a page load used to have no sharing rows at all (live check V2671322).
  * @param {boolean} [p.pinned]
  * @param {object} p.can            which rows exist here: status, dates, share, pin, rename, duplicate, delete
  */
-export function buildProjectMenu({ name, status, teamId, owned = true, teams = [], pinned = false, can = {} } = {}) {
+export function buildProjectMenu({ name, status, teamId, owned = true, teams = [], teamsStatus = "ready", pinned = false, can = {} } = {}) {
   const sections = [];
   if (can.status) {
     sections.push({
@@ -76,7 +79,11 @@ export function buildProjectMenu({ name, status, teamId, owned = true, teams = [
   }
   if (can.dates) sections.push({ id: "dates", rows: [{ kind: "dates" }] });
 
-  if (can.share && teams.length > 0) {
+  if (can.share && teamsStatus === "loading") {
+    sections.push({ id: "share", rows: [{ kind: "note", text: "Loading your teams…", testId: "project-share-loading" }] });
+  } else if (can.share && teamsStatus === "failed") {
+    sections.push({ id: "share", rows: [{ kind: "note", text: "Couldn't load your teams — sharing isn't available right now. Open this menu again to retry.", testId: "project-share-failed" }] });
+  } else if (can.share && teams.length > 0) {
     if (!owned) {
       sections.push({ id: "share", rows: [{ kind: "note", text: "Shared by a teammate" }] });
     } else {

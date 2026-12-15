@@ -35,6 +35,22 @@ export function describeShareResult(r, { teamId, label = "This project", teamNam
 /** Run the share (or make-private when teamId is null) and describe the result. Heavy: loads the sharing
  *  library, so reach it from chrome only through a dynamic import. A chunk that fails to load reads as a
  *  failed share, never a silent success. */
+/** THE share/make-private confirmation, as an app toast (B2671385): BOTH doors of the one project menu
+ *  raise exactly this, so the result looks the same wherever the person shared from. One slot
+ *  (`dedupeKey`): a new outcome replaces the last in place, so an error and a confirmation never both
+ *  stand. Errors stay up longer and carry the error square. */
+export const SHARE_TOAST_KEY = "project-share-result";
+export function shareToast(result) {
+  const error = !result || result.kind === "error";
+  return {
+    kind: error ? "error" : "notice",
+    text: (result && result.text) || "Couldn't update sharing.",
+    dedupeKey: SHARE_TOAST_KEY,
+    testId: "project-share-result",
+    ttlMs: error ? 12000 : 7000,
+  };
+}
+
 export async function runShare(groupId, teamId, opts = {}) {
   const r = await import("./sharing.js").then(
     ({ shareProject, makeProjectPrivate }) => (teamId ? shareProject(groupId, teamId) : makeProjectPrivate(groupId)),

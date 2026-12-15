@@ -893,8 +893,12 @@ export default function ProjectBreadcrumb({
     setStatus: (id, st) => { loadMetaWriter().then((m) => { if (!m.setProjectStatus(id, st, metaHooks)) flashToast("That project isn't on this device, so its status wasn't changed. Open it once and try again."); }).catch(() => flashToast("Couldn't change the status — the editing tools didn't load. Check your connection and try again.")); },
     setDates: (id, patch) => { loadMetaWriter().then((m) => { if (!m.setProjectDates(id, patch, metaHooks)) flashToast("That project isn't on this device, so its dates weren't saved. Open it once and try again."); }).catch(() => flashToast("Couldn't save the date — the editing tools didn't load. Check your connection and try again.")); },
     share: (project, teamId, opts = {}) => import("../../workspaces/site-planner/lib/shareResultText.js")
-      .then((m) => m.runShare(project.groupId, teamId, { label: project.name, teamName: opts.teamName }))
-      .then((r) => { flashToast(r.text, r.kind === "error" ? 12000 : 7000, r.kind === "error" ? "warn" : "notice"); if (r.refresh) { refresh(); notifyStoreChange(); } })
+      .then(async (m) => {
+        const r = await m.runShare(project.groupId, teamId, { label: project.name, teamName: opts.teamName });
+        // B2671385 — the SAME app toast the Map door raises (shareToast), never this switcher's own card.
+        appToast.show(m.shareToast(r));
+        if (r.refresh) { refresh(); notifyStoreChange(); }
+      })
       .catch(() => flashToast("Couldn't update sharing — check your connection and try again.")),
     togglePin: (project) => commitPinned(togglePinnedIds(pinnedIds, project)),
     rename: (project) => startRename(project),

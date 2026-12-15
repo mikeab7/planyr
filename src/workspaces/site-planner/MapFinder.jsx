@@ -88,7 +88,7 @@ import { startClickAck } from "../../shared/ui/clickAck.js";
 import AnchoredMenu from "../../shared/ui/AnchoredMenu.jsx";
 import FloatingNotice, { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
 import NoticeCard from "../../shared/ui/NoticeCard.jsx";
-import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
+import { ToastHost, useToasts, useToast } from "../../shared/ui/Toast.jsx";
 import { useLayerHiddenToast } from "./lib/useLayerHiddenToast.js";
 // NEW-1 (Imagery & Layers) — what the MAP draws: the saved overlays minus Hide Layers (session-only) minus rows that cannot serve where the map is looking.
 import { useDrawnOverlays } from "./lib/useDrawnOverlays.js";
@@ -1388,17 +1388,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     return () => { live = false; };
   }, [myUid]);
   // NEW-2 — a confirmation the owner asked for: "not really clear that it's sharing anything."
-  // A clean share/unshare used to close the menu and say nothing at all — the only evidence was
-  // the project row eventually relabelling itself, with no causal link back to the click. Reuses
-  // the map's existing bottom-left toast slot (mutually exclusive with `err`), auto-dismissing.
-  const [shareNotice, setShareNotice] = useState(null);
-  const shareNoticeTimer = useRef(null);
-  useEffect(() => () => clearTimeout(shareNoticeTimer.current), []);
-  const flashShareNotice = (msg) => {
-    clearTimeout(shareNoticeTimer.current);
-    setShareNotice(msg);
-    shareNoticeTimer.current = setTimeout(() => setShareNotice(null), 6000);
-  };
+  // B2671385 — the confirmation is the APP toast built by `shareToast` (shareResultText.js), the same
+  // one the header door of the one project menu raises; it used to be a green banner of its own here,
+  // so the same action confirmed in two different places depending on where you shared from.
+  const appToast = useToast();
   // Open the per-project menu and refresh the team list so newly-created teams appear.
   const openSiteMenu = (s, x, y) => { setStatusMenu({ site: s, x, y }); refreshTeams(); };
   const cancelPinPlacing = useCallback(() => { setPlacingCompPin(false); setPinDecideArmed(false); }, []);
@@ -1550,10 +1543,18 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     const label = site.site || site.name || "This project";
     // What to say after the write is `shareResultText.js` (shared with the header door of the same menu): it
     // branches on the NAMED outcome, never a row count, and a half-landed write says so (LOUD-FAILURE).
-    const r = await import("./lib/shareResultText.js").then((m) => m.runShare(gid, teamId, { label, teamName: teamId ? teamName(teamId) : undefined }));
+    let m, r;
+    try {
+      m = await import("./lib/shareResultText.js");
+      r = await m.runShare(gid, teamId, { label, teamName: teamId ? teamName(teamId) : undefined });
+    } catch (_) {
+      setStatusMenu(null);
+      appToast.show({ kind: "error", text: "Couldn't update sharing — check your connection and try again.", dedupeKey: "project-share-result", testId: "project-share-result", ttlMs: 12000 });
+      return;
+    }
     setStatusMenu(null);
-    setShareNotice(null); // an error and a confirmation never both stand — the outcome below picks one
-    if (r.kind === "error") setErr(r.text); else flashShareNotice(r.text);
+    // One toast slot (shareToast's dedupeKey): an error and a confirmation never both stand.
+    appToast.show(m.shareToast(r));
     if (r.refresh) onSharedChange && onSharedChange();
   };
   // The name filter (case-insensitive substring on the site/plan name) — B855952 (NEW-1) removed
@@ -5573,18 +5574,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             {lookupNote}
           </div>
         )}
-        {/* NEW-2 — share/unshare confirmation (same slot as the error toast, mutually
-            exclusive with it): the visible after-state the owner asked for. */}
-        {!err && shareNotice && (
-          <div role="status" style={{ background: "var(--success-bg)", border: "1px solid var(--success-border)", borderRadius: RADIUS.lg, padding: "8px 11px", fontSize: 12.5, color: "var(--success-text)", lineHeight: 1.45 }}>
-            {shareNotice}
-          </div>
-        )}
-        {/* B855952/B855953/B855954 — LOUD-FAILURE for a failed Sites-panel arrangement save (a
-            pin, a drag reorder, a collapse toggle, or a sort change that couldn't reach the
-            account row): the change still applies on this device, but it's said out loud rather
-            than silently staying local. */}
-        {!err && !shareNotice && prefsSaveWarn && (
+        {!err && prefsSaveWarn && (
           <div role="status" style={{ background: "rgba(255,250,240,0.96)", border: "1px solid #e6c478", borderRadius: RADIUS.lg, padding: "8px 11px", fontSize: 12, color: "#8a5a00", lineHeight: 1.45 }}>
             {prefsSaveWarn}
           </div>
@@ -5598,7 +5588,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             primitive (docs/DESIGN.md "Floating notifications"). All three are transient,
             event-triggered informational notices about what the map just did — the same shape as
             a Toast — rather than something that belongs docked to a panel, so all three move
-            together (never half-migrated). The `err`/`shareNotice`/`prefsSaveWarn` toasts above
+            together (never half-migrated). The `err`/`prefsSaveWarn` toasts above
             stay in the top-left stack: they're unaffected by this report and out of scope here. */}
         {/* statewide-backup notice — the clicked lot was answered by the
             all-Texas TxGIO layer because the county's own server was down; be honest

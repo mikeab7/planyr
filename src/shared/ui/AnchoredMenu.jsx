@@ -55,6 +55,11 @@ import { MENU_ROW_SELECTOR, nextMenuIndex } from "./menuRoving.js";
  *                  accepted prop for existing call sites and for the call-site documentation
  *                  value ("this menu opens on hover") — it no longer changes anything here.
  */
+/* After Escape closes a menu, hand focus back to its trigger (next tick, once the menu has unmounted). */
+function refocusAnchor(anchorRef) {
+  setTimeout(() => { const anchor = anchorRef?.current; if (anchor && anchor.isConnected && typeof anchor.focus === "function") anchor.focus(); }, 0);
+}
+
 export default function AnchoredMenu({
   open,
   onClose,
@@ -199,10 +204,18 @@ export default function AnchoredMenu({
      * inline arrow, so a host whose own Escape handling re-renders it (Review's keydown handler sets state) tore this listener down
      * and re-added it BEFORE the event reached `window` — a listener removed mid-dispatch is skipped, so Escape never closed the
      * Reviews menu (measured locally: the handler logged 0 calls on a real Escape). */
-    const onKey = (e) => { if (e.key === "Escape") onCloseRef.current?.(); };
+    /* Focus goes BACK to the button that opened the menu when Escape closes it with focus inside the menu (or on nothing),
+     * the way every menu and dialog does — it used to fall to the page body (QA pass 2026-12-15, Help menu). Focus that is
+     * somewhere else on purpose is left alone. `anchorRef` is a ref object, read at press time. */
+    const onKey = (e) => {
+      const a = document.activeElement;
+      const back = !a || a === document.body || !!(menuRef.current && menuRef.current.contains(a));
+      if (e.key === "Escape") onCloseRef.current?.();
+      if (e.key === "Escape" && back) refocusAnchor(anchorRef);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, swallowOutsidePress]);
+  }, [open, swallowOutsidePress, anchorRef]);
 
   // Roving focus — the same keyboard rule ContextMenu already uses (audit M2, `menuRoving.js`): ArrowDown / ArrowUp walk
   // the menu's rows and wrap; Home / End jump to the ends. Every AnchoredMenu (account menu, project switcher, rail
