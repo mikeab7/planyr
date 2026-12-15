@@ -301,6 +301,23 @@ export function shouldAdoptLinkedSiteIntoRoute({
   return !dashboardIntent;
 }
 
+// Whether the boot carry-out privilege must be GIVEN UP unused. This load's nav-state has arrived
+// (`navConfirmed`), the embed is on its projects section, the route still names no project, and the
+// schedule the embed shows has NO linked site — so there is nothing to adopt, on this boot or ever.
+// Holding the privilege anyway was not harmless: `shouldNeutralizeToReports` refuses to act while it
+// stands ("let it try adopting first"), and `isGridMismatched` keeps a project-less grid hidden until
+// the embed confirms its neutral view — so nobody moved the embed off that unlinked schedule, and the
+// Schedule tab sat on "Assembling schedule…" for good (measured on the CI runner, logged out, with
+// the public seed's unlinked "Sample Project" schedules: nav-state "projects" arrived in ~1.4 s,
+// `planar:nav-dashboard` was never posted, the grid stayed hidden past 20 s). Spending it here hands
+// the tab to the neutralize path, which shows the cross-project view the "Select a project" crumb
+// already describes.
+export function shouldSpendUnusableBootCarryOut({
+  bootCarryOutAllowed = false, navConfirmed = false, section = "projects", projectId = null, linkedSiteId = null,
+} = {}) {
+  return !!bootCarryOutAllowed && !!navConfirmed && section === "projects" && projectId == null && linkedSiteId == null;
+}
+
 // NEW-1 — the honest counterpart to shouldAdoptLinkedSiteIntoRoute. The route names no project,
 // this ISN'T the app's boot-resume privilege (see that gate's own header just above), and the
 // iframe is STILL showing some specific project's grid — its own persisted `aPid`, left over from
