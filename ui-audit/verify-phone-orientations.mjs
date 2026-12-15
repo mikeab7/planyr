@@ -350,13 +350,17 @@ async function runNoticeLeak(engine, browser) {
         if (!shown) { legs.push({ device: devName, dest: dest.id, verdict: "VOID", why: "hint never appeared after Select parcels (known-good arm failed)", chunk }); console.log(`VOID  ${label} — hint never appeared (known-good arm) — chunk ${chunk}`); continue; }
         await dest.go(page);
         await page.waitForFunction(() => document.visibilityState === "visible");
-        await page.getByTestId("map-toolbar-draw").waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
+        // "Left Site" = the Site map itself is no longer shown. NOT the Draw button: on the narrowest
+        // phone Draw hides while Select parcels is armed, so it read "left" while Site was still on
+        // screen waiting for the destination module's chunk (2026-12-15, WebKit iPhone SE: 4 false
+        // FAILs, the hint correctly still painted over the still-visible Site map).
+        await page.waitForFunction(() => { const m = document.querySelector(".leaflet-container"); return !m || m.getBoundingClientRect().width === 0; }, null, { timeout: 8000 }).catch(() => {});
         const hash = await page.evaluate(() => window.location.hash);
-        const left = await page.getByTestId("map-toolbar-draw").isVisible().then((v) => !v).catch(() => true);
+        const left = await page.evaluate(() => { const m = document.querySelector(".leaflet-container"); return !m || m.getBoundingClientRect().width === 0; });
         const remaining = await hintCount(page);
         const elapsed = Date.now() - armedAt;
         let verdict, why = "";
-        if (!dest.landed(hash) || !left) { verdict = "VOID"; why = `did not actually leave Site (hash ${hash}, map toolbar ${left ? "gone" : "still visible"})`; }
+        if (!dest.landed(hash) || !left) { verdict = "VOID"; why = `did not actually leave Site (hash ${hash}, Site map ${left ? "hidden" : "still shown"})`; }
         else if (elapsed > HINT_WINDOW_MS) { verdict = "VOID"; why = `read landed ${elapsed}ms after arming — past the hint's own expiry window, a "gone" reading proves nothing`; }
         else if (remaining > 0) { verdict = "FAIL"; why = `hint still painted over ${dest.label} (${remaining} node(s))`; }
         else verdict = "PASS";
