@@ -893,17 +893,15 @@ describe("B815 agendaDeadline — offset (business/calendar) + weekdayAnchor", (
   });
 });
 
-describe("B815 nextEligibleMeeting — the core snap rule (deadline, not meeting, gates)", () => {
+describe("B815 nextEligibleMeeting — the core snap rule (the MEETING gates; the agenda deadline is information only, Michael 2026-12-15)", () => {
   const council = { recurrence: [{ positions: [2, 4], weekday: 2, months: "all", anchor: null }],
                     agendaLead: { type: "offset", n: 10, unit: "business" } };
-  it("packet ready after an agenda closed snaps a full cycle forward", () => {
-    // 8/11 meeting's agenda closed 7/28; ready 8/5 misses it → first eligible is 8/25.
-    expect(E.nextEligibleMeeting(council, "2026-08-05")).toEqual({ meetingDate: "2026-08-25", deadline: "2026-08-11" });
+  it("a predecessor finishing is not the agenda being filed: ready 8/5 lands on the 8/11 meeting even though its filing deadline (7/28) passed", () => {
+    expect(E.nextEligibleMeeting(council, "2026-08-05")).toEqual({ meetingDate: "2026-08-11", deadline: "2026-07-28" });
   });
-  it("eligibility is agendaDeadline>=ready, NOT meeting>=ready (the obvious wrong impl)", () => {
-    // The 8/11 meeting is AFTER 8/5, but its agenda (7/28) already closed — must be skipped.
-    const r = E.nextEligibleMeeting(council, "2026-08-05");
-    expect(r.meetingDate).not.toBe("2026-08-11");
+  it("eligibility is meeting>=ready (the deadline is returned for display, never gates)", () => {
+    expect(E.nextEligibleMeeting(council, "2026-08-11").meetingDate).toBe("2026-08-11");
+    expect(E.nextEligibleMeeting(council, "2026-08-12").meetingDate).toBe("2026-08-25");
   });
   it("afterDate forces a strictly-later meeting (a subsequent reading)", () => {
     const r = E.nextEligibleMeeting(council, "2026-08-01", "2026-08-25");
@@ -1239,9 +1237,11 @@ describe("anti-drift: the B815 meeting-body engine exists VERBATIM in src + mirr
     expect(src).toMatch(/\.forEach\(d => \{ if \(d >= from && d <= to\) set\.add\(d\); \}\);/);
     expect(mjs).toMatch(/\.forEach\(d => \{ if \(d >= from && d <= to\) set\.add\(d\); \}\);/);
   });
-  it("nextEligibleMeeting gates on agenda deadline (dl >= readyDate) in both", () => {
-    expect(src).toMatch(/if \(dl >= readyDate\) return \{ meetingDate: m, deadline: dl \};/);
-    expect(mjs).toMatch(/if \(dl >= readyDate\) return \{ meetingDate: m, deadline: dl \};/);
+  it("nextEligibleMeeting does NOT gate on the agenda deadline (Michael 2026-12-15)", () => {
+    for (const code of [src, mjs]) {
+      expect(code).not.toMatch(/if \(dl >= readyDate\)/);
+      expect(code).toMatch(/return \{ meetingDate: m, deadline: agendaDeadline\(body, m\) \};/);
+    }
   });
 });
 
@@ -1294,22 +1294,30 @@ describe("B816 cascadeDates — meeting-bound snap + the interaction matrix", ()
   const mk = (id, o = {}) => ({ id, name: "t" + id, start: "", end: "", duration: 1, durValue: 1, durUnit: "d", predecessors: [], parentId: null, ...o });
   const run = (tasks, b = bodies) => { const r = E.cascadeDates(tasks, b); const by = {}; r.forEach(t => by[t.id] = t); return by; };
 
-  it("a bound task snaps to the earliest meeting whose agenda is still OPEN (deadline≥packetReady, not meeting≥ready)", () => {
-    // A finishes 8/3 → packet ready 8/4; the 8/11 agenda closed 7/28, so it snaps to 8/25.
+  it("a bound task snaps to the first meeting on/after its predecessor finishes — the filing deadline does not gate (Michael 2026-12-15)", () => {
+    // A finishes 8/3 → ready 8/4; the next meeting is 8/11 (its agenda closed 7/28 — shown, not enforced).
     const r = run([mk(1, { start: "2026-07-27", pinnedStart: true, duration: 6, durValue: 6 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] })]);
-    expect(r[2].start).toBe("2026-08-25");
-    expect(r[2].end).toBe("2026-08-25");        // milestone
+    expect(r[2].start).toBe("2026-08-11");
+    expect(r[2].end).toBe("2026-08-11");        // milestone
     expect(r[2].duration).toBe(0);              // duration forced 0
-    expect(r[2].meetingDeadline).toBe("2026-08-11");
+    expect(r[2].meetingDeadline).toBe("2026-07-28");
     expect(r[2].meetingInfeasible).toBe(false);
-    expect(r[2].start).not.toBe("2026-08-11");  // NOT the next meeting after packet-ready
   });
   it("an earlier packet makes the earlier meeting", () => {
     const r = run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] })]);
-    expect(r[2].start).toBe("2026-08-11");
-    expect(r[2].meetingDeadline).toBe("2026-07-28");
+    expect(r[2].start).toBe("2026-07-28");   // ready 7/23 → the 7/28 meeting (before: the filing deadline pushed it to 8/11)
+    expect(r[2].meetingDeadline).toBe("2026-07-14");
+  });
+  it("shorten ↔ lengthen: the meeting follows the predecessor BOTH ways (no ratchet)", () => {
+    const at = d => run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: d, durValue: d }),
+                         mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] })])[2].start;
+    expect(at(3)).toBe("2026-07-28");
+    expect(at(10)).toBe("2026-08-11");
+    expect(at(3)).toBe("2026-07-28");
+    expect(at(30)).toBe("2026-09-08");
+    expect(at(3)).toBe("2026-07-28");
   });
   it("matrix — bound + blank/unscheduled predecessor stays BLANK (must not snap to next Tuesday from today)", () => {
     const r = run([mk(1, { start: "", end: "", duration: 0 }),
@@ -1322,40 +1330,40 @@ describe("B816 cascadeDates — meeting-bound snap + the interaction matrix", ()
     expect(r[2].start).toBe("2026-08-11");
     expect(r[2].meetingDeadline).toBe("2026-07-28");
   });
-  it("matrix — bound + pinnedStart goes INFEASIBLE when the predecessor packet can't make the pinned agenda", () => {
-    // Predecessor forced to finish 8/10 → packet ready 8/11, but the pinned 8/11 meeting's agenda closed 7/28.
+  it("matrix — bound + pinnedStart is NOT flagged infeasible by a closed agenda (the deadline is information only, Michael 2026-12-15)", () => {
+    // Predecessor forced to finish 8/10 → ready 8/11; the pinned 8/11 meeting's agenda closed 7/28 — no flag.
     const r = run([mk(1, { start: "2026-08-10", pinnedStart: true, duration: 1, durValue: 1 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", pinnedStart: true, start: "2026-08-11",
                            predecessors: [{ id: 1, type: "FS" }] })]);
     expect(r[2].start).toBe("2026-08-11");        // pin holds
-    expect(r[2].meetingInfeasible).toBe(true);    // but it's flagged infeasible (red glyph / row)
+    expect(r[2].meetingInfeasible).toBe(false);
   });
-  it("★ two readings can never be consecutive — the strict tie-break skips the meeting whose agenda already closed", () => {
-    // 1st reading lands 8/11; the 2nd reading's agenda for 8/25 closed 8/11 (same day) → it must skip to 9/8.
+  it("★ two readings can never share a meeting — the 2nd reading lands on the NEXT meeting after the 1st", () => {
+    // 1st reading lands 7/28 (ready 7/23); the 2nd is strictly after it → 8/11.
     const r = run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] }),
                    mk(3, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 2, type: "FS" }] })]);
-    expect(r[2].start).toBe("2026-08-11");
-    expect(r[3].start).toBe("2026-09-08");        // NOT 8/25 — the schedule "loses a month" correctly
+    expect(r[2].start).toBe("2026-07-28");
+    expect(r[3].start).toBe("2026-08-11");
   });
-  it("sameDayFilingAllowed relaxes the tie-break (a same-day-ready 2nd reading CAN make the consecutive meeting)", () => {
-    // SS link → the 2nd reading's packet is ready the SAME day the 1st reading meets (8/11).
+  it("sameDayFilingAllowed no longer changes placement (the agenda deadline is information only)", () => {
+    // SS link → the 2nd reading is ready the SAME day the 1st reading meets.
     const build = bodyArr => run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                                   mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] }),
                                   mk(3, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 2, type: "SS" }] })], bodyArr);
     const strict = build(bodies);
-    expect(strict[2].start).toBe("2026-08-11");
-    expect(strict[3].start).toBe("2026-09-08");   // strict: the 8/25 agenda closed on the 1st-reading day → loses a month
+    expect(strict[2].start).toBe("2026-07-28");
+    expect(strict[3].start).toBe("2026-08-11");
     const relaxed = build([{ ...council, sameDayFilingAllowed: true }]);
-    expect(relaxed[3].start).toBe("2026-08-25");   // same-day filing → the consecutive meeting is reachable
+    expect(relaxed[3].start).toBe("2026-08-11");
   });
   it("minMeetingsAfter forces at least N meetings after a referenced task's meeting", () => {
     const r = run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] }),
                    mk(3, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }],
                            minMeetingsAfter: { taskId: 2, n: 2 } })]);
-    expect(r[2].start).toBe("2026-08-11");
-    expect(r[3].start >= "2026-09-08").toBe(true);  // at least the 2nd meeting after 8/11
+    expect(r[2].start).toBe("2026-07-28");
+    expect(r[3].start >= "2026-08-25").toBe(true);  // at least the 2nd meeting after 7/28
   });
   it("matrix — bound as a summary/parent is NOT snapped (parents come from rollup)", () => {
     const r = run([mk(10, { meetingBound: true, meetingBodyId: "mb_bt" }),        // parent (has a child)
@@ -1407,12 +1415,12 @@ describe("bound-task fixed point — a pred-less bound task must NOT ratchet a m
   const mk = (id, o = {}) => ({ id, name: "t" + id, start: "", end: "", duration: 1, durValue: 1, durUnit: "d", predecessors: [], parentId: null, ...o });
   it("first cascade snaps from the stored start; repeat cascades are a FIXED POINT", () => {
     let r = E.cascadeDates([mk(2, { meetingBound: true, meetingBodyId: "mb_bt", start: "2026-06-01" })], [council]);
-    expect(r[0].start).toBe("2026-06-23");   // first meeting whose agenda (6/9) is still open on 6/1
+    expect(r[0].start).toBe("2026-06-09");   // first meeting on/after 6/1
     r = E.cascadeDates(r, [council]);
-    expect(r[0].start).toBe("2026-06-23");   // stays — no ratchet
+    expect(r[0].start).toBe("2026-06-09");   // stays — no ratchet
     r = E.cascadeDates(r, [council]);
-    expect(r[0].start).toBe("2026-06-23");
-    expect(r[0].meetingDeadline).toBe("2026-06-09");
+    expect(r[0].start).toBe("2026-06-09");
+    expect(r[0].meetingDeadline).toBe("2026-05-26");
   });
   it("a later blackout of the current date re-snaps FORWARD (the fixed point releases)", () => {
     const cancelled = { ...council, blackoutDates: ["2026-06-23"] };
@@ -1422,7 +1430,7 @@ describe("bound-task fixed point — a pred-less bound task must NOT ratchet a m
   it("a task WITH predecessors still re-derives from them (unchanged behavior)", () => {
     const r = E.cascadeDates([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                               mk(2, { meetingBound: true, meetingBodyId: "mb_bt", start: "2026-06-23", predecessors: [{ id: 1, type: "FS" }] })], [council]);
-    expect(r[1].start).toBe("2026-08-11");   // preds say the packet isn't ready until 7/23 — roll forward
+    expect(r[1].start).toBe("2026-07-28");   // preds say ready 7/23 — the next meeting on/after it
   });
 });
 
@@ -1606,30 +1614,30 @@ describe("deadline rows — cascadeDates post-pass keeps the row on the anchor's
   const run = (tasks, b = bodies) => { const r = E.cascadeDates(tasks, b); const by = {}; r.forEach(t => by[t.id] = t); return by; };
 
   it("the deadline row lands on the anchor's meetingDeadline as a milestone", () => {
-    // Anchor snaps to the 8/11 meeting (deadline 7/28) — the linked row must sit on 7/28.
+    // Anchor lands on the 7/28 meeting (filing deadline 7/14) — the linked row must sit on 7/14.
     const r = run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] }),
                    mk(3, { deadlineForTaskId: 2 })]);
-    expect(r[2].start).toBe("2026-08-11");
-    expect(r[3].start).toBe("2026-07-28");
-    expect(r[3].end).toBe("2026-07-28");
+    expect(r[2].start).toBe("2026-07-28");
+    expect(r[3].start).toBe("2026-07-14");
+    expect(r[3].end).toBe("2026-07-14");
     expect(r[3].duration).toBe(0);
     expect(r[3].deadlineInfeasible).toBe(false);
   });
   it("when the anchor rolls to the next meeting, the deadline row follows", () => {
-    // Packet ready 8/4 misses the 8/11 agenda → anchor 8/25, deadline 8/11 — row follows to 8/11.
+    // Ready 8/4 → anchor lands on 8/11, deadline 7/28 — row follows to 7/28.
     const r = run([mk(1, { start: "2026-07-27", pinnedStart: true, duration: 6, durValue: 6 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] }),
                    mk(3, { deadlineForTaskId: 2 })]);
-    expect(r[2].start).toBe("2026-08-25");
-    expect(r[3].start).toBe("2026-08-11");
+    expect(r[2].start).toBe("2026-08-11");
+    expect(r[3].start).toBe("2026-07-28");
   });
   it("deadlineInfeasible fires when the row's own predecessors land AFTER the call/file-by date", () => {
     const r = run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] }),
                    mk(4, { start: "2026-08-03", pinnedStart: true, duration: 2, durValue: 2 }),
                    mk(3, { deadlineForTaskId: 2, predecessors: [{ id: 4, type: "FS" }] })]);
-    expect(r[3].start).toBe("2026-07-28");            // still sits on the deadline (date is derived)
+    expect(r[3].start).toBe("2026-07-14");            // still sits on the deadline (date is derived)
     expect(r[3].deadlineInfeasible).toBe(true);       // but the conflict is flagged loudly
   });
   it("a stored date WITHOUT predecessors is stale context, not a constraint — no false infeasible", () => {
@@ -1637,7 +1645,7 @@ describe("deadline rows — cascadeDates post-pass keeps the row on the anchor's
     const r = run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] }),
                    mk(3, { start: "2026-09-01", deadlineForTaskId: 2 })]);
-    expect(r[3].start).toBe("2026-07-28");
+    expect(r[3].start).toBe("2026-07-14");
     expect(r[3].deadlineInfeasible).toBe(false);
   });
   it("dangling anchor id → the row keeps its natural date (defensive, no crash)", () => {
@@ -1654,7 +1662,7 @@ describe("deadline rows — cascadeDates post-pass keeps the row on the anchor's
     const r = run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
                    mk(2, { meetingBound: true, meetingBodyId: "mb_bt", predecessors: [{ id: 1, type: "FS" }] }),
                    mk(3, { meetingBound: true, meetingBodyId: "mb_bt", deadlineForTaskId: 2, predecessors: [{ id: 1, type: "FS" }] })]);
-    expect(r[3].start).toBe("2026-08-11");            // snapped to the MEETING, not the deadline
+    expect(r[3].start).toBe("2026-07-28");            // snapped to the MEETING, not the deadline
   });
   it("a parent row is never snapped by a deadline link", () => {
     const r = run([mk(1, { start: "2026-07-20", pinnedStart: true, duration: 3, durValue: 3 }),
@@ -4826,12 +4834,12 @@ describe("NEW-2 — meetingDoubleLagFlag / dropDuplicateLagPatch / meetingBindin
   });
 
   describe("the live fixture (task 49): flag appears, and the offered fix moves 2028-05-06 → 2027-11-02", () => {
-    it("BEFORE the fix — lands on 2028-05-06 (deadline 2028-02-18), skipping 2027-11-02 (deadline 2027-08-16)", () => {
+    it("lands on 2027-11-02 (deadline 2027-08-16): the 78-day link lag is the only wait now — the filing lead no longer stacks on it (Michael 2026-12-15)", () => {
       const t49 = mkTask49([{ id: 48, lag: 78, lagUnit: "calendar", type: "FS" }]);
       const tasks = E.cascadeDates([mkTask48(), t49], [tceq]);
       const out = tasks.find(t => t.id === 49);
-      expect(out.start).toBe("2028-05-06");
-      expect(out.meetingDeadline).toBe("2028-02-18");
+      expect(out.start).toBe("2027-11-02");
+      expect(out.meetingDeadline).toBe("2027-08-16");
       expect(out.meetingBodyMissing).toBe(false);   // the id resolves — this is NOT the "lost calendar" case
     });
     it("the double-count flag appears on task 49 (link lag 78 calendar == body's own 78-calendar-day lead)", () => {
@@ -4839,7 +4847,7 @@ describe("NEW-2 — meetingDoubleLagFlag / dropDuplicateLagPatch / meetingBindin
       const flag = E.meetingDoubleLagFlag(t49, tceq);
       expect(flag).toEqual({ predId: 48, lagN: 78, leadN: 78, unit: "calendar" });
     });
-    it("the trace names the driving predecessor, the earliest-ready date, and the skipped 2027-11-02 meeting with its real deadline", () => {
+    it("the trace names the driving predecessor and the earliest-ready date; nothing is skipped for a closed agenda any more", () => {
       const t48 = mkTask48();
       const t49 = mkTask49([{ id: 48, lag: 78, lagUnit: "calendar", type: "FS" }]);
       const tasks = E.cascadeDates([t48, t49], [tceq]);
@@ -4847,9 +4855,9 @@ describe("NEW-2 — meetingDoubleLagFlag / dropDuplicateLagPatch / meetingBindin
       const trace = E.meetingBindingTrace(out, id => tasks.find(t => t.id === id), tceq);
       expect(trace.driver.predTask.id).toBe(48);
       expect(trace.driver.dep).toEqual({ id: 48, type: "FS", lag: 78, lagUnit: "calendar" });
-      expect(trace.landed).toBe("2028-05-06");
-      expect(trace.deadline).toBe("2028-02-18");
-      expect(trace.skipped).toEqual([{ meetingDate: "2027-11-02", deadline: "2027-08-16" }]);
+      expect(trace.landed).toBe("2027-11-02");
+      expect(trace.deadline).toBe("2027-08-16");
+      expect(trace.skipped).toEqual([]);
     });
     it("AFTER taking the fix — dropDuplicateLagPatch zeroes only the flagged lag, re-cascading lands on 2027-11-02", () => {
       const t48 = mkTask48();
@@ -4878,7 +4886,7 @@ describe("NEW-2 — meetingDoubleLagFlag / dropDuplicateLagPatch / meetingBindin
       const afterFix = E.cascadeDates([mkTask48(), { ...t49before, predecessors: patch }, succ], [tceq]);
       const succBefore = beforeFix.find(t => t.id === 50);
       const succAfter = afterFix.find(t => t.id === 50);
-      expect(succAfter.start < succBefore.start).toBe(true);   // the whole downstream chain pulls in, not just task 49
+      expect(succAfter.start).toBe(succBefore.start);   // no stacking any more, so dropping the lag is not needed to land on 2027-11-02
     });
   });
 
@@ -4917,7 +4925,7 @@ describe("NEW-2 — meetingDoubleLagFlag / dropDuplicateLagPatch / meetingBindin
       const t48 = mkTask48();
       const t49 = mkTask49([{ id: 48, lag: 78, lagUnit: "calendar", type: "FS" }]);
       const after = E.cascadeDates([t48, t49], [tceq]);
-      expect(after.find(t => t.id === 49).start).toBe("2028-05-06");   // still the May reading, both rules intact
+      expect(after.find(t => t.id === 49).start).toBe("2027-11-02");   // the November reading, both rules intact
     });
     it("an infeasible PINNED meeting date still never flags on its own (pin wins — no lag/lead comparison applies to a pin)", () => {
       const t = mkTask49([{ id: 48, lag: 78, lagUnit: "calendar", type: "FS" }], { pinnedMeetingDate: "2027-11-02" });
@@ -5151,11 +5159,19 @@ describe("NEW-1 — meeting-bound tasks jump FORWARD to the next real meeting", 
       const out = E.cascadeDates([pred("2026-12-08"), bound(2, { predecessors: [{ id: 1, type: "FS", lag: 0 }] })], [pz]);
       expect(at(out, 2).start).toBe("2026-12-15");
     });
-    it("a lead time whose deadline has passed → the next meeting whose deadline still works", () => {
-      // 12/15's agenda closed 12/1 (10 business days) — before the Dec 9 packet-ready date — so it rolls to Jan 19.
+    it("a lead time whose deadline has passed does NOT roll the task: the meeting is the next one after the predecessor (Michael 2026-12-15)", () => {
+      // 12/15's agenda closed 12/1 — shown as information on the row, never enforced.
       const out = E.cascadeDates([pred("2026-12-08"), bound(2, { predecessors: [{ id: 1, type: "FS", lag: 0 }] })], [pzLead]);
-      expect(at(out, 2).start).toBe("2027-01-19");
-      expect(at(out, 2).meetingDeadline).toBe("2027-01-05");
+      expect(at(out, 2).start).toBe("2026-12-15");
+      expect(at(out, 2).meetingDeadline).toBe("2026-12-01");
+      expect(at(out, 2).meetingInfeasible).toBe(false);
+    });
+    it("shorten ↔ lengthen the predecessor: the meeting follows both ways, with a filing lead on the calendar", () => {
+      const land = end => at(E.cascadeDates([pred(end), bound(2, { predecessors: [{ id: 1, type: "FS", lag: 0 }] })], [pzLead]), 2).start;
+      expect(land("2026-12-18")).toBe("2027-01-19");
+      expect(land("2026-12-08")).toBe("2026-12-15");
+      expect(land("2026-12-18")).toBe("2027-01-19");
+      expect(land("2026-11-10")).toBe("2026-11-17");
     });
     it("a second-reading task is a LATER meeting than the first", () => {
       const out = E.cascadeDates([pred("2026-11-02"), bound(2, { predecessors: [{ id: 1, type: "FS", lag: 0 }] }),
@@ -5297,13 +5313,18 @@ describe("NEW-1 — meeting-bound tasks jump FORWARD to the next real meeting", 
       expect(at(late.tasks, 2).start).toBe("2026-12-15");
       expect(late.conflicts).toEqual([]);
     });
-    it("MEETING row: a typed meeting whose agenda has closed (lead time) is announced, the date holds", () => {
-      // 12/15's agenda closed 12/1; the predecessor isn't ready until 12/9.
-      const base = settled([pred(1, "2026-12-08"), bound(2, { predecessors: lnk })], [pzLead]);
+    it("MEETING row: a typed meeting the predecessor can't make is announced, the date holds — a closed filing agenda is NOT a conflict (Michael 2026-12-15)", () => {
+      // The predecessor isn't ready until 12/18, after the 12/15 meeting the typed date lands on.
+      const base = settled([pred(1, "2026-12-17"), bound(2, { predecessors: lnk })], [pzLead]);
       const r = editNotice(base, 2, { start: "2026-12-10" }, [pzLead]);
       expect(at(r.tasks, 2).start).toBe("2026-12-15");
       expect(at(r.tasks, 2).meetingInfeasible).toBe(true);
-      expect(r.msg).toMatch(/agenda closed 12\/01\/26 and "t1" isn't ready until 12\/09\/26/);
+      expect(r.msg).toMatch(/earlier than "t1" allows \(12\/18\/26\)|isn't ready until 12\/18\/26/);
+      // a predecessor that finishes BEFORE the meeting never conflicts, whatever the filing lead says
+      const ok = settled([pred(1, "2026-12-08"), bound(2, { predecessors: lnk })], [pzLead]);
+      const r2 = editNotice(ok, 2, { start: "2026-12-10" }, [pzLead]);
+      expect(at(r2.tasks, 2).meetingInfeasible).toBe(false);
+      expect(r2.conflicts).toEqual([]);
     });
     it("anti-drift: the check is wired into updateTask AND previewProject's reviewer (one check, VERBATIM in the mirror)", () => {
       const src = sequenceSource();
@@ -5411,15 +5432,15 @@ describe("B2642096 ×2 — a person's date edit replaces an earlier stepped meet
     expect(ts.find(t => t.id === 11).pinnedMeetingDate).toBe("2026-12-15");
   });
   it("a row with a predecessor (9FS+10d): the typed date still lands, and the pin-conflict notice fires for the meeting it can't make", () => {
-    // 9 ends Nov 9 → +10 calendar days → packet ready Nov 19; 10 business-day lead → the Nov 17 agenda closed ~Nov 3.
-    const p9 = mk(9, { name: "Prelim plat", start: "2026-11-02", end: "2026-11-09", duration: 6, pinnedStart: true });
+    // 9 ends Nov 9 → +10 calendar days → ready Nov 19, AFTER the typed Nov 17 meeting (the filing lead is not part of it).
+    const p9 = mk(9, { name: "Prelim plat", start: "2026-11-02", end: "2026-11-09", duration: 6, durValue: 6, pinnedStart: true });
     const row11 = stepped(11, { predecessors: [{ id: 9, type: "FS", lag: 10, lagUnit: "calendar" }] });
     const before = [p9, row11];
     const { row, tasks } = apply(before, 11, { start: "2026-11-05" }, [pzLead]);
     expect(row.start).toBe("2026-11-17");
     const c = E.newPinConflicts(before, tasks, [11]);
     expect(c.length).toBe(1);
-    expect(c[0].kind).toBe("meeting");
+    expect(c[0].kind).toBe("start");   // a typed meeting date is a pinned start; the notice names the date it can't keep up with
     expect(E.pinConflictNotice(c, 11, f)).toMatch(/11\/17\/26/);
   });
   it("UNPIN really unpins: the patch clears BOTH pins, and the row goes back to its predecessor", () => {

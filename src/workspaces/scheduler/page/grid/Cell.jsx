@@ -309,9 +309,10 @@ export function Cell({task, col, colMasterIdxs, edit, setEdit, commit, commitAnd
               const typeWord = {FS:"finish-to-start", SS:"start-to-start", FF:"finish-to-finish", SF:"start-to-finish"}[(dep.type||"FS").toUpperCase()] || "finish-to-start";
               const lagPhrase = dep.lag ? `, plus a lag of ${lagWords(dep)} (${typeWord}),` : ` (${typeWord}, no lag)`;
               traceLines.push(`Driven by "${predTask.name || "task " + predTask.id}", finishing ${fmtD(predTask.end || predTask.start)}${lagPhrase} ready no earlier than ${fmtD(trace.earliestDate)}.`);
-              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map(sk => `${fmtD(sk.meetingDate)} (agenda closed ${fmtD(sk.deadline)}, before the packet was ready)`).join("; ")}.`);
+              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map(sk => `${fmtD(sk.meetingDate)} (too early for this row)`).join("; ")}.`);
             }
-            const dupFlag = meetingDoubleLagFlag(task, b);
+            // 2026-12-15 (Michael): the filing lead no longer stacks on a link lag, so the "double-counted wait" warning has no premise.
+            const dupFlag = null; void meetingDoubleLagFlag;
             const title = [
               `${b.name || "Meeting body"}${b.jurisdiction ? " · " + b.jurisdiction : ""}`,
               `Meets ${cadenceSummary(b)}; ${agendaLeadSummary(b)}.`,
