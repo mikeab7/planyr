@@ -13976,17 +13976,39 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     } catch (_) {
     }
   }
+  var focusKeyOf = (t) => t && t._sid || t && t.id;
+  function resolveFocusEntries(tasks, entries) {
+    const byId = /* @__PURE__ */ new Map(), liveKeys = /* @__PURE__ */ new Set();
+    tasks.forEach((t) => {
+      if (!t) return;
+      byId.set(t.id, t);
+      liveKeys.add(focusKeyOf(t));
+    });
+    const out = [];
+    (entries || []).forEach((e) => {
+      const k = typeof e === "number" ? byId.has(e) ? focusKeyOf(byId.get(e)) : null : liveKeys.has(e) ? e : null;
+      if (k !== null && k !== void 0 && !out.includes(k)) out.push(k);
+    });
+    return out;
+  }
+  var sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   function applyTaskFocus(d) {
     if (!d || typeof d !== "object" || !d.projects || typeof d.projects !== "object") return d;
     const store = loadTaskFocus();
-    let projects = null;
+    let projects = null, dirty = false;
     Object.keys(store).forEach((pid) => {
       const proj = d.projects[pid], ids = store[pid];
       if (!proj || !Array.isArray(proj.tasks) || !Array.isArray(ids) || !ids.length) return;
-      const want = new Set(ids);
+      const keys = resolveFocusEntries(proj.tasks, ids);
+      if (!sameList(keys, ids)) {
+        dirty = true;
+        if (keys.length) store[pid] = keys;
+        else delete store[pid];
+      }
+      const want = new Set(keys);
       let changed = false;
       const tasks = proj.tasks.map((t) => {
-        if (t && want.has(t.id) && t.focused === void 0) {
+        if (t && want.has(focusKeyOf(t)) && t.focused === void 0) {
           changed = true;
           return { ...t, focused: true };
         }
@@ -13996,6 +14018,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (!projects) projects = { ...d.projects };
       projects[pid] = { ...proj, tasks };
     });
+    if (dirty) saveTaskFocus(store);
     return projects ? { ...d, projects } : d;
   }
   function persistTaskFocus(prev, next) {
@@ -14005,15 +14028,14 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     Object.entries(next.projects).forEach(([pid, proj]) => {
       if (!proj || !Array.isArray(proj.tasks) || !proj.tasks.length) return;
       const before = Array.isArray(store[pid]) ? store[pid] : [];
-      const live = new Set(proj.tasks.map((t) => t && t.id));
-      const set = new Set(before.filter((id) => live.has(id)));
+      const set = new Set(resolveFocusEntries(proj.tasks, before));
       proj.tasks.forEach((t) => {
         if (!t) return;
-        if (t.focused === true) set.add(t.id);
-        else if (t.focused === false) set.delete(t.id);
+        if (t.focused === true) set.add(focusKeyOf(t));
+        else if (t.focused === false) set.delete(focusKeyOf(t));
       });
       const after = [...set];
-      if (after.length === before.length && after.every((id, i) => id === before[i])) return;
+      if (sameList(after, before)) return;
       dirty = true;
       if (after.length) store[pid] = after;
       else delete store[pid];
