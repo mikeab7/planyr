@@ -570,8 +570,10 @@ const SUPPLY_CHOICES = [
  * 760 phone breakpoint, so it used to start OPEN and cover the search box, "Select parcels", Draw,
  * Drop a pin and the Help button (WebKit, iPhone 15 / 15 Pro Max landscape, 2026-12-15). The same
  * query decides whether opening Layers closes the Sites panel (both cannot fit side by side there).
- * Short + COARSE only: a short desktop window (fine pointer) keeps its open default. */
-const LAYERS_START_CLOSED_QUERY = "(max-width: 760px), (max-height: 500px) and (pointer: coarse)";
+ * Short + COARSE only: a short desktop window (fine pointer) keeps its open default. A touch tablet
+ * held upright (iPad, about 834 wide) is too narrow for the pill between two corner panels (B2671388),
+ * so a coarse pointer up to 900 wide gets the phone chrome too. */
+const LAYERS_START_CLOSED_QUERY = "(max-width: 760px), (max-height: 500px) and (pointer: coarse), (max-width: 900px) and (pointer: coarse)";
 
 function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatus = {}, setLayerStatus, sites = [], allSites = null, parcelSummary = null, lastEditedByGroup = null, activeSiteId, onOpenSite, onDeleteSite, onSetStatus, onSetDates, onRenameSite, onSharedChange, onUseParcels, onSkip, comps = [], onPlaceComp, onCompClick, pendingCompAnchor = null, onCompAnchorConsumed, focusCompId = null, focusCompReveal = false, onCompFocusHandled, onCompsChange, onOpenReviewInDocReview, focusMissingLocations = null }) {
   const elRef = useRef(null);
@@ -1211,6 +1213,47 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (n) { try { if (window.matchMedia(LAYERS_START_CLOSED_QUERY).matches) setSitesPanelOpen(false); } catch (_) {} }
     return n;
   });
+  /* B2671388 — THE DESKTOP SEARCH PILL SITS IN THE GAP BETWEEN THE TWO CORNER PANELS, not at the
+   * window's centre. It used to be centred with `maxWidth: calc(100% - 540px)`, which assumed a
+   * corner panel of about 270 wide; the open Layers card is 384, so from about 1300 wide down
+   * (Michael's 1191-wide laptop, an iPad held sideways) the card covered "Drop a pin" (measured live
+   * 2026-12-15: 50 px under the card at 1191, 124 at 1024). Measured off the two panels' real
+   * boxes (they change width: comp tab, collapsed chips), re-measured only on resize, never per
+   * pan/zoom (NO-PER-MOVE-WORK). It stays window-centred whenever it fits there, so wide screens are
+   * unchanged. `null` = not measured yet: the old centred style applies. */
+  const toolbarRef = useRef(null);
+  const [pillLane, setPillLane] = useState(null);
+  useLayoutEffect(() => {
+    if (narrow || !visible || !isActive) return undefined;
+    const bar = toolbarRef.current;
+    const host = bar && bar.parentElement;
+    if (!host) return undefined;
+    const GAP = 8;
+    const measure = () => {
+      const hr = host.getBoundingClientRect();
+      if (!hr.width) return;
+      const sites = host.querySelector("[data-testid='map-sites-panel']");
+      const layers = host.querySelector("[data-testid='map-layers-panel']");
+      const l = sites ? sites.getBoundingClientRect().right - hr.left + GAP : GAP;
+      const r = layers ? layers.getBoundingClientRect().left - hr.left - GAP : hr.width - GAP;
+      // Stay at the window's centre whenever the pill fits there (wide screens look exactly as
+      // before); only slide it toward the free side when centred would run under a panel.
+      const pw = Math.min(bar.offsetWidth || 0, Math.max(0, r - l));
+      const centre = Math.min(Math.max(hr.width / 2, l + pw / 2), r - pw / 2);
+      const next = { centre: Math.round(r - l < pw ? (l + r) / 2 : centre), room: Math.round(r - l) };
+      setPillLane((prev) => (prev && prev.centre === next.centre && prev.room === next.room ? prev : next));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) {
+      ro.observe(host);
+      ro.observe(bar);
+      host.querySelectorAll("[data-testid='map-sites-panel'], [data-testid='map-layers-panel']").forEach((el) => ro.observe(el));
+    }
+    window.addEventListener("resize", measure);
+    return () => { if (ro) ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [narrow, visible, isActive, sitesPanelOpen, layersPanelOpen, panelTab]);
+
   /* B831778 (NEW-3) — THE LOAD-BEARING REQUIREMENT: what's DRAWN on the map is independent of
    * which rail tab (or toolbar switch position) is active. Two plain checkboxes, both ON by
    * default, live in the Imagery & layers panel below; the site/comp map-layer effects filter on
@@ -4711,7 +4754,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             different number from the corner chips' MAP_OVERLAY_CHIP_H_PX (this is a compound
             cluster, not a single-label toggle — see mapChromeStack.js's own header), named so it
             reads as an intentional choice rather than a fourth hand-picked literal. */}
-        <div data-testid="map-toolbar" style={{
+        <div data-testid="map-toolbar" ref={toolbarRef} style={{
           position: "absolute", zIndex: narrow ? 1100 : 1000,
           // NEW-1 (2026-10-08) — typing a note with the on-screen keyboard up leaves a sliver of map;
           // the address bar is not needed for that and its strip is what lets the note's target stay visible.
@@ -4727,7 +4770,9 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           // sat 4px below their bare `10`, which is the specific misalignment the owner flagged.
           ...(narrow
             ? { top: 8, left: 8, right: 8, transform: "none", maxWidth: "none", minWidth: 0 }
-            : { top: MAP_OVERLAY_TOP_PX, left: "50%", transform: "translateX(-50%)", maxWidth: "calc(100% - 540px)", minWidth: 300 }),
+            : pillLane && pillLane.room >= 300
+              ? { top: MAP_OVERLAY_TOP_PX, left: pillLane.centre, transform: "translateX(-50%)", maxWidth: pillLane.room, minWidth: 300 }
+              : { top: MAP_OVERLAY_TOP_PX, left: "50%", transform: "translateX(-50%)", maxWidth: "calc(100% - 540px)", minWidth: 300 }),
         }}>
           {/* B1430384 (NEW-1) — the address field earns its place only OUTSIDE Select-parcels mode:
               while picking lots off the map, typing an address does nothing, so it is hidden and the

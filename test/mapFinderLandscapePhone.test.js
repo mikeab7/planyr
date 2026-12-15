@@ -27,3 +27,33 @@ describe("MapFinder — a phone held sideways gets the phone map chrome", () => 
     expect(src).toMatch(/top: 60, right: 8,[\s\S]{0,400}maxHeight: panelMaxHeight\(\{ topPx: 60/);
   });
 });
+
+/* B2671388, 2026-12-15: on laptop-width desktop windows (1024 to 1280 wide, the owner's 1191 laptop
+ * included) and an iPad held sideways, the open Layers card covered the right end of the centred
+ * search pill ("Drop a pin"). The pill is now measured into the gap between the two corner panels,
+ * stays window-centred when it fits, and is re-measured only on resize, never per pan or zoom. An
+ * iPad held upright (coarse pointer, up to 900 wide) gets the phone chrome. */
+describe("MapFinder — the desktop search pill sits in the gap between the corner panels (B2671388)", () => {
+  it("a touch screen up to tablet-portrait width counts as phone chrome", () => {
+    const m = src.match(/const LAYERS_START_CLOSED_QUERY = "([^"]+)"/);
+    expect(m[1]).toMatch(/\(max-width: 900px\) and \(pointer: coarse\)/);
+  });
+  it("the pill lane is measured from the real Sites and Layers panel edges", () => {
+    expect(src).toMatch(/const \[pillLane, setPillLane\] = useState\(null\)/);
+    expect(src).toContain("host.querySelector(\"[data-testid='map-sites-panel']\")");
+    expect(src).toContain("host.querySelector(\"[data-testid='map-layers-panel']\")");
+    expect(src).toMatch(/getBoundingClientRect\(\)\.right - hr\.left \+ GAP/);
+    expect(src).toMatch(/getBoundingClientRect\(\)\.left - hr\.left - GAP/);
+    expect(src).toMatch(/new ResizeObserver\(measure\)/);
+  });
+  it("the lane is re-measured on layout changes only, never on view moves", () => {
+    const dep = src.match(/setPillLane\(\(prev\)[\s\S]{0,900}?\}, \[([^\]]+)\]\);/);
+    expect(dep).toBeTruthy();
+    expect(dep[1]).not.toMatch(/\b(view|center|zoom|bounds)\b/);
+  });
+  it("the toolbar uses the measured lane and keeps the old centred fallback", () => {
+    expect(src).toMatch(/ref=\{toolbarRef\}/);
+    expect(src).toMatch(/left: pillLane\.centre, transform: "translateX\(-50%\)", maxWidth: pillLane\.room/);
+    expect(src).toMatch(/left: "50%", transform: "translateX\(-50%\)", maxWidth: "calc\(100% - 540px\)"/);
+  });
+});
