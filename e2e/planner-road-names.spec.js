@@ -102,7 +102,9 @@ test.describe("planner road names (NEW-1)", () => {
     const has = () => page.evaluate((n) => { const p = window.__geoMap.getPane(n); return !!(p && p.querySelector("canvas")); }, PANE);
     await page.waitForFunction((n) => { const p = window.__geoMap.getPane(n); return !!(p && p.querySelector("canvas")); }, PANE, { timeout: 25000 });
     await openPlannerLayers(page);
-    const slider = (await openRowMenu(page, "road_names")).getByLabel("Road Names opacity"); // NEW-1: Opacity lives in the row's ▾ dropdown
+    // PR #2458 (B2391216) put a typed "<name> opacity percent" box beside the slider, so the label now has to match
+    // exactly or it resolves to both controls (strict-mode violation). Same slider, same assertions.
+    const slider = (await openRowMenu(page, "road_names")).getByLabel("Road Names opacity", { exact: true }); // NEW-1: Opacity lives in the row's ▾ dropdown
     await slider.waitFor({ state: "visible", timeout: 10000 });
     await slider.fill("0.4");
     await expect.poll(async () => (await paneState(page)).op).toBe("0.4");

@@ -111,7 +111,14 @@ test.describe("road → parking field, the real tools", () => {
     await drawRoad(page, [[-114, -100], [-114, 100]]);                // 26 ft road, near curb on the left face
     await expect.poll(async () => ((await roadNetwork(page))?.mouths || []).find((m) => m.id === field.id)?.mouths.length ?? 0).toBe(2);
     expect((await roadNetwork(page)).drives.length).toBe(0);          // no endpoint junction — it runs along
-    expect(await clipOf(page, field.id)).toBeNull();
+    // PR #3096 (B2671336, constraint 63) made the parking keep-back ONE plan-wide default of 5 ft for EVERY road ("parking should never really be
+    // like right against the roads"), so a road running alongside now trims the field like a designed lot (lib/parkingRoadTrim.js): the near
+    // column of every row (inside the 5 ft keep-back of a curb 1 ft off the face) goes, and the connecting aisle that rejoins the cut aisles
+    // crosses the two inner rows. It used to leave the field untouched (no clip at all). Nothing else may go: the far side stays whole.
+    const clip = await clipOf(page, field.id);
+    expect(clip).toBeTruthy();
+    expect(clip.removed).toEqual(["0:0", "1:0", "1:1", "1:2", "1:3", "2:0", "2:1", "2:2", "2:3", "3:0"]);
+    expect(clip.count).toBe(clip.base - clip.removed.length);
   });
 
   test("4 · right-click the field's edge → Add a road from here → the new road is welded there", async ({ page }) => {
