@@ -1167,8 +1167,7 @@
     const dates = meetingDatesInRange(body, readyDate, addD(readyDate, 366 * 3));
     for (const m of dates) {
       if (afterDate && m <= afterDate) continue;
-      const dl = agendaDeadline(body, m);
-      if (dl >= readyDate) return { meetingDate: m, deadline: dl };
+      return { meetingDate: m, deadline: agendaDeadline(body, m) };
     }
     return null;
   };
@@ -1363,7 +1362,7 @@
     const p = c.predName ? `"${c.predName}"` : c.predId != null ? `task ${c.predId}` : "its predecessor";
     let msg;
     if (c.kind === "finish") msg = `${n}'s locked finish ${fmt(c.date)} can't be met — ${p} needs more time. The locked date holds; edit ${p}, or unlock the finish.`;
-    else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but that agenda closed ${fmt(c.deadline)} and ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
+    else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
     else if (c.id === typedId) msg = `${n} is set to ${fmt(c.date)}, earlier than ${p} allows (${fmt(c.allowedFrom)}). Your date holds; edit ${p} to move it, or unpin the date.`;
     else msg = `${p} now runs past ${n}'s typed date ${fmt(c.date)} (it can't start before ${fmt(c.allowedFrom)}). The typed date holds; edit ${p}, or unpin the date.`;
     return conflicts.length > 1 ? `${msg} (+${conflicts.length - 1} more row${conflicts.length > 2 ? "s" : ""} in conflict.)` : msg;
@@ -1444,7 +1443,7 @@
       t.start = t.end = pinnedDate;
       t.meetingDeadline = agendaDeadline(body, pinnedDate) || "";
       t.meetingDateOffCalendar = !meetingDatesInRange(body, pinnedDate, pinnedDate).length;
-      t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && t.meetingDeadline && packetReady > t.meetingDeadline);
+      t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && packetReady > pinnedDate);
       return;
     }
     if (!packetReady) {
@@ -12210,9 +12209,9 @@ ${resizeScript}
               const typeWord = { FS: "finish-to-start", SS: "start-to-start", FF: "finish-to-finish", SF: "start-to-finish" }[(dep.type || "FS").toUpperCase()] || "finish-to-start";
               const lagPhrase = dep.lag ? `, plus a lag of ${lagWords(dep)} (${typeWord}),` : ` (${typeWord}, no lag)`;
               traceLines.push(`Driven by "${predTask.name || "task " + predTask.id}", finishing ${fmtD(predTask.end || predTask.start)}${lagPhrase} ready no earlier than ${fmtD(trace.earliestDate)}.`);
-              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (agenda closed ${fmtD(sk.deadline)}, before the packet was ready)`).join("; ")}.`);
+              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (too early for this row)`).join("; ")}.`);
             }
-            const dupFlag = meetingDoubleLagFlag(task, b);
+            const dupFlag = null;
             const title = [
               `${b.name || "Meeting body"}${b.jurisdiction ? " · " + b.jurisdiction : ""}`,
               `Meets ${cadenceSummary(b)}; ${agendaLeadSummary(b)}.`,
@@ -20385,13 +20384,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
             if (t.id === taskId && ("start" in updates2 || "end" in updates2 || boundEdit.rebinding)) continue;
             if (!rollToastRef.current && t.meetingBound && prev && t.start && t.start !== prev) {
               const body = MEETING_BODY_INDEX[t.meetingBodyId];
-              if (body && !body.agendaLead) rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body.name || "meeting"} meeting.`;
-              else rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)} — the ${fmtD(prev)} agenda closed ${fmtD(body ? agendaDeadline(body, prev) : "")}.`;
+              rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body && body.name || "meeting"} meeting.`;
             }
           }
           if (!rollToastRef.current && boundEdit.rebinding && editedT && editedT.meetingBound && _origStart && editedT.start && editedT.start !== _origStart) {
             const body = MEETING_BODY_INDEX[editedT.meetingBodyId];
-            rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${body && body.name || "meeting"} meeting${body && body.agendaLead ? " whose agenda is still open" : ""}.`;
+            rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${body && body.name || "meeting"} meeting.`;
           }
           const _typedDate = !!("start" in updates2 && updates2.start || "end" in updates2 && updates2.end);
           const _pcMsg = pinConflictNotice(newPinConflicts(_beforeTasks, tasks, _typedDate ? [taskId] : []), _typedDate ? taskId : null, fmtD);

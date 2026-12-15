@@ -1424,14 +1424,13 @@ function App() {
           if (t.id === taskId && ('start' in updates || 'end' in updates || boundEdit.rebinding)) continue;
           if (!rollToastRef.current && t.meetingBound && prev && t.start && t.start !== prev) {
             const body = MEETING_BODY_INDEX[t.meetingBodyId];
-            if (body && !body.agendaLead) rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body.name || "meeting"} meeting.`;   // no filing lead: nothing "closed"
-            else rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)} — the ${fmtD(prev)} agenda closed ${fmtD(body ? agendaDeadline(body, prev) : "")}.`;
+            rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${(body && body.name) || "meeting"} meeting.`;
           }
         }
         // NEW-1 — binding a predecessor-driven, dated row: the engine (deadline rule) chose the meeting; say so.
         if (!rollToastRef.current && boundEdit.rebinding && editedT && editedT.meetingBound && _origStart && editedT.start && editedT.start !== _origStart) {
           const body = MEETING_BODY_INDEX[editedT.meetingBodyId];
-          rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${(body && body.name) || "meeting"} meeting${body && body.agendaLead ? " whose agenda is still open" : ""}.`;
+          rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${(body && body.name) || "meeting"} meeting.`;
         }
         // NEW-1 (owner decision) — a typed date HOLDS and he is told when this edit created a conflict (his date earlier
         // than the predecessor allows, or the predecessor moving past a typed date). One shared check, shared with the preview.
