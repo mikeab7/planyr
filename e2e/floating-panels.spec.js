@@ -103,7 +103,15 @@ test.describe("floating panels", () => {
 
     for (const [title, id] of [["Yield", "yield"], ["Land", "parcel"], ["Analysis", "analysis"], ["Overlays", "references"], ["Standards", "standards"]]) {
       await page.locator(`button[title="${title}"]`).first().click();
-      await page.locator(`[data-testid="panel-chrome-${id}-detach"]`).click();
+      // The Land (Parcels rework) and Overlays (NEW-1 Overlays panel redesign, owner-approved 2026-10-08,
+      // docs/site-planner/layers-overlays-and-map.md: "Like the Parcels panel, the header has no detach icon")
+      // headers carry NO detach icon on purpose; double-clicking the header is their float gesture.
+      if (id === "parcel" || id === "references") {
+        await expect(page.locator(`[data-testid="panel-chrome-${id}-detach"]`)).toHaveCount(0);
+        await page.locator(`[data-testid="panel-chrome-${id}"]`).dblclick();
+      } else {
+        await page.locator(`[data-testid="panel-chrome-${id}-detach"]`).click();
+      }
       await expect(page.locator(`[data-testid="floating-panel-${id}"]`)).toBeVisible();
     }
     // Five distinct cards coexist (the ^= selector would also match nested chrome testids, so match exact ids).
@@ -121,6 +129,9 @@ test.describe("floating panels", () => {
     await page.setViewportSize({ width: 700, height: 900 });
     await openBlankPlanner(page);
 
+    // Below 760px the left rail is a drawer behind the "Panels" edge tab (B917072 / NEW-1 phone-chrome-parity
+    // pass, `mobile-panels-tab`; docs/PHONE-TESTING.md "single 760px width breakpoint"), so open it first.
+    await page.getByTestId("mobile-panels-tab").click();
     await page.locator('button[title="Analysis"]').first().click();
     const chrome = page.locator('[data-testid="panel-chrome-analysis"]');
     await expect(chrome).toBeVisible();

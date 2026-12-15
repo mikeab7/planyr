@@ -10,7 +10,7 @@
  * than being parked for a live pass (ATTEMPT-BEFORE-YOU-PARK).
  */
 import { test, expect } from "@playwright/test";
-import { openModule } from "./helpers.js";
+import { openModule, panelPlus } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
 
@@ -41,6 +41,14 @@ async function startBlank(page) {
 async function armMeasure(page, mode) {
   await page.getByRole("button", { name: /^Measure mode:/ }).click();
   await page.getByRole("button", { name: mode, exact: true }).click();
+}
+
+/* #2958 (B2671280, owner constraint #56) retired picking a finished measurement with a LEFT click from the Measure tool —
+ * there that press always places a point. A measurement is picked in the Select tool ("Select V"), as e2e/measure-select.spec.js does. */
+async function toSelect(page) {
+  const b = page.getByRole("button", { name: /^Select V$/ });
+  await b.click();
+  await expect(b).toHaveAttribute("aria-pressed", "true");
 }
 
 async function drawLengthMeasure(page, x1, y1, x2, y2) {
@@ -84,6 +92,7 @@ test.describe("no × delete badge on canvas objects (NEW-1 / NEW-5)", () => {
     await armMeasure(page, "Length");
     const y = box.y + 260;
     await drawLengthMeasure(page, box.x + 300, y, box.x + 520, y);
+    await toSelect(page);                                         // #2958: picking happens in the Select tool
     await page.mouse.click(box.x + 410, y);                       // select it
     await expect(page.getByTestId("measure-selected")).toHaveCount(1);
 
@@ -150,6 +159,7 @@ test.describe("Ctrl+C / Ctrl+V copies whatever is selected (NEW-2 / NEW-6)", () 
     await armMeasure(page, "Length");
     const y = box.y + 260;
     await drawLengthMeasure(page, box.x + 300, y, box.x + 520, y);
+    await toSelect(page);                                         // #2958: picking happens in the Select tool
     await page.mouse.click(box.x + 410, y);
     await expect(page.getByTestId("measure-selected")).toHaveCount(1);
 
@@ -176,11 +186,12 @@ test.describe("Ctrl+C / Ctrl+V copies whatever is selected (NEW-2 / NEW-6)", () 
     await page.keyboard.press("Escape");
 
     // Selecting a parcel by click needs the "Select parcels" mode (B311, deliberately off by
-    // default so a lot's edge doesn't swallow clicks during building work). Simpler and more
-    // stable here: reloading a plan whose only content is one parcel auto-selects it, which is
-    // the app's own path — no synthetic selection state.
-    await page.reload();
-    await expect(canvas(page)).toBeVisible();
+    // default so a lot's edge doesn't swallow clicks during building work). This used to reload so
+    // the plan auto-selected its one parcel, but B-VTX-SEL removed that auto-select on purpose
+    // (SitePlanner.jsx "⛔ REMOVED (B-VTX-SEL)"; guard e2e/parcel-handles-no-autoselect.spec.js).
+    // The app's own path now is the Land list row, which selects the parcel (openParcelPage).
+    const pid = (await site(page)).parcels[0].id;
+    await page.getByTestId(`parcel-row-${pid}`).click();
     const pb = await page.getByTestId("parcel-outline").first().boundingBox();
     await page.keyboard.press("Control+c");
     await page.mouse.move(Math.round(pb.x + pb.width / 2), Math.round(pb.y + pb.height / 2));
@@ -208,7 +219,10 @@ test.describe("Ctrl+C / Ctrl+V copies whatever is selected (NEW-2 / NEW-6)", () 
 
     // Bond real dock zones (truck court, trailer parking) to it through the app's OWN control, so
     // the relation under test is the genuine `attachedTo` bond, not a hand-written fixture.
-    await page.getByTitle(/Extend every dock side out by one zone/).click();
+    // Building panel v2 replaced the "Extend every dock side out by one zone" stepper with per-wall
+    // Loading rows (WallRows; every add is its own icon on the row since #2847) — `panelPlus` adds a
+    // truck court on the dock wall through that row.
+    await panelPlus(page, "Dock zones").click();
     await expect.poll(async () => (await counts(page)).els).toBeGreaterThan(1);
     const beforeEls = (await counts(page)).els;
     const beforeKids = (await site(page)).els.filter((e) => e.attachedTo).length;
