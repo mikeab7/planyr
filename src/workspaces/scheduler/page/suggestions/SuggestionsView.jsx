@@ -323,7 +323,6 @@ export function SuggestionsView({data, updateTask, setData, rows, setRows, loadi
       if ('duration' in patch && !('durValue' in patch) && !('durUnit' in patch)) { u.durUnit = 'd'; u.durValue = Math.max(0, Math.trunc(Number(patch.duration) || 0)); }
       if (('durValue' in patch) || ('durUnit' in patch)) { u.durUnit = u.durUnit || 'd'; if (u.durValue == null) u.durValue = 0; }
       const durEdited = ('duration' in patch) || ('durValue' in patch) || ('durUnit' in patch);
-      if (durEdited && !('end' in patch) && !('pinnedEnd' in patch) && u.pinnedEnd && u.end) u.pinnedEnd = false;   // mirrors updateTask: a typed duration releases a finish lock
       if ((durEdited || ('start' in patch)) && !('end' in patch)) {
         if (!(u.pinnedEnd && u.end)) { const r = resolveDuration(u.start, taskDurValue(u), taskDurUnit(u)); u.end = r.end; u.duration = r.duration; }
       }
