@@ -111,6 +111,12 @@ test("reopening a one-parcel, no-elements plan does not auto-select the boundary
   const edgePt = await edgeMidpoint(page, '[data-testid="parcel-outline"]');
   await page.mouse.click(edgePt.x, edgePt.y);
   await page.waitForTimeout(300);
+  // B2179972 (Parcels rework NEW-5, 2026-10-06): corner grips exist ONLY inside Edit parcels — outside
+  // it a click only SELECTS a parcel — so the genuine selection is followed by the user's own
+  // "Edit corners" pick from the Parcel tools menu before the drag handles may appear.
+  await page.getByTestId("rail-parcel-tools").click();
+  await page.locator('[data-parcel-action="boundary"]').click();
+  await page.waitForTimeout(300);
   expect(await page.locator('[data-handle-layer] [data-testid="vtx-handle"]').count(), "a genuine click did not arm vertex drag handles").toBeGreaterThan(0);
 
   await page.keyboard.press("Escape");

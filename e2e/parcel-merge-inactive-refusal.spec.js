@@ -67,12 +67,15 @@ test.describe("Merge-picking an inactive parcel refuses loudly, never silently (
     page.on("pageerror", (e) => errors.push(String(e)));
     await open(page, ID, twoParcelSite(ID));
 
-    await expect(page.getByTestId("parcel-row-pB")).toContainText("· inactive");
+    // B2179968 (Parcels rework, reworks PR #2082): an inactive parcel stays listed, greyed with its acres
+    // struck through, instead of a "· inactive" suffix — the row and its eye carry the state.
+    await expect(page.getByTestId("parcel-table-row-pB")).toHaveAttribute("data-included", "0");
+    await expect(page.getByTestId("parcel-row-eye-pB")).toHaveAttribute("aria-pressed", "false");
 
     // Enter merge-pick mode — armed from the rail's Parcel tools flyout (B1239328: the Land tab's
     // own "⧉ Merge" button was removed; "Combine parcels" in the flyout is the one home now).
     await page.getByTestId("rail-parcel-tools").click();
-    await page.getByRole("button", { name: /^Combine parcels/ }).click();
+    await page.locator('[data-parcel-action="combine"]').click(); // B2243168 (#2268): the row reads "Combine" now
 
     // Click the EXCLUDED parcel — must warn, never silently do nothing.
     await page.getByTestId("parcel-row-pB").click();
@@ -81,24 +84,26 @@ test.describe("Merge-picking an inactive parcel refuses loudly, never silently (
     // The warning renders as a REFUSAL (red), not a success pill — the app's own convention for
     // telling the two apart is a leading/embedded "⚠".
     await expect(warnToast(page)).toContainText("⚠");
-    // It must not have joined the pick set: no "✓" suffix, no blue highlight border.
-    await expect(page.getByTestId("parcel-row-pB")).not.toContainText("✓");
+    // It must not have joined the pick set. B2179968: the redesigned row marks a pick with
+    // aria-pressed (and the accent edge), no "✓" glyph — so the pick state is read from aria-pressed.
+    await expect(page.getByTestId("parcel-row-pB")).toHaveAttribute("aria-pressed", "false");
 
     // Pick the ACTIVE parcel — this must work normally.
     await page.getByTestId("parcel-row-pA").click();
-    await expect(page.getByTestId("parcel-row-pA")).toContainText("✓");
+    await expect(page.getByTestId("parcel-row-pA")).toHaveAttribute("aria-pressed", "true");
 
     // With only one real pick, the Merge confirm stays disabled — no silent partial merge.
     const mergeBtn = page.getByRole("button", { name: /Merge parcels ⏎/i });
     await expect(mergeBtn).toBeDisabled();
 
     // Turn the excluded parcel back on (the fix's actionable path: the message told him where).
-    await page.getByTestId("parcel-row-active-pB").check();
-    await expect(page.getByTestId("parcel-row-pB")).not.toContainText("· inactive");
+    // B2179968: the per-row "Active" checkbox became the eye button in the Active column.
+    await page.getByTestId("parcel-row-eye-pB").click();
+    await expect(page.getByTestId("parcel-table-row-pB")).toHaveAttribute("data-included", "1");
 
     // Now picking it succeeds and joins the set.
     await page.getByTestId("parcel-row-pB").click();
-    await expect(page.getByTestId("parcel-row-pB")).toContainText("✓");
+    await expect(page.getByTestId("parcel-row-pB")).toHaveAttribute("aria-pressed", "true");
     await expect(mergeBtn).toBeEnabled();
 
     await mergeBtn.click();
