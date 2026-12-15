@@ -61,7 +61,10 @@ test.describe("B911 — parcel edge dimension labels declutter on zoom-out", () 
     const addLandBtn = page.getByTitle(/Add land to this plan/i);
     if (await addLandBtn.count()) await addLandBtn.click(); // NEW-1 (B1239328): zero parcels renders the empty state directly, no ＋ Add icon to open first
     await page.getByRole("button", { name: /Draw a new boundary/i }).click();
-    await expect(page.getByRole("button", { name: /Draw/, pressed: true })).toBeVisible();
+    // The parcel tool's armed state is its banner. It used to show a pressed "Draw" half of a Draw / Remove switch;
+    // that switch was retired when click-to-delete went away (owner constraint #31, 2026-10-22, B2416672 — the
+    // SitePlanner.jsx parcel-tool banner comment says so), so the tool only draws and the banner is the proof.
+    await expect(page.getByText(/drop boundary points/i)).toBeVisible();
     const box = await canvas(page).boundingBox();
 
     // Draw a 4-corner parcel: drop the four corners, then click the FIRST dot again to close it
