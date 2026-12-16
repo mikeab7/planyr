@@ -41,6 +41,13 @@ export function escapeClearsDecideBar({ decideTarget = null, mapShown = false, t
   return !!decideTarget && !!mapShown && !typing && !ownedElsewhere;
 }
 
+/* Escape LEAVES lot-selecting itself (the keyboard twin of the "Selecting…" bar's Cancel). Same yielding rules as
+ * `escapeClearsDecideBar`; it only fires when there is nothing left to clear (`decideTarget` null), so with parcels
+ * ticked the first Escape clears them (staying in select mode, like the ✕) and the next one exits the mode. */
+export function escapeLeavesSelectMode({ selectMode = false, decideTarget = null, mapShown = false, typing = false, ownedElsewhere = false } = {}) {
+  return !!selectMode && !decideTarget && !!mapShown && !typing && !ownedElsewhere;
+}
+
 /* THE STICKY ANSWER, and the reason it exists: the retired Site/Comp toggle made one thing cheap
  * that ground-first makes dearer. Flipping to Comp once meant every following search made a comp;
  * now the app asks each time, so entering comps one at a time costs one extra click each. This
