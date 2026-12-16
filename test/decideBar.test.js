@@ -10,7 +10,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { decideTargetOf, escapeClearsDecideBar, orderVerbs, verbLabel } from "../src/workspaces/site-planner/lib/decideBar.js";
+import { decideTargetOf, escapeClearsDecideBar, escapeLeavesSelectMode, orderVerbs, verbLabel } from "../src/workspaces/site-planner/lib/decideBar.js";
 
 const ALL = ["site", "comp", "siteplan", "note"];   // B1372144 added the fourth
 
@@ -207,5 +207,17 @@ describe("MapFinder wiring of the Escape key (B2451472)", () => {
     expect(click.match(/cleared\(\)/g).length).toBeGreaterThanOrEqual(3); // after identify, after the snapshot lookup, in the catch
     const pick = finder.slice(finder.indexOf("const selectParcelAt = async"), finder.indexOf("const goAddress = async"));
     expect(pick).toMatch(/epoch === selectEpochRef\.current/);
+  });
+});
+
+describe("escapeLeavesSelectMode — Escape is the Selecting… bar's Cancel, only once nothing is left to clear", () => {
+  const base = { selectMode: true, decideTarget: null, mapShown: true, typing: false, ownedElsewhere: false };
+  it("exits select mode with nothing selected", () => { expect(escapeLeavesSelectMode(base)).toBe(true); });
+  it("waits while parcels are selected (first Escape clears them)", () => { expect(escapeLeavesSelectMode({ ...base, decideTarget: "parcels" })).toBe(false); });
+  it("is a no-op outside select mode, off-map, typing, or when something else owns the key", () => {
+    expect(escapeLeavesSelectMode({ ...base, selectMode: false })).toBe(false);
+    expect(escapeLeavesSelectMode({ ...base, mapShown: false })).toBe(false);
+    expect(escapeLeavesSelectMode({ ...base, typing: true })).toBe(false);
+    expect(escapeLeavesSelectMode({ ...base, ownedElsewhere: true })).toBe(false);
   });
 });

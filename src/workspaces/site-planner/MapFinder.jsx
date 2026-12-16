@@ -18,7 +18,7 @@ import { wideSupportedForUrl } from "./lib/parcelWideRequest.js";
 import { selectParcelsHintFor } from "./lib/selectParcelsHint.js";
 import { wideViewReady } from "./lib/parcelAreaFieldsLazy.js";
 import { landingView, milesBetween, CLUSTER_RADIUS_MI, locatedPoints } from "./lib/landingView.js";
-import { decideTargetOf, escapeClearsDecideBar, orderVerbs, verbLabel } from "./lib/decideBar.js";
+import { decideTargetOf, escapeClearsDecideBar, escapeLeavesSelectMode, orderVerbs, verbLabel } from "./lib/decideBar.js";
 import { addLocateControl } from "../../shared/map/locateControl.js";
 import { ensureSnapshot, getSnapshot, snapshotVintage, onSnapshotChange, snapshotHitAt as snapshotHitAtLib, preferSnapshotForDisplay } from "./lib/parcelSnapshot.js";
 import { recordSourceResult, filterHealthyCandidates, isSourceOpen, isStatewideBackup, suppressRedundantStatewide } from "./lib/sourceHealth.js";
@@ -4364,6 +4364,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   const escapeFactsRef = useRef(null);
   escapeFactsRef.current = {
     decideTarget,
+    selectMode,
+    leaveSelectMode: () => setSelectMode(false),
     mapShown: !!(visible && isActive),
     ownedElsewhere: !!(
       recordMenuOpen || statusMenu || compMenu || locateNotice || editingNote || renaming ||
@@ -4380,7 +4382,9 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const typing = isTextControl(ae) || (!!ae && PICKER_TAGS.includes(ae.tagName));
       // A modal dialog (any surface's) keeps its own Escape.
       const modalOpen = !!document.querySelector('[aria-modal="true"]');
-      if (!escapeClearsDecideBar({ decideTarget: f.decideTarget, mapShown: f.mapShown, typing, ownedElsewhere: f.ownedElsewhere || modalOpen })) return;
+      const owned = f.ownedElsewhere || modalOpen;
+      if (escapeLeavesSelectMode({ selectMode: f.selectMode, decideTarget: f.decideTarget, mapShown: f.mapShown, typing, ownedElsewhere: owned })) { f.leaveSelectMode(); return; }
+      if (!escapeClearsDecideBar({ decideTarget: f.decideTarget, mapShown: f.mapShown, typing, ownedElsewhere: owned })) return;
       f.clear();
     };
     window.addEventListener("keydown", onKey);
