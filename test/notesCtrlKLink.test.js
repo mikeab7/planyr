@@ -1,5 +1,5 @@
 // Ctrl/⌘+K with text selected opens the link field (Word/Docs); with nothing selected it still jumps to a note.
-// source-scan + pure helper: the live behaviour is verified on planyr.io.
+// source-scan: wiring guard on React components with no node-side render harness; the behaviour is live-verified on planyr.io.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { requestNoteLink, textSelectedInNote, NOTE_LINK_EVENT } from "../src/workspaces/notes/lib/notesQuickOpen.js";
