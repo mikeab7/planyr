@@ -23805,7 +23805,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               rowStyle={rbtn(tool === "measure", measureMenu)} onMain={() => selectTool("measure")} expanded={measureMenu}
               mainProps={{ "aria-pressed": tool === "measure", title: `Measure — starts ${measureModeLabel(measureMode)}, your last mode` }}
               onCaret={() => setMeasureMenu((o) => !o)} caretLabel={`Measure mode: ${measureModeLabel(measureMode)}`}
-              value={<MenuIcon id={measureMode} size={13} />} valueTitle={`Measure mode: ${measureModeLabel(measureMode)} · click to change`} pillTestid="rail-measure-mode-pill"
+              value={<MenuIcon id={measureMode} size={13} />} valueTitle={`Measure mode: ${measureModeLabel(measureMode)} · ▾ to change`} pillTestid="rail-measure-mode-pill"
               caretProps={{ "data-measure-mode-current": measureMode }} />
             {/* NEW-4 (B849587) — `below-right`, anchored on the WHOLE split control: the panel's
                 right edge lands under the caret's own right edge (the control actually pressed),
@@ -23832,7 +23832,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       <RailSplit icon={<ToolIcon id={{ cross: "buildingCross", single: "buildingSingle", none: "buildingNone" }[bp.kind]} />} label="Building" narrow={narrow} active={tool === "building"}
                         rowStyle={rbtn(tool === "building", buildingMenu)} onMain={() => selectTool("building")} expanded={buildingMenu}
                         mainProps={{ "aria-pressed": tool === "building" }}
-                        onCaret={() => setBuildingMenu((o) => !o)} caretLabel={bp.aria} valueTitle={bp.title} />
+                        onCaret={() => setBuildingMenu((o) => !o)} caretLabel={bp.aria} value={bp.text} valueTitle={bp.title} />
                     );
                   })()}
                   <AnchoredMenu open={buildingMenu} onClose={() => setBuildingMenu(false)} anchorRef={buildingAnchor} placement="below-right" width={200} panelStyle={menuPanel}>

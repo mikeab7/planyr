@@ -3,6 +3,7 @@
  * tests pin that they agree; the spacing test pins the owner's stated heading rule as numbers
  * (above ≈ 2× below; below a little LESS than the gap between two tools). */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { fmtFeet, fmtStall, roadPill, parkingPill, buildingPill, dockGlyphKind, headingInkGaps, RAIL } from "../src/workspaces/site-planner/lib/toolRailModel.js";
 
 describe("toolRailModel — values", () => {
@@ -27,11 +28,11 @@ describe("toolRailModel — values", () => {
   });
   it("tooltip names what the value is; aria says it in words", () => {
     const r = roadPill({ roadWidth: "36" });
-    expect(r.title).toBe("Road width: 36′ · click to change");
+    expect(r.title).toBe("Road width: 36′ · ▾ to change");
     expect(r.aria).toBe("Road presets, current width 36 feet");
     const p = parkingPill({ kind: "car", stallW: 9, stallDepth: 18 });
     expect(p.text).toBe("9′×18′");
-    expect(p.title).toBe("Parking stall: 9′ × 18′ · click to change");
+    expect(p.title).toBe("Parking stall: 9′ × 18′ · ▾ to change");
     expect(p.aria).toBe("Parking type, stall 9 by 18 feet");
   });
   it("trailer kind shows the trailer stall, not the car stall", () => {
@@ -68,7 +69,6 @@ describe("toolRailModel — heading spacing", () => {
 });
 
 describe("toolRailModel — index.css mirrors the model (they cannot drift)", async () => {
-  const { readFileSync } = await import("node:fs");
   const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
   const rule = css.match(/\.rail-hdr \{([^}]*)\}/)[1];
   it("heading height + margins equal RAIL", () => {
@@ -83,7 +83,6 @@ describe("toolRailModel — index.css mirrors the model (they cannot drift)", as
 });
 
 describe("toolRailModel — left inset: headings sit on the icon column; a thin scrollbar is declared", async () => {
-  const { readFileSync } = await import("node:fs");
   const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
   it("heading inset = 1px row border + the row's left padding (text starts where the icons do)", () => {
     expect(css).toMatch(/\.rail-hdr \{[^}]*padding: 0 0 0 var\(--rail-hdr-inset, 7px\)/);
@@ -100,5 +99,28 @@ describe("toolRailModel — left inset: headings sit on the icon column; a thin 
     expect(r).toContain("var(--rail-scroll-thumb)");
     expect(css).not.toMatch(/\.rail-scroll \{[^}]*scrollbar-width: none/);
     expect(css.match(/--rail-scroll-thumb:/g).length).toBe(2); // light + dark
+  });
+});
+
+describe("tool rail: the setting sits LEFT with the tool name, the ▾ stands alone (owner, 2026-11-26/30, B1 look)", () => {
+  const root = new URL("../", import.meta.url);
+  const split = readFileSync(new URL("src/workspaces/site-planner/components/RailSplit.jsx", root), "utf8");
+  const css = readFileSync(new URL("src/index.css", root), "utf8");
+  it("Building says SL / CD, and nothing at all for no docks", () => {
+    expect(buildingPill("single").text).toBe("SL");
+    expect(buildingPill("cross").text).toBe("CD");
+    expect(buildingPill("none").text).toBeNull();
+  });
+  it("the value renders inside the LEFT (arming) button and never inside the ▾ button", () => {
+    const mainBlock = split.slice(split.indexOf("rail-split-main"), split.indexOf("rail-split-pill"));
+    expect(mainBlock).toContain("rail-main-val");
+    const caretBlock = split.slice(split.indexOf('className={`rbtn rail-split-pill'));
+    expect(caretBlock).not.toMatch(/\{value \? <span/);
+    expect(caretBlock).not.toContain("rail-main-val");
+  });
+  it("the ▾ is a fixed box with a short soft divider, and the setting is never a CSS-hidden or faded thing", () => {
+    expect(css).toMatch(/\.rail-split-pill::before \{[^}]*height: 14px[^}]*var\(--chrome-divider\)/);
+    expect(css).toMatch(/\.rail-main-val \{[^}]*color: var\(--chrome-muted\)/);
+    expect(split).toMatch(/width: narrow \? 44 : 24/);
   });
 });

@@ -777,7 +777,15 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .rail-scroll .rbtn:hover .rbtn-hint, .rail-scroll .rbtn:focus-visible .rbtn-hint { opacity: 1; }
 /* The ▾ column: every caret is the same box, right-aligned inside its pill. */
 .rail-caret { display: inline-block; width: 12px; text-align: center; flex: none; }
-.rail-pill-val { font-size: 10.5px; letter-spacing: 0; white-space: nowrap; }
+/* The tool's current setting sits right after its name, inside the LEFT (arming) button — never in the ▾. */
+.rail-main-text { min-width: 0; white-space: nowrap; }
+.rail-main-val { display: inline-flex; align-items: center; vertical-align: middle; margin-left: 1px; font-size: 10.5px; letter-spacing: 0; white-space: nowrap; font-weight: 600; opacity: 1; color: var(--chrome-muted); }
+.rail-split-main.on .rail-main-val { color: var(--on-accent); }
+.rail-split-main:hover:not(.on) .rail-main-val { color: var(--chrome-text); }
+/* B1 look: a short soft divider between the name half and the ▾ half, always visible; thin chevron. */
+.rail-split-pill { position: relative; }
+.rail-split-pill::before { content: ""; position: absolute; left: 0; top: 50%; height: 14px; margin-top: -7px; width: 1px; background: var(--chrome-divider); }
+.rail-split.on .rail-split-pill::before { background: color-mix(in srgb, var(--on-accent) 38%, transparent); }
 .rail-split { border-radius: 8px; }
 .rail-split.on { background: var(--accent); }
 .rail-split.on > .rbtn { background: transparent !important; }

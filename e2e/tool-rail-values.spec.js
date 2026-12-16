@@ -26,7 +26,7 @@ async function open(page, viewport = { width: 1440, height: 900 }, theme = "ligh
  *  pill's text is swapped IN PLACE for the widest real string and the layout re-measured — the box,
  *  the font and the pill are the real ones; only the digits differ. */
 const widenCarStall = (page) => page.evaluate(() => {
-  const v = [...document.querySelectorAll(".rail-split")].find((e) => e.querySelector(".rail-split-main").textContent.includes("Parking")).querySelector(".rail-pill-val");
+  const v = [...document.querySelectorAll(".rail-split")].find((e) => e.querySelector(".rail-split-main").textContent.includes("Parking")).querySelector(".rail-main-val");
   v.textContent = "10′×20′";
 });
 const rail = (page) => page.locator(".rail-scroll");
@@ -37,13 +37,13 @@ const measure = (page) => page.evaluate(() => {
   const rr = r.getBoundingClientRect();
   const rows = [...r.querySelectorAll(":scope > button, :scope > div > .rail-split, :scope > div > div > .rail-split, .rail-split")];
   const splits = [...r.querySelectorAll(".rail-split")].map((el) => {
-    const main = el.querySelector(".rail-split-main"), pill = el.querySelector(".rail-split-pill"), caret = el.querySelector(".rail-caret"), val = el.querySelector(".rail-pill-val");
+    const main = el.querySelector(".rail-split-main"), pill = el.querySelector(".rail-split-pill"), caret = el.querySelector(".rail-caret"), val = el.querySelector(".rail-main-val");
     const m = main.getBoundingClientRect(), p = pill.getBoundingClientRect(), c = caret.getBoundingClientRect();
     // The label's content (icon + text) must end inside the main button; the value must sit left of the caret inside the pill.
     const range = document.createRange(); range.selectNodeContents(main);
     const content = range.getBoundingClientRect();
     return {
-      name: main.textContent.trim(), valueText: val ? val.textContent : null,
+      name: (val ? main.textContent.replace(val.textContent, "") : main.textContent).trim(), valueText: val ? val.textContent : null,
       mainOverflow: main.scrollWidth - main.clientWidth, pillOverflow: pill.scrollWidth - pill.clientWidth,
       contentRight: content.right, mainRight: m.right - 1, pillLeft: p.left,
       valRight: val ? val.getBoundingClientRect().right : null, caretLeft: c.left, caretRight: c.right,
@@ -162,7 +162,7 @@ test.describe("right tool rail — values, menus, states", () => {
       return out;
     });
     const flat = names.map((n) => n.sec ? `#${n.sec}` : n.item).join(" | ");
-    expect(flat).toContain("#Tools | Select | Select multiple | Parcel tools | Measure | #Site elements | Building | Paving | Road | Parking | Detention Pond | Easement | #Markup");
+    expect(flat).toContain("#Tools | Select | Select multiple | Parcel tools | Measure | #Site elements | Building | Paving | Road 24′ | Parking 9′×18′ | Detention Pond | Easement | #Markup");
     expect(flat).not.toContain("#Measure");
     for (const t of ["Polyline", "Line", "Rectangle", "Ellipse", "Polygon", "Cloud", "Callout", "Text"]) expect(flat).toContain(t);
   });
@@ -170,11 +170,13 @@ test.describe("right tool rail — values, menus, states", () => {
   test("Road pill: shows the width, follows the menu, names itself in words; the menu checks the current width", async ({ page }) => {
     await open(page);
     const pill = page.getByRole("button", { name: /^Road presets/ });
+    const main = page.locator(".rail-split-main").filter({ hasText: /^\s*Road/ });
     await expect(pill).toHaveAttribute("data-rail-pill", "value");
     await pill.click();
     await page.getByRole("button", { name: /^30′/ }).click();
-    await expect(pill).toContainText("30′");
-    await expect(pill).toHaveAttribute("title", "Road width: 30′ · click to change");
+    await expect(main).toContainText("Road 30′");
+    await expect(pill).not.toContainText("30′");
+    await expect(pill).toHaveAttribute("title", "Road width: 30′ · ▾ to change");
     await expect(pill).toHaveAttribute("aria-label", "Road presets, current width 30 feet");
     await pill.click();
     await expect(page.locator('[aria-current="true"]')).toHaveCount(1);
@@ -183,15 +185,16 @@ test.describe("right tool rail — values, menus, states", () => {
     await page.getByRole("button", { name: /^Custom width/ }).click();
     const input = page.getByLabel("Custom road width (ft)");
     await input.fill("28"); await input.press("Enter");
-    await expect(pill).toContainText("28′");
+    await expect(main).toContainText("Road 28′");
     await expect(pill).toHaveAttribute("aria-label", "Road presets, current width 28 feet");
   });
 
   test("Parking pill shows the stall from the plan's own standards", async ({ page }) => {
     await open(page);
     const pill = page.getByRole("button", { name: /^Parking type/ });
-    await expect(pill).toContainText("9′×18′");
-    await expect(pill).toHaveAttribute("title", "Parking stall: 9′ × 18′ · click to change");
+    await expect(page.locator(".rail-split-main").filter({ hasText: /^\s*Parking/ })).toContainText("Parking 9′×18′");
+    await expect(pill).not.toContainText("9′×18′");
+    await expect(pill).toHaveAttribute("title", "Parking stall: 9′ × 18′ · ▾ to change");
     await expect(pill).toHaveAttribute("aria-label", "Parking type, stall 9 by 18 feet");
   });
 
@@ -199,13 +202,18 @@ test.describe("right tool rail — values, menus, states", () => {
     await open(page);
     const iconD = () => page.locator('[data-rail-split] , .rail-split').filter({ has: page.getByRole("button", { name: /^Building/ }) }).locator("svg.rbtn-icon path").evaluateAll((ps) => ps.map((p) => p.getAttribute("d")));
     const pickDock = async (label) => { await page.getByRole("button", { name: /^Dock layout/ }).click(); await page.getByRole("button", { name: label }).click(); };
+    const bMain = page.locator(".rail-split-main").filter({ hasText: /^\s*Building/ });
     await pickDock(/^Cross-dock/);
     expect(await iconD()).toEqual(["M5 2 H11 M5 14 H11"]);
+    await expect(bMain).toContainText("Building CD");
     await pickDock(/^Single-load/);
     expect(await iconD()).toEqual(["M5 14 H11"]);
+    await expect(bMain).toContainText("Building SL");
     await pickDock(/^No docks/);
     expect(await iconD()).toEqual([]);
-    for (const n of ["Parcel tools", "Easement options", "Dock layout"]) {
+    await expect(bMain.locator(".rail-main-val")).toHaveCount(0);
+    await expect(page.locator('button.rail-split-pill[aria-label^="Dock layout"]')).toHaveAttribute("data-rail-pill", "plain");
+    for (const n of ["Parcel tools", "Easement options"]) {
       await expect(page.locator(`button.rail-split-pill[aria-label^="${n}"]`)).toHaveAttribute("data-rail-pill", "plain");
     }
     // NEW-2 (2026-10-11): Measure's ▾ is a VALUE pill whose value is the remembered mode's ICON.
@@ -219,7 +227,7 @@ test.describe("right tool rail — values, menus, states", () => {
       const el = [...document.querySelectorAll(".rail-split")].find((e) => e.querySelector(".rail-split-main").textContent.includes("Road"));
       const m = el.querySelector(".rail-split-main"), p = el.querySelector(".rail-split-pill");
       const cm = getComputedStyle(m), cp = getComputedStyle(p);
-      return { bgM: cm.backgroundColor, bgP: cp.backgroundColor, shM: cm.boxShadow, shP: cp.boxShadow, gap: p.getBoundingClientRect().left - m.getBoundingClientRect().right, divider: cp.borderLeftColor, dividerW: cp.borderLeftWidth, inkM: cm.color, inkP: cp.color };
+      return { bgM: cm.backgroundColor, bgP: cp.backgroundColor, shM: cm.boxShadow, shP: cp.boxShadow, gap: p.getBoundingClientRect().left - m.getBoundingClientRect().right, divider: getComputedStyle(p, "::before").backgroundColor, dividerW: getComputedStyle(p, "::before").width, inkM: cm.color, inkP: cp.color };
     });
     expect(s.bgM).toBe(s.bgP);
     expect(s.shM).toBe("none"); expect(s.shP).toBe("none");

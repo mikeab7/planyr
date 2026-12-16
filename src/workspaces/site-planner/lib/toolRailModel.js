@@ -41,10 +41,10 @@ export function fmtStall(w, d) {
  */
 export function roadPill({ roadWidth, xsectionWidth } = {}) {
   const xs = fmtFeet(xsectionWidth);
-  if (xs) return { text: xs, title: `Road width: ${xs} (cross-section) · click to change`, aria: `Road presets, current width ${bare(xs)} feet, cross-section` };
+  if (xs) return { text: xs, title: `Road width: ${xs} (cross-section) · ▾ to change`, aria: `Road presets, current width ${bare(xs)} feet, cross-section` };
   const w = fmtFeet(roadWidth);
   if (!w) return null;
-  return { text: w, title: `Road width: ${w} · click to change`, aria: `Road presets, current width ${bare(w)} feet` };
+  return { text: w, title: `Road width: ${w} · ▾ to change`, aria: `Road presets, current width ${bare(w)} feet` };
 }
 
 /**
@@ -56,12 +56,12 @@ export function parkingPill({ kind, stallW, stallDepth, trailerW, trailerL } = {
     const t = fmtStall(trailerW, trailerL);
     if (!t) return null;
     const [a, b] = [fmtFeet(trailerW), fmtFeet(trailerL)];
-    return { text: t, title: `Trailer stall: ${a} × ${b} · click to change`, aria: `Parking type, trailer stall ${bare(a)} by ${bare(b)} feet` };
+    return { text: t, title: `Trailer stall: ${a} × ${b} · ▾ to change`, aria: `Parking type, trailer stall ${bare(a)} by ${bare(b)} feet` };
   }
   const s = fmtStall(stallW, stallDepth);
   if (!s) return null;
   const [a, b] = [fmtFeet(stallW), fmtFeet(stallDepth)];
-  return { text: s, title: `Parking stall: ${a} × ${b} · click to change`, aria: `Parking type, stall ${bare(a)} by ${bare(b)} feet` };
+  return { text: s, title: `Parking stall: ${a} × ${b} · ▾ to change`, aria: `Parking type, stall ${bare(a)} by ${bare(b)} feet` };
 }
 
 /** Dock layout → the glyph the Building icon draws. Anything unknown draws the plain rectangle. */
@@ -69,9 +69,11 @@ export function dockGlyphKind(dock) {
   return dock === "cross" ? "cross" : dock === "single" ? "single" : "none";
 }
 export const DOCK_WORDS = { cross: "cross-dock, two sides", single: "single-load, one side", none: "no docks" };
+/** The words after "Building": SL (single-load) / CD (cross-dock); no docks shows nothing (owner, 2026-11-30). */
+export const DOCK_ABBR = { cross: "CD", single: "SL", none: null };
 export function buildingPill(dock) {
   const k = dockGlyphKind(dock);
-  return { kind: k, title: `Dock layout: ${DOCK_WORDS[k]} · click to change`, aria: `Dock layout, current ${DOCK_WORDS[k]}` };
+  return { kind: k, text: DOCK_ABBR[k], title: `Dock layout: ${DOCK_WORDS[k]} · ▾ to change`, aria: `Dock layout, current ${DOCK_WORDS[k]}` };
 }
 
 /* ── Heading spacing ───────────────────────────────────────────────────────────────────────────────
