@@ -243,7 +243,7 @@ function usePopoverAnchor(open, wrapRef) {
   const anchorStyle = anchor
     ? { position: "fixed", top: anchor.top, left: anchor.left, zIndex: 300 }
     : { position: "fixed", top: 0, left: 0, zIndex: 300, visibility: "hidden" };
-  return { popRef, anchorStyle };
+  return { popRef, anchorStyle, placed: !!anchor };
 }
 
 /* `big` (B849633): every control on a narrow (phone-width) bar asks for this — a 44px tap
@@ -715,9 +715,11 @@ function LinkControl({ editor, big }) {
   const inputRef = useRef(null);
   const active = editor.isActive("link");
   const wrapRef = useRef(null);
-  const { popRef, anchorStyle } = usePopoverAnchor(open, wrapRef);
+  const { popRef, anchorStyle, placed } = usePopoverAnchor(open, wrapRef);
 
-  useEffect(() => { if (open && inputRef.current) inputRef.current.focus(); }, [open]);
+  /* Focus only once the popover is PLACED: until the first measurement it is visibility:hidden,
+     and a hidden input silently refuses focus (typing then landed in the note, B2671393). */
+  useEffect(() => { if (open && placed && inputRef.current) inputRef.current.focus(); }, [open, placed]);
 
   const begin = () => {
     if (active) { editor.chain().focus().unsetLink().run(); return; }
