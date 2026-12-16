@@ -144,6 +144,45 @@ test("the plan's own parcel answers above a building, a markup and a promoted re
   expect(JSON.stringify(rec.els.map((e) => e.id)), "no element was reordered or rewritten").toBe(JSON.stringify(["b1"]));
 });
 
+test("a parcel's colour FILL stays UNDER the building with the Land panel open or closed; the lines still jump to the top; Bring Forward / Back on elements holds", async ({ page }) => {
+  const FILLED = { ...SITE, parcels: [{ ...SITE.parcels[0], fill: "#2563eb", fillOpacity: 0.5 }],
+    els: [{ id: "b1", type: "building", cx: 500, cy: 400, w: 300, h: 200, rot: 0, z: 1 }, { id: "b2", type: "building", cx: 560, cy: 440, w: 300, h: 200, rot: 0, z: 2 }], markups: [], sheetOverlays: [] };
+  await load(page, null, FILLED);
+  const fillBeforeEls = () => page.evaluate(() => {
+    const f = document.querySelector('[data-testid="parcel-fill"]'), b = document.querySelector('[data-el-id="b1"]');
+    return !!f && !!b && !!(f.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  const outlineTop = () => page.evaluate(() => { const o = document.querySelector('[data-testid="parcel-outline"]'), b = document.querySelector('[data-el-id="b2"]'); return !!(b.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  await closeLand(page);
+  expect(await fillBeforeEls(), "tool closed: fill under the building").toBe(true);
+  const pt = await centreOf(page, '[data-el-id="b1"]');
+  expect(await topAt(page, pt), "tool closed: the building answers over the fill").toMatch(/^el:b/);
+  await openLand(page);
+  await page.waitForTimeout(500);
+  expect(await fillBeforeEls(), "Land panel open: fill STILL under the building").toBe(true);
+  expect(await outlineTop(), "Land panel open: the lot's outline is still the top of the drawing").toBe(true);
+  const pt2 = await centreOf(page, '[data-el-id="b1"]');
+  expect(await topAt(page, pt2), "Land panel open: building over the filled lot").toMatch(/^el:b/);
+  // Bring b1 to the front and send it back: the parcel never changes the answer between the two buildings
+  await closeLand(page);
+  const order0 = () => page.evaluate(() => { const a = document.querySelector('[data-el-id="b1"]'), b = document.querySelector('[data-el-id="b2"]'); return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? "b1<b2" : "b2<b1"; });
+  const order = async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(250); const o = await order0(); return o; }; // a SELECTED element lifts above all (constraint #10), so read the stack deselected
+  expect(await order()).toBe("b1<b2");
+  const own = await page.evaluate(() => { const r = document.querySelector('[data-el-id="b1"]').getBoundingClientRect(); return { x: r.left + 12, y: r.top + 12 }; }); // b1's top-left, clear of b2
+  await page.mouse.click(own.x, own.y);
+  await page.mouse.click(own.x, own.y);
+  await page.keyboard.press("Control+Shift+BracketRight");
+  await page.waitForTimeout(400);
+  expect(await order(), "Ctrl+Shift+] brings b1 above b2").toBe("b2<b1");
+  expect(await fillBeforeEls()).toBe(true);
+  const reselect = async () => { const r = await page.evaluate(() => { const q = document.querySelector('[data-el-id="b1"]').getBoundingClientRect(); return { x: q.left + 12, y: q.top + 12 }; }); await page.mouse.click(r.x, r.y); };
+  await reselect();
+  await page.keyboard.press("Control+Shift+BracketLeft");
+  await page.waitForTimeout(400);
+    expect(await order(), "Ctrl+Shift+[ sends it back").toBe("b1<b2");
+  expect(await fillBeforeEls()).toBe(true);
+});
+
 test("Pick county lots: a press on a lot covered by a building / markup / reference picks the LOT", async ({ page }) => {
   let pointQueries = 0;
   await load(page, async (pg) => {
