@@ -23916,7 +23916,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     {roadPresets.map((w) => {
                       const cur = !roadXSection && roadWidth === w; // NEW-1 — the width the tool will draw
                       return (
-                        <button key={w} data-current={cur || undefined} aria-current={cur || undefined} style={{ ...menuItem(tool === "road" && roadWidth === w), display: "flex", justifyContent: "space-between", alignItems: "center" }} onClick={() => { setRoadWidth(w); setRoadCustom(false); selectTool("road"); setRoadMenu(false); }}>{w}′{cur && <span aria-hidden="true">✓</span>}</button>
+                        <button key={w} data-current={cur || undefined} aria-current={cur || undefined} style={{ ...menuItem(tool === "road" && roadWidth === w), display: "flex", justifyContent: "space-between", alignItems: "center" }} onClick={() => { setRoadWidth(w); setRoadXSectionTool(null); /* last pick wins: a preset replaces any designed section */ setRoadCustom(false); selectTool("road"); setRoadMenu(false); }}>{w}′{cur && <span aria-hidden="true">✓</span>}</button>
                       );
                     })}
                     <button data-current={(!roadXSection && roadIsCustom) || undefined} aria-current={(!roadXSection && roadIsCustom) || undefined} style={{ ...menuItem(tool === "road" && roadIsCustom), display: "flex", justifyContent: "space-between", alignItems: "center" }} onClick={() => setRoadCustom((o) => !o)} aria-expanded={roadCustom || roadIsCustom} aria-haspopup="true">
@@ -23925,7 +23925,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     {(roadCustom || roadIsCustom) && (
                       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 10px 6px" }}>
                         <NumInput style={{ ...numInput, width: 64 }} ariaLabel="Custom road width (ft)" value={Math.round(+roadWidth) || +DEFAULT_ROAD_WIDTH} min={1} max={MAX_DIM}
-                          onCommit={(n) => { if (n > 0) { setRoadWidth(String(n)); selectTool("road"); setRoadMenu(false); setRoadCustom(false); } }} />
+                          onCommit={(n) => { if (n > 0) { setRoadWidth(String(n)); setRoadXSectionTool(null); selectTool("road"); setRoadMenu(false); setRoadCustom(false); } }} />
                         <span style={{ fontSize: 12, color: PAL.muted }}>ft</span>
                       </div>
                     )}
