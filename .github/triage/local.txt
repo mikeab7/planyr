@@ -1,0 +1,2 @@
+e2e/delete-unconditional.spec.js
+e2e/add-lots-outlines-site-zoom.spec.js
