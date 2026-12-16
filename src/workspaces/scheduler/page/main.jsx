@@ -25,6 +25,7 @@ import { focusGroupIds, focusReselectTarget, focusToggleTarget, gridCellBlank, g
 import { GridView } from "./grid/GridView.jsx";
 import { TaskIconPickerHost } from "./grid/pickers.jsx";
 import { NOTE_SIZES } from "./grid/headers.jsx";
+import { TRAIL_LIMIT, canon, nextDifferent, trailRows } from "./undoTrail.js";
 import { applyTaskFocus, coreChanged, persistViewState, pickActivePid, resolveViewState, stripViewState, withLastActiveSite } from "./viewState.js";
 import { isValidColor, isValidFontSize } from "./common/formatConsts.js";
 import { DeleteChildrenModal, MoveToModal, SuccessorPromptModal, celebrateTaskComplete, notifyRowsDeleted } from "./dialogs/taskDialogs.jsx";
@@ -460,8 +461,51 @@ function App() {
   // Undo / redo — ONE implementation shared by Ctrl+Z / Ctrl+Y and the header's Undo / Redo buttons
   // (planar:undo / planar:redo over the shell bridge). Reads only refs, so a stale closure can't matter:
   // push the LIVE current state (dataRef) onto the opposite stack, never a closure `data`.
+  // Saved-version trail (see undoTrail.js): once this visit's own steps run out, Undo steps back through the
+  // schedule's saved versions from the last week. Per active schedule; metadata only until a step is taken.
+  const trailRef = useRef({ pid: null, rows: null, idx: 0, busy: false });
+  const [trailTick, setTrailTick] = useState(0);
+  const trailAvailable = () => { const t = trailRef.current; return !!(t.rows && t.idx < t.rows.length); };
+  const undoFromTrail = async () => {
+    const t = trailRef.current, d0 = dataRef.current;
+    const pid = d0 && d0.aPid;
+    if (t.busy || pid == null || t.pid !== pid || !t.rows || !d0.projects || !d0.projects[pid]) return;
+    t.busy = true;
+    try {
+      const startProj = d0.projects[pid];
+      const cur = canon(stripViewState({ ...d0, projects: { [pid]: startProj } }).projects[pid]);
+      const found = await nextDifferent(t.rows, t.idx, cur, (row) => window.storage.getHistoryValue(row.id));
+      t.idx = found.idx;
+      if (found.failed) { showToast("Couldn't load an earlier saved version. Try again in a moment.", { type: "error" }); return; }
+      if (found.none) { showToast("No earlier saved version in the last 7 days.", { type: "info" }); return; }
+      const d1 = dataRef.current;
+      if (!d1 || !d1.projects || d1.projects[pid] !== startProj) return; // edited or switched while loading: don't overwrite
+      // First step of a chain: store the state we are leaving, so going back can never lose work that was never snapshotted.
+      if (future.current.length === 0) {
+        const ok = await window.storage.snapshotNow(d1, "pre-undo", [pid]);
+        if (!ok) { showToast("Couldn't save your current version first, so Undo was not applied.", { type: "error" }); t.idx = Math.max(0, found.idx - 1); return; }
+      }
+      const next = applyTaskFocus({ ...d1, projects: { ...d1.projects, [pid]: { ...found.parsed, id: startProj.id } } });
+      future.current = [...future.current, d1];
+      isUndoing.current = true;
+      setData(next);
+    } finally { t.busy = false; setTrailTick(n => n + 1); }
+  };
+  useEffect(() => {
+    const pid = data && data.aPid;
+    if (pid == null || !window.storage || !window.storage.scheduleRowsAuthoritative || !window.storage.getHistory) return;
+    if (trailRef.current.pid === pid) return;
+    trailRef.current = { pid, rows: null, idx: 0, busy: false };
+    let alive = true;
+    window.storage.getHistory("schedule:" + pid, TRAIL_LIMIT).then(rows => {
+      if (!alive || trailRef.current.pid !== pid) return;
+      trailRef.current.rows = rows ? trailRows(rows) : []; // a failed read just means no saved trail; this visit's steps still work
+      setTrailTick(n => n + 1);
+    });
+    return () => { alive = false; };
+  }, [data && data.aPid, !!data]);
   const undoNow = () => {
-    if (history.current.length === 0) return;
+    if (history.current.length === 0) { undoFromTrail(); return; }
     const prev = history.current[history.current.length - 1];
     history.current = history.current.slice(0, -1);
     future.current = [...future.current, dataRef.current];
@@ -2654,7 +2698,7 @@ function App() {
       saveStatus, savePulse: !!savePulse, fileLinked: !!fileLinked,
       // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
       // which the capture effect above has already updated in this same commit (it is declared earlier).
-      canUndo: history.current.length > 0, canRedo: future.current.length > 0,
+      canUndo: history.current.length > 0 || trailAvailable(), canRedo: future.current.length > 0,
       // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
       // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
       // on a failed initial cloud READ, offlineFallback is set while saveStatus still reads its
@@ -2672,7 +2716,7 @@ function App() {
       window.parent.postMessage({ source: "planar-seq", type: "planar:toolbar-state", ...state }, window.location.origin);
     } catch (_) {}
   }, [inShell, data, isMobile, ganttPPD, reviewRows, reviewOpen, saveStatus, savePulse, fileLinked,
-      offlineFallback, authRequired, settingsOpen, automationOpen, contactsOpen, formatOpen, historyOpen]);
+      offlineFallback, authRequired, settingsOpen, automationOpen, contactsOpen, formatOpen, historyOpen, trailTick]);
 
   useEffect(() => {
     if (!inShell) return;
