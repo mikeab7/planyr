@@ -19,36 +19,42 @@ describe("georgiaMillage — Bartow tax district → levy list (mills on the 40%
     expect(millageTableFor(lot("02"), data, on).total).toBe(26.535);
   });
 
-  it("01 Cartersville = county incorporated + city + city schools (+ bond) — hidden while the 2025 parks-bond rate is untranscribed", () => {
-    expect(millageTableFor(lot("01"), data, on)).toBeNull();
-    // with the bond rate filled in, the list is the brief's: 7.40 + 2.662 + 14.50 + bond
-    const d = JSON.parse(JSON.stringify(data));
-    d.levies.cartersville_bond.mills = 0.4;
-    const t = millageTableFor(lot("01"), d, on);
-    expect(t.rows.map((r) => r.rate)).toEqual([7.4, 2.662, 0.4, 14.5]);
-    expect(t.total).toBe(24.962);
+  it("01 Cartersville = county incorporated + city + parks bond (0 in 2025) + city schools", () => {
+    const t = millageTableFor(lot("01"), data, on);
+    expect(t.rows.map((r) => r.rate)).toEqual([7.4, 2.662, 0, 14.5]);
+    expect(t.total).toBe(24.562);
   });
 
   it("11 DDA adds the Cartersville BID on top of the 01 list", () => {
-    const d = JSON.parse(JSON.stringify(data));
-    d.levies.cartersville_bond.mills = 0.4;
-    const base = millageTableFor(lot("01"), d, on).total;
-    expect(millageTableFor(lot("11"), d, on).total).toBe(Math.round((base + 0.689) * 1e4) / 1e4);
+    const base = millageTableFor(lot("01"), data, on).total;
+    expect(millageTableFor(lot("11"), data, on).total).toBe(Math.round((base + 0.689) * 1e4) / 1e4);
   });
 
-  it("a TAD code pays its BASE list only (no extra levy); a CID is a real levy", () => {
+  it("a TAD code pays its BASE list only (no extra levy); a CID is a real levy (0 mills in 2025, still listed)", () => {
     const base = millageTableFor(lot("06"), data, on);
     for (const c of ["14", "18", "19"]) expect(millageTableFor(lot(c), data, on).rows).toEqual(base.rows);
-    // 13 / 16 carry the Red Top CID on top of Emerson's list — hidden while those rates are missing
     expect(data.districts["13"].levies).toContain("red_top_cid");
-    expect(data.districts["16"].levies).toContain("red_top_cid");
     expect(data.districts["15"].levies).not.toContain("red_top_cid");
-    expect(millageTableFor(lot("13"), data, on)).toBeNull();
+    const t13 = millageTableFor(lot("13"), data, on);
+    expect(t13.rows.some((r) => /Red Top/.test(r.unit) && r.rate === 0)).toBe(true);
   });
 
-  it("district 12 (base jurisdiction unnamed) is never guessed", () => {
-    expect(millageTableFor(lot("12"), data, on)).toBeNull();
-    expect(districtGap("12", data)).toMatch(/base jurisdiction/);
+  it("Emerson lot (district 03, E002-0008-009): county incorporated 7.40 + Emerson 5.402 + county schools 17.18", () => {
+    const t = millageTableFor(lot("03"), data, on);
+    expect(t.rows.map((r) => r.rate)).toEqual([7.4, 5.402, 17.18]);
+    expect(t.total).toBe(29.982);
+  });
+
+  it("district 12 takes district 01's Cartersville list and is marked a TAD", () => {
+    expect(data.districts["12"].tad).toBe(true);
+    expect(data.districts["12"].levies).toEqual(data.districts["01"].levies);
+    expect(millageTableFor(lot("12"), data, on).rows).toEqual(millageTableFor(lot("01"), data, on).rows);
+  });
+
+  it("every district returns a complete table; district 06 has no city levy", () => {
+    expect(pendingDistricts(data)).toEqual({});
+    for (const c of Object.keys(data.districts)) expect(millageTableFor(lot(c), data, on).rows.length).toBeGreaterThan(0);
+    expect(millageTableFor(lot("06"), data, on).rows.map((r) => r.unit)).toEqual(["Bartow County (unincorporated)", "Bartow County Schools"]);
   });
 
   it("PILOT lots (Development Authority, bond-for-title) → held note, no rows, no total, no estimate", () => {
@@ -77,11 +83,10 @@ describe("georgiaMillage — Bartow tax district → levy list (mills on the 40%
   });
 });
 
-describe("taxRates wiring — ga_bartow stays hidden until the data is complete", () => {
-  it("TAX_COVERAGE.ga_bartow is hidden with a stated reason", () => {
-    expect(TAX_COVERAGE.ga_bartow.covered).toBe(false);
-    expect(TAX_COVERAGE.ga_bartow.reason.length).toBeGreaterThan(20);
-    expect(taxTableFor(lot("06"), { county: "ga_bartow" })).toBeNull();
+describe("taxRates wiring — ga_bartow is covered now that every district is sourced", () => {
+  it("TAX_COVERAGE.ga_bartow is covered and serves lots through taxTableFor", () => {
+    expect(TAX_COVERAGE.ga_bartow.covered).toBe(true);
+    expect(taxTableFor(lot("03"), { county: "ga_bartow" }).total).toBe(29.982);
   });
 
   it("the coverage flag is honest: it may be true ONLY when no district is pending", () => {
