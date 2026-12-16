@@ -21576,6 +21576,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const FURNITURE_ROW = narrow ? 8 + narrowSafeBottom : 40;
   /* NEW-1 — the plan's own setback rings + parcels (boundary, casing, fill, hit-strokes, boundary sections), as one
    * node tree so it can render in either place: the normal slot, or the Parcels-in-front slot. The JSX is unchanged. */
+  /* Owner 2026-12-16: "I just filled a parcel and I tried putting some of my building elements above it … the parcel seems to take
+   * precedent in terms of order." A parcel's user FILL (the colour wash) is NOT part of the Parcels-in-front group: it always paints in
+   * the normal slot, under the setback ring and every site element, so an element drawn over a filled lot is never buried while the Land
+   * panel is open. Only the lot's lines (outline, casing, setback ring, grab strokes) and the pick tint jump to the top (constraint #27,
+   * amended). Pointer-inert; no data-feature key (the lot's own group owns it). */
+  const parcelFillNodes = (
+    <g data-testid="parcel-fills" pointerEvents="none">
+      {drawParcels.map((pc) => {
+        if (supersededParcelIds.has(pc.id)) return null;
+        const fillOp = pc.fillOpacity ?? (pc.fill ? 0.12 : 0);
+        if (!(fillOp > 0) || combineSel.includes(pc.id)) return null;
+        const ring = pc.points.map((p) => `${f2p(p).x},${f2p(p).y}`).join(" ");
+        return <polygon key={pc.id} data-testid="parcel-fill" data-parcel-fill-id={pc.id} points={ring} fill={pc.fill || PARCEL_FILL_DEFAULT} fillOpacity={fillOp} stroke="none" opacity={pc.active === false ? 0.4 : 1} pointerEvents="none" />;
+      })}
+    </g>
+  );
   const parcelTierNodes = (<>
               {/* setback outlines (per-edge) — anchored to the parcel, so an INACTIVE
                   parcel draws none (B213: inherits active state, like the yield math).
@@ -21695,7 +21711,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       strokeDasharray={dashArray(lkB.dash, baseW)} strokeLinejoin="round" pointerEvents="none" />
                   )}
                   <polygon data-testid="parcel-outline" points={ring}
-                    fill={picked ? "#2563eb" : (pcFillOp > 0 ? (pc.fill || PARCEL_FILL_DEFAULT) : "none")} fillOpacity={picked ? 0.16 : (pcFillOp > 0 ? pcFillOp : 1)} strokeOpacity={pc.strokeOpacity ?? 1}
+                    fill={picked ? "#2563eb" : "none"} fillOpacity={picked ? 0.16 : 1} strokeOpacity={pc.strokeOpacity ?? 1}
                     stroke={picked ? "#2563eb" : lkB.color} strokeWidth={(picked || isSel) ? Math.max(3, baseW) : (inactive ? offLine.width : baseW)}
                     strokeDasharray={inactive ? offLine.dash : dashArray(lkB.dash, baseW)} opacity={inactive ? 0.4 : 1}
                     pointerEvents="none" />
@@ -22127,6 +22143,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   after the annotations (see the `data-parcel-tier="top"` group further down), leaving only this empty
                   slot behind. The slot is the export clone's marker: the sheet puts the group back here, so a PDF taken
                   with the tool open prints the normal order (PDF-PARITY). */}
+              {parcelFillNodes}
               {parcelsFront ? <g {...{ [PARCEL_TIER_SLOT_ATTR]: "1" }} /> : parcelTierNodes}
               {/* elements (drawn in PIXELS; coords pre-transformed by f2p).
                   Painted in ground→structure order so paving never covers a
