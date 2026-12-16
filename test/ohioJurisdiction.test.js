@@ -84,8 +84,8 @@ describe("routing: Ohio asks the State's layers, and no other state's routing ch
     }
     expect(countySourcesForPoint(HOUSTON[1], HOUSTON[0])).toEqual([JURISDICTION_SOURCES.county]);
   });
-  it("the box only routes: West Virginia ground inside it asks Ohio's county layer and nothing else", () => {
-    expect(countySourcesForPoint(WHEELING_WV[1], WHEELING_WV[0])).toEqual([JURISDICTION_SOURCES.countyOh]);
+  it("the box only routes: West Virginia ground inside it is West Virginia's — the Census county row, never Ohio's", () => {
+    expect(countySourcesForPoint(WHEELING_WV[1], WHEELING_WV[0])).toEqual([JURISDICTION_SOURCES.countyUs]);
     expect(inOhioEnvelope(DETROIT[1], DETROIT[0])).toBe(false); // Detroit and Indianapolis are outside the box
     expect(inOhioEnvelope(INDIANAPOLIS[1], INDIANAPOLIS[0])).toBe(false);
   });
@@ -153,12 +153,11 @@ describe("the jurisdiction answer on the four measured Warren County points", ()
 });
 
 describe("Kentucky, and the Ohio layers being down — never an Ohio guess, never a Texas one", () => {
-  it("a Kentucky point inside the routing box: the State's county layer answers empty, so nothing is shown", async () => {
+  it("a Kentucky point inside the routing box is Kentucky's: the Census rows answer, and nothing is called Ohio", async () => {
     const j = await run(KENTUCKY, oh({ county: null, muni: null, twp: null }));
-    expect(j.notInOhio).toBe(true);
-    expect(j.state).toBeFalsy();
-    expect(j.city).toEqual([]);
-    expect(formatJurisdictionBadge(j)).toBeNull();
+    expect(j.notInOhio).toBeFalsy();
+    expect(j.state).toBe("KY");
+    expect(j.tiger).toBe(true);
   });
   it("Ohio's county layer FAILING is an outage, not 'not Ohio' and not a Texas answer", async () => {
     const dead = { [COUNTY]: () => { throw new Error("503"); }, [MUNI]: () => { throw new Error("503"); }, [TWP]: () => { throw new Error("503"); } };
