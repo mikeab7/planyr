@@ -146,6 +146,7 @@ const lotCentre = (page, lot) => page.evaluate(({ la, lo }) => {
 }, { la: (lot.s + lot.n) / 2, lo: (lot.w + lot.e) / 2 });
 
 test("at a site-scale zoom under 16 the county's lot lines draw by default, no 'Zoom in' hint, and a click shows its outline the same frame", async ({ page }) => {
+  test.setTimeout(90_000); // the wheel loop settles slowly on a loaded runner (~25 s of the old 30 s budget)
   const log = { points: [], band: [], close: [], pointAnswered: 0 };
   await load(page, log);
   const z = await zoomInto(page, 15.1, 15.9);
@@ -202,6 +203,7 @@ test("at a site-scale zoom under 16 the county's lot lines draw by default, no '
 });
 
 test("a view that is genuinely too far out keeps the short 'Zoom in' hint, and the tool never moves the view by itself", async ({ page }) => {
+  test.setTimeout(90_000); // as above: two wheel loops, ~25 s measured against a 30 s budget
   const log = { points: [], band: [], close: [], pointAnswered: 0 };
   await load(page, log);
   const z0 = await zoomInto(page, 15.1, 15.9);
