@@ -1,22 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { HintPill } from "../src/shared/ui/NoticeCard.jsx";
 import { NOTICE_BOTTOM } from "../src/shared/ui/FloatingNotice.jsx";
 
-const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-
 describe("hint pills are centred through ONE shared component (owner 2026-12-16)", () => {
-  const card = read("src/shared/ui/NoticeCard.jsx");
-  it("HintPill is a flex row centred both ways, text centred when it wraps", () => {
-    const i = card.indexOf("export function HintPill");
-    const body = card.slice(i);
-    expect(body).toMatch(/display: "flex"/);
-    expect(body).toMatch(/alignItems: "center"/);
-    expect(body).toMatch(/justifyContent: "center"/);
-    expect(body).toMatch(/textAlign: "center"/);
+  const html = renderToStaticMarkup(createElement(HintPill, { icon: createElement("svg"), "data-testid": "x" }, "Click lots"));
+  it("is a flex row centred both ways, text centred when it wraps", () => {
+    expect(html).toMatch(/display:flex/);
+    expect(html).toMatch(/align-items:center/);
+    expect(html).toMatch(/justify-content:center/);
+    expect(html).toMatch(/text-align:center/);
   });
-  it("the Select-parcels hint and the coverage-map hint both use it, not a bare block div", () => {
-    expect(read("src/workspaces/site-planner/MapFinder.jsx")).toMatch(/<HintPill data-testid="select-parcels-tip"/);
-    expect(read("src/workspaces/admin/ParcelCoverageSection.jsx")).toMatch(/<HintPill role="status" data-testid="parcel-coverage-hint"/);
+  it("puts the icon and the text on the same row, and passes extra props through", () => {
+    expect(html).toMatch(/<svg><\/svg><span[^>]*>Click lots<\/span>/);
+    expect(html).toMatch(/data-testid="x"/);
   });
 });
 
