@@ -1,6 +1,7 @@
 /* The Yield and Drainage left-rail panels (and their private helpers), extracted from SitePlanner.jsx (B1064 step 1).
  * Presentational: every value arrives by prop; nothing here reads the planner component's state. Not lazy yet — that is the
  * next step (see B1064). @planner-extract */
+import { isOtherState } from "../lib/usStateJurisdiction.js";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import ActionLink from "./ActionLink.jsx";
@@ -371,7 +372,7 @@ export function DrainagePanel({
                         "rule applied" would present the laxer surviving authority as settled. Say
                         what could not be checked instead, and keep the provisional answer clearly
                         labelled as provisional. */}
-                    {v.key === "ffe" && drainage.administrator && drainage.siteStateId !== "OH" && drainage.administrator.unresolved && (
+                    {v.key === "ffe" && drainage.administrator && !isOtherState(drainage.siteStateId) && drainage.administrator.unresolved && (
                       <div data-testid="yield-ffe-unresolved" style={{ fontSize: 10.5, color: "var(--warn-text)", lineHeight: 1.45, marginTop: 2, whiteSpace: "normal" }}
                         title={drainage.administrator.unresolvedNote || ""}>
                         {/* NEW-2 — pending and failed are different facts and read differently: one
@@ -385,7 +386,7 @@ export function DrainagePanel({
                     {/* NEW-1a — a site that straddles a city limit has TWO floodplain authorities,
                         so the one number above is wrong for one group of lots. This outranks the
                         "Rule applied" line for the same reason the unresolved state does. */}
-                    {v.key === "ffe" && drainage.administrator && drainage.siteStateId !== "OH" && !drainage.administrator.unresolved && drainage.administrator.split && (
+                    {v.key === "ffe" && drainage.administrator && !isOtherState(drainage.siteStateId) && !drainage.administrator.unresolved && drainage.administrator.split && (
                       <div data-testid="yield-ffe-split" style={{ fontSize: 10.5, color: "var(--warn-text)", lineHeight: 1.45, marginTop: 2, whiteSpace: "normal" }}
                         title={drainage.administrator.splitNote || ""}>
                         <b>Two floodplain rules on this site</b> — {drainage.administrator.splitDetail?.inCity != null && drainage.administrator.splitDetail?.tested != null
@@ -410,7 +411,7 @@ export function DrainagePanel({
                         to the authority it DOES have, so that authority, its rule and its elevation
                         are stated outright rather than alluded to as "the authorities we do
                         have". */}
-                    {v.key === "ffe" && drainage.administrator && !drainage.administrator.unresolved && drainage.siteStateId !== "OH" // Ohio: the per-authority detention rows say it once
+                    {v.key === "ffe" && drainage.administrator && !drainage.administrator.unresolved && !isOtherState(drainage.siteStateId) // Ohio: the per-authority detention rows say it once
                       && drainage.administrator.unmodelledCandidates?.length > 0 && (
                       <div data-testid="yield-ffe-unmodelled" style={{ fontSize: 10.5, color: "var(--warn-text)", lineHeight: 1.45, marginTop: 2, whiteSpace: "normal" }}
                         title={drainage.administrator.unmodelledNote || ""}>
@@ -420,7 +421,7 @@ export function DrainagePanel({
                           : ""}
                       </div>
                     )}
-                    {v.key === "ffe" && drainage.administrator && drainage.siteStateId !== "OH" && !drainage.administrator.unresolved && !drainage.administrator.split
+                    {v.key === "ffe" && drainage.administrator && !isOtherState(drainage.siteStateId) && !drainage.administrator.unresolved && !drainage.administrator.split
                       && !drainage.administrator.unmodelledCandidates?.length && drainage.administrator.governingLabel && (
                       <div data-testid="yield-ffe-administrator" style={{ fontSize: 10.5, color: drainage.administrator.ambiguous ? "var(--warn-text)" : Y.muted, lineHeight: 1.45, marginTop: 2, whiteSpace: "normal" }}
                         title={`${drainage.administrator.selectionReason} Candidates: ${drainage.administrator.candidates.map((c) => c.label).join(" · ")}. ${drainage.administrator.governingSource || ""}`}>
