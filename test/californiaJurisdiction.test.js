@@ -111,17 +111,17 @@ describe("identify + badge — the California acceptance points", () => {
     expect(j.city).toEqual(["Los Angeles"]);
     expect(j.state).toBe("CA");
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("City of Los Angeles, CA · Los Angeles County");
+    expect(b.text).toBe("City of Los Angeles · Los Angeles County");
     expect(b.governingCities).toEqual(["Los Angeles"]);
     expect(b.state).toBe("CA");
   });
   it("Ontario CA industrial → City of Ontario, CA · San Bernardino County", async () => {
     const j = await run(ONTARIO, ca("San Bernardino", "Ontario"));
-    expect(formatJurisdictionBadge(j).text).toBe("City of Ontario, CA · San Bernardino County");
+    expect(formatJurisdictionBadge(j).text).toBe("City of Ontario · San Bernardino County");
   });
   it("Stockton and Tracy → their own city + San Joaquin County", async () => {
-    expect(formatJurisdictionBadge(await run(STOCKTON, ca("San Joaquin", "Stockton"))).text).toBe("City of Stockton, CA · San Joaquin County");
-    expect(formatJurisdictionBadge(await run(TRACY, ca("San Joaquin", "Tracy"))).text).toBe("City of Tracy, CA · San Joaquin County");
+    expect(formatJurisdictionBadge(await run(STOCKTON, ca("San Joaquin", "Stockton"))).text).toBe("City of Stockton · San Joaquin County");
+    expect(formatJurisdictionBadge(await run(TRACY, ca("San Joaquin", "Tracy"))).text).toBe("City of Tracy · San Joaquin County");
   });
   it("unincorporated Bloomington → the county governs, with NO ETJ wording anywhere", async () => {
     const j = await run(BLOOMINGTON, ca("San Bernardino", null));
@@ -139,7 +139,7 @@ describe("identify + badge — the California acceptance points", () => {
   it("San Francisco reads as ONE government, not 'city + unincorporated' and not 'City of San Francisco … San Francisco County'", async () => {
     const j = await run(SF, ca("San Francisco", "San Francisco"));
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("City and County of San Francisco, CA (consolidated)");
+    expect(b.text).toBe("City and County of San Francisco (consolidated)");
     expect(b.text).not.toMatch(/unincorporated|City of /);
     expect(b.consolidated.county).toBe("San Francisco");
     expect(b.gaNote).toMatch(/Consolidated city-county government/);

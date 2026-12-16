@@ -157,14 +157,14 @@ function leadFor(model, shape) {
     return sortMunicipalFor(model.state, gov).map((c) => municipalDisplayFor(model.state, c));
   }
   if (gov.length) {
-    /* NEW-1 (Georgia) — "City of X, GA". A consolidated city-county (Athens-Clarke, Augusta-Richmond,
+    /* NEW-1 (Georgia) — "City of X" (2026-12-16: the state suffix was dropped so every state reads the same). A consolidated city-county (Athens-Clarke, Augusta-Richmond,
      * Columbus-Muscogee, Macon-Bibb) is ONE government, so it is named as itself — never "City of
      * Athens-Clarke County" and never "city + unincorporated". */
     if (isGa(model)) {
       const isCons = (c) => !!(model.consolidated && sameName(c, model.consolidated.city));
       const named = gov.map((c) => (isCons(c) ? model.consolidated.label : `City of ${c}`));
       /* NEW-1 (Tennessee) — a Metro government names itself ("Metro Nashville-Davidson County"), so "(consolidated)" would only repeat it. */
-      return `${named.join(PEER_SEP)}, ${stateAbbr(model)}${gov.some(isCons) && !isTn(model) ? " (consolidated)" : ""}`;
+      return `${named.join(PEER_SEP)}${gov.some(isCons) && !isTn(model) ? " (consolidated)" : ""}`;
     }
     return gov.map((c) => `City of ${c}`).join(PEER_SEP);
   }
@@ -180,7 +180,7 @@ function leadFor(model, shape) {
   if (isMuni(model) && !isCensus(model)) return String(model.state).toUpperCase() === "OH" ? "No township found" : "No municipality found";
   /* NEW-1 (Tennessee) — a consolidated county (Davidson, Moore, Trousdale) has NO unincorporated land: a point in it that no city
    * polygon names is still inside the Metro government, and the lead says so ("Metro Lynchburg-Moore County, TN"). */
-  if (isTn(model) && model.consolidated) return `${model.consolidated.label}, TN`;
+  if (isTn(model) && model.consolidated) return model.consolidated.label;
   /* NEW-1 (Georgia) — no ETJ exists there, and outside city limits the COUNTY governs, so the lead names
    * the county: "Unincorporated Gwinnett County, GA". Without a county (a failed lookup) it stays honest. */
   if (isGa(model) || isCensus(model)) {

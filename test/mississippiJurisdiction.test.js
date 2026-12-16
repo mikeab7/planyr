@@ -80,7 +80,7 @@ describe("the header chip — the city, or Unincorporated DeSoto County", () => 
     const b = formatJurisdictionBadge(j);
     expect(b).toBeTruthy();
     expect(b.jur).toMatch(/Olive Branch/i);
-    expect(b.jur).toMatch(/MS/);
+    expect(b.jur).not.toMatch(/, MS/); // one style: no state suffix after a city (2026-12-16)
     expect(b.jur).not.toMatch(/ETJ/i);
   });
   it("outside the five cities it reads 'Unincorporated DeSoto County, MS' — no ETJ is ever printed", async () => {
