@@ -19,7 +19,7 @@ import { selectParcelsHintFor } from "./lib/selectParcelsHint.js";
 import { wideViewReady } from "./lib/parcelAreaFieldsLazy.js";
 import { landingView, milesBetween, CLUSTER_RADIUS_MI, locatedPoints } from "./lib/landingView.js";
 import { decideTargetOf, escapeClearsDecideBar, orderVerbs, verbLabel } from "./lib/decideBar.js";
-import { drawClickAction, finishBlocker, drawnSelectionRecord, selectionSummary, drawStatusText, drawKeyAction, parcelOutlinesWanted, readShowParcels, writeShowParcels } from "./lib/mapDrawBoundary.js";
+import { drawClickAction, finishBlocker, drawnSelectionRecord, selectionSummary, drawStatusText, drawTipText, drawKeyAction, parcelOutlinesWanted, readShowParcels, writeShowParcels } from "./lib/mapDrawBoundary.js";
 import { addLocateControl } from "../../shared/map/locateControl.js";
 import { ensureSnapshot, getSnapshot, snapshotVintage, onSnapshotChange, snapshotHitAt as snapshotHitAtLib, preferSnapshotForDisplay } from "./lib/parcelSnapshot.js";
 import { recordSourceResult, filterHealthyCandidates, isSourceOpen, isStatewideBackup, suppressRedundantStatewide } from "./lib/sourceHealth.js";
@@ -784,7 +784,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   const [drawMode, setDrawMode] = useState(false);
   const [drawPts, setDrawPts] = useState([]);
   const [drawNote, setDrawNote] = useState(""); // the one plain sentence when Finish is refused (too few corners / crosses itself)
-  const [drawShowParcels, setDrawShowParcels] = useState(() => readShowParcels(typeof localStorage === "undefined" ? null : localStorage));
+  const [drawShowParcels, setDrawShowParcels] = useState(() => readShowParcels(typeof localStorage === "undefined" ? null : localStorage)); // stale-ok: a per-device reading preference only this component writes (toggleDrawShowParcels), not shared data
   const toggleDrawShowParcels = (v) => { setDrawShowParcels(v); writeShowParcels(typeof localStorage === "undefined" ? null : localStorage, v); };
   const drawModeRef = useRef(false);
   drawModeRef.current = drawMode;
@@ -1029,7 +1029,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   const mapCursorAppliedRef = useRef(null);
   mapCursorBaseRef.current = mapBaseCursor;
   // While a pin / note / select-parcels mode is armed, site pins and shapes are inert (the click belongs to the armed mode).
-  const sitesInert = selectMode || drawMode || placingCompPin || !!editingNote;
+  const sitesInert = selectMode || placingCompPin || drawMode || !!editingNote;
   const calibRef = useRef(null);
   calibRef.current = calibration;
   const startCalibration = (kind, id) => { setActiveOverlayId(null); setClickableOverlayId(null); setCalibration({ kind, id, pts: [] }); };
@@ -1984,7 +1984,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       layerHealthy: (id) => (layerStatusRef.current?.[id]?.state ?? null) !== "failed",
       // Parcel-select owns the pointer while it's on (the B98 rule) — the same gate the
       // vector boundary identify reads. Panning is gated inside attachRasterIdentify.
-      identifyOk: () => !selectModeRef.current && !drawModeRef.current && !editingNoteRef.current,
+      identifyOk: () => !selectModeRef.current && !editingNoteRef.current && !drawModeRef.current,
     });
     return () => { cancelled = true; offTablesMove(); detachRasterIdentify(); detachPermWatch(); map.off("click", onClick); map.off("zoomend", onZoom); map.off("moveend", onMove); map.off("mousemove", onMouseMove); map.off("mousemove", onCoordMove); map.off("mouseout", onCoordOut); map.off("dragstart", onDragStart); map.off("dragend", onDragEnd); map.off("dragstart", markUserMoved); containerEl.removeEventListener("pointerdown", onPress); containerEl.removeEventListener("pointerup", onRelease); containerEl.removeEventListener("pointercancel", onRelease); window.removeEventListener("pointerup", onRelease); window.removeEventListener("pointercancel", onRelease); containerEl.removeEventListener("wheel", markUserMoved); detachFreeWheel(); detachLockstep(); if (typeof window !== "undefined" && window.__mapFinderMap === map) window.__mapFinderMap = null; map.remove(); mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2197,7 +2197,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       onError: (cfg, msg) => setErr(`“${cfg.label}” layer failed: ${msg || "service may be down or moved"}.`),
       // Boundary hover/click identify (B695) — read live per event; parcel-select mode
       // owns the map's clicks, so the identify yields while it's on (the B98 rule).
-      identifyOk: () => !selectModeRef.current && !drawModeRef.current && !editingNoteRef.current,
+      identifyOk: () => !selectModeRef.current && !editingNoteRef.current && !drawModeRef.current,
     });
     sync();
     /* NEW-6 — the re-probe is gated on VISIBLE. This map is never unmounted (SitePlannerApp hides
@@ -4046,7 +4046,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (lls.length >= 2) L.polyline(lls, { pane, color: PAL.accent, weight: 2.5, interactive: false }).addTo(group);
     const band = L.polyline([], { pane, color: PAL.accent, weight: 1.5, dashArray: "6 5", interactive: false }).addTo(group);
     lls.forEach((ll, i) => L.circleMarker(ll, {
-      pane, radius: i === 0 && lls.length >= 3 ? 6 : 4, color: "#ffffff", weight: 2, fillColor: PAL.accent, fillOpacity: 1, interactive: false,
+      pane, radius: i === 0 && lls.length >= 3 ? 6 : 4, color: MAP_CHIP_INK, weight: 2, fillColor: PAL.accent, fillOpacity: 1, interactive: false,
       className: i === 0 ? "map-draw-first-corner" : "map-draw-corner",
     }).addTo(group));
     const onMove = (e) => {
@@ -4944,7 +4944,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
               SAME thing (a plan) competing for the same press. These three make different things,
               and hiding two of them behind a caret is what forced the toolbar to guess with a mode
               in the first place. The caret and its AnchoredMenu are gone with it. */}
-          {!selectMode && !drawMode && !placingCompPin && !decideTarget && (
+          {!drawMode && !selectMode && !placingCompPin && !decideTarget && (
             <>
               <Button
                 variant="primary"
@@ -5904,7 +5904,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             <div data-testid="map-draw-tip" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "center", background: "var(--surface-overlay)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, padding: "6px 8px 6px 11px", fontSize: FONT_SIZE.control, color: PAL.ink, lineHeight: 1.4 }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <SelectParcelsHintIcon kind="pointer" />
-                <span>{drawPts.length < 3 ? "Click the map at each corner" : "Double-click or click the first corner to finish"}</span>
+                <span>{drawTipText(drawPts.length, typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches)}</span>
               </span>
               <button type="button" onClick={() => { cancelDraw(); startBlankHere(); }} data-testid="map-draw-start-blank"
                 title="Open a new plan here with no outline, and draw it in the planner instead"

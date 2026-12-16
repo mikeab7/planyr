@@ -269,7 +269,7 @@ describe("NEW-1 — one entry point for starting a plan, not two of equal weight
     // FROM the start index on purpose: `{placingCompPin && (` also opens the map-wide armed ring
     // a couple of hundred lines EARLIER, and slicing to that one yields an empty string that
     // silently passes every `not.toContain` below.
-    const rowStart = finder.indexOf("{!selectMode && !drawMode && !placingCompPin && !decideTarget && (");
+    const rowStart = finder.indexOf("{!drawMode && !selectMode && !placingCompPin && !decideTarget && (");
     expect(rowStart, "the at-rest row was not found").toBeGreaterThan(-1);
     const block = finder.slice(rowStart, finder.indexOf("{drawMode && (", rowStart)); // the Drawing bar (2026-12-16) follows the at-rest row
     expect(block.length, "the at-rest row sliced empty — the end marker moved").toBeGreaterThan(500);

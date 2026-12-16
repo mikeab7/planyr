@@ -1,10 +1,10 @@
 /* Map Draw in place (owner ask 2026-12-16): the pure rules in lib/mapDrawBoundary.js, plus the MapFinder wiring that would
  * silently undo the feature (Draw going back to opening a blank plan, lot lines taking clicks while drawing, the view moving). */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync } from "node:fs"; // source-scan: guards the MapFinder wiring a pure test cannot see (Draw no longer opens a blank plan, click routing order, no view move)
 import {
   drawClickAction, outlineCrossesItself, finishBlocker, drawnSelectionRecord, isDrawnRecord, selectionSummary,
-  drawStatusText, drawKeyAction, parcelOutlinesWanted, readShowParcels, writeShowParcels, SHOW_PARCELS_KEY,
+  drawStatusText, drawTipText, drawKeyAction, parcelOutlinesWanted, readShowParcels, writeShowParcels, SHOW_PARCELS_KEY,
   CLOSE_SNAP_PX, DUPLICATE_PX,
 } from "../src/workspaces/site-planner/lib/mapDrawBoundary.js";
 import { originKind } from "../src/workspaces/site-planner/lib/parcelOrigin.js";
@@ -106,6 +106,12 @@ describe("parcelOutlinesWanted / Show parcels preference", () => {
     expect(readShowParcels(bad)).toBe(true);
     expect(() => writeShowParcels(bad, false)).not.toThrow();
   });
+  it("tip words follow the pointer: click/double-click on a mouse, tap/Finish on a touch screen", () => {
+    expect(drawTipText(0)).toMatch(/^Click/);
+    expect(drawTipText(3)).toMatch(/Double-click/);
+    expect(drawTipText(0, true)).toMatch(/^Tap/);
+    expect(drawTipText(3, true)).toMatch(/Finish/);
+  });
   it("status words", () => {
     expect(drawStatusText(0)).toMatch(/first corner/);
     expect(drawStatusText(1)).toBe("Drawing… 1 point");
@@ -128,8 +134,8 @@ describe("MapFinder wiring (source scan)", () => {
   });
   it("lot lines follow outlinesWanted (not selectMode alone), and layer click cards / site pins yield while drawing", () => {
     expect(mf).toContain("}, [outlinesWanted]);");
-    expect(mf).toContain("const sitesInert = selectMode || drawMode ||");
-    expect((mf.match(/identifyOk: \(\) => !selectModeRef\.current && !drawModeRef\.current/g) || []).length).toBe(2);
+    expect(mf).toContain("const sitesInert = selectMode || placingCompPin || drawMode ||");
+    expect((mf.match(/identifyOk: \(\) => !selectModeRef\.current && !editingNoteRef\.current && !drawModeRef\.current/g) || []).length).toBe(2);
   });
   it("a double-click finishes without zooming (double-click zoom is turned off while drawing and restored after)", () => {
     expect(mf).toContain("map.doubleClickZoom.disable()");
