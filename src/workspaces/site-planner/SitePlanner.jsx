@@ -5016,7 +5016,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setOrigin, setLocalSaveFailed, setSaveStatus, setCloudSaveFailed,
       setCollections: (n) => replacePlanContents(n, { withDeleted: false }),
       addParcel: (pc) => setParcels((a) => [...a, pc]),
-      selectParcel: (id) => { setSel({ kind: "parcel", id }); setLeftPanel("parcel"); },
+      /* Opens the parcel's PAGE, not just the list: promoting a deed lands on the lot it made, where its closure
+       * ("closes to 0.3′" / "⚠ 40′") and "Select the deed" live. Since the Parcels rework (B2179968) a bare select
+       * leaves the Land panel on the list, so a promoted lot's closure and its way back to the deed went unseen.
+       * `openParcelPage` can't be reused: its existence check reads this render's parcels, and the lot was added a
+       * line earlier (the page-sync effect drops the id if the lot really is gone). */
+      selectParcel: (id) => { setCombineSel([]); setSel({ kind: "parcel", id }); setSelSectionKey(null); setParcelPageId(id); setLeftPanel("parcel"); },
       parcelDefaultStyle: () => parcelDefaultStyle(settings),
       deedLib: () => deedLib(), deedGroupMembers, deedMainOf, // NOT `deed:` — that name is B570's guard subject (the flyout handler)
     };
