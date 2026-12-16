@@ -128,6 +128,21 @@ describe("identify + badge — the same grammar in every state", () => {
   });
 });
 
+describe("the live query asks for the columns the name needs", () => {
+  it("every Census row lists LSADC and NAME in its field map (the service returns only the columns requested — a unit stub that returns every column hid this)", () => {
+    for (const k of ["countyUs", "consUs", "cityUs", "townUs"]) {
+      expect(JURISDICTION_SOURCES[k].fields.type, k).toBe("LSADC");
+      expect(JURISDICTION_SOURCES[k].fields.fullName, k).toBe("NAME");
+    }
+  });
+  it("identify requests those columns in its outFields", async () => {
+    const urls = [];
+    await identifyJurisdiction(NAPERVILLE[0], NAPERVILLE[1], { cache: createGisCache({ store: store(), now: () => 1_000_000 }), fetchJson: async (u) => { urls.push(String(u)); return { features: [] }; }, roles: ["county", "city"] });
+    const q = decodeURIComponent(urls.join(" "));
+    expect(q).toMatch(/LSADC/); expect(q).toMatch(/BASENAME/);
+  });
+});
+
 describe("registry — rows, withheld statistical areas, full-purpose", () => {
   it("the three rows exist, are production, and ask only active governments", () => {
     for (const k of ["countyUs", "cityUs", "townUs"]) { expect(GIS_SOURCES[k].tier).toBe("production"); expect(GIS_SOURCES[k].states.includes("TX")).toBe(false); }

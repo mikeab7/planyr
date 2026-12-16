@@ -1,6 +1,6 @@
 /* @planner-extract — AUDIT BATCH G1: the loading-wall rows editor (WallRows and its helpers), moved verbatim out of SitePlanner.jsx.
  * Behaviour-identical; see test/helpers/plannerSource.js. */
-import { ADD_GROUP, stripPlan, legendKinds, KIND_LABEL, TRAILER_MAX_ROWS, TRAILER_MIN_ROW_DEPTH, bumpSummary, orderedAddOptions, STRIP, pieceLabel, chipLabel, pieceTooltip, pieceShowsIcon } from "../lib/wallRows.js";
+import { ADD_GROUP, ADD_ICONS_ONE_LINE, stripPlan, legendKinds, KIND_LABEL, TRAILER_MAX_ROWS, TRAILER_MIN_ROW_DEPTH, bumpSummary, orderedAddOptions, STRIP, pieceLabel, chipLabel, pieceTooltip, pieceShowsIcon } from "../lib/wallRows.js";
 import { FONT_SIZE, CONTROL_H, SPACE } from "../../../shared/ui/designTokens.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { WALL_PIECE_EDGE, WALL_PIECE_TEXT } from "../lib/planStyle.js";
@@ -128,7 +128,7 @@ export function WallRows({ rows, ops, numInput: _numInput, canEditBumps, kindFil
   // The one-line edit box. NO wall name, NO long title, NO total-depth text, NO close button, NO note — a swatch, the
   // short name, the editable numbers (right-aligned) and the bin.
   const editBox = (row, layer, caretX) => {
-    const isCourt = layer.kind === "court";
+    const isCourt = layer.kind === "court" && row.isDock;
     const binTitle = isCourt ? "Removes the truck court and its trailer parking; everything outside moves in" : "Remove — anything outside it moves in";
     const bin = (
       <button type="button" className="wall-bin" data-testid="wall-piece-remove" aria-label={`Remove ${KIND_LABEL[layer.kind]}`} title={binTitle}
@@ -219,7 +219,7 @@ export function WallRows({ rows, ops, numInput: _numInput, canEditBumps, kindFil
         const total = geo.total;
         return (
           <div key={row.key} data-testid="wall-row" data-row={row.key} data-role={row.role} data-sides={row.sides.join(",")}>
-            <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
+            <div data-testid="wall-row-line" style={{ display: "flex", alignItems: "center", flexWrap: opts.length > ADD_ICONS_ONE_LINE ? "wrap" : "nowrap", columnGap: SPACE.sm, rowGap: SPACE.xs }}>
               <span data-testid="wall-row-head" style={{ flex: "none", width: WALL_LEFT_W, display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
                 <span data-testid="wall-row-badge" style={{ ...badgeStyle(row), minWidth: 22, padding: "1px 5px", borderRadius: RADIUS.sm, fontSize: FONT_SIZE.micro, fontWeight: 700, textAlign: "center", lineHeight: 1.4 }}>{row.badge}</span>
                 <span data-testid="wall-row-role" style={{ fontSize: FONT_SIZE.label, color: "var(--text-secondary)" }}>{row.role}</span>

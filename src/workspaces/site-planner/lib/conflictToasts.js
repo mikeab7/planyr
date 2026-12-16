@@ -49,6 +49,11 @@
  * itself (see the `NEW-0` comments beside `onEvent(...)` there), so the event with `self: true` simply
  * never arrives for those. This module is unchanged; the callers got stricter about when they call it.
  */
+/* How long a sync notice ("your edit was overtaken in another tab", "this tab is out of date") stays up. The default 8 s toast flashed
+ * and vanished before Michael could read it (2026-12-16); these say a change did NOT stick, so they hold for 2 minutes
+ * (hover pauses, ✕ dismisses). */
+export const SYNC_NOTICE_TTL_MS = 120000;
+
 export function toastForSyncEvent(ev, { name, label, self = true } = {}) {
   if (!ev) return null;
   switch (ev.type) {

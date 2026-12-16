@@ -1266,3 +1266,21 @@ html[data-notes-typing="1"] [data-testid="help-report-fab"] { display: none !imp
    SLICING a crumb, every crumb button inside it may ellipsise below the shared crumb floor (still a "…" + ▾,
    never cut). Set only by AppHeader's ShortCrumbClip at squeeze level 3; nothing else carries the attribute. */
 [data-short-crumb-clip="3"] button { min-width: 0 !important; max-width: 100% !important; }
+
+/* Compact map credits (shared/map/compactAttribution.js): one clipped line + an "ⓘ Sources" toggle; the full list opens upward, scrolls, never covers the map. */
+:root .leaflet-container .leaflet-control-attribution.planyr-attr {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  max-width: min(460px, 60vw); border-radius: var(--radius-md); text-shadow: none;
+}
+.planyr-attr-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.planyr-attr-btn {
+  flex: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 600;
+  color: var(--chrome-text); cursor: pointer; white-space: nowrap;
+}
+.planyr-attr-btn:hover { text-decoration: underline; }
+.planyr-attr-list {
+  position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; width: min(420px, 80vw);
+  max-height: 40vh; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--surface-overlay); color: var(--chrome-text); border: 1px solid var(--border-default);
+  border-radius: var(--radius-md); white-space: normal;
+}

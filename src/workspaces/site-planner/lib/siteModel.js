@@ -610,7 +610,7 @@ export function orphanWallPads(list) {
   const out = [];
   for (const e of els) {
     if (!e || e.points || e.id == null || !SIDE_PARK_PAD_TYPES.has(e.type)) continue;
-    if (e.sideParkSide || e.sidewalkSide || e.dogEar || isStackMember(e) || !finiteBoxEl(e)) continue;
+    if (e.sideParkSide || e.sidewalkSide || e.wallCourt || e.dogEar || isStackMember(e) || !finiteBoxEl(e)) continue;
     if (e.attachedTo == null) continue;
     const host = byId.get(e.attachedTo);
     if (!host || host.type !== "building" || host.dogEar || host.points || !finiteBoxEl(host)) continue;

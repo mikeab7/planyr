@@ -104,7 +104,7 @@ export const SIDE_PARK_ANGLE = { top: 180, bottom: 0, left: 90, right: 270 };
 export const SIDE_PARK_PAD_TYPES = new Set(["parking", "paving"]);
 
 export const isSideParkPad = (x, b) => SIDE_PARK_PAD_TYPES.has(x.type) && x.attachedTo === b.id && !x.points
-  && !x.dogEar && !x.noFit && !x.truckCourt && !x.forCourt && !x.forTrailer && !x.prevZone && !isWallStrip(x);
+  && !x.dogEar && !x.noFit && !x.truckCourt && !x.wallCourt && !x.forCourt && !x.forTrailer && !x.prevZone && !isWallStrip(x);
 
 /* ---- Building-anchored dock-zone stack (B228): truck court → trailer parking →
    buffer, stacked OUTWARD from each dock face. The building footprint is the
@@ -129,6 +129,11 @@ export const stackCountIn = (arr, b, side) => { const c = findCourtIn(arr, b, si
 
 // Is this element a member of a dock-zone stack, and which zone (0 court / 1 trailer / 2 buffer)?
 export const isDockZone = (el) => !!el && !el.points && !!(el.truckCourt || el.forCourt || el.forTrailer);
+
+// A layer appended outward on a dock wall from the Building panel's "Docks & walls" strip (a repeat trailer row, a buffer, a walk,
+// a road): bonded by `prevZone` + `stackSide`, never `forCourt`/`forTrailer`. Its resize must pin its length exactly like the first
+// trailer row's (or the next relayout re-derives the full span and the shrink "reverts").
+export const isChainLayerEl = (el) => !!el && !el.points && !el.dogEar && !!el.prevZone && !!el.noFit && !!el.stackSide && !!el.attachedTo;
 
 export const zoneIndexOf = (el) => (el.truckCourt ? 0 : el.forCourt ? 1 : 2);
 
@@ -428,7 +433,7 @@ export const refitChildrenIn = (a, buildingId, nb, kids, opts = {}, settings) =>
     // truck court in to the new clear face between the (now-resized) bump-outs.
     const host = next.find((x) => x.id === resized.attachedTo);
     if (host) { next = relayoutBumpSidewalks(next, host); next = relayoutSideIn(next, host, resized.dogEar.side, settings); }
-  } else if (resized && (resized.truckCourt || resized.forCourt || resized.forTrailer)) {
+  } else if (resized && (resized.truckCourt || resized.forCourt || resized.forTrailer || isChainLayerEl(resized))) {
     const b = next.find((x) => x.id === resized.attachedTo);
     const side = zoneSideOf(next, resized);
     if (b && side) {
@@ -569,7 +574,12 @@ export const ownedSidePark = (x, b) => isSideParkPad(x, b) && !!sideOfKid(b, x);
 // repackFlushBeyond), never a dock-chain member (no noFit / forCourt / prevZone).
 export const isWallTrailer = (x) => !!x && x.type === "trailer" && !!x.wallTrailer && !x.points;
 
-export const ownedFlushKid = (x, b) => !!x && (x.type === "road" || isWallTrailer(x)) && x.attachedTo === b.id && !x.points && !x.dogEar
+/* A TRUCK COURT on a rear / end wall (not a loaded dock wall): a FLUSH layer like the wall trailer — a paving box tagged `wallCourt`,
+ * packed against what is inboard and ahead of every other flush layer (trailer parking, buffer, road) the wall carries. It is NOT a
+ * dock-chain member (no `truckCourt` / noFit / prevZone), so the wall keeps its ordinary non-dock rules. */
+export const isWallCourt = (x) => !!x && x.type === "paving" && !!x.wallCourt && !x.points;
+
+export const ownedFlushKid = (x, b) => !!x && (x.type === "road" || isWallTrailer(x) || isWallCourt(x)) && x.attachedTo === b.id && !x.points && !x.dogEar
   && !x.noFit && !x.truckCourt && !x.forCourt && !x.forTrailer && !x.prevZone && !isCenterlineRoad(x);
 
 export const sideParkSideOf = (b, x) => x.sideParkSide || sideOfKid(b, x);

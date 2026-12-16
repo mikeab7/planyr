@@ -38,7 +38,7 @@ function noteJournalWrite(ok, entries) {
 import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
 import { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
 import { createNameResolver, describeElement, SELF_ACTOR } from "./lib/editorNames.js";
-import { toastForSyncEvent, describeCoalescedLabel } from "./lib/conflictToasts.js";
+import { toastForSyncEvent, describeCoalescedLabel, SYNC_NOTICE_TTL_MS } from "./lib/conflictToasts.js";
 import { listMembers, currentIdentity } from "./lib/teams.js";
 import { multiwriterEnabled } from "./lib/multiwriter.js";
 import { applyLeafPatches, headerSlice, mergeHeader, sameHeader } from "./lib/headerMerge.js";
@@ -64,7 +64,7 @@ import { createViewChangeRecorder } from "./lib/viewChangeRecorder.js";
 import { createViewFramingGate } from "./lib/viewFramingGate.js";
 import { resolveDoubleClickTarget, gestureAnchorTarget, stackEntries, pressIsOverElementBody, stackHoldsFeature, parseFeatureKey, stackAtPoint, nextPickIndex, ACTION_ATTR, CHROME_ATTR, gestureAnchorKey, chromePressFacts } from "./lib/featureTarget.js";
 import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, explodeParkingBands, freeParkStack } from "./lib/parking.js";
-import { trailerRowLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
+import { trailerRowLabel, trailerStackGroups, trailerStackLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
 import { openOverlayFile, rasterizePage, rasterizePageHiRes, isPdfFile, isDxfFile, rasterizeStoredPdf, rasterizeStoredDxf, baseRasterScale, chooseOverlayRasterScale, overlayRasterKey, HIRES_CACHE_PER_OVERLAY } from "./lib/overlayPdf.js";
 import { isDwgFile, convertDwgToDxf } from "./lib/convertClient.js";
 import { uploadOverlayFile, downloadOverlayBytes, fetchOverlayBytes, fetchOverlayDataUrl, deleteOverlayObject, probeOverlayObject, MAX_BYTES as OVERLAY_MAX_BYTES } from "./lib/overlayStorage.js";
@@ -377,7 +377,7 @@ import { scaledPatch } from "./lib/overlayPanelModel.js";
 import { cropClipShapeScreen, cropEditBlock, normalizeCropShape, recropForRaster, withCropOff } from "../../shared/overlay/overlayCrop.js";
 import { isAerialVisible, withAerialVisible, wantBasemapSrc } from "./lib/aerialVisibility.js";
 import { DOCK_ZONES, MAX_DOCK_ZONES, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, dockSidesFor, footprintDepth, footprintLength, footprintAxes, strandedZoneIds, pruneStrandedZones, healDockAxes, dockSideCompassLabel } from "./lib/dockZones.js";
-import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
+import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
 import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
@@ -9137,7 +9137,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             },
           };
         })() : null;
-      pushToast({ text, action });
+      pushToast({ text, action, kind: "warn", ttlMs: SYNC_NOTICE_TTL_MS });   // an overwritten / out-of-date edit must stay readable (hover pauses it), not flash for a few seconds
     }).catch(() => {});
   };
   // NEW-1 (round 2) — how long to hold a batch open waiting for sibling rows from the SAME commit.
@@ -9203,7 +9203,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      * nothing for it to share a commit-batch key with. */
     if (!kind || !id) {
       const wide = toastForSyncEvent(ev, { name: "", label: "", self: true });
-      if (wide) pushToast({ text: wide.text, action: wideNoticeAction(wide), dedupeKey: wide.dedupeKey });
+      if (wide) pushToast({ text: wide.text, action: wideNoticeAction(wide), dedupeKey: wide.dedupeKey, kind: "warn", ttlMs: SYNC_NOTICE_TTL_MS });
       return;
     }
     const field = KIND_TO_FIELD[kind];
@@ -10389,10 +10389,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // placeholder even though its bytes sit in IndexedDB. The patch is safe across re-runs (it only fills an
     // overlay that's still present and still src-less), so no `cancelled` flag is needed.
     (async () => {
-      for (const o of missing) {
+      // Read every local IndexedDB copy at once (not one after another) so several overlays on a plan
+      // fill in together instead of queueing; a failed read just means "no local copy" for that one.
+      const localCopies = await Promise.all(missing.map((o) => (o.idbKey && idbAvailable() ? Promise.resolve(idbGet(o.idbKey)).catch(() => null) : null)));
+      for (const [mi, o] of missing.entries()) {
         try {
-          let cached = null;
-          if (o.idbKey && idbAvailable()) cached = await idbGet(o.idbKey); // B474 — local IndexedDB cache first (fast, offline)
+          let cached = localCopies[mi] || null; // B474 — local IndexedDB cache first (fast, offline)
           if (cached) { setSheetOverlays((arr) => arr.map((x) => (x.id === o.id && !x.src ? { ...x, src: cached } : x))); continue; }
           const key = o.storageKey || "";
           let res = { data: null, missing: false }; // B785 — discriminated: { data, missing } so we know WHY a fetch failed
@@ -10840,7 +10842,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const c = ZONE_CATALOG[key]; if (!c) return;
     const { dockSides } = dockSidesOf(b);
     const isDock = dockSides.includes(side);
-    if (c.sides === "dock" && !isDock && key !== "trailer") return;   // B2268801 — trailer parking is offered on rear / end walls too
+    if (c.sides === "dock" && !isDock && key !== "trailer" && key !== "court") return;   // B2268801 — trailer parking is offered on rear / end walls too; a truck court too (wallCourt)
     if (c.sides === "nondock" && isDock) return;
     if (key === "sidewalk") { addSidewalkSide(b, side); return; }
     // NEW-1 (2026-11-04) — parking on a non-dock wall: the first field, else ONE MORE ROW through the same ladder as the
@@ -10863,12 +10865,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const depth = key === "road" ? (catalogDepthDefault("road", settings) + 2 * (+settings.roadCurb || CURB)) : catalogDepthDefault(key, settings);
       const [nx, ny] = SIDE_N[side]; const isH = ny !== 0;
       const outer = sideOuterPerp(a, b, side);
-      const off = rot2(nx * (outer + depth / 2), ny * (outer + depth / 2), b.rot);
+      // A court is dropped AT the wall face so it sorts ahead of every other flush layer; the repack below packs it against what is inboard and moves the rest out.
+      const startPerp = key === "court" ? (isH ? b.h : b.w) / 2 - depth / 2 : outer;
+      const off = rot2(nx * (startPerp + depth / 2), ny * (startPerp + depth / 2), b.rot);
       // B2268801 — the new layer runs the LENGTH and POSITION of the layer just inboard of it (the outermost layer already
       // on this wall); the first layer against the wall, or one after a full-length layer, runs the whole wall. Depth
       // is the layer's own default, never copied. Only the layer's own box and its three extent keys are written.
       const span = sidewalkSpanForBumps(b, side, bumpsOfHost(a, b));
-      const prev = wallOutermostExtent(a, b, side);
+      // A truck court opens at the HEAD of the wall's flush layers (ahead of trailer parking / buffer / road) and runs the whole wall.
+      const prev = key === "court" ? null : wallOutermostExtent(a, b, side);
       const ext = prev || { run: span.run, alongShift: span.alongShift };
       const along = ext.run;
       const shiftOff = rot2(isH ? ext.alongShift : 0, isH ? 0 : ext.alongShift, b.rot);
@@ -10876,11 +10881,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         ? { id: uid(), type: "trailer", wallTrailer: true, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: along, h: depth,
             rot: ((b.rot + (isH ? 0 : 90)) % 360 + 360) % 360, attachedTo: b.id, stackSide: side,
             cfg: { trailerW: settings.trailerW || OPP_TRAILER_W, trailerL: depth, trailerAisle: 0, single: true } }
-        : { id: uid(), type: c.elType, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: isH ? along : depth, h: isH ? depth : along, rot: ((b.rot % 360) + 360) % 360, attachedTo: b.id, stackSide: side, ...(c.tag || {}) };
+        : { id: uid(), type: c.elType, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: isH ? along : depth, h: isH ? depth : along, rot: ((b.rot % 360) + 360) % 360, attachedTo: b.id, stackSide: side, ...(c.tag || {}), ...(key === "court" ? { wallCourt: true } : {}) };
       if (key === "road") { z.travelW = catalogDepthDefault("road", settings); z.curb = (+settings.roadCurb || CURB); }
       const keys = extentFieldsFor(ext, span);
       Object.keys(keys).forEach((k) => { if (keys[k] !== undefined) z[k] = keys[k]; });
-      return [...a, z];
+      return key === "court" ? repackFlushBeyond([...a, z], b, side) : [...a, z];
     });
     setSel({ kind: "el", id: b.id });
   };
@@ -13855,7 +13860,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const ring = ringOf(b);
       if (!ring || ring.length < 3) return null;
       const areaSf = b.points ? polyArea(b.points) : (b.w || 0) * (b.h || 0);
-      const courtSf = els.reduce((s, x) => s + (x.attachedTo === b.id && (x.truckCourt || x.forCourt) ? (x.points ? polyArea(x.points) : (x.w || 0) * (x.h || 0)) : 0), 0);
+      const courtSf = els.reduce((s, x) => s + (x.attachedTo === b.id && (x.truckCourt || x.forCourt || x.wallCourt) ? (x.points ? polyArea(x.points) : (x.w || 0) * (x.h || 0)) : 0), 0);
       return { id: b.id, name: (b.name && String(b.name).trim()) || `Building ${bNums.get(b.id) ?? ""}`.trim(), areaSf, courtSf, ring };
     }).filter(Boolean);
     const parcelsIn = parcels
@@ -15908,7 +15913,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const dupKey = `${el.type}@${Math.round(fc.x / 12)},${Math.round(fc.y / 12)}`;
     if (seenLabels.has(dupKey)) continue; // same type stacked at (nearly) the same spot
     seenLabels.add(dupKey);
-    let lines, pondAdd = null, keepLine = null;
+    let lines, pondAdd = null, keepLine = null, oneLine = null, trailerInfo = null;
     if (el.type === "sidewalk" || el.type === "landscape") {
       // e.g. "5′ Sidewalk" / "15′ Buffer" / "5′ Landscape" — width only, no sf / length
       const name = el.buffer ? "Buffer" : el.type === "landscape" ? "Landscape" : "Sidewalk";
@@ -16005,7 +16010,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const count = poly ? estTrailers(area, tc) : (metrics.trimmedCounts && metrics.trimmedCounts.get(el.id)) ?? trailerStalls(el.w, el.h, tc).count;   // NEW-1 (2026-11-24) — a road-trimmed row counts only the trailers it keeps
         // NEW-1 — the COUNT is the line a too-shallow row keeps (keepLine): a 50′ row used to lose its count
         // first and read as unlabelled beside the deeper row under it.
-        ({ lines, keepLine } = trailerRowLabel({ depthFt: tc.trailerL, count, est: poly, name, rowDepths: poly ? null : tc.trailerRowDepths }));
+        ({ lines, keepLine, oneLine } = trailerRowLabel({ depthFt: tc.trailerL, count, est: poly, name, rowDepths: poly ? null : tc.trailerRowDepths }));
+        trailerInfo = { count, est: poly, depth: tc.trailerL, name };
       } else {
         lines = [name];
         if (showAreas) lines.push(`${f0(area)} SF`);        // sf is an AREA line — drop with areas off
@@ -16039,7 +16045,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // and the label may slide within that interior to clear an obstacle. A pond is additionally
     // `mustLabel`: it may never end a frame unnamed (see lib/labelFitLadder's header).
     const ringOpts = poly ? { ring: el.points, ringOrigin: fc, ringPpf: rppf } : null;
-    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: stripLabelRot(el, flat, ccharW, rppf), fs: cfs, lh: clh, charW: ccharW, textW: textWidths(lines, cfs), noLeader, keepLine, carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
+    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: stripLabelRot(el, flat, ccharW, rppf), fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, noLeader, keepLine, carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
     if (pondAdd) {
       // B157: the added-detention label, seated on the thickest part of the NEW ground.
       // Rides the SAME LOD/collision pool (its own label id) — not a parallel renderer.
@@ -16204,7 +16210,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   });
 
   const labelShow = layoutLabels(
-    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel })),
+    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, oneLine: d.oneLine, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel })),
     // A measurement's summary chip joins the parcel badges as an immovable obstacle, so an element
     // label yields around it. B1147's fit ladder still guarantees a `mustLabel` element (a pond) an
     // outside placement, so seeding these can shorten or relocate a label but never blank one.
@@ -16246,8 +16252,29 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // Is there aerial imagery under the labels (live tiles, or a pinned map-captured picture)? Picks
   // the label halo: reverse/dark over imagery, white on plain paper (lib/labelHalo.js).
   const labelsOnAerial = showAerial && (basemapOn || !!mapRef);
+  /* NEW-1 (2026-12-16) — STACKED TRAILER ROWS. When back-to-back rows cannot both be named (their centres are closer
+     * than a label is tall), the engine hid one and the pair read as one row with one name. Name the pair ONCE
+     * instead, seated on the seam between them, with the TOTAL and "2 rows" — never a silently missing label. */
+  const stackGroups = trailerStackGroups(labelCands.filter((c) => c.trailerInfo && c.el).map((c) => c.el));
+  const candById = new Map(labelCands.map((c) => [c.lid, c]));
+  const foldStack = (d, place) => {
+    const ids = stackGroups.get(d.lid);
+    if (!ids || !d.trailerInfo) return place;
+    const members = ids.map((id) => candById.get(id));
+    if (members.some((m) => !m || !m.trailerInfo)) return place;            // a member is off screen / unlabelled: leave it be
+    if (members.every((m) => labelShow.get(m.lid))) return place;            // every row got its own label: nothing to fold
+    const rep = members.find((m) => labelShow.get(m.lid));
+    if (rep !== d) return null;                                              // one label stands for the stack
+    const total = members.reduce((n, m) => n + m.trailerInfo.count, 0);
+    const depths = [...new Set(members.map((m) => Math.round(m.trailerInfo.depth)))];
+    const st = trailerStackLabel({ depths, count: total, est: members.some((m) => m.trailerInfo.est), name: d.trailerInfo.name, rows: members.length });
+    const lns = place.lines.length >= 2 ? st.lines : (place.rung === "oneline" ? [st.oneLine] : [st.lines[1]]);
+    const cx = members.reduce((n, m) => n + m.c.x, 0) / members.length, cy = members.reduce((n, m) => n + m.c.y, 0) / members.length;
+    return { ...place, lines: lns, x: cx, y: cy };
+  };
   const labelEls = labelCands.map((d) => {
-    const place = labelShow.get(d.lid);
+    const rawPlace = labelShow.get(d.lid);
+    const place = d.trailerInfo ? (rawPlace ? foldStack(d, rawPlace) : null) : rawPlace;
     if (!place) return null; // hidden this frame to avoid overprinting a higher-priority label
     const { lines, x, y, leader, rot } = place;
     // Per-candidate metrics (B195: a trailer label is world-scaled, so it has its own fs/lh);
@@ -17357,6 +17384,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           // docs/incidents/INCIDENT-2026-08-13-shared-asset-delete.md) was the References panel's own ✕ —
           // the canvas placeholder gave no hint that existed, so an unrecoverable reference read as a
           // permanently-stuck error with no way out except re-adding a file the owner may not have.
+          // Michael 2026-12-16 — while the raster is genuinely in flight draw NOTHING loud: no white
+          // fill, no dashed selection-style outline, no text. Just a hairline outline and a small
+          // spinner in the corner, never interactive (a terminal failure below still offers re-add).
+          if (ovLoading) {
+            const sx = tl.x + 14, sy2 = tl.y + 14;
+            return (<g data-export="skip" data-overlay-loading={o.id} pointerEvents="none">
+              <rect x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke={PAL.muted} strokeOpacity={0.35} strokeWidth={1} />
+              <path d={`M ${sx + 7} ${sy2} A 7 7 0 0 1 ${sx} ${sy2 + 7}`} fill="none" stroke={PAL.muted} strokeOpacity={0.6} strokeWidth={2} strokeLinecap="round">
+                <animateTransform attributeName="transform" type="rotate" from={`0 ${sx} ${sy2}`} to={`360 ${sx} ${sy2}`} dur="0.9s" repeatCount="indefinite" />
+              </path>
+            </g>);
+          }
           return (<g data-export="skip"
             /* NEW-1 (B1253248) — this broken-reference placeholder is standalone chrome, unrelated
                to any element, and was interactive regardless of tool: a placement click that landed
@@ -18629,7 +18668,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const padIds = new Set(pads.map((p) => p.id));
     const out = [];
     els.filter((x) => x.attachedTo === b.id && !x.points && !x.dogEar && x.type !== "driveInRamp" && !padIds.has(x.id) && sideOfKid(b, x) === side).forEach((x) => {
-      const kind = x.type === "sidewalk" ? "sidewalk" : x.type === "landscape" ? "buffer" : x.type === "road" ? "road" : isWallTrailer(x) ? "trailer" : null;
+      const kind = x.type === "sidewalk" ? "sidewalk" : x.type === "landscape" ? "buffer" : x.type === "road" ? "road" : isWallTrailer(x) ? "trailer" : isWallCourt(x) ? "court" : null;
       if (!kind) return;
       const depth = kind === "road" ? (x.travelW ?? Math.max(1, depthOfKid(x) - 2 * (+x.curb || CURB))) : depthOfKid(x);
       out.push({ id: x.id, ids: [x.id], kind, wallKid: kind === "trailer" || undefined, fill: elStyle(x, settings).fill, depth: Math.round(depth), perp: perpOf(x) });
@@ -18676,6 +18715,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // layers outside it close in / move out through the shared flush repack.
       pushHistory();
       setEls((a) => repackFlushBeyond(a.map((x) => (x.id === el.id ? { ...x, h: nd, cfg: { ...(x.cfg || {}), trailerL: nd } } : x)), b, sides[0]));
+      return;
+    }
+    if (isWallCourt(el)) {
+      // A rear / end wall's truck court: its depth is its extent across the wall (h on a top / bottom wall, w on a left / right one);
+      // everything outside it closes in / moves out through the shared flush repack.
+      const horiz = sides[0] === "top" || sides[0] === "bottom";
+      pushHistory();
+      setEls((a) => repackFlushBeyond(a.map((x) => (x.id === el.id ? { ...x, [horiz ? "h" : "w"]: nd } : x)), b, sides[0]));
       return;
     }
     if (layer.kind === "road") {
@@ -20374,16 +20421,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const ppf = Math.max(0.02, Math.min(8, Math.min((size.w - pad * 2) / (ex * 2), (size.h - pad * 2) / (ey * 2))));
     setView({ ppf, offX: size.w / 2 - c.x * ppf, offY: size.h / 2 - c.y * ppf });
   };
-  // Resize this overlay to ~60% of the view and recentre it — and mark it NOT SCALED again, because the size
-  // is a guess again until it is traced / matched / typed.
-  const sizeOverlayToView = (id) => {
-    const o = sheetOverlays.find((x) => x.id === id);
-    if (!o || o.fromMap) return;
-    // Lock only blocks a direct drag on the map; "Size to view" is a panel action and works on a locked overlay.
-    const f = Math.max(0.01, ((size.w / view.ppf) * 0.6) / Math.max(1, o.imgW));
-    const vc = p2fStatic(size.w / 2, size.h / 2);
-    patchOverlay(id, { ftPerPx: f, x: vc.x - (o.imgW * f) / 2, y: vc.y - (o.imgH * f) / 2, unscaled: true });
-  };
   const overlayPanelHandlers = {
     onSelect: (id) => { setSelOverlay(id); },
     onToggleHide: (o) => { if (o.fromMap) setShowAerial((v) => !v); else patchOverlay(o.id, { visible: o.visible === false }); },
@@ -20401,7 +20438,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     onCrop: (id) => { setSelOverlay(id); setOvCropId(id); },
     onCropSwitch: setOverlayCropOn,
     onZoomTo: zoomToOverlay,
-    onSizeToView: sizeOverlayToView,
     onCopy: copyOverlay,
     onDuplicate: duplicateOverlay,
     onAlignEdge: (id) => { setSelOverlay(id); setOvAlignBase(id); flashWarn("Click a parcel boundary to align this drawing parallel to it.", 6000); },
