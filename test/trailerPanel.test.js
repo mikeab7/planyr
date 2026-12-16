@@ -2,6 +2,7 @@
  * Like those are two of the same things"). The panel asks for ONE depth (Stall depth) and a row count; the overall
  * depth is worked out from them. These are the pure rules behind it (lib/trailerPanel.js). */
 import { describe, it, expect } from "vitest";
+import { plannerSource } from "./helpers/plannerSource.js";
 import { trailerShape, freeTrailerPatch, chainTrailerPatch, rowsForDepth, depthForRows, trailerStallDepthOf, isChainTrailer, depthSumText } from "../src/workspaces/site-planner/lib/trailerPanel.js";
 import { trailerStalls } from "../src/workspaces/site-planner/lib/siteGeometry.js";
 import { trailerSpec, applyZonePatch } from "../src/workspaces/site-planner/lib/wallRows.js";
@@ -127,8 +128,8 @@ describe("dock-chain rows (a truck court's trailer parking, a repeat row on a do
 // (dockZones.layoutZoneByKind rotates it +90° on a side wall), so the panel must read w for every side.
 describe("trailer panel length on a side wall", () => {
   it("reads the row's w, never the side-dependent h", async () => {
-    const { readFileSync } = await import("node:fs");
-    const src = readFileSync(new URL("../src/workspaces/site-planner/SitePlanner.jsx", import.meta.url), "utf8");
+    // source-scan: the panel's Length is computed inline in SitePlanner's JSX branch; no pure seam to call.
+    const src = plannerSource();
     const at = src.indexOf("<TrailerPanel");
     const block = src.slice(src.lastIndexOf("const chain = isChainTrailer(selEl);", at), at);
     expect(block).toMatch(/const curLen = Math\.round\(selEl\.w\);/);
