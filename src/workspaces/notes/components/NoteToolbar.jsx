@@ -753,6 +753,7 @@ function LinkControl({ editor, big }) {
             data-testid="nt-link-input"
             value={href}
             placeholder="Paste or type a link"
+            autoComplete="off" data-1p-ignore="true" data-lpignore="true"
             onChange={(e) => setHref(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") { e.preventDefault(); commit(); }
