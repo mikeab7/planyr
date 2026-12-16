@@ -1,6 +1,6 @@
 /* MiniBar — the horizontal formatting mini-toolbar of the right-click menu, moved verbatim out of NoteEditor.jsx (audit batch L1; module scope, MODULE-SCOPE-COMPONENTS). */
 import { useState } from "react";
-import { HIGHLIGHT_COLORS, SIZES, TEXT_COLORS } from "../lib/notesFormatPalette.js";
+import { DEFAULT_SIZE, HIGHLIGHT_COLORS, SIZES, TEXT_COLORS } from "../lib/notesFormatPalette.js";
 import { boldTruth, selectionInHeaderCells } from "../lib/notesTableFill.js";
 import { RADIUS } from "../lib/notesControls.js";
 
@@ -116,7 +116,23 @@ function MiniColor({ id, title, colors, current, onPick }) {
  *  Word's order, which is the order his hand already knows. */
 export function MiniBar({ editor }) {
   const chain = () => editor.chain().focus();
-  const size = editor.getAttributes("textStyle")?.fontSize || "";
+  /* ⛔ The size box shows the size the caret's text is ACTUALLY drawn at (B2671380): with no explicit size mark the old
+   * `value=""` matched no <option> (the list has no "Size" entry), so the browser showed its FIRST option, "8", on
+   * 11 px body text, disagreeing with the toolbar's own box. Read the explicit mark, else the computed size
+   * (snapped to the nearest listed size), else the default. */
+  const size = (() => {
+    const explicit = editor.getAttributes("textStyle")?.fontSize;
+    if (explicit) return explicit;
+    let px = DEFAULT_SIZE;
+    try {
+      const at = editor.view.domAtPos(editor.state.selection.head);
+      const el = at.node.nodeType === 3 ? at.node.parentElement : at.node;
+      const c = el && parseFloat(getComputedStyle(el).fontSize);
+      if (c > 0) px = c;
+    } catch { /* torn-down view: the default */ }
+    const nearest = SIZES.reduce((a, n) => (Math.abs(n - px) < Math.abs(a - px) ? n : a), SIZES[0]);
+    return `${nearest}px`;
+  })();
   /* A header cell's text is bold by style — the B must never read off on it (NEW-1, 2026-10-28). */
   const headerCells = selectionInHeaderCells(editor.state);
   const boldInHeader = headerCells === "all";
