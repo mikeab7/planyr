@@ -46,6 +46,10 @@ export const MAP_CHROME_Z = {
    * own control tier, which is the only way a panel on a Leaflet surface can stop being
    * covered by the zoom buttons and the scale bar. */
   panel: LEAFLET_CONTROL_Z + 60,
+  /* The click card a map feature opens (GisIdentifyCard). It is the thing the person just asked
+   * for, so it stacks ABOVE an open panel (Layers, View): otherwise it can open underneath the
+   * Layers card and its (i) cannot be pressed. Still below alerts. */
+  identify: LEAFLET_CONTROL_Z + 70,
   /* A transient status pill / banner that must beat even an open panel (a save failure, a
    * calibration prompt). Deliberately just above the panel, not up in the modal tier. */
   alert: LEAFLET_CONTROL_Z + 120,
