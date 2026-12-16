@@ -118,32 +118,32 @@ describe("routing — the box routes, the state's own layers decide, and Georgia
 describe("the header — city, county, and never ETJ", () => {
   it("20 Culvert St, Nashville: the Metro government, not 'unincorporated Davidson'", async () => {
     const b = await badge(CULVERT, tn("Davidson", "Nashville"));
-    expect(b.text).toBe("Metro Nashville-Davidson County, TN");
+    expect(b.text).toBe("Metro Nashville-Davidson County");
     expect(b.state).toBe("TN");
     expect(b.shape).toBe("in-city");
     expect(b.consolidated.label).toBe("Metro Nashville-Davidson County");
   });
   it("a satellite city inside Davidson (Belle Meade) is a city INSIDE the Metro government", async () => {
     const b = await badge(BELLE_MEADE, tn("Davidson", "Belle Meade"));
-    expect(b.text).toBe("City of Belle Meade, TN · Metro Nashville-Davidson County");
+    expect(b.text).toBe("City of Belle Meade · Metro Nashville-Davidson County");
     expect(b.governingCities).toEqual(["Belle Meade"]);
   });
   it("a Davidson point that no city polygon names is STILL inside the Metro government — never unincorporated", async () => {
     const j = await run(CULVERT, tn("Davidson", null));
     expect(j.unincorporated).toBe(false);
     expect(j.consolidated.county).toBe("Davidson");
-    expect(formatJurisdictionBadge(j).text).toBe("Metro Nashville-Davidson County, TN");
+    expect(formatJurisdictionBadge(j).text).toBe("Metro Nashville-Davidson County");
   });
   it("Lynchburg-Moore County and Hartsville-Trousdale County are consolidated too, inside or outside their town polygon", async () => {
-    expect((await badge(LYNCHBURG, tn("Moore", "Lynchburg"))).text).toBe("Metro Lynchburg-Moore County, TN");
-    expect((await badge(MOORE_RURAL, tn("Moore", null))).text).toBe("Metro Lynchburg-Moore County, TN");
-    expect((await badge(HARTSVILLE, tn("Trousdale", "Hartsville"))).text).toBe("Metro Hartsville-Trousdale County, TN");
-    expect((await badge([-86.2, 36.38], tn("Trousdale", null))).text).toBe("Metro Hartsville-Trousdale County, TN");
+    expect((await badge(LYNCHBURG, tn("Moore", "Lynchburg"))).text).toBe("Metro Lynchburg-Moore County");
+    expect((await badge(MOORE_RURAL, tn("Moore", null))).text).toBe("Metro Lynchburg-Moore County");
+    expect((await badge(HARTSVILLE, tn("Trousdale", "Hartsville"))).text).toBe("Metro Hartsville-Trousdale County");
+    expect((await badge([-86.2, 36.38], tn("Trousdale", null))).text).toBe("Metro Hartsville-Trousdale County");
   });
   it("Memphis, Germantown, Collierville: the city, then the county", async () => {
-    expect((await badge(MEMPHIS, tn("Shelby", "Memphis"))).text).toBe("City of Memphis, TN · Shelby County");
-    expect((await badge(GERMANTOWN, tn("Shelby", "Germantown"))).text).toBe("City of Germantown, TN · Shelby County");
-    expect((await badge(COLLIERVILLE, tn("Shelby", "Collierville"))).text).toBe("City of Collierville, TN · Shelby County");
+    expect((await badge(MEMPHIS, tn("Shelby", "Memphis"))).text).toBe("City of Memphis · Shelby County");
+    expect((await badge(GERMANTOWN, tn("Shelby", "Germantown"))).text).toBe("City of Germantown · Shelby County");
+    expect((await badge(COLLIERVILLE, tn("Shelby", "Collierville"))).text).toBe("City of Collierville · Shelby County");
   });
   it("unincorporated Shelby, Rutherford (Epps Mill Rd at I-24), Knox and a rural Lauderdale point: 'Unincorporated <County> County, TN'", async () => {
     expect((await badge(UNINC_SHELBY, tn("Shelby", null))).text).toBe("Unincorporated Shelby County, TN");
@@ -152,14 +152,14 @@ describe("the header — city, county, and never ETJ", () => {
     expect((await badge(RURAL_LAUDERDALE, tn("Lauderdale", null))).text).toBe("Unincorporated Lauderdale County, TN");
   });
   it("Murfreesboro, Chattanooga (asked in Georgia's box too), Clarksville, Knoxville", async () => {
-    expect((await badge(MURFREESBORO, tn("Rutherford", "Murfreesboro"))).text).toBe("City of Murfreesboro, TN · Rutherford County");
-    expect((await badge(CHATTANOOGA, tn("Hamilton", "Chattanooga"))).text).toBe("City of Chattanooga, TN · Hamilton County");
-    expect((await badge(CLARKSVILLE, tn("Montgomery", "Clarksville"))).text).toBe("City of Clarksville, TN · Montgomery County");
-    expect((await badge(KNOXVILLE, tn("Knox", "Knoxville"))).text).toBe("City of Knoxville, TN · Knox County");
+    expect((await badge(MURFREESBORO, tn("Rutherford", "Murfreesboro"))).text).toBe("City of Murfreesboro · Rutherford County");
+    expect((await badge(CHATTANOOGA, tn("Hamilton", "Chattanooga"))).text).toBe("City of Chattanooga · Hamilton County");
+    expect((await badge(CLARKSVILLE, tn("Montgomery", "Clarksville"))).text).toBe("City of Clarksville · Montgomery County");
+    expect((await badge(KNOXVILLE, tn("Knox", "Knoxville"))).text).toBe("City of Knoxville · Knox County");
   });
   it("a city that crosses a county line (Goodlettsville): the county is the one the SITE is in", async () => {
-    expect((await badge(GOODLETTSVILLE_SUMNER, tn("Sumner", "Goodlettsville"))).text).toBe("City of Goodlettsville, TN · Sumner County");
-    expect((await badge(GOODLETTSVILLE_DAVIDSON, tn("Davidson", "Goodlettsville"))).text).toBe("City of Goodlettsville, TN · Metro Nashville-Davidson County");
+    expect((await badge(GOODLETTSVILLE_SUMNER, tn("Sumner", "Goodlettsville"))).text).toBe("City of Goodlettsville · Sumner County");
+    expect((await badge(GOODLETTSVILLE_DAVIDSON, tn("Davidson", "Goodlettsville"))).text).toBe("City of Goodlettsville · Metro Nashville-Davidson County");
   });
   it("NEVER 'ETJ' (nor 'extraterritorial') on a Tennessee site — every visible string the badge carries", async () => {
     const cases = [[CULVERT, tn("Davidson", "Nashville")], [EPPS_MILL, tn("Rutherford", null)], [MEMPHIS, tn("Shelby", "Memphis")], [CHATTANOOGA, tn("Hamilton", "Chattanooga")]];
@@ -273,7 +273,7 @@ describe("Site Analysis — jurisdiction rows, zoning, governs line", () => {
   it("the governs model reads the badge: the Metro line, the county, 'Not screened' school district", async () => {
     const b = formatJurisdictionBadge(await run(CULVERT, tn("Davidson", "Nashville")));
     const g = buildGovernsModel(b, { roads: [] }, { state: "TN", stateLabel: "Tennessee", layerKeys: [] });
-    expect(g.city.text).toBe("Metro Nashville-Davidson County, TN");
+    expect(g.city.text).toBe("Metro Nashville-Davidson County");
     expect(g.county).toBe("Metro Nashville-Davidson County");
     expect(g.school).toBe("Not screened in Tennessee");
     expect(cityLineOf(formatJurisdictionBadge(await run(EPPS_MILL, tn("Rutherford", null)))).text).toBe("Unincorporated Rutherford County, TN");

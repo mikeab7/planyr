@@ -81,7 +81,7 @@ describe("identify + badge — the Georgia acceptance points", () => {
     expect(j.city).toEqual(["Atlanta"]);
     expect(j.state).toBe("GA");
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("City of Atlanta, GA · Fulton County");
+    expect(b.text).toBe("City of Atlanta · Fulton County");
     expect(b.governingCities).toEqual(["Atlanta"]);
   });
   it("unincorporated Gwinnett → the county governs, with NO ETJ wording anywhere", async () => {
@@ -99,7 +99,7 @@ describe("identify + badge — the Georgia acceptance points", () => {
   it("a consolidated city-county reads as ONE government, not 'city + unincorporated'", async () => {
     const j = await run(ATHENS, ga("Clarke", "Athens-Clarke County"));
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("Athens-Clarke County, GA (consolidated)");
+    expect(b.text).toBe("Athens-Clarke County (consolidated)");
     expect(b.text).not.toMatch(/unincorporated|City of/);
     expect(b.consolidated.county).toBe("Clarke");
     expect(georgiaConsolidatedFor(["Bibb"]).label).toBe("Macon-Bibb County");
