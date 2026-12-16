@@ -25,6 +25,7 @@
  *     on their APN) are a Notes folder of pins — title + body in the balloon, escaped like every
  *     other balloon string.
  */
+import { anchorDisplayLatLon } from "../../../workspaces/site-planner/lib/shapeCenter.js";
 import { compFieldRows, compHeadline, compDateLabel } from "./comps.js";
 import { compMarkerColor } from "./compMarkerIcon.js";
 import { balloonHtml, buildKml, siteRecordFeatures, pointFeature, polygonFeature } from "./kmlExport.js";
@@ -63,12 +64,16 @@ export function compBalloonSections(comp, { locationText = null, ratePeriod } = 
   return [{ heading: comp.title || compHeadline(comp, ratePeriod), rows }];
 }
 
+/** Where a comp / note pin goes in Google Earth: the SAME point the Map draws it at (its parcel's centre, kept inside
+ * with a margin — shapeCenter.js), so the pin and the outline beside it agree in both places. */
+const pinLonLat = (anchor) => { const a = anchorDisplayLatLon(anchor) || anchor; return [a.lon, a.lat]; };
+
 /** One comp -> its `siteRecordFeatures` input: ALWAYS a bare pin (never a polygon — the outline is
  * the site record's, see rule 3). */
 export function compKmlInput(comp, { locationText = null, ratePeriod } = {}) {
   return {
     name: comp.title || compHeadline(comp, ratePeriod),
-    point: [comp.anchor.lon, comp.anchor.lat],
+    point: pinLonLat(comp.anchor),
     iconColor: compMarkerColor(comp.compType),
     balloon: balloonHtml(compBalloonSections(comp, { locationText, ratePeriod })),
   };
@@ -190,7 +195,7 @@ export function siteRecordKmlFeatures({ siteName, site = null, boundary = {}, co
   for (const n of notesForRecord({ notes, projectId, rings: noteRings, apns: apns.map((x) => x.trim()) })) {
     if (!Number.isFinite(n.anchor?.lon) || !Number.isFinite(n.anchor?.lat)) continue;
     features.push(pointFeature({
-      name: mapNoteHeadline(n), folder: ["Notes"], coord: [n.anchor.lon, n.anchor.lat],
+      name: mapNoteHeadline(n), folder: ["Notes"], coord: pinLonLat(n.anchor),
       style: { iconColor: "#a16207" },
       description: balloonHtml([{ heading: mapNoteHeadline(n), lines: String(n.body || "").split("\n").filter((l) => l.trim()) }]),
     }));
