@@ -1121,6 +1121,56 @@ export const GIS_SOURCES = {
     fullPurposeOnly: true,
     lastVerified: "2026-11-29",
   },
+  /* NEW-1 (every other state, 2026-12-16) — U.S. Census Bureau TIGERweb, the national fallback for every state with no state layer of its own wired (all but
+   * TX, CO, GA, TN, CA, NJ, NY, OH; Mississippi outside DeSoto County). Measured live from a planyr.io origin (CORS-open, no relay, ~70 ms). Counties: `BASENAME`
+   * is the bare name ("Orange"); `LSADC` is the legal type (06 county, 15 parish …). Places layer 4 = INCORPORATED places only (a census-designated place is not a
+   * government). County subdivisions layer 1 = townships / towns / boroughs where they GOVERN: `FUNCSTAT` A/B/C/E are active governments; F (fictitious: sits
+   * under a place), S (statistical: Florida's "Orlando CCD"), N (nonfunctioning: MO / NC townships) are withheld so a statistical area never prints as a
+   * government. */
+  countyUs: {
+    key: "countyUs",
+    label: "County boundaries (U.S. Census, other states)",
+    provider: "U.S. Census Bureau — TIGERweb State and County",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID" },
+    coverage: "us-other-states",
+    states: ["AK", "AL", "AR", "AZ", "CT", "DC", "DE", "FL", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NM", "NV", "OK", "OR", "PA", "RI", "SC", "SD", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+    tier: "production",
+    lastVerified: "2026-12-16",
+  },
+  cityUs: {
+    key: "cityUs",
+    label: "Incorporated places (U.S. Census, other states)",
+    provider: "U.S. Census Bureau — TIGERweb Incorporated Places",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", funcStat: "FUNCSTAT" },
+    where: "FUNCSTAT IN ('A','B','C','E')",
+    coverage: "us-other-states",
+    states: ["AK", "AL", "AR", "AZ", "CT", "DC", "DE", "FL", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NM", "NV", "OK", "OR", "PA", "RI", "SC", "SD", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+    tier: "production",
+    // The Census publishes one polygon per incorporated place and has no limited-purpose class: one polygon, one government.
+    fullPurposeOnly: true,
+    lastVerified: "2026-12-16",
+  },
+  townUs: {
+    key: "townUs",
+    label: "Townships and towns (U.S. Census, other states)",
+    provider: "U.S. Census Bureau — TIGERweb County Subdivisions",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/1",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", funcStat: "FUNCSTAT" },
+    where: "FUNCSTAT IN ('A','B','C','E')",
+    coverage: "us-other-states",
+    states: ["AK", "AL", "AR", "AZ", "CT", "DC", "DE", "FL", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NM", "NV", "OK", "OR", "PA", "RI", "SC", "SD", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+    tier: "production",
+    fullPurposeOnly: true,
+    lastVerified: "2026-12-16",
+  },
   city: {
     key: "city",
     label: "City limits",
