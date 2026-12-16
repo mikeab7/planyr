@@ -246,18 +246,32 @@ function unavailableDetentionRow(req) {
 function noCriteriaDetentionRow(req) {
   const county = req.governingCounty ? String(req.governingCounty) : null;
   const countyLabel = county ? county.replace(/\b\w/g, (c) => c.toUpperCase()) + (/county$/i.test(county) ? "" : " County") : null;
-  // PANEL-BREVITY: ONE template literal (the unavailableDetentionRow precedent above), so the
-  // budget counts a single string rather than one per with/without-a-county-name branch.
-  const sentence = `no detention criteria on file for ${countyLabel || "this jurisdiction"}`;
+  return criteriaMissingRow("det", countyLabel || "This jurisdiction", county ? { countyKey: county, countyLabel, family: "detention" } : null);
+}
+
+/* ⛔ THE ONE "criteria not in Planyr" ROW (owner, 2026-12-16): the authority's NAME leads, ONE short sentence, the existing "Request
+ * criteria" action, and NO figure and NO N/A pill. Used by a Texas county with no modeled authority and by each Ohio authority. It
+ * REPLACES "no detention criteria on file for <county>" (same one template literal, so the panel copy budget is unchanged). */
+function criteriaMissingRow(key, label, requestCriteria) {
   return finish({
-    key: "det", label: "Detention", pill: "N/A", tone: "warn", sentence,
-    unavailable: true, loading: false, short: false, action: false,
-    // No hardcoded headline literal — unlike unavailableDetentionRow's MHFD case, nothing renders
-    // this row's headline today, and the sentence already carries the whole fact.
-    headline: null,
-    requestCriteria: county ? { countyKey: county, countyLabel, family: "detention" } : null,
-    sortRank: 2.5,
+    key, label, pill: null, tone: "neutral", sentence: "detention criteria not yet in Planyr",
+    unavailable: true, loading: false, short: false, action: false, headline: null,
+    requestCriteria, sortRank: 2.5,
   });
+}
+
+/* Ohio: one plain row PER AUTHORITY that sets detention on the site (city/village, township or county), each saying its criteria are not
+ * in Planyr yet with the existing "Request criteria" action. No figure and no N/A pill (owner, 2026-12-16): nothing is shown for an
+ * authority we hold no rules for. `authorities` comes from `ohioDetentionAuthorities`; empty (badge still loading) keeps the state row. */
+function ohioAuthorityRows(authorities) {
+  return authorities.map((a, i) => criteriaMissingRow(`det-oh${i}`, a.label, { countyKey: a.key, countyLabel: a.label, family: "detention", buttonLabel: "Request criteria →" }));
+}
+function detentionRows(d) {
+  const req = d.req;
+  if (req && req.kind === "unavailable" && Array.isArray(req.flags) && req.flags.includes("ohio-not-wired") && d.ohioAuthorities && d.ohioAuthorities.length) {
+    return ohioAuthorityRows(d.ohioAuthorities);
+  }
+  return [detentionVerdict(d)];
 }
 
 function detentionVerdict(d) {
@@ -510,7 +524,7 @@ function applyReconciliation(rows, d) {
 // Sorted SHORT-first, then loading, then OK (A2), stable within a rank.
 export function yieldVerdictStrip(d) {
   if (!d) return [];
-  const rows = applyReconciliation([detentionVerdict(d), mitigationVerdict(d), buildabilityVerdict(d)].filter(Boolean), d);
+  const rows = applyReconciliation([...detentionRows(d), mitigationVerdict(d), buildabilityVerdict(d)].filter(Boolean), d);
   return rows
     .map((r, i) => ({ r, i }))
     .sort((a, b) => a.r.sortRank - b.r.sortRank || a.i - b.i)
