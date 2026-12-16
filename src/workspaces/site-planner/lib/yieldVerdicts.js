@@ -457,6 +457,8 @@ function buildabilityVerdict(d) {
    * the line beneath. A blank would read as "nothing required", which is the one answer that is
    * certainly wrong (the same four-state discipline the freshness light uses: unchecked is not a
    * pass). `provisionalFfeFt` is what the detail line prints. */
+  // Ohio: no floodplain rule is modeled at all, so there is nothing to be "unsettled" about.
+  if (d.siteStateId === "OH") return row("?", "neutral", "no FFE rule modeled");
   if (d.administrator && (d.administrator.unresolved || d.administrator.split || d.administrator.unmodelledCandidates?.length)) {
     /* PANEL-BREVITY, and it is a genuine collapse rather than a deletion: the verdict row states
      * the VERDICT and the line immediately beneath it — `yield-ffe-unresolved`, `yield-ffe-split`
