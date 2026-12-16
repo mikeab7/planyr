@@ -274,6 +274,7 @@ export function DocMenu({ at, editor, onPlainPaste, onClose, onDeleteBox, onClip
               data-testid="note-menu-link-input"
               aria-label="Link address"
               placeholder="Paste or type a link"
+              autoComplete="off" data-1p-ignore="true" data-lpignore="true"
               value={linkDraft}
               onChange={(e) => setLinkDraft(e.target.value)}
               style={{ flex: 1, minWidth: 160, height: 24, padding: "0 6px", border: "1px solid var(--border-default)", borderRadius: RADIUS.control, background: "var(--surface-base)", color: "var(--text-primary)", font: "inherit", fontSize: 13 }}
