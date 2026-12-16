@@ -70,7 +70,7 @@ import { isDwgFile, convertDwgToDxf } from "./lib/convertClient.js";
 import { uploadOverlayFile, downloadOverlayBytes, fetchOverlayBytes, fetchOverlayDataUrl, deleteOverlayObject, probeOverlayObject, MAX_BYTES as OVERLAY_MAX_BYTES } from "./lib/overlayStorage.js";
 import { fetchSiblingPlans, foreignOverlaysFor, planForeignCopy, siblingPlansAsRefs, siblingsStillHolding, identityKey as overlayIdentityKey } from "./lib/siblingOverlays.js";
 import { ftPerPointForScale, chooseOverlayScale } from "../../shared/overlay/overlayScale.js";
-import { solveSimilarityLSQ, applySimilarityToOverlay, scaleOverlayAbout, imagePointToWorld, visibleFrame, visibleCenterWorld, anchorVisibleCentre } from "../../shared/overlay/overlayPlacement.js";
+import { solveSimilarityLSQ, applySimilarityToOverlay, scaleOverlayAbout, imagePointToWorld, visibleChromePx, visibleCenterWorld, anchorVisibleCentre } from "../../shared/overlay/overlayPlacement.js";
 import { hasPrintableOverlay } from "./lib/overlayPrint.js";
 import { syncOverlayLayers, withTileRetry, ALL_LAYERS, probeService, layerVintage, identifyOverlaysAt, rasterIdentifyLayers } from "./lib/layers.js";
 // NEW-3 — the per-building floodplain answer, off the SAME geometry the mitigation ledger uses.
@@ -17401,24 +17401,24 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const H = o.imgH * sy * rppf;
     const cx = tl.x + W / 2, cy = tl.y + H / 2; // the overlay's own rotation pivot (the full image centre) — the group transform below
     // NEW-2 — the chrome fits the VISIBLE region: the crop rect (poly crop → its bounding box), the whole image when uncropped.
-    const vf = visibleFrame(o);
-    const w = vf.w * o.ftPerPx * rppf, h = vf.h * sy * rppf;
-    tl.x += vf.x * o.ftPerPx * rppf; tl.y += vf.y * sy * rppf;
-    const vcx = tl.x + w / 2; // visible-region centre x (the rotate handle's anchor)
+    // 2026-12-16 — a polygon crop's outline IS the polygon; scale grips sit on its own vertices; the knob hangs off its top vertex.
+    const ch = visibleChromePx(o);
+    const toS = (q) => ({ x: tl.x + q.x * o.ftPerPx * rppf, y: tl.y + q.y * sy * rppf });
+    const ringS = ch.ring.map(toS), gripS = ch.grips.map(toS), topS = toS(ch.top);
     return (
       <g data-export="skip">
         <g transform={o.rotation ? `rotate(${o.rotation} ${cx} ${cy})` : undefined}>
-          <rect x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke={PAL.accent} strokeWidth={1.5} strokeDasharray="6 4" pointerEvents="none" />
+          <polygon points={ringS.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke={PAL.accent} strokeWidth={1.5} strokeDasharray="6 4" pointerEvents="none" />
           {/* B848736 — the pinned map reference never offers resize/rotate handles: it's placed
               true-to-scale and axis-aligned from the map capture (same reason its panel row hides
               Width/Rotate/"Size to view" — see renderPanelBody's isAerialRow). */}
           {!o.locked && !ovCalib && !o.fromMap && (<>
-            {[[tl.x, tl.y], [tl.x + w, tl.y], [tl.x + w, tl.y + h], [tl.x, tl.y + h]].map(([hx, hy], hi) => (
+            {gripS.map(({ x: hx, y: hy }, hi) => (
               <rect key={`hsc${hi}`} data-handle="overlay-scale" x={hx - 5} y={hy - 5} width={10} height={10} rx={2} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
                 style={{ cursor: gripCursor(hi === 0 || hi === 3 ? -1 : 1, hi < 2 ? -1 : 1, o.rotation || 0) }} onPointerDown={(e) => startScaleOverlay(e, o.id)} />
             ))}
-            <line x1={vcx} y1={tl.y} x2={vcx} y2={tl.y - 22} stroke={PAL.accent} strokeWidth={1.5} pointerEvents="none" />
-            <circle data-handle="overlay-rotate" cx={vcx} cy={tl.y - 22} r={5.5} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
+            <line x1={topS.x} y1={topS.y} x2={topS.x} y2={topS.y - 22} stroke={PAL.accent} strokeWidth={1.5} pointerEvents="none" />
+            <circle data-handle="overlay-rotate" cx={topS.x} cy={topS.y - 22} r={5.5} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
               style={{ cursor: ROTATE_CURSOR }} onPointerDown={(e) => startRotateOverlay(e, o.id)} />
           </>)}
         </g>
