@@ -149,12 +149,14 @@ describe("NEW-5 · county identify is region-routed, and Texas gets the SAME obj
   // A point outside both envelopes now gets NO live county-boundary source — the same honest "no
   // source configured here" identifyJurisdiction already gives an uncovered ETJ/city point — and
   // countyAtPoint answers from the nationwide offline floor instead of guessing Texas.
-  it("returns no live source for a point outside both Texas and Colorado (never guesses Texas)", () => {
+  it("never guesses Texas for a point outside Texas and Colorado: the Census county row answers for it, and NaN gets nothing", () => {
     // NEW-1 (NJ + NY): New York City (40.7128, -74.0060) used to be this test's "outside everywhere" point; it now routes to the
     // NJ / NY county layers on purpose (test/njnyJurisdiction.test.js). Chicago takes its place — the property under test is unchanged.
-    for (const [lat, lng] of [[36.1147, -115.1728], [41.8781, -87.6298], [45.5, -122.6], [NaN, NaN]]) {
-      expect(countySourcesForPoint(lat, lng), `${lat},${lng}`).toEqual([]);
+    // 2026-12-16: every state with no state layer wired is answered by the Census row (countyUs), never by the Texas layer.
+    for (const [lat, lng] of [[36.1147, -115.1728], [41.8781, -87.6298], [45.5, -122.6]]) {
+      expect(countySourcesForPoint(lat, lng), `${lat},${lng}`).toEqual([JURISDICTION_SOURCES.countyUs]);
     }
+    expect(countySourcesForPoint(NaN, NaN)).toEqual([]);
   });
 
   it("routes a Colorado point to Colorado's own county layer", () => {

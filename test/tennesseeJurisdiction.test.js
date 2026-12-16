@@ -207,10 +207,17 @@ describe("the state is point-in-polygon, never the box", () => {
     expect(formatJurisdictionBadge(j).state).toBe("GA");
   });
   it("Kentucky / Virginia / Arkansas ground inside the box (no county from any layer) is neither Tennessee nor Georgia — no badge, no 'Unincorporated'", async () => {
-    for (const p of [SOUTHAVEN_MS, BRISTOL_VA, WEST_MEMPHIS_AR]) {
-      const j = await run(p, tn(null, null));
-      expect(j.notInTennessee, JSON.stringify(p)).toBe(true);
+    {
+      const j = await run(SOUTHAVEN_MS, tn(null, null));
+      expect(j.notInTennessee, JSON.stringify(SOUTHAVEN_MS)).toBe(true);
       expect(formatJurisdictionBadge(j)).toBeNull();
+    }
+    // Virginia and Arkansas are no longer "nothing": their own state is answered by the Census rows, and never as Tennessee.
+    for (const [p, st] of [[BRISTOL_VA, "VA"], [WEST_MEMPHIS_AR, "AR"]]) {
+      const j = await run(p, tn(null, null));
+      expect(j.notInTennessee, JSON.stringify(p)).toBeFalsy();
+      expect(j.state, JSON.stringify(p)).toBe(st);
+      expect(j.tiger).toBe(true);
     }
   });
   it("a failed Tennessee lookup is an outage, not 'not Tennessee'", async () => {

@@ -149,9 +149,9 @@ describe("per-type click wiring (the pond regression, and the types the owner as
        that starts on a label also DRAGS the element). The contract is unchanged, only where it is honoured:
        startMoveEl pairs the double-tap on the element's own id for ordinary elements, and the label keeps
        pairing it itself for the GROUPED / LOCKED case startMoveEl does not pair — never both. */
-    expect(SP).toMatch(/if \(\(d\.el\.groupId \|\| d\.el\.locked\) && isDoubleTap\(e, d\.el\.id, wasSel\)\) \{ featureDoubleAction\(\{ kind: "el", id: d\.el\.id \}, e\); return; \}/);
+    expect(SP).toMatch(/if \(d\.el\.groupId && isDoubleTap\(e, d\.el\.id, wasSel\)\) \{ featureDoubleAction\(\{ kind: "el", id: d\.el\.id \}, e\); return; \}/);
     expect(SP, "a label press must start the element's own move (drag from a label)").toMatch(/startMoveEl\(e, d\.el\.id\);/);
-    expect(SP, "startMoveEl must still pair the double-tap on the element's own id").toMatch(/if \(!el\.groupId && !el\.locked && isDoubleTap\(e, id, sel\?\.kind === "el" && sel\.id === id\)\) \{/);
+    expect(SP, "startMoveEl must still pair the double-tap on the element's own id").toMatch(/if \(!el\.groupId && isDoubleTap\(e, id, sel\?\.kind === "el" && sel\.id === id\)\) \{/);
     expect(SP, "a pond label must not go back to a private double-tap key").not.toMatch(/isDoubleTap\(e, `\$\{d\.el\.id\}:label`/);
     // single click: select only — startMoveEl selects first and moves only past the drag gate (histOnArm)
     expect(SP).toMatch(/setSel\(\{ kind: "el", id \}\);\s*\n\s*\/\* NEW-2 — pushHistory\(\) USED TO FIRE HERE/);
@@ -192,8 +192,8 @@ describe("per-type click wiring (the pond regression, and the types the owner as
 
     // …and the delegate makes one decision per family.
     expect(act).toMatch(/if \(el\.groupId\) \{ setMulti\(\[\]\); setDrillId\(t\.id\); setSel\(\{ kind: "el", id: t\.id \}\); return true; \}/); // B261 drill-in
-    expect(act, "the locked carve-out must be a decision, not an accident").toMatch(/if \(el\.locked\) return true;/);
-    expect(act).toMatch(/if \(m\.locked && m\.kind !== "encumbrance"\) return true;/);   // a locked DEED still opens its panel (Unlock lives there); every other locked markup stays select-only
+    expect(act, "a locked element opens Properties like any other (2026-12-16; lock blocks moving, not the panel)").not.toMatch(/if \(el\.locked\) return true;/);
+    expect(act, "a locked markup opens Properties too (2026-12-16)").not.toMatch(/if \(m\.locked && m\.kind !== "encumbrance"\) return true;/);
     expect(act).toMatch(/calloutDblAction\(e, t\.id\)/);
     expect(act).toMatch(/setSel\(\{ kind: "measure", i: t\.i \}\)[\s\S]{0,80}openInspector\(\);/);
 

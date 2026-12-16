@@ -156,11 +156,11 @@ describe("wiring (source guard)", () => {
     expect(panel).toContain('downLabel="Decrease rotation 1 degree"');
     expect(panel).not.toMatch(/Rotate 1 degree/);
   });
-  it("the quarter-turn buttons are spelled out with no left/right wording", () => {
-    expect(panel).toContain("Turn 90° counterclockwise");
-    expect(panel).toContain("Turn 90° clockwise");
+  it("the quarter-turn buttons are icon-only with full Rotate wording in aria-label/title", () => {
+    expect(panel).toContain("Rotate 90° counterclockwise");
+    expect(panel).toContain("Rotate 90° clockwise");
     expect(panel).toContain('"overlay-rot-ccw90"'); expect(panel).toContain('"overlay-rot-cw90"');
-    expect(panel).not.toMatch(/Rotate 90|anticlockwise|Turn 90° (left|right)/i);
+    expect(panel).not.toMatch(/anticlockwise|Rotate 90° (left|right)|Turn 90° (left|right)/i);
   });
   it("nothing in the rotation block is gated on the overlay being locked", () => {
     const block = panel.slice(panel.indexOf("function RotationRow"), panel.indexOf("/* The equal scale buttons"));

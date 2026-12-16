@@ -55,6 +55,7 @@ import {
   inNewJerseyEnvelope, inNewYorkEnvelope, inNjNyEnvelope, municipalName, municipalType, NY_COUNTY_DISPLAY,
   NJ_MUNICIPAL_NOTE, NY_MUNICIPAL_NOTE,
 } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
+import { tigerStateFor, isTigerState, tigerPlaceName, tigerCountyName, TIGER_JURISDICTION_SOURCE_NAME, TIGER_GOVERNS_NOTE } from "./tigerJurisdiction.js"; // every state with no state layer of its own (U.S. Census)
 import { inOhioEnvelope, withholdCoveredTownships, OH_GOVERNS_NOTE } from "./ohioJurisdiction.js"; // NEW-1 (Ohio — county, municipality, township)
 /* NEW-1 (DFW ETJ) — the one reader of a publisher's ETJ name column (overlap splits, prefix strips). */
 import { limitLineFlags, limitLineNote } from "./limitLineFlags.js";
@@ -310,6 +311,56 @@ export const JURISDICTION_SOURCES = {
     ttl: 14 * 24 * 3600 * 1000,
     sourceName: "State of Ohio township boundaries",
     note: "Ohio township boundary (State of Ohio). Land outside every municipality is governed by its township (zoning) and the county. Screening only — verify with the township.",
+  },
+  /* Every state with no state layer wired (+ Mississippi outside DeSoto): the U.S. Census Bureau's TIGERweb, CORS-open, no relay. Routed by Planyr's own state
+   * boundaries (tigerJurisdiction.js `tigerStateFor`). The city role is TWO tiers like Ohio's: an incorporated place, then the township / town that holds it. */
+  countyUs: {
+    id: "countyUs", role: "county", label: "County", kind: "polygon",
+    url: GIS_SOURCES.countyUs.serviceUrl,
+    fields: { name: "BASENAME", fips: "GEOID" },
+    buildName: tigerCountyName,
+    ttl: 30 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "County boundary (U.S. Census Bureau). Screening only — verify with the jurisdiction.",
+  },
+  consUs: {
+    id: "consUs", role: "city", label: "Consolidated city-county limits", kind: "polygon",
+    url: GIS_SOURCES.consUs.serviceUrl,
+    fields: { name: "BASENAME", fips: "GEOID" },
+    where: GIS_SOURCES.consUs.where,
+    buildName: tigerPlaceName,
+    municipalTier: "municipality",
+    fullPurposeOnly: GIS_SOURCES.consUs.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "Consolidated city-county limits (U.S. Census Bureau): the city and the county are one government. Screening only — verify with the jurisdiction.",
+  },
+  cityUs: {
+    id: "cityUs", role: "city", label: "City limits", kind: "polygon",
+    url: GIS_SOURCES.cityUs.serviceUrl,
+    fields: { name: "BASENAME", fips: "GEOID" },
+    where: GIS_SOURCES.cityUs.where,
+    buildName: tigerPlaceName,
+    municipalTier: "municipality",
+    fullPurposeOnly: GIS_SOURCES.cityUs.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "Incorporated city, village, town and borough limits (U.S. Census Bureau). Census-designated places are not governments and are not shown. Screening only — verify with the municipality.",
+  },
+  townUs: {
+    id: "townUs", role: "city", label: "Township / town limits", kind: "polygon",
+    url: GIS_SOURCES.townUs.serviceUrl,
+    fields: { name: "BASENAME", fips: "GEOID" },
+    where: GIS_SOURCES.townUs.where,
+    buildName: tigerPlaceName,
+    municipalTier: "township",
+    fullPurposeOnly: GIS_SOURCES.townUs.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "Active township, town and borough limits (U.S. Census Bureau); statistical divisions are not shown. Screening only — verify with the township or town.",
   },
   city: {
     id: "city", role: "city", label: "City limits", kind: "polygon",
@@ -784,6 +835,9 @@ const TX_ENVELOPE = { latMin: 25.7, latMax: 36.6, lonMin: -106.7, lonMax: -93.4 
 const inEnvelope = (env, lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) &&
   lat >= env.latMin && lat <= env.latMax && lng >= env.lonMin && lng <= env.lonMax;
 export function countySourcesForPoint(lat, lng) {
+  /* Every state with no state layer of its own wired (and Mississippi outside DeSoto): the Census counties. Decided by Planyr's own state boundaries, FIRST, so a
+   * border point inside a wired state's routing box (Louisiana inside Texas's, Alabama inside Georgia's) answers for the state it is really in. */
+  if (tigerStateFor(lat, lng)) return [JURISDICTION_SOURCES.countyUs];
   if (inEnvelope(CO_ENVELOPE, lat, lng)) return [JURISDICTION_SOURCES.countyCo];
   if (inEnvelope(TX_ENVELOPE, lat, lng)) return [JURISDICTION_SOURCES.county];
   /* NEW-1 (Georgia) — the envelope only ROUTES. It also holds SC / AL / FL / NC / TN ground, so a hit
@@ -883,6 +937,7 @@ CITY_SOURCES.push({
   note: "Waller County GIS's city-limits table (edited 2025-11-06). Screening only — verify with the city.",
 });
 export function citySourcesForPoint(lat, lng) {
+  if (tigerStateFor(lat, lng)) return [JURISDICTION_SOURCES.consUs, JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]; // Census fallback: the place first, then the township / town that holds it
   if (inEnvelope(CO_ENVELOPE, lat, lng)) return [JURISDICTION_SOURCES.cityCo]; // Colorado — mirrors countySourcesForPoint (envelopes are disjoint from TX)
   /* NEW-1 (Georgia) — inside the Georgia envelope the city role is DCA's municipal layer and nothing
    * else (none of the Texas rows can answer here, and TX_ENVELOPE does not reach it). */
@@ -1165,6 +1220,8 @@ export function normalizeFeature(source, attrs) {
    * suffix ("Hempstead Village", "Hempstead Town"): the Village of Hempstead and the Town of Hempstead are different
    * governments with one bare name, and `placeKey` would merge them if the type were not part of the name. */
   if (source.municipal) { const mn = municipalName(source.municipal, attrs); if (mn) out.name = mn; }
+  // Census fallback (every state with no state layer) — the printed name is built from BASENAME + the legal type code; see tigerJurisdiction.js.
+  if (typeof source.buildName === "function") { const bn = source.buildName(attrs); if (bn) out.name = bn; }
   /* ⛔ NEW-1 — THE JURISDICTION CLASS TRAVELS WITH THE FEATURE, from here on. Baytown's one
    * city-limits table mixes full-purpose limits with limited-purpose and strip annexation, and a
    * consumer that reads only `name` cannot tell them apart — which is how 24 of 38 polygons came to
@@ -1698,7 +1755,7 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
       /* NEW-1 (Georgia) — Georgia has NO ETJ, so "no ETJ layer for this area yet" would be a false
        * promise of a coming feature (and would put ETJ wording on a Georgia site). The role is simply
        * not applicable there: silent, like every other role with nothing to ask. */
-      out.sources.push({ id: role, state: "unavailable", ageMs: null, msg: role === "etj" && !inEnvelope(GA_ENVELOPE, lat, lng) && !inTennesseeEnvelope(lat, lng) && !inDeSotoEnvelope(lat, lng) && !inCaliforniaEnvelope(lat, lng) && !inNjNyEnvelope(lat, lng) && !inOhioEnvelope(lat, lng) ? "No ETJ layer for this area yet." : null });
+      out.sources.push({ id: role, state: "unavailable", ageMs: null, msg: role === "etj" && !inEnvelope(GA_ENVELOPE, lat, lng) && !inTennesseeEnvelope(lat, lng) && !inDeSotoEnvelope(lat, lng) && !inCaliforniaEnvelope(lat, lng) && !inNjNyEnvelope(lat, lng) && !inOhioEnvelope(lat, lng) && !tigerStateFor(lat, lng) ? "No ETJ layer for this area yet." : null });
       return;
     }
     opts.onStatus && opts.onStatus(role, "loading");
@@ -2007,6 +2064,11 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
     if (out.county.length) { out.state = "OH"; Object.assign(out, withholdCoveredTownships(out)); }
     else if (cs && cs.state === "empty") { out.notInOhio = true; out.city = []; out.cityAll = []; out.citySome = []; out.cityCentroid = []; }
   }
+  /* Census fallback (every state with no state layer of its own, + Mississippi outside DeSoto): the STATE comes from Planyr's own boundaries, so it is known even
+   * when the county lookup fails. Unincorporated land is REAL here (the county governs), so there is no `noMunicipality` data-gap flag. A city outranks the
+   * township / town that holds the whole site (#38), exactly as in Ohio. */
+  const tigerSt = tigerStateFor(lat, lng);
+  if (tigerSt) { out.state = tigerSt; out.tiger = true; Object.assign(out, withholdCoveredTownships(out)); }
   /* ⛔ B209506 — ONE DEFINITION OF "WHAT CITY IS THIS IN", AND IT IS CONTAINMENT.
    *
    * `unincorporated` was `out.city.length === 0` — the RING union, i.e. every city that so much as
@@ -2342,12 +2404,13 @@ export function formatJurisdictionBadge(j, opts = {}) {
   const splitShare = partCities.length ? shareOfCity(partCities[0]) : null;
   /* NEW-1 (Georgia, California) — "GA" | "CA" on a point-in-polygon-confirmed site, else null. The field names
    * (`gaState`, `gaNote`) predate California and are kept: they are consumed by the badge component and tests. */
-  const gaState = ["GA", "CA", "TN", "MS", "NJ", "NY", "OH"].includes(j.state) ? j.state : null; // NEW-1 — NJ / NY / TN ride the same state-aware label model
+  const gaState = (["GA", "CA", "TN", "MS", "NJ", "NY", "OH"].includes(j.state) || (j.tiger && isTigerState(j.state))) ? j.state : null; // NEW-1 — NJ / NY / TN ride the same state-aware label model
   const gaConsolidated = gaState === "GA" ? georgiaConsolidatedFor(counties, coreCities)
     : gaState === "CA" ? californiaConsolidatedFor(counties, coreCities)
     : gaState === "TN" ? tennesseeConsolidatedFor(counties) : null; // NJ / NY: no consolidated city-county
   const label = formatJurisdictionLabel({
     state: gaState,
+    tiger: !!j.tiger,
     consolidated: gaConsolidated,
     governingCities: coreCities,
     partialCities: partCities,
@@ -2398,8 +2461,8 @@ export function formatJurisdictionBadge(j, opts = {}) {
     tail, shape,
     // NEW-1 (Georgia) — "GA" on a confirmed Georgia site, plus the consolidated city-county it sits in
     // (or null) and the one tooltip note that says the county governs (no ETJ exists there).
-    state: gaState, consolidated: gaConsolidated,
-    gaNote: gaState === "NJ" ? NJ_MUNICIPAL_NOTE : gaState === "NY" ? NY_MUNICIPAL_NOTE : gaState === "OH" ? OH_GOVERNS_NOTE
+    state: gaState, tiger: !!j.tiger, consolidated: gaConsolidated,
+    gaNote: j.tiger && gaState ? TIGER_GOVERNS_NOTE : gaState === "NJ" ? NJ_MUNICIPAL_NOTE : gaState === "NY" ? NY_MUNICIPAL_NOTE : gaState === "OH" ? OH_GOVERNS_NOTE
       : gaState === "TN" ? [!coreCities.length && !partCities.length && !gaConsolidated ? TN_COUNTY_GOVERNS_NOTE : "", // only where the county IS the local government — on a city site it is noise
         gaConsolidated ? TN_CONSOLIDATED_NOTE : "", shelbyUdcApplies(counties, coreCities) ? SHELBY_UDC_NOTE : "",
         `City limits are the State of Tennessee's layer, last edited ${GIS_SOURCES.cityTn.dataLastEdited}; annexations since then are not shown — verify with the city.`].filter(Boolean).join(" ")
@@ -2495,6 +2558,14 @@ export async function countyAtPoint(lng, lat, opts = {}) {
   const isCa = src === JURISDICTION_SOURCES.countyCa; // NEW-1 (California)
   /* NEW-1 (New Jersey + New York) — the two outlines overlap on the Hudson, so a point there has TWO candidate sources; ask
    * them in turn and let the one that names a county decide the state. */
+  /* Census fallback — the Census county answers for every state with no state layer; never the Texas branch at the bottom. */
+  if (src === JURISDICTION_SOURCES.countyUs) {
+    const ust = tigerStateFor(lat, lng);
+    const ur = await identifySource(src, { lng, lat }, opts).fresh;
+    const uf = ur.items.map((it) => normalizeFeature(src, it.attrs)).find((x) => x.name);
+    if (uf) return { name: String(uf.name), key: null, fips: uf.fips ? String(uf.fips) : null, state: ust, ageMs: ur.ageMs, ts: ur.ts };
+    return { name: null, key: null, fips: null, state: ust, ageMs: ur.ageMs, error: ur.error ? humanize(ur.error) : null };
+  }
   /* NEW-1 (Ohio) — the State of Ohio's county layer answers, else the offline floor; never the Texas branch at the bottom. */
   if (src === JURISDICTION_SOURCES.countyOh) {
     const orr = await identifySource(src, { lng, lat }, opts).fresh;

@@ -141,7 +141,7 @@ const measure = (floating) => {
   if (row) {
     const top = row.firstElementChild;
     const kids = top ? Array.from(top.children).map((c) => { const q = c.getBoundingClientRect(); return { cy: Math.round((q.top + q.height / 2) * 10) / 10, top: q.top, bottom: q.bottom, left: q.left, right: q.right }; }) : [];
-    facts.rotTop = kids;
+    facts.rotTop = kids; facts.rowRight = row.getBoundingClientRect().right;
     const qg = root.querySelector('[data-testid="overlay-quarter-group"]');
     if (qg) {
       const gq = qg.getBoundingClientRect();
@@ -160,7 +160,6 @@ const measure = (floating) => {
 
 const BREAK_CSS = `
   [data-testid="overlay-scale-group"]{grid-template-columns:repeat(3,160px)!important}
-  [data-testid="overlay-quarter-group"]{flex-direction:column!important}
   [data-testid="overlay-rot-box"]{width:260px!important}
   [data-testid="overlay-opacity-pct"]{width:300px!important}
   [data-testid^="overlay-crop-picture-"]{width:400px!important;flex:none!important}
@@ -248,16 +247,14 @@ async function run(surface, { w, vw = 1440, vh = 1000, floating = false, phone =
     }
     if (m.rotTop && m.rotTop.length) {
       const cys = m.rotTop.map((k) => k.cy);
-      log(m.rotTop.length === 3 && Math.max(...cys) - Math.min(...cys) <= 2, `${tag}: Rotation label · dial · number box sit on ONE line (${m.rotTop.length} items, centre-line spread ${(Math.max(...cys) - Math.min(...cys)).toFixed(1)})`);
+      log(m.rotTop.length === 4 && Math.max(...cys) - Math.min(...cys) <= 2, `${tag}: Rotation label · dial · number box · 90° icons sit on ONE line (${m.rotTop.length} items, centre-line spread ${(Math.max(...cys) - Math.min(...cys)).toFixed(1)})`);
       log(m.dialBox && m.dialBox.dial[0] === m.dialBox.dial[1] && m.dialBox.dial[0] >= 28 && m.dialBox.gap >= 0, `${tag}: the dial is a round ${m.dialBox ? m.dialBox.dial.join("×") : "?"} target, number box ${m.dialBox ? m.dialBox.box.join("×") : "?"}`);
     }
     if (m.quarterBtns && m.quarterBtns.length === 2) {
-      const [a, b] = m.quarterBtns, oneRow = a.top === b.top && b.left > a.left + a.w - 1, leftAligned = a.left < 2, sized = a.w < m.quarterGroupW * 0.75 || m.quarterLabel === "compact" || m.quarterLabel === "icons";
-      log(oneRow && leftAligned && sized, `${tag}: the two 90° buttons are ${oneRow ? "ONE row, " + (leftAligned ? "left-aligned" : "NOT left-aligned") + ", sized to their text (" + a.w + " / " + b.w + ", label " + m.quarterLabel + ")" : "NOT on one row (" + a.top + " / " + b.top + ")"}`);
-      // When even the compact words exceed the row the buttons stay on ONE row (never stacked) as the two turn arrows — never cut off.
-      const over = Math.round(Math.max(b.right, a.right));
-      log(over <= 1, `${tag}: the 90° row fits its box (label tier ${m.quarterLabel}${over > 1 ? ", over by " + over : ""})`);
-      log(!a.clip && !b.clip && a.fs === b.fs && a.fw === b.fw, `${tag}: neither 90° label is clipped or wrapped`);
+      const [a, b] = m.quarterBtns, oneRow = a.top === b.top && b.left > a.left + a.w - 1;
+      log(oneRow, `${tag}: the two 90° icon buttons sit side by side on the rotation line (${a.w} / ${b.w})`);
+      const last = m.rotTop[m.rotTop.length - 1], first = m.rotTop[0];
+      log(last.right <= m.rowRight + 1 && last.right > first.left, `${tag}: the 90° icons fit inside the rotation row (over by ${Math.max(0, Math.round(last.right - m.rowRight))})`);
     }
     if (m.cropBody) log(m.cropBody.picW >= 80 && m.cropBody.picH >= 80 && m.cropBody.sameLine, `${tag}: crop picture ${m.cropBody.picW}×${m.cropBody.picH} beside Adjust (${m.cropBody.adjW} wide)`);
     if (!/^(Width|ft wide)/m.test(m.text)) log(!/\bWidth\b/.test(m.text), `${tag}: no Width box and no sheet-width readout`);

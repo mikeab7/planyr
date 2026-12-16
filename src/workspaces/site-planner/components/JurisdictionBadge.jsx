@@ -116,7 +116,7 @@ export default function JurisdictionBadge({ badge }) {
 
   if (!badge || !badge.text) return null;
   // NEW-1 (New Jersey + New York) — a NJ / NY municipality is named with its own type ("Village of Pleasantville"), never "City of …".
-  const cityWord = (c) => (isMunicipalFormState(badge.state) ? municipalDisplayFor(badge.state, c) : `City of ${c}`);
+  const cityWord = (c) => (isMunicipalFormState(badge.state, badge.tiger) ? municipalDisplayFor(badge.state, c) : `City of ${c}`);
   const age = badge.ageMs != null ? formatAge(badge.ageMs) : null;
   const title = [
     // NEW-2 — the FULL line leads the tooltip, so a shortened pill is one hover from complete.

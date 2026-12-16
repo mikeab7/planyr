@@ -70,7 +70,7 @@ import { isDwgFile, convertDwgToDxf } from "./lib/convertClient.js";
 import { uploadOverlayFile, downloadOverlayBytes, fetchOverlayBytes, fetchOverlayDataUrl, deleteOverlayObject, probeOverlayObject, MAX_BYTES as OVERLAY_MAX_BYTES } from "./lib/overlayStorage.js";
 import { fetchSiblingPlans, foreignOverlaysFor, planForeignCopy, siblingPlansAsRefs, siblingsStillHolding, identityKey as overlayIdentityKey } from "./lib/siblingOverlays.js";
 import { ftPerPointForScale, chooseOverlayScale } from "../../shared/overlay/overlayScale.js";
-import { solveSimilarityLSQ, applySimilarityToOverlay, scaleOverlayAbout, imagePointToWorld, visibleFrame, visibleCenterWorld, anchorVisibleCentre } from "../../shared/overlay/overlayPlacement.js";
+import { solveSimilarityLSQ, applySimilarityToOverlay, scaleOverlayAbout, imagePointToWorld, visibleChromePx, visibleCenterWorld, anchorVisibleCentre } from "../../shared/overlay/overlayPlacement.js";
 import { hasPrintableOverlay } from "./lib/overlayPrint.js";
 import { syncOverlayLayers, withTileRetry, ALL_LAYERS, probeService, layerVintage, identifyOverlaysAt, rasterIdentifyLayers } from "./lib/layers.js";
 // NEW-3 — the per-building floodplain answer, off the SAME geometry the mitigation ledger uses.
@@ -5915,8 +5915,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * the native path was unreachable (see lib/featureTarget.js). So both routes now call THIS, and
    * there is one decision per family to keep true.
    *
-   *   element  — grouped: drill in. locked: select only. pond: reveal + flash. else: Properties.
-   *   markup   — locked: select only. else: Properties.
+   *   element  — grouped: drill in. pond: reveal + flash. else: Properties.
+   *   markup   — Properties (locked included; lock blocks moving only).
    *   callout  — locked: select only. else the B948 LOCATION split (interior text edits in place,
    *              the border band opens Properties) — which needs the event, hence `e`.
    *   measure  — Properties, locked included (a locked measurement's panel is how you unlock it).
@@ -5932,7 +5932,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       if (!el) return false;
       if (el.groupId) { setMulti([]); setDrillId(t.id); setSel({ kind: "el", id: t.id }); return true; } // B261 drill-in
       setSel({ kind: "el", id: t.id });
-      if (el.locked) return true;                                   // locked features stay select-only
+      /* 2026-12-16 — a LOCKED element opens Properties too: lock only blocks moving/editing on the canvas, and the panel is where Unlock lives
+         (owner: a double-click on any building shows its Properties). Before, it stayed select-only, so the dock kept showing the last lot. */
       if (el.type === "pond") revealPondInspector(t.id); else openInspector(); // B875 keeps its scroll+flash
       return true;
     }
@@ -5940,7 +5941,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const m = markups.find((x) => x.id === t.id);
       if (!m) return false;
       setSel({ kind: "markup", id: t.id });
-      if (m.locked && m.kind !== "encumbrance") return true;   // a locked DEED still opens its panel: Unlock lives there (like a locked measurement)
+      // 2026-12-16 — a locked markup opens Properties like any other: lock blocks moving/editing, and Unlock lives in the panel.
       openInspector();
       return true;
     }
@@ -5960,6 +5961,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (t.kind === "parcel") {
       // NEW-5: lock only guards Edit parcels — a locked parcel still selects / opens its page.
       return openParcelPage(t.id);
+    }
+    if (t.kind === "reference") {
+      // A placed overlay: select it and dock the Overlays panel (its inspector). Without this the root resolver skipped the overlay
+      // and the double-click fell through to the lot underneath, leaving the Parcel panel up.
+      if (!sheetOverlays.some((x) => x.id === t.id)) return false;
+      setMulti([]); setSelVtx(null); setSel(null); setSelOverlay(t.id);
+      setParcelPageId(null); setSelSectionKey(null);
+      setToolMenu(false); setDockMemo(null);
+      setLeftPanel("references");
+      if (narrow) setMobileTools(false);
+      return true;
     }
     return false;
   };
@@ -7856,8 +7868,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // B750/B935 — double-click an UNLOCKED markup ALWAYS opens its Properties (never an on-canvas text
     // editor — the inline label is edited only in the Properties panel's "Inline label" field, per the
     // owner rule). Pointer capture eats the DOM dblclick, so we reconstruct the double-tap here. Locked
-    // features stay select-only.
-    if (m && (!m.locked || m.kind === "encumbrance") && isDoubleTap(e, id, sel?.kind === "markup" && sel.id === id)) {
+    // markups open it too (2026-12-16).
+    if (m && isDoubleTap(e, id, sel?.kind === "markup" && sel.id === id)) {
       featureDoubleAction({ kind: "markup", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -8060,7 +8072,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const selected = sel?.kind === "markup" && sel.id === id && multi.length <= 1;
     if (!selected) { startMoveMarkup(e, id); return; }
     e.stopPropagation();
-    if (!m.locked && isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "markup", id }, e); return; }
+    if (isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "markup", id }, e); return; }
     setEaseLabelSel(id);
     if (m.locked) return;
     const L = easeLabelOf(m)?.lab;
@@ -9938,6 +9950,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const o = sheetOverlays.find((x) => x.id === id);
     if (!o || o.locked) return;
     e.stopPropagation();
+    // A double-click (reconstructed from two presses — pointer capture eats the native dblclick) opens the Overlays panel.
+    if (isDoubleTap(e, `reference:${id}`, selOverlay === id)) { featureDoubleAction({ kind: "reference", id }, e); return; }
     const fp = p2f(e.clientX, e.clientY);
     setSel(null); setSelOverlay(id);
     drag.current = { mode: "moveSheetOverlay", id, fx: fp.x, fy: fp.y, ox: o.x, oy: o.y, ...startGate(e) };
@@ -11082,7 +11096,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // on-canvas text editor — a road's inline label is edited only in the Properties panel's "Inline
     // label" field, per the owner rule). Pointer capture eats the DOM dblclick, so we reconstruct the
     // double-tap here. Groups keep single-click = select-whole-group (drill-in stays in onElDouble).
-    if (!el.groupId && !el.locked && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
+    if (!el.groupId && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
       featureDoubleAction({ kind: "el", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -11443,7 +11457,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
        Routing it through the shared gesture is the general rule this file now enforces: chrome that
        paints above content and stops propagation either gates on its own object being selected, or
        forwards the press to `isDoubleTap` on the underlying feature. */
-    if (!el.groupId && !el.locked && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
+    if (!el.groupId && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
       featureDoubleAction({ kind: "el", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -15141,7 +15155,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           ? `ETJ boundaries: ${layerVintage("jur_etj") || "vintage unknown"}. ETJs shrink as landowners opt out (SB 2038) — screening only, verify before relying on an ETJ answer.`
           : null;
         // B689905 — carried through so the tooltip never claims a parcel that isn't there.
-        const badge = { ...b, ageMs: j.ages?.county ?? j.ages?.city ?? j.ages?.etj ?? null, sourceName: jurisdictionSourceName(b.state), etjNote, parcelBased: hasParcel };
+        const badge = { ...b, ageMs: j.ages?.county ?? j.ages?.city ?? j.ages?.etj ?? null, sourceName: jurisdictionSourceName(b.state, b.tiger), etjNote, parcelBased: hasParcel };
         /* NEW-2 — CACHE ONLY A RESOLVED ANSWER. This cache is keyed on parcel geometry and lives for
          * the session, so caching a badge whose ETJ lookup failed pinned that site to "couldn't
          * check" until a reload, on a source measured flaky at exactly this. An unresolved badge is
@@ -16297,7 +16311,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           // A GROUPED or LOCKED element is the one case startMoveEl does not pair a double-tap for,
           // so the label keeps pairing it here; every other element pairs inside startMoveEl itself
           // (same key, same wasSel) — asking twice would eat the pair.
-          if ((d.el.groupId || d.el.locked) && isDoubleTap(e, d.el.id, wasSel)) { featureDoubleAction({ kind: "el", id: d.el.id }, e); return; }
+          if (d.el.groupId && isDoubleTap(e, d.el.id, wasSel)) { featureDoubleAction({ kind: "el", id: d.el.id }, e); return; }
           // NEW-2 (2026-10-11) — A PRESS ON A LABEL IS A PRESS ON ITS ELEMENT. This handler used to
           // select and stop there, so a press that began on the sf label and dragged moved nothing
           // (the label stops the event, and nothing else armed the move). It now hands the press to
@@ -17400,24 +17414,24 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const H = o.imgH * sy * rppf;
     const cx = tl.x + W / 2, cy = tl.y + H / 2; // the overlay's own rotation pivot (the full image centre) — the group transform below
     // NEW-2 — the chrome fits the VISIBLE region: the crop rect (poly crop → its bounding box), the whole image when uncropped.
-    const vf = visibleFrame(o);
-    const w = vf.w * o.ftPerPx * rppf, h = vf.h * sy * rppf;
-    tl.x += vf.x * o.ftPerPx * rppf; tl.y += vf.y * sy * rppf;
-    const vcx = tl.x + w / 2; // visible-region centre x (the rotate handle's anchor)
+    // 2026-12-16 — a polygon crop's outline IS the polygon; scale grips sit on its own vertices; the knob hangs off its top vertex.
+    const ch = visibleChromePx(o);
+    const toS = (q) => ({ x: tl.x + q.x * o.ftPerPx * rppf, y: tl.y + q.y * sy * rppf });
+    const ringS = ch.ring.map(toS), gripS = ch.grips.map(toS), topS = toS(ch.top);
     return (
       <g data-export="skip">
         <g transform={o.rotation ? `rotate(${o.rotation} ${cx} ${cy})` : undefined}>
-          <rect x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke={PAL.accent} strokeWidth={1.5} strokeDasharray="6 4" pointerEvents="none" />
+          <polygon points={ringS.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke={PAL.accent} strokeWidth={1.5} strokeDasharray="6 4" pointerEvents="none" />
           {/* B848736 — the pinned map reference never offers resize/rotate handles: it's placed
               true-to-scale and axis-aligned from the map capture (same reason its panel row hides
               Width/Rotate/"Size to view" — see renderPanelBody's isAerialRow). */}
           {!o.locked && !ovCalib && !o.fromMap && (<>
-            {[[tl.x, tl.y], [tl.x + w, tl.y], [tl.x + w, tl.y + h], [tl.x, tl.y + h]].map(([hx, hy], hi) => (
+            {gripS.map(({ x: hx, y: hy }, hi) => (
               <rect key={`hsc${hi}`} data-handle="overlay-scale" x={hx - 5} y={hy - 5} width={10} height={10} rx={2} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
                 style={{ cursor: gripCursor(hi === 0 || hi === 3 ? -1 : 1, hi < 2 ? -1 : 1, o.rotation || 0) }} onPointerDown={(e) => startScaleOverlay(e, o.id)} />
             ))}
-            <line x1={vcx} y1={tl.y} x2={vcx} y2={tl.y - 22} stroke={PAL.accent} strokeWidth={1.5} pointerEvents="none" />
-            <circle data-handle="overlay-rotate" cx={vcx} cy={tl.y - 22} r={5.5} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
+            <line x1={topS.x} y1={topS.y} x2={topS.x} y2={topS.y - 22} stroke={PAL.accent} strokeWidth={1.5} pointerEvents="none" />
+            <circle data-handle="overlay-rotate" cx={topS.x} cy={topS.y - 22} r={5.5} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
               style={{ cursor: ROTATE_CURSOR }} onPointerDown={(e) => startRotateOverlay(e, o.id)} />
           </>)}
         </g>

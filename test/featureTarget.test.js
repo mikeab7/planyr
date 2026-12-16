@@ -57,7 +57,7 @@ describe("parsing the render's identity stamp", () => {
   });
 
   it("declares every kind the dispatcher can act on", () => {
-    expect(FEATURE_KINDS).toEqual(["el", "markup", "callout", "parcel", "measure"]);
+    expect(FEATURE_KINDS).toEqual(["el", "markup", "callout", "parcel", "measure", "reference"]);
   });
 });
 
@@ -767,4 +767,11 @@ describe("the picker is wired into the canvas's own capture-phase press handler"
     expect(SP, "Alt must win over vertex-edit mode's own context-menu capture, matching the left-click picker")
       .toMatch(/onContextMenuCapture=\{\(e\) => \{ if \(handleStackPickContext\(e\)\) return; onCanvasVtxContextCapture\(e\); \}\}/);
   });
+});
+
+import { parseFeatureKey as _pfk, resolveDoubleClickTarget as _rdt } from "../src/workspaces/site-planner/lib/featureTarget.js";
+import { test as _t, expect as _e } from "vitest";
+_t("a placed overlay (`reference:<id>`) is a double-click target, so it is not skipped for the lot beneath it", () => {
+  _e(_pfk("reference:ov1")).toEqual({ kind: "reference", id: "ov1" });
+  _e(_rdt([{ feature: "reference:ov1" }, { feature: "parcel:p1" }])).toEqual({ kind: "reference", id: "ov1" });
 });

@@ -21,7 +21,7 @@ import L from "leaflet";
 import { markGestureEnd } from "./handleGestureClock.js";
 import {
   overlayCornersFromPlacement, scalePlacement, rotatePlacement, imagePointToLatLon,
-  visibleFrame, visibleCenterPx, visibleCornersPx, anchorVisibleCentreGeo,
+  visibleFrame, visibleCenterPx, visibleCornersPx, visibleChromePx, anchorVisibleCentreGeo,
 } from "../../../shared/overlay/overlayPlacement.js";
 import { compMarkerColor } from "../../../shared/comps/lib/compMarkerIcon.js";
 import { PALETTES } from "../../../shared/theme/palette.js";
@@ -114,21 +114,25 @@ export function createPlacementHandles(map) {
   const redraw = () => {
     if (!current) { svg.style.display = "none"; return; }
     if (!overlayCornersFromPlacement(current.overlay, current.imgW, current.imgH)) { svg.style.display = "none"; return; }
-    // NEW-2 — chrome fits the VISIBLE region: the crop rect's corners (poly crop → bbox), full image when uncropped.
-    const vc = visibleCornersPx(current.overlay).map((q) => imagePointToLatLon(current.overlay, current.imgW, current.imgH, q.x, q.y));
-    if (vc.some((q) => !q)) { svg.style.display = "none"; return; }
+    // NEW-2 — chrome fits the VISIBLE region; a polygon crop's outline/click area IS the polygon (2026-12-16), its scale grips
+    // sit on the polygon's own vertices, and the rotate knob hangs off its topmost vertex. Rect/no crop: the four corners as before.
+    const ch = visibleChromePx(current.overlay);
+    const toLL = (q) => imagePointToLatLon(current.overlay, current.imgW, current.imgH, q.x, q.y);
+    const toLP = (q) => { const ll = toLL(q); return ll ? map.latLngToLayerPoint(L.latLng(ll.lat, ll.lon)) : null; };
+    const ringPts = ch.ring.map(toLP), gripPts = ch.grips.map(toLP), topPt = toLP(ch.top);
+    // the overlay's own "up" on screen, from its (unclipped) visible-box left edge
+    const bb = visibleCornersPx(current.overlay).map(toLP);
+    if (ringPts.some((q) => !q) || gripPts.some((q) => !q) || !topPt || bb.some((q) => !q)) { svg.style.display = "none"; return; }
     svg.style.display = "";
-    const [tl, tr, br, bl] = vc.map((q) => map.latLngToLayerPoint(L.latLng(q.lat, q.lon)));
-    const ring = pointsAttr([tl, tr, br, bl]);
+    const [tl, tr, br, bl] = gripPts;
+    const ring = pointsAttr(ringPts);
     moveHit.setAttribute("points", ring);
     boundary.setAttribute("points", ring);
-    const topCenter = { x: (tl.x + tr.x) / 2, y: (tl.y + tr.y) / 2 };
-    const bottomCenter = { x: (bl.x + br.x) / 2, y: (bl.y + br.y) / 2 };
-    let dx = topCenter.x - bottomCenter.x, dy = topCenter.y - bottomCenter.y;
+    let dx = (bb[0].x + bb[1].x) / 2 - (bb[3].x + bb[2].x) / 2, dy = (bb[0].y + bb[1].y) / 2 - (bb[3].y + bb[2].y) / 2;
     const len = Math.max(1e-6, Math.hypot(dx, dy));
     dx /= len; dy /= len;
-    const rp = { x: topCenter.x + dx * 24, y: topCenter.y + dy * 24 };
-    rotLine.setAttribute("x1", topCenter.x); rotLine.setAttribute("y1", topCenter.y);
+    const rp = { x: topPt.x + dx * 24, y: topPt.y + dy * 24 };
+    rotLine.setAttribute("x1", topPt.x); rotLine.setAttribute("y1", topPt.y);
     rotLine.setAttribute("x2", rp.x); rotLine.setAttribute("y2", rp.y);
     // The diamond's own "up" tracks the overlay's current rotation, so it visually reads as
     // pointing the same direction the rotate gesture would spin it further.
@@ -140,7 +144,7 @@ export function createPlacementHandles(map) {
     ]));
     // the corner arrows follow the plan's ON-SCREEN rotation (its top edge's angle), built from each grip's own axes — a fixed
     // nwse/nesw pair pointed the wrong way on any rotated plan
-    const topAngle = (Math.atan2(tr.y - tl.y, tr.x - tl.x) * 180) / Math.PI;
+    const topAngle = (Math.atan2(bb[1].y - bb[0].y, bb[1].x - bb[0].x) * 180) / Math.PI;
     const CORNER_SIGNS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     [tl, tr, br, bl].forEach((p, i) => {
       corners[i].setAttribute("x", p.x - 5.5); corners[i].setAttribute("y", p.y - 5.5);

@@ -25,7 +25,7 @@
  * "90° counterclockwise" / "90° clockwise" when the full labels would not fit, and never stack.
  *
  * ROTATION (NEW-1, 2026-10-21): label · round DIAL (drag the needle; Shift snaps 15°; one undo step per drag)
- * · number box with ▲▼ (+1° / −1°) on the top line; "Turn 90° counterclockwise" / "Turn 90° clockwise" under it, side by side.
+ * · number box with ▲▼ (+1° / −1°) · icon-only ↺ ↻ (Rotate 90° counterclockwise / clockwise), all on ONE line (amended 2026-12-16).
  * CROP (NEW-2, 2026-10-21): a switch in the section heading. Off = the heading alone; on = a picture of the
  * sheet with the area outside the crop dimmed, the kept area dashed in the Site green, and Adjust. Switching
  * off keeps the shape (`crop.off`, shared engine) so switching on brings the same shape back.
@@ -175,7 +175,7 @@ function RotationDial({ value, disabled, reason, drag, onKey }) {
 
 /* The typed rotation: [ value° ▲▼ ] — typed value commits on Enter / blur (Esc reverts, ArrowUp/Down step 1°);
  * the ▲ turns the sheet +1° (clockwise), the ▼ −1°. */
-function DegBox({ value, disabled, reason, onCommit, onStep }) {
+function DegBox({ width = 92, value, disabled, reason, onCommit, onStep }) {
   const committed = Number.isFinite(value) ? value : 0;
   const [draft, setDraft] = useState(formatDeg(committed));
   const editing = useRef(false);
@@ -191,7 +191,7 @@ function DegBox({ value, disabled, reason, onCommit, onStep }) {
   };
   const step = (d) => { editing.current = false; onStep(d); };
   return (
-    <NumberBox width={92} disabled={disabled} testid="overlay-rot-box" style={{ border: LINE }}
+    <NumberBox width={width} disabled={disabled} testid="overlay-rot-box" style={{ border: LINE }}
       onUp={() => step(1)} onDown={() => step(-1)} upLabel="Increase rotation 1 degree" downLabel="Decrease rotation 1 degree"
       upTitle={disabled ? reason : undefined} downTitle={disabled ? reason : undefined} upTestid="overlay-rot-plus" downTestid="overlay-rot-minus" upGlyph={<Chevron up />} downGlyph={<Chevron />}>
       <span role="group" aria-label="Rotation" title={disabled ? reason : undefined} style={{ display: "inline-flex", alignItems: "center", flex: "1 1 auto", minWidth: 0, paddingRight: SPACE.xs }}>
@@ -212,46 +212,20 @@ function DegBox({ value, disabled, reason, onCommit, onStep }) {
   );
 }
 
-/* The two quarter-turn buttons: ONE compact row, left-aligned, each as wide as its own text — never stacked. The label
- * steps down only as far as the panel's width forces it: "Turn 90° …" (full) → "90° …" (short) → "90° …" with no icon and
- * tighter padding (compact) → the two turn arrows alone (icons — only where even the compact words would be cut off by the
- * panel edge: the narrowest panel and a phone). The full words stay in aria-label and title at every step. The decision is a measurement
- * (ResizeObserver on the row's box + hidden copies of both label sets), not a CSS guess. */
+/* The two quarter-turn buttons: icon-only ↺ / ↻ (2026-12-16, owner: "just use the sign, and put it to the right of the rotation
+ * box so we are only using one line"). They sit on the SAME line as label · dial · number box; the words live in aria-label and
+ * title ("Rotate 90° counterclockwise" / "Rotate 90° clockwise"). */
 const QUARTERS = [
-  { testid: "overlay-rot-ccw90", full: "Turn 90° counterclockwise", short: "90° counterclockwise", delta: -90, Icon: RotL },
-  { testid: "overlay-rot-cw90", full: "Turn 90° clockwise", short: "90° clockwise", delta: 90, Icon: RotR },
+  { testid: "overlay-rot-ccw90", full: "Rotate 90° counterclockwise", delta: -90, Icon: RotL },
+  { testid: "overlay-rot-cw90", full: "Rotate 90° clockwise", delta: 90, Icon: RotR },
 ];
-const QUARTER_LEVELS = ["full", "short", "compact", "icons"];
-function QuarterTurns({ onTurn, keyId }) {
-  const boxRef = useRef(null);
-  const [level, setLevel] = useState("full");
-  const GAP = SPACE.sm, BORDER = 2, ICON = 14;
-  const padFor = (l) => (l === "full" || l === "short" ? 10 : 8);
-  useIsoLayoutEffect(() => {
-    const box = boxRef.current;
-    if (!box) return undefined;
-    const measure = () => {
-      const width = (kind) => Array.from(box.querySelectorAll(`[data-quarter-probe="${kind}"]`)).map((p) => p.getBoundingClientRect().width);
-      const need = (l) => (l === "icons" ? QUARTERS.length * (ICON + 2 * padFor(l) + BORDER) : width(l === "full" ? "full" : "short").reduce((n, w) => n + w + (l === "compact" ? 0 : ICON + SPACE.xs) + 2 * padFor(l) + BORDER, 0)) + GAP;
-      setLevel(QUARTER_LEVELS.find((l) => box.clientWidth >= need(l) - 0.5) || "icons");
-    };
-    measure();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (ro) ro.observe(box);
-    const fonts = document.fonts && document.fonts.ready;
-    if (fonts) fonts.then(measure).catch(() => {});
-    return () => { if (ro) ro.disconnect(); };
-  }, [keyId]);
+function QuarterTurns({ onTurn }) {
   return (
-    <div ref={boxRef} data-testid="overlay-quarter-group" data-label={level}
-      style={{ position: "relative", display: "flex", flexWrap: "nowrap", justifyContent: "flex-start", gap: GAP, minWidth: 0 }}>
-      {QUARTERS.map(({ testid, full, short: sh, delta, Icon }) => (
-        <Button key={testid} variant="ghost" size="md" style={{ ...btnCompact, flex: "none", padding: `0 ${padFor(level)}px` }} data-testid={testid}
-          aria-label={full} title={full} onClick={() => onTurn(delta)}>{(level === "full" || level === "short" || level === "icons") && <Icon />}{level === "full" ? full : level === "icons" ? null : sh}</Button>
+    <div data-testid="overlay-quarter-group" data-label="icons" style={{ display: "flex", flexWrap: "nowrap", gap: SPACE.xs, flex: "none" }}>
+      {QUARTERS.map(({ testid, full, delta, Icon }) => (
+        <Button key={testid} variant="ghost" size="md" style={{ ...btnCompact, flex: "none", width: H, padding: 0 }} data-testid={testid}
+          aria-label={full} title={full} onClick={() => onTurn(delta)}><Icon /></Button>
       ))}
-      {["full", "short"].flatMap((kind) => QUARTERS.map(({ testid, full, short: sh }) => (
-        <span key={`${kind}-${testid}`} aria-hidden="true" data-quarter-probe={kind} style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", whiteSpace: "nowrap", fontSize: C, fontWeight: 400, left: 0, top: 0 }}>{kind === "full" ? full : sh}</span>
-      )))}
     </div>
   );
 }
@@ -269,10 +243,23 @@ function RotationRow({ o, h }) {
     patch: (deg, hist) => hRef.current.onPatch(oRef.current.id, { rotation: deg }, hist),
   }), []);
   const turn = (d) => h.onPatch(o.id, { rotation: stepRotation(rot, d) });
+  // At the narrowest panel (and a phone) the word "Rotation" is dropped (the dial and box keep their aria-labels) so the dial, box and the two
+  // turn icons still fit on ONE line. Measured on the row's own box, never the window.
+  const rowRef = useRef(null);
+  const [tight, setTight] = useState(false);
+  useIsoLayoutEffect(() => {
+    const el = rowRef.current;
+    if (!el) return undefined;
+    const m = () => setTight(el.clientWidth < 250);
+    m();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(m) : null;
+    if (ro) ro.observe(el);
+    return () => { if (ro) ro.disconnect(); };
+  }, []);
   return (
-    <div data-testid="overlay-rotation-row" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
-      <div style={{ display: "flex", alignItems: "center", gap: SPACE.md }}>
-        <span style={{ ...valueStyle, color: "var(--text-secondary)", flex: "none" }}>Rotation</span>
+    <div ref={rowRef} data-testid="overlay-rotation-row" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "nowrap", minWidth: 0 }}>
+        {!tight && <span style={{ ...valueStyle, color: "var(--text-secondary)", flex: "none" }}>Rotation</span>}
         <RotationDial value={rot} drag={drag}
           onKey={(e) => {
             const next = dialKeyAngle(rot, e.key, e.shiftKey);
@@ -280,9 +267,9 @@ function RotationRow({ o, h }) {
             e.preventDefault(); e.stopPropagation();
             h.onPatch(o.id, { rotation: next }, !e.repeat);   // a held key is ONE undo step
           }} />
-        <DegBox value={rot} onCommit={(deg) => h.onPatch(o.id, { rotation: deg })} onStep={turn} />
+        <DegBox width={tight ? 78 : 92} value={rot} onCommit={(deg) => h.onPatch(o.id, { rotation: deg })} onStep={turn} />
+        <QuarterTurns onTurn={turn} />
       </div>
-      <QuarterTurns onTurn={turn} keyId={o.id} />
     </div>
   );
 }
@@ -324,7 +311,7 @@ function ScaleModeSwitch({ mode, onMode }) {
     );
   };
   return (
-    <div role="group" aria-label="Scale entry" style={{ display: "inline-flex", alignSelf: "flex-start", boxSizing: "border-box", height: H, padding: 1, border: LINE, borderRadius: RADIUS.sm, background: "var(--surface-raised)" }}>
+    <div role="group" aria-label="Scale entry" style={{ display: "inline-flex", flex: "none", boxSizing: "border-box", height: H, padding: 1, border: LINE, borderRadius: RADIUS.sm, background: "var(--surface-raised)" }}>
       {seg("preset", "Preset")}{seg("custom", "Custom")}
     </div>
   );
@@ -347,10 +334,10 @@ export function ScaleTools({ o, onApply }) {
     onApply(fpi);
   };
   return (
-    <div data-testid="overlay-scale-tools" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+    <div data-testid="overlay-scale-tools" style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm, minWidth: 0 }}>
       <ScaleModeSwitch mode={mode} onMode={(m) => { setMode(m); setBad(false); setDirty(false); if (m === "custom") setDraft(roundFpi(curFpi)); }} />
       {mode === "preset" ? (
-        <select data-testid="overlay-scale-preset" aria-label="Scale" style={{ ...inputStyle, fontFamily: "inherit", width: "100%" }} value={selVal}
+        <select data-testid="overlay-scale-preset" aria-label="Scale" style={{ ...inputStyle, fontFamily: "inherit", flex: "1 1 130px", minWidth: 0, width: "auto" }} value={selVal}
           onChange={(e) => {
             const v = e.target.value;
             if (v === "sheet" && detected) { onApply(detected); return; }
@@ -363,7 +350,7 @@ export function ScaleTools({ o, onApply }) {
           <optgroup label="Architectural">{SCALE_PRESETS.filter((p) => p.group === "Architectural").map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</optgroup>
         </select>
       ) : (
-        <div data-testid="overlay-scale-custom" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: SPACE.xs, minWidth: 0 }}>
+        <div data-testid="overlay-scale-custom" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: SPACE.xs, minWidth: 0, flex: "1 1 170px" }}>
           <span style={{ ...valueStyle, flex: "none" }}>1" =</span>
           <input {...NO_AUTOFILL} data-testid="overlay-scale-custom-input" aria-label="Feet per inch" aria-invalid={bad || undefined} inputMode="decimal" value={draft}
             style={{ ...inputStyle, flex: "none", width: 92, ...(bad ? { borderColor: WARN, color: WARN } : null) }}
