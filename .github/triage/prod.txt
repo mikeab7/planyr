@@ -1,0 +1,11 @@
+e2e/parcel-escape-during-split.spec.js
+e2e/parcel-split-complex-cut.spec.js
+e2e/deed-promote-to-parcel.spec.js
+e2e/dim-callout-edit.spec.js
+e2e/layer-point-hover-identify.spec.js
+e2e/layers-card-divider-gap.spec.js
+e2e/road-connect-eval-fixes.spec.js
+e2e/model-command-palette.spec.js
+e2e/module-keepalive.spec.js
+e2e/building-number-panel.spec.js
+e2e/wall-parking-buildup.spec.js
