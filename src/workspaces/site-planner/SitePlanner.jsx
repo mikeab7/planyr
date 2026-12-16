@@ -5916,7 +5916,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * there is one decision per family to keep true.
    *
    *   element  — grouped: drill in. pond: reveal + flash. else: Properties.
-   *   markup   — locked: select only. else: Properties.
+   *   markup   — Properties (locked included; lock blocks moving only).
    *   callout  — locked: select only. else the B948 LOCATION split (interior text edits in place,
    *              the border band opens Properties) — which needs the event, hence `e`.
    *   measure  — Properties, locked included (a locked measurement's panel is how you unlock it).
@@ -5941,7 +5941,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const m = markups.find((x) => x.id === t.id);
       if (!m) return false;
       setSel({ kind: "markup", id: t.id });
-      if (m.locked && m.kind !== "encumbrance") return true;   // a locked DEED still opens its panel: Unlock lives there (like a locked measurement)
+      // 2026-12-16 — a locked markup opens Properties like any other: lock blocks moving/editing, and Unlock lives in the panel.
       openInspector();
       return true;
     }
@@ -7868,8 +7868,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // B750/B935 — double-click an UNLOCKED markup ALWAYS opens its Properties (never an on-canvas text
     // editor — the inline label is edited only in the Properties panel's "Inline label" field, per the
     // owner rule). Pointer capture eats the DOM dblclick, so we reconstruct the double-tap here. Locked
-    // features stay select-only.
-    if (m && (!m.locked || m.kind === "encumbrance") && isDoubleTap(e, id, sel?.kind === "markup" && sel.id === id)) {
+    // markups open it too (2026-12-16).
+    if (m && isDoubleTap(e, id, sel?.kind === "markup" && sel.id === id)) {
       featureDoubleAction({ kind: "markup", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -8072,7 +8072,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const selected = sel?.kind === "markup" && sel.id === id && multi.length <= 1;
     if (!selected) { startMoveMarkup(e, id); return; }
     e.stopPropagation();
-    if (!m.locked && isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "markup", id }, e); return; }
+    if (isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "markup", id }, e); return; }
     setEaseLabelSel(id);
     if (m.locked) return;
     const L = easeLabelOf(m)?.lab;
