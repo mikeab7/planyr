@@ -350,10 +350,10 @@ export function ScaleTools({ o, onApply }) {
           <optgroup label="Architectural">{SCALE_PRESETS.filter((p) => p.group === "Architectural").map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</optgroup>
         </select>
       ) : (
-        <div data-testid="overlay-scale-custom" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: SPACE.xs, minWidth: 0, flex: "1 1 170px" }}>
+        <div data-testid="overlay-scale-custom" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: SPACE.xs, minWidth: 0, flex: "1 1 auto" }}>
           <span style={{ ...valueStyle, flex: "none" }}>1" =</span>
           <input {...NO_AUTOFILL} data-testid="overlay-scale-custom-input" aria-label="Feet per inch" aria-invalid={bad || undefined} inputMode="decimal" value={draft}
-            style={{ ...inputStyle, flex: "none", width: 92, ...(bad ? { borderColor: WARN, color: WARN } : null) }}
+            style={{ ...inputStyle, flex: "none", width: 76, ...(bad ? { borderColor: WARN, color: WARN } : null) }}
             onChange={(e) => { setDraft(e.target.value); setBad(false); setDirty(true); }}
             onBlur={(e) => commit(e.currentTarget.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); /* B2671335: Enter commits through the blur and leaves the box */ } else if (e.key === "Escape") { setDraft(roundFpi(curFpi)); setBad(false); setDirty(false); } }} />
