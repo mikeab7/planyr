@@ -97,7 +97,7 @@ test.describe("delete is unconditional and never silent (logged out)", () => {
     const b = await drawBuilding(page, 0.3, 0.35, 0.55, 0.5);
     await select(page, b);
     await page.mouse.click(b.cx, b.cy, { button: "right" });
-    await page.getByRole("button", { name: /^Delete$/ }).last().click();
+    await page.getByRole("button", { name: /^Delete(\s+(Del|Delete))?$/ }).last().click();
     await expect.poll(() => buildings(page)).toBe(0);
   });
 
