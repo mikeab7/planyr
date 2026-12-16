@@ -147,10 +147,10 @@ for (const locked of [false, true]) {
       expect(await boxRotation(page)).toBe(45); expect(await canvasRotation(page)).toBe(45);
       await box.fill("200"); await box.press("Escape"); await settle(page);
       expect(await boxRotation(page), "Esc reverts a half-typed value").toBe(45);
-      await page.getByRole("button", { name: "Turn 90° clockwise" }).click(); await settle(page);
+      await page.getByRole("button", { name: "Rotate 90° clockwise" }).click(); await settle(page);
       expect(await boxRotation(page)).toBe(135);
-      await page.getByRole("button", { name: "Turn 90° counterclockwise" }).click();
-      await page.getByRole("button", { name: "Turn 90° counterclockwise" }).click(); await settle(page);
+      await page.getByRole("button", { name: "Rotate 90° counterclockwise" }).click();
+      await page.getByRole("button", { name: "Rotate 90° counterclockwise" }).click(); await settle(page);
       expect(await boxRotation(page)).toBe(315);
       expect(near(await canvasRotation(page), 315, 0.01)).toBe(true);
       await stored(page, "dialcrop-" + (locked ? "locked" : "free"), (o) => o.rotation === 315 && !!o.locked === locked);   // saved, and the lock untouched by any of it

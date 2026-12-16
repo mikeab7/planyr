@@ -63,31 +63,21 @@ for (const locked of [false, true]) {
   const tag = locked ? "locked" : "unlocked";
   test.describe(`${tag} overlay`, () => {
     for (const [name, leftWidth] of [["narrowest", 240], ["widest", 620]]) {
-      test(`NEW-1 · 90° buttons: one row, left-aligned, each turns the sheet (${name} panel)`, async ({ page }) => {
+      test(`NEW-1 · 90° icon buttons: on the rotation line, each turns the sheet (${name} panel)`, async ({ page }) => {
         await openPlan(page, { locked, leftWidth });
-        const ccw = T(page, "overlay-rot-ccw90"), cw = T(page, "overlay-rot-cw90"), group = T(page, "overlay-quarter-group");
-        const [a, b, g, dial] = await Promise.all([ccw.boundingBox(), cw.boundingBox(), group.boundingBox(), T(page, "overlay-rot-dial").boundingBox()]);
+        const ccw = T(page, "overlay-rot-ccw90"), cw = T(page, "overlay-rot-cw90");
+        const [a, b, dial, box] = await Promise.all([ccw.boundingBox(), cw.boundingBox(), T(page, "overlay-rot-dial").boundingBox(), T(page, "overlay-rot-box").boundingBox()]);
         expect(Math.abs(a.y - b.y), "same row").toBeLessThan(1);
         expect(b.x, "side by side, ccw first").toBeGreaterThan(a.x + a.width - 1);
-        expect(a.x - g.x, "left-aligned in the group").toBeLessThan(2);
-        expect(a.y, "under the rotation line").toBeGreaterThan(dial.y + dial.height - 4);
-        const overshoot = Math.round(b.x + b.width - (g.x + g.width));
-        console.log(`[${tag}] ${name}: group ${Math.round(g.width)} wide, label tier "${await group.getAttribute("data-label")}", second button ends ${overshoot} past the group's edge`);
-        if (name === "narrowest") {
-          // The owner's stated limit: at the narrowest panel even the shortest wording is wider than the row. The buttons stay on ONE
-          // row (never stacked) and, rather than be cut off by the panel edge, drop to the two turn arrows (full wording in aria-label/title).
-          expect(await group.getAttribute("data-label")).toBe("icons");
-          expect(overshoot, "never cut off by the panel edge").toBeLessThanOrEqual(1);
-        } else {
-          expect(overshoot, "fits inside the group").toBeLessThanOrEqual(1);
-          expect(await group.getAttribute("data-label")).toBe("full");
-          expect(await ccw.innerText()).toBe("Turn 90° counterclockwise");
-          expect(a.width, "sized to its text, not half the panel").toBeLessThan(g.width / 2 + 20);
-        }
-        expect(await ccw.getAttribute("aria-label")).toBe("Turn 90° counterclockwise");
-        expect(await cw.getAttribute("title")).toBe("Turn 90° clockwise");
-        const text = (await ccw.innerText()).trim();
-        expect(name === "narrowest" ? text === "" : /^(Turn )?90° counterclockwise$/.test(text)).toBe(true);
+        expect(a.x, "to the right of the number box").toBeGreaterThan(box.x + box.width - 1);
+        expect(Math.abs((a.y + a.height / 2) - (dial.y + dial.height / 2)), "on the dial's line").toBeLessThan(3);
+        const row = await T(page, "overlay-rotation-row").boundingBox();
+        const overshoot = Math.round(b.x + b.width - (row.x + row.width));
+        console.log(`[${tag}] ${name}: second button ends ${overshoot} past the rotation row's edge`);
+        expect(overshoot, "never cut off by the panel edge").toBeLessThanOrEqual(1);
+        expect(await ccw.getAttribute("aria-label")).toBe("Rotate 90° counterclockwise");
+        expect(await cw.getAttribute("title")).toBe("Rotate 90° clockwise");
+        expect((await ccw.innerText()).trim(), "icon only").toBe("");
         await cw.click(); await page.waitForTimeout(250);
         expect(await boxRotation(page)).toBe(90); expect(await canvasRotation(page)).toBe(90);
         await ccw.click(); await ccw.click(); await page.waitForTimeout(250);
@@ -132,7 +122,8 @@ for (const locked of [false, true]) {
         expect(tail.x + tail.width, "closing ' inside the section").toBeLessThanOrEqual(sec.x + sec.width + 0.5);
         expect(input.width, "a short box, not the panel's full width").toBeLessThan(sec.width / 2);
         expect(tail.x - (input.x + input.width), "the ' sits right beside the box").toBeLessThan(16);
-        expect(Math.abs(row.x - sw.x), "left-aligned under Preset | Custom").toBeLessThan(12);
+        expect(row.x, "to the right of Preset | Custom").toBeGreaterThan(sw.x + sw.width - 1);
+        expect(Math.abs((row.y + row.height / 2) - (sw.y + sw.height / 2)), "on the same line as Preset | Custom").toBeLessThan(4);
         expect(await box.getAttribute("aria-invalid"), "a valid value is never flagged").toBeNull();
       }
       for (const [typed, want] of [["50", 50], ["1\" = 45'", 45], ["1:480", 40], ["1/8\" = 1'-0\"", 8], ["37.5", 37.5]]) {
