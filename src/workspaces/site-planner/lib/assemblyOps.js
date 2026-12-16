@@ -130,6 +130,11 @@ export const stackCountIn = (arr, b, side) => { const c = findCourtIn(arr, b, si
 // Is this element a member of a dock-zone stack, and which zone (0 court / 1 trailer / 2 buffer)?
 export const isDockZone = (el) => !!el && !el.points && !!(el.truckCourt || el.forCourt || el.forTrailer);
 
+// A layer appended outward on a dock wall from the Building panel's "Docks & walls" strip (a repeat trailer row, a buffer, a walk,
+// a road): bonded by `prevZone` + `stackSide`, never `forCourt`/`forTrailer`. Its resize must pin its length exactly like the first
+// trailer row's (or the next relayout re-derives the full span and the shrink "reverts").
+export const isChainLayerEl = (el) => !!el && !el.points && !el.dogEar && !!el.prevZone && !!el.noFit && !!el.stackSide && !!el.attachedTo;
+
 export const zoneIndexOf = (el) => (el.truckCourt ? 0 : el.forCourt ? 1 : 2);
 
 // NEW-1 — the dock-layer Properties panel also covers a BUFFER added from the Building panel's "Docks & walls" strip
@@ -428,7 +433,7 @@ export const refitChildrenIn = (a, buildingId, nb, kids, opts = {}, settings) =>
     // truck court in to the new clear face between the (now-resized) bump-outs.
     const host = next.find((x) => x.id === resized.attachedTo);
     if (host) { next = relayoutBumpSidewalks(next, host); next = relayoutSideIn(next, host, resized.dogEar.side, settings); }
-  } else if (resized && (resized.truckCourt || resized.forCourt || resized.forTrailer)) {
+  } else if (resized && (resized.truckCourt || resized.forCourt || resized.forTrailer || isChainLayerEl(resized))) {
     const b = next.find((x) => x.id === resized.attachedTo);
     const side = zoneSideOf(next, resized);
     if (b && side) {
