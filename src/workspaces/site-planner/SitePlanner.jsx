@@ -245,7 +245,7 @@ import { remapBondRefs, carryHostRoleTags } from "./lib/bondRemap.js";
 import { SETBACK_CHIP, setbackChipPlateW, setbackChipSpawn, numEditBox } from "./lib/numEditBox.js";
 import NumEditField from "./components/NumEditField.jsx";
 import { RailSplit, RailHeading } from "./components/RailSplit.jsx";
-import { roadPill, parkingPill, buildingPill, RAIL } from "./lib/toolRailModel.js";
+import { roadPill, roadDrawSpec, roadDrawLabel, parkingPill, buildingPill, RAIL } from "./lib/toolRailModel.js";
 import { usePalette } from "../../shared/theme/ThemeProvider.jsx";
 import { NUM_FONT, TABULAR_NUMS } from "../../shared/theme/typography.js";
 import { pickInMarquee, hasSelMod, nextSelection } from "../../shared/markup/selection.js";
@@ -9518,8 +9518,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // ACTIVE section (set via "Design cross-section..." in the width flyout) applies to every road
     // drawn until cleared. Neither present → the plain single-width road exactly as before.
     const xsection = (seed && seed.xsection) || roadXSection || null;
-    const travelW = xsection ? Math.max(1, curbToCurbWidth(xsection))
-      : seed && +seed.travelW > 0 ? +seed.travelW : (roadWidth !== "free" && +roadWidth > 0 ? +roadWidth : 24);
+    const { travelW } = roadDrawSpec({ roadWidth, xsection, seed, curbToCurb: curbToCurbWidth });
     const roadClass = seed && seed.roadClass ? seed.roadClass : DEFAULT_ROAD_CLASS;
     const defR = classDefaultRadius(roadClassOf(settings, roadClass));
     const vtx = raw.map((_, i) => (i === 0 || i === raw.length - 1) ? {} : { treatment: "arc", radius: defR });
@@ -22747,24 +22746,27 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   );
                 }
                 const curb = +settings.roadCurb || CURB;
-                const travelW = roadWidth !== "free" && +roadWidth > 0 ? +roadWidth : 24;
+                const drawSpec = roadDrawSpec({ roadWidth, xsection: roadXSection, curbToCurb: curbToCurbWidth, designatedRow: designatedRowFt });
+                const travelW = drawSpec.travelW;
                 const defR = classDefaultRadius(roadClassOf(settings, DEFAULT_ROAD_CLASS));
                 const vtx = all.map((_, i) => (i === 0 || i === all.length - 1) ? {} : { treatment: "arc", radius: defR });
                 const dense = roadCenterline(all, vtx, { defaultRadius: defR });
                 const ring = bufferPolyline(dense, travelW + 2 * curb);
+                const rowRing = drawSpec.rowFt && drawSpec.rowFt > travelW + 2 * curb ? bufferPolyline(dense, drawSpec.rowFt) : null;
                 const centerStr = dense.map((p) => { const c = f2p(p); return `${c.x},${c.y}`; }).join(" ");
                 let total = 0; for (let i = 1; i < dense.length; i++) total += Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y);
                 const lp = f2p(all[all.length - 1]);
                 return (
                   <g pointerEvents="none">
                     {ring && ring.length >= 3 && <polygon points={ring.map((p) => { const c = f2p(p); return `${c.x},${c.y}`; }).join(" ")} fill={typeStyle("road", settings).fill} fillOpacity={0.4} stroke={PAL.accent} strokeWidth={1.25} strokeDasharray="5 4" />}
+                    {rowRing && rowRing.length >= 3 && <polygon points={rowRing.map((p) => { const c = f2p(p); return `${c.x},${c.y}`; }).join(" ")} fill="none" stroke={PAL.accent} strokeWidth={1} strokeDasharray="2 5" opacity={0.7} />}
                     <polyline points={centerStr} fill="none" stroke={PAL.accent} strokeWidth={1} strokeDasharray="4 4" />
                     {draftRoadPts.map((p, i) => { const c = f2p(p); return <circle key={i} cx={c.x} cy={c.y} r={i === 0 ? 5 : 3.5} fill={i === 0 ? PAL.paper : PAL.accent} stroke={PAL.accent} strokeWidth={1.5} />; })}
                     {/* B750096 — the live dims readout is genuinely useful mid-draw (CAD/Bluebeam both
                         do this), so it stays near the cursor — but offset up-and-right of the point,
                         never centered ON it, and pointerEvents:none (inherited from the wrapping <g>
                         above) so it can never be a click target. */}
-                    {total > 1 && <text x={lp.x + 14} y={lp.y - 12} textAnchor="start" fontSize="11.5" fontFamily={NUM_FONT} fontVariantNumeric={TABULAR_NUMS} fill={PAL.accent} stroke={PAL.paper} strokeWidth={3} paintOrder="stroke" fontWeight="700">{f0(travelW)}′ wide · {f0(total)}′ long</text>}
+                    {total > 1 && <text x={lp.x + 14} y={lp.y - 12} textAnchor="start" fontSize="11.5" fontFamily={NUM_FONT} fontVariantNumeric={TABULAR_NUMS} fill={PAL.accent} stroke={PAL.paper} strokeWidth={3} paintOrder="stroke" fontWeight="700">{roadDrawLabel({ travelW, rowFt: drawSpec.rowFt, lengthFt: total })}</text>}
                     {magnet && (() => { const c = f2p(magnet); return <g><circle cx={c.x} cy={c.y} r={9} fill="none" stroke={SEL_BLUE} strokeWidth={2.5} /><circle cx={c.x} cy={c.y} r={3.5} fill={SEL_BLUE} /></g>; })()}
                     {/* B750096 — the ✓ Done control used to live HERE, glued to the last placed vertex
                         with pointerEvents:all, which put a real click target exactly where the next
@@ -25186,7 +25188,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               onSavePreset={(next) => commitUserPrefs((p) => ({ ...p, roadCrossSectionPresets: next }))}
               onCancel={() => setXsDialog(null)}
               onApply={(xsection) => {
-                if (xsDialog.mode === "edit" && editEl) setRoadXSection(editEl, xsection);
+                if (xsDialog.mode === "edit" && editEl) { setRoadXSection(editEl, xsection); setRoadXSectionTool(xsection); } // last-designed section also becomes the Road tool's active one
                 else { setRoadXSectionTool(xsection); selectTool("road"); }
                 setXsDialog(null);
               }}
