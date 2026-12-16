@@ -13917,6 +13917,43 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     GridView: [() => GridView]
   });
 
+  // src/workspaces/scheduler/page/undoTrail.js
+  var TRAIL_DAYS = 7;
+  var TRAIL_LIMIT = 200;
+  var SKIP_LABELS = /* @__PURE__ */ new Set(["stale-block", "safety-block"]);
+  function canon(v) {
+    if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+    if (v && typeof v === "object") {
+      return "{" + Object.keys(v).filter((k) => v[k] !== void 0).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+    }
+    return JSON.stringify(v);
+  }
+  function trailRows(rows, now = Date.now()) {
+    if (!Array.isArray(rows)) return [];
+    const cutoff = now - TRAIL_DAYS * 864e5;
+    return rows.filter((r) => r && !SKIP_LABELS.has(r.label) && new Date(r.created_at).getTime() >= cutoff).sort((a, b) => a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0);
+  }
+  async function nextDifferent(rows, idx, currentCanon, fetchValue) {
+    let i = idx;
+    while (i < rows.length) {
+      const row = rows[i];
+      const text = await fetchValue(row);
+      if (text == null) return { idx: i, failed: true };
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        i++;
+        continue;
+      }
+      i++;
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.tasks)) continue;
+      if (canon(parsed) === currentCanon) continue;
+      return { idx: i, parsed, row };
+    }
+    return { idx: i, none: true };
+  }
+
   // src/workspaces/scheduler/page/viewState.js
   var VIEW_TAB_KEYS = ["aPid", "view", "section"];
   var VIEW_PREF_KEYS = [
@@ -19594,8 +19631,69 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     const prevHolKey = useRef14(null);
     const skipHolRecasc = useRef14(false);
     const prevHealthKey = useRef14(null);
+    const trailRef = useRef14({ pid: null, rows: null, idx: 0, busy: false });
+    const [trailTick, setTrailTick] = useState15(0);
+    const trailAvailable = () => {
+      const t = trailRef.current;
+      return !!(t.rows && t.idx < t.rows.length);
+    };
+    const undoFromTrail = async () => {
+      const t = trailRef.current, d0 = dataRef.current;
+      const pid = d0 && d0.aPid;
+      if (t.busy || pid == null || t.pid !== pid || !t.rows || !d0.projects || !d0.projects[pid]) return;
+      t.busy = true;
+      try {
+        const startProj = d0.projects[pid];
+        const cur = canon(stripViewState({ ...d0, projects: { [pid]: startProj } }).projects[pid]);
+        const found = await nextDifferent(t.rows, t.idx, cur, (row) => window.storage.getHistoryValue(row.id));
+        t.idx = found.idx;
+        if (found.failed) {
+          showToast("Couldn't load an earlier saved version. Try again in a moment.", { type: "error" });
+          return;
+        }
+        if (found.none) {
+          showToast("No earlier saved version in the last 7 days.", { type: "info" });
+          return;
+        }
+        const d1 = dataRef.current;
+        if (!d1 || !d1.projects || d1.projects[pid] !== startProj) return;
+        if (future.current.length === 0) {
+          const ok = await window.storage.snapshotNow(d1, "pre-undo", [pid]);
+          if (!ok) {
+            showToast("Couldn't save your current version first, so Undo was not applied.", { type: "error" });
+            t.idx = Math.max(0, found.idx - 1);
+            return;
+          }
+        }
+        const next = applyTaskFocus({ ...d1, projects: { ...d1.projects, [pid]: { ...found.parsed, id: startProj.id } } });
+        future.current = [...future.current, d1];
+        isUndoing.current = true;
+        setData(next);
+      } finally {
+        t.busy = false;
+        setTrailTick((n) => n + 1);
+      }
+    };
+    useEffect14(() => {
+      const pid = data && data.aPid;
+      if (pid == null || !window.storage || !window.storage.scheduleRowsAuthoritative || !window.storage.getHistory) return;
+      if (trailRef.current.pid === pid) return;
+      trailRef.current = { pid, rows: null, idx: 0, busy: false };
+      let alive = true;
+      window.storage.getHistory("schedule:" + pid, TRAIL_LIMIT).then((rows) => {
+        if (!alive || trailRef.current.pid !== pid) return;
+        trailRef.current.rows = rows ? trailRows(rows) : [];
+        setTrailTick((n) => n + 1);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [data && data.aPid, !!data]);
     const undoNow = () => {
-      if (history.current.length === 0) return;
+      if (history.current.length === 0) {
+        undoFromTrail();
+        return;
+      }
       const prev = history.current[history.current.length - 1];
       history.current = history.current.slice(0, -1);
       future.current = [...future.current, dataRef.current];
@@ -21424,7 +21522,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         fileLinked: !!fileLinked,
         // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
         // which the capture effect above has already updated in this same commit (it is declared earlier).
-        canUndo: history.current.length > 0,
+        canUndo: history.current.length > 0 || trailAvailable(),
         canRedo: future.current.length > 0,
         // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
         // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
@@ -21458,7 +21556,8 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       automationOpen,
       contactsOpen,
       formatOpen,
-      historyOpen
+      historyOpen,
+      trailTick
     ]);
     useEffect14(() => {
       if (!inShell) return;
