@@ -11,7 +11,7 @@
  *    instead of the county gap — here every other ArcGIS server is held open and never answered;
  *  · a click before the nationwide county polygons were resident could not name the county and fell to the generic message —
  *    here that one asset is delayed past the click (on the merged build this printed the owner's exact sentence).
- * KNOWN-GOOD ARM: MS Webster (just outside the radius, never wired) has said its own gap sentence since before this work.
+ * KNOWN-GOOD ARM: MO Pemiscot (an owner-accepted gap; MS Webster held this role until Mississippi's MARIS wiring) says its own gap sentence.
  */
 import { test, expect } from "@playwright/test";
 
@@ -70,11 +70,14 @@ const body = (page) => page.evaluate(() => document.body.innerText);
 test.describe("Memphis radius — the no-project lot picker: Shelby selects a lot, a county with no source names itself", () => {
   test.setTimeout(60_000);
 
-  test("KNOWN-GOOD ARM — MS Webster (never wired) says its own gap", async ({ page }) => {
+  /* The known-good arm used to be MS Webster, but Mississippi NEW-1 (2026-10-16, counties.js MS_MARIS_ROWS_B "the other 57
+   * counties (all 82 now)") wired Webster through the MARIS statewide layer, so it no longer has a gap to name. Pemiscot MO is
+   * one of the owner-accepted gaps (parcelGaps.js: "Fulton KY, New Madrid and Pemiscot MO") and plays the same role. */
+  test("KNOWN-GOOD ARM — MO Pemiscot (owner-accepted gap, never wired) says its own gap", async ({ page }) => {
     await openMap(page);
     await page.waitForTimeout(2500); // polygons resident
-    await pickAt(page, 33.5409, -89.2631);
-    await expect.poll(() => body(page), { timeout: 15_000 }).toMatch(/Planyr hasn't found a public parcel map it can use for Webster County/);
+    await pickAt(page, 36.22, -89.78); // between Hayti and Steele, inside Pemiscot County
+    await expect.poll(() => body(page), { timeout: 15_000 }).toMatch(/Planyr hasn't found a public parcel map it can use for Pemiscot County/);
   });
 
   test("the owner's spot (airport east, Shelby) — the Shelby Assessor source answers and ONE lot is selected", async ({ page }) => {

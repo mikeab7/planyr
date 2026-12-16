@@ -26,7 +26,10 @@ async function openMap(page, asked) {
     const lng = m ? +m[1] : NaN, lat = m ? +m[2] : NaN;
     const reply = (features) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ spatialReference: { wkid: 4326 }, fields: [], features }) });
     if (/scgis\.shelbycountytn\.gov/.test(u)) { asked.push("shelby"); return reply([POOL5, AIRPORT].filter((f) => inRing(f, lng, lat))); }
-    if (/DESOTO_PARCELS/.test(u)) { asked.push("desoto"); return reply([]); }
+    // #2636 (B2507056, counties.js "NEW-1 (B2507056, 2026-10-29)") made DeSoto County's OWN parcel server
+    // (gis.desotocountyms.gov BaseLayers/MapServer/1, relayed via /gis-proxy) the primary, with the MARIS
+    // DESOTO_PARCELS layer behind it — either one answering is DeSoto being asked.
+    if (/gis\.desotocountyms\.gov\/arcgis\/rest\/services\/BaseLayers\/MapServer\/1\/|DESOTO_PARCELS/.test(u)) { asked.push("desoto"); return reply([]); }
     asked.push("other"); return reply([]);
   });
   await page.addInitScript(() => { window.__PLANYR_E2E = true; });
