@@ -121,3 +121,26 @@ describe("dock-chain rows (a truck court's trailer parking, a repeat row on a do
     expect(chainTrailerPatch(first, { stallDepth: 3 }, 60)).toBeNull();
   });
 });
+
+// Live 2026-12-16 (Grand Port copy, east-wall trailer row): the panel's Length read the row's h (its stall depth, 50)
+// because the court rule "side wall → h" was reused. A trailer zone always carries its wall length in w
+// (dockZones.layoutZoneByKind rotates it +90° on a side wall), so the panel must read w for every side.
+describe("trailer panel length on a side wall", () => {
+  it("reads the row's w, never the side-dependent h", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../src/workspaces/site-planner/SitePlanner.jsx", import.meta.url), "utf8");
+    const at = src.indexOf("<TrailerPanel");
+    const block = src.slice(src.lastIndexOf("const chain = isChainTrailer(selEl);", at), at);
+    expect(block).toMatch(/const curLen = Math\.round\(selEl\.w\);/);
+    expect(block).not.toMatch(/const curLen = [^;]*selEl\.h/);
+  });
+  it("dock zone geometry: a trailer on a side wall keeps w = along, h = depth", async () => {
+    const { layoutZoneByKind } = await import("../src/workspaces/site-planner/lib/dockZones.js");
+    const b = { cx: 0, cy: 0, w: 600, h: 1500, rot: 0 };
+    for (const side of ["left", "right", "top", "bottom"]) {
+      const g = layoutZoneByKind(b, side, 1, [130, 50], ["court", "trailer"], {});
+      expect(Math.round(g.h)).toBe(50);
+      expect(g.w).toBeGreaterThan(g.h);
+    }
+  });
+});
