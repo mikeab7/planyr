@@ -840,6 +840,13 @@ export const SOURCE_FIXTURES = {
     { label: "Village of Lake Placid", point: [-73.9798, 44.2795], expectMinCount: 1 }, // live: Lake Placid (Town of North Elba)
   ],
   },
+  consUs: {
+  fixtures: [
+    // NEW-1 (every other state) · Census consolidated cities, measured 2026-12-16: Indianapolis city (A), Louisville/Jefferson County metro government (A).
+    { label: "Indianapolis, IN", point: [-86.1581, 39.7684], expectMinCount: 1 },
+    { label: "Louisville/Jefferson County, KY", point: [-85.7585, 38.2527], expectMinCount: 1 },
+  ],
+  },
   countyUs: {
   fixtures: [
     // NEW-1 (every other state) · U.S. Census TIGERweb counties; three real county-seat points ≥1000 km apart.
@@ -2295,6 +2302,11 @@ export const SOURCE_DOCS = {
   villageNy: {
   notes:
     "NYS Civil Boundaries Villages (532). A village's own board approves zoning and site plans for land inside it, over the town that holds it.",
+  },
+  consUs: {
+  notes:
+    "U.S. Census TIGERweb CONSOLIDATED cities (a city and its county governed as one: Indianapolis, Louisville/Jefferson County). Layer 4 holds only the 'balance' (fictitious) or " +
+    "a nonfunctioning city for these, so this row is what names them. Active governments only (FUNCSTAT A/B/C/E).",
   },
   countyUs: {
   notes:
