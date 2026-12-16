@@ -248,9 +248,25 @@ async function selectAndOpenProperties(page, elId) {
   await page.waitForTimeout(200);
 }
 
+/* Select ONE piece with a plain click. At the tight centerOn() zoom a 200′ piece is wider than the canvas,
+ * so its box's top-left corner sits under the docked Properties panel (data-testid="property-panel") and a
+ * click there never reached the plan — the selection silently stayed on the stack's newest (outermost)
+ * piece, whose "+" this test then pressed by accident. That only held while that "+" was still on screen:
+ * #1818 (B1807200 amendment, header rows 30 → 40 px) pushed the canvas down and the outer piece's "+" past
+ * the bottom of the window. So click the middle of the part of the piece that is actually ON the canvas,
+ * and prove the click landed on that piece before relying on it. */
 async function selectOnly(page, elId) {
-  const box = await page.locator(`[data-el-id="${elId}"]`).first().boundingBox();
-  await page.mouse.click(box.x + Math.min(8, box.width / 2), box.y + Math.min(4, box.height / 2));
+  const pt = await page.evaluate((id) => {
+    const cv = document.querySelector('[data-testid="planner-canvas"]').getBoundingClientRect();
+    const b = document.querySelector(`[data-el-id="${id}"]`).getBoundingClientRect();
+    const l = Math.max(b.left, cv.left), r = Math.min(b.right, cv.right), t = Math.max(b.top, cv.top), btm = Math.min(b.bottom, cv.bottom);
+    if (r <= l || btm <= t) return null;
+    const x = (l + r) / 2, y = (t + btm) / 2;
+    return { x, y, hit: document.elementFromPoint(x, y)?.closest("[data-feature]")?.getAttribute("data-feature") || null };
+  }, elId);
+  expect(pt, `piece ${elId} is visible on the canvas`).toBeTruthy();
+  expect(pt.hit, "the selecting click lands on that piece, not on a panel or a neighbour").toBe(`el:${elId}`);
+  await page.mouse.click(pt.x, pt.y);
   await page.waitForTimeout(200);
 }
 

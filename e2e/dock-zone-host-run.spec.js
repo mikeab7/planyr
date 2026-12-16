@@ -166,8 +166,14 @@ test.describe("NEW-1 — the owner's real Weld County plan", () => {
 
     // Resize through the real UI: select the building, open Properties, retype its Length.
     // Click the CENTRE of the building group — its corners are overlapped by the end-wall parking
-    // rows, which intercept the pointer.
-    await page.locator(`[data-el-id="${B3}"] rect`).first().click();
+    // rows, which intercept the pointer. The building's own area label sits on that centre and, since
+    // #1674 (B1575232), every element's label is a click target that resolves to its OWN element
+    // (`data-feature="el:<id>"`), so press the screen point itself (whatever paints there answers, as for
+    // a real user) rather than demanding the bare <rect> be topmost.
+    const b3 = await page.locator(`[data-el-id="${B3}"] rect`).first().boundingBox();
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-feature]")?.getAttribute("data-feature"),
+      [b3.x + b3.width / 2, b3.y + b3.height / 2]), "the centre press belongs to building 3").toBe(`el:${B3}`);
+    await page.mouse.click(b3.x + b3.width / 2, b3.y + b3.height / 2);
     await page.getByRole("button", { name: /^Properties$/ }).click();
     const len = fieldInput(page, "Length");
     await expect(len).toBeVisible({ timeout: 8000 });
