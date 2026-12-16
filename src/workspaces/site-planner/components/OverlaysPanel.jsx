@@ -337,7 +337,7 @@ export function ScaleTools({ o, onApply }) {
     <div data-testid="overlay-scale-tools" style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm, minWidth: 0 }}>
       <ScaleModeSwitch mode={mode} onMode={(m) => { setMode(m); setBad(false); setDirty(false); if (m === "custom") setDraft(roundFpi(curFpi)); }} />
       {mode === "preset" ? (
-        <select data-testid="overlay-scale-preset" aria-label="Scale" style={{ ...inputStyle, fontFamily: "inherit", flex: "1 1 130px", minWidth: 0, width: "auto" }} value={selVal}
+        <select data-testid="overlay-scale-preset" aria-label="Scale" style={{ ...inputStyle, fontFamily: "inherit", flex: "1 1 90px", minWidth: 0, width: "auto" }} value={selVal}
           onChange={(e) => {
             const v = e.target.value;
             if (v === "sheet" && detected) { onApply(detected); return; }
