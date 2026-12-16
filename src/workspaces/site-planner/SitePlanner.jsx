@@ -841,7 +841,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // default exactly like roadWidth beside it; drawing itself is unchanged). null = the plain
   // single-width road every road has always been. Sticky across sessions, same key family as
   // roadWidth (persisted in the effect below).
-  const [roadXSection, setRoadXSectionTool] = useState(() => { try { const v = JSON.parse(lsGet("roadXSection", "null")); return v && Array.isArray(v.bands) && v.bands.length ? makeXSection(v.bands) : null; } catch (_) { return null; } });
+  const [roadXSection, setRoadXSectionTool] = useState(() => { try { const v = JSON.parse(lsGet("roadXSection", "null")); return v && Array.isArray(v.bands) && v.bands.length ? makeXSection(v.bands, v.rowDesignFt, v.rowShiftFt) : null; } catch (_) { return null; } });
   const [xsDialog, setXsDialog] = useState(null); // { mode:"new"|"edit", elId? } — the cross-section designer
   // Easement tool (NEW-1/2/3): a first-class easement object on the editable layer.
   // `easeMode` is the input mode; easeType/easeWidth are sticky tool defaults.
