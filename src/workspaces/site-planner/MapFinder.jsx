@@ -19,7 +19,7 @@ import { selectParcelsHintFor } from "./lib/selectParcelsHint.js";
 import { wideViewReady } from "./lib/parcelAreaFieldsLazy.js";
 import { landingView, milesBetween, CLUSTER_RADIUS_MI, locatedPoints } from "./lib/landingView.js";
 import { decideTargetOf, escapeClearsDecideBar, escapeLeavesSelectMode, orderVerbs, verbLabel } from "./lib/decideBar.js";
-import { drawClickAction, finishBlocker, drawnSelectionRecord, selectionSummary, drawStatusText, drawTipText, drawKeyAction, parcelOutlinesWanted, readShowParcels, writeShowParcels } from "./lib/mapDrawBoundary.js";
+import { drawClickAction, finishBlocker, drawnSelectionRecord, selectionSummary, drawStatusText, drawTipText, drawKeyAction, isDrawnRecord, parcelOutlinesWanted, readShowParcels, writeShowParcels } from "./lib/mapDrawBoundary.js";
 import { addLocateControl } from "../../shared/map/locateControl.js";
 import { ensureSnapshot, getSnapshot, snapshotVintage, onSnapshotChange, snapshotHitAt as snapshotHitAtLib, preferSnapshotForDisplay } from "./lib/parcelSnapshot.js";
 import { recordSourceResult, filterHealthyCandidates, isSourceOpen, isStatewideBackup, suppressRedundantStatewide } from "./lib/sourceHealth.js";
@@ -4029,16 +4029,16 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     const next = [...pts, { lat: e.latlng.lat, lng: e.latlng.lng }];
     drawPtsRef.current = next; setDrawPts(next); setDrawNote("");
   };
-  /* While drawing: a double-click FINISHES (Leaflet's double-click zoom is off for the duration, so the view stays put), and
-   * the outline so far is drawn in its own pane above the lot lines, with a dashed line following the cursor. */
+  /* While drawing, a double-click does NOT finish (owner 2026-12-16: "I don't want it to double click. Just have it so where
+   * you press enter … or click the first point"). Leaflet's double-click zoom is off for the duration too, so a quick
+   * second click can never move the view; its second click is just the same corner again (ignored as a duplicate).
+   * The outline so far is drawn in its own pane above the lot lines, with a dashed line following the cursor. */
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !drawMode) return undefined;
     const hadDblZoom = map.doubleClickZoom && map.doubleClickZoom.enabled();
     if (hadDblZoom) map.doubleClickZoom.disable();
-    const onDbl = (e) => { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); drawFinishRef.current && drawFinishRef.current(); };
-    map.on("dblclick", onDbl);
-    return () => { map.off("dblclick", onDbl); if (hadDblZoom) map.doubleClickZoom.enable(); };
+    return () => { if (hadDblZoom) map.doubleClickZoom.enable(); };
   }, [drawMode]);
   useEffect(() => {
     const map = mapRef.current;
@@ -4907,7 +4907,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
               bar's space goes to the parcel-selection controls instead. `addr` lives in this
               component's own state (not the field's), so unmounting it here never loses what the
               owner typed — re-entering the field on exit restores the same text. */}
-          {!selectMode && !drawMode && (
+          {/* Map Draw: the address box also steps aside while drawing AND while a drawn outline waits on the decide bar —
+              the same as Select parcels, which keeps it hidden through its decide bar (owner 2026-12-16: "we should draw it
+              from a visual as opposed to typing in another address"). */}
+          {!selectMode && !drawMode && !selected.some(isDrawnRecord) && (
             <>
               {/* B831779 (NEW-4) — the address field is now a live-suggestion combobox; the red "Go"
                   pill is gone (see PlaceSearchField.jsx for the full behaviour contract). */}
@@ -5019,7 +5022,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                 onClick={finishDraw}
                 disabled={drawPts.length < 3}
                 data-testid="map-draw-finish"
-                title="Close the outline (or double-click, or click the first corner)"
+                title="Close the outline (or press Enter, or click the first point)"
                 style={{ ...NESTED_ACTION_SIZE, fontWeight: 700, flex: "0 1 auto", minWidth: 44, overflow: "hidden", boxShadow: "none" }}
               >
                 <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Finish</span>

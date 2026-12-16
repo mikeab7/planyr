@@ -90,17 +90,19 @@ export function drawStatusText(n) {
   return `Drawing… ${n} point${n === 1 ? "" : "s"}`;
 }
 
-/** The bottom tip's one line. A touch screen gets "Tap" words (a double-tap works there too, but Finish is the sure way). */
+/** The bottom tip's one line. A touch screen gets "Tap" words and points at Finish (no Enter key there). */
 export function drawTipText(n, touch = false) {
   if (n < MIN_CORNERS) return touch ? "Tap the map at each corner" : "Click the map at each corner";
-  return touch ? "Tap the first corner or Finish to close" : "Double-click or click the first corner to finish";
+  /* Owner 2026-12-16: no double-click — Enter or the first point finishes. */
+  return touch ? "Tap the first point or Finish to close" : "Press Enter or click the first point to finish";
 }
 
 /** What a key press does while drawing, or null to leave the key alone. Never while typing in a field, never a key
  *  something else already handled, never when the map is not the visible screen.
  *    Escape            → "cancel"  (the bar's Cancel: the whole outline goes, the map stays where it is)
  *    Backspace/Delete, Ctrl/Cmd+Z → "undo" (the last corner only)
- *    Enter             → "finish" (same as the bar's Finish; refused with the blocker sentence if it cannot) */
+ *    Enter             → "finish" (same as the bar's Finish; refused with the blocker sentence if it cannot). There is no
+ *    double-click finish (owner 2026-12-16). */
 export function drawKeyAction({ key, ctrl = false, meta = false, shift = false, drawing = false, mapShown = false, typing = false, defaultPrevented = false }) {
   if (!drawing || !mapShown || typing || defaultPrevented) return null;
   if (key === "Escape") return "cancel";

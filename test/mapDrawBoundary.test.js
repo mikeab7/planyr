@@ -108,7 +108,8 @@ describe("parcelOutlinesWanted / Show parcels preference", () => {
   });
   it("tip words follow the pointer: click/double-click on a mouse, tap/Finish on a touch screen", () => {
     expect(drawTipText(0)).toMatch(/^Click/);
-    expect(drawTipText(3)).toMatch(/Double-click/);
+    expect(drawTipText(3)).toBe("Press Enter or click the first point to finish");
+    expect(drawTipText(3)).not.toMatch(/double/i);
     expect(drawTipText(0, true)).toMatch(/^Tap/);
     expect(drawTipText(3, true)).toMatch(/Finish/);
   });
@@ -137,9 +138,13 @@ describe("MapFinder wiring (source scan)", () => {
     expect(mf).toContain("const sitesInert = selectMode || placingCompPin || drawMode ||");
     expect((mf.match(/identifyOk: \(\) => !selectModeRef\.current && !editingNoteRef\.current && !drawModeRef\.current/g) || []).length).toBe(2);
   });
-  it("a double-click finishes without zooming (double-click zoom is turned off while drawing and restored after)", () => {
+  it("a double-click neither finishes nor zooms (owner 2026-12-16): zoom off while drawing and restored after, no dblclick finish", () => {
     expect(mf).toContain("map.doubleClickZoom.disable()");
     expect(mf).toContain("map.doubleClickZoom.enable()");
+    expect(mf).not.toMatch(/map\.on\("dblclick"/);
+  });
+  it("the address box stays hidden while a drawn outline waits on the decide bar", () => {
+    expect(mf).toContain("{!selectMode && !drawMode && !selected.some(isDrawnRecord) && (");
   });
   it("nothing in the Draw path moves the map", () => {
     const s = mf.indexOf("const startDraw = () => {");

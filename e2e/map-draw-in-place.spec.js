@@ -4,7 +4,7 @@
  * Guards, each one the reverse or a neighbour of the main path (Michael: test grow AND shrink, add AND remove, undo):
  *   • Draw leaves the map EXACTLY where it was (centre and zoom), and Cancel / Escape leave it there too.
  *   • Corners add on click; Undo point and Backspace take the last one back; Escape cancels the whole outline.
- *   • A double-click finishes WITHOUT zooming the map.
+ *   • A double-click neither finishes nor zooms (owner: no double-click); Enter finishes.
  *   • Clicking the first corner closes the outline; the decide bar then says "Drawn outline" and "Plan this site" opens a
  *     plan whose one parcel is marked Drawn (source "drawn").
  *   • "Show parcels" round-trips (on → off → on) and is remembered.
@@ -82,20 +82,25 @@ test.describe("Map Draw in place", () => {
     expect(Object.keys(await sitesInStore(page)), "cancelling wrote nothing").toHaveLength(0);
   });
 
-  test("a double-click finishes without zooming; Escape then clears the drawn outline like the ✕", async ({ page }) => {
+  test("a double-click does not finish or zoom; Enter finishes; the address box stays away until the ✕", async ({ page }) => {
     await openMap(page);
     const before = await view(page);
     await page.getByTestId("map-toolbar-draw").click();
+    await expect(page.locator('input[placeholder^="Type an address"]')).toHaveCount(0);
     await clickMap(page, 0.35, 0.40);
     await clickMap(page, 0.60, 0.40);
     const p = await mapPoint(page, 0.55, 0.65);
     await page.mouse.dblclick(p.x, p.y);
-    await expect(page.getByTestId("map-decide-summary")).toContainText("Drawn outline");
     await page.waitForTimeout(500);
-    expect((await view(page)).zoom, "the double-click zoomed the map").toBe(before.zoom);
+    await expect(page.getByTestId("map-draw-status")).toContainText("3 points"); // one corner, still drawing
+    expect(await view(page), "the double-click moved or zoomed the map").toEqual(before);
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("map-decide-summary")).toContainText("Drawn outline");
+    await expect(page.locator('input[placeholder^="Type an address"]'), "no address box beside a drawn outline").toHaveCount(0);
     expect(await view(page)).toEqual(before);
     await page.getByTestId("map-decide-clear").click();
     await expect(page.getByTestId("map-toolbar-draw")).toBeVisible();
+    await expect(page.locator('input[placeholder^="Type an address"]')).toHaveCount(1);
   });
 
   test("clicking the first corner closes the outline and Plan this site opens a plan with a Drawn parcel", async ({ page }) => {
