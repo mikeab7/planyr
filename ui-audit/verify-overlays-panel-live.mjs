@@ -159,7 +159,7 @@ try {
   const victim = (await order())[0];
   await page.locator(`[data-testid="reference-more-${victim}"]`).click(); await page.waitForTimeout(250);
   const items = await page.locator("[role=menuitem]").allInnerTexts();
-  check("the ⋯ menu lists the owner's items, Remove overlay last", items[0] === "Rename…" && items[items.length - 1] === "Remove overlay" && ["Lock in place", "Hide", "Zoom to", "Size to view", "Copy", "Duplicate", "Align to parcel edge", "Move up", "Move down"].every((t) => items.includes(t)), items.join(" | "));
+  check("the ⋯ menu lists the owner's items, Remove overlay last", items[0] === "Rename…" && items[items.length - 1] === "Remove overlay" && ["Lock in place", "Hide", "Zoom to", "Copy", "Duplicate", "Align to parcel edge", "Move up", "Move down"].every((t) => items.includes(t)), items.join(" | "));
   await page.locator("[role=menuitem]", { hasText: /^Remove overlay$/ }).click(); await page.waitForTimeout(600);
   check("⋯ → Remove overlay removes it", !(await order()).includes(victim));
   await undo();

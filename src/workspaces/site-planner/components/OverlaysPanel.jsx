@@ -574,7 +574,6 @@ function RowMenu({ open, anchorRef, o, flags, hidden, hasParcel, isMap, onClose,
         {it(locked ? "Unlock" : "Lock in place", () => h.onPatch(o.id, { locked: !locked }))}
         {it(hidden ? "Show" : "Hide", () => h.onToggleHide(o))}
         {it("Zoom to", () => h.onZoomTo(o.id))}
-        {it("Size to view", () => h.onSizeToView(o.id), { disabled: isMap, title: isMap ? "The map capture is already to scale" : undefined })}
         {it("Copy", () => h.onCopy(o.id), { disabled: isMap, title: isMap ? "The map capture can't be copied — it is pinned to this plan" : undefined })}
         {it("Duplicate", () => h.onDuplicate(o.id), { disabled: isMap, title: isMap ? "The map capture can't be duplicated — it is pinned to this plan" : undefined })}
         {it("Align to parcel edge", () => h.onAlignEdge(o.id), { disabled: !hasParcel || isMap, title: isMap ? "The map capture is already to scale" : !hasParcel ? "Draw or load a parcel first" : "Click a parcel edge to snap this overlay parallel to it" })}

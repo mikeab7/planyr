@@ -131,7 +131,7 @@ describe("the ⋯ menu (source order — it is a portal)", () => {
   const src = readFileSync("src/workspaces/site-planner/components/OverlaysPanel.jsx", "utf8");
   const menu = src.slice(src.indexOf("function RowMenu"), src.indexOf("function OverlayRow"));
   it("lists the owner's items in the owner's order, Remove overlay last and red", () => {
-    const order = ['"Rename…"', '"Change page…"', 'Lock in place', '"Hide"', '"Zoom to"', '"Size to view"', '"Copy"', '"Duplicate"', '"Align to parcel edge"', '"Move up"', '"Move down"', '"Remove overlay"'];
+    const order = ['"Rename…"', '"Change page…"', 'Lock in place', '"Hide"', '"Zoom to"', '"Copy"', '"Duplicate"', '"Align to parcel edge"', '"Move up"', '"Move down"', '"Remove overlay"'];
     let at = -1;
     for (const t of order) { const i = menu.indexOf(t); expect(i, t).toBeGreaterThan(at); at = i; }
     expect(menu).toMatch(/danger: true/);
