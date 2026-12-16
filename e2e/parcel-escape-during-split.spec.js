@@ -61,15 +61,16 @@ async function startBlank(page) {
 }
 
 // NEW-1 (B1239328) — Split and Merge moved OFF the Land tab entirely into the rail's "Parcel
-// tools" flyout ("Split a parcel" / "Combine parcels"). Both open the SAME AnchoredMenu, so arming
-// either is: click the rail trigger, then the row.
+// tools" flyout. Both open the SAME AnchoredMenu, so arming either is: click the rail trigger, then
+// the row. B2243168 (PR #2268) relabelled those rows "Split" / "Combine" (from "Split a parcel" /
+// "Combine parcels"), so the rows are addressed by their stable `data-parcel-action` id.
 async function armSplit(page) {
   await page.getByTestId("rail-parcel-tools").click();
-  await page.getByRole("button", { name: "Split a parcel", exact: true }).click();
+  await page.locator('[data-parcel-action="split"]').click(); // B2243168 (#2268): row reads "Split" now
 }
 async function armMerge(page) {
   await page.getByTestId("rail-parcel-tools").click();
-  await page.getByRole("button", { name: /^Combine parcels/ }).click();
+  await page.locator('[data-parcel-action="combine"]').click(); // B2243168 (#2268): row reads "Combine" now
 }
 
 async function drawRectParcel(page) {
@@ -180,7 +181,9 @@ test.describe("Escape abandons an in-progress Split even while a Parcels-panel c
     // A second parcel so Merge is offered (parcels.length > 1).
     const box = await canvas(page).boundingBox();
     await page.getByTitle(/Add land to this plan/i).click();
-    await page.getByRole("button", { name: /Draw a new boundary/i }).click();
+    // B2179968 (Parcels rework, reworks PR #2082): with a parcel already on the plan, "+ Add parcels ▾"
+    // offers "Draw a parcel" — "Draw a new boundary" is only the empty-state card's wording now.
+    await page.getByRole("button", { name: /^Draw a parcel/i }).click();
     await expect(page.getByText(/drop boundary points/i)).toBeVisible();
     const L = Math.round(box.x + box.width * 0.05), R = Math.round(box.x + box.width * 0.20);
     const T = Math.round(box.y + box.height * 0.05), B = Math.round(box.y + box.height * 0.20);

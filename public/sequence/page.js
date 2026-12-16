@@ -1167,8 +1167,7 @@
     const dates = meetingDatesInRange(body, readyDate, addD(readyDate, 366 * 3));
     for (const m of dates) {
       if (afterDate && m <= afterDate) continue;
-      const dl = agendaDeadline(body, m);
-      if (dl >= readyDate) return { meetingDate: m, deadline: dl };
+      return { meetingDate: m, deadline: agendaDeadline(body, m) };
     }
     return null;
   };
@@ -1363,7 +1362,7 @@
     const p = c.predName ? `"${c.predName}"` : c.predId != null ? `task ${c.predId}` : "its predecessor";
     let msg;
     if (c.kind === "finish") msg = `${n}'s locked finish ${fmt(c.date)} can't be met — ${p} needs more time. The locked date holds; edit ${p}, or unlock the finish.`;
-    else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but that agenda closed ${fmt(c.deadline)} and ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
+    else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
     else if (c.id === typedId) msg = `${n} is set to ${fmt(c.date)}, earlier than ${p} allows (${fmt(c.allowedFrom)}). Your date holds; edit ${p} to move it, or unpin the date.`;
     else msg = `${p} now runs past ${n}'s typed date ${fmt(c.date)} (it can't start before ${fmt(c.allowedFrom)}). The typed date holds; edit ${p}, or unpin the date.`;
     return conflicts.length > 1 ? `${msg} (+${conflicts.length - 1} more row${conflicts.length > 2 ? "s" : ""} in conflict.)` : msg;
@@ -1444,7 +1443,7 @@
       t.start = t.end = pinnedDate;
       t.meetingDeadline = agendaDeadline(body, pinnedDate) || "";
       t.meetingDateOffCalendar = !meetingDatesInRange(body, pinnedDate, pinnedDate).length;
-      t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && t.meetingDeadline && packetReady > t.meetingDeadline);
+      t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && packetReady > pinnedDate);
       return;
     }
     if (!packetReady) {
@@ -1835,13 +1834,13 @@
         bTasks.forEach((t) => {
           if (t) bt[_taskKey(t)] = t;
         });
-        const at = {};
+        const at2 = {};
         aTasks.forEach((t) => {
-          if (t) at[_taskKey(t)] = t;
+          if (t) at2[_taskKey(t)] = t;
         });
         let changed = false;
-        (/* @__PURE__ */ new Set([...Object.keys(bt), ...Object.keys(at)])).forEach((key) => {
-          if (!_mEq(_taskFingerprint(bt[key], bSid), _taskFingerprint(at[key], aSid))) changed = true;
+        (/* @__PURE__ */ new Set([...Object.keys(bt), ...Object.keys(at2)])).forEach((key) => {
+          if (!_mEq(_taskFingerprint(bt[key], bSid), _taskFingerprint(at2[key], aSid))) changed = true;
         });
         if (changed) out.push(pid);
       });
@@ -2012,12 +2011,12 @@
         bTasks.forEach((t) => {
           if (t) bt[_taskKey(t)] = t;
         });
-        const at = {};
+        const at2 = {};
         aTasks.forEach((t) => {
-          if (t) at[_taskKey(t)] = t;
+          if (t) at2[_taskKey(t)] = t;
         });
-        (/* @__PURE__ */ new Set([...Object.keys(bt), ...Object.keys(at)])).forEach((key) => {
-          if (!_mEq(_taskFingerprint(bt[key], bSid), _taskFingerprint(at[key], aSid))) n++;
+        (/* @__PURE__ */ new Set([...Object.keys(bt), ...Object.keys(at2)])).forEach((key) => {
+          if (!_mEq(_taskFingerprint(bt[key], bSid), _taskFingerprint(at2[key], aSid))) n++;
         });
       });
       return n;
@@ -5394,7 +5393,7 @@
     out += text.slice(cursor);
     return out;
   };
-  var rewriteFormulaForStructuralShift = (formulaSrc, axis, at, delta, ownerSheetName = null, editedSheetName = null) => {
+  var rewriteFormulaForStructuralShift = (formulaSrc, axis, at2, delta, ownerSheetName = null, editedSheetName = null) => {
     const text = String(formulaSrc == null ? "" : formulaSrc);
     let toks;
     try {
@@ -5406,11 +5405,11 @@
     const shiftInterval = (min, max) => {
       let minN, maxN;
       if (delta > 0) {
-        minN = min >= at ? min + 1 : min;
-        maxN = max >= at ? max + 1 : max;
+        minN = min >= at2 ? min + 1 : min;
+        maxN = max >= at2 ? max + 1 : max;
       } else {
-        minN = min > at ? min - 1 : min;
-        maxN = max >= at ? max - 1 : max;
+        minN = min > at2 ? min - 1 : min;
+        maxN = max >= at2 ? max - 1 : max;
       }
       if (minN > maxN || minN < 1 || maxN > MAX) return null;
       return { min: minN, max: maxN };
@@ -5783,6 +5782,322 @@
       };
     };
   }
+
+  // src/shared/schedule/engine/msProjectXml.js
+  var NS = "http://schemas.microsoft.com/project";
+  var MIN_PER_DAY = 480;
+  var MSP_FIELD = { Text1: 188743731, Text2: 188743734, Text3: 188743737 };
+  var MSP_LINK_TYPE = { FF: 0, FS: 1, SF: 2, SS: 3 };
+  var MSP_LAG_FORMAT = { days: 7, edays: 8 };
+  var MSP_CONSTRAINT = { ASAP: 0, MSO: 2, MFO: 3, SNET: 4 };
+  var xmlText = (v) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  var isIso = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  var at = (iso, hhmm) => `${iso}T${hhmm}:00`;
+  var mspDuration = (workDays) => `PT${Math.max(0, Math.round(workDays * 8))}H0M0S`;
+  var planyrLagTarget = (type, pred, dep) => {
+    const base = type === "FS" ? addBD(pred.end, 1) : type === "SS" || type === "SF" ? pred.start : pred.end;
+    const n = dep.lag || 0;
+    if (dep.lagUnit === "month") return rollForwardToWorkday(addCalendarMonths(base, n));
+    if (dep.lagUnit === "calendar") return addD(base, n);
+    return addBD(base, n);
+  };
+  var anchorOf = (type, pred, predStartHour) => {
+    if (type === "FS" || type === "FF") return { day: pred.end, hour: 17 };
+    return { day: pred.start, hour: predStartHour === 17 ? 17 : 8 };
+  };
+  var mspLink = (dep, pred, ctx = {}) => {
+    const type = MSP_LINK_TYPE[dep.type] != null ? dep.type : "FS";
+    const code = MSP_LINK_TYPE[type];
+    const elapsed = !!(dep.lag && (dep.lagUnit === "month" || dep.lagUnit === "calendar")) && (type === "FS" || type === "SS") && !ctx.succMilestone;
+    if (!pred || !isIso(pred.start) || !isIso(pred.end)) {
+      const n2 = elapsed ? dep.lagUnit === "month" ? dep.lag * 30 : dep.lag : dep.lag || 0;
+      return { type: code, linkLag: n2 * (elapsed ? 1440 : MIN_PER_DAY) * 10, lagFormat: elapsed ? MSP_LAG_FORMAT.edays : MSP_LAG_FORMAT.days, lagDays: n2, typedLag: dep.lag || 0 };
+    }
+    const finishDriven = type === "FF" || type === "SF";
+    let D = planyrLagTarget(type, pred, dep);
+    if (finishDriven && !ctx.succMilestone && (ctx.succDuration || 0) > 1) {
+      const start = addBD(D, 1 - ctx.succDuration);
+      D = addBD(start, ctx.succDuration - 1);
+    }
+    const A = anchorOf(type, pred, ctx.predStartHour);
+    if (!elapsed) {
+      const aDay = A.hour === 17 ? A.day : addBD(A.day, -1);
+      const Y = finishDriven || ctx.succMilestone ? D : addBD(D, -1);
+      const n2 = difBD(aDay, Y);
+      return { type: code, linkLag: n2 * MIN_PER_DAY * 10, lagFormat: MSP_LAG_FORMAT.days, lagDays: n2, typedLag: dep.lag || 0 };
+    }
+    let n;
+    if (finishDriven) n = A.hour === 17 ? dif(A.day, D) : dif(A.day, D) + 1;
+    else if (ctx.succMilestone) n = dif(A.day, D);
+    else n = A.hour === 17 ? dif(A.day, D) - 1 : dif(A.day, D);
+    return { type: code, linkLag: n * 1440 * 10, lagFormat: MSP_LAG_FORMAT.edays, lagDays: n, typedLag: dep.lag || 0 };
+  };
+  var holidayExceptions = (holidays, fromYear, toYear) => {
+    const out = [];
+    const on = holidays && typeof holidays === "object" ? holidays : {};
+    for (let y = fromYear; y <= toYear; y++) {
+      HOLIDAY_DEFS.forEach((h) => {
+        if (on[h.k]) {
+          const d = h.fn(y);
+          if (isIso(d)) out.push({ date: d, name: h.label });
+        }
+      });
+    }
+    const seen = /* @__PURE__ */ new Set();
+    return out.filter((x) => seen.has(x.date) ? false : (seen.add(x.date), true)).sort((a, b) => a.date < b.date ? -1 : 1);
+  };
+  var durationUnitWords = { mo: "mo", y: "y", cd: "cd", w: "w", d: "d" };
+  var buildMsProjectXml = (project, opts = {}) => {
+    const now = opts.now || fdLocal(/* @__PURE__ */ new Date());
+    const title = String(opts.title || project && project.name || "Planyr Schedule");
+    const all = sortByVisualOrder((project && Array.isArray(project.tasks) ? project.tasks : []).filter((t) => t && typeof t === "object"));
+    const byId = {};
+    all.forEach((t) => {
+      byId[t.id] = t;
+    });
+    const parentIds = new Set(all.filter((t) => t.parentId != null && byId[t.parentId]).map((t) => t.parentId));
+    const report = [];
+    const stats = { tasks: all.length, links: 0, monthLags: 0, calendarLags: 0, droppedSummaryLinks: 0, droppedAncestorLinks: 0, droppedMissingLinks: 0, retimedLinks: 0, weekendEnds: 0, undated: 0, meetingHeld: 0, mso: 0, mfo: 0, resources: 0, notes: 0 };
+    const level = {}, outline = {}, childCount = {};
+    all.forEach((t) => {
+      const p = t.parentId != null && byId[t.parentId] ? t.parentId : null;
+      level[t.id] = p == null ? 1 : (level[p] || 1) + 1;
+      const key = p == null ? "root" : p;
+      childCount[key] = (childCount[key] || 0) + 1;
+      outline[t.id] = (p == null ? "" : outline[p] + ".") + childCount[key];
+    });
+    const isAncestor = (ancId, id) => {
+      let p = byId[id] && byId[id].parentId;
+      const seen = /* @__PURE__ */ new Set([id]);
+      while (p != null && byId[p] && !seen.has(p)) {
+        if (p === ancId) return true;
+        seen.add(p);
+        p = byId[p].parentId;
+      }
+      return false;
+    };
+    const kids = {};
+    all.forEach((t) => {
+      if (t.parentId != null && byId[t.parentId]) (kids[t.parentId] = kids[t.parentId] || []).push(t);
+    });
+    const hourMemo = {};
+    const startHour = (id, seen = /* @__PURE__ */ new Set()) => {
+      if (hourMemo[id] != null) return hourMemo[id];
+      const t = byId[id];
+      if (!t || seen.has(id)) return 8;
+      seen.add(id);
+      let h;
+      if (kids[id]) {
+        const dated2 = kids[id].filter((k) => isIso(k.start));
+        const first = dated2.reduce((a, k) => !a || k.start < a ? k.start : a, "");
+        h = first && dated2.filter((k) => k.start === first).every((k) => startHour(k.id, seen) === 17) ? 17 : 8;
+      } else h = isIso(t.start) && (Number(t.duration) || 0) === 0 ? 17 : 8;
+      return hourMemo[id] = h;
+    };
+    const contactEmail = {};
+    (Array.isArray(opts.contacts) ? opts.contacts : []).forEach((c) => {
+      if (c && c.name) contactEmail[String(c.name).trim().toLowerCase()] = c.email || "";
+    });
+    const resources = [];
+    const resUid = {};
+    all.forEach((t) => ownerListOf(t).forEach((n) => {
+      const k = String(n).trim().toLowerCase();
+      if (!k || resUid[k]) return;
+      resUid[k] = resources.length + 1;
+      resources.push({ uid: resources.length + 1, name: String(n).trim(), email: contactEmail[k] || "" });
+    }));
+    stats.resources = resources.length;
+    const dated = all.filter((t) => isIso(t.start) && isIso(t.end));
+    const minStart = dated.reduce((a, t) => !a || t.start < a ? t.start : a, "") || now;
+    const maxEnd = dated.reduce((a, t) => !a || t.end > a ? t.end : a, "") || now;
+    const holidays = holidayExceptions(opts.holidays, +minStart.slice(0, 4) - 1, +maxEnd.slice(0, 4) + 2);
+    const statusOn = typeof opts.statusOf === "function";
+    const L = [];
+    const el = (name, v) => `<${name}>${xmlText(v)}</${name}>`;
+    L.push(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`);
+    L.push(`<Project xmlns="${NS}">`);
+    L.push(
+      el("SaveVersion", 14),
+      el("Name", title + ".xml"),
+      el("Title", title),
+      el("Author", "Planyr"),
+      el("CreationDate", at(now, "08:00")),
+      el("ScheduleFromStart", 1),
+      el("StartDate", at(minStart, "08:00")),
+      el("FinishDate", at(maxEnd, "17:00")),
+      el("CalendarUID", 1),
+      el("DefaultStartTime", "08:00:00"),
+      el("DefaultFinishTime", "17:00:00"),
+      el("MinutesPerDay", MIN_PER_DAY),
+      el("MinutesPerWeek", MIN_PER_DAY * 5),
+      el("DaysPerMonth", 20),
+      el("DefaultTaskType", 1),
+      el("DurationFormat", 7),
+      el("HonorConstraints", 1),
+      el("NewTasksEffortDriven", 0),
+      el("WeekStartDay", 0),
+      el("CurrentDate", at(now, "08:00")),
+      el("NewTasksAreManual", 0)
+    );
+    L.push("<ExtendedAttributes>");
+    const defs = [];
+    if (statusOn) defs.push(["Text1", "Status"]);
+    defs.push(["Text2", "Planyr links"], ["Text3", "Planyr duration"]);
+    defs.forEach(([f, alias]) => L.push(`<ExtendedAttribute>${el("FieldID", MSP_FIELD[f])}${el("FieldName", f)}${el("Alias", alias)}</ExtendedAttribute>`));
+    L.push("</ExtendedAttributes>");
+    const workTimes = `<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>`;
+    L.push("<Calendars><Calendar>", el("UID", 1), el("Name", "Planyr Standard"), el("IsBaseCalendar", 1), el("IsBaselineCalendar", 0), el("BaseCalendarUID", -1), "<WeekDays>");
+    for (let d = 1; d <= 7; d++) {
+      const working = d >= 2 && d <= 6;
+      L.push(`<WeekDay>${el("DayType", d)}${el("DayWorking", working ? 1 : 0)}${working ? workTimes : ""}</WeekDay>`);
+    }
+    holidays.forEach((h) => L.push(`<WeekDay>${el("DayType", 0)}${el("DayWorking", 0)}<TimePeriod>${el("FromDate", at(h.date, "00:00"))}${el("ToDate", at(h.date, "23:59"))}</TimePeriod></WeekDay>`));
+    L.push("</WeekDays>");
+    if (holidays.length) {
+      L.push("<Exceptions>");
+      holidays.forEach((h) => L.push(`<Exception>${el("EnteredByOccurrences", 0)}<TimePeriod>${el("FromDate", at(h.date, "00:00"))}${el("ToDate", at(h.date, "23:59"))}</TimePeriod>${el("Occurrences", 1)}${el("Name", h.name)}${el("Type", 1)}${el("DayWorking", 0)}</Exception>`));
+      L.push("</Exceptions>");
+    }
+    L.push("</Calendar></Calendars>");
+    L.push("<Tasks>");
+    const summaryRowAt = L.length;
+    L.push("");
+    const assignments = [];
+    const meetingHeldNames = [], weekendNames = [], undatedNames = [], summaryLinkNames = [], missingLinkNames = [];
+    all.forEach((t) => {
+      const summary = parentIds.has(t.id);
+      const hasDates = isIso(t.start) && isIso(t.end);
+      const dur = Math.max(0, Number(t.duration) || 0);
+      if (!summary && hasDates && dur > 0 && addBD(addBD(t.end, -1), 1) !== t.end) {
+        stats.weekendEnds++;
+        weekendNames.push(t.name || `#${t.id}`);
+      }
+      const milestone = !summary && hasDates && dur === 0;
+      const parts = [];
+      parts.push(
+        el("UID", t.id),
+        el("ID", t.id),
+        el("Name", t.name || ""),
+        el("Manual", 0),
+        el("Type", 1),
+        el("OutlineNumber", outline[t.id]),
+        el("OutlineLevel", level[t.id])
+      );
+      if (hasDates) {
+        parts.push(
+          el("Start", at(t.start, milestone ? "17:00" : "08:00")),
+          el("Finish", at(milestone ? t.start : t.end, "17:00")),
+          el("Duration", mspDuration(milestone ? 0 : dur)),
+          el("DurationFormat", 7)
+        );
+      } else {
+        stats.undated++;
+        undatedNames.push(t.name || `#${t.id}`);
+      }
+      parts.push(el("EffortDriven", 0), el("Milestone", milestone ? 1 : 0), el("Summary", summary ? 1 : 0));
+      if (!summary) {
+        const pct = Math.max(0, Math.min(100, Math.round(effectivePercentComplete(t, all) || 0)));
+        const d0 = milestone || !hasDates ? 0 : dur;
+        const doneDays = Math.round(d0 * pct) / 100;
+        parts.push(el("PercentComplete", pct));
+        if (hasDates && pct > 0) parts.push(el("ActualStart", at(t.start, milestone ? "17:00" : "08:00")));
+        if (hasDates && pct >= 100) parts.push(el("ActualFinish", at(milestone ? t.start : t.end, "17:00")));
+        parts.push(el("ActualDuration", mspDuration(doneDays)), el("RemainingDuration", mspDuration(d0 - doneDays)));
+      }
+      const links = [];
+      normPreds(t.predecessors).forEach((dep) => {
+        const pred = byId[dep.id];
+        if (summary) {
+          stats.droppedSummaryLinks++;
+          if (!summaryLinkNames.includes(t.name)) summaryLinkNames.push(t.name || `#${t.id}`);
+          return;
+        }
+        if (!pred) {
+          stats.droppedMissingLinks++;
+          missingLinkNames.push(t.name || `#${t.id}`);
+          return;
+        }
+        if (isAncestor(dep.id, t.id)) {
+          stats.droppedAncestorLinks++;
+          return;
+        }
+        const lk = mspLink(dep, pred, { predStartHour: startHour(pred.id), succMilestone: milestone, succDuration: dur });
+        if (lk.lagFormat === MSP_LAG_FORMAT.days && !(dep.lagUnit === "month" || dep.lagUnit === "calendar") && lk.lagDays !== (dep.lag || 0)) stats.retimedLinks++;
+        if (dep.lagUnit === "month" && dep.lag) stats.monthLags++;
+        if (dep.lagUnit === "calendar" && dep.lag) stats.calendarLags++;
+        links.push(`<PredecessorLink>${el("PredecessorUID", dep.id)}${el("Type", lk.type)}${el("CrossProject", 0)}${el("LinkLag", lk.linkLag)}${el("LagFormat", lk.lagFormat)}</PredecessorLink>`);
+      });
+      stats.links += links.length;
+      if (!summary && hasDates) {
+        const startClock = milestone ? "17:00" : "08:00";
+        const meetingHeld = !!(t.meetingBound || t.deadlineForTaskId != null);
+        if (t.pinnedEnd) {
+          parts.push(el("ConstraintType", MSP_CONSTRAINT.MFO), el("ConstraintDate", at(t.end, "17:00")));
+          stats.mfo++;
+        } else if (meetingHeld) {
+          parts.push(el("ConstraintType", MSP_CONSTRAINT.SNET), el("ConstraintDate", at(t.start, startClock)));
+          stats.meetingHeld++;
+          meetingHeldNames.push(t.name || `#${t.id}`);
+        } else if (t.pinnedStart && links.length) {
+          parts.push(el("ConstraintType", MSP_CONSTRAINT.MSO), el("ConstraintDate", at(t.start, startClock)));
+          stats.mso++;
+        } else if (!links.length) parts.push(el("ConstraintType", MSP_CONSTRAINT.SNET), el("ConstraintDate", at(t.start, startClock)));
+        else parts.push(el("ConstraintType", MSP_CONSTRAINT.ASAP));
+      } else parts.push(el("ConstraintType", MSP_CONSTRAINT.ASAP));
+      const notes = (Array.isArray(t.notes) ? t.notes : []).filter((n) => n && String(n.text || "").trim());
+      if (notes.length) {
+        stats.notes += notes.length;
+        parts.push(el("Notes", notes.map((n) => (isIso(n.date) ? `${n.date}: ` : "") + String(n.text).trim()).join("\n")));
+      }
+      parts.push(...links);
+      const ext = [];
+      if (statusOn) {
+        const s = opts.statusOf(t);
+        if (s) ext.push([MSP_FIELD.Text1, s]);
+      }
+      const predText = fmtPreds(t.predecessors);
+      if (predText) ext.push([MSP_FIELD.Text2, predText]);
+      if (!summary) {
+        const u = taskDurUnit(t);
+        if (u !== "d") ext.push([MSP_FIELD.Text3, `${taskDurValue(t)}${durationUnitWords[u] || u}`]);
+      }
+      ext.forEach(([id, v]) => parts.push(`<ExtendedAttribute>${el("FieldID", id)}${el("Value", v)}</ExtendedAttribute>`));
+      L.push(`<Task>${parts.join("")}</Task>`);
+      if (!summary) ownerListOf(t).forEach((n) => {
+        const r = resUid[String(n).trim().toLowerCase()];
+        if (!r) return;
+        assignments.push({ task: t, res: r, work: milestone || !hasDates ? 0 : dur });
+      });
+    });
+    L.push("</Tasks>");
+    L.push("<Resources>");
+    L.push(`<Resource>${el("UID", 0)}${el("ID", 0)}${el("Type", 1)}${el("IsNull", 0)}</Resource>`);
+    resources.forEach((r) => L.push(`<Resource>${el("UID", r.uid)}${el("ID", r.uid)}${el("Name", r.name)}${el("Type", 1)}${el("IsNull", 0)}${r.email ? el("EmailAddress", r.email) : ""}${el("MaxUnits", "1.00")}${el("CalendarUID", -1)}</Resource>`));
+    L.push("</Resources>");
+    L.push("<Assignments>");
+    assignments.forEach((a, i) => {
+      const t = a.task, dated2 = isIso(t.start) && isIso(t.end);
+      L.push(`<Assignment>${el("UID", i + 1)}${el("TaskUID", t.id)}${el("ResourceUID", a.res)}${el("ActualWork", mspDuration(0))}${dated2 ? el("Finish", at(a.work ? t.end : t.start, "17:00")) : ""}${el("RemainingWork", mspDuration(a.work))}${dated2 ? el("Start", at(t.start, a.work ? "08:00" : "17:00")) : ""}${el("Units", 1)}${el("Work", mspDuration(a.work))}</Assignment>`);
+    });
+    L.push("</Assignments>");
+    L.push("</Project>");
+    const listNames = (arr) => {
+      const u = [...new Set(arr)];
+      return u.slice(0, 3).map((n) => `"${n}"`).join(", ") + (u.length > 3 ? ` and ${u.length - 3} more` : "");
+    };
+    if (stats.meetingHeld) report.push(`${stats.meetingHeld} task${stats.meetingHeld === 1 ? " follows" : "s follow"} a meeting calendar, which Project doesn't have, so ${stats.meetingHeld === 1 ? "it is" : "they are"} held on ${stats.meetingHeld === 1 ? "its" : "their"} current date${stats.meetingHeld === 1 ? "" : "s"} (${listNames(meetingHeldNames)}).`);
+    if (stats.monthLags) report.push(`${stats.monthLags} month lag${stats.monthLags === 1 ? " was" : "s were"} turned into calendar-day lags that land on the same dates (Project's "month" is a fixed 20 working days). The original wording is in the "Planyr links" column.`);
+    if (stats.retimedLinks) report.push(`${stats.retimedLinks} link${stats.retimedLinks === 1 ? " has" : "s have"} a one-day different lag in Project, because Project times milestones and start-to-finish links differently; the dates still match. The original wording is in the "Planyr links" column.`);
+    if (stats.weekendEnds) report.push(`${stats.weekendEnds} calendar-day task${stats.weekendEnds === 1 ? " ends" : "s end"} on a weekend or holiday; Project shows ${stats.weekendEnds === 1 ? "it" : "them"} finishing on the working day before (${listNames(weekendNames)}).`);
+    if (stats.droppedSummaryLinks) report.push(`Predecessors typed on ${new Set(summaryLinkNames).size} summary row${new Set(summaryLinkNames).size === 1 ? "" : "s"} were left out, because Planyr ignores them too (${listNames(summaryLinkNames)}).`);
+    if (stats.droppedMissingLinks) report.push(`${stats.droppedMissingLinks} predecessor${stats.droppedMissingLinks === 1 ? "" : "s"} pointed at a row that no longer exists and ${stats.droppedMissingLinks === 1 ? "was" : "were"} left out (${listNames(missingLinkNames)}).`);
+    if (stats.droppedAncestorLinks) report.push(`${stats.droppedAncestorLinks} predecessor${stats.droppedAncestorLinks === 1 ? "" : "s"} naming the row's own parent ${stats.droppedAncestorLinks === 1 ? "was" : "were"} left out (Planyr ignores them as well).`);
+    if (stats.undated) report.push(`${stats.undated} task${stats.undated === 1 ? " has" : "s have"} no dates yet; Project will place ${stats.undated === 1 ? "it" : "them"} at the project start (${listNames(undatedNames)}).`);
+    report.push("Row colours, icons, automation rules and meeting calendars stay in Planyr.");
+    const projectNote = [`Exported from Planyr on ${now}.`, ...report].join("\n");
+    L[summaryRowAt] = `<Task>${el("UID", 0)}${el("ID", 0)}${el("Name", title)}${el("Type", 1)}${el("OutlineNumber", 0)}${el("OutlineLevel", 0)}${el("Start", at(minStart, "08:00"))}${el("Finish", at(maxEnd, "17:00"))}${el("Summary", 1)}${el("Notes", projectNote)}</Task>`;
+    return { xml: L.join("\n"), report, stats };
+  };
 
   // src/workspaces/scheduler/page/harnessGlobals.js
   function exposeToHarness(table) {
@@ -7185,14 +7500,14 @@ ${extraNote}` : list;
       };
       const atFor = (y2) => {
         const hs = firstHeaders();
-        let at = 0;
+        let at2 = 0;
         for (const id of others) {
           const tr = hs.get(id);
           if (!tr) continue;
           const b = tr.getBoundingClientRect();
-          if (y2 > b.top + b.height / 2) at++;
+          if (y2 > b.top + b.height / 2) at2++;
         }
-        return at;
+        return at2;
       };
       let y = e.clientY, raf = 0, last = atFor(y);
       setGrpDrag({ siteId, at: last });
@@ -7201,10 +7516,10 @@ ${extraNote}` : list;
         const zone = 28;
         if (y < b.top + zone) wrap.scrollTop -= 8;
         else if (y > b.bottom - zone) wrap.scrollTop += 8;
-        const at = atFor(y);
-        if (at !== last) {
-          last = at;
-          setGrpDrag({ siteId, at });
+        const at2 = atFor(y);
+        if (at2 !== last) {
+          last = at2;
+          setGrpDrag({ siteId, at: at2 });
         }
         raf = requestAnimationFrame(tick);
       };
@@ -7469,7 +7784,7 @@ ${extraNote}` : list;
       };
       switch (col.k) {
         case "project":
-          return /* @__PURE__ */ React.createElement("td", { key: col.k, onClick: onCellClick, title: t.projLabel, style: { ...tdBase, color: "#1d4ed8", fontSize: 11 } }, t.projLabel);
+          return /* @__PURE__ */ React.createElement("td", { key: col.k, onClick: onCellClick, title: t.projLabel, style: { ...tdBase, color: "var(--blue)", fontSize: 11 } }, t.projLabel);
         case "id":
           return /* @__PURE__ */ React.createElement("td", { key: col.k, onClick: onCellClick, style: { ...tdBase, color: "var(--mut)", fontSize: 11 } }, t.id);
         case "parent":
@@ -7488,7 +7803,7 @@ ${extraNote}` : list;
                 if (e.key === "Escape") setLocalEdit(null);
               }
             }
-          ) : /* @__PURE__ */ React.createElement("span", { style: { color: "#1f2328", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", display: "block" } }, t.name));
+          ) : /* @__PURE__ */ React.createElement("span", { style: { color: "var(--txt)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", display: "block" } }, t.name));
         case "start":
           return /* @__PURE__ */ React.createElement("td", { key: col.k, onClick: onCellClick, style: { ...tdBase, fontSize: 11, color: "var(--mut)" } }, fmtDate(t.start));
         case "end":
@@ -7915,7 +8230,7 @@ ${extraNote}` : list;
         position: "sticky",
         top: 0,
         zIndex: 3,
-        background: "#fafbfc",
+        background: "var(--surf)",
         boxShadow: "inset -1px 0 0 var(--bd), inset 0 -1px 0 var(--bd2)"
       } }), displayCols.map((col) => {
         const isActive = masterSort.col === col.k;
@@ -7966,7 +8281,7 @@ ${extraNote}` : list;
               overflow: "hidden",
               cursor: sortable ? "pointer" : "grab",
               opacity: dragMCol === col.k ? 0.4 : 1,
-              background: "#fafbfc",
+              background: "var(--surf)",
               transition: "opacity .1s"
             }
           },
@@ -8007,7 +8322,7 @@ ${extraNote}` : list;
         position: "sticky",
         top: 0,
         zIndex: 3,
-        background: "#fafbfc",
+        background: "var(--surf)",
         boxShadow: "inset 0 -1px 0 var(--bd2)"
       } }))), /* @__PURE__ */ React.createElement("tbody", null, masterGroupBy === "project" ? (() => {
         return groupedRows.flatMap(({ projId, gRows, label, siteId, rank }, gi) => {
@@ -11894,9 +12209,9 @@ ${resizeScript}
               const typeWord = { FS: "finish-to-start", SS: "start-to-start", FF: "finish-to-finish", SF: "start-to-finish" }[(dep.type || "FS").toUpperCase()] || "finish-to-start";
               const lagPhrase = dep.lag ? `, plus a lag of ${lagWords(dep)} (${typeWord}),` : ` (${typeWord}, no lag)`;
               traceLines.push(`Driven by "${predTask.name || "task " + predTask.id}", finishing ${fmtD(predTask.end || predTask.start)}${lagPhrase} ready no earlier than ${fmtD(trace.earliestDate)}.`);
-              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (agenda closed ${fmtD(sk.deadline)}, before the packet was ready)`).join("; ")}.`);
+              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (too early for this row)`).join("; ")}.`);
             }
-            const dupFlag = meetingDoubleLagFlag(task, b);
+            const dupFlag = null;
             const title = [
               `${b.name || "Meeting body"}${b.jurisdiction ? " · " + b.jurisdiction : ""}`,
               `Meets ${cadenceSummary(b)}; ${agendaLeadSummary(b)}.`,
@@ -12331,13 +12646,13 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     }, []);
     useEffect5(() => {
       const NAV = /* @__PURE__ */ new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "PageUp", "PageDown", "Home", "End", "Enter"]);
-      const ptr = { x: null, y: null }, at = { x: null, y: null };
+      const ptr = { x: null, y: null }, at2 = { x: null, y: null };
       const onKey = (e) => {
         if (!NAV.has(e.key)) return;
         const el = ref.current;
         if (!el) return;
-        at.x = ptr.x;
-        at.y = ptr.y;
+        at2.x = ptr.x;
+        at2.y = ptr.y;
         el.setAttribute("data-kbnav", "1");
       };
       const onMove = (e) => {
@@ -12345,7 +12660,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         ptr.y = e.clientY;
         const el = ref.current;
         if (!el || !el.hasAttribute("data-kbnav")) return;
-        if (e.clientX !== at.x || e.clientY !== at.y) el.removeAttribute("data-kbnav");
+        if (e.clientX !== at2.x || e.clientY !== at2.y) el.removeAttribute("data-kbnav");
       };
       document.addEventListener("keydown", onKey, true);
       document.addEventListener("pointermove", onMove, true);
@@ -13012,8 +13327,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const showCol = (k, afterKey) => {
       if (!colByK[k] || colOrder.includes(k)) return;
       const next = [...colOrder];
-      const at = afterKey != null ? next.indexOf(afterKey) + 1 : next.length;
-      next.splice(at > 0 ? at : next.length, 0, k);
+      const at2 = afterKey != null ? next.indexOf(afterKey) + 1 : next.length;
+      next.splice(at2 > 0 ? at2 : next.length, 0, k);
       persistVisible(next);
     };
     const resetCols = () => writeGridCfg(setData, pid, { visible: [...DEFAULT_GRID_COLS], widths: {} });
@@ -13661,17 +13976,39 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     } catch (_) {
     }
   }
+  var focusKeyOf = (t) => t && t._sid || t && t.id;
+  function resolveFocusEntries(tasks, entries) {
+    const byId = /* @__PURE__ */ new Map(), liveKeys = /* @__PURE__ */ new Set();
+    tasks.forEach((t) => {
+      if (!t) return;
+      byId.set(t.id, t);
+      liveKeys.add(focusKeyOf(t));
+    });
+    const out = [];
+    (entries || []).forEach((e) => {
+      const k = typeof e === "number" ? byId.has(e) ? focusKeyOf(byId.get(e)) : null : liveKeys.has(e) ? e : null;
+      if (k !== null && k !== void 0 && !out.includes(k)) out.push(k);
+    });
+    return out;
+  }
+  var sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   function applyTaskFocus(d) {
     if (!d || typeof d !== "object" || !d.projects || typeof d.projects !== "object") return d;
     const store = loadTaskFocus();
-    let projects = null;
+    let projects = null, dirty = false;
     Object.keys(store).forEach((pid) => {
       const proj = d.projects[pid], ids = store[pid];
       if (!proj || !Array.isArray(proj.tasks) || !Array.isArray(ids) || !ids.length) return;
-      const want = new Set(ids);
+      const keys = resolveFocusEntries(proj.tasks, ids);
+      if (!sameList(keys, ids)) {
+        dirty = true;
+        if (keys.length) store[pid] = keys;
+        else delete store[pid];
+      }
+      const want = new Set(keys);
       let changed = false;
       const tasks = proj.tasks.map((t) => {
-        if (t && want.has(t.id) && t.focused === void 0) {
+        if (t && want.has(focusKeyOf(t)) && t.focused === void 0) {
           changed = true;
           return { ...t, focused: true };
         }
@@ -13681,6 +14018,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (!projects) projects = { ...d.projects };
       projects[pid] = { ...proj, tasks };
     });
+    if (dirty) saveTaskFocus(store);
     return projects ? { ...d, projects } : d;
   }
   function persistTaskFocus(prev, next) {
@@ -13690,15 +14028,14 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     Object.entries(next.projects).forEach(([pid, proj]) => {
       if (!proj || !Array.isArray(proj.tasks) || !proj.tasks.length) return;
       const before = Array.isArray(store[pid]) ? store[pid] : [];
-      const live = new Set(proj.tasks.map((t) => t && t.id));
-      const set = new Set(before.filter((id) => live.has(id)));
+      const set = new Set(resolveFocusEntries(proj.tasks, before));
       proj.tasks.forEach((t) => {
         if (!t) return;
-        if (t.focused === true) set.add(t.id);
-        else if (t.focused === false) set.delete(t.id);
+        if (t.focused === true) set.add(focusKeyOf(t));
+        else if (t.focused === false) set.delete(focusKeyOf(t));
       });
       const after = [...set];
-      if (after.length === before.length && after.every((id, i) => id === before[i])) return;
+      if (sameList(after, before)) return;
       dirty = true;
       if (after.length) store[pid] = after;
       else delete store[pid];
@@ -13906,7 +14243,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       card.appendChild(dotWrap);
       const text = document.createElement("span");
       const nameEl = document.createElement("div");
-      nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:#1f2328;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35;";
+      nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:var(--txt);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35;";
       nameEl.textContent = (taskName || "Task").toString();
       const subEl = document.createElement("div");
       subEl.style.cssText = "font-size:11px;font-weight:500;color:#15803d;line-height:1.35;";
@@ -13994,7 +14331,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       card.appendChild(dot);
       const text = document.createElement("span");
       const nameEl = document.createElement("div");
-      nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:#1f2328;line-height:1.35;";
+      nameEl.style.cssText = "font-size:12.5px;font-weight:600;color:var(--txt);line-height:1.35;";
       nameEl.textContent = rowCount === 1 ? "1 row deleted" : `${rowCount} rows deleted`;
       const subEl = document.createElement("div");
       subEl.style.cssText = "font-size:11px;font-weight:500;color:#57606a;line-height:1.35;";
@@ -14044,7 +14381,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     cursor: "pointer",
     border: "1px solid #e5e7eb",
     background: "var(--bg)",
-    color: "#374151"
+    color: "var(--txt)"
   };
   function SuccessorPromptModal({ prompt, updateTask, onClose, onOpenTask }) {
     const { completedTask, projId, projName, successors } = prompt;
@@ -14111,7 +14448,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             fontFamily: "inherit",
             cursor: "pointer",
             border: cur === null ? "1.5px solid #6366f1" : "1px solid #d1d5db",
-            background: cur === null ? "#eef2ff" : "#f9fafb",
+            background: cur === null ? "var(--row-focus)" : "var(--surf)",
             color: cur === null ? "#4f46e5" : "#6b7280",
             fontWeight: cur === null ? 600 : 400
           }
@@ -14138,7 +14475,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
               fontFamily: "inherit",
               cursor: "pointer",
               border: sel ? `1.5px solid ${h.dot === "#ffffff" ? "#d1d5db" : h.dot}` : "1px solid #e5e7eb",
-              background: sel ? h.bar : "#f9fafb",
+              background: sel ? h.bar : "var(--surf)",
               color: sel ? HDARK[o.k] : "#6b7280",
               fontWeight: sel ? 600 : 400
             }
@@ -14166,7 +14503,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             padding: "10px 14px",
             borderRadius: 7,
             marginBottom: 8,
-            background: accent ? "#fafbff" : "#f9fafb",
+            background: accent ? "var(--row-focus)" : "var(--surf)",
             border: `1px solid ${accent ? "#e0e4f8" : "#e5e7eb"}`,
             borderLeft: activeId === task.id && rowOrder.length > 1 ? "3px solid #4f46e5" : void 0
           }
@@ -14174,7 +14511,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } }, /* @__PURE__ */ React.createElement("div", { style: {
           fontWeight: 500,
           fontSize: 13,
-          color: "#1f2328",
+          color: "var(--txt)",
           flex: 1,
           minWidth: 0,
           overflow: "hidden",
@@ -14259,7 +14596,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           display: "flex",
           alignItems: "center",
           justifyContent: "center"
-        } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "#16a34a", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("polyline", { points: "20 6 9 17 4 12" }))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, fontWeight: 600, color: "#16a34a", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 2 } }, "Task Completed"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1f2328", maxWidth: 340, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: completedTask.name }, completedTask.name))), /* @__PURE__ */ React.createElement(
+        } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "#16a34a", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("polyline", { points: "20 6 9 17 4 12" }))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, fontWeight: 600, color: "#16a34a", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 2 } }, "Task Completed"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--txt)", maxWidth: 340, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title: completedTask.name }, completedTask.name))), /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: onClose,
@@ -14270,7 +14607,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           "✕"
         )), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#6b7280", marginTop: 8, paddingLeft: 42 } }, projName, " · ", successors.length, " successor", successors.length !== 1 ? "s" : "", " to review")),
         /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflowY: "auto", padding: "14px 20px" } }, readyToStart.length > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#6366f1", textTransform: "uppercase", letterSpacing: ".07em", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 } }, /* @__PURE__ */ React.createElement("span", { style: { width: 6, height: 6, borderRadius: "50%", background: "#6366f1" } }), " Ready to Start"), readyToStart.map((t) => /* @__PURE__ */ React.createElement(TaskRow, { key: t.id, task: t, accent: true }))), alreadyActive.length > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: ".07em", marginBottom: 8, marginTop: readyToStart.length ? 12 : 0, display: "flex", alignItems: "center", gap: 6 } }, /* @__PURE__ */ React.createElement("span", { style: { width: 6, height: 6, borderRadius: "50%", background: "#9ca3af" } }), " Already Active"), alreadyActive.map((t) => /* @__PURE__ */ React.createElement(TaskRow, { key: t.id, task: t, accent: false })))),
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "12px 20px", borderTop: "1px solid #e5e7eb", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, background: "#f9fafb", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "#9ca3af", marginRight: "auto" } }, changeCount > 0 ? `${changeCount} update${changeCount !== 1 ? "s" : ""} pending` : "No changes"), /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "12px 20px", borderTop: "1px solid var(--bd)", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, background: "var(--surf)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "#9ca3af", marginRight: "auto" } }, changeCount > 0 ? `${changeCount} update${changeCount !== 1 ? "s" : ""} pending` : "No changes"), /* @__PURE__ */ React.createElement(
           "button",
           {
             "data-successor-apply": "skip",
@@ -14340,8 +14677,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             if (e.key === "Escape") onCancel();
           }
         },
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "18px 20px 14px", borderBottom: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1f2328" } }, title), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#6b7280", marginTop: 6 } }, body, " Delete them too, or keep them — they'll move up to this task's parent, in the same order.")),
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, background: "#f9fafb" } }, /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "18px 20px 14px", borderBottom: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--txt)" } }, title), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#6b7280", marginTop: 6 } }, body, " Delete them too, or keep them — they'll move up to this task's parent, in the same order.")),
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, background: "var(--surf)" } }, /* @__PURE__ */ React.createElement(
           "button",
           {
             "data-delete-children-choice": "cancel",
@@ -14469,7 +14806,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             }
           }
         },
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 16px 10px", borderBottom: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "#1f2328", marginBottom: 8 } }, "Move ", sourceIds.length > 1 ? `${sourceIds.length} tasks` : "task", " to…"), /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 16px 10px", borderBottom: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--txt)", marginBottom: 8 } }, "Move ", sourceIds.length > 1 ? `${sourceIds.length} tasks` : "task", " to…"), /* @__PURE__ */ React.createElement(
           "input",
           {
             ...NO_AUTOFILL,
@@ -14504,8 +14841,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
               paddingLeft: 14 + o.level * 16,
               fontSize: 13,
               cursor: "pointer",
-              background: i === hi ? "#eff6ff" : "transparent",
-              color: o.id === null ? "#4b5563" : "#1f2328",
+              background: i === hi ? "var(--row-focus)" : "transparent",
+              color: o.id === null ? "var(--mut)" : "var(--txt)",
               fontStyle: o.id === null ? "italic" : "normal",
               whiteSpace: "nowrap",
               overflow: "hidden",
@@ -14514,7 +14851,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           },
           o.name
         ))),
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 16px", display: "flex", justifyContent: "flex-end", gap: 8, background: "#f9fafb", borderTop: "1px solid #e5e7eb" } }, /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 16px", display: "flex", justifyContent: "flex-end", gap: 8, background: "var(--surf)", borderTop: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: onCancel,
@@ -15926,6 +16263,33 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     MeetingCalendarsModal: [() => MeetingCalendarsModal]
   });
 
+  // src/workspaces/scheduler/lib/historyRows.js
+  var HISTORY_PAGE_SIZE = 50;
+  function scheduleIdOfKey(key) {
+    return typeof key === "string" && key.startsWith("schedule:") ? key.slice("schedule:".length) : null;
+  }
+  function sortNewestFirst(rows) {
+    return [...rows || []].sort((a, b) => {
+      const d = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      return d !== 0 ? d : Number(b.id) - Number(a.id);
+    });
+  }
+  function mergePage(existing, page) {
+    const seen = new Set((existing || []).map((r) => r.id));
+    return sortNewestFirst([...existing || [], ...(page || []).filter((r) => !seen.has(r.id))]);
+  }
+  function docForSnapshot(row, snapshot, currentDoc) {
+    const sid = scheduleIdOfKey(row && row.key);
+    if (sid == null) return snapshot;
+    const base = currentDoc && typeof currentDoc === "object" ? currentDoc : {};
+    return { ...base, projects: { ...base.projects || {}, [sid]: { ...snapshot, id: snapshot && snapshot.id != null ? snapshot.id : sid } } };
+  }
+  function previewProjects(row, snapshot) {
+    const sid = scheduleIdOfKey(row && row.key);
+    if (sid == null) return Object.entries(snapshot && snapshot.projects || {});
+    return [[sid, snapshot]];
+  }
+
   // src/workspaces/scheduler/page/panels/ContactsHistory.jsx
   var { useState: useState10, useEffect: useEffect9 } = React;
   function ContactsPanel({ data, setData, onClose }) {
@@ -16161,20 +16525,42 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const [previewRow, setPreviewRow] = useState10(null);
     const [previewData, setPreviewData] = useState10(null);
     const [busy, setBusy] = useState10(false);
-    useEffect9(() => {
-      let alive = true;
-      (async () => {
-        const list = await window.storage.getHistory("hs-v1", 100);
-        if (alive) setRows(list);
-      })();
-      return () => {
-        alive = false;
-      };
-    }, []);
-    const refresh = async () => {
+    const [more, setMore] = useState10(false);
+    const [loadFailed, setLoadFailed] = useState10(false);
+    const [loadingMore, setLoadingMore] = useState10(false);
+    const loadFirst = async () => {
       setRows(null);
-      const list = await window.storage.getHistory("hs-v1", 100);
-      setRows(list);
+      setLoadFailed(false);
+      const list = await window.storage.getHistory(null, HISTORY_PAGE_SIZE, 0);
+      if (list === null) {
+        setLoadFailed(true);
+        setRows([]);
+        setMore(false);
+        return;
+      }
+      setRows(mergePage([], list));
+      setMore(list.length === HISTORY_PAGE_SIZE);
+    };
+    const loadOlder = async () => {
+      setLoadingMore(true);
+      const list = await window.storage.getHistory(null, HISTORY_PAGE_SIZE, (rows || []).length);
+      setLoadingMore(false);
+      if (list === null) {
+        showToast("Could not load older snapshots.", { type: "error" });
+        return;
+      }
+      setRows((prev) => mergePage(prev || [], list));
+      setMore(list.length === HISTORY_PAGE_SIZE);
+    };
+    useEffect9(() => {
+      loadFirst();
+    }, []);
+    const refresh = loadFirst;
+    const scheduleNameOf = (row) => {
+      const sid = scheduleIdOfKey(row.key);
+      if (sid == null) return "All schedules";
+      const p = data && data.projects && data.projects[sid];
+      return p ? crossScheduleLabel(p) : `Schedule ${sid} (deleted)`;
     };
     const fmtAgo = (iso) => {
       const ms = Date.now() - new Date(iso).getTime();
@@ -16242,15 +16628,21 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const doRestore = async (row) => {
       if (!await askConfirm({
         title: `Restore the snapshot from ${fmtAbs(row.created_at)}?`,
-        body: `${row.task_count} tasks, ${row.project_count} projects.
+        body: `${row.task_count} tasks, ${row.project_count} project${row.project_count === 1 ? "" : "s"}${scheduleIdOfKey(row.key) != null ? ` (only ${scheduleNameOf(row)} is replaced)` : ""}.
 
-The current state is saved as a 'pre-restore' snapshot first.`,
+The current version is saved as a 'pre-restore' snapshot first, and that snapshot can itself be restored.`,
         confirmLabel: "Restore"
       })) return;
       setBusy(true);
       try {
         if (data) {
-          await window.storage.set("hs-v1", JSON.stringify(stripViewState(data)), { label: "pre-restore", skipSanity: true });
+          const sid = scheduleIdOfKey(row.key);
+          const stored = await window.storage.snapshotNow(data, "pre-restore", sid != null ? [sid] : void 0);
+          if (!stored) {
+            showToast("Could not back up the current version first, so nothing was restored.", { type: "error", duration: 6e3 });
+            setBusy(false);
+            return;
+          }
         }
         const valStr = await window.storage.getHistoryValue(row.id);
         if (!valStr) {
@@ -16258,7 +16650,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           setBusy(false);
           return;
         }
-        const parsed = JSON.parse(valStr);
+        const parsed = docForSnapshot(row, JSON.parse(valStr), data);
         if (applyLoadedData) applyLoadedData(parsed);
         else setData(parsed);
         showToast(`Restored snapshot from ${fmtAgo(row.created_at)}.`, { type: "success", duration: 4e3 });
@@ -16331,10 +16723,10 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             e.target.value = "";
           }, style: { display: "none" } })
         ), /* @__PURE__ */ React.createElement("div", { style: { width: 1, height: 16, background: "var(--bd)" } }), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: refresh, disabled: busy, "aria-busy": busy || void 0, title: "Refresh" }, "↻"), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose }, "Close"))),
-        /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 18px", fontSize: 11, color: "var(--mut)", background: "#fafbfc", borderBottom: "1px solid var(--bd)", flexShrink: 0 } }, "Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as ", /* @__PURE__ */ React.createElement("code", { style: { background: "#eef2ff", padding: "1px 4px", borderRadius: 2, fontSize: 10 } }, "pre-restore"), ". For an offline copy, ", /* @__PURE__ */ React.createElement("strong", null, "Backup file"), " downloads everything as .json — ", /* @__PURE__ */ React.createElement("strong", null, "Restore file"), " loads one back."),
-        /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto" } }, rows === null ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12, cursor: "progress" } }, "Loading…") : rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "No snapshots yet."), /* @__PURE__ */ React.createElement("div", null, "If you've just enabled history, the ", /* @__PURE__ */ React.createElement("code", null, "planar_history"), " table needs to be created in Supabase.", /* @__PURE__ */ React.createElement("br", null), "See the setup SQL in the project README. Snapshots will appear here as you edit.")) : /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "#fafbfc", borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "When"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Label"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Projects"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Tasks"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Size"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Actions"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => {
+        /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 18px", fontSize: 11, color: "var(--mut)", background: "var(--surf)", borderBottom: "1px solid var(--bd)", flexShrink: 0 } }, "Snapshots of your data, newest first. Restore reverts to a snapshot; your current state is backed up first as ", /* @__PURE__ */ React.createElement("code", { style: { background: "var(--row-focus)", padding: "1px 4px", borderRadius: 2, fontSize: 10 } }, "pre-restore"), ". For an offline copy, ", /* @__PURE__ */ React.createElement("strong", null, "Backup file"), " downloads everything as .json — ", /* @__PURE__ */ React.createElement("strong", null, "Restore file"), " loads one back."),
+        /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto" } }, rows === null ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12, cursor: "progress" } }, "Loading…") : rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { padding: "40px 18px", textAlign: "center", color: "var(--mut)", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 8, fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, loadFailed ? "Could not load version history." : "No snapshots yet."), /* @__PURE__ */ React.createElement("div", null, "If you've just enabled history, the ", /* @__PURE__ */ React.createElement("code", null, "planar_history"), " table needs to be created in Supabase.", /* @__PURE__ */ React.createElement("br", null), "See the setup SQL in the project README. Snapshots will appear here as you edit.")) : /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "var(--surf)", borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "When"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Schedule"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Label"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Projects"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Tasks"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Size"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "8px 12px", fontWeight: 600, color: "var(--mut)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".05em" } }, "Actions"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => {
           const ls = labelStyle(r.label);
-          return /* @__PURE__ */ React.createElement("tr", { key: r.id, style: { borderBottom: "1px solid var(--bd)" }, "data-testid": "history-row" }, /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, title: fmtAbs(r.created_at) }, fmtAgo(r.created_at)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", padding: "1px 7px", borderRadius: 9, fontSize: 10, fontWeight: 500, background: ls.bg, color: ls.fg } }, r.label || "auto")), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.project_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.task_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--mut)" } }, fmtBytes(r.byte_size)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doPreview(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Preview"), /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doDownload(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Download"), /* @__PURE__ */ React.createElement(
+          return /* @__PURE__ */ React.createElement("tr", { key: r.id, style: { borderBottom: "1px solid var(--bd)" }, "data-testid": "history-row" }, /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, title: fmtAbs(r.created_at) }, fmtAgo(r.created_at)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--txt)" }, "data-testid": "history-schedule" }, scheduleNameOf(r)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", padding: "1px 7px", borderRadius: 9, fontSize: 10, fontWeight: 500, background: ls.bg, color: ls.fg } }, r.label || "auto")), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.project_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, r.task_count ?? "—"), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--mut)" } }, fmtBytes(r.byte_size)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doPreview(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Preview"), /* @__PURE__ */ React.createElement("button", { className: "btn", disabled: busy, "aria-busy": busy || void 0, onClick: () => doDownload(r), style: { marginRight: 4, fontSize: 10, padding: "2px 7px" } }, "Download"), /* @__PURE__ */ React.createElement(
             "button",
             {
               className: "btn",
@@ -16345,7 +16737,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             },
             "Restore"
           )));
-        })))),
+        }))), rows !== null && rows.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { padding: "12px 18px", textAlign: "center", fontSize: 11, color: "var(--mut)" } }, more ? /* @__PURE__ */ React.createElement("button", { className: "btn", "data-testid": "history-load-older", disabled: loadingMore || busy, "aria-busy": loadingMore || void 0, onClick: loadOlder }, loadingMore ? "Loading…" : "Load older") : "That is every snapshot.")),
         previewRow && previewData && /* @__PURE__ */ React.createElement(
           "div",
           {
@@ -16365,7 +16757,7 @@ The current state is saved as a 'pre-restore' snapshot first.`,
               setPreviewRow(null);
               setPreviewData(null);
             } }, "Close")),
-            /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto", padding: "12px 16px" } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Project"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Tasks"))), /* @__PURE__ */ React.createElement("tbody", null, Object.entries(previewData.projects || {}).map(([pid, p]) => /* @__PURE__ */ React.createElement("tr", { key: pid, style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px" } }, crossScheduleLabel(p)), /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, p.tasks?.length || 0)))))),
+            /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "auto", padding: "12px 16px" } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 11 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("th", { style: { textAlign: "left", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Project"), /* @__PURE__ */ React.createElement("th", { style: { textAlign: "right", padding: "6px 8px", fontWeight: 600, color: "var(--mut)" } }, "Tasks"))), /* @__PURE__ */ React.createElement("tbody", null, previewProjects(previewRow, previewData).map(([pid, p]) => /* @__PURE__ */ React.createElement("tr", { key: pid, style: { borderBottom: "1px solid var(--bd)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px" } }, crossScheduleLabel(p)), /* @__PURE__ */ React.createElement("td", { style: { padding: "6px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" } }, p.tasks?.length || 0)))))),
             /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 16px", borderTop: "1px solid var(--bd)", display: "flex", justifyContent: "flex-end", gap: 8 } }, /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: () => doDownload(previewRow) }, "Download JSON"), /* @__PURE__ */ React.createElement(
               "button",
               {
@@ -19202,6 +19594,22 @@ The current state is saved as a 'pre-restore' snapshot first.`,
     const prevHolKey = useRef14(null);
     const skipHolRecasc = useRef14(false);
     const prevHealthKey = useRef14(null);
+    const undoNow = () => {
+      if (history.current.length === 0) return;
+      const prev = history.current[history.current.length - 1];
+      history.current = history.current.slice(0, -1);
+      future.current = [...future.current, dataRef.current];
+      isUndoing.current = true;
+      setData(prev);
+    };
+    const redoNow = () => {
+      if (future.current.length === 0) return;
+      const next = future.current[future.current.length - 1];
+      future.current = future.current.slice(0, -1);
+      history.current = [...history.current, dataRef.current];
+      isUndoing.current = true;
+      setData(next);
+    };
     useEffect14(() => {
       if (!data) return;
       if (isUndoing.current) {
@@ -19211,6 +19619,10 @@ The current state is saved as a 'pre-restore' snapshot first.`,
       }
       if (isDerivedUpdate.current) {
         isDerivedUpdate.current = false;
+        prevData.current = data;
+        return;
+      }
+      if (prevData.current !== null && !coreChanged(prevData.current, data)) {
         prevData.current = data;
         return;
       }
@@ -19661,24 +20073,12 @@ The current state is saved as a 'pre-restore' snapshot first.`,
           const k = e.key.toLowerCase();
           if (k === "z" && !e.shiftKey) {
             e.preventDefault();
-            if (history.current.length > 0) {
-              const prev = history.current[history.current.length - 1];
-              history.current = history.current.slice(0, -1);
-              future.current = [...future.current, dataRef.current];
-              isUndoing.current = true;
-              setData(prev);
-            }
+            undoNow();
             return;
           }
           if (k === "y" || k === "z" && e.shiftKey) {
             e.preventDefault();
-            if (future.current.length > 0) {
-              const next = future.current[future.current.length - 1];
-              future.current = future.current.slice(0, -1);
-              history.current = [...history.current, dataRef.current];
-              isUndoing.current = true;
-              setData(next);
-            }
+            redoNow();
             return;
           }
           if (k === "c" && !e.shiftKey && selectedId !== null) {
@@ -20006,13 +20406,12 @@ The current state is saved as a 'pre-restore' snapshot first.`,
             if (t.id === taskId && ("start" in updates2 || "end" in updates2 || boundEdit.rebinding)) continue;
             if (!rollToastRef.current && t.meetingBound && prev && t.start && t.start !== prev) {
               const body = MEETING_BODY_INDEX[t.meetingBodyId];
-              if (body && !body.agendaLead) rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body.name || "meeting"} meeting.`;
-              else rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)} — the ${fmtD(prev)} agenda closed ${fmtD(body ? agendaDeadline(body, prev) : "")}.`;
+              rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body && body.name || "meeting"} meeting.`;
             }
           }
           if (!rollToastRef.current && boundEdit.rebinding && editedT && editedT.meetingBound && _origStart && editedT.start && editedT.start !== _origStart) {
             const body = MEETING_BODY_INDEX[editedT.meetingBodyId];
-            rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${body && body.name || "meeting"} meeting${body && body.agendaLead ? " whose agenda is still open" : ""}.`;
+            rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${body && body.name || "meeting"} meeting.`;
           }
           const _typedDate = !!("start" in updates2 && updates2.start || "end" in updates2 && updates2.end);
           const _pcMsg = pinConflictNotice(newPinConflicts(_beforeTasks, tasks, _typedDate ? [taskId] : []), _typedDate ? taskId : null, fmtD);
@@ -21023,6 +21422,10 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         saveStatus,
         savePulse: !!savePulse,
         fileLinked: !!fileLinked,
+        // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
+        // which the capture effect above has already updated in this same commit (it is declared earlier).
+        canUndo: history.current.length > 0,
+        canRedo: future.current.length > 0,
         // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
         // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
         // on a failed initial cloud READ, offlineFallback is set while saveStatus still reads its
@@ -21064,6 +21467,12 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         const m = e.data;
         if (!m || m.source !== "planar-shell") return;
         switch (m.type) {
+          case "planar:undo":
+            undoNow();
+            break;
+          case "planar:redo":
+            redoNow();
+            break;
           case "planar:view-set":
             if (m.view) setData((d) => d ? { ...d, view: m.view } : d);
             break;
@@ -21082,6 +21491,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
             break;
           case "planar:export":
             if (m.mode === "pdf") setPdfExportOpen(true);
+            else if (m.mode === "msproject") exportMsProject();
             else exportHTML();
             break;
           case "planar:save":
@@ -21327,6 +21737,36 @@ A backup snapshot of the current state is saved first.`,
         `${scheduleExportName(Object.values(data.projects))}.html`,
         "text/html"
       );
+    };
+    const exportMsProject = () => {
+      const p = activeProjectOf(data);
+      if (!p) {
+        showToast("Open a schedule first, then export it.", { type: "warn", duration: 3500 });
+        return;
+      }
+      try {
+        const byId = {};
+        p.tasks.forEach((t) => {
+          byId[t.id] = t;
+        });
+        const parentIdSet = new Set(p.tasks.filter((t) => t.parentId != null).map((t) => t.parentId));
+        const rolled = computeRolledHealth(p.tasks, data.settings);
+        const statusOf = (t) => {
+          const k = parentIdSet.has(t.id) ? rolled[t.id] || t.health : computeDisplayHealth(t, data.settings, byId);
+          return (HEALTH[k] || HEALTH.gray).label;
+        };
+        const name = crossScheduleLabel(p) || p.name || "Schedule";
+        const { xml, report } = buildMsProjectXml(p, { holidays: data.settings?.holidays, contacts: data.settings?.contacts, statusOf, title: name });
+        dl(xml, `${scheduleExportName([p])}.xml`, "application/xml");
+        const notes = report.slice(0, -1);
+        showToast(
+          notes.length ? `Saved for Microsoft Project (open it with File › Open). ${notes.length === 1 ? "One thing to know" : `${notes.length} things to know`}: ${notes.join(" ")}` : "Saved for Microsoft Project. Open it with File › Open; the dates match Planyr.",
+          { type: notes.length ? "warn" : "success", duration: notes.length ? 12e3 : 4500 }
+        );
+      } catch (err) {
+        console.error("[msproject export]", err);
+        showToast(`Couldn't build the Microsoft Project file: ${err && err.message ? err.message : err}`, { type: "error", duration: 6e3 });
+      }
     };
     const rolledHealthMap = useMemo5(() => proj ? computeRolledHealth(proj.tasks, data.settings) : {}, [proj?.tasks, data?.settings]);
     if (!data) return /* @__PURE__ */ React.createElement("div", { style: { height: "100vh", background: "var(--bg)", display: "flex", alignItems: "center", justifyContent: "center", color: "#e6a817", fontFamily: "'Inter',system-ui,sans-serif", fontSize: 14, letterSpacing: ".1em" } }, "LOADING...");
@@ -21752,7 +22192,10 @@ A backup snapshot of the current state is saved first.`,
       ), /* @__PURE__ */ React.createElement("div", { onClick: () => {
         exportHTML();
         setMobMenuOpen(false);
-      }, style: { padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 } }, /* @__PURE__ */ React.createElement("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { color: "var(--mut)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("path", { d: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" }), /* @__PURE__ */ React.createElement("polyline", { points: "7 10 12 15 17 10" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "15", x2: "12", y2: "3" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "Web Snapshot"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Quick plain task tables · .html"))), /* @__PURE__ */ React.createElement("div", { "data-testid": "open-history-mobile", onClick: () => {
+      }, style: { padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 } }, /* @__PURE__ */ React.createElement("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { color: "var(--mut)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("path", { d: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" }), /* @__PURE__ */ React.createElement("polyline", { points: "7 10 12 15 17 10" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "15", x2: "12", y2: "3" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "Web Snapshot"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Quick plain task tables · .html"))), /* @__PURE__ */ React.createElement("div", { "data-testid": "export-msproject-mobile", onClick: () => {
+        exportMsProject();
+        setMobMenuOpen(false);
+      }, style: { padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 } }, /* @__PURE__ */ React.createElement("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { color: "var(--mut)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("path", { d: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" }), /* @__PURE__ */ React.createElement("polyline", { points: "7 10 12 15 17 10" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "15", x2: "12", y2: "3" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "Microsoft Project"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "This schedule, links and all · .xml"))), /* @__PURE__ */ React.createElement("div", { "data-testid": "open-history-mobile", onClick: () => {
         setHistoryOpen(true);
         setMobMenuOpen(false);
       }, style: { padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 } }, /* @__PURE__ */ React.createElement("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", style: { color: "var(--mut)", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("circle", { cx: "12", cy: "12", r: "10" }), /* @__PURE__ */ React.createElement("polyline", { points: "12 6 12 12 16 14" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--txt)", fontWeight: 500 } }, "Version History"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Browse & restore snapshots"))), /* @__PURE__ */ React.createElement("div", { onClick: () => {
@@ -21789,7 +22232,7 @@ A backup snapshot of the current state is saved first.`,
       {
         className: "btn",
         onClick: () => setDlOpen((o) => !o),
-        title: "Export — PDF exhibit or web snapshot",
+        title: "Export — PDF exhibit, web snapshot or Microsoft Project",
         style: { display: "flex", alignItems: "center", gap: 4, padding: "0 8px", height: 21, lineHeight: 1 }
       },
       /* @__PURE__ */ React.createElement("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("path", { d: "M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" }), /* @__PURE__ */ React.createElement("polyline", { points: "16 6 12 2 8 6" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "2", x2: "12", y2: "15" })),
@@ -21800,7 +22243,10 @@ A backup snapshot of the current state is saved first.`,
     }, style: { padding: "8px 14px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }, onMouseEnter: (e) => e.currentTarget.style.background = "#f6f8fa", onMouseLeave: (e) => e.currentTarget.style.background = "transparent" }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", fontWeight: 500 } }, "PDF / Print Exhibit"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Formatted pages — share or file")), /* @__PURE__ */ React.createElement("div", { style: { height: 1, background: "var(--bd)", margin: "2px 0" } }), /* @__PURE__ */ React.createElement("div", { onClick: () => {
       exportHTML();
       setDlOpen(false);
-    }, style: { padding: "8px 14px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }, onMouseEnter: (e) => e.currentTarget.style.background = "#f6f8fa", onMouseLeave: (e) => e.currentTarget.style.background = "transparent" }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", fontWeight: 500 } }, "Web Snapshot"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Quick plain task tables · .html")))), /* @__PURE__ */ React.createElement("div", { style: { width: 1, height: 20, background: "var(--bd2)", flexShrink: 0 } }), /* @__PURE__ */ React.createElement(
+    }, style: { padding: "8px 14px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }, onMouseEnter: (e) => e.currentTarget.style.background = "#f6f8fa", onMouseLeave: (e) => e.currentTarget.style.background = "transparent" }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", fontWeight: 500 } }, "Web Snapshot"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "Quick plain task tables · .html")), /* @__PURE__ */ React.createElement("div", { "data-testid": "export-msproject-standalone", onClick: () => {
+      exportMsProject();
+      setDlOpen(false);
+    }, style: { padding: "8px 14px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }, onMouseEnter: (e) => e.currentTarget.style.background = "#f6f8fa", onMouseLeave: (e) => e.currentTarget.style.background = "transparent" }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", fontWeight: 500 } }, "Microsoft Project"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, color: "var(--mut)" } }, "This schedule, links and all · .xml")))), /* @__PURE__ */ React.createElement("div", { style: { width: 1, height: 20, background: "var(--bd2)", flexShrink: 0 } }), /* @__PURE__ */ React.createElement(
       "button",
       {
         className: "btn",
@@ -23157,14 +23603,60 @@ A backup snapshot of the current state is saved first.`,
           return null;
         }
       },
-      // List history snapshots for a key, newest first.
-      getHistory: async (k, limit = 100) => {
+      // List history snapshots newest first. `k` = one exact key, or null for EVERY key (whole-account "hs-v1"
+      // rows AND per-schedule "schedule:<id>" rows; RLS scopes it to the signed-in user). Paged with `offset`.
+      // Returns null on a failed read so the caller can say so instead of showing an empty list.
+      getHistory: async (k, limit = 100, offset = 0) => {
         try {
-          const { data, error } = await sb.from(HISTORY_TABLE).select("id, key, label, task_count, project_count, byte_size, created_at").eq("key", k).order("created_at", { ascending: false }).limit(limit);
-          if (error || !data) return [];
+          let q = sb.from(HISTORY_TABLE).select("id, key, label, task_count, project_count, byte_size, created_at");
+          if (k) q = q.eq("key", k);
+          const { data, error } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + limit - 1);
+          if (error || !data) return null;
           return data;
         } catch {
-          return [];
+          return null;
+        }
+      },
+      // Write a labelled history row for the CURRENT state, right now, awaited and unthrottled — the
+      // "pre-restore" safety net. (storage.set would write NOTHING when the document is unchanged since the
+      // last save, and 'auto' rows are throttled, so a restore could replace work that was never snapshotted.)
+      // On a rows-authoritative account this writes one "schedule:<id>" row per schedule in `onlyIds` (default:
+      // all of them) so each is restorable through the same per-schedule path; otherwise one "hs-v1" row.
+      // Returns true only if every row was stored; the caller must NOT proceed with the restore on false.
+      snapshotNow: async (doc, label, onlyIds) => {
+        try {
+          const clean = stripViewState(doc);
+          const rows = [];
+          if (scheduleRowsAuthoritative) {
+            const ids = onlyIds || Object.keys(clean && clean.projects || {});
+            for (const id of ids) {
+              const proj = clean && clean.projects && clean.projects[id];
+              if (!proj) continue;
+              let bytes = 0;
+              try {
+                bytes = JSON.stringify(proj).length;
+              } catch {
+              }
+              rows.push({ key: "schedule:" + id, value: proj, label, task_count: Array.isArray(proj.tasks) ? proj.tasks.length : 0, project_count: 1, byte_size: bytes });
+            }
+          } else {
+            let bytes = 0;
+            try {
+              bytes = JSON.stringify(clean).length;
+            } catch {
+            }
+            rows.push({ key: "hs-v1", value: clean, label, task_count: countTasks(clean), project_count: countProjects(clean), byte_size: bytes });
+          }
+          if (!rows.length) return false;
+          const { error } = await sb.from(HISTORY_TABLE).insert(rows);
+          if (error) {
+            console.error("[history] snapshotNow failed:", error);
+            return false;
+          }
+          return true;
+        } catch (e) {
+          console.error("[history] snapshotNow exception:", e);
+          return false;
         }
       },
       // Fetch the full value for a single history row.

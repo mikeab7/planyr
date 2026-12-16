@@ -55,7 +55,10 @@ const partText = async (p, key) =>
   ((await p.locator(`[data-readout-part="${key}"]`).innerText().catch(() => "")) || "").replace(/^\s*·\s*/, "").trim();
 // The transient hover label and the permanent index labels are the same divIcon markup;
 // counting the rendered contour labels is how a ghost or a doubled stamp would show up.
-const contourLabels = (p) => p.locator(".leaflet-marker-icon span");
+// They are matched by what they SAY (an elevation in feet): the status map pin (NEW-1 symbol-circle
+// pin, owner-approved 2026-09-29; mapPinSymbol.js `pinHtml`) is also a divIcon whose markup holds a
+// <span>, so a bare `.leaflet-marker-icon span` counts the site's own pin as a "contour label".
+const contourLabels = (p) => p.locator(".leaflet-marker-icon span").filter({ hasText: /^-?\d+(\.\d)? ft$/ });
 // the ONE transient hover label carries its own class, so a ghost or a stack is visible
 const hoverLabels = (p) => p.locator(".planyr-contour-hover");
 

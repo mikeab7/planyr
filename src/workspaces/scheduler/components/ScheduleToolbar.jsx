@@ -89,7 +89,7 @@ function ExportMenu({ post }) {
   return (
     <>
       <button ref={anchor} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
-        title="Export — PDF exhibit or web snapshot" aria-label="Export" style={btn(open)}>
+        title="Export — PDF exhibit, web snapshot or Microsoft Project" aria-label="Export" style={btn(open)}>
         <Glyph size={13}><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></Glyph>
         <span style={{ fontSize: 8, opacity: 0.6 }}>▾</span>
       </button>
@@ -97,6 +97,7 @@ function ExportMenu({ post }) {
         panelStyle={{ padding: 6, borderRadius: 10, background: "var(--surface-raised)", color: "var(--text-primary)", border: "1px solid var(--border-default)", boxShadow: "0 14px 34px rgba(0,0,0,0.28)", fontFamily: "system-ui, sans-serif" }}>
         <MenuItem label="PDF / Print Exhibit" hint="Formatted pages — share or file" onClick={() => { post({ type: "planar:export", mode: "pdf" }); setOpen(false); }} />
         <MenuItem label="Web Snapshot" hint="Quick plain task tables · .html" onClick={() => { post({ type: "planar:export", mode: "html" }); setOpen(false); }} />
+        <MenuItem label="Microsoft Project" hint="This schedule, links and all · .xml" onClick={() => { post({ type: "planar:export", mode: "msproject" }); setOpen(false); }} />
       </AnchoredMenu>
     </>
   );
@@ -159,6 +160,28 @@ export function ScheduleActions({ toolbar, post }) {
   const projects = toolbar.section === "projects";
   const showIf = (available) => (toolbar.settled ? available : true);
   const items = [];
+  // Undo / Redo — lead the row like the Site Planner's (kept longest, priority 90). The iframe owns the history
+  // stack and reports canUndo / canRedo; these only post intent. Same stack as Ctrl+Z / Ctrl+Y.
+  const canUndo = !!toolbar.canUndo, canRedo = !!toolbar.canRedo;
+  items.push({
+    id: "undo-redo", label: "Undo / Redo", priority: 90,
+    menuRows: [
+      { id: "undo", label: "Undo", disabled: !canUndo, onSelect: () => post({ type: "planar:undo" }) },
+      { id: "redo", label: "Redo", disabled: !canRedo, onSelect: () => post({ type: "planar:redo" }) },
+    ],
+    render: () => (
+      <div style={{ display: "flex", alignItems: "center", gap: 2, marginRight: 2 }}>
+        <button onClick={() => post({ type: "planar:undo" })} disabled={!canUndo} aria-disabled={!canUndo}
+          title="Undo (Ctrl+Z)" aria-label="Undo" style={{ ...btn(false), opacity: canUndo ? 1 : 0.4, cursor: canUndo ? "pointer" : "default" }}>
+          <Glyph size={14}><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></Glyph>
+        </button>
+        <button onClick={() => post({ type: "planar:redo" })} disabled={!canRedo} aria-disabled={!canRedo}
+          title="Redo (Ctrl+Y)" aria-label="Redo" style={{ ...btn(false), opacity: canRedo ? 1 : 0.4, cursor: canRedo ? "pointer" : "default" }}>
+          <Glyph size={14}><path d="m15 14 5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h3" /></Glyph>
+        </button>
+      </div>
+    ),
+  });
   if (showIf(projects)) {
     items.push({
       id: "inbox", label: "Review suggested updates", priority: 80, ghost: !projects, badge: toolbar.reviewCount, active: toolbar.reviewOpen,
@@ -201,6 +224,7 @@ export function ScheduleActions({ toolbar, post }) {
     menuRows: [
       { id: "export-pdf", label: "Export · PDF / Print Exhibit", onSelect: () => post({ type: "planar:export", mode: "pdf" }) },
       { id: "export-html", label: "Export · Web Snapshot (.html)", onSelect: () => post({ type: "planar:export", mode: "html" }) },
+      { id: "export-msproject", label: "Export · Microsoft Project (.xml)", onSelect: () => post({ type: "planar:export", mode: "msproject" }) },
     ],
     render: () => <ExportMenu post={post} />,
   });

@@ -267,8 +267,8 @@ describe("source-guarded — the fix is actually wired into the App component, n
     expect(matches.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("every explicit pre-X checkpoint save strips view state too (pre-restore/pre-delete/pre-import/pre-recascade)", () => {
-    for (const label of ["pre-restore", "pre-delete-project", "pre-import", "pre-recascade"]) {
+  it("every explicit pre-X checkpoint save strips view state too (pre-delete/pre-import/pre-recascade)", () => {
+    for (const label of ["pre-delete-project", "pre-import", "pre-recascade"]) {
       const i = SRC.indexOf(`label: "${label}"`);
       expect(i, `label "${label}" not found`).toBeGreaterThan(-1);
       const lineStart = SRC.lastIndexOf("\n", i);
@@ -278,6 +278,15 @@ describe("source-guarded — the fix is actually wired into the App component, n
   });
 });
 
+
+describe("the pre-restore backup (snapshotNow) strips view state and is awaited", () => {
+  it("snapshotNow runs stripViewState before it writes, and the restore aborts when it fails", () => {
+    const i = SRC.indexOf("snapshotNow: async");
+    expect(i).toBeGreaterThan(-1);
+    expect(SRC.slice(i, i + 400)).toMatch(/stripViewState\(doc\)/);
+    expect(SRC).toMatch(/window\.storage\.snapshotNow\(data, "pre-restore"/);
+  });
+});
 
 /* NEW-1 (2026-10-02) — Focus must HOLD. `focused` stays out of the cloud payload (2026-09-17 fix) but
  * is kept per browser in localStorage (planar:taskFocus:v1) and re-applied on every doc that enters
@@ -337,6 +346,33 @@ describe("per-task Focus survives a reload without ever entering the cloud paylo
     expect(sb.applyTaskFocus(remote).projects[1].tasks[0].focused).toBe(true);
     const explicitOff = docWith([group(10, { focused: false }), group(11)]);
     expect(sb.applyTaskFocus(explicitOff).projects[1].tasks[0].focused).toBe(false);
+  });
+
+  // 2026-12-15 — owner report (Grand Port > Exxon > Plan B): after rows were added/moved, a stray "○1" appeared on
+  // the wrong group and row numbers skipped. Cause: the store kept ROW NUMBERS, which renumber on every structural
+  // edit, so the old number stayed behind and a different row came back Focused on the next load.
+  it("Focus follows the task, not its row number, when rows are inserted above it", () => {
+    const sb = makeSandbox();
+    const T = (id, sid, extra = {}) => ({ id, _sid: sid, name: sid, parentId: null, ...extra });
+    let live = sb.resolveViewState(docWith([T(1, "a"), T(2, "planB"), T(3, "c", { parentId: 2 })]));
+    live = toggle(sb, live, 1, 2, true);                                   // focus Plan B (row 2)
+    // a row is inserted above it: everything below renumbers, nothing else about it changes
+    const shifted = { ...live, projects: { ...live.projects, 1: { ...live.projects[1], tasks: [
+      T(1, "a"), T(2, "new"), T(3, "planB", { focused: true }), T(4, "c", { parentId: 3 })] } } };
+    sb.persistViewState(live, shifted);
+    const reloaded = sb.resolveViewState(JSON.parse(JSON.stringify(sb.stripViewState(shifted))));
+    const byName = n => reloaded.projects[1].tasks.find(x => x._sid === n);
+    expect(byName("planB").focused).toBe(true);
+    expect(byName("new").focused).toBeFalsy();                             // the row that now sits at the OLD number stays open
+  });
+
+  it("legacy row-number entries are converted to the task's permanent id on first load", () => {
+    const sb = makeSandbox();
+    sb.localStorage.setItem("planar:taskFocus:v1", JSON.stringify({ 1: [2] }));
+    const doc = docWith([{ id: 1, _sid: "a", parentId: null }, { id: 2, _sid: "planB", parentId: null }]);
+    const r = sb.applyTaskFocus(doc);
+    expect(r.projects[1].tasks[1].focused).toBe(true);
+    expect(sb.loadTaskFocus()[1]).toEqual(["planB"]);
   });
 
   it("silently ignores and prunes ids that no longer exist; tolerates corrupt storage", () => {

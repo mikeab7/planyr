@@ -93,25 +93,24 @@ async function openSeededPlan(page) {
   await page.waitForTimeout(900); // fit-on-load + first commit settle
 }
 
-/* The Yield panel lives behind the left rail's "Yield" tab, and its freshness element (the ↻ and
- * the ground-elevation state) only renders once the panel body is OPEN — so both have to be driven
- * rather than assumed. `openYield` is idempotent. */
-async function openYield(page) {
-  const panel = page.getByTestId("yield-panel").first();
+/* The flood re-check (the ↻ and the ground-elevation state beside it) lives in the DRAINAGE panel: NEW-1
+ * (2026-09-05, owner directive; LeftPanelBody.jsx "DRAINAGE owns the flood/detention/mitigation working surface split
+ * out of Yield's old Stormwater section") moved it off Yield, and Yield's flat-panel layout has no "Site Yield"
+ * header to expand any more. Drainage is its own rail tab and its ↻ sits in the panel header, so opening the tab is
+ * all it takes. `openDrainage` is idempotent. */
+async function openDrainage(page) {
+  const panel = page.getByTestId("drainage-panel").first();
   if (!(await panel.isVisible().catch(() => false))) {
-    await page.getByRole("button", { name: "Yield", exact: true }).first().click();
+    await page.locator('[data-rail-tab="drainage"]').first().click();
     await expect(panel).toBeVisible({ timeout: 15000 });
   }
   const btn = page.getByRole("button", { name: /Re-check flood data/i }).first();
-  if (!(await btn.isVisible().catch(() => false))) {
-    await panel.getByText("Site Yield", { exact: false }).first().click();
-    await expect(btn).toBeVisible({ timeout: 10000 });
-  }
+  await expect(btn).toBeVisible({ timeout: 10000 });
   return btn;
 }
 
 async function recheck(page) {
-  const btn = await openYield(page);
+  const btn = await openDrainage(page);
   await btn.click();
 }
 
@@ -123,8 +122,14 @@ test.describe("the drainage check's elevation leg (NEW-1/NEW-2/NEW-3)", () => {
     const log = await stubTheWorld(page, { elevDelayMs: SLOW_MS });
     await openSeededPlan(page);
 
+    // Open the Drainage tab FIRST, then arm the log: since NEW-1 (2026-09-05) split Drainage out of Yield, the ↻ lives
+    // behind its own rail tab, and opening it reflows the canvas so the aerial backdrop fetches World_Imagery tiles —
+    // `server.arcgisonline.com/…/tile/…` URLs the `**arcgis**` stub counts as "gis" ~4 s before the ↻ is even pressed.
+    // The measurement is the re-check's own pull, so the clock starts at the press.
+    const btn = await openDrainage(page);
+    await page.waitForTimeout(500);
     log.hits.length = 0; log.t0 = Date.now();
-    await recheck(page);
+    await btn.click();
     await expect.poll(() => log.hits.some((h) => h.kind === "elev"), { timeout: 20_000 }).toBe(true);
 
     const firstElev = log.hits.find((h) => h.kind === "elev");

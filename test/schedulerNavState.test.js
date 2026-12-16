@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import {
   sanitizeProjects, parseNavState, deriveCurrentProject, findBySiteId, findAllBySiteId,
   needsScheduleCarryIn, dashboardNavActions, isPickShowing, isGridMismatched, newProjectAction,
-  shouldNeutralizeToReports, resolveReportRowNavigation, needsArrivalSelect,
+  shouldNeutralizeToReports, resolveReportRowNavigation, needsArrivalSelect, shouldSpendUnusableBootCarryOut,
 } from "../src/workspaces/scheduler/lib/navState.js";
 import { sequenceSource } from "./helpers/sequenceSource.js";
 
@@ -771,7 +771,7 @@ describe("Scheduler.jsx — the neutralize-to-reports post retries (B1644368)", 
   it("the neutralize effect posts more than once, on an interval, not a single fire-and-forget call", () => {
     const i = SRC.indexOf("if (!shouldNeutralizeToReports({");
     expect(i).toBeGreaterThan(-1);
-    const effectEnd = SRC.indexOf("}, [isActive, section, projectId, pickShowing]);", i);
+    const effectEnd = SRC.indexOf("}, [isActive, section, projectId, pickShowing, bootCarrySpent]);", i);
     expect(effectEnd).toBeGreaterThan(-1);
     const block = SRC.slice(i, effectEnd);
     expect(block).toMatch(/setInterval\(/);
@@ -904,7 +904,7 @@ describe("Scheduler.jsx — the Task Report row-click fix is wired in (B1614528)
     expect(i).toBeGreaterThan(-1);
     const block = SRC.slice(i, SRC.indexOf(")) return;", i));
     expect(block).toMatch(/pickShowing/);
-    expect(SRC).toMatch(/\}, \[isActive, section, projectId, pickShowing\]\);/);
+    expect(SRC).toMatch(/\}, \[isActive, section, projectId, pickShowing, bootCarrySpent\]\);/);
   });
 
   it("a resolved navigation with a linked site adopts it into the route via the freshness ref, not a stale closure", () => {
@@ -1028,5 +1028,33 @@ describe("needsArrivalSelect — a fresh tab asks once so the remembered last-ac
     expect(needsArrivalSelect(SEVERAL, null, null)).toBe(false);
     expect(needsArrivalSelect([], "s", null)).toBe(false);
     expect(needsArrivalSelect(undefined, "s", null)).toBe(false);
+  });
+});
+
+/* A project-less Schedule tab whose embed confirms an UNLINKED schedule used to hold the boot
+ * carry-out privilege forever: nothing to adopt, and the neutralize-to-reports path refuses to act
+ * while the privilege stands, so the grid stayed hidden behind "Assembling schedule…" for good. */
+describe("shouldSpendUnusableBootCarryOut — an unlinked boot schedule gives the privilege up", () => {
+  const BASE = { bootCarryOutAllowed: true, navConfirmed: true, section: "projects", projectId: null, linkedSiteId: null };
+  it("spends it once the embed has confirmed a schedule with no linked site", () => {
+    expect(shouldSpendUnusableBootCarryOut(BASE)).toBe(true);
+    // …which is exactly what lets the neutralize path run afterwards.
+    expect(shouldNeutralizeToReports({ section: "projects", projectId: null, bootCarryOutAllowed: false })).toBe(true);
+  });
+  it("keeps it until THIS load's nav-state has arrived (an empty pre-boot list proves nothing)", () => {
+    expect(shouldSpendUnusableBootCarryOut({ ...BASE, navConfirmed: false })).toBe(false);
+  });
+  it("keeps it when there IS a linked site to adopt, a routed project, or the embed is on reports", () => {
+    expect(shouldSpendUnusableBootCarryOut({ ...BASE, linkedSiteId: "g1" })).toBe(false);
+    expect(shouldSpendUnusableBootCarryOut({ ...BASE, projectId: "g1" })).toBe(false);
+    expect(shouldSpendUnusableBootCarryOut({ ...BASE, section: "reports" })).toBe(false);
+  });
+  it("never 'spends' a privilege that was never granted", () => {
+    expect(shouldSpendUnusableBootCarryOut({ ...BASE, bootCarryOutAllowed: false })).toBe(false);
+  });
+  it("Scheduler.jsx wires it: the carry-out effect spends it and the neutralize effect re-runs on it", () => {
+    const SRC = readFileSync(fileURLToPath(new URL("../src/workspaces/scheduler/Scheduler.jsx", import.meta.url)), "utf8");
+    expect(SRC).toMatch(/shouldSpendUnusableBootCarryOut\(\{[\s\S]*?\}\)\) \{\s*\/\/[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*bootCarryOutRef\.current = false;\s*setBootCarrySpent\(true\);/);
+    expect(SRC).toContain("}, [isActive, section, projectId, pickShowing, bootCarrySpent]);");
   });
 });

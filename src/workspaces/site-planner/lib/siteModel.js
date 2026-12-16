@@ -38,7 +38,7 @@ import { roadCenterline, dedupeRoadVertices, repairBakedRadii, simplifyRoadVerti
 import { bufferPolyline } from "./metesAndBounds.js";
 import { followDrives } from "./driveFollow.js";
 import { DEFAULT_ROAD_CLASS, roadClassOf } from "./roadClasses.js";
-import { ensureZ, migrateBandForce } from "./zOrder.js";
+import { ensureZ, migrateBandForce, withMissingZ } from "./zOrder.js";
 import { normCountyKey } from "../../../shared/gis/countyKeys.js";
 import { nameAuthority, renameStamp } from "./projectName.js";
 import { headerSlice, mergeHeader, MERGEABLE_HEADER_KEYS } from "./headerMerge.js";
@@ -222,8 +222,15 @@ export function stampParcelNumbers(parcels) {
  * read, the rows never are). Measured on the owner's own rows; see /docs/perf/PERF-PLAN-OPEN.md
  * round 3. The seed now runs this SAME table and commits what it changed, once, so the two copies
  * converge. Each entry is identity-preserving on an already-normal list (no churn, no write). */
+/* NEW-1 (2026-12-13) — an element with no `z` inside a plan whose other elements already carry one is a FRESH element (just drawn, its
+ * canvas-guard stamp not yet committed when this save read the state). `ensureZ` alone sorts a missing z as 0 — the BOTTOM of the
+ * drawing — and then renumbers, so a building drawn over a road junction was saved (and adopted straight back onto the canvas)
+ * UNDER the roads it was drawn after: z 1024 between road 0 and a road re-stamped to 2048. Constraint 10 / B1788912 ("whatever I
+ * draw is on top"): stamp such elements on top first, exactly as the canvas guard's `withMissingZ` does, so the saved order is the
+ * order the canvas shows. A list with NO z anywhere (a pre-B671 plan) is left to `ensureZ`'s migration, unchanged. */
+const freshOnTop = (list) => (Array.isArray(list) && list.some((el) => el && typeof el === "object" && Number.isFinite(el.z)) ? withMissingZ(list) : list);
 export const READ_NORMALIZE = Object.freeze({
-  els: (list) => ensureZ(migrateBandForce(list)),
+  els: (list) => ensureZ(freshOnTop(migrateBandForce(list))),
   parcels: (list) => ensureZ(stampParcelNumbers(withLockSemantics(withStableParcelIds(list)))),
   markups: (list) => ensureZ(dropRetiredMarkups(list)),
   measures: (list) => ensureZ(list),

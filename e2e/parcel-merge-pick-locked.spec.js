@@ -34,7 +34,8 @@ test("canvas clicks pick locked parcels in merge-pick mode, and the merge comple
   await expect(page.getByTestId("parcel-row-pA")).toBeVisible({ timeout: 20_000 });
 
   await page.getByTestId("rail-parcel-tools").click();
-  await page.getByRole("button", { name: /^Combine parcels/ }).click();
+  // B2243168 (PR #2268) relabelled the Parcel tools row "Combine parcels" → "Combine"; address it by its stable id.
+  await page.locator('[data-parcel-action="combine"]').click();
   await expect(page.getByText(/0 picked/)).toBeVisible();
 
   await page.getByLabel("Zoom to fit").click();

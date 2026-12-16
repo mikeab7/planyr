@@ -1,0 +1,953 @@
+{
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.parcels-rail-tab-id-parcel.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.parcels-rail-tab-id-parcel.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.parcels-rail-tab-id-parcel.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.parcels-rail-tab-id-parcel.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.parcels-rail-tab-id-parcel.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.parcels-rail-tab-id-parcel.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.analysis-rail-tab.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.analysis-rail-tab.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.analysis-rail-tab.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.analysis-rail-tab.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.analysis-rail-tab.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.analysis-rail-tab.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.drainage-rail-tab.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.drainage-rail-tab.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.drainage-rail-tab.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.drainage-rail-tab.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.drainage-rail-tab.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.drainage-rail-tab.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.grading-rail-tab.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.grading-rail-tab.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.grading-rail-tab.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.grading-rail-tab.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.grading-rail-tab.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.grading-rail-tab.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.yield-rail-tab.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.yield-rail-tab.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.yield-rail-tab.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.yield-rail-tab.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.yield-rail-tab.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.yield-rail-tab.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.properties-rail-tab.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.properties-rail-tab.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.properties-rail-tab.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.properties-rail-tab.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.properties-rail-tab.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.properties-rail-tab.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.overlays-rail-tab-id-references.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.overlays-rail-tab-id-references.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.overlays-rail-tab-id-references.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.overlays-rail-tab-id-references.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.overlays-rail-tab-id-references.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.overlays-rail-tab-id-references.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.standards-rail-tab.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.standards-rail-tab.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.standards-rail-tab.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.standards-rail-tab.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.standards-rail-tab.reverse-open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.standards-rail-tab.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "real clicks on planyr.io (1600x465 window): each rail tab opens its panel (data-testid left-menu-panel present) and a second click closes it; Yield/Standards re-click also checked by screenshot [build 8d05cf3]",
+  "note": "Rail label reads 'Land' for the panel titled PARCELS and 'Analysis' for SITE ANALYSIS (naming differs rail vs panel, not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.re-click-rail-icon-of-a-floating-panel-closes-it.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Standards floated via header button, re-click of rail icon closed it; next click re-docked it (float state not remembered) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-left-module-rail.re-click-rail-icon-of-a-floating-panel-closes-it.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Standards floated via header button, re-click of rail icon closed it; next click re-docked it (float state not remembered) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.panel-title-icon-site-plan-subtitle.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Standards/Analysis/Drainage/Yield/Overlays show icon + title + 'site · plan' subtitle; Properties and Parcels headers have no subtitle (by design per code) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.panel-header-drag-area-detach-by-dragging.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "docked header double-click detaches, floating header double-click docks back (real double-clicks) [build 8d05cf3]",
+  "note": "Docked header does NOT detach by drag (PanelChrome onDragStart is floating-only); checklist row text 'detach by dragging' is wrong, real gesture is double-click"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.panel-header-drag-area-detach-by-dragging.dock-undock": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "docked header double-click detaches, floating header double-click docks back (real double-clicks) [build 8d05cf3]",
+  "note": "Docked header does NOT detach by drag (PanelChrome onDragStart is floating-only); checklist row text 'detach by dragging' is wrong, real gesture is double-click"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.panel-header-drag-area-detach-by-dragging.drag": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "docked drag does nothing by design (src/shared/ui/PanelChrome.jsx onDragStart floating only) [build 8d05cf3]",
+  "note": "checklist data error: should read double-click header"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.panel-header-drag-area-detach-by-dragging.reverse-drag": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "docked drag does nothing by design (src/shared/ui/PanelChrome.jsx onDragStart floating only) [build 8d05cf3]",
+  "note": "checklist data error: should read double-click header"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.detach-panel-detach-to-a-floating-window.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Detach button floats Standards, Dock button docks it again; aria-labels Detach panel / Dock panel [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.detach-panel-detach-to-a-floating-window.dock-undock": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Detach button floats Standards, Dock button docks it again; aria-labels Detach panel / Dock panel [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.dock-panel-dock-to-the-left-rail.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Detach button floats Standards, Dock button docks it again; aria-labels Detach panel / Dock panel [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.dock-panel-dock-to-the-left-rail.dock-undock": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Detach button floats Standards, Dock button docks it again; aria-labels Detach panel / Dock panel [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.panel-header-drag-area-detach-by-dragging.undo": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Ctrl+Z after docking undid the last PLAN edit (paving line weight), not the dock; panel layout is not on the undo stack [build 8d05cf3]",
+  "note": "by design"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.panel-header-drag-area-detach-by-dragging.redo": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Ctrl+Z after docking undid the last PLAN edit (paving line weight), not the dock; panel layout is not on the undo stack [build 8d05cf3]",
+  "note": "by design"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.detach-panel-detach-to-a-floating-window.undo": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Ctrl+Z after docking undid the last PLAN edit (paving line weight), not the dock; panel layout is not on the undo stack [build 8d05cf3]",
+  "note": "by design"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.detach-panel-detach-to-a-floating-window.redo": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Ctrl+Z after docking undid the last PLAN edit (paving line weight), not the dock; panel layout is not on the undo stack [build 8d05cf3]",
+  "note": "by design"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.dock-panel-dock-to-the-left-rail.undo": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Ctrl+Z after docking undid the last PLAN edit (paving line weight), not the dock; panel layout is not on the undo stack [build 8d05cf3]",
+  "note": "by design"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.dock-panel-dock-to-the-left-rail.redo": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Ctrl+Z after docking undid the last PLAN edit (paving line weight), not the dock; panel layout is not on the undo stack [build 8d05cf3]",
+  "note": "by design"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.close-panel.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "✕ closed Standards/Properties panels (and Esc closes the inspector from inside a field, by keyContract B1125) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.close-panel.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "✕ closed Standards/Properties panels (and Esc closes the inspector from inside a field, by keyContract B1125) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.floating-card-drag-move-clamped-to-canvas.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "dragged floating Standards header to far bottom-right and to top-left: card clamps inside the canvas both times [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.floating-card-drag-move-clamped-to-canvas.drag": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "dragged floating Standards header to far bottom-right and to top-left: card clamps inside the canvas both times [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.floating-card-drag-move-clamped-to-canvas.reverse-drag": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "dragged floating Standards header to far bottom-right and to top-left: card clamps inside the canvas both times [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.floating-card-drag-move-clamped-to-canvas.undo": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "panel position is not undoable (same as dock) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.floating-card-drag-move-clamped-to-canvas.redo": {
+  "status": "n/a",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "panel position is not undoable (same as dock) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-panel-chrome-docked-floating.floating-card-footer-strip-standards-footer.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "floating Standards shows Apply to this plan / Save for this plan / Save for all projects footer; Apply shows (1) when 1 element differs from standards [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.starting-values-for-new-objects-intro.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "intro text visible at top of Standards [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.section-parcels-collapse-default-setback.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Parcels header click expands (Default setback 25, Parcel line colour/width/pattern) and click collapses [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.section-parcels-collapse-default-setback.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Parcels header click expands (Default setback 25, Parcel line colour/width/pattern) and click collapses [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.section-parcels-collapse-default-setback.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Parcels header click expands (Default setback 25, Parcel line colour/width/pattern) and click collapses [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.section-parcels-collapse-default-setback.edit": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "typed Default setback 25->30 and Stall W 9->11 (Enter and Tab): value sticks at once, NO '● Unsaved changes' marker, Save for this plan stays disabled, Discard unavailable; same panel's Colors edits ARE held as a draft (marker + Discard + Save buttons) [build 8d05cf3]",
+  "note": "In the Standards panel colour/line-style fields are a pending draft but dimension fields (setback, stalls) write straight into plan settings. StandardsBar.jsx header comment says every field edit is a draft, so code and comment disagree; design call for Michael (which model do you want), not fixed."
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.section-parking-stall-w-d-drive-aisle-park-angle-select.edit": {
+  "status": "inconsistent",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "typed Default setback 25->30 and Stall W 9->11 (Enter and Tab): value sticks at once, NO '● Unsaved changes' marker, Save for this plan stays disabled, Discard unavailable; same panel's Colors edits ARE held as a draft (marker + Discard + Save buttons) [build 8d05cf3]",
+  "note": "In the Standards panel colour/line-style fields are a pending draft but dimension fields (setback, stalls) write straight into plan settings. StandardsBar.jsx header comment says every field edit is a draft, so code and comment disagree; design call for Michael (which model do you want), not fixed."
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.section-colors-per-type-fill-line-colour-outline-opacity-lin.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Road outline opacity ▼ 100->95 shows draft; Colors rows listed per type with Reset all to built-in [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.section-colors-per-type-fill-line-colour-outline-opacity-lin.edit": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Road outline opacity ▼ 100->95 shows draft; Colors rows listed per type with Reset all to built-in [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.unsaved-changes-marker.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "● Unsaved changes + Discard appear after a Colors edit, vanish after Discard/Save [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.discard.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Discard restored Road opacity 100 and removed marker [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.apply-to-this-plan-n-one-undo-frame.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Apply to this plan (1) toast 'Applied to 1 object · Undo'; Ctrl+Z restored the object and the (1) count returned [build 8d05cf3]",
+  "note": "Toast 'Applied to 1 object · Undo' stays on screen after Ctrl+Z already undid it (stale toast, minor)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.apply-to-this-plan-n-one-undo-frame.edit": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Apply to this plan (1) toast 'Applied to 1 object · Undo'; Ctrl+Z restored the object and the (1) count returned [build 8d05cf3]",
+  "note": "Toast 'Applied to 1 object · Undo' stays on screen after Ctrl+Z already undid it (stale toast, minor)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.apply-to-this-plan-n-one-undo-frame.undo": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Apply to this plan (1) toast 'Applied to 1 object · Undo'; Ctrl+Z restored the object and the (1) count returned [build 8d05cf3]",
+  "note": "Toast 'Applied to 1 object · Undo' stays on screen after Ctrl+Z already undid it (stale toast, minor)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.save-for-this-plan.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "after a Colors draft, Save for this plan toast 'Saved as this plan's defaults', marker cleared [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.save-for-this-plan.create": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "after a Colors draft, Save for this plan toast 'Saved as this plan's defaults', marker cleared [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.save-for-all-projects.works": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "not exercised: it writes Michael's account-wide defaults for every plan; no safe throwaway [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.save-for-all-projects.create": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "not exercised: it writes Michael's account-wide defaults for every plan; no safe throwaway [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.save-for-all-projects.undo": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "not exercised: it writes Michael's account-wide defaults for every plan; no safe throwaway [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.save-for-all-projects.redo": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "not exercised: it writes Michael's account-wide defaults for every plan; no safe throwaway [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.save-for-all-projects.persists": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "not exercised: it writes Michael's account-wide defaults for every plan; no safe throwaway [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-standards-panel.save-for-all-projects.reverse-create": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "not exercised: it writes Michael's account-wide defaults for every plan; no safe throwaway [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.menu-duplicate.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Duplicate on Concept A made 'Concept A (copy)' and opened it; copy listed above original [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.menu-duplicate.duplicate": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Duplicate on Concept A made 'Concept A (copy)' and opened it; copy listed above original [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.duplicate-footer-plan-duplicate.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Duplicate on Concept A made 'Concept A (copy)' and opened it; copy listed above original [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.duplicate-footer-plan-duplicate.duplicate": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Duplicate on Concept A made 'Concept A (copy)' and opened it; copy listed above original [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.plan-name-inline-rename-input-aria-plan-name.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "row ⋯ ▸ Rename: inline input, typed 'Scratch copy B', Enter committed; crumb updated [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.plan-name-inline-rename-input-aria-plan-name.rename": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "row ⋯ ▸ Rename: inline input, typed 'Scratch copy B', Enter committed; crumb updated [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.menu-rename.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "row ⋯ ▸ Rename: inline input, typed 'Scratch copy B', Enter committed; crumb updated [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.menu-rename.rename": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "row ⋯ ▸ Rename: inline input, typed 'Scratch copy B', Enter committed; crumb updated [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.menu-delete-plan.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "⋯ ▸ Delete plan shows inline 'Recently deleted “name”? Delete / Cancel'; Delete moved plan to bin and app switched to the other plan [build 8d05cf3]",
+  "note": "Wording '→ Recently deleted “X”?' is cryptic as a confirm question (not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.menu-delete-plan.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "⋯ ▸ Delete plan shows inline 'Recently deleted “name”? Delete / Cancel'; Delete moved plan to bin and app switched to the other plan [build 8d05cf3]",
+  "note": "Wording '→ Recently deleted “X”?' is cryptic as a confirm question (not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.inline-confirm-delete-cancel-plan-delete-go.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "⋯ ▸ Delete plan shows inline 'Recently deleted “name”? Delete / Cancel'; Delete moved plan to bin and app switched to the other plan [build 8d05cf3]",
+  "note": "Wording '→ Recently deleted “X”?' is cryptic as a confirm question (not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.inline-confirm-delete-cancel-plan-delete-go.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "⋯ ▸ Delete plan shows inline 'Recently deleted “name”? Delete / Cancel'; Delete moved plan to bin and app switched to the other plan [build 8d05cf3]",
+  "note": "Wording '→ Recently deleted “X”?' is cryptic as a confirm question (not filed)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.recently-deleted-n.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "footer 'Recently deleted (1)' appears after delete (a first screenshot looked stale because tab was hidden; DOM confirmed) and opens bin view [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.recently-deleted-n.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "footer 'Recently deleted (1)' appears after delete (a first screenshot looked stale because tab was hidden; DOM confirmed) and opens bin view [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.bin-plans-back-row-plan-bin-back.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "‹ Plans row visible in bin view [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.bin-row-plan-or-site-plan-file-deleted-date-line.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "bin row shows 'Deleted Dec 14, 3:27 PM'; Restore (shows 'Working…') returned the plan to the list [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.bin-restore-plan-restore-site-plan.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "bin row shows 'Deleted Dec 14, 3:27 PM'; Restore (shows 'Working…') returned the plan to the list [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.other-plan-rows-click-opens-plan.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "clicking 'Scratch copy B' row opened it, crumb updated [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.other-plan-rows-click-opens-plan.select": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "clicking 'Scratch copy B' row opened it, crumb updated [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.version-history-plan-version-history.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Plan menu ▸ Version history… opens a dialog with Versions/Activity tabs and Restore [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-plan-menu.version-history-plan-version-history.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Plan menu ▸ Version history… opens a dialog with Versions/Activity tabs and Restore [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.version-history-dialog-restore-close-activity-tab.works": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Escape does nothing in Version history (and in the Deed/Title reader); no role=dialog; only Close ✕ closes. Activity row read 'You created 2 els' with raw ids [build 8d05cf3]",
+  "note": "B2671368",
+  "ref": "PR #3180 (hand-rolled overlay → shared Dialog)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.version-history-dialog-restore-close-activity-tab.open": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Escape does nothing in Version history (and in the Deed/Title reader); no role=dialog; only Close ✕ closes. Activity row read 'You created 2 els' with raw ids [build 8d05cf3]",
+  "note": "B2671368",
+  "ref": "PR #3180 (hand-rolled overlay → shared Dialog)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.version-history-dialog-restore-close-activity-tab.close": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Escape does nothing in Version history (and in the Deed/Title reader); no role=dialog; only Close ✕ closes. Activity row read 'You created 2 els' with raw ids [build 8d05cf3]",
+  "note": "B2671368",
+  "ref": "PR #3180 (hand-rolled overlay → shared Dialog)"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "File ▾ lists Export PNG, Download PDF / pick frame…, Export to Google Earth (KMZ) and 3D (disabled, plan has no location); pick-frame mode shows 'PRINT FRAME drag to move, corners to resize · Continue · Cancel'; Cancel exits [build 8d05cf3]",
+  "note": "On this short window the default print frame is taller than the canvas so its top/bottom edges and corners are off-screen (frame is sized to content at paper aspect; only left/right edges visible). Not filed."
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "File ▾ lists Export PNG, Download PDF / pick frame…, Export to Google Earth (KMZ) and 3D (disabled, plan has no location); pick-frame mode shows 'PRINT FRAME drag to move, corners to resize · Continue · Cancel'; Cancel exits [build 8d05cf3]",
+  "note": "On this short window the default print frame is taller than the canvas so its top/bottom edges and corners are off-screen (frame is sized to content at paper aspect; only left/right edges visible). Not filed."
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file-download-pdf-pick-frame.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "File ▾ lists Export PNG, Download PDF / pick frame…, Export to Google Earth (KMZ) and 3D (disabled, plan has no location); pick-frame mode shows 'PRINT FRAME drag to move, corners to resize · Continue · Cancel'; Cancel exits [build 8d05cf3]",
+  "note": "On this short window the default print frame is taller than the canvas so its top/bottom edges and corners are off-screen (frame is sized to content at paper aspect; only left/right edges visible). Not filed."
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file-download-pdf-pick-frame.export": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "File ▾ lists Export PNG, Download PDF / pick frame…, Export to Google Earth (KMZ) and 3D (disabled, plan has no location); pick-frame mode shows 'PRINT FRAME drag to move, corners to resize · Continue · Cancel'; Cancel exits [build 8d05cf3]",
+  "note": "On this short window the default print frame is taller than the canvas so its top/bottom edges and corners are off-screen (frame is sized to content at paper aspect; only left/right edges visible). Not filed."
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file-export-png.works": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "downloads a file / needs a located plan; not exercised (download needs Michael's OK, KMZ items disabled with no location) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file-export-png.export": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "downloads a file / needs a located plan; not exercised (download needs Michael's OK, KMZ items disabled with no location) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file-export-to-google-earth-kmz-file-export-kmz.works": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "downloads a file / needs a located plan; not exercised (download needs Michael's OK, KMZ items disabled with no location) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file-export-to-google-earth-kmz-file-export-kmz.export": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "downloads a file / needs a located plan; not exercised (download needs Michael's OK, KMZ items disabled with no location) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file-export-with-3d-buildings-file-export-kmz-3d.works": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "downloads a file / needs a located plan; not exercised (download needs Michael's OK, KMZ items disabled with no location) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-file-menu-undo-redo-plan-crumb.file-export-with-3d-buildings-file-export-kmz-3d.export": {
+  "status": "blocked",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "downloads a file / needs a located plan; not exercised (download needs Michael's OK, KMZ items disabled with no location) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-yield-panel.site-impervious-buildings-paving.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "With a drawn parcel: Buildings 4.39 AC 7%, Paving 5.85 AC 10%, Site 59.13 AC, Impervious 17% [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-yield-panel.land-use-collapse-summary-acres.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Land use section shows acres per use; updates live on delete paving (5.85 to 0.00) and Ctrl+Z restores [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-properties-building.appearance-outline-fill-colour-opacity-set-as-default-reset.edit": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Line weight steps 0.5 with arrows, typed -5 clamps to 0.5, 9999 clamps to 12, letters rejected, outline opacity stays at 100 max [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-properties-building.close-properties.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Escape closes the inspector even from a field (by design, keyContract B1125) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-properties-building.close-properties.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Escape closes the inspector even from a field (by design, keyContract B1125) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-properties-building.more-building-actions-delete-building.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Delete then Ctrl+Z restored the shape; yield numbers followed live (paving checked; building not separately) [build 8d05cf3]",
+  "note": "checked on paving element"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-properties-building.more-building-actions-delete-building.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Delete then Ctrl+Z restored the shape; yield numbers followed live (paving checked; building not separately) [build 8d05cf3]",
+  "note": "checked on paving element"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-properties-building.more-building-actions-delete-building.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Delete then Ctrl+Z restored the shape; yield numbers followed live (paving checked; building not separately) [build 8d05cf3]",
+  "note": "checked on paving element"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-properties-building.more-building-actions-delete-building.undo": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Delete then Ctrl+Z restored the shape; yield numbers followed live (paving checked; building not separately) [build 8d05cf3]",
+  "note": "checked on paving element"
+ },
+ "site-planner-panels-inspectors-menus.view-menu-what-s-shown-on-this-drawing.view-button.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "View panel opens with Content, Labels, Detail, Grid ft, Snap [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.view-menu-what-s-shown-on-this-drawing.content-elements-show-all-elements.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Elements checkbox hides/shows both kinds (count 2 to 0 to 2); Buildings alone gives parent indeterminate (2 to 1 to 2) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.view-menu-what-s-shown-on-this-drawing.content-elements-show-all-elements.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Elements checkbox hides/shows both kinds (count 2 to 0 to 2); Buildings alone gives parent indeterminate (2 to 1 to 2) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.view-menu-what-s-shown-on-this-drawing.content-elements-show-all-elements.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Elements checkbox hides/shows both kinds (count 2 to 0 to 2); Buildings alone gives parent indeterminate (2 to 1 to 2) [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-layers-imagery-layers-panel.hide-layers-toggle-layers-hide-toggle-session-only.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Hide Layers flips to Show Layers and back [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-layers-imagery-layers-panel.hide-layers-toggle-layers-hide-toggle-session-only.toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Hide Layers flips to Show Layers and back [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-layers-imagery-layers-panel.hide-layers-toggle-layers-hide-toggle-session-only.reverse-toggle": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Hide Layers flips to Show Layers and back [build 8d05cf3]"
+ },
+ "site-planner-panels-inspectors-menus.site-planner-layers-imagery-layers-panel.imagery-layers-expand-button.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Site Planner panels and menus",
+  "evidence": "Panel opens; with no location it says so and offers Set this plan location; Satellite source disabled [build 8d05cf3]"
+ }
+}

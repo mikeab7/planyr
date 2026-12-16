@@ -11,6 +11,7 @@ import { DEFAULT_HEALTH_RULES, RULE_FIELDS, RULE_FIELD_BY_K, cascadeDelta, compl
 import { recascadeWithDrift, recomputeAfterStructureChange, recomputeSchedule, touchesSchedule } from "../../../shared/schedule/engine/cascade.js";
 import { computeDisplayHealth, computeRolledHealth, reconcileNeedsAttention } from "../../../shared/schedule/engine/health.js";
 import { loadDocument } from "../../../shared/schedule/engine/normalize.js";
+import { buildMsProjectXml } from "../../../shared/schedule/engine/msProjectXml.js";
 import { _deepClone, _mEq, _mIsObj, _mStripRev, changedProjectIds, countChangedTaskRows, decomposeForDualWrite, mergeCloudDoc, mergeLocationPhrase, recomposeFromRows } from "../../../shared/schedule/engine/merge.js";
 import { MULTI_SELECTION_MESSAGE, addRange, cellsOf, isMulti, makeSelection, rangesOf, selContains, selEdgesAt, selIsRange, selRowsOf, selTouchesCol, selTouchesRow, toggleCellOut, withActive } from "../../../shared/selection/rangeSelection.js";
 import { axisVelocity } from "../../../shared/selection/edgeScroll.js";
@@ -456,6 +457,25 @@ function App() {
   const skipHolRecasc = useRef(false);
   const prevHealthKey = useRef(null); // serialized customHealth+labelOverrides; detects real status-config changes (B5/M3)
 
+  // Undo / redo — ONE implementation shared by Ctrl+Z / Ctrl+Y and the header's Undo / Redo buttons
+  // (planar:undo / planar:redo over the shell bridge). Reads only refs, so a stale closure can't matter:
+  // push the LIVE current state (dataRef) onto the opposite stack, never a closure `data`.
+  const undoNow = () => {
+    if (history.current.length === 0) return;
+    const prev = history.current[history.current.length - 1];
+    history.current = history.current.slice(0, -1);
+    future.current = [...future.current, dataRef.current];
+    isUndoing.current = true;
+    setData(prev);
+  };
+  const redoNow = () => {
+    if (future.current.length === 0) return;
+    const next = future.current[future.current.length - 1];
+    future.current = future.current.slice(0, -1);
+    history.current = [...history.current, dataRef.current];
+    isUndoing.current = true;
+    setData(next);
+  };
   // Capture a snapshot AFTER every data change, except undo/redo operations and derived recomputes
   // (NEW-1 — a derived recompute folds into the CURRENT snapshot instead of becoming its own step,
   // exactly like an undo/redo restore already does).
@@ -463,6 +483,10 @@ function App() {
     if (!data) return;
     if (isUndoing.current) { isUndoing.current = false; prevData.current = data; return; }
     if (isDerivedUpdate.current) { isDerivedUpdate.current = false; prevData.current = data; return; }
+    // A change to ONLY the view-state keys (which schedule is showing, Grid/Split/Gantt, column widths, sort…)
+    // is navigation, not an edit: it must not become an undo step, or Undo lights up on a plain page load and
+    // would "undo" a view switch instead of the user's work. Fold it into the current snapshot like a derived update.
+    if (prevData.current !== null && !coreChanged(prevData.current, data)) { prevData.current = data; return; }
     if (prevData.current !== null) {
       history.current = [...history.current.slice(-19), prevData.current]; // cap undo at 20 deep snapshots (was 50) to bound memory on large boards
       future.current = []; // any new edit invalidates the redo stack
@@ -1015,24 +1039,12 @@ function App() {
         const k = e.key.toLowerCase();
         if (k === "z" && !e.shiftKey) {
           e.preventDefault();
-          if (history.current.length > 0) {
-            const prev = history.current[history.current.length - 1];
-            history.current = history.current.slice(0, -1);
-            future.current = [...future.current, dataRef.current];  // push the LIVE current state (the keydown effect omits `data` from its deps, so the closure `data` is stale — using it stored wrong redo snapshots and lost the redone edit)
-            isUndoing.current = true;
-            setData(prev);
-          }
+          undoNow();
           return;
         }
         if (k === "y" || (k === "z" && e.shiftKey)) {
           e.preventDefault();
-          if (future.current.length > 0) {
-            const next = future.current[future.current.length - 1];
-            future.current = future.current.slice(0, -1);
-            history.current = [...history.current, dataRef.current];  // live current state, not the stale closure `data` (see undo branch)
-            isUndoing.current = true;
-            setData(next);
-          }
+          redoNow();
           return;
         }
         // Ctrl/Cmd+C — copy the selected task (and its whole subtree) to the task clipboard, or the
@@ -1412,14 +1424,13 @@ function App() {
           if (t.id === taskId && ('start' in updates || 'end' in updates || boundEdit.rebinding)) continue;
           if (!rollToastRef.current && t.meetingBound && prev && t.start && t.start !== prev) {
             const body = MEETING_BODY_INDEX[t.meetingBodyId];
-            if (body && !body.agendaLead) rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body.name || "meeting"} meeting.`;   // no filing lead: nothing "closed"
-            else rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)} — the ${fmtD(prev)} agenda closed ${fmtD(body ? agendaDeadline(body, prev) : "")}.`;
+            rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${(body && body.name) || "meeting"} meeting.`;
           }
         }
         // NEW-1 — binding a predecessor-driven, dated row: the engine (deadline rule) chose the meeting; say so.
         if (!rollToastRef.current && boundEdit.rebinding && editedT && editedT.meetingBound && _origStart && editedT.start && editedT.start !== _origStart) {
           const body = MEETING_BODY_INDEX[editedT.meetingBodyId];
-          rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${(body && body.name) || "meeting"} meeting${body && body.agendaLead ? " whose agenda is still open" : ""}.`;
+          rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${(body && body.name) || "meeting"} meeting.`;
         }
         // NEW-1 (owner decision) — a typed date HOLDS and he is told when this edit created a conflict (his date earlier
         // than the predecessor allows, or the predecessor moving past a typed date). One shared check, shared with the preview.
@@ -2641,6 +2652,9 @@ function App() {
       reviewCount: reviewRows.length,
       reviewOpen: !!reviewOpen,
       saveStatus, savePulse: !!savePulse, fileLinked: !!fileLinked,
+      // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
+      // which the capture effect above has already updated in this same commit (it is declared earlier).
+      canUndo: history.current.length > 0, canRedo: future.current.length > 0,
       // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
       // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
       // on a failed initial cloud READ, offlineFallback is set while saveStatus still reads its
@@ -2669,6 +2683,8 @@ function App() {
       const m = e.data;
       if (!m || m.source !== "planar-shell") return;
       switch (m.type) {
+        case "planar:undo": undoNow(); break;
+        case "planar:redo": redoNow(); break;
         case "planar:view-set":
           if (m.view) setData(d => d ? { ...d, view: m.view } : d);
           break;
@@ -2686,7 +2702,7 @@ function App() {
           else if (m.dir === "out") setGanttPPD(z => Math.max(1, Math.floor(z / 1.35)));
           break;
         case "planar:export":
-          if (m.mode === "pdf") setPdfExportOpen(true); else exportHTML();
+          if (m.mode === "pdf") setPdfExportOpen(true); else if (m.mode === "msproject") exportMsProject(); else exportHTML();
           break;
         case "planar:save":
           if (saveStatus === "error") { if (latestData.current) attemptCloudSave(latestData.current); }
@@ -2923,6 +2939,34 @@ function App() {
     const title = names.length === 1 ? names[0] : "Planyr Schedule";
     dl(`<!DOCTYPE html><html><head><title>${escapeHtml(title)}</title><style>body{font-family:monospace;background:#0d1117;color:#e6edf3;padding:24px}h1{color:#e6a817;margin-bottom:24px}h2{color:#58a6ff;margin:24px 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;font-size:12px}th{background:#161b22;color:#8b949e}</style></head><body><h1>${escapeHtml(title)} — ${new Date().toLocaleDateString()}</h1>${rows}</body></html>`,
       `${scheduleExportName(Object.values(data.projects))}.html`, "text/html");  // match the Site Planner PDF filename format
+  };
+
+  // Microsoft Project (.xml, "MSPDI") — the ACTIVE schedule only (one Project file is one schedule).
+  // Pure builder in shared/schedule/engine/msProjectXml.js; what does not carry over is said out loud
+  // (LOUD-FAILURE) in the toast and in the file's own project notes.
+  const exportMsProject = () => {
+    const p = activeProjectOf(data);
+    if (!p) { showToast("Open a schedule first, then export it.", { type: "warn", duration: 3500 }); return; }
+    try {
+      const byId = {}; p.tasks.forEach(t => { byId[t.id] = t; });
+      const parentIdSet = new Set(p.tasks.filter(t => t.parentId != null).map(t => t.parentId));
+      const rolled = computeRolledHealth(p.tasks, data.settings);
+      const statusOf = t => {
+        const k = parentIdSet.has(t.id) ? (rolled[t.id] || t.health) : computeDisplayHealth(t, data.settings, byId);
+        return (HEALTH[k] || HEALTH.gray).label;
+      };
+      const name = crossScheduleLabel(p) || p.name || "Schedule";
+      const { xml, report } = buildMsProjectXml(p, { holidays: data.settings?.holidays, contacts: data.settings?.contacts, statusOf, title: name });
+      dl(xml, `${scheduleExportName([p])}.xml`, "application/xml");
+      const notes = report.slice(0, -1);   // the last line is the standing "stays in Planyr" note
+      showToast(notes.length
+        ? `Saved for Microsoft Project (open it with File › Open). ${notes.length === 1 ? "One thing to know" : `${notes.length} things to know`}: ${notes.join(" ")}`
+        : "Saved for Microsoft Project. Open it with File › Open; the dates match Planyr.",
+        { type: notes.length ? "warn" : "success", duration: notes.length ? 12000 : 4500 });
+    } catch (err) {
+      console.error("[msproject export]", err);
+      showToast(`Couldn't build the Microsoft Project file: ${err && err.message ? err.message : err}`, { type: "error", duration: 6000 });
+    }
   };
 
   const rolledHealthMap = useMemo(() => proj ? computeRolledHealth(proj.tasks, data.settings) : {}, [proj?.tasks, data?.settings]);
@@ -3345,6 +3389,13 @@ function App() {
                       <span style={{fontSize:10,color:"var(--mut)"}}>Quick plain task tables · .html</span>
                     </div>
                   </div>
+                  <div data-testid="export-msproject-mobile" onClick={()=>{exportMsProject();setMobMenuOpen(false);}} style={{padding:"10px 14px",cursor:"pointer",display:"flex",alignItems:"center",gap:9}}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{color:"var(--mut)",flexShrink:0}}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <div style={{display:"flex",flexDirection:"column",gap:1}}>
+                      <span style={{fontSize:13,color:"var(--txt)",fontWeight:500}}>Microsoft Project</span>
+                      <span style={{fontSize:10,color:"var(--mut)"}}>This schedule, links and all · .xml</span>
+                    </div>
+                  </div>
                   <div data-testid="open-history-mobile" onClick={()=>{setHistoryOpen(true);setMobMenuOpen(false);}} style={{padding:"10px 14px",cursor:"pointer",display:"flex",alignItems:"center",gap:9}}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{color:"var(--mut)",flexShrink:0}}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                     <div style={{display:"flex",flexDirection:"column",gap:1}}>
@@ -3401,7 +3452,7 @@ function App() {
           {/* Export menu — deliverables only; data backup/restore lives in Version History */}
           <div style={{position:"relative"}}>
             {dlOpen && <div style={{position:"fixed",inset:0,zIndex:998}} onClick={()=>setDlOpen(false)} />}
-            <button className="btn" onClick={()=>setDlOpen(o=>!o)} title="Export — PDF exhibit or web snapshot"
+            <button className="btn" onClick={()=>setDlOpen(o=>!o)} title="Export — PDF exhibit, web snapshot or Microsoft Project"
               style={{display:"flex",alignItems:"center",gap:4,padding:"0 8px",height:21,lineHeight:1}}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
               <span style={{fontSize:8,opacity:.5}}>▾</span>
@@ -3416,6 +3467,10 @@ function App() {
                 <div onClick={()=>{exportHTML();setDlOpen(false);}} style={{padding:"8px 14px",cursor:"pointer",display:"flex",flexDirection:"column",gap:2}} onMouseEnter={e=>e.currentTarget.style.background="#f6f8fa"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
                   <span style={{fontSize:12,color:"var(--txt)",fontWeight:500}}>Web Snapshot</span>
                   <span style={{fontSize:10,color:"var(--mut)"}}>Quick plain task tables · .html</span>
+                </div>
+                <div data-testid="export-msproject-standalone" onClick={()=>{exportMsProject();setDlOpen(false);}} style={{padding:"8px 14px",cursor:"pointer",display:"flex",flexDirection:"column",gap:2}} onMouseEnter={e=>e.currentTarget.style.background="#f6f8fa"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                  <span style={{fontSize:12,color:"var(--txt)",fontWeight:500}}>Microsoft Project</span>
+                  <span style={{fontSize:10,color:"var(--mut)"}}>This schedule, links and all · .xml</span>
                 </div>
               </div>
             )}
@@ -4723,17 +4778,48 @@ installProjectOrderListener();
         return id;
       } catch (e) { console.error("[schedule rows] insertSchedule exception:", e); return null; }
     },
-    // List history snapshots for a key, newest first.
-    getHistory: async (k, limit = 100) => {
+    // List history snapshots newest first. `k` = one exact key, or null for EVERY key (whole-account "hs-v1"
+    // rows AND per-schedule "schedule:<id>" rows; RLS scopes it to the signed-in user). Paged with `offset`.
+    // Returns null on a failed read so the caller can say so instead of showing an empty list.
+    getHistory: async (k, limit = 100, offset = 0) => {
       try {
-        const { data, error } = await sb.from(HISTORY_TABLE)
-          .select("id, key, label, task_count, project_count, byte_size, created_at")
-          .eq("key", k)
-          .order("created_at", { ascending: false })
-          .limit(limit);
-        if (error || !data) return [];
+        let q = sb.from(HISTORY_TABLE)
+          .select("id, key, label, task_count, project_count, byte_size, created_at");
+        if (k) q = q.eq("key", k);
+        const { data, error } = await q
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .range(offset, offset + limit - 1);
+        if (error || !data) return null;
         return data;
-      } catch { return []; }
+      } catch { return null; }
+    },
+    // Write a labelled history row for the CURRENT state, right now, awaited and unthrottled — the
+    // "pre-restore" safety net. (storage.set would write NOTHING when the document is unchanged since the
+    // last save, and 'auto' rows are throttled, so a restore could replace work that was never snapshotted.)
+    // On a rows-authoritative account this writes one "schedule:<id>" row per schedule in `onlyIds` (default:
+    // all of them) so each is restorable through the same per-schedule path; otherwise one "hs-v1" row.
+    // Returns true only if every row was stored; the caller must NOT proceed with the restore on false.
+    snapshotNow: async (doc, label, onlyIds) => {
+      try {
+        const clean = stripViewState(doc);
+        const rows = [];
+        if (scheduleRowsAuthoritative) {
+          const ids = onlyIds || Object.keys((clean && clean.projects) || {});
+          for (const id of ids) {
+            const proj = clean && clean.projects && clean.projects[id];
+            if (!proj) continue;
+            let bytes = 0; try { bytes = JSON.stringify(proj).length; } catch {}
+            rows.push({ key: "schedule:" + id, value: proj, label, task_count: Array.isArray(proj.tasks) ? proj.tasks.length : 0, project_count: 1, byte_size: bytes });
+          }
+        } else {
+          let bytes = 0; try { bytes = JSON.stringify(clean).length; } catch {}
+          rows.push({ key: "hs-v1", value: clean, label, task_count: countTasks(clean), project_count: countProjects(clean), byte_size: bytes });
+        }
+        if (!rows.length) return false;
+        const { error } = await sb.from(HISTORY_TABLE).insert(rows);
+        if (error) { console.error("[history] snapshotNow failed:", error); return false; }
+        return true;
+      } catch (e) { console.error("[history] snapshotNow exception:", e); return false; }
     },
     // Fetch the full value for a single history row.
     getHistoryValue: async (id) => {

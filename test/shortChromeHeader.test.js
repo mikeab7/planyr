@@ -2,7 +2,7 @@
  *
  * The owner's work laptop (high OS scaling + browser zoom) gives a window about 300 CSS px tall; the
  * header (row 1), the module tabs + module actions (row 2) and the Notes toolbar took 43% of it. Option C:
- * the module tabs become ONE switcher beside the project crumb and the module's actions join row 1, so
+ * the module tabs become ONE switcher (beside the logo since the 2026-12-14 amendment) and the module's actions join row 1, so
  * row 2 is not shown. Normal-height windows and touch devices are byte-for-byte unchanged.
  *
  * The browser proof is the width sweep (its 450-tall rows now run this layout) plus the resize sweep
@@ -27,8 +27,13 @@ describe("short-window chrome (owner pick C)", () => {
     expect(header).toMatch(/const shortChromeOn = shortChrome && showModuleTabs && !singleRow;/);
   });
 
-  it("renders the module switcher beside the crumb and hides row 2 in both row-2 branches", () => {
+  it("renders the module switcher right after the logo (owner pick A, 2026-12-14) and hides row 2 in both row-2 branches", () => {
     expect(header).toMatch(/\{shortMerge && <ModuleSwitcher modules=\{visibleModules\} activeId=\{module\} onSwitch=\{onSwitch\} \/>\}/);
+    // exactly one switcher, placed after the logo's BrandMark and BEFORE the crumb trail
+    const sw = header.indexOf("{shortMerge && <ModuleSwitcher");
+    expect(header.indexOf("{shortMerge && <ModuleSwitcher", sw + 1)).toBe(-1);
+    expect(sw).toBeGreaterThan(header.indexOf("<BrandMark size={19}"));
+    expect(sw).toBeLessThan(header.indexOf("<ProjectBreadcrumb"));
     const hides = header.match(/data-header-row2="1" style=\{\{ position: "relative", \.\.\.\(merged \? \{ display: "none" \} : null\) \}\}/g) || [];
     expect(hides.length).toBe(2);
     // the module's actions render exactly once: inline when merged, in row 2 otherwise

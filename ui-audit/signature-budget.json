@@ -103,6 +103,15 @@
       ],
       "count": 1,
       "reason": "Owner asked for the Food map to get the same self-locate feature the Site map has (B2671351). It is the ONE shared control (src/shared/map/locateControl.js, `.leaflet-control-locate`), the same navigation-arrow button the Site map already carries (and budgets for), not a Food-specific invention: a Leaflet bar button beside the zoom stack whose arrow glyph and state styling differ from the zoom +/− buttons, so it counts as one extra control shape on each Food map surface. A code fix cannot remove the signature without restyling the shared control away from the Site map's, which would make the two maps disagree."
+    },
+    {
+      "id": "B2671348-crumb-pad",
+      "date": "2026-12-14",
+      "surfaces": [
+        "Map landing page (decide bar)"
+      ],
+      "count": 1,
+      "reason": "Owner ask 2026-12-14 (B2671348 amendment, pick A): the breadcrumb crumbs had visible blank space between their ▾ and the next '/' ('master schedule and grand port shouldn't have as much blank space to the right of them'). Every crumb segment (ProjectBreadcrumb crumbBtn, ScheduleCrumb, the Site plan chip) now shares one trimmed padding, CRUMB_PAD = '0 5px 0 8px', instead of '0 12px'. Before, the crumbs deliberately shared one signature with the signed-out 'Cloud off' MenuTrigger (SIZE.md, '0 12px', B1038016 NEW-2); the trim splits them into two shapes, +1 on this surface, the only one where both render together in the crawl. A code fix cannot remove it without putting the blank space the owner asked to remove back into the crumbs, or tightening the unrelated Cloud-off trigger to match by coincidence, which would be the wrong reason to change either."
     }
   ],
   "writtenAt": "2026-09-02",

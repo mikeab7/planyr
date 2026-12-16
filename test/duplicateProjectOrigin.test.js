@@ -174,7 +174,7 @@ describe("SitePlannerApp.jsx — the ADOPT check is actually wired ahead of both
 
   it("newBlankSite checks findProjectAtOrigin BEFORE minting a new id, for its located branch", () => {
     const fnStart = SP.indexOf("const newBlankSite = async (opts) => {");
-    const checkIdx = SP.indexOf("findProjectAtOrigin(loadSitesList(), o)", fnStart);
+    const checkIdx = SP.indexOf("findProjectAtOrigin(loadSitesList(), o, { onlyEmpty: true })", fnStart);
     const mintIdx = SP.indexOf("const id = newId();", fnStart);
     expect(fnStart).toBeGreaterThan(-1);
     expect(checkIdx).toBeGreaterThan(fnStart);
@@ -184,7 +184,7 @@ describe("SitePlannerApp.jsx — the ADOPT check is actually wired ahead of both
 
   it("newBlankSite adopts rather than falling through to mint", () => {
     const fnStart = SP.indexOf("const newBlankSite = async (opts) => {");
-    const checkIdx = SP.indexOf("findProjectAtOrigin(loadSitesList(), o)", fnStart);
+    const checkIdx = SP.indexOf("findProjectAtOrigin(loadSitesList(), o, { onlyEmpty: true })", fnStart);
     const adoptIdx = SP.indexOf("if (existingGroupId) { openProjectGroup(existingGroupId); return; }", fnStart);
     expect(adoptIdx).toBeGreaterThan(checkIdx);
     expect(adoptIdx).toBeLessThan(SP.indexOf("const id = newId();", fnStart));
@@ -194,7 +194,7 @@ describe("SitePlannerApp.jsx — the ADOPT check is actually wired ahead of both
   // blank writes nothing and so can never duplicate a project — the guard must not fire for it.
   it("newBlankSite's ground check is gated on having a real origin, not run unconditionally", () => {
     const fnStart = SP.indexOf("const newBlankSite = async (opts) => {");
-    const checkIdx = SP.indexOf("findProjectAtOrigin(loadSitesList(), o)", fnStart);
+    const checkIdx = SP.indexOf("findProjectAtOrigin(loadSitesList(), o, { onlyEmpty: true })", fnStart);
     const guardIdx = SP.lastIndexOf("if (o) {", checkIdx);
     expect(guardIdx).toBeGreaterThan(fnStart);
     expect(checkIdx - guardIdx).toBeLessThan(80); // the check is the first thing inside that `if (o) {`

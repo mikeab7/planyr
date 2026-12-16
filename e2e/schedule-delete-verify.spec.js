@@ -33,18 +33,23 @@ async function openListAndConfirmDelete(page, label, { swallowDelete = false } =
   return row;
 }
 
+/* #2991 replaced the embedded app's public seed (it carried a real schedule list, "Bee Sand
+ * Development" among them) with synthetic "Sample Project A/B/C" schedules, so the row this file
+ * deletes is now the first synthetic one. */
+const SEEDED = "Sample Project A";
+
 test("a delete the embedded app never carries out is NOT silent — a notice names the schedule", async ({ page }) => {
-  const row = await openListAndConfirmDelete(page, "Bee Sand Development", { swallowDelete: true });
+  const row = await openListAndConfirmDelete(page, SEEDED, { swallowDelete: true });
   const notice = page.locator('[data-testid="schedule-delete-failed"]');
   await expect(notice).toBeVisible({ timeout: 15_000 });
-  await expect(notice).toContainText("“Bee Sand Development” could not be deleted");
+  await expect(notice).toContainText(`“${SEEDED}” could not be deleted`);
   await expect(row).toBeVisible();   // and it really is still listed
   await notice.getByRole("button", { name: "Dismiss" }).click();
   await expect(notice).toHaveCount(0);
 });
 
 test("a delete the embedded app carries out removes the row and shows no notice", async ({ page }) => {
-  const row = await openListAndConfirmDelete(page, "Bee Sand Development");
+  const row = await openListAndConfirmDelete(page, SEEDED);
   await expect(row).toHaveCount(0, { timeout: 10_000 });
   await page.waitForTimeout(8000);   // past the verification window
   await expect(page.locator('[data-testid="schedule-delete-failed"]')).toHaveCount(0);

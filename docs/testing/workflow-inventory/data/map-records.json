@@ -1,0 +1,2568 @@
+{
+ "module": "Map, Records & Reports",
+ "surfaces": [
+  {
+   "surface": "Map landing: address search bar",
+   "entry": "Map (planyr.io, #/site) > top toolbar",
+   "elements": [
+    {
+     "name": "Search for an address or place",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "keyboard-nav",
+      "select"
+     ],
+     "conditions": [
+      "not in Select parcels mode"
+     ],
+     "source": "src/workspaces/site-planner/components/PlaceSearchField.jsx:135"
+    },
+    {
+     "name": "Suggestion row (address result)",
+     "kind": "list-row",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "live suggestions"
+     ],
+     "source": "src/workspaces/site-planner/components/PlaceSearchField.jsx:79"
+    },
+    {
+     "name": "Find parcel ID <text>",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "text looks like a parcel number"
+     ],
+     "source": "src/workspaces/site-planner/components/PlaceSearchField.jsx:80"
+    },
+    {
+     "name": "Press Enter to search \"<text>\"",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "raw text row"
+     ],
+     "source": "src/workspaces/site-planner/components/PlaceSearchField.jsx:81"
+    },
+    {
+     "name": "Search anyway",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "no suggestions"
+     ],
+     "source": "src/workspaces/site-planner/components/PlaceSearchField.jsx:82"
+    },
+    {
+     "name": "Drop a pin here",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "from search dropdown"
+     ],
+     "source": "src/workspaces/site-planner/components/PlaceSearchField.jsx:83"
+    },
+    {
+     "name": "Enter / Arrow keys / Escape in search field",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/PlaceSearchField.jsx:114"
+    },
+    {
+     "name": "Parcel info card (after address Go)",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "address search result"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelInfoCard.jsx:84"
+    },
+    {
+     "name": "Dismiss parcel info",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/ParcelInfoCard.jsx:135"
+    },
+    {
+     "name": "More details",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "parcel card"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelInfoCard.jsx:159"
+    },
+    {
+     "name": "View record ↗",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "card row is a link"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelInfoCard.jsx:77"
+    },
+    {
+     "name": "Plan this site (card)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "parcel found"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelInfoCard.jsx:90"
+    },
+    {
+     "name": "Add as comp (card)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "parcels selected"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5100"
+    },
+    {
+     "name": "Try again (parcel card)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "status unavailable"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelInfoCard.jsx:213"
+    },
+    {
+     "name": "Start blank here (parcel card)",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "status unavailable"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelInfoCard.jsx:219"
+    }
+   ]
+  },
+  {
+   "surface": "Map landing: toolbar modes (Select parcels / Draw / Drop a pin)",
+   "entry": "Map > top toolbar (right of search)",
+   "elements": [
+    {
+     "name": "Select parcels",
+     "kind": "button",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [
+      "at rest"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4761"
+    },
+    {
+     "name": "Draw",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "at rest; starts blank plan at map centre"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4771"
+    },
+    {
+     "name": "Drop a pin",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "at rest"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4781"
+    },
+    {
+     "name": "Selecting… / Looking up lot… status text",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Select parcels armed, none picked"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4880"
+    },
+    {
+     "name": "Drop a pin (switch from Select)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "Select parcels armed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4913"
+    },
+    {
+     "name": "Cancel (Select parcels)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "Select parcels armed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4925"
+    },
+    {
+     "name": "Click the map to mark a point… notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "pin armed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4825"
+    },
+    {
+     "name": "Click the map to place a comp… notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "pin armed from Comps panel row"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4825"
+    },
+    {
+     "name": "Comp from parcel",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "pin armed from Comps panel"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4817"
+    },
+    {
+     "name": "Cancel (pin placement)",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "pin armed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4850"
+    },
+    {
+     "name": "Map click adds parcel / click again removes lot (cursor plus/minus)",
+     "kind": "gesture",
+     "actions": [
+      "select",
+      "delete"
+     ],
+     "conditions": [
+      "Select parcels armed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:1730"
+    },
+    {
+     "name": "Select parcels tip",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "Select parcels armed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5640"
+    },
+    {
+     "name": "Map click to drop pin",
+     "kind": "gesture",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "pin armed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:1730"
+    },
+    {
+     "name": "Armed map edge ring (comp pin)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "pin armed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4560"
+    },
+    {
+     "name": "Escape clears decide bar / selection",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "parcels selected or pin dropped"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4290"
+    }
+   ]
+  },
+  {
+   "surface": "Map landing: decide bar",
+   "entry": "Map > Select parcels > click a lot (or Drop a pin > click map)",
+   "elements": [
+    {
+     "name": "Selection summary (N parcels · X AC / Pin dropped)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "parcels selected",
+      "pin dropped"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4890"
+    },
+    {
+     "name": "Clear selection / Remove the pin (✕)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "parcels selected",
+      "pin dropped"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4896"
+    },
+    {
+     "name": "Plan this site / Plan N parcels",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "parcels selected",
+      "pin dropped"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4913"
+    },
+    {
+     "name": "Record info ▾",
+     "kind": "button",
+     "actions": [
+      "open",
+      "toggle"
+     ],
+     "conditions": [
+      "parcels selected",
+      "pin dropped"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4935"
+    },
+    {
+     "name": "Log a comp",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Record info menu"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4993"
+    },
+    {
+     "name": "Log supply ▸",
+     "kind": "menu-item",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "Record info menu"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4993"
+    },
+    {
+     "name": "Log supply (back row)",
+     "kind": "menu-item",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "supply sub-pane"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4962"
+    },
+    {
+     "name": "Under construction",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "supply sub-pane"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:563"
+    },
+    {
+     "name": "Available space",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "supply sub-pane"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:564"
+    },
+    {
+     "name": "Place a site plan",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Record info menu"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4170"
+    },
+    {
+     "name": "Add a note",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "Record info menu"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4170"
+    },
+    {
+     "name": "Enter confirms the leading verb",
+     "kind": "shortcut",
+     "actions": [],
+     "conditions": [
+      "decide bar open; not typing"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4265"
+    },
+    {
+     "name": "Escape closes Record info menu",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "menu open"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4290"
+    },
+    {
+     "name": "Acreage chip on the shape",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "parcels selected"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4173"
+    }
+   ]
+  },
+  {
+   "surface": "Map notes (map note composer)",
+   "entry": "Map > decide bar > Record info > Add a note",
+   "elements": [
+    {
+     "name": "Note target label",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "composer open"
+     ],
+     "source": "src/shared/mapNotes/components/MapNoteEditor.jsx:152"
+    },
+    {
+     "name": "Note title",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/mapNotes/components/MapNoteEditor.jsx:171"
+    },
+    {
+     "name": "Note text",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/mapNotes/components/MapNoteEditor.jsx:182"
+    },
+    {
+     "name": "Save",
+     "kind": "button",
+     "actions": [
+      "create",
+      "edit"
+     ],
+     "conditions": [
+      "disabled when invalid"
+     ],
+     "source": "src/shared/mapNotes/components/MapNoteEditor.jsx:110"
+    },
+    {
+     "name": "Cancel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/mapNotes/components/MapNoteEditor.jsx:107"
+    },
+    {
+     "name": "Delete",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "existing note"
+     ],
+     "source": "src/shared/mapNotes/components/MapNoteEditor.jsx:101"
+    },
+    {
+     "name": "Delete this note? Keep it / Delete",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "close"
+     ],
+     "conditions": [
+      "existing note"
+     ],
+     "source": "src/shared/mapNotes/components/MapNoteEditor.jsx:117"
+    },
+    {
+     "name": "Escape closes the composer",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/shared/mapNotes/components/MapNoteEditor.jsx:132"
+    },
+    {
+     "name": "Map note marker (click to open)",
+     "kind": "drawn-object",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [
+      "Notes layer on",
+      "not in select/pin mode"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:2585"
+    },
+    {
+     "name": "Stack badge / fanned note markers",
+     "kind": "gesture",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "overlapping pins"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:2585"
+    },
+    {
+     "name": "Notes couldn't load alert",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "fetch error"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5560"
+    }
+   ]
+  },
+  {
+   "surface": "Sites rail (Sites tab)",
+   "entry": "Map > left panel > Sites tab",
+   "elements": [
+    {
+     "name": "Collapse/Expand the sites panel",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5120"
+    },
+    {
+     "name": "Sites (count) tab",
+     "kind": "tab",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5132"
+    },
+    {
+     "name": "Records (count) tab",
+     "kind": "tab",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5140"
+    },
+    {
+     "name": "Showing only projects with no location set / Show all",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "location filter active"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5158"
+    },
+    {
+     "name": "Filter sites by name",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5176"
+    },
+    {
+     "name": "Sort sites within each group (Largest / A–Z / Recent)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5183"
+    },
+    {
+     "name": "Group header (Collapse/Expand) with status dot and count",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "status groups"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5213"
+    },
+    {
+     "name": "Reorder the <status> group (drag grip)",
+     "kind": "drag-handle",
+     "actions": [
+      "drag",
+      "reorder",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "ArrowUp/ArrowDown when focused"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5226"
+    },
+    {
+     "name": "Pinned section",
+     "kind": "list-row",
+     "actions": [],
+     "conditions": [
+      "any project pinned"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5290"
+    },
+    {
+     "name": "Site row",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "navigate",
+      "select"
+     ],
+     "conditions": [
+      "click opens project; double-click flies to it"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4387"
+    },
+    {
+     "name": "Site row right-click",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "opens project actions menu"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4393"
+    },
+    {
+     "name": "Set status (status dot on pinned rows)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "pinned section rows"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4396"
+    },
+    {
+     "name": "Inline rename field (Enter commit, Escape cancel, blur commit)",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "rename mode"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4406"
+    },
+    {
+     "name": "no boundary badge",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "site without boundary"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4426"
+    },
+    {
+     "name": "no location badge",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "site without location"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4432"
+    },
+    {
+     "name": "Shared with <team> / Shared badge",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "shared project"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4470"
+    },
+    {
+     "name": "Last edited time",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4502"
+    },
+    {
+     "name": "Show on map (zoom to the plan)",
+     "kind": "button",
+     "actions": [
+      "navigate",
+      "zoom"
+     ],
+     "conditions": [
+      "site has origin"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4510"
+    },
+    {
+     "name": "No sites match / Every project already has a location set",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "empty state"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5290"
+    },
+    {
+     "name": "Empty Sites state (no projects)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "empty state",
+      "signed-out"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5200"
+    }
+   ]
+  },
+  {
+   "surface": "Project actions menu (right-click / status dot on a site row)",
+   "entry": "Map > Sites list > right-click a row",
+   "elements": [
+    {
+     "name": "Status header (project name)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5750"
+    },
+    {
+     "name": "Status options (one per STATUSES)",
+     "kind": "menu-item",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5755"
+    },
+    {
+     "name": "Deal dates…",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5765"
+    },
+    {
+     "name": "Share with <team> / Stop sharing with <team>",
+     "kind": "menu-item",
+     "actions": [
+      "share",
+      "toggle"
+     ],
+     "conditions": [
+      "teams exist"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5780"
+    },
+    {
+     "name": "Make private",
+     "kind": "menu-item",
+     "actions": [
+      "share"
+     ],
+     "conditions": [
+      "shared project"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5787"
+    },
+    {
+     "name": "Shared by a teammate",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "teammate-owned"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5775"
+    },
+    {
+     "name": "Pin to top / Unpin",
+     "kind": "menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5795"
+    },
+    {
+     "name": "Rename…",
+     "kind": "menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5812"
+    },
+    {
+     "name": "Delete project…",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5821"
+    },
+    {
+     "name": "Escape / outside-click closes menu",
+     "kind": "shortcut",
+     "actions": [
+      "escape-dismiss",
+      "outside-click-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/lib/useMapEscapeKeys.js:10"
+    },
+    {
+     "name": "Deal dates editor: Feasibility ends",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DealDatesForm.jsx:17"
+    },
+    {
+     "name": "Deal dates editor: LOI response due",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DealDatesForm.jsx:18"
+    },
+    {
+     "name": "Deal dates editor: Closing",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/DealDatesForm.jsx:19"
+    },
+    {
+     "name": "Delete this site? Cancel / Delete",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "close",
+      "outside-click-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5850"
+    }
+   ]
+  },
+  {
+   "surface": "Project switcher dropdown (header breadcrumb)",
+   "entry": "Map > header breadcrumb project name ▾",
+   "elements": [
+    {
+     "name": "Project crumb (name ▾)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "phone width shows compact switch label"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1195"
+    },
+    {
+     "name": "Search projects",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1275"
+    },
+    {
+     "name": "Project row",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:963"
+    },
+    {
+     "name": "Pin <name> / Unpin <name>",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1003"
+    },
+    {
+     "name": "Has a schedule icon",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1012"
+    },
+    {
+     "name": "Manage <name> (⋯ kebab)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1023"
+    },
+    {
+     "name": "Row right-click manage menu",
+     "kind": "context-menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:967"
+    },
+    {
+     "name": "Pin to top / Unpin",
+     "kind": "menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:109"
+    },
+    {
+     "name": "Rename",
+     "kind": "menu-item",
+     "actions": [
+      "rename"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:121"
+    },
+    {
+     "name": "Duplicate",
+     "kind": "menu-item",
+     "actions": [
+      "duplicate"
+     ],
+     "conditions": [
+      "only where host wires onDuplicateProject (Schedule)"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:133"
+    },
+    {
+     "name": "Delete",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:154"
+    },
+    {
+     "name": "Rename <name> inline input",
+     "kind": "field",
+     "actions": [
+      "rename",
+      "escape-dismiss"
+     ],
+     "conditions": [
+      "Enter commits, Escape cancels"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:343"
+    },
+    {
+     "name": "Delete confirm: Cancel / Delete / move notes",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "close"
+     ],
+     "conditions": [
+      "project has notes"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:200"
+    },
+    {
+     "name": "Organization switcher rows (Current)",
+     "kind": "list-row",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "multi-org"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1360"
+    },
+    {
+     "name": "New project",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1393"
+    },
+    {
+     "name": "Recently deleted (N)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "binned projects exist"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1405"
+    },
+    {
+     "name": "Restore",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [
+      "bin open"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1331"
+    },
+    {
+     "name": "Delete forever / Permanently delete <name>",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "bin open"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1322"
+    },
+    {
+     "name": "Dashboard crumb",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "owner-only (is_admin); else Map"
+     ],
+     "source": "src/shared/ui/ProjectBreadcrumb.jsx:1167"
+    }
+   ]
+  },
+  {
+   "surface": "Map layers panel (Imagery & Layers)",
+   "entry": "Map > top-right panel",
+   "elements": [
+    {
+     "name": "Imagery & Layers (expand chip)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "collapsed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5440"
+    },
+    {
+     "name": "Collapse Imagery & Layers",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "expanded"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:743"
+    },
+    {
+     "name": "Hide Layers / Show Layers",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:754"
+    },
+    {
+     "name": "More layer options (⋯)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:759"
+    },
+    {
+     "name": "Turn all layers off",
+     "kind": "menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "any layer on"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:358"
+    },
+    {
+     "name": "Layers with no data here: Show / Hide",
+     "kind": "toggle",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:362"
+    },
+    {
+     "name": "Nearby range (miles)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Hide mode"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:367"
+    },
+    {
+     "name": "Layer group tabs (Map Base, Topography, Jurisdictions, Flood & Drainage, Utilities, Environmental, Access)",
+     "kind": "tab",
+     "actions": [
+      "select",
+      "keyboard-nav"
+     ],
+     "conditions": [
+      "desktop"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:330"
+    },
+    {
+     "name": "Layer group select",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:347"
+    },
+    {
+     "name": "Layer row checkbox",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "one per registered layer (dynamic registry)"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:285"
+    },
+    {
+     "name": "Options for <layer> (caret)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:295"
+    },
+    {
+     "name": "<layer> opacity slider and percent box",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "layer expanded"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:130"
+    },
+    {
+     "name": "Zoom In (layer too far out)",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [
+      "Too far out to draw"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:219"
+    },
+    {
+     "name": "Draw above plan",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [
+      "layer option"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:260"
+    },
+    {
+     "name": "Easement corridor / width",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "select"
+     ],
+     "conditions": [
+      "pipeline layers"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:239"
+    },
+    {
+     "name": "Interval (contours)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "contours layer"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:229"
+    },
+    {
+     "name": "Your own token (MLY|…)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "Mapillary layer"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:251"
+    },
+    {
+     "name": "About <layer>",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:185"
+    },
+    {
+     "name": "Layer status dot (loading, loaded, no data, source slow, failed, needs setup)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:72"
+    },
+    {
+     "name": "Satellite Imagery Source (Off / Esri / USGS)",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "basemap picker"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:655"
+    },
+    {
+     "name": "Road Names toggle + opacity",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:626"
+    },
+    {
+     "name": "City Names toggle",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:643"
+    },
+    {
+     "name": "Sites / Comps / Notes show checkboxes (Your Data)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5492"
+    },
+    {
+     "name": "Set location (layers-set-location)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "layer needs site location"
+     ],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:685"
+    },
+    {
+     "name": "Flood tier sections",
+     "kind": "list-row",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/LayerPanel.jsx:710"
+    }
+   ]
+  },
+  {
+   "surface": "Map click cards & GIS identify",
+   "entry": "Map > click a map feature with a layer on",
+   "elements": [
+    {
+     "name": "Feature details card",
+     "kind": "panel",
+     "actions": [
+      "open",
+      "close"
+     ],
+     "conditions": [
+      "layer on"
+     ],
+     "source": "src/workspaces/site-planner/components/GisIdentifyCard.jsx:1"
+    },
+    {
+     "name": "Close feature details",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/GisIdentifyCard.jsx:46"
+    },
+    {
+     "name": "About this layer (i)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/GisIdentifyCard.jsx:30"
+    },
+    {
+     "name": "Jurisdiction card (Counties & Cities)",
+     "kind": "panel",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/components/JurisdictionBadge.jsx:1"
+    }
+   ]
+  },
+  {
+   "surface": "Map notices & chrome",
+   "entry": "Map > map overlays",
+   "elements": [
+    {
+     "name": "Locate me (Find my location) button",
+     "kind": "button",
+     "actions": [
+      "pan",
+      "zoom"
+     ],
+     "conditions": [
+      "blocked variant shows tooltip"
+     ],
+     "source": "src/shared/map/locateControl.js:56"
+    },
+    {
+     "name": "Locate notice Dismiss",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5681"
+    },
+    {
+     "name": "Zoom in / out (+/−) bottom-left",
+     "kind": "button",
+     "actions": [
+      "zoom"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:1726"
+    },
+    {
+     "name": "Scale bar",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:1728"
+    },
+    {
+     "name": "Cursor readout (lat/lon, elevation)",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4640"
+    },
+    {
+     "name": "Map pan/drag, wheel zoom, pinch zoom",
+     "kind": "gesture",
+     "actions": [
+      "pan",
+      "zoom"
+     ],
+     "conditions": [
+      "phone: touch"
+     ],
+     "source": "src/shared/map/freePinchZoom.js:1"
+    },
+    {
+     "name": "Parcel source notice with Dismiss",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "county outage"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5600"
+    },
+    {
+     "name": "Backup source notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5615"
+    },
+    {
+     "name": "Cached copy notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5628"
+    },
+    {
+     "name": "Try again",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "lookup failed"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5565"
+    },
+    {
+     "name": "Start blank here",
+     "kind": "button",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "fallback offered"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5570"
+    },
+    {
+     "name": "Back to sites",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "map panned far from sites"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5575"
+    },
+    {
+     "name": "Email Michael to request it",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "county no parcel data"
+     ],
+     "source": "src/workspaces/site-planner/components/ParcelRequestLink.jsx:1"
+    },
+    {
+     "name": "Still looking… slow lookup",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5580"
+    },
+    {
+     "name": "Layer-hidden toast",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:5590"
+    },
+    {
+     "name": "Drop to add a site plan (file drag)",
+     "kind": "gesture",
+     "actions": [
+      "import"
+     ],
+     "conditions": [
+      "file dragged over map"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4620"
+    },
+    {
+     "name": "Calibration prompt with Cancel ✕",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "calibrating site plan"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4589"
+    },
+    {
+     "name": "Click the plan on the map to pin a comp there ✕",
+     "kind": "notice",
+     "actions": [
+      "close"
+     ],
+     "conditions": [
+      "pin on overlay"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4607"
+    },
+    {
+     "name": "Help and report a problem (FAB)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:390"
+    },
+    {
+     "name": "Site marker/footprint (click opens, right-click project menu, tooltip)",
+     "kind": "drawn-object",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [
+      "Sites layer on"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:2395"
+    },
+    {
+     "name": "Comp marker (click opens in Records; right-click Comp actions)",
+     "kind": "drawn-object",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [
+      "Comps layer on"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:2540"
+    },
+    {
+     "name": "Comp actions menu: Export KMZ (site record)",
+     "kind": "context-menu-item",
+     "actions": [
+      "export"
+     ],
+     "conditions": [
+      "right-click comp marker"
+     ],
+     "source": "src/workspaces/site-planner/MapFinder.jsx:4678"
+    }
+   ]
+  },
+  {
+   "surface": "Records tab (comps list)",
+   "entry": "Map > left panel > Records tab",
+   "elements": [
+    {
+     "name": "＋ Paste comps",
+     "kind": "button",
+     "actions": [
+      "open",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1394"
+    },
+    {
+     "name": "⤒ Import (KML/KMZ)",
+     "kind": "button",
+     "actions": [
+      "import"
+     ],
+     "conditions": [
+      ".kml/.kmz file picker"
+     ],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1402"
+    },
+    {
+     "name": "＋ Site plan",
+     "kind": "button",
+     "actions": [
+      "import",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1413"
+    },
+    {
+     "name": "N imported comps waiting on review ▸",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "drafts exist"
+     ],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1425"
+    },
+    {
+     "name": "KML import error notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1433"
+    },
+    {
+     "name": "Search comps",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "comps exist"
+     ],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:217"
+    },
+    {
+     "name": "Filters toggle (comps-filter-panel)",
+     "kind": "button",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:214"
+    },
+    {
+     "name": "Filter: Type chips",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:98"
+    },
+    {
+     "name": "Filter: Date signed (Any, 3 mo, 6 mo, 12 mo, Custom + From/To)",
+     "kind": "field",
+     "actions": [
+      "select",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:108"
+    },
+    {
+     "name": "Filter: Location (county chips)",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:123"
+    },
+    {
+     "name": "Filter: Deal, Building, Land",
+     "kind": "toggle",
+     "actions": [
+      "toggle",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:134"
+    },
+    {
+     "name": "Filter: Parties (landlord/seller, tenant/buyer name contains)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:187"
+    },
+    {
+     "name": "Show N comps",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:200"
+    },
+    {
+     "name": "Active filter chip (Remove filter)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:233"
+    },
+    {
+     "name": "Sort comps",
+     "kind": "field",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "Newest, Oldest, Largest, Smallest, Rate high/low, Price/SF high/low"
+     ],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:246"
+    },
+    {
+     "name": "Clear filters",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "No comps match"
+     ],
+     "source": "src/shared/comps/components/CompsQueryBar.jsx:253"
+    },
+    {
+     "name": "Summary strip",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1430"
+    },
+    {
+     "name": "Comp row",
+     "kind": "list-row",
+     "actions": [
+      "open",
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:255"
+    },
+    {
+     "name": "No comps yet empty state",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "empty state"
+     ],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1436"
+    },
+    {
+     "name": "Recently deleted ▾",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1442"
+    },
+    {
+     "name": "Restore (trash row)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:288"
+    },
+    {
+     "name": "Delete forever (trash row)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:289"
+    },
+    {
+     "name": "comp focus missing notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1368"
+    }
+   ]
+  },
+  {
+   "surface": "Comp record (detail & edit form)",
+   "entry": "Map > Records > comp row",
+   "elements": [
+    {
+     "name": "← All comps",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:359"
+    },
+    {
+     "name": "More actions (⋯)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:370"
+    },
+    {
+     "name": "Edit",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "own comp"
+     ],
+     "source": "src/shared/comps/components/CompsPanel.jsx:377"
+    },
+    {
+     "name": "Convert to <Available space | Lease record | Sale record>",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:381"
+    },
+    {
+     "name": "Delete",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [
+      "own comp"
+     ],
+     "source": "src/shared/comps/components/CompsPanel.jsx:383"
+    },
+    {
+     "name": "Delete this comp? Confirm / Cancel",
+     "kind": "dialog",
+     "actions": [
+      "delete",
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:425"
+    },
+    {
+     "name": "Convert to buttons",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:419"
+    },
+    {
+     "name": "Entered by a teammate notice",
+     "kind": "notice",
+     "actions": [],
+     "conditions": [
+      "teammate comp"
+     ],
+     "source": "src/shared/comps/components/CompsPanel.jsx:430"
+    },
+    {
+     "name": "Open the source brochure (p.N)",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [
+      "linked site plan"
+     ],
+     "source": "src/shared/comps/components/CompsPanel.jsx:410"
+    },
+    {
+     "name": "Dismiss assign notice",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:395"
+    },
+    {
+     "name": "pin notice Dismiss",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:1497"
+    },
+    {
+     "name": "Form: Type, Title, Executed, Rate, Rate period, Building SF, Price, NOI, Cap, Term, TI, Free rent, Escalation, OpEx, Leased SF, Power, Dock doors, Pre-leased",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "varies by comp type"
+     ],
+     "source": "src/shared/comps/components/CompsPanel.jsx:477"
+    },
+    {
+     "name": "Project select (Just me / No project)",
+     "kind": "field",
+     "actions": [
+      "select",
+      "share"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:705"
+    },
+    {
+     "name": "Save comp",
+     "kind": "button",
+     "actions": [
+      "create",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:745"
+    },
+    {
+     "name": "Cancel",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompsPanel.jsx:746"
+    },
+    {
+     "name": "Site plan Documents section (Attach here, file picker, page arrows, Place on map, Use this page, Crop)",
+     "kind": "list-row",
+     "actions": [
+      "import",
+      "create"
+     ],
+     "conditions": [],
+     "source": "src/shared/sitePlans/components/SitePlansSection.jsx:1396"
+    },
+    {
+     "name": "Site plan More actions: Adjust",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/sitePlans/components/SitePlansSection.jsx:335"
+    },
+    {
+     "name": "Site plan: Change page…",
+     "kind": "menu-item",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/sitePlans/components/SitePlansSection.jsx:336"
+    },
+    {
+     "name": "Site plan: Pin comp here / Cancel pin",
+     "kind": "menu-item",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/shared/sitePlans/components/SitePlansSection.jsx:340"
+    },
+    {
+     "name": "Site plan: Delete site plan…",
+     "kind": "menu-item",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/sitePlans/components/SitePlansSection.jsx:342"
+    },
+    {
+     "name": "Adjust panel: Hide on map/Show on map, Lock/Unlock, Opacity, Rotation, Share with, Move, Crop, Scale tools, Done",
+     "kind": "panel",
+     "actions": [
+      "toggle",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/sitePlans/components/SitePlansSection.jsx:511"
+    }
+   ]
+  },
+  {
+   "surface": "Comp entry grid (Paste comps)",
+   "entry": "Map > Records > ＋ Paste comps",
+   "elements": [
+    {
+     "name": "Paste comps panel header (drag to resize)",
+     "kind": "drag-handle",
+     "actions": [
+      "resize",
+      "drag"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:2092"
+    },
+    {
+     "name": "Close",
+     "kind": "button",
+     "actions": [
+      "close"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:2096"
+    },
+    {
+     "name": "Paste textarea",
+     "kind": "field",
+     "actions": [
+      "paste",
+      "edit"
+     ],
+     "conditions": [
+      "Enter parses, Shift+Enter newline"
+     ],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1932"
+    },
+    {
+     "name": "Undo (last paste)",
+     "kind": "button",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1957"
+    },
+    {
+     "name": "Split one row per line",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1959"
+    },
+    {
+     "name": "Merge into one comp",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1960"
+    },
+    {
+     "name": "Comp entry sheet (grid cells)",
+     "kind": "field",
+     "actions": [
+      "edit",
+      "select",
+      "multi-select",
+      "copy",
+      "paste"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:2128"
+    },
+    {
+     "name": "Column cells (Type, Location, Title/Address, Size, Unit, Clear Ht, Power, Volts, Phase, Docks, Yr Built, Executed, Status, Spec/BTS, Start, Delivery, Pre-lsd, Space, Avail., Commence, Term, Price, NOI, Cap, Rate, Per, Basis, OpEx, Escal, Free, TI, Landlord/Seller, Tenant/Buyer)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [
+      "varies by Type"
+     ],
+     "source": "src/shared/comps/lib/compSheetColumns.js:223"
+    },
+    {
+     "name": "Location cell Set (arms map pin)",
+     "kind": "button",
+     "actions": [
+      "select"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:481"
+    },
+    {
+     "name": "Set to today (date cell)",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:430"
+    },
+    {
+     "name": "Add note / Edit note",
+     "kind": "button",
+     "actions": [
+      "open",
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:648"
+    },
+    {
+     "name": "Remove comp (row)",
+     "kind": "button",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:2179"
+    },
+    {
+     "name": "Rate period resolve prompt ($/SF/mo, $/SF/yr)",
+     "kind": "dialog",
+     "actions": [
+      "select"
+     ],
+     "conditions": [
+      "ambiguous rate"
+     ],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:726"
+    },
+    {
+     "name": "Close and Save N comps",
+     "kind": "button",
+     "actions": [
+      "create",
+      "close"
+     ],
+     "conditions": [
+      "ready rows"
+     ],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:2202"
+    },
+    {
+     "name": "Discard dialog: Keep editing / Discard",
+     "kind": "dialog",
+     "actions": [
+      "close",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:792"
+    },
+    {
+     "name": "Arrow keys; Shift+Arrow extends range",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav",
+      "multi-select"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1747"
+    },
+    {
+     "name": "Tab / Shift+Tab",
+     "kind": "shortcut",
+     "actions": [
+      "keyboard-nav"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1706"
+    },
+    {
+     "name": "F2 edit cell",
+     "kind": "shortcut",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1753"
+    },
+    {
+     "name": "Delete/Backspace clears cell(s)",
+     "kind": "shortcut",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1752"
+    },
+    {
+     "name": "Shift+Delete removes row(s)",
+     "kind": "shortcut",
+     "actions": [
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1751"
+    },
+    {
+     "name": "Ctrl+Z undo",
+     "kind": "shortcut",
+     "actions": [
+      "undo"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1704"
+    },
+    {
+     "name": "Ctrl+D fill down",
+     "kind": "shortcut",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1705"
+    },
+    {
+     "name": "Enter / Escape in cell editor",
+     "kind": "shortcut",
+     "actions": [
+      "edit",
+      "escape-dismiss"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryGrid.jsx:1424"
+    }
+   ]
+  },
+  {
+   "surface": "Comp drafts (imported KML review)",
+   "entry": "Map > Records > N imported comps waiting on review ▸",
+   "elements": [
+    {
+     "name": "Draft form fields (Title, date, Price, Size, Rate, etc.)",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompDraftsPanel.jsx:65"
+    },
+    {
+     "name": "Draft accept / discard actions",
+     "kind": "button",
+     "actions": [
+      "create",
+      "delete"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompDraftsPanel.jsx:150"
+    }
+   ]
+  },
+  {
+   "surface": "Phone comp entry sheet",
+   "entry": "Map > Records > Paste comps (phone width)",
+   "elements": [
+    {
+     "name": "New comp top bar (Cancel, Paste)",
+     "kind": "button",
+     "actions": [
+      "close",
+      "paste"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/shared/comps/components/CompEntryMobileSheet.jsx:413"
+    },
+    {
+     "name": "Jump to a comp",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "phone width"
+     ],
+     "source": "src/shared/comps/components/CompEntryMobileSheet.jsx:319"
+    },
+    {
+     "name": "Deal name",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryMobileSheet.jsx:223"
+    },
+    {
+     "name": "Groups Deal/Construction/Availability/Details/Add more",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/shared/comps/components/CompEntryMobileSheet.jsx:520"
+    }
+   ]
+  },
+  {
+   "surface": "Report a problem / Help",
+   "entry": "Map > bottom-right help button",
+   "elements": [
+    {
+     "name": "Help and report a problem",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:390"
+    },
+    {
+     "name": "Report a problem",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:441"
+    },
+    {
+     "name": "Something was slow just now",
+     "kind": "menu-item",
+     "actions": [
+      "create"
+     ],
+     "conditions": [
+      "recorder armed"
+     ],
+     "source": "src/app/HelpReportControl.jsx:442"
+    },
+    {
+     "name": "Help",
+     "kind": "menu-item",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:457"
+    },
+    {
+     "name": "Keyboard shortcuts",
+     "kind": "menu-item",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:460"
+    },
+    {
+     "name": "What happened? What did you expect instead?",
+     "kind": "field",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:484"
+    },
+    {
+     "name": "What will be sent with this",
+     "kind": "toggle",
+     "actions": [
+      "toggle"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:490"
+    },
+    {
+     "name": "Send report / Back",
+     "kind": "button",
+     "actions": [
+      "create",
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:507"
+    },
+    {
+     "name": "Help back",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/app/HelpReportControl.jsx:542"
+    }
+   ]
+  },
+  {
+   "surface": "Task Report (Schedule module, cross-reference)",
+   "entry": "Schedule > Task Report",
+   "elements": [
+    {
+     "name": "TASK REPORT",
+     "kind": "route",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [
+      "belongs to Schedule slice"
+     ],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:842"
+    },
+    {
+     "name": "Clear all / Show all / Reset to default / Clear filter",
+     "kind": "button",
+     "actions": [
+      "edit"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:855"
+    },
+    {
+     "name": "Drag to reorder <group>",
+     "kind": "drag-handle",
+     "actions": [
+      "reorder"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:1066"
+    },
+    {
+     "name": "Order options for <column>",
+     "kind": "button",
+     "actions": [
+      "open"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:209"
+    },
+    {
+     "name": "Open row in <project>",
+     "kind": "button",
+     "actions": [
+      "navigate"
+     ],
+     "conditions": [],
+     "source": "src/workspaces/scheduler/page/taskReport/TaskReport.jsx:642"
+    }
+   ]
+  }
+ ]
+}

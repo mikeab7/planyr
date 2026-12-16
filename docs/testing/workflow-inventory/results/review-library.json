@@ -1,0 +1,138 @@
+{
+ "review-library.review-route-and-shell.review-route-markup.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-route-and-shell.review-route-markup.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-route-and-shell.review-blank-state-no-tab-open-no-heading-buttons.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-route-and-shell.review-blank-state-no-tab-open-no-heading-buttons.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-route-and-shell.library-header-centre-button-title-open-the-library-to-brows.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-route-and-shell.library-header-centre-button-title-open-the-library-to-brows.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-file-tabs.close-name-tab.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "closing the only tab leaves Review blank (constraint 13)",
+  "ref": ""
+ },
+ "review-library.review-file-tabs.close-name-tab.close": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-toolbar-row-2-prioritytoolbar-review-actions.reviews-opens-reviews-popover.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-toolbar-row-2-prioritytoolbar-review-actions.reviews-opens-reviews-popover.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-toolbar-row-2-prioritytoolbar-review-actions.reviews-opens-reviews-popover.reverse-open": {
+  "status": "broken",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review; real Escape key leaves the popover open (project and account menus close)",
+  "note": "Cause: AnchoredMenu Escape listener torn down by host re-render before the event reached window. Fix in PR 3177.",
+  "ref": "B2671364 / PR 3177"
+ },
+ "review-library.review-reviews-popover-save-file-this-review.delete-moves-to-recently-deleted-armed-step.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "first press arms the row, check confirms, toast offers Undo; row appears in Library Recently deleted",
+  "ref": ""
+ },
+ "review-library.review-reviews-popover-save-file-this-review.delete-moves-to-recently-deleted-armed-step.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.review-reviews-popover-save-file-this-review.move-to-recently-deleted-yes-cancel.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "first press arms the row, check confirms, toast offers Undo; row appears in Library Recently deleted",
+  "ref": ""
+ },
+ "review-library.review-reviews-popover-save-file-this-review.move-to-recently-deleted-yes-cancel.delete": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ },
+ "review-library.library-home.recently-deleted-n.works": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "lists the deleted review; Delete forever is two-step and removed it (count 11 to 10)",
+  "ref": ""
+ },
+ "review-library.library-home.recently-deleted-n.open": {
+  "status": "pass",
+  "date": "2026-12-14",
+  "by": "Test Review and Library workflows",
+  "evidence": "planyr.io build 8d05cf3, Michael's Chrome, 1600x465 window, signed in, throwaway QA scratch review",
+  "note": "",
+  "ref": ""
+ }
+}

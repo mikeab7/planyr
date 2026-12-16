@@ -67,13 +67,16 @@ test.describe("B1128272 — Schedule's Dashboard crumb stays in Schedule; the wo
     // once the Dashboard became a real, separate destination (Scheduler.jsx's logoDashboardTitle);
     // this test's locator was never updated to match, so it was silently unable to find the
     // wordmark at all. Found incidentally while verifying B1341184 — unrelated to that fix.
-    const wordmark = page.locator('button[title="Leave Schedule — go to the Dashboard"]:visible');
+    // #3058 (constraint #62, the Dashboard is owner-only) — for everyone but the owner, and so for
+    // this logged-out run, the wordmark's tooltip names the Map instead of the Dashboard
+    // (dashboardCopy) and it leads to the Map's own hash, "#/site" (dashboardTarget), not "#/".
+    const wordmark = page.locator('button[title="Leave Schedule — go to the Map"]:visible');
     await expect(wordmark).toBeVisible({ timeout: 15_000 });
     await wordmark.click();
 
     await expect.poll(() => page.evaluate(() => window.location.hash), {
       message: "the wordmark must still leave the workspace and land on the Site Planner map home",
       timeout: 5_000,
-    }).toBe("#/");
+    }).toBe("#/site"); // #3058: a non-owner's home is the Map ("#/site"), never the Dashboard ("#/")
   });
 });

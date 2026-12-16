@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { groupProjects, filterProjects, relTime, suggestNameMatch, normalizeProjectName, resolveCurrentName, withCurrentProject, unionProjectLists, resolveControlledId, shortenDisplayName, findProjectAtOrigin, distanceFeetBetween, SAME_GROUND_FT, hasSavedProjectRecord, applyFrozenOrder, reorderWithCurrentAndPinned } from "../src/shared/projects/projectModel.js";
+import { groupProjects, filterProjects, relTime, suggestNameMatch, normalizeProjectName, resolveCurrentName, withCurrentProject, unionProjectLists, resolveControlledId, shortenDisplayName, findProjectAtOrigin, groupIsEmpty, planHasContent, distanceFeetBetween, SAME_GROUND_FT, hasSavedProjectRecord, applyFrozenOrder, reorderWithCurrentAndPinned } from "../src/shared/projects/projectModel.js";
 import { listProjects } from "../src/shared/projects/projects.js";
 import { setActiveUser } from "../src/workspaces/site-planner/lib/activeUser.js";
 
@@ -723,5 +723,34 @@ describe("reorderWithCurrentAndPinned (NEW-3/NEW-4 — the switcher's real displ
     // "b" doesn't match "d" or "c" — current ("c") is absent from a query it doesn't match,
     // never force-shown.
     expect(filterProjects(reordered, "z-no-match").map((p) => p.id)).toEqual([]);
+  });
+});
+
+describe("F7 — Draw adopts only an EMPTY project", () => {
+  const here = { lat: 29.75, lon: -95.37 };
+  const blank = { id: "g1", groupId: "g1", origin: here, updatedAt: 1, parcels: [], els: [], markups: [], measures: [], callouts: [] };
+  const drawn = { id: "g2", groupId: "g2", origin: here, updatedAt: 2, parcels: [], els: [{ id: "e1" }], markups: [], measures: [], callouts: [] };
+  it("planHasContent sees every drawn kind", () => {
+    expect(planHasContent(blank)).toBe(false);
+    for (const f of ["parcels", "els", "markups", "measures", "callouts", "sheetOverlays", "parcelDrawings"]) {
+      expect(planHasContent({ ...blank, [f]: [{ id: "x" }] })).toBe(true);
+    }
+  });
+  it("two Draws with no movement reuse the empty project (one project, not two)", () => {
+    expect(findProjectAtOrigin([blank], here, { onlyEmpty: true })).toBe("g1");
+  });
+  it("a project holding work is never adopted by Draw", () => {
+    expect(findProjectAtOrigin([drawn], here, { onlyEmpty: true })).toBe(null);
+  });
+  it("a newer drawn project does not hide an older empty one, nor get picked over it", () => {
+    expect(findProjectAtOrigin([blank, drawn], here, { onlyEmpty: true })).toBe("g1");
+  });
+  it("a group is non-empty if ANY of its plans has content", () => {
+    const planB = { ...blank, id: "g1b", els: [{ id: "e" }] };
+    expect(groupIsEmpty([blank, planB], "g1")).toBe(false);
+    expect(findProjectAtOrigin([blank, planB], here, { onlyEmpty: true })).toBe(null);
+  });
+  it("parcel-based creation (no onlyEmpty) still adopts a project with work", () => {
+    expect(findProjectAtOrigin([drawn], here)).toBe("g2");
   });
 });

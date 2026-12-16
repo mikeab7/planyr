@@ -29,7 +29,8 @@ import { useRef, useState } from "react";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import AnchoredMenu from "../../../shared/ui/AnchoredMenu.jsx";
-import { CRUMB_MIN_W } from "../../../shared/ui/ProjectBreadcrumb.jsx";
+import { CRUMB_MIN_W, CRUMB_PAD } from "../../../shared/ui/ProjectBreadcrumb.jsx";
+import { crumbFloor } from "../../../shared/ui/crumbScope.js";
 import ScheduleOwnerList from "./ScheduleOwnerList.jsx";
 
 export default function ScheduleCrumb({
@@ -62,10 +63,11 @@ export default function ScheduleCrumb({
         aria-expanded={open}
         style={{
           display: "flex", alignItems: "center", gap: 5, flex: "0 1 auto",
-          height: 30, padding: "0 12px", borderRadius: RADIUS.md, border: "none",
+          height: 30, padding: CRUMB_PAD, borderRadius: RADIUS.md, border: "none",
           background: "transparent", cursor: listLoaded ? "pointer" : "default", fontFamily: "inherit",
           fontSize: FONT_SIZE.control, fontWeight: 500, color: "var(--chrome-text)",
-          maxWidth: 200, minWidth: CRUMB_MIN_W, whiteSpace: "nowrap",
+          // a floor that follows the name (crumbScope.crumbFloor), never a width a short name is padded to
+          maxWidth: 200, minWidth: crumbFloor(label, CRUMB_MIN_W), whiteSpace: "nowrap",
         }}
       >
         <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>

@@ -35,7 +35,7 @@ export const applyMeetingBinding = (t, body, predEarly, drivingMeetingDate, minA
     t.meetingDateOffCalendar = !meetingDatesInRange(body, pinnedDate, pinnedDate).length;
     // Infeasible: the predecessor chain can't deliver the packet by the pinned meeting's agenda
     // deadline, OR the pinned date isn't a real meeting day for this body at all.
-    t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && t.meetingDeadline && packetReady > t.meetingDeadline);
+    t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && packetReady > pinnedDate);   // 2026-12-15: the predecessor ending AFTER the pinned meeting is the conflict; the agenda deadline is information only
     return;
   }
   if (!packetReady) {                                 // nothing schedules it yet — stays blank (B386)

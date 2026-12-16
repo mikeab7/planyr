@@ -911,6 +911,11 @@ path.pf-county-line { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9)) dr
 }
 .planyr-flash { animation: planyr-flash 0.9s ease; }
 @media (prefers-reduced-motion: reduce) { .planyr-flash { animation: none; } }
+/* NEW-1 (owner pick S1, 2026-12-14) — the soft pulse round a selected comp pin (compSelectedRingHtml): three beats, then still. */
+@keyframes map-comp-ring-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+.map-comp-ring-pulse { animation: map-comp-ring-pulse 1.4s ease-out 3 both; }
+@media (prefers-reduced-motion: reduce) { .map-comp-ring-pulse { animation: none; opacity: 0; } }
+.comp-show-on-map:hover, .comp-show-on-map:focus-visible { background: var(--hover-chrome) !important; }
 
 /* Project Files upload tray (B260): a filed row demotes into the "Recently filed"
    trail with a subtle slide/fade — never an abrupt removal. */
@@ -962,7 +967,10 @@ kbd {
 .maplibregl-map .locate-marker { pointer-events: none; }
 /* The empty space round the globe when zoomed all the way out (dark in both themes, like every globe). */
 :root { --map-space: #0b1018; }
-.maplibregl-map { background: var(--map-space); }
+.food-globe-host.maplibregl-map { background: var(--map-space); }
+/* GUARD: a MapLibre canvas hosted INSIDE Leaflet (the Site map's vector road-names layer, `.leaflet-gl-layer`) must stay
+ * transparent or it paints opaque over the aerial tiles beneath it. Never put a background on bare `.maplibregl-map`. */
+.leaflet-gl-layer.maplibregl-map { background: transparent; }
 
 /* NEW-1 (DeSoto / Olive Branch, B2507057) — the pipe-size label on a utility line (layers.js buildFeatureLayer, cfg.lineLabel): bare text with a halo of the
    surface colour so it reads over aerial imagery in both themes; no box, no pointer events. */

@@ -286,7 +286,10 @@ export default function HelpReportControl({ user }) {
   /* The post-close reset is a delayed timer; a panel reopened inside its 200 ms (a double-press, Escape then ? at once) used to have
    * the freshly armed capture wiped by it — the row then read disabled. `closeTimerRef` lets an opening cancel the pending reset. */
   const closeTimerRef = useRef(0);
-  const closeAll = () => { setOpen(false); clearTimeout(closeTimerRef.current); closeTimerRef.current = setTimeout(() => { setView("menu"); setDesc(""); setSubmitState(null); setCap(null); }, 200); };
+  /* An UNSENT problem description survives a close (QA pass 2026-12-15: Escape or a click on the map silently threw away
+   * whatever he had typed). It is cleared only once the report was sent or queued (`{ clearDraft: true }`), and reopening
+   * the control with a draft waiting goes straight back to the form with it. */
+  const closeAll = (opts) => { const clearDraft = !!(opts && opts.clearDraft); setOpen(false); clearTimeout(closeTimerRef.current); closeTimerRef.current = setTimeout(() => { setView("menu"); if (clearDraft) setDesc(""); setSubmitState(null); setCap(null); }, 200); };
 
   /* NEW-1 (B1231280) — THE ONE PLACE `requestPerfCapture`/`perfCaptureDelivery` ARE CALLED. Runs
    * once, from the click that OPENS the panel (see `toggleOpen` below) — never again until the
@@ -303,7 +306,7 @@ export default function HelpReportControl({ user }) {
   const toggleOpen = () => {
     const opening = !open;
     setOpen(opening);
-    if (opening) { clearTimeout(closeTimerRef.current); setView("menu"); }   // NEW-4 — a reopen inside the 200 ms close timer must not be wiped by it
+    if (opening) { clearTimeout(closeTimerRef.current); if (desc.trim()) { setCtx(buildReportContext()); setView("report"); } else setView("menu"); }   // NEW-4 — a reopen inside the 200 ms close timer must not be wiped by it; a waiting draft reopens its form
     if (opening) armCapture();
   };
 
@@ -330,7 +333,7 @@ export default function HelpReportControl({ user }) {
     const context = { ...(ctx || buildReportContext()), ...perf };
     const r = await submitReport({ category: "problem", description: desc, userId: user?.id, userEmail: user?.email, context });
     setSubmitState(r.ok ? "ok" : "queued");
-    setTimeout(closeAll, 1700);
+    setTimeout(() => closeAll({ clearDraft: true }), 1700);
   };
 
   const somethingWasSlow = () => {

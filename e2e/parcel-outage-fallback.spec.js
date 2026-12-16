@@ -53,9 +53,19 @@ test.describe("NEW-4 · a county outage offers the fallback instead of dead-endi
   });
 
   test("clicking a lot while the county source is unreachable offers the fallback", async ({ page }) => {
+    /* The header's premise — "every county appraisal host is egress-blocked in this sandbox" — does not
+     * hold on the CI runner, where the county servers answer (and, with an empty library, the landing
+     * view is the whole continental US: lib/landingView.js). So the outage is made HERE, at the network
+     * boundary, the same way e2e/parcel-gap-request.spec.js holds its servers: every ArcGIS parcel
+     * service the lookup could ask (the county's own, the relay, the statewide fallback) fails to
+     * connect. Nothing in the app is stubbed — the lookup still runs and still decides what to say. */
+    await page.context().route(/\/(MapServer|FeatureServer)(\/|\?|$)|\/gis-proxy\/|\/api\/gis-cache\//i, (route) => route.abort("connectionrefused"));
     await openMap(page);
-    // Arm parcel selection, then click the map — every county host is blocked, so this is the
-    // genuine "the server isn't responding" path.
+    // A Harris County lot at street zoom (HCAD is wired there), so the click is a real lot lookup.
+    await page.evaluate(() => window.__mapFinderMap.setView([29.8000, -95.4500], 17, { animate: false }));
+    await page.waitForTimeout(800);
+    // Arm parcel selection, then click the map — every parcel service fails to connect, so this is
+    // the genuine "the server isn't responding" path.
     const selectToggle = page.getByRole("button", { name: /Select parcels/i }).first();
     if (await selectToggle.count()) {
       const pressed = await selectToggle.getAttribute("aria-pressed");

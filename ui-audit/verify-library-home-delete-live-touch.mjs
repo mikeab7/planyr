@@ -36,11 +36,11 @@ try {
   const row = page.locator('[data-testid="unfiled-row"]').filter({ hasText: TOKEN });
   ok("KNOWN-GOOD ARM: the throwaway reached Unfiled on the phone-sized view", (await row.count()) === 1);
   if ((await row.count()) === 1) {
-    const boxes = await page.locator('[data-testid="library-home"] [data-testid="trash-delete"]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+    const boxes = await page.locator('[data-testid="library-home"] [data-testid="trash-kebab"]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
     ok("every ✕ in the Library is at least 44×44 under touch emulation", boxes.length >= 1 && boxes.every(([w, h]) => w >= 44 && h >= 44), `${boxes.length} ✕ → ${JSON.stringify(boxes.slice(0, 4))}…`);
     const r = await row.boundingBox();
     ok("the row does not overflow the phone width (no horizontal scroll)", r && r.x >= 0 && r.x + r.width <= 412, JSON.stringify(r && { x: Math.round(r.x), w: Math.round(r.width) }));
-    await row.locator('[data-testid="trash-delete"]').tap(); await row.locator('[data-testid="trash-confirm"]').tap(); await settle(2500);
+    await row.locator('[data-testid="trash-kebab"]').tap(); await page.locator('[data-testid="trash-delete"]').tap(); await row.locator('[data-testid="trash-confirm"]').tap(); await settle(2500);
     ok("a TAP on ✕ then ✓ deletes it", (await row.count()) === 0);
   }
   // cleanup: purge anything of ours via the app, then confirm the database is clean

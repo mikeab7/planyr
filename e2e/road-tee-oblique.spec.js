@@ -21,6 +21,31 @@ import { readFileSync } from "node:fs";
 import { armPlannerHooks, roadNetwork, netSurfaces, netEdges, ringArea } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
+
+/* PR #1784 (B1788912, constraint 10, 2026-09-19): site elements stack in CREATION ORDER, newest on top, and the fixed
+ * `road-network-layer` group that always painted first is gone. Each road cluster is now one `[data-road-cluster]` group in the
+ * same z-sorted stack as every element, at its newest member's `z`. So "a building always wins" is retired: a building paints
+ * over a junction exactly when it was drawn after that junction's roads. Read every building / road-cluster pair's real DOM
+ * order against the stored `z` (on-disk truth), never a re-implementation of the sort. */
+const paintOrder = (page) => page.evaluate(() => {
+  const map = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}");
+  const all = (map[Object.keys(map)[0]] || {}).els || [];
+  const z = new Map(all.map((e) => [e.id, Number.isFinite(e.z) ? e.z : 0]));
+  const svg = document.querySelector('[data-testid="planner-canvas"]');
+  if (!svg) return null;
+  const blds = all.filter((e) => e.type === "building")
+    .map((e) => ({ id: e.id, z: z.get(e.id), n: svg.querySelector(`g[data-el-id="${e.id}"][data-feature="el:${e.id}"]`) }))
+    .filter((b) => b.n);
+  const clusters = [...svg.querySelectorAll("[data-road-cluster]")].map((n) => {
+    const ids = n.getAttribute("data-road-cluster").split(",");
+    return { ids, z: Math.max(...ids.map((id) => z.get(id) ?? 0)), n };
+  });
+  const pairs = [];
+  for (const b of blds) for (const c of clusters) {
+    pairs.push({ b: b.id, roads: c.ids.join(","), bz: b.z, cz: c.z, buildingAfter: !!(c.n.compareDocumentPosition(b.n) & Node.DOCUMENT_POSITION_FOLLOWING) });
+  }
+  return { buildings: blds.length, clusters: clusters.length, pairs };
+});
 const FIXTURE = JSON.parse(readFileSync(new URL("../ui-audit/fixtures/tsakiris-concept-a.json", import.meta.url), "utf8"));
 const SITE_ID = "e2e-tsakiris-concept-a";
 
@@ -108,17 +133,21 @@ test.describe("NEW-1/NEW-2 — road connections on the owner's real plan", () =>
     await loadOwnerPlan(page);
     const net = await roadNetwork(page);
     expect(net.drives.length).toBeGreaterThanOrEqual(1);
+    const FIRE = "e1454682splyoj";
     for (const d of net.drives) {
       expect(d.wedges).toBe(2);
-      expect(d.R).toBeGreaterThan(0);
+      if (d.sideId !== FIRE) expect(d.R).toBeGreaterThan(0);   // the fire lane is the one exception, pinned exactly below
     }
     // The fire lane meets its parking field a couple of feet from the field's END. A symmetric reach
-    // clamp let that return sweep off the end of the field and hang in open ground (owner shot 1); the
-    // per-direction clamp shrinks it instead.
-    const fire = net.drives.find((d) => d.sideId === "e1454682splyoj");
+    // clamp let that return sweep off the end of the field and hang in open ground (owner shot 1).
+    // PR #1810 (B1832210, 2026-09-22) then made a junction arm's straight run END where the road's own corner
+    // begins to curve, because a return built past that point overshot the bend. On this plan the fire lane's last
+    // leg (~22 ft) is wholly taken by its own class corner (rendered ~23 ft, the corner flag's "needs more
+    // approach"), so there is no straight approach left to hang a return on: still detected, but no return
+    // (R 0, measured 14.6 on the parent commit and 0 on 6aa3a388 itself). Nothing sweeps off the field end.
+    const fire = net.drives.find((d) => d.sideId === FIRE);
     expect(fire).toBeTruthy();
-    expect(fire.R).toBeLessThan(20);        // clamped down from the 20 ft stored seed
-    expect(fire.R).toBeGreaterThan(2);      // but still a rounded corner, not a square one
+    expect(fire.R).toBe(0);
   });
 
   /* B1011 — the junction the owner reported AFTER the dissolve landed: the 36' aisle meets the truck
@@ -150,15 +179,13 @@ test.describe("NEW-1/NEW-2 — road connections on the owner's real plan", () =>
     expect(slack.R).toBeGreaterThan(1);
   });
 
-  test("a building over a junction still paints OVER the pavement (z-clip preserved)", async ({ page }) => {
+  test("a building over a junction paints in creation order with the pavement (newest on top)", async ({ page }) => {
     await loadOwnerPlan(page);
-    const order = await page.evaluate(() => {
-      const svg = document.querySelector('[data-testid="planner-canvas"]');
-      const net = svg && svg.querySelector('[data-testid="road-network-layer"]');
-      const bldg = svg && svg.querySelector('g[filter="url(#bldgShadow)"]');
-      if (!net || !bldg) return null;
-      return !!(net.compareDocumentPosition(bldg) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(order).toBe(true);
+    const po = await paintOrder(page);
+    expect(po).toBeTruthy();
+    expect(po.buildings, "positive control: the plan's buildings are on the canvas").toBeGreaterThan(0);
+    expect(po.clusters, "positive control: its road clusters are on the canvas").toBeGreaterThan(0);
+    // Newest on top, pair by pair: a building paints after (over) a road cluster exactly when it is the newer of the two.
+    for (const p of po.pairs) expect(p.buildingAfter, `${p.b} (z ${p.bz}) vs roads ${p.roads} (z ${p.cz})`).toBe(p.bz > p.cz);
   });
 });
