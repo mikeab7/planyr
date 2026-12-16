@@ -377,7 +377,7 @@ import { scaledPatch } from "./lib/overlayPanelModel.js";
 import { cropClipShapeScreen, cropEditBlock, normalizeCropShape, recropForRaster, withCropOff } from "../../shared/overlay/overlayCrop.js";
 import { isAerialVisible, withAerialVisible, wantBasemapSrc } from "./lib/aerialVisibility.js";
 import { DOCK_ZONES, MAX_DOCK_ZONES, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, dockSidesFor, footprintDepth, footprintLength, footprintAxes, strandedZoneIds, pruneStrandedZones, healDockAxes, dockSideCompassLabel } from "./lib/dockZones.js";
-import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
+import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, detachBeyondRemovedWallCourts, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
 import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
@@ -6633,7 +6633,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     pushHistory("delete");
     // B556/TOMBSTONE-DELETES — tombstone exactly what the filters remove, bonded children included,
     // so a cloud / cross-tab union merge can't resurrect half an assembly.
-    if (elIds.length) { const s = new Set(elIds); setEls((a) => a.filter((e) => !s.has(e.id))); }
+    if (elIds.length) { const s = new Set(elIds); setEls((a) => detachBeyondRemovedWallCourts(a, elIds).filter((e) => !s.has(e.id))); }   // an end-wall court's outer trailer / buffer / road stay put, untied
     if (mkIds.length) { const s = new Set(mkIds); setMarkups((a) => a.filter((m) => !s.has(m.id))); }
     if (measIds.length || measureIdx.length) {
       const s = new Set(measIds), ix = new Set(measureIdx);
@@ -10682,7 +10682,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const killed = killSetWithChildren(stateRef.current.els, [id]); // B556/NEW-1 — tombstone the WHOLE cascade (court → its trailer → its buffer), not just `id`
     setEls((a) => {
       const el = a.find((x) => x.id === id);
-      let next = removeWithChildren(a, [id]);
+      let next = removeWithChildren(detachBeyondRemovedWallCourts(a, [id]), [id]);   // an end-wall court's trailer / buffer / road stay put, untied
       const b = el && a.find((x) => x.id === el.attachedTo);
       // NEW-3 — deleting the sidewalk pulls the side parking back FLUSH against the wall (its
       // clearance is derived from whatever strip is actually there, so removing one closes the gap).
@@ -18807,7 +18807,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const src = stateRef.current.els;
     const killed = killSetWithChildren(src, layer.ids);
     pushHistory();
-    setEls((a) => repackFlushBeyond(relayoutWallKids(relayoutAllSides(removeWithChildren(a, layer.ids), b), b), b, side));
+    setEls((a) => repackFlushBeyond(relayoutWallKids(relayoutAllSides(removeWithChildren(detachBeyondRemovedWallCourts(a, layer.ids), layer.ids), b), b), b, side));
     tombstone([...killed]);
     setSel({ kind: "el", id: b.id });
   };

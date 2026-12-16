@@ -3,7 +3,7 @@
  * logged out; measured on the saved model in the HOST's frame (rotation-proof). Both ends, grow AND shrink, remove, undo, reload.
  * Run: BASE_URL=http://localhost:4173 npx playwright test e2e/wall-court-end-wall.spec.js --project=chromium --no-deps */
 import { test, expect } from "@playwright/test";
-import { armPlannerHooks, addWallLayer, rowFit } from "./helpers.js";
+import { armPlannerHooks, addWallLayer, rowFit, dragWallLayerEnd, reopenBuildingPanel } from "./helpers.js";
 import { canvas, startBlank } from "./drawKinds.js";
 
 const plan = (page) => page.evaluate(() => {
@@ -86,11 +86,14 @@ for (const deg of [0, 315]) {
     const side1 = await rows.nth(1).getAttribute("data-sides");
     const c1 = (await wallKids(page, b, side1)).find((k) => k.wallCourt);
     expect(Math.round(faces(await hostOf(page), side1, c1).depth)).toBe(135);
-    // remove the court: trailer closes back to the wall
-    await row0.getByTestId("wall-piece").first().click();
+    // remove the court: the trailer outside it stays exactly where it was, no longer tied to the building (owner 2026-12-16)
+    const tBefore = (await wallKids(page, b, side0)).find((k) => k.type === "trailer");
+    if (!(await page.getByTestId("wall-edit-box").isVisible())) await row0.getByTestId("wall-piece").first().click();
     await page.getByTestId("wall-piece-remove").click();
-    await expect.poll(() => kindsOn(row0)).toEqual(["trailer"]);
-    await expect.poll(async () => { const h = await hostOf(page); const t = (await wallKids(page, b, side0)).find((k) => k.type === "trailer"); return Math.round(faces(h, side0, t).near); }).toBe(0);
+    await expect.poll(() => kindsOn(row0)).toEqual([]);
+    const tAfter = (await plan(page)).find((e) => e.id === tBefore.id);
+    expect(tAfter.attachedTo).toBeUndefined();
+    expect(Math.round(tAfter.cx * 100)).toBe(Math.round(tBefore.cx * 100));
     // undo brings the court back, in front of the trailer
     await page.keyboard.press("Control+z");
     await expect.poll(() => kindsOn(row0)).toEqual(["court", "trailer"]);
@@ -116,3 +119,91 @@ test("a wall that already has a sidewalk, parking and a road: the court still go
   expect(Math.abs(r.near - c.far)).toBeLessThan(0.6);               // road flush behind the court
   expect(await rowFit(row)).toEqual([]);
 });
+
+/* Owner 2026-12-16 (follow-up): "If I delete the truck court and there's trailer parking after it … that trailer parking should no longer
+ * be tied to the building", and "it's not letting me drag the trailer parking up or down … past the building boundary". */
+const alongLen = (h, side, k) => {
+  const r = (h.rot * Math.PI) / 180, rel = (((k.rot - h.rot) % 360) + 360) % 360, cross = Math.min(Math.abs(rel - 90), Math.abs(rel - 270)) < 45;
+  return (side === "top" || side === "bottom") ? (cross ? k.h : k.w) : (cross ? k.w : k.h);
+};
+for (const deg of [0, 315]) {
+  test(`rot ${deg} · deleting an end-wall court (panel bin AND canvas Delete) leaves the trailer where it was, untied; undo re-ties it`, async ({ page }) => {
+    const b = await boot(page, deg);
+    const row = endRows(page).nth(0), side = await row.getAttribute("data-sides");
+    await addWallLayer(row, "trailer"); await addWallLayer(row, "court");
+    await expect.poll(() => kindsOn(row)).toEqual(["court", "trailer"]);
+    const before = (await wallKids(page, b, side)).find((k) => k.type === "trailer");
+    // 1) the panel's bin (adding the court opened its box already; open it only if it is not)
+    if (!(await page.getByTestId("wall-edit-box").isVisible())) await row.getByTestId("wall-piece").first().click();
+    await expect(page.getByTestId("wall-edit-box")).toHaveAttribute("data-kind", "court");
+    await page.getByTestId("wall-piece-remove").click();
+    await expect.poll(async () => (await plan(page)).filter((e) => e.wallCourt).length).toBe(0);
+    let t = (await plan(page)).find((e) => e.id === before.id);
+    expect(t.attachedTo, "the trailer is no longer tied to the building").toBeUndefined();
+    expect([Math.round(t.cx * 100), Math.round(t.cy * 100), Math.round(t.w), Math.round(t.h)]).toEqual([Math.round(before.cx * 100), Math.round(before.cy * 100), Math.round(before.w), Math.round(before.h)]);
+    await expect.poll(() => kindsOn(row)).toEqual([]);              // gone from the wall's row
+    // undo: court back, trailer tied again, in order
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => kindsOn(row)).toEqual(["court", "trailer"]);
+    await expect.poll(async () => (await plan(page)).find((e) => e.id === before.id).attachedTo).toBe(b.id);
+    // 2) the canvas: select the court on the map and press Delete (a real key)
+    const court = (await plan(page)).find((e) => e.wallCourt && e.attachedTo === b.id);
+    await page.evaluate(([x, y]) => window.__plannerView.centerOn(x, y, 0.6), [court.cx, court.cy]);
+    await page.waitForTimeout(300);
+    const cb = await page.getByTestId("planner-canvas").boundingBox();
+    await page.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await page.keyboard.press("Delete");
+    await expect.poll(async () => (await plan(page)).filter((e) => e.wallCourt).length).toBe(0);
+    await expect.poll(async () => (await plan(page)).find((e) => e.id === before.id).attachedTo).toBeUndefined();
+    t = (await plan(page)).find((e) => e.id === before.id);
+    expect(Math.round(t.cx * 100)).toBe(Math.round(before.cx * 100));
+  });
+
+  test(`rot ${deg} · an end-wall trailer row drags PAST the building's corner, shrinks back, and keeps it through a reload`, async ({ page }) => {
+    const b = await boot(page, deg);
+    const row = endRows(page).nth(0), side = await row.getAttribute("data-sides");
+    await addWallLayer(row, "trailer");
+    const h0 = await hostOf(page);
+    const wall = (side === "top" || side === "bottom") ? h0.w : h0.h;
+    const tr0 = (await wallKids(page, b, side)).find((k) => k.type === "trailer");
+    expect(Math.round(alongLen(h0, side, tr0))).toBe(Math.round(wall));
+    await dragWallLayerEnd(page, h0, side, tr0, "plus", -120);          // grow OUT past the corner
+    await expect.poll(async () => { const h = await hostOf(page); const t = (await wallKids(page, b, side)).find((k) => k.type === "trailer"); return Math.round(alongLen(h, side, t) - wall); }, { message: "grew past the corner" }).toBeGreaterThan(100);
+    const grown = (await wallKids(page, b, side)).find((k) => k.type === "trailer");
+    // and it is not pulled back by a relayout of the wall (add a court in front of it)
+    await reopenBuildingPanel(page, await hostOf(page));
+    await addWallLayer(endRows(page).nth(0), "court");
+    await expect.poll(() => kindsOn(endRows(page).nth(0))).toEqual(["court", "trailer"]);
+    let t = (await wallKids(page, b, side)).find((k) => k.type === "trailer");
+    expect(Math.round(alongLen(await hostOf(page), side, t))).toBe(Math.round(alongLen(h0, side, grown)));
+    // shrink it back in
+    await dragWallLayerEnd(page, await hostOf(page), side, t, "plus", 80);
+    await expect.poll(async () => { const h = await hostOf(page); const x = (await wallKids(page, b, side)).find((k) => k.type === "trailer"); return Math.round(alongLen(h, side, x) - wall); }, { message: "shrank back" }).toBeLessThan(60);
+    const kept = Math.round(alongLen(await hostOf(page), side, (await wallKids(page, b, side)).find((k) => k.type === "trailer")));
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await expect.poll(async () => { const h = await hostOf(page); const x = h && (await wallKids(page, b, side)).find((k) => k.type === "trailer"); return x ? Math.round(alongLen(h, side, x)) : -1; }, { timeout: 20000 }).toBe(kept);
+  });
+}
+
+for (const deg of [0, 315]) for (const end of ["plus", "minus"]) {
+  test(`rot ${deg} · Michael's case: court then trailer on an end wall; the TRAILER drags past the building's ${end} corner and stays`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const b = await boot(page, deg);
+    const row = endRows(page).nth(0), side = await row.getAttribute("data-sides");
+    await addWallLayer(row, "court"); await addWallLayer(row, "trailer");
+    await expect.poll(() => kindsOn(row)).toEqual(["court", "trailer"]);
+    const h0 = await hostOf(page), wall = (side === "top" || side === "bottom") ? h0.w : h0.h;
+    const tr0 = (await wallKids(page, b, side)).find((k) => k.type === "trailer");
+    await dragWallLayerEnd(page, h0, side, tr0, end, -120);
+    await expect.poll(async () => { const h = await hostOf(page); const t = (await wallKids(page, b, side)).find((k) => k.type === "trailer"); return Math.round(alongLen(h, side, t) - wall); }, { message: "the trailer grew past the corner" }).toBeGreaterThan(100);
+    // the court is untouched, and the trailer still sits flush behind it
+    const h = await hostOf(page), ks = await wallKids(page, b, side);
+    const c = faces(h, side, ks.find((k) => k.wallCourt)), t = faces(h, side, ks.find((k) => k.type === "trailer"));
+    expect(Math.round(alongLen(h, side, ks.find((k) => k.wallCourt)))).toBe(Math.round(wall));
+    expect(Math.abs(t.near - c.far)).toBeLessThan(0.6);
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await expect.poll(async () => { const hh = await hostOf(page); const x = hh && (await wallKids(page, b, side)).find((k) => k.type === "trailer"); return x ? Math.round(alongLen(hh, side, x) - wall) : -1; }, { timeout: 20000 }).toBeGreaterThan(100);
+  });
+}
