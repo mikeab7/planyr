@@ -776,7 +776,7 @@ function LinkControl({ editor, big }) {
  *  Important / Warning / Caution — because the Markdown export writes them as `> [!NOTE]` and
  *  friends. Pressing it with the caret already inside a callout CHANGES that callout's tone
  *  rather than nesting a second one inside it. */
-function CalloutControl({ editor, big }) {
+function CalloutControl({ editor, big, onPicked }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const { popRef, anchorStyle } = usePopoverAnchor(open, wrapRef);
@@ -797,6 +797,7 @@ function CalloutControl({ editor, big }) {
     const chain = editor.chain().focus();
     if (inside) chain.setNoteCalloutTone(id).run();
     else chain.setNoteCallout(id).run();
+    onPicked?.();   // inside the Insert menu: close it too, like every other row there
   };
 
   return (
@@ -840,7 +841,7 @@ function CalloutControl({ editor, big }) {
               type="button"
               data-testid="nt-callout-off"
               onMouseDown={stop}
-              onClick={() => { setOpen(false); editor.chain().focus().unsetNoteCallout().run(); }}
+              onClick={() => { setOpen(false); editor.chain().focus().unsetNoteCallout().run(); onPicked?.(); }}
               style={{
                 width: "100%", padding: big ? "10px 8px" : "4px 8px", minHeight: big ? 44 : undefined,
                 marginTop: 2, borderRadius: RADIUS.control, cursor: "pointer",
@@ -1984,7 +1985,7 @@ function InsertMenu({ editor, big, compact, fileRef, onAttach, onInsertTable }) 
             </button>
           ))}
           <div style={{ padding: "2px 2px" }}>
-            <CalloutControl editor={editor} big={big} />
+            <CalloutControl editor={editor} big={big} onPicked={() => setOpen(false)} />
           </div>
         </div>
       )}
