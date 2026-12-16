@@ -20374,16 +20374,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const ppf = Math.max(0.02, Math.min(8, Math.min((size.w - pad * 2) / (ex * 2), (size.h - pad * 2) / (ey * 2))));
     setView({ ppf, offX: size.w / 2 - c.x * ppf, offY: size.h / 2 - c.y * ppf });
   };
-  // Resize this overlay to ~60% of the view and recentre it — and mark it NOT SCALED again, because the size
-  // is a guess again until it is traced / matched / typed.
-  const sizeOverlayToView = (id) => {
-    const o = sheetOverlays.find((x) => x.id === id);
-    if (!o || o.fromMap) return;
-    // Lock only blocks a direct drag on the map; "Size to view" is a panel action and works on a locked overlay.
-    const f = Math.max(0.01, ((size.w / view.ppf) * 0.6) / Math.max(1, o.imgW));
-    const vc = p2fStatic(size.w / 2, size.h / 2);
-    patchOverlay(id, { ftPerPx: f, x: vc.x - (o.imgW * f) / 2, y: vc.y - (o.imgH * f) / 2, unscaled: true });
-  };
   const overlayPanelHandlers = {
     onSelect: (id) => { setSelOverlay(id); },
     onToggleHide: (o) => { if (o.fromMap) setShowAerial((v) => !v); else patchOverlay(o.id, { visible: o.visible === false }); },
@@ -20401,7 +20391,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     onCrop: (id) => { setSelOverlay(id); setOvCropId(id); },
     onCropSwitch: setOverlayCropOn,
     onZoomTo: zoomToOverlay,
-    onSizeToView: sizeOverlayToView,
     onCopy: copyOverlay,
     onDuplicate: duplicateOverlay,
     onAlignEdge: (id) => { setSelOverlay(id); setOvAlignBase(id); flashWarn("Click a parcel boundary to align this drawing parallel to it.", 6000); },
