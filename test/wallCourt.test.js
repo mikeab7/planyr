@@ -65,3 +65,63 @@ describe("a wall court is its own kind of thing", () => {
     expect(out[1].cy).toBeCloseTo(c.cy, 6); expect(out[1].h).toBeCloseTo(135, 6);
   });
 });
+
+import { detachBeyondRemovedWallCourts } from "../src/workspaces/site-planner/lib/assemblyOps.js";
+import { wallKidExtent, extentFieldsFor, flushKidBoxFor } from "../src/workspaces/site-planner/lib/dogEar.js";
+
+describe("owner 2026-12-16 — deleting an end-wall court frees what stood outside it", () => {
+  for (const rot of [0, 30]) for (const side of ["top", "bottom", "left", "right"]) {
+    it(`rot ${rot}, ${side}: the trailer and buffer beyond the court lose their tie to the building and keep their geometry; the walk inboard stays tied`, () => {
+      const b = B(rot);
+      const walk = box(b, side, 0, 5, { id: "w", type: "sidewalk", sidewalkSide: side });
+      const court = box(b, side, 5, 135, { id: "c", type: "paving", wallCourt: true, stackSide: side });
+      const tr = box(b, side, 140, 50, { id: "t", type: "trailer", wallTrailer: true, stackSide: side, alongLen: 300, alongAnchor: -1, alongOff: 0 });
+      const buf = box(b, side, 190, 15, { id: "f", type: "landscape", buffer: true, stackSide: side });
+      const out = detachBeyondRemovedWallCourts([b, walk, court, tr, buf], ["c"]);
+      const t = get(out, "t"), f = get(out, "f"), w = get(out, "w");
+      for (const x of [t, f]) {
+        expect(x.attachedTo).toBeUndefined(); expect(x.stackSide).toBeUndefined();
+        expect(x.wallTrailer).toBeUndefined(); expect(x.alongLen).toBeUndefined();
+      }
+      expect(t.cx).toBe(tr.cx); expect(t.cy).toBe(tr.cy); expect(t.w).toBe(tr.w); expect(t.h).toBe(tr.h); expect(t.cfg).toBe(tr.cfg);
+      expect(w.attachedTo).toBe("b");
+      // and the pack then leaves them alone (nothing on the wall pulls them in)
+      const packed = repackFlushLayers(out.filter((x) => x.id !== "c"), b, side);
+      expect(get(packed, "t").cx).toBe(tr.cx); expect(get(packed, "t").cy).toBe(tr.cy);
+    });
+  }
+  it("deleting anything else (or a dock court) changes nothing here", () => {
+    const b = B(), tr = box(b, "right", 0, 50, { id: "t", type: "trailer", wallTrailer: true });
+    const arr = [b, tr];
+    expect(detachBeyondRemovedWallCourts(arr, ["t"])).toBe(arr);
+    expect(detachBeyondRemovedWallCourts(arr, ["nope"])).toBe(arr);
+  });
+});
+
+describe("owner 2026-12-16 — an end-wall trailer / court / road may be dragged PAST the building's corner", () => {
+  const span = { run: 200, alongShift: 0 };
+  it("a run longer than the wall, held at the start end, is stored and resolved as is (grow AND shrink back)", () => {
+    const k = extentFieldsFor({ run: 320, alongShift: -100 + 160 }, span, { beyond: true });
+    expect(k).toEqual({ alongLen: 320, alongAnchor: 0, alongOff: 60, alongPast: true });
+    expect(wallKidExtent(k, span, { beyond: true })).toEqual({ run: 320, alongShift: 60 });
+    // the same keys on a strip (no `beyond`) are still clamped to the wall
+    expect(wallKidExtent(k, span).run).toBe(200);
+    // …and WITHOUT the drag's `alongPast` stamp (a host that shrank under a stored length) the old clamp holds
+    expect(wallKidExtent({ ...k, alongPast: undefined }, span, { beyond: true }).run).toBe(200);
+    // shrinking back inside the wall works as before
+    const s = extentFieldsFor({ run: 150, alongShift: -25 }, span, { beyond: true });
+    expect(wallKidExtent(s, span, { beyond: true })).toEqual({ run: 150, alongShift: -25 });
+    // dragged back to exactly the wall: stores nothing (tracks the wall again)
+    expect(extentFieldsFor({ run: 200, alongShift: 0 }, span, { beyond: true })).toEqual({ alongLen: undefined, alongAnchor: undefined, alongOff: undefined, alongPast: undefined });
+  });
+  it("past BOTH corners (a centred offset) keeps its position", () => {
+    const k = extentFieldsFor({ run: 400, alongShift: 30 }, span, { beyond: true });
+    expect(wallKidExtent(k, span, { beyond: true })).toEqual({ run: 400, alongShift: 30 });
+  });
+  for (const side of ["top", "right"]) it(`${side}: the flush box of a wall trailer runs past the building's corner`, () => {
+    const b = B(), tr = box(b, side, 0, 50, { id: "t", type: "trailer", wallTrailer: true });
+    const wall = side === "top" ? b.w : b.h;
+    const box2 = flushKidBoxFor(b, side, [], { ...tr, alongLen: wall + 150, alongAnchor: -1, alongOff: 0, alongPast: true });
+    expect(side === "top" ? box2.dimBX : box2.dimBY).toBeCloseTo(wall + 150, 6);
+  });
+});

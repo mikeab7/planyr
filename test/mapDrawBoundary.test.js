@@ -129,7 +129,8 @@ describe("MapFinder wiring (source scan)", () => {
   });
   it("while drawing every map click is a corner, routed BEFORE Select parcels' lot pick", () => {
     const a = mf.indexOf("if (drawModeRef.current) { drawClickRef.current");
-    const b = mf.indexOf("if (selectModeRef.current) {\n        // B2335056");
+    // the lot-pick branch is the FIRST `if (selectModeRef.current) {` that opens with a comment (its comment text changes: B2335056, then the 2026-12-16 continent-view note)
+    const b = mf.search(/if \(selectModeRef\.current\) \{\n\s*(\/\/|\/\*)/);
     expect(a).toBeGreaterThan(-1);
     expect(b).toBeGreaterThan(a);
   });

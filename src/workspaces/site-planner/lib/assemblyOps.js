@@ -6,7 +6,7 @@ import { freeParkStack, relayoutFreeStack } from "./parking.js";
 import { bondedChildRot } from "./siteModel.js";
 import { rot2, CURB, isCenterlineRoad } from "./siteGeometry.js";
 import { dogEarGeom, dogEarSize, sidewalkSpanForBumps, wallStripBoxFor, isFlushWallLayer, inboardReach, wallKidBox, wallKidAlong, hostAxisExtents, ownExtents, bumpsOfHost, sideParkAlongRun, hasWallExtent, extentFieldsFor, flushKidBoxFor, sideParkStack, repackAllFlushLayers } from "./dogEar.js";
-import { dockSidesFor, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, layoutZoneByKind, usableCourtSpan, anchoredAlongSpan, boxExtentAlong, resizedZoneAlongFit, withDockAxis } from "./dockZones.js";
+import { dockSidesFor, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, layoutZoneByKind, usableCourtSpan, anchoredAlongSpan, boxExtentAlong, resizedZoneAlongFit, withDockAxis, spanPastWall } from "./dockZones.js";
 import { clampTrailerRows, trailerSpec, trailerCfg, storedRowDepths, applyZonePatch } from "./wallRows.js";
 import { dockSegExtent } from "./footprintEdit.js";
 import { centroid } from "./planRenderHelpers.jsx";
@@ -192,6 +192,7 @@ export const courtBumpOpts = (arr, b, side) => {
   const fit = anchoredAlongSpan({
     stored: court && court.alongLen, anchor: court && court.alongAnchor, off: court && court.alongOff,
     chainAlong: usable, chainShift: shift, fullAlong: full, limitAlong: usable, limitShift: shift,
+    beyond: !!(court && court.alongPast),   // owner 2026-12-16 — a court DRAGGED past the building's corner keeps that length
   });
   // `faceAlong`/`faceShift` are the clear bump-out face itself — the reference the COURT's own
   // anchor is measured against (every outward zone anchors against the court's resolved span).
@@ -257,9 +258,10 @@ export const relayoutSideIn = (arr, b, side, settings) => {
   // is already resolved into `courtOpts.alongShift`; every outward zone anchors against that.
   const anchors = zones.map((z, i) => (i === 0 ? 0 : z.alongAnchor));
   const offs = zones.map((z, i) => (i === 0 ? 0 : z.alongOff));
+  const pasts = zones.map((z, i) => (i === 0 ? false : !!z.alongPast));   // owner 2026-12-16 — a zone dragged past the corner
   const patch = new Map();
   zones.forEach((z, i) => {
-    const g = layoutZoneByKind(b, side, i, depths, kinds, { ...courtOpts, alongs, anchors, offs });
+    const g = layoutZoneByKind(b, side, i, depths, kinds, { ...courtOpts, alongs, anchors, offs, pasts });
     // NEW-3 (Building panel v2) — a trailer zone may carry 1–4 rows: rows / aisle ride the zone, the
     // total depth (`zd`) is rows × row + ⌊rows / 2⌋ × aisle, and the cfg is the band · aisle · band
     // pattern `trailerStalls` already draws. One row is byte-identical to the old single strip.
@@ -476,7 +478,12 @@ export const refitChildrenIn = (a, buildingId, nb, kids, opts = {}, settings) =>
         chainShift: resized.truckCourt ? cOpts.faceShift : cOpts.alongShift,
       });
       next = next.map((x) => (x.id === buildingId
-        ? { ...x, zd: newDepth, ...(fit ? { alongLen: fit.len, alongAnchor: fit.anchor, alongOff: fit.off } : {}) }
+        ? { ...x, zd: newDepth, ...(fit ? { alongLen: fit.len, alongAnchor: fit.anchor, alongOff: fit.off,
+            // Owner 2026-12-16 — a drag that carried this zone PAST the building's corner is kept there (`alongPast`);
+            // any other length stamp clears it, so the old clamp-to-the-wall rule comes back on its own.
+            alongPast: spanPastWall({ len: fit.len, anchor: fit.anchor, off: fit.off,
+              chainAlong: resized.truckCourt ? cOpts.faceAlong : cOpts.along, chainShift: resized.truckCourt ? cOpts.faceShift : cOpts.alongShift,
+              fullAlong: (side === "top" || side === "bottom") ? b.w : b.h }) || undefined } : {}) }
         : x));
       next = relayoutSideIn(next, b, side, settings);
     }
@@ -505,7 +512,8 @@ export const refitChildrenIn = (a, buildingId, nb, kids, opts = {}, settings) =>
       if (fside) {
         const was = wallKidAlong(host, fside, resized), now = wallKidAlong(host, fside, { ...resized, cx: nb.cx, cy: nb.cy, w: nb.w, h: nb.h });
         if (Math.abs(was.run - now.run) > 0.5) {
-          const keys = extentFieldsFor({ run: now.run, alongShift: now.alongShift }, sidewalkSpanForBumps(host, fside, bumpsOfHost(next, host)));
+          // Owner 2026-12-16 — a rear / end wall's trailer / court / road may be dragged PAST the building's corner.
+          const keys = extentFieldsFor({ run: now.run, alongShift: now.alongShift }, sidewalkSpanForBumps(host, fside, bumpsOfHost(next, host)), { beyond: true });
           next = next.map((x) => (x.id === resized.id ? applyZonePatch(x, keys) : x));
         }
       }
@@ -593,6 +601,38 @@ export const isWallCourt = (x) => !!x && x.type === "paving" && !!x.wallCourt &&
 
 export const ownedFlushKid = (x, b) => !!x && (x.type === "road" || isWallTrailer(x) || isWallCourt(x)) && x.attachedTo === b.id && !x.points && !x.dogEar
   && !x.noFit && !x.truckCourt && !x.forCourt && !x.forTrailer && !x.prevZone && !isCenterlineRoad(x);
+
+/* Owner 2026-12-16 — deleting a truck court on a rear / end wall leaves what stood OUTSIDE it (trailer parking, a buffer, a road)
+ * exactly where it is, and NO LONGER tied to the building: it was only on that wall because the court put it there. Pure: given the
+ * array BEFORE the removal and the ids being removed, return it with every flush layer beyond each removed wall court un-bonded
+ * (no `attachedTo` / wall tags / stored wall extent), geometry untouched. Layers inboard of the court (walk, parking) stay. */
+export const detachBeyondRemovedWallCourts = (arr, removedIds) => {
+  const gone = new Set(removedIds || []);
+  const courts = arr.filter((x) => gone.has(x.id) && isWallCourt(x) && x.attachedTo);
+  if (!courts.length) return arr;
+  const free = new Set();
+  courts.forEach((c) => {
+    const b = arr.find((y) => y.id === c.attachedTo);
+    if (!b || b.type !== "building") return;
+    const side = sideOfKid(b, c), [nx, ny] = SIDE_N[side], isH = ny !== 0, sg = isH ? ny : nx;
+    const perp = (x) => { const l = rot2(x.cx - b.cx, x.cy - b.cy, -b.rot); return sg * (isH ? l.y : l.x); };
+    const depth = (x) => { const e = hostAxisExtents(b, x); return isH ? e.dimBY : e.dimBX; };
+    const outer = perp(c) + depth(c) / 2;
+    arr.forEach((x) => {
+      if (gone.has(x.id) || x.attachedTo !== b.id || x.points || x.dogEar) return;
+      const flush = ownedFlushKid(x, b) || isFlushWallLayer(x);
+      if (flush && sideOfKid(b, x) === side && perp(x) - depth(x) / 2 >= outer - 0.5) free.add(x.id);
+    });
+  });
+  if (!free.size) return arr;
+  const DROP = ["attachedTo", "stackSide", "sidewalkSide", "wallTrailer", "wallCourt", "alongLen", "alongAnchor", "alongOff", "alongPast"];
+  return arr.map((x) => {
+    if (!free.has(x.id)) return x;
+    const o = { ...x };
+    DROP.forEach((k) => { delete o[k]; });
+    return o;
+  });
+};
 
 const isFlushKidOfBuilding = (arr, x) => { const h = x && x.attachedTo ? arr.find((y) => y.id === x.attachedTo) : null; return !!h && h.type === "building" && ownedFlushKid(x, h); };
 export const sideParkSideOf = (b, x) => x.sideParkSide || sideOfKid(b, x);

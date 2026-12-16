@@ -933,7 +933,7 @@ function normalizeStrandedZones(list, onHeal) {
       const opts = headOk
         ? { along: boxExtentAlong(head, tan),
             alongShift: (head.cx - host.cx) * tan.x + (head.cy - host.cy) * tan.y,
-            alongs: chain.map((z, i) => (i === 0 || strandedAt[i] ? null : boxExtentAlong(z, tan))), anchors, offs }
+            alongs: chain.map((z, i) => (i === 0 || strandedAt[i] ? null : boxExtentAlong(z, tan))), anchors, offs, pasts: chain.map((z, i) => (i > 0 && !strandedAt[i] && !!z.alongPast)) }
         : { alongs: chain.map(() => null), anchors, offs };
       chain.forEach((z, i) => {
         if (!strandedAt[i]) return;                                 // in reach → untouched, same object
@@ -998,6 +998,7 @@ export function normalizeZoneAlongLen(list, onHeal) {
         // NEW-1 — the anchor goes with the length: a dropped echo drops its anchor too.
         anchors: chain.map((z, i) => (i === 0 || echoes[i] ? 0 : z.alongAnchor)),
         offs: chain.map((z, i) => (i === 0 || echoes[i] ? 0 : z.alongOff)),
+        pasts: chain.map((z, i) => (i > 0 && !echoes[i] && !!z.alongPast)),
       };
       chain.forEach((z, i) => {
         if (!echoes[i]) return;
@@ -1094,10 +1095,17 @@ export function normalizeHostRuns(list, onHeal) {
       // on (`courtBumpOpts`), so a healed chain lands byte-identical to a freshly laid one.
       const bumpAt = (sign) => { const bp = bumps.find((d) => d.side === side && d.sign === sign); return bp ? Math.max(0, bp.along || 0) : 0; };
       const { along: usable, shift } = usableCourtSpan(wall, bumpAt(-1), bumpAt(1));
-      // A stored `alongLen` longer than the wall is the same impossibility, one field over.
-      const badLen = chain.map((z, i) => i > 0 && Number.isFinite(z.alongLen) && z.alongLen > wall + HOST_RUN_TOL_FT);
-      // The head is laid on the clear face; everything outward of it may legally reach the full wall.
-      const over = chain.map((z, i) => zoneAlongExtent(z, host.rot || 0, side) > (i === 0 ? usable : wall) + HOST_RUN_TOL_FT);
+      // A stored `alongLen` longer than the wall is the same impossibility, one field over — UNLESS the zone carries the
+      // owner's `alongPast` stamp (2026-12-16: dragged past the building's corner on purpose), which is real intent.
+      const badLen = chain.map((z, i) => i > 0 && !z.alongPast && Number.isFinite(z.alongLen) && z.alongLen > wall + HOST_RUN_TOL_FT);
+      const ownLen = (z) => Number.isFinite(z.alongLen) && z.alongLen > 0;
+      // The head is laid on the clear face; everything outward of it may legally reach the full wall — or further, when its
+      // OWN stored length says so (that run is what the user dragged, not another host's number).
+      const over = chain.map((z, i) => {
+        const run = zoneAlongExtent(z, host.rot || 0, side);
+        if (z.alongPast && ownLen(z) && Math.abs(run - z.alongLen) <= HOST_RUN_TOL_FT) return false;
+        return run > (i === 0 ? usable : wall) + HOST_RUN_TOL_FT;
+      });
       if (!over.some(Boolean) && !badLen.some(Boolean)) continue;
       const kinds = chain.map((z) => (z.type === "trailer" || z.forCourt ? "trailer" : "strip"));
       const depths = chain.map((z) => (Number.isFinite(z.zd) && z.zd > 0 ? z.zd : zoneDepthExtent(z, host.rot || 0, side)));
@@ -1105,7 +1113,7 @@ export function normalizeHostRuns(list, onHeal) {
       // clamped to the clear face, so a healed chain still lands byte-identical to a freshly laid one.
       const headFit = anchoredAlongSpan({
         stored: over[0] ? null : head.alongLen, anchor: head.alongAnchor, off: head.alongOff,
-        chainAlong: usable, chainShift: shift, fullAlong: wall, limitAlong: usable, limitShift: shift,
+        chainAlong: usable, chainShift: shift, fullAlong: wall, limitAlong: usable, limitShift: shift, beyond: !over[0] && !!head.alongPast,
       });
       const opts = {
         along: headFit.along,
@@ -1114,6 +1122,7 @@ export function normalizeHostRuns(list, onHeal) {
         alongs: chain.map((z, i) => (i === 0 || badLen[i] || !(Number.isFinite(z.alongLen) && z.alongLen > 0) ? null : z.alongLen)),
         anchors: chain.map((z, i) => (i === 0 || badLen[i] ? 0 : z.alongAnchor)),
         offs: chain.map((z, i) => (i === 0 || badLen[i] ? 0 : z.alongOff)),
+        pasts: chain.map((z, i) => (i > 0 && !badLen[i] && !!z.alongPast)),
       };
       chain.forEach((z, i) => {
         if (badLen[i]) dropAlongLen.add(z.id);                   // …with its anchor (see the map below)

@@ -400,7 +400,7 @@ describe("source guard — the anchor reaches every layout site", () => {
   const MODEL = read("../src/workspaces/site-planner/lib/siteModel.js");
 
   it("the canvas relayout passes anchors AND offsets, not just lengths", () => {
-    expect(PLANNER).toMatch(/layoutZoneByKind\(b, side, i, depths, kinds, \{ \.\.\.courtOpts, alongs, anchors, offs \}\)/);
+    expect(PLANNER).toMatch(/layoutZoneByKind\(b, side, i, depths, kinds, \{ \.\.\.courtOpts, alongs, anchors, offs, pasts \}\)/);
   });
   it("the resize gesture stores all three fields together", () => {
     expect(PLANNER).toMatch(/alongLen: fit\.len, alongAnchor: fit\.anchor, alongOff: fit\.off/);
