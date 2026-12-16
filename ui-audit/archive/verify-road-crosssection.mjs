@@ -31,8 +31,8 @@ const check = (ok, label, detail = "") => { (ok ? notes : fails).push(`${ok ? "â
 await page.goto(BASE, { waitUntil: "load" });
 await page.waitForTimeout(1200);
 try {
-  await page.getByTestId("map-toolbar-draw").click({ timeout: 8000 });
-  await page.getByTestId("map-toolbar-draw").click({ timeout: 8000 });
+  await page.getByTestId("map-toolbar-draw").click({ timeout: 8000 }); await page.getByTestId("map-draw-start-blank").click({ timeout: 8000 });
+  await page.getByTestId("map-toolbar-draw").click({ timeout: 8000 }); await page.getByTestId("map-draw-start-blank").click({ timeout: 8000 });
 } catch (_) {}
 await page.waitForSelector('[data-testid="planner-canvas"]', { timeout: 20000 });
 await page.waitForTimeout(600);

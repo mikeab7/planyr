@@ -19,7 +19,7 @@ const editNodes = (p) => p.getByTestId("feature-edit-nodes");
 async function startBlank(page) {
   await armPlannerHooks(page);
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 async function drag(page, x1, y1, x2, y2) {

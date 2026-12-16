@@ -26,7 +26,7 @@ async function startBlank(page) {
   // would have once (its own ✕ persists this key), as e2e/drive-follows-parking.spec.js does.
   await page.addInitScript(() => localStorage.setItem("planarfit:startHintDismissed", "1"));
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 

@@ -42,7 +42,7 @@ const countOn = (els, host, pred) => els.filter((e) => e.attachedTo === host && 
 async function planWithBuilding(page) {
   await page.goto("/");
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   const svg = page.getByTestId("planner-canvas");
   await expect(svg).toBeVisible({ timeout: 45000 });
   await page.getByRole("button", { name: /^Building$/ }).first().click();

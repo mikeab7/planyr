@@ -56,7 +56,10 @@ test.describe("B1399568 · FINDING B — the decide bar / 'Draw' button guards a
     await openMap(page);
     expect(Object.keys(await sitesInStore(page))).toHaveLength(0);
 
-    const draw = page.getByTestId("map-toolbar-draw");
+    // 2026-12-16 — Draw now arms drawing ON THE MAP; the blank-plan door (startBlankHere, the guarded function) is the
+    // Drawing tip's "Start blank instead". Arm drawing, then double-press THAT door.
+    await page.getByTestId("map-toolbar-draw").click();
+    const draw = page.getByTestId("map-draw-start-blank");
     // Fired back-to-back with no wait for the first press's own async work (county lookup, then
     // newBlankSite's team resolution) to finish — the button is still visible/enabled through all
     // of it, which is exactly the reported hole. If the in-flight guard is missing, the second
