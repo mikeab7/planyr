@@ -87,7 +87,7 @@ try {
   { const b = await page.locator('[data-el-id="tup"]').first().boundingBox(); await page.mouse.click(b.x + b.width * 0.85, b.y + b.height / 2); await page.mouse.dblclick(b.x + b.width * 0.85, b.y + b.height / 2); }
   const toggle = page.getByTestId("trailer-label-toggle");
   await toggle.waitFor({ timeout: 10000 });
-  ok("Properties → Stalls → Label reads Hidden (unchecked)", !(await toggle.isChecked()));
+  ok("Properties → Details → Label on the plan is off", !(await toggle.isChecked()));
   await toggle.check();
   await waitFor(async () => (await page.locator('[data-label-for="tup"]').count()) === 1);
   ok("ticking it brings the label back and clears the flag", /trailers/.test(await labelText("tup")) && (await row("tup"))?.labelHidden == null);
@@ -97,7 +97,7 @@ try {
 
   // 3. STALL DEPTH
   { const b = await page.locator('[data-el-id="tup"]').first().boundingBox(); await page.mouse.click(b.x + b.width * 0.85, b.y + b.height / 2); await page.mouse.dblclick(b.x + b.width * 0.85, b.y + b.height / 2); }
-  const depth = page.locator('input[aria-label="Trailer Stall depth (ft)"]');
+  const depth = page.getByTestId("trailer-stall-depth");
   await depth.waitFor({ timeout: 10000 });
   ok("Stall depth field reads the row's own depth, not 53", Number(await depth.inputValue()) === 51, await depth.inputValue());
   for (const d of [50, 53, 45]) {

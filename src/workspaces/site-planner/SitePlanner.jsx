@@ -532,6 +532,8 @@ import { CalloutInspector, DockLayerInspector, DriveInRampInspector, MeasureInsp
 import { MultiPropsInspector } from "./components/MultiPropsInspector.jsx";
 import { selectionKinds, fieldsFor, applyBulk, stallTotals } from "./lib/multiProps.js";
 import { BuildingInspectorHeader, RoadInspectorHeader } from "./components/InspectorHeaders.jsx";
+import { TrailerPanel } from "./components/TrailerPanel.jsx";
+import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trailerStallDepthOf } from "./lib/trailerPanel.js";
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
 import { useDrainageCheck } from "./lib/useDrainageCheck.js";
 import { useParcelIdentifyState, useParcelIdentify } from "./lib/useParcelIdentify.js";
@@ -7212,7 +7214,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const bn = buildingNumbers(els).get(el.id);
         return bn ? `Building ${bn}` : (TYPE.building?.label || "Building");
       }
-      if (el.type === "trailer") return trailerRowLabel({ depthFt: cfgOf(el).trailerL, count: 0, rowDepths: el.points ? null : cfgOf(el).trailerRowDepths }).lines[0];
+      if (el.type === "trailer") return trailerRowLabel({ depthFt: trailerStallDepthOf(el, cfgOf(el)), count: 0, rowDepths: el.points ? null : cfgOf(el).trailerRowDepths }).lines[0];
       if (el.type === "pond") {
         const areaSf = el.points ? polyArea(el.points) : Math.abs(el.w * el.h);
         return `${pondDisplayNameFor(detWithAuto(el.det), pondSplitOf(el))} ${pondAreaLabelLine(areaSf)}`;
@@ -11821,6 +11823,39 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     pushHistory();
     setEls((a) => a.map((x) => (x.id === id ? { ...x, cfg } : x)));
   };
+  /* Trailer parking panel (option A, owner 2026-12-16) — ONE writer for Rows / Stall depth / Drive lane on any rectangular
+   * trailer row. The overall depth is rebuilt from the three (lib/trailerPanel.js), so it can never disagree with them.
+   * A dock-chain row edits its zone fields and the wall is relaid (same path as the building panel's Rows); a free row or a
+   * rear / end wall row grows on its OUTWARD edge (away from its building, like car parking) and a wall row repacks what is
+   * beyond it. One undo frame each. A value under the sanity floor is refused out loud. */
+  const setTrailerShape = (el, change) => {
+    if (!el || el.points || el.type !== "trailer") return;
+    const dflt = Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60;
+    const refuse = () => flashWarn(`⚠ Stall depth needs a number of at least ${TRAILER_FIELD_MIN.trailerL}′ — left as it was`);
+    if (isChainTrailer(el)) {
+      const patch = chainTrailerPatch(el, change, dflt);
+      if (!patch) { refuse(); return; }
+      const b = els.find((x) => x.id === el.attachedTo && !x.points);
+      const side = b && zoneSideOf(els, el);
+      if (!b || !side) { flashWarn("⚠ Couldn't find the dock wall this trailer parking belongs to — left as it was"); return; }
+      pushHistory();
+      setEls((a) => relayoutSide(a.map((x) => (x.id === el.id ? applyZonePatch(x, patch) : x)), b, side));
+      return;
+    }
+    const p = freeTrailerPatch(el, cfgOf(el), change, dflt);
+    if (!p) { refuse(); return; }
+    if (Math.abs(p.h - el.h) < 1e-9 && JSON.stringify(p.cfg) === JSON.stringify(el.cfg || {})) return;
+    const host = el.attachedTo ? els.find((x) => x.id === el.attachedTo && !x.points) : null;
+    let outSign = 1;
+    if (host) { const yAxis = rot2(0, 1, el.rot); outSign = (yAxis.x * (el.cx - host.cx) + yAxis.y * (el.cy - host.cy)) >= 0 ? 1 : -1; }
+    const off = rot2(0, outSign * (p.h - el.h) / 2, el.rot);
+    const side = host && host.type === "building" && isWallTrailer(el) ? (el.stackSide || sideOfKid(host, el)) : null;
+    pushHistory();
+    setEls((a) => {
+      const next = a.map((x) => (x.id === el.id ? { ...x, cfg: p.cfg, h: p.h, cx: x.cx + off.x, cy: x.cy + off.y } : x));
+      return side ? repackFlushBeyond(next, host, side) : next;
+    });
+  };
   const toggleParcelLock = (id) => {
     pushHistory();
     setParcels((a) => a.map((pc) => (pc.id === id ? { ...pc, locked: !pc.locked, lockSem: 2 } : pc))); // lockSem: 2 = a deliberate lock (siteModel.withLockSemantics)
@@ -16010,8 +16045,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const count = poly ? estTrailers(area, tc) : (metrics.trimmedCounts && metrics.trimmedCounts.get(el.id)) ?? trailerStalls(el.w, el.h, tc).count;   // NEW-1 (2026-11-24) — a road-trimmed row counts only the trailers it keeps
         // NEW-1 — the COUNT is the line a too-shallow row keeps (keepLine): a 50′ row used to lose its count
         // first and read as unlabelled beside the deeper row under it.
-        ({ lines, keepLine, oneLine } = trailerRowLabel({ depthFt: tc.trailerL, count, est: poly, name, rowDepths: poly ? null : tc.trailerRowDepths }));
-        trailerInfo = { count, est: poly, depth: tc.trailerL, name };
+        // 2026-12-16 — a single row IS its own depth (trailerStallDepthOf): a row dragged to 45′ reads 45′, never a stale 50′.
+        ({ lines, keepLine, oneLine } = trailerRowLabel({ depthFt: trailerStallDepthOf(el, tc), count, est: poly, name, rowDepths: poly ? null : tc.trailerRowDepths }));
+        trailerInfo = { count, est: poly, depth: trailerStallDepthOf(el, tc), name };
       } else {
         lines = [name];
         if (showAreas) lines.push(`${f0(area)} SF`);        // sf is an AREA line — drop with areas off
@@ -19560,7 +19596,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     />
   ) : null;
   // NEW-3 — the generic element "Appearance" section's one body and its one condition (see the two call sites in the inspector).
-  const elAppearanceOn = !multiStyleable && !!selEl && !!curStyle && selEl.type !== "pond" && !bldgPanel && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit));
+  // 2026-12-16 — a rectangular trailer row draws its Appearance INSIDE TrailerPanel (at the bottom), not above it.
+  const trailerPanelOn = !multiStyleable && !!selEl && selEl.type === "trailer" && !selEl.points;
+  const elAppearanceOn = !multiStyleable && !!selEl && !!curStyle && selEl.type !== "pond" && !bldgPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit));
   const renderElAppearance = () => (
     <Section title={null}>
               <StdSubLabel section="appearance">Appearance</StdSubLabel>
@@ -19632,9 +19670,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     setRoadTravel: (el, v) => setRoadTravel(el, v),
     setParkCfg: (el, patch) => setParkCfg(el, patch),
     setTrailerSpec: (id, key, v) => setTrailerSpec(id, key, v),
+    setTrailerShape: (el, change) => setTrailerShape(el, change),
     toggleLabel: (id) => toggleElLabel(id),
   };
-  const multiPropCtx = { cfgOf, roadTravel };
+  const multiPropCtx = { cfgOf, roadTravel, trailerShape: (el) => trailerShape(el, cfgOf(el), Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60) };
   const writeMultiProp = (field, value) => {
     if (!multiKinds) return;
     bulkHistRef.current = { pushed: false };
@@ -24346,6 +24385,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 history: without this, a plain single click on the same feature shortly after closing
                 could still pair with the double-click that just opened this panel (the fast-3-click
                 re-arm in isDoubleTap is deliberately generous) and misfire as another double-tap. */}
+            {/* 2026-12-16 — the trailer parking panel's ONE way to its Standards (it replaces the "Standards ↗" links that used to
+                sit through the panel), beside ✕ as in the approved car-parking direction. */}
+            {trailerPanelOn && <button type="button" data-testid="trailer-standards" style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: FONT_SIZE.display, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }}
+              title="Standards for new trailer parking (stall size, drive lane, colours)" aria-label="Trailer parking standards" onClick={(e) => { e.stopPropagation(); jumpToStandards("trailers"); }}>⚙</button>}
             {(!narrow || !propsTab) && <button style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: 13, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }} title="Close (the element stays selected; double-click it to reopen) — Esc" aria-label="Close properties" onClick={(e) => { e.stopPropagation(); closeInspector(); }}>✕</button>}
             <span style={{ fontSize: 10.5, color: PAL.muted, transform: propsCollapsed ? "none" : "rotate(90deg)", transition: "transform .18s ease", width: 9 }}>▶</span>
           </div>
@@ -24745,6 +24788,98 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       {radiusReviewOn && cl && <RoadCurveAtVertex PAL={PAL} chip={chip} numInput={numInput} selEl={selEl} setRoadVtx={setRoadVtx} settings={settings} subHead={subHead} vsel={vsel} vtreat={vtreat} />}
                     </>
                     );
+                  })() : selEl.type === "trailer" ? (() => {
+                    // Trailer parking panel, option A "Rows counter" (owner pick 2026-12-16, artifact "Trailer parking panel: four
+                    // directions"): ONE panel for a free row, a rear / end wall row, a truck court's trailer parking and a repeat row
+                    // on a dock wall. Stall depth + Rows decide the depth; the overall depth is deliberately not listed ("we should
+                    // probably just not even list the depth"). Every write goes through the planner's own writers below.
+                    const tc = cfgOf(selEl);
+                    const dfltLane = Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60;
+                    const shape = trailerShape(selEl, tc, dfltLane);
+                    const count = (metrics.trimmedCounts && metrics.trimmedCounts.get(selEl.id)) ?? trailerStalls(selEl.w, selEl.h, tc).count;
+                    const chain = isChainTrailer(selEl);
+                    const b = chain ? els.find((x) => x.id === selEl.attachedTo && !x.points) : null;
+                    const side = b ? zoneSideOf(els, selEl) : null;
+                    const along = side === "top" || side === "bottom";
+                    const curLen = chain && b && side ? Math.round(along ? selEl.w : selEl.h) : Math.round(selEl.w);
+                    const faceLen = chain && b && side ? Math.round(courtBumpOpts(els, b, side).faceAlong) : curLen;
+                    const courtLen = (() => { const c = chain && b && side ? findCourtIn(els, b, side) : null; return c ? Math.round(along ? c.w : c.h) : faceLen; })();
+                    const i = chain ? zoneIndexOf(selEl) : -1;
+                    const chainEls = chain && b && side ? dockChainOnSide(els, b, side) : [];
+                    const chainOrSelf = chainEls.some((z) => z.id === selEl.id) ? chainEls : [selEl];
+                    const removal = chain ? dockRemovalPlan({
+                      chain: chainOrSelf, idx: chainOrSelf.findIndex((z) => z.id === selEl.id),
+                      wallLabel: b && side ? dockSideCompassLabel(side, b.rot || 0) : "",
+                      nameOf: (z) => dockLayerName(z, TYPE[z.type]?.label),
+                    }) : null;
+                    const fmS = settings.floodMitigation || {};
+                    const g = selEl.grading || {};
+                    const dockish = !!(selEl.forCourt || chain);
+                    const clsId = classifyGradeElement({ type: "trailer", dockStack: dockish ? {} : null, accessible: false });
+                    const rule = clsId ? GRADING_RULES[clsId] : null;
+                    const band = clsId ? slopeBand(clsId, rule) : null;
+                    const padAuto = effectivePadElev({ ...selEl, padElevFt: null }, { padFfeFt: Number.isFinite(fmS.padFfeFt) ? fmS.padFfeFt : null, dockDropFt: Number.isFinite(fmS.dockDropFt) ? fmS.dockDropFt : 4 });
+                    const stroke1 = (v) => { pushHistory(); setSelEl(v); };
+                    return (
+                      <TrailerPanel
+                        key={selEl.id}
+                        stats={{ count, footprintSf: selEl.w * selEl.h }}
+                        shape={shape}
+                        stalls={{
+                          onStallDepth: (n) => setTrailerShape(selEl, { stallDepth: n }),
+                          onStallW: (n) => setTrailerSpec(selEl.id, "trailerW", n),
+                          onLane: (n) => setTrailerShape(selEl, { lane: n }),
+                          onRows: (n) => setTrailerShape(selEl, { rows: n }),
+                        }}
+                        overall={{
+                          length: curLen,
+                          maxLength: chain ? (i === 1 ? faceLen : undefined) : undefined,
+                          onLength: (n) => (chain ? (b && side ? setDockLayerLength(selEl, b, side, n) : null) : resizeSelEl({ w: n })),
+                          isFull: chain && b && side ? lengthIsFull(curLen, faceLen) : null,
+                          onFullWall: () => { if (chain && b && side) setDockLayerLength(selEl, b, side, Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
+                          rotation: selEl.attachedTo ? null : {
+                            value: selEl.rot || 0, disabled: !!selEl.locked,
+                            onCommit: (deg) => rotateSelTo(deg), onStep: (d) => rotateSelTo(normalizeDeg((selEl.rot || 0) + d)),
+                          },
+                        }}
+                        details={{
+                          curb: curbWidthOf(selEl) === CURB_12 ? "12" : "6",
+                          onCurb: (k) => setCurbW(selEl, k === "12" ? CURB_12 : CURB_6),
+                          labelShown: !selEl.labelHidden,
+                          onLabel: () => toggleElLabel(selEl.id),
+                        }}
+                        grade={{
+                          elevation: selEl.padElevFt ?? null, elevationAuto: padAuto != null ? f1(padAuto) : null,
+                          onElevation: (v) => { pushHistory(); setSelEl({ padElevFt: v }); },
+                          slope: g.slopePct ?? null, slopeAuto: band ? band.min : null,
+                          onSlope: (v) => { pushHistory(); setSelEl({ grading: { ...g, slopePct: v } }); },
+                          notice: slopeBandNotice({ slopePct: g.slopePct, band, label: "trailer parking" }),
+                        }}
+                        appearance={{
+                          onSetDefault: setStyleDefault, onReset: clearElStyle,
+                          body: curStyle ? (<>
+                            <PairedFieldHead left="Outline" right="Fill" />
+                            <PairedField label="Colour"
+                              left={<span style={ROW6}><ColorField value={toHex6(curStyle.stroke)} {...colorCtl((v) => setSelEl({ stroke: v }))} seed={COLOR_SEED} title="Outline color" /></span>}
+                              right={<span style={ROW6}><ColorField value={toHex6(curStyle.fill)} {...colorCtl((v) => setSelEl({ fill: v }))} seed={COLOR_SEED} title="Fill color" /></span>}
+                            />
+                            <PairedField label="Opacity" left={strokeOpacityCell} right={fillOpacityCell} />
+                            {strokeWidthRow}
+                          </>) : null,
+                        }}
+                        footer={{
+                          pinned: !!selEl.locked, onPin: () => toggleLock(selEl.id),
+                          deleteLabel: chain ? "Remove trailer parking" : "Delete",
+                          removal,
+                          onDelete: chain ? () => {
+                            const hostId = b ? b.id : null;
+                            removeFeature(selEl.id);
+                            if (hostId) { setSel({ kind: "el", id: hostId }); setDockRemoved({ hostId, text: removal.note, tick: histTick + 1 }); }
+                            else setSel(null);
+                          } : () => deleteSel(null, { entry: "panel:element" }),
+                        }}
+                      />
+                    );
                   })() : isDockLayerEl(selEl) ? (() => {
                     // NEW-1 (owner-approved mockup 2026-10-19) — ONE layer-properties panel for the truck court,
                     // trailer parking and buffer (DockLayerPanel; lib/dockLayerPanel.js owns the words and rules).
@@ -24874,7 +25009,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {/* B1790016 NEW-1 — car parking ("parking") now carries its own Rotation row inside
                       the spec sheet's GEOMETRY section above; excluded here so it isn't rendered twice
                       (was rendering as an orphaned second "Rotation (°)" row below Pin/Delete). */}
-                  {!isDockLayerEl(selEl) && !isBuilding(selEl) && !isCenterlineRoad(selEl) && selEl.type !== "parking" && (
+                  {!isDockLayerEl(selEl) && !isBuilding(selEl) && !isCenterlineRoad(selEl) && selEl.type !== "parking" && !trailerPanelOn && (
                   <Field label="Rotation (°)">
                     <RotationField value={selEl.rot || 0} locked={!!selEl.locked} lockedReason="Unlock this element to rotate it"
                       onCommit={(deg) => rotateSelTo(deg)}
@@ -24901,16 +25036,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       SY / LF readout · its explanation · the Yield link) is GONE from the road panel: cost will be its
                       own module. The DATA and the MATH are untouched — curbType / curbedSides / panWidth stay stored with
                       their defaults, and roadQuantities / the Yield cost rows compute exactly as before. */}
-                  {selEl.type === "trailer" && !selEl.points && (
-                    <div style={{ marginTop: 4 }}>
-                      <div style={subHead}>Terminal curb</div>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button style={{ ...chip, flex: 1, ...(curbWidthOf(selEl) === CURB_6 ? { borderColor: PAL.accent, color: PAL.accent, fontWeight: 600 } : {}) }} onClick={() => setCurbW(selEl, CURB_6)}>6″ mono</button>
-                        <button style={{ ...chip, flex: 1, ...(curbWidthOf(selEl) === CURB_12 ? { borderColor: PAL.accent, color: PAL.accent, fontWeight: 600 } : {}) }} onClick={() => setCurbW(selEl, CURB_12)}>12″ heavy</button>
-                      </div>
-                      <div style={{ fontSize: 10.5, color: PAL.muted, marginTop: 5, lineHeight: 1.45 }}>12″ takes trailer-tire/dolly abuse (1.0′ plan width). Drawn + counted in the SF math; the dimension still reads to the face of curb.</div>
-                    </div>
-                  )}
+                  {/* 2026-12-16 — the trailer row's End curb lives in TrailerPanel's Details section now (it used to render here, and under a
+                      dock row's Pin / Remove buttons too). */}
                 </>
               ) : selEl.type === "pond" ? null : (
                 <div style={{ fontSize: 11.5, color: PAL.muted, marginBottom: 4, lineHeight: 1.5 }}>Polygon · {selEl.points.length} points.</div>
@@ -24958,10 +25085,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   overrides in `cfg` (they beat Standards, which stays the default for new rows); a dock-zone
                   member (`noFit`) takes its depth from the stack's own Depth control, so only its label switch
                   and width show. Hiding the label changes the picture only — never the count or the yield. */}
-              {selEl.type === "trailer" && !isDockLayerEl(selEl) && trailerStallsNode}
+              {selEl.type === "trailer" && !!selEl.points && trailerStallsNode}
               {/* Car parking's own Footprint/Stalls readout is now the spec-sheet's stat strip
                   (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
-              {selEl.type !== "pond" && !bldgPanel && !roadPanel && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
+              {selEl.type !== "pond" && !bldgPanel && !roadPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const poly = !!selEl.points;
                 const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : poly ? polyArea(selEl.points) : selEl.w * selEl.h;
                 return (
@@ -25002,7 +25129,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   dock drop; everything else at slab FF). Inline editor + Auto chip.
                   Car parking renders its own copy inside the Grading and elevation spec-sheet
                   section above (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
-              {FM_FILL_TYPES.has(selEl.type) && !bldgPanel && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
+              {FM_FILL_TYPES.has(selEl.type) && !bldgPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const fmS = settings.floodMitigation || {};
                 const drop = Number.isFinite(fmS.dockDropFt) ? fmS.dockDropFt : 4;
                 const auto = effectivePadElev({ ...selEl, padElevFt: null }, { padFfeFt: Number.isFinite(fmS.padFfeFt) ? fmS.padFfeFt : null, dockDropFt: drop });
@@ -25028,7 +25155,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   Buildings are pinned flat at FFE — no slope control there. Car parking renders
                   its own copy (incl. the ADA checkbox) inside the Grading and elevation spec-sheet
                   section above (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
-              {FM_FILL_TYPES.has(selEl.type) && selEl.type !== "building" && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
+              {FM_FILL_TYPES.has(selEl.type) && selEl.type !== "building" && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const g = selEl.grading || {};
                 const clsId = classifyGradeElement({ type: selEl.type, dockStack: (selEl.truckCourt || selEl.forCourt) ? {} : null, accessible: !!g.accessible });
                 const rule = clsId ? GRADING_RULES[clsId] : null;
@@ -25062,7 +25189,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   chords — see arrangeSel/arrangePeers and /CLAUDE.md's owner-constraints entry 10. */}
               {/* Car parking carries its own Pin/Delete footer at the bottom of the spec sheet
                   above (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
-              {selEl.type !== "pond" && !bldgPanel && !roadPanel && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (
+              {selEl.type !== "pond" && !bldgPanel && !roadPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (
               <div style={{ display: "flex", gap: 6, marginTop: 9 }}>
                 <button style={chip} onClick={() => toggleLock(selEl.id)} title="Pin in place: prevents accidental moves/edits">{selEl.locked ? "📌 Unpin" : "📌 Pin"}</button>
                 <button style={{ ...chip, color: PAL.danger }} onClick={() => deleteSel(null, { entry: "panel:element" })}>Delete element</button>
