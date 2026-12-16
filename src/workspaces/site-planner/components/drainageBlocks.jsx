@@ -13,13 +13,13 @@ import { CF_PER_ACFT } from "../../../shared/units/areaUnits.js";
 import { NJNY_NOT_WIRED_FLAGS } from "../lib/njnyJurisdiction.js";
 import { OH_NOT_WIRED_FLAG } from "../lib/ohioJurisdiction.js"; // NEW-1 (Ohio)
 import { ruleBadge, AUTHORITY_SHORT } from "../lib/detentionRules.js";
-import { NAVD88_NOTE, NEWER_MODEL_NOTE, EXCLUSIONS_NOTE, OFFSITE_NOTE, DERIVED_BFE_NOTE, DERIVED_XS_WSEL_NOTE, DERIVED_WSE02_DRAFT_NOTE, DERIVED_WSE100_DRAFT_NOTE, BKDD_DATUM_NOTE, isEstimatedWseSrc, estWseNote, wseProvLabel, ffeBasisText } from "../lib/floodplainMitigation.js";
+import { NAVD88_NOTE, navd88Note, NEWER_MODEL_NOTE, EXCLUSIONS_NOTE, OFFSITE_NOTE, DERIVED_BFE_NOTE, DERIVED_XS_WSEL_NOTE, DERIVED_WSE02_DRAFT_NOTE, DERIVED_WSE100_DRAFT_NOTE, BKDD_DATUM_NOTE, isEstimatedWseSrc, estWseNote, wseProvLabel, ffeBasisText } from "../lib/floodplainMitigation.js";
 import RowInfo from "../../../shared/ui/RowInfo.jsx";
 import { formatAge } from "../lib/gisCache.js";
 import { fmtSignedAcFt } from "../lib/yieldVerdicts.js";
 import { classifyWseSource } from "../lib/provenance.js";
 import { floodJurCounty } from "../lib/floodplainRules.js";
-import { OUTSIDE_FLOODPLAIN_FFE_NOTE, SITE_BASED_FFE_NOTE } from "../lib/buildability.js";
+import { OUTSIDE_FLOODPLAIN_FFE_NOTE, outsideFloodplainFfeNote, SITE_BASED_FFE_NOTE } from "../lib/buildability.js";
 import { screeningStudyNote, screeningDeclined } from "../lib/screeningBfeCopy.js";
 import { EST_FLIP_LABEL, ROWB6, ROWSB } from "../lib/plannerShared.js";
 import { NumInput } from "./NumInput.jsx";
@@ -1094,7 +1094,7 @@ export function buildDrainageBlocks(ctx) {
             suggVal,
             ghostLabel,
             (noRule
-              ? OUTSIDE_FLOODPLAIN_FFE_NOTE + " "
+              ? outsideFloodplainFfeNote(d.siteStateId) + " "
               : isSite
                 ? SITE_BASED_FFE_NOTE + " ✓ use writes it into the Pad/FFE field (re-prices the fill ledger + FFE check); tap edit to enter a real design pad."
                 : "Blank = the code-minimum required FFE is ASSUMED (the rule dictates the floor on a floodplain fill). The plan-level pad elevation; a selected element's own padElevFt overrides it. ✓ use writes the suggestion (re-prices the fill ledger + FFE check); tap edit to enter a real design pad.") + losing + siteDemote,
@@ -1118,7 +1118,7 @@ export function buildDrainageBlocks(ctx) {
           }
           if (noRule) {
             rows.push(
-              <div key="fm-ffe-norule" style={{ fontSize: 10.5, color: Y.muted, lineHeight: 1.45, padding: "1px 0 3px" }} title={OUTSIDE_FLOODPLAIN_FFE_NOTE}>
+              <div key="fm-ffe-norule" style={{ fontSize: 10.5, color: Y.muted, lineHeight: 1.45, padding: "1px 0 3px" }} title={outsideFloodplainFfeNote(d.siteStateId)}>
                 No suggested FFE: buildings sit outside the mapped floodplain — the county FFE rule doesn't bind them{sf && sf.unknownReason ? ` and ${sf.unknownReason}` : " (drainage-criteria / pond-WSE checks may still govern; verify locally)"}.
               </div>
             );
@@ -1284,7 +1284,7 @@ export function buildDrainageBlocks(ctx) {
       // phantom "need one of …" input demand); an unknown INSIDE the floodplain still names
       // the missing input. §A(9)-class pathway copy renders below either way.
       if (b.ffe.status === "no_rule" && b.ffe.outsideFloodplain) {
-        ffeR.push(keyedNote(b.ffe.note || OUTSIDE_FLOODPLAIN_FFE_NOTE, "ffe-outside"));
+        ffeR.push(keyedNote(b.ffe.note && b.ffe.note !== OUTSIDE_FLOODPLAIN_FFE_NOTE ? b.ffe.note : outsideFloodplainFfeNote(d.siteStateId), "ffe-outside"));
         // B869/V352 fix (2026-07-19) — no ordinance FFE rule binds outside the mapped
         // floodplain, but the site-based good-practice screening tier (pond design WSE +
         // freeboard, or HAG + margin) may still be on offer via suggestedFfe(). That
@@ -1335,7 +1335,7 @@ export function buildDrainageBlocks(ctx) {
       if (b.wetlands404) ffeR.push(warnNote(`⚑ ${b.wetlands404.note}`, "ffe-404"));
       if (b.flags.includes("rule_unverified")) ffeR.push(keyedNote("Buildability rule unverified — edit & confirm in settings.", "ffe-unv"));
       const g2 = d.floodGeo;
-      ffeR.push(keyedNote([NAVD88_NOTE, d.districtOverlays.length ? BKDD_DATUM_NOTE : "", NEWER_MODEL_NOTE, g2 && g2.derivedBfe ? DERIVED_BFE_NOTE : "", g2 && g2.derivedXsWsel ? DERIVED_XS_WSEL_NOTE : "", g2 && g2.derivedWse02 ? DERIVED_WSE02_DRAFT_NOTE : "", g2 && g2.derivedWse100 ? DERIVED_WSE100_DRAFT_NOTE : "", EXCLUSIONS_NOTE, OFFSITE_NOTE].filter(Boolean).join(" "), "ffe-standing"));
+      ffeR.push(keyedNote([navd88Note(d.siteStateId), d.districtOverlays.length ? BKDD_DATUM_NOTE : "", NEWER_MODEL_NOTE, g2 && g2.derivedBfe ? DERIVED_BFE_NOTE : "", g2 && g2.derivedXsWsel ? DERIVED_XS_WSEL_NOTE : "", g2 && g2.derivedWse02 ? DERIVED_WSE02_DRAFT_NOTE : "", g2 && g2.derivedWse100 ? DERIVED_WSE100_DRAFT_NOTE : "", EXCLUSIONS_NOTE, OFFSITE_NOTE].filter(Boolean).join(" "), "ffe-standing"));
     }
     if (!ffeR.length) ffeR.push(keyedNote("Not assessed on this check — ↻ Re-check to screen the required finished floor.", "ffe-none"));
   }

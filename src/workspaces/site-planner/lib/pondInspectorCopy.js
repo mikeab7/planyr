@@ -53,6 +53,7 @@ export function pondInspectorChips(facts = {}) {
 // The datum note is the old standalone chip, relocated here per B4's deletion note.
 export const POND_FLOOD_NOTES = {
   datum: "Elevations are feet NAVD88. Older documents may cite NGVD29; convert before entering (Houston subsidence makes mixed datums a multi-foot silent error).",
+  datumGeneric: "Elevations are feet NAVD88. Older documents may cite NGVD29; convert before entering (mixed datums are a multi-foot silent error).",
   split: "Above the flood level the basin is empty when the design storm arrives, so that volume counts toward detention. Below the flood level the flood already occupies the volume at design stage: no detention credit, but it is your candidate compensating storage for fill (hydraulic connection and stage distribution: your engineer confirms).",
   estimate: "Where the reach is unstudied Zone A, the flood level is read off grade at the Zone A boundary. Confirm with a sealed H&H / Atlas-14 study.",
 };

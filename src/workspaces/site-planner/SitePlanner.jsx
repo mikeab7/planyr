@@ -25018,6 +25018,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               )}
               {selEl.type === "pond" && (
                 <PondInspector
+                  siteStateId={siteStateId}
                   PAL={PAL}
                   acresActive={acresActive}
                   applyBermMove={applyBermMove}
