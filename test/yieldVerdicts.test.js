@@ -132,16 +132,18 @@ describe("A2 — verdict-strip grammar: label + pill + sentence", () => {
   it("detention req is kind:'unknown' + no-criteria-modeled (an identified, unmodeled county) → named no-data row, never a spinner", () => {
     const req = { kind: "unknown", requiredAcFt: null, bandAcFt: null, flags: ["no-criteria-modeled"], governingCounty: "tarrant" };
     const [det] = yieldVerdictStrip({ req, providedUsableCf: null, floodChecked: true });
-    expect(det.pill).toBe("N/A");
+    expect(det.pill).toBeNull();   // owner 2026-12-16: no N/A pill and no figure for an authority we hold no rules for
     expect(det.loading).toBeFalsy();
     expect(det.unavailable).toBe(true);
-    expect(det.sentence).toBe("no detention criteria on file for Tarrant County");
+    expect(det.label).toBe("Tarrant County");
+    expect(det.sentence).toBe("detention criteria not yet in Planyr");
     expect(det.requestCriteria).toEqual({ countyKey: "tarrant", countyLabel: "Tarrant County", family: "detention" });
   });
   it("same kind:'unknown' row with no resolvable county name still reads honestly, with no action to file against nothing", () => {
     const req = { kind: "unknown", requiredAcFt: null, bandAcFt: null, flags: ["no-criteria-modeled"] };
     const [det] = yieldVerdictStrip({ req, providedUsableCf: null, floodChecked: true });
-    expect(det.sentence).toBe("no detention criteria on file for this jurisdiction");
+    expect(det.label).toBe("This jurisdiction");
+    expect(det.sentence).toBe("detention criteria not yet in Planyr");
     expect(det.requestCriteria).toBeNull();
   });
   // Golden-master guard: an "unknown" requirement with NO no-criteria-modeled flag (any other
@@ -150,7 +152,7 @@ describe("A2 — verdict-strip grammar: label + pill + sentence", () => {
   it("kind:'unknown' WITHOUT the no-criteria-modeled flag does not take the new branch", () => {
     const req = { kind: "unknown", requiredAcFt: null, bandAcFt: null, flags: [] };
     const [det] = yieldVerdictStrip({ req, providedUsableCf: null, floodChecked: true });
-    expect(det.sentence).not.toMatch(/no detention criteria on file/);
+    expect(det.sentence).not.toMatch(/criteria not yet in Planyr/);
   });
 
   it("mitigation NOT REQUIRED → OK pill, 'not required' (requirement rounds to zero / no fill)", () => {

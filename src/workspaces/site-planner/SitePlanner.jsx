@@ -331,6 +331,7 @@ import { identifyJurisdiction, identifyRoadAuthority, formatJurisdictionBadge, c
  * badge label: that coupling silently downgraded the floodplain rule on 16 of the owner's 28 sites
  * the moment the wording changed. See jurisdictionLabel.js's header. */
 import { governingCityOf } from "./lib/jurisdictionLabel.js";
+import { ohioDetentionAuthorities } from "./lib/ohioJurisdiction.js";
 import { representativeRing, ringCentroid, ringsSignature } from "./lib/siteAnalysis.js";
 import JurisdictionBadge from "./components/JurisdictionBadge.jsx";
 import SourceTag from "./components/SourceTag.jsx";
@@ -14710,6 +14711,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return holds - counts > 0.05 * CF_PER_ACFT && !p.inTrigger;
     }),
     req: detReq, reqCandidates: detReqCandidates,
+    ohioAuthorities: siteStateId === "OH" ? ohioDetentionAuthorities(jurBadge) : null, // the Ohio rows: one per authority, "criteria not yet in Planyr"
     // NEW-8 — the Colorado regime rides the bag like every other fact the panel renders, so the
     // detail chain reads it from `d` rather than closing over the component body.
     coRegime, siteStateId,
