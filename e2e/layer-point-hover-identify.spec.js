@@ -317,6 +317,29 @@ test.describe("electric layer point symbols + hover identify (NEW-1/NEW-2)", () 
     expect(errors, errors.join(" | ")).toHaveLength(0);
   });
 
+  test("the identify card stacks ABOVE the open Layers card, so its (i) is pressable", async ({ page }) => {
+    await stubElectric(page);
+    await openPlanner(page);
+    await toggleLayer(page, /^Electric/); // leaves the Layers card open at the right
+    await page.waitForTimeout(2500);
+    const at = await lngLatToScreen(page, LAT + SUB_A_DLAT, LON + SUB_A_DLON);
+    expect(at, "could not project the substation to screen").not.toBeNull();
+    await page.mouse.click(at.x, at.y);
+    const card = page.getByTestId("gis-identify");
+    await expect(card).toBeVisible({ timeout: 6000 });
+    const about = card.getByTestId("gis-identify-about");
+    const box = await about.boundingBox();
+    expect(box, "the (i) has no box").not.toBeNull();
+    const hit = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el && !!el.closest('[data-testid="gis-identify-about"]');
+    }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    expect(hit, "the (i) is covered by another card").toBe(true);
+    // the card's band is above the open-panel band (shared stacking constants)
+    const z = await card.evaluate((el) => Number(getComputedStyle(el).zIndex));
+    expect(z).toBeGreaterThan(1060);
+  });
+
   test("hovering a SUBSTATION shows NOTHING; clicking it opens the clean card, with the source behind the (i)", async ({ page }) => {
     await stubElectric(page);
     await openPlanner(page);

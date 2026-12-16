@@ -69,3 +69,17 @@ export const isMunicipalFormState = (state) => isNjNyState(state) || isOhioState
 /* How a municipal name PRINTS: NJ / NY carry their type ("Village of Pleasantville"); Ohio's names are already the printed form. */
 export const municipalDisplayFor = (state, name) => (isOhioState(state) ? ohioPlaceDisplay(name) : municipalDisplayName(name));
 export const sortMunicipalFor = (state, names) => (isOhioState(state) ? sortOhioPlaces(names) : sortMunicipalNames(names));
+
+/* ── Who sets detention on an Ohio site, one entry per authority, for the Drainage panel's "criteria not yet in Planyr" rows.
+ * Reads the header badge (`formatJurisdictionBadge`), the one answer the chip already shows: the municipality (or the township when no
+ * municipality holds the site) that GOVERNS, plus any municipality holding PART of it; with neither, the county. A straddle yields one
+ * entry per authority so each gets its own row. `key` is the stable request key filed with the criteria request (never a Texas county key). */
+const slugOf = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+export function ohioDetentionAuthorities(badge) {
+  if (!badge || badge.unresolved || badge.shape === "unknown") return [];
+  const seen = new Set();
+  const names = [...(badge.governingCities || []), ...(badge.partialCities || [])]
+    .map(ohioPlaceDisplay).filter((n) => n && !seen.has(n) && seen.add(n));
+  const list = names.length ? names : (badge.county ? [ohioPlaceDisplay(badge.county)] : []);
+  return list.map((label) => ({ key: `oh:${slugOf(label)}`, label }));
+}

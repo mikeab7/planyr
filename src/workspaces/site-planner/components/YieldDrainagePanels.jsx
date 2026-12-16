@@ -316,7 +316,7 @@ export function DrainagePanel({
                             <ActionLink onClick={() => onRequestCriteria(v.requestCriteria)}>Try again →</ActionLink>
                           </span>
                         );
-                        return <ActionLink disabled={!!(already && already.busy)} onClick={() => onRequestCriteria(v.requestCriteria)}>{already && already.busy ? "Sending…" : `Request criteria for ${v.requestCriteria.countyLabel || "this county"} →`}</ActionLink>;
+                        return <ActionLink disabled={!!(already && already.busy)} onClick={() => onRequestCriteria(v.requestCriteria)}>{already && already.busy ? "Sending…" : (v.requestCriteria.buttonLabel || `Request criteria for ${v.requestCriteria.countyLabel || "this county"} →`)}</ActionLink>;
                       })()}
                       {/* NEW-16 — a trace mitigation requirement carries the raw ac-ft in the ⓘ,
                           so "not required (trace)" is honest, not a hidden number. */}
@@ -410,11 +410,11 @@ export function DrainagePanel({
                         to the authority it DOES have, so that authority, its rule and its elevation
                         are stated outright rather than alluded to as "the authorities we do
                         have". */}
-                    {v.key === "ffe" && drainage.administrator && !drainage.administrator.unresolved
+                    {v.key === "ffe" && drainage.administrator && !drainage.administrator.unresolved && drainage.siteStateId !== "OH" // Ohio: the per-authority detention rows say it once
                       && drainage.administrator.unmodelledCandidates?.length > 0 && (
                       <div data-testid="yield-ffe-unmodelled" style={{ fontSize: 10.5, color: "var(--warn-text)", lineHeight: 1.45, marginTop: 2, whiteSpace: "normal" }}
                         title={drainage.administrator.unmodelledNote || ""}>
-                        <b>No rule on file for {drainage.administrator.unmodelledCandidates.map((u) => u.label).join(" and ")}</b> — {drainage.administrator.unmodelledCandidates.length === 1 ? "it administers" : "they administer"} part of this site.
+                        <b>No rule on file for {drainage.administrator.unmodelledCandidates.map((u) => u.label).join(" and ")}</b> — {drainage.administrator.unmodelledCandidates.length === 1 ? "it administers" : "they administer"} {drainage.administrator.unmodelledScope === "part" ? "part of this site" : "this site"}.
                         {drainage.administrator.governingLabel
                           ? ` Using ${drainage.administrator.governingLabel}${drainage.administrator.governingRuleText ? ` (${drainage.administrator.governingRuleText})` : ""} meanwhile${Number.isFinite(v.provisionalFfeFt) ? `, so pads screen at ${f1(v.provisionalFfeFt)}′` : ""} — a floor, not the final answer.`
                           : ""}
