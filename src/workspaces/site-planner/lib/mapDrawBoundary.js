@@ -11,6 +11,8 @@
  * `computeAssembly`, the acreage chip and "Plan this site" need no second path. `source: "drawn"` is the POSITIVE evidence
  * the planner's Parcels list needs to say "Drawn" (parcelOrigin.js — never a guess).
  */
+import { SELECT_MIN_ZOOM } from "./selectParcelsHint.js";
+
 
 /* A click this close (screen pixels) to the FIRST corner closes the outline, once it has three corners. */
 export const CLOSE_SNAP_PX = 12;
@@ -91,7 +93,10 @@ export function drawStatusText(n) {
 }
 
 /** The bottom tip's one line. A touch screen gets "Tap" words and points at Finish (no Enter key there). */
-export function drawTipText(n, touch = false) {
+export function drawTipText(n, touch = false, far = false) {
+  /* 2026-12-16 — same rule as Select parcels: from a whole-region view a click is no one corner (a "site" the size of a state).
+   * The map never zooms for you (owner: never auto-zoom); the tip says to zoom in and the click is refused in the bar. */
+  if (far) return "Zoom in to draw";
   if (n < MIN_CORNERS) return touch ? "Tap the map at each corner" : "Click the map at each corner";
   /* Owner 2026-12-16: no double-click — Enter or the first point finishes. */
   return touch ? "Tap the first point or Finish to close" : "Press Enter or click the first point to finish";
@@ -125,3 +130,9 @@ export function readShowParcels(storage) {
 export function writeShowParcels(storage, on) {
   try { storage && storage.setItem(SHOW_PARCELS_KEY, on ? "1" : "0"); } catch (_) { /* private mode: it just isn't remembered */ }
 }
+
+/** True when the map is too far out for a click to mean a corner (the same cutoff as Select parcels). */
+export function drawTooFarOut(zoom, minZoom = SELECT_MIN_ZOOM) { return zoom != null && Number.isFinite(zoom) && zoom < minZoom; }
+
+/** The bar's one sentence when a corner click is refused for being too far out. */
+export const DRAW_ZOOM_NOTE = "Zoom in closer to draw a corner.";

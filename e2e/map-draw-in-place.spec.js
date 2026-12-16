@@ -8,10 +8,12 @@
  *   • Clicking the first corner closes the outline; the decide bar then says "Drawn outline" and "Plan this site" opens a
  *     plan whose one parcel is marked Drawn (source "drawn").
  *   • "Show parcels" round-trips (on → off → on) and is remembered.
+ *   • Too far out (the same cutoff as Select parcels) a click adds no corner and says "zoom in"; the map never zooms for you;
+ *     zoomed in, the note goes and clicks add corners again.
  * Nothing here talks to a county server: the outline is drawn by hand. */
 import { test, expect } from "@playwright/test";
 
-async function openMap(page) {
+async function openMap(page, { close = true } = {}) {
   await page.addInitScript(() => { window.__PLANYR_E2E = true; });
   await page.addInitScript(() => {
     if (localStorage.getItem("e2e:mapSeeded")) return;
@@ -22,6 +24,11 @@ async function openMap(page) {
   await page.goto("/#/site");
   await expect(page.getByTestId("map-toolbar-draw")).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
+  if (close) {
+    // Draw, like Select parcels, needs a close-enough view (2026-12-16): put the map at a real site's zoom first.
+    await page.evaluate(() => window.__mapFinderMap.setView([29.7836, -95.9563], 16, { animate: false }));
+    await page.waitForTimeout(400);
+  }
 }
 
 const view = (page) => page.evaluate(() => {
@@ -145,5 +152,24 @@ test.describe("Map Draw in place", () => {
     await page.getByTestId("map-draw-finish").click();
     await expect(page.getByTestId("map-draw-status")).toContainText("crosses itself");
     await expect(page.getByTestId("map-decide-summary")).toBeHidden();
+  });
+
+  test("too far out, a click adds no corner and says to zoom in; the map never zooms for you; zoomed in it works", async ({ page }) => {
+    await openMap(page, { close: false });
+    await page.evaluate(() => window.__mapFinderMap.setView([31, -97], 5, { animate: false }));
+    await page.waitForTimeout(400);
+    const before = await view(page);
+    await page.getByTestId("map-toolbar-draw").click();
+    await expect(page.getByTestId("map-draw-tip")).toContainText("Zoom in to draw");
+    await clickMap(page, 0.35, 0.40);
+    await expect(page.getByTestId("map-draw-status")).toContainText("Zoom in closer to draw a corner.");
+    await expect(page.getByTestId("map-draw-status")).not.toContainText("1 point");
+    expect(await view(page), "a refused click must not move the map").toEqual(before);
+    await page.evaluate(() => window.__mapFinderMap.setView([29.7836, -95.9563], 16, { animate: false }));
+    await expect(page.getByTestId("map-draw-status")).not.toContainText("Zoom in closer");
+    await expect(page.getByTestId("map-draw-tip")).toContainText("Click the map at each corner");
+    await clickMap(page, 0.35, 0.40);
+    await expect(page.getByTestId("map-draw-status")).toContainText("1 point");
+    await page.keyboard.press("Escape");
   });
 });

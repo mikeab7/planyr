@@ -17,11 +17,11 @@ import { installCompactAttribution } from "../../shared/map/compactAttribution.j
 import { WIDE_ABS_MIN_ZOOM } from "./lib/parcelWideRequest.js";
 import ParcelRequestLink from "./components/ParcelRequestLink.jsx";
 import { wideSupportedForUrl } from "./lib/parcelWideRequest.js";
-import { selectParcelsHintFor } from "./lib/selectParcelsHint.js";
+import { selectParcelsHintFor, SELECT_MIN_ZOOM } from "./lib/selectParcelsHint.js";
 import { wideViewReady } from "./lib/parcelAreaFieldsLazy.js";
 import { landingView, milesBetween, CLUSTER_RADIUS_MI, locatedPoints } from "./lib/landingView.js";
 import { decideTargetOf, escapeClearsDecideBar, escapeLeavesSelectMode, orderVerbs, verbLabel } from "./lib/decideBar.js";
-import { drawClickAction, finishBlocker, drawnSelectionRecord, selectionSummary, drawStatusText, drawTipText, drawKeyAction, isDrawnRecord, parcelOutlinesWanted, readShowParcels, writeShowParcels } from "./lib/mapDrawBoundary.js";
+import { drawClickAction, finishBlocker, drawnSelectionRecord, selectionSummary, drawStatusText, drawTipText, drawTooFarOut, DRAW_ZOOM_NOTE, drawKeyAction, isDrawnRecord, parcelOutlinesWanted, readShowParcels, writeShowParcels } from "./lib/mapDrawBoundary.js";
 import { addLocateControl } from "../../shared/map/locateControl.js";
 import { ensureSnapshot, getSnapshot, snapshotVintage, onSnapshotChange, snapshotHitAt as snapshotHitAtLib, preferSnapshotForDisplay } from "./lib/parcelSnapshot.js";
 import { recordSourceResult, filterHealthyCandidates, isSourceOpen, isStatewideBackup, suppressRedundantStatewide } from "./lib/sourceHealth.js";
@@ -580,7 +580,6 @@ const SUPPLY_CHOICES = [
  * so a coarse pointer up to 900 wide gets the phone chrome too. */
 const LAYERS_START_CLOSED_QUERY = "(max-width: 760px), (max-height: 500px) and (pointer: coarse), (max-width: 900px) and (pointer: coarse)";
 
-const SELECT_MIN_ZOOM = 10; // below this a Select-parcels click means no one lot (2026-12-16)
 function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatus = {}, setLayerStatus, sites = [], allSites = null, parcelSummary = null, lastEditedByGroup = null, activeSiteId, onOpenSite, onDeleteSite, onSetStatus, onSetDates, onRenameSite, onSharedChange, onUseParcels, onSkip, comps = [], onPlaceComp, onCompClick, pendingCompAnchor = null, onCompAnchorConsumed, focusCompId = null, focusCompReveal = false, onCompFocusHandled, onCompsChange, onOpenReviewInDocReview, focusMissingLocations = null }) {
   const elRef = useRef(null);
   useNoticeAnchor(elRef); // floating banners centre on the map (owner, 2026-11-30)
@@ -4028,9 +4027,13 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     return true;
   };
   drawFinishRef.current = finishDraw;
+  // The "zoom in" sentence goes as soon as the map is close enough again (it is about the zoom, not about a corner).
+  useEffect(() => { if (drawMode && drawNote === DRAW_ZOOM_NOTE && !drawTooFarOut(zoom)) setDrawNote(""); }, [drawMode, drawNote, zoom]);
   drawClickRef.current = (e) => {
     const map = mapRef.current;
     if (!map || !e || !e.latlng) return;
+    // Same cutoff as Select parcels: from a whole-region view a click is no one corner. Say so in the bar; never zoom for them.
+    if (drawTooFarOut(map.getZoom())) { setDrawNote(DRAW_ZOOM_NOTE); return; }
     const pts = drawPtsRef.current;
     const px = e.containerPoint || map.latLngToContainerPoint(e.latlng);
     const act = drawClickAction(pts, px, (p) => map.latLngToContainerPoint([p.lat, p.lng]));
@@ -5925,8 +5928,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           <FloatingNotice maxWidth="min(460px, calc(100vw - 16px))">
             <div data-testid="map-draw-tip" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "center", background: "var(--surface-overlay)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, padding: "6px 8px 6px 11px", fontSize: FONT_SIZE.control, color: PAL.ink, lineHeight: 1.4 }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <SelectParcelsHintIcon kind="pointer" />
-                <span>{drawTipText(drawPts.length, typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches)}</span>
+                <SelectParcelsHintIcon kind={drawTooFarOut(zoom) ? "zoom-in" : "pointer"} />
+                <span data-draw-far={drawTooFarOut(zoom) ? "1" : "0"} style={{ fontWeight: drawTooFarOut(zoom) ? 600 : 400 }}>{drawTipText(drawPts.length, typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches, drawTooFarOut(zoom))}</span>
               </span>
               <button type="button" onClick={() => { cancelDraw(); startBlankHere(); }} data-testid="map-draw-start-blank"
                 title="Open a new plan here with no outline, and draw it in the planner instead"
