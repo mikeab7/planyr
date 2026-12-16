@@ -38,7 +38,7 @@ function noteJournalWrite(ok, entries) {
 import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
 import { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
 import { createNameResolver, describeElement, SELF_ACTOR } from "./lib/editorNames.js";
-import { toastForSyncEvent, describeCoalescedLabel } from "./lib/conflictToasts.js";
+import { toastForSyncEvent, describeCoalescedLabel, SYNC_NOTICE_TTL_MS } from "./lib/conflictToasts.js";
 import { listMembers, currentIdentity } from "./lib/teams.js";
 import { multiwriterEnabled } from "./lib/multiwriter.js";
 import { applyLeafPatches, headerSlice, mergeHeader, sameHeader } from "./lib/headerMerge.js";
@@ -9137,7 +9137,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             },
           };
         })() : null;
-      pushToast({ text, action });
+      pushToast({ text, action, kind: "warn", ttlMs: SYNC_NOTICE_TTL_MS });   // an overwritten / out-of-date edit must stay readable (hover pauses it), not flash for a few seconds
     }).catch(() => {});
   };
   // NEW-1 (round 2) — how long to hold a batch open waiting for sibling rows from the SAME commit.
@@ -9203,7 +9203,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      * nothing for it to share a commit-batch key with. */
     if (!kind || !id) {
       const wide = toastForSyncEvent(ev, { name: "", label: "", self: true });
-      if (wide) pushToast({ text: wide.text, action: wideNoticeAction(wide), dedupeKey: wide.dedupeKey });
+      if (wide) pushToast({ text: wide.text, action: wideNoticeAction(wide), dedupeKey: wide.dedupeKey, kind: "warn", ttlMs: SYNC_NOTICE_TTL_MS });
       return;
     }
     const field = KIND_TO_FIELD[kind];
