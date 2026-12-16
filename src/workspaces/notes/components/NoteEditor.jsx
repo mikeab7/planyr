@@ -5088,6 +5088,7 @@ const NoteEditor = forwardRef(function NoteEditor({
               value={title}
               placeholder="Untitled page"
               aria-label="Page title"
+              title={title && title.length > 40 ? title : undefined}
               onChange={(e) => onTitleChange?.(e.target.value)}
               /* ⛔ TAB OUT OF THE TITLE GOES INTO THE PAGE (B1392 ×2). The title is a plain
                  <input>, so Tab here was the browser's focus key and landed on whatever
@@ -5130,6 +5131,8 @@ const NoteEditor = forwardRef(function NoteEditor({
                 ...titleFontStyle,
                 letterSpacing: "-0.01em",
                 padding: "2px 0", outline: "none",
+                /* A name wider than the page shows "…" while the field is not being edited (an input has no wrap). */
+                textOverflow: "ellipsis",
               }}
               onFocus={(e) => { e.target.style.borderBottomColor = "var(--accent-notes)"; setTitleActive(true); }}
               /* ⛔ THE DEFAULT NAME LANDS HERE, ON THE WAY OUT — never on a keystroke. See
