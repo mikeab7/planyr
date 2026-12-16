@@ -259,7 +259,9 @@ export const rowFit = (row) => row.evaluate((r) => {
   const line = r.firstElementChild, lr = line.getBoundingClientRect(), g = r.querySelector('[data-testid="wall-add-group"]'), strip = r.querySelector('[data-testid="wall-strip"]');
   const out = [];
   if (line.scrollWidth > line.clientWidth + 1) out.push(`row overflows (${line.scrollWidth} > ${line.clientWidth})`);
-  if (lr.height > 30) out.push(`row wrapped (height ${Math.round(lr.height)})`);
+  // SIX icons (a rear / end wall with no sidewalk, road or court yet) deliberately WRAP: the add group drops to its own line under the head.
+  const nIcons = g ? g.querySelectorAll("button").length : 0, wrapsByDesign = nIcons > 5;
+  if (lr.height > (wrapsByDesign ? 64 : 30)) out.push(`row wrapped (height ${Math.round(lr.height)})`);
   if (g) {
     const gr = g.getBoundingClientRect(), bs = [...g.querySelectorAll("button")].map((b) => b.getBoundingClientRect());
     if (gr.right > lr.right + 0.5) out.push(`add group ends at ${Math.round(gr.right)}, past the row's ${Math.round(lr.right)}`);
@@ -269,10 +271,11 @@ export const rowFit = (row) => row.evaluate((r) => {
       if (i && b.left < bs[i - 1].right - 0.5) out.push(`icon ${i} overlaps icon ${i - 1}`);
       if (Math.abs(b.top - bs[0].top) > 1) out.push(`icon ${i} is on another line`);
     });
-    if (strip && strip.getBoundingClientRect().right > gr.left + 0.5) out.push("the strip runs into the add group");
+    if (strip && !wrapsByDesign && strip.getBoundingClientRect().right > gr.left + 0.5) out.push("the strip runs into the add group");
+    if (strip && wrapsByDesign && gr.top < strip.getBoundingClientRect().bottom - 0.5 && strip.getBoundingClientRect().right > gr.left + 0.5) out.push("the strip runs into the wrapped add group");
     const sw = strip ? strip.getBoundingClientRect().width : 0, planned = strip ? Number(strip.dataset.barW) : 0;
     if (strip && sw < planned - 0.5 && !strip.dataset.grown) out.push(`strip squeezed from its planned ${Math.round(planned)} to ${Math.round(sw)}`);
-    if (strip && Math.abs(strip.getBoundingClientRect().top + strip.getBoundingClientRect().height / 2 - (gr.top + gr.height / 2)) > 6) out.push("strip and icons are not on one line");
+    if (strip && !wrapsByDesign && Math.abs(strip.getBoundingClientRect().top + strip.getBoundingClientRect().height / 2 - (gr.top + gr.height / 2)) > 6) out.push("strip and icons are not on one line");
   }
   return out;
 });

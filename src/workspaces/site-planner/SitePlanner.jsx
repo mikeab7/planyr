@@ -377,7 +377,7 @@ import { scaledPatch } from "./lib/overlayPanelModel.js";
 import { cropClipShapeScreen, cropEditBlock, normalizeCropShape, recropForRaster, withCropOff } from "../../shared/overlay/overlayCrop.js";
 import { isAerialVisible, withAerialVisible, wantBasemapSrc } from "./lib/aerialVisibility.js";
 import { DOCK_ZONES, MAX_DOCK_ZONES, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, dockSidesFor, footprintDepth, footprintLength, footprintAxes, strandedZoneIds, pruneStrandedZones, healDockAxes, dockSideCompassLabel } from "./lib/dockZones.js";
-import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
+import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
 import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
@@ -10840,7 +10840,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const c = ZONE_CATALOG[key]; if (!c) return;
     const { dockSides } = dockSidesOf(b);
     const isDock = dockSides.includes(side);
-    if (c.sides === "dock" && !isDock && key !== "trailer") return;   // B2268801 — trailer parking is offered on rear / end walls too
+    if (c.sides === "dock" && !isDock && key !== "trailer" && key !== "court") return;   // B2268801 — trailer parking is offered on rear / end walls too; a truck court too (wallCourt)
     if (c.sides === "nondock" && isDock) return;
     if (key === "sidewalk") { addSidewalkSide(b, side); return; }
     // NEW-1 (2026-11-04) — parking on a non-dock wall: the first field, else ONE MORE ROW through the same ladder as the
@@ -10863,12 +10863,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const depth = key === "road" ? (catalogDepthDefault("road", settings) + 2 * (+settings.roadCurb || CURB)) : catalogDepthDefault(key, settings);
       const [nx, ny] = SIDE_N[side]; const isH = ny !== 0;
       const outer = sideOuterPerp(a, b, side);
-      const off = rot2(nx * (outer + depth / 2), ny * (outer + depth / 2), b.rot);
+      // A court is dropped AT the wall face so it sorts ahead of every other flush layer; the repack below packs it against what is inboard and moves the rest out.
+      const startPerp = key === "court" ? (isH ? b.h : b.w) / 2 - depth / 2 : outer;
+      const off = rot2(nx * (startPerp + depth / 2), ny * (startPerp + depth / 2), b.rot);
       // B2268801 — the new layer runs the LENGTH and POSITION of the layer just inboard of it (the outermost layer already
       // on this wall); the first layer against the wall, or one after a full-length layer, runs the whole wall. Depth
       // is the layer's own default, never copied. Only the layer's own box and its three extent keys are written.
       const span = sidewalkSpanForBumps(b, side, bumpsOfHost(a, b));
-      const prev = wallOutermostExtent(a, b, side);
+      // A truck court opens at the HEAD of the wall's flush layers (ahead of trailer parking / buffer / road) and runs the whole wall.
+      const prev = key === "court" ? null : wallOutermostExtent(a, b, side);
       const ext = prev || { run: span.run, alongShift: span.alongShift };
       const along = ext.run;
       const shiftOff = rot2(isH ? ext.alongShift : 0, isH ? 0 : ext.alongShift, b.rot);
@@ -10876,11 +10879,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         ? { id: uid(), type: "trailer", wallTrailer: true, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: along, h: depth,
             rot: ((b.rot + (isH ? 0 : 90)) % 360 + 360) % 360, attachedTo: b.id, stackSide: side,
             cfg: { trailerW: settings.trailerW || OPP_TRAILER_W, trailerL: depth, trailerAisle: 0, single: true } }
-        : { id: uid(), type: c.elType, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: isH ? along : depth, h: isH ? depth : along, rot: ((b.rot % 360) + 360) % 360, attachedTo: b.id, stackSide: side, ...(c.tag || {}) };
+        : { id: uid(), type: c.elType, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: isH ? along : depth, h: isH ? depth : along, rot: ((b.rot % 360) + 360) % 360, attachedTo: b.id, stackSide: side, ...(c.tag || {}), ...(key === "court" ? { wallCourt: true } : {}) };
       if (key === "road") { z.travelW = catalogDepthDefault("road", settings); z.curb = (+settings.roadCurb || CURB); }
       const keys = extentFieldsFor(ext, span);
       Object.keys(keys).forEach((k) => { if (keys[k] !== undefined) z[k] = keys[k]; });
-      return [...a, z];
+      return key === "court" ? repackFlushBeyond([...a, z], b, side) : [...a, z];
     });
     setSel({ kind: "el", id: b.id });
   };
@@ -13855,7 +13858,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const ring = ringOf(b);
       if (!ring || ring.length < 3) return null;
       const areaSf = b.points ? polyArea(b.points) : (b.w || 0) * (b.h || 0);
-      const courtSf = els.reduce((s, x) => s + (x.attachedTo === b.id && (x.truckCourt || x.forCourt) ? (x.points ? polyArea(x.points) : (x.w || 0) * (x.h || 0)) : 0), 0);
+      const courtSf = els.reduce((s, x) => s + (x.attachedTo === b.id && (x.truckCourt || x.forCourt || x.wallCourt) ? (x.points ? polyArea(x.points) : (x.w || 0) * (x.h || 0)) : 0), 0);
       return { id: b.id, name: (b.name && String(b.name).trim()) || `Building ${bNums.get(b.id) ?? ""}`.trim(), areaSf, courtSf, ring };
     }).filter(Boolean);
     const parcelsIn = parcels
@@ -18651,7 +18654,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const padIds = new Set(pads.map((p) => p.id));
     const out = [];
     els.filter((x) => x.attachedTo === b.id && !x.points && !x.dogEar && x.type !== "driveInRamp" && !padIds.has(x.id) && sideOfKid(b, x) === side).forEach((x) => {
-      const kind = x.type === "sidewalk" ? "sidewalk" : x.type === "landscape" ? "buffer" : x.type === "road" ? "road" : isWallTrailer(x) ? "trailer" : null;
+      const kind = x.type === "sidewalk" ? "sidewalk" : x.type === "landscape" ? "buffer" : x.type === "road" ? "road" : isWallTrailer(x) ? "trailer" : isWallCourt(x) ? "court" : null;
       if (!kind) return;
       const depth = kind === "road" ? (x.travelW ?? Math.max(1, depthOfKid(x) - 2 * (+x.curb || CURB))) : depthOfKid(x);
       out.push({ id: x.id, ids: [x.id], kind, wallKid: kind === "trailer" || undefined, fill: elStyle(x, settings).fill, depth: Math.round(depth), perp: perpOf(x) });
@@ -18698,6 +18701,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // layers outside it close in / move out through the shared flush repack.
       pushHistory();
       setEls((a) => repackFlushBeyond(a.map((x) => (x.id === el.id ? { ...x, h: nd, cfg: { ...(x.cfg || {}), trailerL: nd } } : x)), b, sides[0]));
+      return;
+    }
+    if (isWallCourt(el)) {
+      // A rear / end wall's truck court: its depth is its extent across the wall (h on a top / bottom wall, w on a left / right one);
+      // everything outside it closes in / moves out through the shared flush repack.
+      const horiz = sides[0] === "top" || sides[0] === "bottom";
+      pushHistory();
+      setEls((a) => repackFlushBeyond(a.map((x) => (x.id === el.id ? { ...x, [horiz ? "h" : "w"]: nd } : x)), b, sides[0]));
       return;
     }
     if (layer.kind === "road") {

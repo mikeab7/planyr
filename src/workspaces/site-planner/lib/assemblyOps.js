@@ -104,7 +104,7 @@ export const SIDE_PARK_ANGLE = { top: 180, bottom: 0, left: 90, right: 270 };
 export const SIDE_PARK_PAD_TYPES = new Set(["parking", "paving"]);
 
 export const isSideParkPad = (x, b) => SIDE_PARK_PAD_TYPES.has(x.type) && x.attachedTo === b.id && !x.points
-  && !x.dogEar && !x.noFit && !x.truckCourt && !x.forCourt && !x.forTrailer && !x.prevZone && !isWallStrip(x);
+  && !x.dogEar && !x.noFit && !x.truckCourt && !x.wallCourt && !x.forCourt && !x.forTrailer && !x.prevZone && !isWallStrip(x);
 
 /* ---- Building-anchored dock-zone stack (B228): truck court → trailer parking →
    buffer, stacked OUTWARD from each dock face. The building footprint is the
@@ -569,7 +569,12 @@ export const ownedSidePark = (x, b) => isSideParkPad(x, b) && !!sideOfKid(b, x);
 // repackFlushBeyond), never a dock-chain member (no noFit / forCourt / prevZone).
 export const isWallTrailer = (x) => !!x && x.type === "trailer" && !!x.wallTrailer && !x.points;
 
-export const ownedFlushKid = (x, b) => !!x && (x.type === "road" || isWallTrailer(x)) && x.attachedTo === b.id && !x.points && !x.dogEar
+/* A TRUCK COURT on a rear / end wall (not a loaded dock wall): a FLUSH layer like the wall trailer — a paving box tagged `wallCourt`,
+ * packed against what is inboard and ahead of every other flush layer (trailer parking, buffer, road) the wall carries. It is NOT a
+ * dock-chain member (no `truckCourt` / noFit / prevZone), so the wall keeps its ordinary non-dock rules. */
+export const isWallCourt = (x) => !!x && x.type === "paving" && !!x.wallCourt && !x.points;
+
+export const ownedFlushKid = (x, b) => !!x && (x.type === "road" || isWallTrailer(x) || isWallCourt(x)) && x.attachedTo === b.id && !x.points && !x.dogEar
   && !x.noFit && !x.truckCourt && !x.forCourt && !x.forTrailer && !x.prevZone && !isCenterlineRoad(x);
 
 export const sideParkSideOf = (b, x) => x.sideParkSide || sideOfKid(b, x);
