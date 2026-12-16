@@ -269,9 +269,9 @@ describe("NEW-1 — one entry point for starting a plan, not two of equal weight
     // FROM the start index on purpose: `{placingCompPin && (` also opens the map-wide armed ring
     // a couple of hundred lines EARLIER, and slicing to that one yields an empty string that
     // silently passes every `not.toContain` below.
-    const rowStart = finder.indexOf("{!selectMode && !placingCompPin && !decideTarget && (");
+    const rowStart = finder.indexOf("{!drawMode && !selectMode && !placingCompPin && !decideTarget && (");
     expect(rowStart, "the at-rest row was not found").toBeGreaterThan(-1);
-    const block = finder.slice(rowStart, finder.indexOf("{placingCompPin && (", rowStart));
+    const block = finder.slice(rowStart, finder.indexOf("{drawMode && (", rowStart)); // the Drawing bar (2026-12-16) follows the at-rest row
     expect(block.length, "the at-rest row sliced empty — the end marker moved").toBeGreaterThan(500);
     expect(block).toContain('data-testid="map-toolbar-select-parcels"');
     // exactly one primary in this row, and it is Select parcels
@@ -284,13 +284,16 @@ describe("NEW-1 — one entry point for starting a plan, not two of equal weight
     expect(block.match(/variant="ghost"/g) || []).toHaveLength(2);
   });
 
-  /* Mutation: point Draw at anything other than `startBlankHere` → red. It is still the one door
-     to a blank plan from the map's resting toolbar; only its packaging changed. */
-  it("Draw starts a blank plan the same way the caret's menu item did", () => {
+  /* ⛔ 2026-12-16 (owner ask, Map Draw in place) — Draw no longer opens a blank plan straight away: it arms drawing ON THE MAP
+     (`startDraw`, test/mapDrawBoundary.test.js). The blank-plan door is kept, unchanged, as the Drawing tip's "Start blank
+     instead" button. Mutation: point that button at anything other than `startBlankHere` → red. */
+  it("Draw arms drawing in place, and the Drawing tip still reaches the same startBlankHere", () => {
     const i = finder.indexOf('data-testid="map-toolbar-draw"');
     expect(i, "the Draw button is missing").toBeGreaterThan(-1);
-    const btn = finder.slice(Math.max(0, i - 400), i + 400);
-    expect(btn).toMatch(/onClick=\{\(\) => startBlankHere\(\)\}/);
+    expect(finder.slice(Math.max(0, i - 400), i)).toMatch(/onClick=\{startDraw\}/);
+    const j = finder.indexOf('data-testid="map-draw-start-blank"');
+    expect(j, "the Start blank instead button is missing").toBeGreaterThan(-1);
+    expect(finder.slice(Math.max(0, j - 200), j)).toMatch(/onClick=\{\(\) => \{ cancelDraw\(\); startBlankHere\(\); \}\}/);
   });
 
   /* And the caret machinery is gone, not merely unused — a leftover menu is how a second entry

@@ -26,7 +26,7 @@ const T = (page, id) => page.getByTestId(id);
 async function startBlank(page) {
   await page.goto("/");
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 const landShowing = async (page) => (await T(page, "parcels-panel").count()) + (await T(page, "parcel-page").count());
@@ -226,7 +226,7 @@ test.describe("phone", () => {
   test("a double-TAP inside the lot opens its page (it used to do nothing with no panel docked)", async ({ page }) => {
     await page.goto("/");
     await openModule(page, "site-planner");
-    await page.getByTestId("map-toolbar-draw").click();
+    await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
     await expect(canvas(page)).toBeVisible();
     await page.getByTestId("start-hint-draw").click();                 // "Trace boundary" — the phone's way to draw a lot
     const box = await canvas(page).boundingBox();

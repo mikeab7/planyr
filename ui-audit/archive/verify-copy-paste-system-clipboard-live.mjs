@@ -37,7 +37,7 @@ const clickKind = async (kind, opts = {}) => {
 
 try {
   await page.getByTestId("module-tab-site-planner").filter({ visible: true }).click();
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await canvas.waitFor({ state: "visible", timeout: 30000 });
   const box = await canvas.boundingBox();
   // draw: building, polygon markup, length measure, callout, parcel (the real tools)

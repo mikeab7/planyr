@@ -54,7 +54,7 @@ async function startBlank(page) {
   await armPlannerHooks(page); // __plannerView.centerOn — a deterministic zoom for the resize-handle drag
   await page.goto("/");
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 

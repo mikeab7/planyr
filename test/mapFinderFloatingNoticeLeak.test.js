@@ -31,7 +31,7 @@ describe("NEW-1 (B1462256): every MapFinder FloatingNotice is gated on `visible`
 
   it("finds all six known call sites (select-parcels tip, backup notice, cached notice, parcel-source notice, comp-jump notice, phone Back to record)", () => {
     const matches = [...MF.matchAll(CALL_SITE_RE)];
-    expect(matches.length, "expected MapFinder to render exactly 6 FloatingNotice call sites (B2293536 added the parcel-source notice; the comp Show on map jump added comp-jump-notice and comp-back-to-record)").toBe(6);
+    expect(matches.length, "expected MapFinder to render exactly 6 FloatingNotice call sites (B2293536 added the parcel-source notice; the comp Show on map jump added comp-jump-notice and comp-back-to-record; Map Draw added map-draw-tip)").toBe(7);
   });
 
   it("every <FloatingNotice call site's guarding condition checks `visible` — a future notice added without it fails here", () => {

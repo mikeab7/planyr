@@ -39,7 +39,7 @@ test.describe("NEW-4 · a county outage offers the fallback instead of dead-endi
     await openMap(page);
     expect(Object.keys(await sitesInStore(page))).toHaveLength(0);
 
-    await page.getByTestId("map-toolbar-draw").click();
+    await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
     // A plan opened…
     await expect(page.locator('[data-testid="planner-canvas"]')).toBeVisible({ timeout: 30_000 });
     // …and it is NOT stranded: it carries the map's centre as its anchor, written immediately.

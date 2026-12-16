@@ -14,7 +14,7 @@ const calloutArmed = (p) => armed(p, /^Callout/);
 
 async function withBuildingSelected(page) {
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
   const box = await canvas(page).boundingBox();
   await page.getByRole("button", { name: /^Building$/ }).first().click();
@@ -74,7 +74,7 @@ test.describe("Q arms Callout on the first press around number boxes", () => {
   });
   test("Q mid-draw of another tool switches to Callout", async ({ page }) => {
     await page.goto("/");
-    await page.getByTestId("map-toolbar-draw").click();
+    await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
     const box = await canvas(page).boundingBox();
     await page.keyboard.press("l");
     await page.mouse.click(box.x + 300, box.y + 300);

@@ -16,7 +16,7 @@ const rawEls = (page) => page.evaluate(() => {
 const rot = (x, y, deg) => { const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return { x: x * c - y * s, y: x * s + y * c }; };
 
 async function drawBuilding(page) {
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   const svg = page.getByTestId("planner-canvas");
   await expect(svg).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: /^Building$/ }).first().click();
@@ -90,7 +90,7 @@ test.describe("Fit the biggest building — Use this (logged out)", () => {
     await armPlannerHooks(page);
     await page.goto("/");
     await openModule(page, "site-planner");
-    await page.getByTestId("map-toolbar-draw").first().click();
+    await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
     await expect(page.getByTestId("planner-canvas")).toBeVisible({ timeout: 15000 });
     const before = await rawEls(page);
     expect(before.filter((e) => e.type === "building").length).toBe(0);
