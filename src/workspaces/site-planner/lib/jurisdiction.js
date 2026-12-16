@@ -77,6 +77,10 @@ import { classifyCityLimit, CITY_LIMIT_CLASSES, dominantClass } from "./cityLimi
 // tolerance (roads). `fields` maps the source's column names to our internal keys.
 // A row with `unavailable:true` (no public endpoint yet) degrades gracefully.
 // ---------------------------------------------------------------------------
+/* Census rows (countyUs, consUs, cityUs, townUs) answered WITHOUT the LSADC / NAME columns for about an hour on 2026-12-16 (build b8ac2d7 to 3a9e832) and that was cached for up to 30 days;
+ * their keys carry a revision so those incomplete copies are never read again. */
+const censusCacheRev = (id) => (/^(countyUs|consUs|cityUs|townUs)$/.test(id) ? ":f2" : "");
+
 export const JURISDICTION_SOURCES = {
   county: {
     id: "county", role: "county", label: "County", kind: "polygon",
@@ -1288,7 +1292,7 @@ export function identifySource(source, geom, opts = {}) {
   const where = geom.points ? "mpt:" + ringKey(geom.points)
     : geom.ring ? "poly:" + ringKey(geom.ring)
     : Number(geom.lng).toFixed(4) + "," + Number(geom.lat).toFixed(4);
-  const key = "juris:" + source.id + ":" + where;
+  const key = "juris:" + source.id + censusCacheRev(source.id) + ":" + where;
   const fetcher = async () => {
     // NEW-4 — fit the request to the URL ceiling before anything is sent. A ring that overflows it
     // comes back as an HTML 404 that parses as "this layer has nothing here".
@@ -1643,7 +1647,7 @@ export function identifyCityShares(src, rings, ref, opts = {}) {
   if (!ring) return Promise.resolve(null);
   // NEW-1 — an ETJ answer netted against city limits is a different quantity from the raw one cached before; its own key.
   const net = src.role === "etj" && typeof opts.clipOutFn === "function";
-  const key = "jurshare:" + src.id + (net ? ":net1" : "") + ":" + ringKey(rings.flat());
+  const key = "jurshare:" + src.id + censusCacheRev(src.id) + (net ? ":net1" : "") + ":" + ringKey(rings.flat());
   /* ⛔ ONE COMPUTE PER (cache, key) AT A TIME. The header badge and the drainage authority both ask for the same share the
    * moment a plan opens, and `cache.swr` only dedupes a FETCH (via the shared request coalescer), not the clipper work that
    * follows it — so a cold open measured the same city boundary being dissolved twice, back to back. A second caller now
