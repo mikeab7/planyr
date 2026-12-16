@@ -30,6 +30,12 @@ const alongLen = (h, side, k) => {
   const rel = (((k.rot - h.rot) % 360) + 360) % 360, cross = Math.min(Math.abs(rel - 90), Math.abs(rel - 270)) < 45;
   return (side === "top" || side === "bottom") ? (cross ? k.h : k.w) : (cross ? k.w : k.h);
 };
+const endsOf = (h, side, k) => {
+  const r = (h.rot * Math.PI) / 180, dx = k.cx - h.cx, dy = k.cy - h.cy, lx = dx * Math.cos(r) + dy * Math.sin(r), ly = -dx * Math.sin(r) + dy * Math.cos(r);
+  const c = (side === "top" || side === "bottom") ? lx : ly, L = alongLen(h, side, k);
+  return { lo: Math.round(c - L / 2), hi: Math.round(c + L / 2) };
+};
+const heldEnd = async (page, pick, side, end) => { const h = await hostOf(page); const k = (await plan(page)).find(pick); const e = endsOf(h, side, k); return end === "plus" ? e.lo : e.hi; };
 const wallOf = (h, side) => ((side === "top" || side === "bottom") ? h.w : h.h);
 const over = async (page, pick, side) => { const h = await hostOf(page); const k = (await plan(page)).find(pick); return k ? Math.round(alongLen(h, side, k) - wallOf(h, side)) : null; };
 
@@ -44,10 +50,13 @@ for (const deg of [0, 315]) for (const end of ["plus", "minus"]) {
     const isCourt = (e) => !!e.truckCourt, isTrailer = (e) => e.type === "trailer" && !!e.forCourt;
     await expect.poll(async () => !!(await plan(page)).find(isTrailer)).toBe(true);
     const court0 = (await plan(page)).find(isCourt);
+    const held0 = await heldEnd(page, isCourt, side, end);
     await dragWallLayerEnd(page, await hostOf(page), side, court0, end, -120);           // grow OUT past the corner
     await expect.poll(() => over(page, isCourt, side), { message: "the court runs past the corner" }).toBeGreaterThan(60);
+    expect(await heldEnd(page, isCourt, side, end), "only the GRABBED end moves; the other end stays put").toBe(held0);
     const grown = await over(page, isCourt, side);
     await expect.poll(() => over(page, isTrailer, side), { message: "its trailer parking follows" }).toBe(grown);
+    expect(await heldEnd(page, isTrailer, side, end), "the trailer parking keeps the same held end").toBe(held0);
     await page.waitForTimeout(1500);
     await page.reload();
     await expect.poll(() => over(page, isCourt, side), { timeout: 20000, message: "kept through a reload" }).toBe(grown);
@@ -65,11 +74,26 @@ for (const deg of [0, 315]) for (const end of ["plus", "minus"]) {
     await addWallLayer(row, "court");
     const isCourt = (e) => !!e.wallCourt;
     await expect.poll(async () => !!(await plan(page)).find(isCourt)).toBe(true);
+    const held0 = await heldEnd(page, isCourt, side, end);
     await dragWallLayerEnd(page, await hostOf(page), side, (await plan(page)).find(isCourt), end, -120);
     await expect.poll(() => over(page, isCourt, side), { message: "the court runs past the corner" }).toBeGreaterThan(60);
+    expect(await heldEnd(page, isCourt, side, end), "only the GRABBED end moves; the other end stays put").toBe(held0);
     const grown = await over(page, isCourt, side);
     await page.waitForTimeout(1500);
     await page.reload();
     await expect.poll(() => over(page, isCourt, side), { timeout: 20000 }).toBe(grown);
+  });
+
+  test(`rot ${deg} · an END-wall TRAILER PARKING row grows only from the grabbed ${end} end, past the corner`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await boot(page, deg);
+    const row = page.locator('[data-testid="wall-row"][data-role="ends"]').first(), side = await row.getAttribute("data-sides");
+    await addWallLayer(row, "trailer");
+    const isTr = (e) => e.type === "trailer" && !!e.wallTrailer;
+    await expect.poll(async () => !!(await plan(page)).find(isTr)).toBe(true);
+    const held0 = await heldEnd(page, isTr, side, end);
+    await dragWallLayerEnd(page, await hostOf(page), side, (await plan(page)).find(isTr), end, -120);
+    await expect.poll(() => over(page, isTr, side), { message: "runs past the corner" }).toBeGreaterThan(60);
+    expect(await heldEnd(page, isTr, side, end), "only the GRABBED end moves").toBe(held0);
   });
 }

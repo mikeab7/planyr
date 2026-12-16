@@ -374,7 +374,13 @@ export function layoutZoneByKind(b, side, i, depths, kinds = [], opts = {}) {
   // it, instead of being forced to the chain span — and keeps the END IT WAS ANCHORED FROM, instead
   // of re-centring on its wall (NEW-1). Absent anchor/offset ⇒ centred ⇒ the pre-NEW-1 behaviour to
   // the foot. The anchor COMPOSES with the bump-out trim (`chainShift`), it never replaces it.
-  const { along, shift: alongShift } = anchoredAlongSpan({
+  // Owner 2026-12-16 — a zone with no length of its own TRACKS the chain span exactly. Re-clamping it to the wall here
+  // re-centred a court dragged past the building's corner (its span is wider than the wall, so the clamp window
+  // collapsed to the wall's centre): "it expands it from the center out in both directions". A chain span that fits
+  // the wall is unchanged by this (the clamp was a no-op there).
+  const ownLen = Number(opts.alongs && opts.alongs[i]);
+  const tracks = !(Number.isFinite(ownLen) && ownLen > 0) && chainAlong > fullAlong;
+  const { along, shift: alongShift } = tracks ? { along: chainAlong, shift: chainShift } : anchoredAlongSpan({
     stored: opts.alongs && opts.alongs[i],
     anchor: opts.anchors && opts.anchors[i],
     off: opts.offs && opts.offs[i],
