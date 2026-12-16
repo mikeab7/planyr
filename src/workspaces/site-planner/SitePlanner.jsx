@@ -24806,7 +24806,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const b = chain ? els.find((x) => x.id === selEl.attachedTo && !x.points) : null;
                     const side = b ? zoneSideOf(els, selEl) : null;
                     const along = side === "top" || side === "bottom";
-                    const curLen = chain && b && side ? Math.round(along ? selEl.w : selEl.h) : Math.round(selEl.w);
+                    // A trailer zone is laid out with w = length along the wall on EVERY side (dockZones.layoutZoneByKind turns it
+                    // +90° on a side wall), so its length is always w; reading h on a side wall showed the stall depth (live 2026-12-16).
+                    const curLen = Math.round(selEl.w);
                     const faceLen = chain && b && side ? Math.round(courtBumpOpts(els, b, side).faceAlong) : curLen;
                     const courtLen = (() => { const c = chain && b && side ? findCourtIn(els, b, side) : null; return c ? Math.round(along ? c.w : c.h) : faceLen; })();
                     const i = chain ? zoneIndexOf(selEl) : -1;
