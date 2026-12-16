@@ -30,7 +30,9 @@ import { useBottomSheetHeight } from "./bottomSheetTracker.js";
 // Promoted from Toast.jsx's existing dominant values (docs/DESIGN.md — "promote it, don't invent
 // a new one"). NOTICE_Z replaces the 5999/6500/9000 spread with the one z-index every floating
 // app-level notice now shares.
-export const NOTICE_BOTTOM = 18;
+// Owner 2026-12-16: a bottom banner sat ON the map's live coordinates/elevation chip (bottom 8, ~22 tall) and hid it.
+// 40 = that chip's top edge + a gap, so every floating notice clears it on every surface.
+export const NOTICE_BOTTOM = 40;
 export const NOTICE_GAP = 8;
 export const NOTICE_Z = 6500;
 export const NOTICE_MAX_WIDTH = "min(560px, calc(100vw - 16px))";

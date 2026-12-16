@@ -18,7 +18,7 @@ import { wideSupportedForUrl } from "./lib/parcelWideRequest.js";
 import { selectParcelsHintFor } from "./lib/selectParcelsHint.js";
 import { wideViewReady } from "./lib/parcelAreaFieldsLazy.js";
 import { landingView, milesBetween, CLUSTER_RADIUS_MI, locatedPoints } from "./lib/landingView.js";
-import { decideTargetOf, escapeClearsDecideBar, orderVerbs, verbLabel } from "./lib/decideBar.js";
+import { decideTargetOf, escapeClearsDecideBar, escapeLeavesSelectMode, orderVerbs, verbLabel } from "./lib/decideBar.js";
 import { drawClickAction, finishBlocker, drawnSelectionRecord, selectionSummary, drawStatusText, drawTipText, drawKeyAction, parcelOutlinesWanted, readShowParcels, writeShowParcels } from "./lib/mapDrawBoundary.js";
 import { addLocateControl } from "../../shared/map/locateControl.js";
 import { ensureSnapshot, getSnapshot, snapshotVintage, onSnapshotChange, snapshotHitAt as snapshotHitAtLib, preferSnapshotForDisplay } from "./lib/parcelSnapshot.js";
@@ -29,6 +29,7 @@ import { PANE_AREA, PANE_LINE, PANE_AREA_LABEL, PANE_LINE_LABEL } from "./lib/ma
 import { tileCacheLimit } from "./lib/tileBudget.js";
 import { boundTileCache, capTileCache, armBlankTileHeal, throttleTilePruning } from "./lib/tileLifecycle.js";
 import { reportClientEvent } from "../../shared/telemetry/clientErrors.js";
+import { watchForStrayLabels } from "./lib/strayLabelProbe.js";
 import { BASEMAPS, FINDER_BASEMAP_CHOICES, ROAD_NAMES_TILES, SITE_PLAN_BASEMAP, IMAGERY_GRADE, densityTileOptions, siteStack } from "../../shared/basemaps/basemaps.js";
 import { withPlaceholderFallback } from "../../shared/basemaps/placeholderFallback.js";
 // B427410 (×2) — the ONE gate for the "Road names" overlay below, shared with LayerPanel's
@@ -89,7 +90,7 @@ import ContextMenu from "../../shared/ui/ContextMenu.jsx";
 import { startClickAck } from "../../shared/ui/clickAck.js";
 import AnchoredMenu from "../../shared/ui/AnchoredMenu.jsx";
 import FloatingNotice, { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
-import NoticeCard from "../../shared/ui/NoticeCard.jsx";
+import NoticeCard, { HintPill } from "../../shared/ui/NoticeCard.jsx";
 import { ToastHost, useToasts, useToast } from "../../shared/ui/Toast.jsx";
 import { useLayerHiddenToast } from "./lib/useLayerHiddenToast.js";
 // NEW-1 (Imagery & Layers) — what the MAP draws: the saved overlays minus Hide Layers (session-only) minus rows that cannot serve where the map is looking.
@@ -1937,6 +1938,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     const onCoordOut = () => { setHoverLL(null); contourHover(map, null); };
     map.on("click", onClick);
     map.on("zoomend", onZoom);
+    // 2026-12-16 — records any stray "Building …" / area box that appears during a zoom (strayLabelProbe.js).
+    let offProbe = () => {};
+    const onZoomStartProbe = () => { offProbe(); offProbe = watchForStrayLabels(); };
+    map.on("zoomstart", onZoomStartProbe);
     map.on("moveend", onMove);
     map.on("mousemove", onMouseMove);
     map.on("mousemove", onCoordMove);
@@ -1986,7 +1991,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       // vector boundary identify reads. Panning is gated inside attachRasterIdentify.
       identifyOk: () => !selectModeRef.current && !editingNoteRef.current && !drawModeRef.current,
     });
-    return () => { cancelled = true; offTablesMove(); detachRasterIdentify(); detachPermWatch(); map.off("click", onClick); map.off("zoomend", onZoom); map.off("moveend", onMove); map.off("mousemove", onMouseMove); map.off("mousemove", onCoordMove); map.off("mouseout", onCoordOut); map.off("dragstart", onDragStart); map.off("dragend", onDragEnd); map.off("dragstart", markUserMoved); containerEl.removeEventListener("pointerdown", onPress); containerEl.removeEventListener("pointerup", onRelease); containerEl.removeEventListener("pointercancel", onRelease); window.removeEventListener("pointerup", onRelease); window.removeEventListener("pointercancel", onRelease); containerEl.removeEventListener("wheel", markUserMoved); detachFreeWheel(); detachLockstep(); if (typeof window !== "undefined" && window.__mapFinderMap === map) window.__mapFinderMap = null; map.remove(); mapRef.current = null; };
+    return () => { cancelled = true; offTablesMove(); detachRasterIdentify(); detachPermWatch(); map.off("click", onClick); map.off("zoomend", onZoom); map.off("zoomstart", onZoomStartProbe); offProbe(); map.off("moveend", onMove); map.off("mousemove", onMouseMove); map.off("mousemove", onCoordMove); map.off("mouseout", onCoordOut); map.off("dragstart", onDragStart); map.off("dragend", onDragEnd); map.off("dragstart", markUserMoved); containerEl.removeEventListener("pointerdown", onPress); containerEl.removeEventListener("pointerup", onRelease); containerEl.removeEventListener("pointercancel", onRelease); window.removeEventListener("pointerup", onRelease); window.removeEventListener("pointercancel", onRelease); containerEl.removeEventListener("wheel", markUserMoved); detachFreeWheel(); detachLockstep(); if (typeof window !== "undefined" && window.__mapFinderMap === map) window.__mapFinderMap = null; map.remove(); mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -4483,6 +4488,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   const escapeFactsRef = useRef(null);
   escapeFactsRef.current = {
     decideTarget,
+    selectMode,
+    leaveSelectMode: () => setSelectMode(false),
     mapShown: !!(visible && isActive),
     ownedElsewhere: !!(
       recordMenuOpen || statusMenu || compMenu || locateNotice || editingNote || renaming ||
@@ -4499,7 +4506,9 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const typing = isTextControl(ae) || (!!ae && PICKER_TAGS.includes(ae.tagName));
       // A modal dialog (any surface's) keeps its own Escape.
       const modalOpen = !!document.querySelector('[aria-modal="true"]');
-      if (!escapeClearsDecideBar({ decideTarget: f.decideTarget, mapShown: f.mapShown, typing, ownedElsewhere: f.ownedElsewhere || modalOpen })) return;
+      const owned = f.ownedElsewhere || modalOpen;
+      if (escapeLeavesSelectMode({ selectMode: f.selectMode, decideTarget: f.decideTarget, mapShown: f.mapShown, typing, ownedElsewhere: owned })) { f.leaveSelectMode(); return; }
+      if (!escapeClearsDecideBar({ decideTarget: f.decideTarget, mapShown: f.mapShown, typing, ownedElsewhere: owned })) return;
       f.clear();
     };
     window.addEventListener("keydown", onKey);
@@ -5916,8 +5925,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         )}
         {visible && isActive && !err && selectMode && (
           <FloatingNotice maxWidth="min(420px, calc(100vw - 16px))">
-            <div data-testid="select-parcels-tip" style={{ background: "var(--surface-overlay)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, padding: "6px 11px", fontSize: FONT_SIZE.control, color: PAL.ink, lineHeight: 1.4, pointerEvents: "none" }}>
-              {/* NEW-5 (B849588) — "Click a lot on the map" is the same phrase the Site Planner's
+            {/* NEW-5 (B849588) — "Click a lot on the map" is the same phrase the Site Planner's
                   empty state and its Parcel tools ▾ menu use for this same job (get a parcel from
                   county records), so it reads as one door with one name across all three surfaces.
                   B1427664 — a THIRD line, between the other two: past the outline zoom but the
@@ -5928,14 +5936,13 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
               {(() => {
                 const h = selectParcelsHintFor({ zoom, outlineSources, outlineFloor, wideBusy, wideRefused, slowLoading: slowDisplayKeys.size > 0 });
                 return (
-                  <span data-hint-stage={h.key} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: h.strong ? 600 : 400 }}>
-                    <SelectParcelsHintIcon kind={h.icon} />
-                    <span>{h.text}</span>
-                  </span>
+                  <HintPill data-testid="select-parcels-tip" data-hint-stage={h.key} icon={<SelectParcelsHintIcon kind={h.icon} />}
+                    style={{ background: "var(--surface-overlay)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, color: PAL.ink, fontWeight: h.strong ? 600 : 400, pointerEvents: "none" }}>
+                    {h.text}
+                  </HintPill>
                 );
               })()}
-            </div>
-          </FloatingNotice>
+            </FloatingNotice>
         )}
 
         {/* NEW-4 — the locate button's own "blocked" message, anchored to the button itself
