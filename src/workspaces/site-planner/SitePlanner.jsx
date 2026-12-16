@@ -10389,10 +10389,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // placeholder even though its bytes sit in IndexedDB. The patch is safe across re-runs (it only fills an
     // overlay that's still present and still src-less), so no `cancelled` flag is needed.
     (async () => {
-      for (const o of missing) {
+      // Read every local IndexedDB copy at once (not one after another) so several overlays on a plan
+      // fill in together instead of queueing; a failed read just means "no local copy" for that one.
+      const localCopies = await Promise.all(missing.map((o) => (o.idbKey && idbAvailable() ? Promise.resolve(idbGet(o.idbKey)).catch(() => null) : null)));
+      for (const [mi, o] of missing.entries()) {
         try {
-          let cached = null;
-          if (o.idbKey && idbAvailable()) cached = await idbGet(o.idbKey); // B474 — local IndexedDB cache first (fast, offline)
+          let cached = localCopies[mi] || null; // B474 — local IndexedDB cache first (fast, offline)
           if (cached) { setSheetOverlays((arr) => arr.map((x) => (x.id === o.id && !x.src ? { ...x, src: cached } : x))); continue; }
           const key = o.storageKey || "";
           let res = { data: null, missing: false }; // B785 — discriminated: { data, missing } so we know WHY a fetch failed
@@ -17357,6 +17359,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           // docs/incidents/INCIDENT-2026-08-13-shared-asset-delete.md) was the References panel's own ✕ —
           // the canvas placeholder gave no hint that existed, so an unrecoverable reference read as a
           // permanently-stuck error with no way out except re-adding a file the owner may not have.
+          // Michael 2026-12-16 — while the raster is genuinely in flight draw NOTHING loud: no white
+          // fill, no dashed selection-style outline, no text. Just a hairline outline and a small
+          // spinner in the corner, never interactive (a terminal failure below still offers re-add).
+          if (ovLoading) {
+            const sx = tl.x + 14, sy2 = tl.y + 14;
+            return (<g data-export="skip" data-overlay-loading={o.id} pointerEvents="none">
+              <rect x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke={PAL.muted} strokeOpacity={0.35} strokeWidth={1} />
+              <path d={`M ${sx + 7} ${sy2} A 7 7 0 0 1 ${sx} ${sy2 + 7}`} fill="none" stroke={PAL.muted} strokeOpacity={0.6} strokeWidth={2} strokeLinecap="round">
+                <animateTransform attributeName="transform" type="rotate" from={`0 ${sx} ${sy2}`} to={`360 ${sx} ${sy2}`} dur="0.9s" repeatCount="indefinite" />
+              </path>
+            </g>);
+          }
           return (<g data-export="skip"
             /* NEW-1 (B1253248) — this broken-reference placeholder is standalone chrome, unrelated
                to any element, and was interactive regardless of tool: a placement click that landed

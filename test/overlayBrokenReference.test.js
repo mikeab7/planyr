@@ -83,3 +83,14 @@ describe("(2) the confirmed-dead-storageKey heal fires whether or not the record
     expect(!!preFixWouldHeal).toBe(false); // proves the guard this test replaces was the bug
   });
 });
+
+describe("(3) the in-flight 'Loading drawing…' state is quiet (2026-12-16)", () => {
+  const i = src.indexOf("if (ovLoading) {");
+  const block = src.slice(i, src.indexOf("return (<g data-export=\"skip\"\n            /*", i));
+  it("draws no white fill, no dashed outline, no text, and takes no clicks", () => {
+    expect(i).toBeGreaterThan(-1);
+    expect(block).toMatch(/fill="none"/);
+    expect(block).not.toMatch(/strokeDasharray|<text|fbf3ee/);
+    expect(block).toMatch(/pointerEvents="none"/);
+  });
+});
