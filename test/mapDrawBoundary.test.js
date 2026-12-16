@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs"; // source-scan: guards the MapFinder wiring a pure test cannot see (Draw no longer opens a blank plan, click routing order, no view move)
 import {
   drawClickAction, outlineCrossesItself, finishBlocker, drawnSelectionRecord, isDrawnRecord, selectionSummary,
-  drawStatusText, drawTipText, drawKeyAction, parcelOutlinesWanted, readShowParcels, writeShowParcels, SHOW_PARCELS_KEY,
+  drawStatusText, drawTipText, drawTooFarOut, DRAW_ZOOM_NOTE, drawKeyAction, parcelOutlinesWanted, readShowParcels, writeShowParcels, SHOW_PARCELS_KEY,
   CLOSE_SNAP_PX, DUPLICATE_PX,
 } from "../src/workspaces/site-planner/lib/mapDrawBoundary.js";
 import { originKind } from "../src/workspaces/site-planner/lib/parcelOrigin.js";
@@ -113,6 +113,20 @@ describe("parcelOutlinesWanted / Show parcels preference", () => {
     expect(drawTipText(0, true)).toMatch(/^Tap/);
     expect(drawTipText(3, true)).toMatch(/Finish/);
   });
+  it("too far out uses the SAME cutoff as Select parcels, says zoom in, and the click handler refuses before adding a corner", async () => {
+    const { SELECT_MIN_ZOOM } = await import("../src/workspaces/site-planner/lib/selectParcelsHint.js");
+    expect(drawTooFarOut(SELECT_MIN_ZOOM - 1)).toBe(true);
+    expect(drawTooFarOut(SELECT_MIN_ZOOM)).toBe(false);
+    expect(drawTooFarOut(null)).toBe(false);
+    expect(drawTipText(0, false, true)).toBe("Zoom in to draw");
+    expect(drawTipText(4, true, true)).toBe("Zoom in to draw");
+    expect(DRAW_ZOOM_NOTE).toMatch(/Zoom in/);
+    const src = readFileSync(new URL("../src/workspaces/site-planner/MapFinder.jsx", import.meta.url), "utf8");
+    expect(src).not.toMatch(/const SELECT_MIN_ZOOM\s*=/); // one cutoff, owned by selectParcelsHint.js
+    const h = src.slice(src.indexOf("drawClickRef.current = (e) =>"));
+    expect(h.indexOf("drawTooFarOut(map.getZoom())")).toBeGreaterThan(-1);
+    expect(h.indexOf("drawTooFarOut(map.getZoom())")).toBeLessThan(h.indexOf("drawClickAction("));
+  });
   it("status words", () => {
     expect(drawStatusText(0)).toMatch(/first corner/);
     expect(drawStatusText(1)).toBe("Drawing… 1 point");
@@ -129,7 +143,8 @@ describe("MapFinder wiring (source scan)", () => {
   });
   it("while drawing every map click is a corner, routed BEFORE Select parcels' lot pick", () => {
     const a = mf.indexOf("if (drawModeRef.current) { drawClickRef.current");
-    const b = mf.indexOf("if (selectModeRef.current) {\n        // B2335056");
+    // the lot-pick branch is the FIRST `if (selectModeRef.current) {` that opens with a comment (its comment text changes: B2335056, then the 2026-12-16 continent-view note)
+    const b = mf.search(/if \(selectModeRef\.current\) \{\n\s*(\/\/|\/\*)/);
     expect(a).toBeGreaterThan(-1);
     expect(b).toBeGreaterThan(a);
   });
