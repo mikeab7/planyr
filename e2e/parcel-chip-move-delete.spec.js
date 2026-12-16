@@ -135,7 +135,9 @@ test.describe("NEW-4 — the parcel acreage chip can be moved and hidden", () =>
     await page.mouse.move(at.x, at.y);
     await page.waitForTimeout(200);
     await page.mouse.click(at.x, at.y, { button: "right" });
-    const hide = page.getByRole("button", { name: /hide acreage label|hide label/i }).first();
+    // B2416672 (2026-10-22, merge 3f67ebf): the map right-click now opens the ONE parcel menu
+    // (ParcelContextMenu on the shared ContextMenu primitive), whose rows are role="menuitem".
+    const hide = page.getByRole("menuitem", { name: /hide acreage label|hide label/i }).first();
     await expect(hide).toBeVisible({ timeout: 5_000 });
     await hide.click();
     await page.waitForTimeout(300);
@@ -158,7 +160,7 @@ test.describe("NEW-4 — the parcel acreage chip can be moved and hidden", () =>
     await page.mouse.move(at.x, at.y);
     await page.waitForTimeout(200);
     await page.mouse.click(at.x, at.y, { button: "right" });
-    await page.getByRole("button", { name: /hide acreage label|hide label/i }).first().click();
+    await page.getByRole("menuitem", { name: /hide acreage label|hide label/i }).first().click(); // B2416672: menu rows are menuitems
     await expect(chips(page)).toHaveCount(0);
     await page.keyboard.press("Control+z");
     await expect(chips(page)).toHaveCount(1);

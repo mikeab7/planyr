@@ -38,7 +38,10 @@ const RING = [{ x: 120, y: 80 }, { x: 720, y: 80 }, { x: 720, y: 480 }, { x: 120
 const unlocatedSite = () => ({
   id: SITE_ID, groupId: SITE_ID, site: "Offline draw", name: "Concept A",
   origin: null, county: null,
-  parcels: [{ id: P1, points: RING, locked: true }],
+  // `source: "drawn"` is the stamp the draw tool puts on a hand-digitised outline. B2194738 made "Drawn"
+  // need that POSITIVE evidence (an unstamped lot reads as unknown and shows no provenance chip), so the
+  // seed carries it, exactly as a parcel drawn with the GIS down does.
+  parcels: [{ id: P1, points: RING, locked: true, source: "drawn" }],
   els: [], measures: [], callouts: [], markups: [], settings: {}, updatedAt: Date.now(),
 });
 
