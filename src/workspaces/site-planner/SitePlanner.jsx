@@ -3641,8 +3641,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // Put one applyRemoteRow instruction onto the canvas. The engine already updated its shadow, so
   // the autosave-effect diff that this setState triggers sees the element as unchanged (no echo
   // commit). Insertion respects the collection's z (byZ reads z, not array position).
+  const lastRemoteElAtRef = useRef(0); // B2671410 — when a remote row last landed on the canvas (read by the overlay-edit instrument below)
   const applyRemoteInstr = (instr) => {
     if (!instr || instr.action === "ignore") return;
+    lastRemoteElAtRef.current = Date.now();
     const setter = { el: setElsRaw, markup: setMarkups, measure: setMeasures, callout: setCallouts, parcel: setParcels }[instr.kind];
     if (!setter) return;
     setter((a) => applyInstrToList(a, instr));
@@ -3665,6 +3667,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * Deferred while a gesture is in flight (`busyRef`): the drag owns the canvas until pointer-up and
    * its own refit keeps the assembly together; `flushElems` re-runs the check at that boundary, and
    * the write-side guard in `reconcileElems` re-runs it before anything reaches the wire. */
+  /* B2671410 (owner 2026-12-16, "the paving corners flash a second or two after I move the overlay") — INSTRUMENT. Moving an overlay edits no element, so
+   * nothing drawn should change for the next several seconds; an `els` change inside that window is the flash. Read-only: remembers when the overlays last
+   * changed, and when `els` then changes inside the window reports WHICH elements and WHICH keys moved and whether a remote row / the heal caused it. */
+  const lastOverlayEditAtRef = useRef(0), prevElsForOverlayRef = useRef(els), overlayEditSeenRef = useRef(sheetOverlays);
+  useEffect(() => { if (overlayEditSeenRef.current !== sheetOverlays) { overlayEditSeenRef.current = sheetOverlays; lastOverlayEditAtRef.current = Date.now(); } }, [sheetOverlays]);
+  useEffect(() => {
+    const prev = prevElsForOverlayRef.current; prevElsForOverlayRef.current = els;
+    const since = Date.now() - lastOverlayEditAtRef.current;
+    if (!lastOverlayEditAtRef.current || since > 8000 || prev === els || busyRef.current) return;
+    try {
+      const byId = new Map(prev.map((x) => [x.id, x])), changed = [];
+      for (const x of els) { const o = byId.get(x.id); if (o === x) continue; if (!o) { changed.push({ id: x.id, type: x.type, added: true }); continue; }
+        const keys = Object.keys(x).filter((k) => JSON.stringify(x[k]) !== JSON.stringify(o[k])).slice(0, 6); if (keys.length) changed.push({ id: x.id, type: x.type, keys }); }
+      if (changed.length) reportClientEvent("els-changed-after-overlay-edit", "drawn elements changed shortly after an overlay edit (the paving flash)", { id: siteId, afterMs: since, remoteMsAgo: lastRemoteElAtRef.current ? Date.now() - lastRemoteElAtRef.current : null, count: changed.length, changed: changed.slice(0, 12) });
+    } catch (_) { /* instrument only */ }
+  }, [els]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (busyRef.current) return;
     const guarded = assemblyGuard(els, "canvas");
