@@ -6,90 +6,90 @@
   "surfaces": {
     "map-landing": {
       "light": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "dark": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       }
     },
     "site-planner-header": {
       "light": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "dark": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       }
     },
     "site-planner-left-rail": {
       "light": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "dark": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       }
     },
     "library": {
       "light": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "dark": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-16",
+        "approvedCommit": "78668e481",
+        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
       }
     }
   }

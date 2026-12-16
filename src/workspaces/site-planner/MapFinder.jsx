@@ -13,6 +13,8 @@ import "leaflet/dist/leaflet.css";
 import { COUNTIES, COUNTIES_MAP, stackRuleForCounty, candidateCountiesForPoint, lineNeighbourKeysForPoint, silentServerPhrase, sourceDisplayName, countyForView, countyKeyForName, countyKeyForNameLoaded, onParcelTablesLoaded, STATEWIDE_KEYS, SNAPSHOT_COUNTIES, isStatewideLayerUrl, trimLayerUrl, loadCountyPolygons, countyIdentity, ensureCountyGeometryAt, countyBboxIntersectsView, displaySourcesForView, statewideKeysForState, statewideBackupScope, displayFloorForView, displayMinZoomOf } from "./lib/counties.js";
 import { useParcelTablesVersion } from "./lib/useParcelTablesVersion.js";
 import { parcelGapNotice } from "./lib/parcelGaps.js";
+import { installCompactAttribution } from "../../shared/map/compactAttribution.js";
+import { WIDE_ABS_MIN_ZOOM } from "./lib/parcelWideRequest.js";
 import ParcelRequestLink from "./components/ParcelRequestLink.jsx";
 import { wideSupportedForUrl } from "./lib/parcelWideRequest.js";
 import { selectParcelsHintFor } from "./lib/selectParcelsHint.js";
@@ -576,6 +578,7 @@ const SUPPLY_CHOICES = [
  * so a coarse pointer up to 900 wide gets the phone chrome too. */
 const LAYERS_START_CLOSED_QUERY = "(max-width: 760px), (max-height: 500px) and (pointer: coarse), (max-width: 900px) and (pointer: coarse)";
 
+const SELECT_MIN_ZOOM = 10; // below this a Select-parcels click means no one lot (2026-12-16)
 function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatus = {}, setLayerStatus, sites = [], allSites = null, parcelSummary = null, lastEditedByGroup = null, activeSiteId, onOpenSite, onDeleteSite, onSetStatus, onSetDates, onRenameSite, onSharedChange, onUseParcels, onSkip, comps = [], onPlaceComp, onCompClick, pendingCompAnchor = null, onCompAnchorConsumed, focusCompId = null, focusCompReveal = false, onCompFocusHandled, onCompsChange, onOpenReviewInDocReview, focusMissingLocations = null }) {
   const elRef = useRef(null);
   useNoticeAnchor(elRef); // floating banners centre on the map (owner, 2026-11-30)
@@ -1755,6 +1758,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     /* B2426464 ×2 — fadeAnimation:false: a tile level revealed while its tiles are still fading in is not drawn, so the NEXT zoom
        (the next wheel notch) started its frames late and slid off the imagery; see shared/map/steadyZoomLevels.js. */
     const map = L.map(elRef.current, { zoomControl: false, minZoom: 3, maxZoom: 21, fadeAnimation: false, ...FREE_ZOOM_OPTIONS }).setView(cfg.center, cfg.zoom);
+    installCompactAttribution(map); // 2026-12-16 — one short credit line + an "ⓘ Sources" toggle, never the wall of every county's credit
     const detachFreeWheel = attachFreeWheelZoom(L, map); // NEW-1 — pinch lands where the fingers stop; a wheel notch stays one level
     const detachLockstep = lockstepZoomAnimation(map); // B2426464 ×3 — every layer moves together through a zoom (shared/map/lockstepZoom.js)
     if (typeof window !== "undefined" && window.__PLANYR_E2E) window.__mapFinderMap = map;
@@ -1808,6 +1812,9 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       }
       // NEW-1 — ring at the cursor the moment the click lands; handleClick clears it on every exit.
       if (selectModeRef.current) {
+        /* 2026-12-16 — a click from the whole-continent view lands on thousands of lots at once: it used to route to every county there
+         * (lag) and name whatever county sat under the cursor ("Rapides Parish has no parcel map…"). Too far out to mean one lot: say so. */
+        if (map.getZoom() < SELECT_MIN_ZOOM) { setErr("Zoom in closer to pick a lot."); return; }
         // B2335056 — the ring rides the tapped LAT/LNG, re-projected on every map move/zoom, not the screen pixel.
         const track = {
           project: () => { const r = containerEl.getBoundingClientRect(); const pt = map.latLngToContainerPoint(e.latlng); return [r.left + pt.x, r.top + pt.y]; },
@@ -3103,7 +3110,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     const map = mapRef.current;
     if (!map || !selectModeRef.current) return;
     const b = map.getBounds();
-    const want = new Set(displaySourcesForView({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() }));
+    /* 2026-12-16 — below the wide floor NO county draws a lot line (WIDE_ABS_MIN_ZOOM), yet every county in a continental view used to get its
+     * layer built, its service metadata fetched and its credit added. Out there the wanted set is empty (which also drops their credits). */
+    const tooFar = map.getZoom() < WIDE_ABS_MIN_ZOOM;
+    const want = new Set(tooFar ? [] : displaySourcesForView({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() }));
     // A county whose own live layer failed is backed by its state's statewide composite (the
     // composite is otherwise drawn only where no county source exists — one source per area).
     downDisplaysRef.current.forEach((k) => {
@@ -3117,11 +3127,11 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       snapshotsWarmedRef.current.add(c);
       ensureSnapshot(c).catch(() => {});
     });
-    setOutlineFloor(Math.max(PARCEL_MINZOOM, displayFloorForView({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() })));
+    setOutlineFloor(tooFar ? PARCEL_MINZOOM : Math.max(PARCEL_MINZOOM, displayFloorForView({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() })));
     setOutlineSources([...want].filter((k) => COUNTIES_MAP[k] && !COUNTIES_MAP[k].statewide).map((k) => ({ floor: Math.max(PARCEL_MINZOOM, displayMinZoomOf(k)), wide: wideSupportedForUrl(layerUrlsRef.current[k] || COUNTIES_MAP[k].layerUrl) })));
     Object.keys(displaysRef.current).forEach((k) => { if (!want.has(k)) removeDisplay(k); });
     // A statewide BACKUP draws only the counties whose own live source failed, never the whole view (V1475200 follow-up).
-    const base = displaySourcesForView({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
+    const base = tooFar ? [] : displaySourcesForView({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
     const scopeBackups = () => Object.entries(displaysRef.current).forEach(([k, l]) => {
       // keyed by the composite's own key — an alias (a county parked on the same URL) would answer "primary" for the same layer
       if (COUNTIES_MAP[k] && COUNTIES_MAP[k].statewide && l && typeof l.setCountyScope === "function") l.setCountyScope(statewideBackupScope(k, base, [...downDisplaysRef.current]));
