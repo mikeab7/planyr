@@ -48,6 +48,29 @@ export function roadPill({ roadWidth, xsectionWidth } = {}) {
 }
 
 /**
+ * What the Road tool will draw, from the tool's own settings: ONE answer shared by the live preview and
+ * finishRoad, so the "N′ wide" text can never disagree with the road that gets placed. A designed
+ * cross-section wins over the plain width (its curb-to-curb pavement), exactly as roadPill does.
+ *   → { travelW, rowFt|null, fromSection } — `rowFt` is the DESIGNATED right-of-way only (never a guess).
+ */
+export function roadDrawSpec({ roadWidth, xsection, seed, curbToCurb, designatedRow } = {}) {
+  if (seed && seed.xsection) xsection = seed.xsection;
+  if (xsection) {
+    const w = Math.max(1, +curbToCurb(xsection) || 0);
+    const row = designatedRow ? designatedRow(xsection) : null;
+    return { travelW: w, rowFt: row, fromSection: true };
+  }
+  const w = seed && +seed.travelW > 0 ? +seed.travelW : (roadWidth !== "free" && +roadWidth > 0 ? +roadWidth : 24);
+  return { travelW: w, rowFt: null, fromSection: false };
+}
+
+/** "60′ wide · 100′ ROW · 125′ long" — says which width it means (pavement) and shows the ROW when designated. */
+export function roadDrawLabel({ travelW, rowFt, lengthFt }) {
+  const f = (n) => `${Math.round(n)}′`;
+  return `${f(travelW)} wide${rowFt ? ` · ${f(rowFt)} ROW` : ""} · ${f(lengthFt)} long`;
+}
+
+/**
  * The Parking row's pill. Car parking shows the stall (W×D); with trailer parking remembered as the
  * row's kind it shows the trailer stall instead, because that is what a press of the row arms.
  */
