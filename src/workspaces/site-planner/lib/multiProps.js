@@ -74,10 +74,23 @@ const PARKING = [
   ROTATION,
 ];
 
+// Trailer parking panel option A (owner 2026-12-16): one depth (Stall depth) + a Rows count, editable on every selected row
+// at once ("if I click multiple trailer parking, then I should be able to edit all their rows at once"). The overall depth
+// follows from them (lib/trailerPanel.js through the planner's setTrailerShape), never typed. A drawn-outline (polygon)
+// row has no rows to count: its stall spec is still written through setTrailerSpec.
+const shapeOf = (el, ctx) => (ctx.trailerShape ? ctx.trailerShape(el) : null);
 const TRAILER = [
-  num("trailerL", "Stall depth", "ft", { min: 8, max: 200, step: 1, coarse: 5, applies: () => true, read: (el, ctx) => ctx.cfgOf(el).trailerL, write: (ops, el, v) => ops.setTrailerSpec(el.id, "trailerL", v) }),
+  num("trailerL", "Stall depth", "ft", { min: 8, max: 200, step: 1, coarse: 5, applies: () => true,
+    read: (el, ctx) => { const sh = rect(el) && shapeOf(el, ctx); return sh ? (sh.stallDepth == null ? undefined : Math.round(sh.stallDepth * 100) / 100) : ctx.cfgOf(el).trailerL; },
+    write: (ops, el, v) => (rect(el) && ops.setTrailerShape ? ops.setTrailerShape(el, { stallDepth: v }) : ops.setTrailerSpec(el.id, "trailerL", v)) }),
   num("trailerW", "Stall width", "ft", { min: 4, max: 40, step: 0.5, coarse: 1, applies: () => true, read: (el, ctx) => ctx.cfgOf(el).trailerW, write: (ops, el, v) => ops.setTrailerSpec(el.id, "trailerW", v) }),
-  num("trailerAisle", "Drive lane", "ft", { min: 12, max: 200, step: 1, coarse: 5, applies: (el) => !(el.cfg && el.cfg.single), read: (el, ctx) => ctx.cfgOf(el).trailerAisle, write: (ops, el, v) => ops.setTrailerSpec(el.id, "trailerAisle", v) }),
+  num("trailerAisle", "Drive lane", "ft", { min: 0, max: 200, step: 1, coarse: 5,
+    applies: (el) => (rect(el) ? true : !(el.cfg && el.cfg.single)),
+    read: (el, ctx) => { const sh = rect(el) && shapeOf(el, ctx); return sh ? sh.lane : ctx.cfgOf(el).trailerAisle; },
+    write: (ops, el, v) => (rect(el) && ops.setTrailerShape ? ops.setTrailerShape(el, { lane: v }) : ops.setTrailerSpec(el.id, "trailerAisle", v)) }),
+  num("trailerRows", "Rows", "", { min: 1, max: 12, step: 1, coarse: 1,
+    read: (el, ctx) => { const sh = shapeOf(el, ctx); return sh ? sh.rows : undefined; },
+    write: (ops, el, v) => ops.setTrailerShape && ops.setTrailerShape(el, { rows: v }) }),
   { id: "labelShown", label: "Label", kind: "toggle", applies: () => true, onText: "Shown on the plan", offText: "Hidden", read: (el) => !el.labelHidden,
     write: (ops, el, v) => { if (!el.labelHidden !== !!v) ops.toggleLabel(el.id); } },
   ROTATION,

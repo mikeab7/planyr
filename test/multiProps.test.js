@@ -73,6 +73,30 @@ describe("applyBulk — every unlocked member, same writers as the single panel"
     applyBulk([{ id: "t1", type: "trailer" }, { id: "t2", type: "trailer", labelHidden: true }], field("trailer", "labelShown"), false, l.ops);
     expect(l.calls).toEqual([["label", "t1"]]);
   });
+  it("trailer Rows / Stall depth / Drive lane go through setTrailerShape on EVERY selected row (owner 2026-12-16: edit all their rows at once)", () => {
+    const calls = [];
+    const ops = { setTrailerShape: (el, ch) => calls.push(["shape", el.id, ch]), setTrailerSpec: (id, k, v) => calls.push(["trailer", id, k, v]) };
+    const rows = [{ id: "t1", type: "trailer", w: 600, h: 50 }, { id: "t2", type: "trailer", w: 900, h: 166 }];
+    applyBulk(rows, field("trailer", "trailerRows"), 2, ops);
+    applyBulk(rows, field("trailer", "trailerL"), 50, ops);
+    applyBulk(rows, field("trailer", "trailerAisle"), 70, ops);
+    expect(calls).toEqual([
+      ["shape", "t1", { rows: 2 }], ["shape", "t2", { rows: 2 }],
+      ["shape", "t1", { stallDepth: 50 }], ["shape", "t2", { stallDepth: 50 }],
+      ["shape", "t1", { lane: 70 }], ["shape", "t2", { lane: 70 }],
+    ]);
+    // a drawn-outline row has no rows: its stall depth still goes to the spec writer, and Rows does not apply to it
+    const poly = { id: "tp", type: "trailer", points: [[0, 0], [1, 0], [1, 1]] };
+    calls.length = 0;
+    applyBulk([poly], field("trailer", "trailerL"), 50, ops);
+    expect(calls).toEqual([["trailer", "tp", "trailerL", 50]]);
+    expect(field("trailer", "trailerRows").applies(poly)).toBe(false);
+  });
+  it("trailer Rows reads Mixed when the selected rows differ", () => {
+    const c2 = { ...ctx, trailerShape: (el) => ({ rows: el.h > 100 ? 2 : 1, stallDepth: 50, lane: 60 }) };
+    const rs = readShared([{ id: "a", type: "trailer", w: 1, h: 50 }, { id: "b", type: "trailer", w: 1, h: 166 }], field("trailer", "trailerRows"), c2);
+    expect(rs.mixed).toBe(true);
+  });
   it("rotation turns each bonded assembly ONCE (two fields on one building, or a building + its own field)", () => {
     const { calls, ops } = log();
     const r = applyBulk([park("p1", { attachedTo: "B" }), park("p2", { attachedTo: "B" }), park("p3")], field("parking", "rotation"), 90, ops);

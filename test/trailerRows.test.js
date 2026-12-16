@@ -73,7 +73,7 @@ describe("NEW-1 — the count is the line a shallow row keeps", () => {
   });
 
   it("the canvas label pass is wired to it", () => {
-    expect(SRC).toMatch(/trailerRowLabel\(\{ depthFt: tc\.trailerL/);
+    expect(SRC).toMatch(/trailerRowLabel\(\{ depthFt: trailerStallDepthOf\(el, tc\)/);   // 2026-12-16 — a single row reads its own depth
     expect(SRC).toMatch(/noLeader, keepLine, carto/);
     expect(SRC).toMatch(/noLeader: d\.noLeader, keepLine: d\.keepLine/);
   });
