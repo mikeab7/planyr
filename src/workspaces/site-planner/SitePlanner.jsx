@@ -5915,7 +5915,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * the native path was unreachable (see lib/featureTarget.js). So both routes now call THIS, and
    * there is one decision per family to keep true.
    *
-   *   element  — grouped: drill in. locked: select only. pond: reveal + flash. else: Properties.
+   *   element  — grouped: drill in. pond: reveal + flash. else: Properties.
    *   markup   — locked: select only. else: Properties.
    *   callout  — locked: select only. else the B948 LOCATION split (interior text edits in place,
    *              the border band opens Properties) — which needs the event, hence `e`.
@@ -5932,7 +5932,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       if (!el) return false;
       if (el.groupId) { setMulti([]); setDrillId(t.id); setSel({ kind: "el", id: t.id }); return true; } // B261 drill-in
       setSel({ kind: "el", id: t.id });
-      if (el.locked) return true;                                   // locked features stay select-only
+      /* 2026-12-16 — a LOCKED element opens Properties too: lock only blocks moving/editing on the canvas, and the panel is where Unlock lives
+         (owner: a double-click on any building shows its Properties). Before, it stayed select-only, so the dock kept showing the last lot. */
       if (el.type === "pond") revealPondInspector(t.id); else openInspector(); // B875 keeps its scroll+flash
       return true;
     }
@@ -11096,7 +11097,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // on-canvas text editor — a road's inline label is edited only in the Properties panel's "Inline
     // label" field, per the owner rule). Pointer capture eats the DOM dblclick, so we reconstruct the
     // double-tap here. Groups keep single-click = select-whole-group (drill-in stays in onElDouble).
-    if (!el.groupId && !el.locked && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
+    if (!el.groupId && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
       featureDoubleAction({ kind: "el", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -11457,7 +11458,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
        Routing it through the shared gesture is the general rule this file now enforces: chrome that
        paints above content and stops propagation either gates on its own object being selected, or
        forwards the press to `isDoubleTap` on the underlying feature. */
-    if (!el.groupId && !el.locked && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
+    if (!el.groupId && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
       featureDoubleAction({ kind: "el", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -16311,7 +16312,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           // A GROUPED or LOCKED element is the one case startMoveEl does not pair a double-tap for,
           // so the label keeps pairing it here; every other element pairs inside startMoveEl itself
           // (same key, same wasSel) — asking twice would eat the pair.
-          if ((d.el.groupId || d.el.locked) && isDoubleTap(e, d.el.id, wasSel)) { featureDoubleAction({ kind: "el", id: d.el.id }, e); return; }
+          if (d.el.groupId && isDoubleTap(e, d.el.id, wasSel)) { featureDoubleAction({ kind: "el", id: d.el.id }, e); return; }
           // NEW-2 (2026-10-11) — A PRESS ON A LABEL IS A PRESS ON ITS ELEMENT. This handler used to
           // select and stop there, so a press that began on the sf label and dragged moved nothing
           // (the label stops the event, and nothing else armed the move). It now hands the press to

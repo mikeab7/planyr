@@ -81,3 +81,28 @@ test("Escape and undo after an overlay double-click leave a consistent state", a
   const b = await centre(page, BLD); await twoPresses(page, b.x, b.y);
   expect(await showing(page)).toMatchObject({ props: true, parcel: false });
 });
+
+test("a LOCKED building opens Properties on a double-click, after a lot was double-clicked", async ({ page }) => {
+  await load(page, mk({ bld: { locked: true } }));
+  await twoPresses(page, ...Object.values(await lotEdge(page)));
+  expect(await showing(page)).toMatchObject({ parcel: true });
+  const b = await centre(page, BLD); await twoPresses(page, b.x, b.y);
+  expect(await showing(page)).toMatchObject({ parcel: false, props: true });
+  const b2 = await centre(page, BLD); // …and it did not move
+  expect(Math.abs(b2.x - b.x) + Math.abs(b2.y - b.y)).toBeLessThan(2);
+});
+
+test("a parcel double-click does not leave Edit parcels armed; building and overlay still answer inside Edit parcels", async ({ page }) => {
+  await load(page, mk());
+  await twoPresses(page, ...Object.values(await lotEdge(page)));
+  const edit = T(page, "parcels-edit-btn");
+  if (!(await T(page, "parcel-page").count()) && !(await T(page, "parcels-panel").count())) await page.locator('[data-rail-tab="parcel"]').click();
+  if (await T(page, "parcel-page-back").count()) await T(page, "parcel-page-back").click();
+  await expect(edit).toBeVisible();
+  expect(await edit.getAttribute("aria-pressed"), "a double-click must not arm Edit parcels").not.toBe("true");
+  await edit.click();
+  const b = await centre(page, BLD); await twoPresses(page, b.x, b.y);
+  expect(await showing(page), "building inside Edit parcels").toMatchObject({ parcel: false, props: true });
+  const o = await centre(page, OV); await twoPresses(page, o.x, o.y);
+  expect(await showing(page), "overlay inside Edit parcels").toMatchObject({ overlays: true });
+});
