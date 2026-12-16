@@ -106,11 +106,11 @@ describe("identify + badge — the Georgia acceptance points", () => {
     expect(georgiaConsolidatedFor(["Fulton"])).toBeNull();
     expect(Object.keys(GA_CONSOLIDATED)).toEqual(expect.arrayContaining(["Clarke", "Richmond", "Muscogee", "Bibb"]));
   });
-  it("a point in the GA envelope but in NO Georgia county (SC bank of Augusta) is not Georgia: no badge, no guess", async () => {
+  it("a point in the GA envelope but in NO Georgia county (SC bank of Augusta) is not Georgia: it is South Carolina, answered by the Census rows", async () => {
     const j = await run(NORTH_AUGUSTA_SC, ga(null, null));
-    expect(j.notInGeorgia).toBe(true);
-    expect(j.state).toBeUndefined();
-    expect(formatJurisdictionBadge(j)).toBeNull();
+    expect(j.notInGeorgia).toBeFalsy();
+    expect(j.state).toBe("SC");
+    expect(j.tiger).toBe(true);
   });
   it("a FAILED county lookup is an outage, not 'not Georgia'", async () => {
     const boom = async () => { throw new Error("Failed to fetch"); };

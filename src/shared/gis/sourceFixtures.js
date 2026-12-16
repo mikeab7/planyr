@@ -840,6 +840,30 @@ export const SOURCE_FIXTURES = {
     { label: "Village of Lake Placid", point: [-73.9798, 44.2795], expectMinCount: 1 }, // live: Lake Placid (Town of North Elba)
   ],
   },
+  countyUs: {
+  fixtures: [
+    // NEW-1 (every other state) · U.S. Census TIGERweb counties; three real county-seat points ≥1000 km apart.
+    { label: "Orange County, FL (Orlando)", point: [-81.3792, 28.5383], expectMinCount: 1 },
+    { label: "DuPage County, IL (Naperville)", point: [-88.1473, 41.7508], expectMinCount: 1 },
+    { label: "Suffolk County, MA (Boston)", point: [-71.0589, 42.3601], expectMinCount: 1 },
+  ],
+  },
+  cityUs: {
+  fixtures: [
+    // NEW-1 (every other state) · incorporated places only (FUNCSTAT A/B/C/E): Orlando city, Naperville city, Boston city — measured 2026-12-16.
+    { label: "Orlando, FL", point: [-81.3792, 28.5383], expectMinCount: 1 },
+    { label: "Naperville, IL", point: [-88.1473, 41.7508], expectMinCount: 1 },
+    { label: "Boston, MA", point: [-71.0589, 42.3601], expectMinCount: 1 },
+  ],
+  },
+  townUs: {
+  fixtures: [
+    // NEW-1 (every other state) · ACTIVE county subdivisions only: Naperville township (IL), Hanover town (NH), Greenwich town (CT) — measured 2026-12-16.
+    { label: "Naperville Township, IL", point: [-88.1473, 41.7508], expectMinCount: 1 },
+    { label: "Hanover, NH", point: [-72.2896, 43.7022], expectMinCount: 1 },
+    { label: "Greenwich, CT", point: [-73.6287, 41.0262], expectMinCount: 1 },
+  ],
+  },
   countyOh: {
   fixtures: [
     // NEW-1 (Ohio) · measured 2026-11-29 from a planyr.io origin: all four Warren County points answer "Warren" (fips 39165).
@@ -2271,6 +2295,21 @@ export const SOURCE_DOCS = {
   villageNy: {
   notes:
     "NYS Civil Boundaries Villages (532). A village's own board approves zoning and site plans for land inside it, over the town that holds it.",
+  },
+  countyUs: {
+  notes:
+    "The national fallback county layer (U.S. Census TIGERweb) for every state with no state layer of its own wired. The state is decided by Planyr's own state boundaries, " +
+    "never by this layer's box. Names are the bare BASENAME ('Orange'); a parish or borough still reads as the Census names it.",
+  },
+  cityUs: {
+  notes:
+    "U.S. Census TIGERweb INCORPORATED places for states with no state layer wired. Census-designated places (unincorporated communities) are not in this layer, and a " +
+    "place whose FUNCSTAT is not an active government (A/B/C/E) is withheld. Names carry their legal type so a village and a town of one name stay distinct.",
+  },
+  townUs: {
+  notes:
+    "U.S. Census TIGERweb county subdivisions that GOVERN (townships, towns, boroughs): FUNCSTAT A/B/C/E only. Statistical divisions (S, e.g. Florida's CCDs), " +
+    "fictitious ones that sit under a place (F) and nonfunctioning ones (N) are withheld. A city outranks the township that holds the whole site (#38).",
   },
   countyOh: {
   notes:
