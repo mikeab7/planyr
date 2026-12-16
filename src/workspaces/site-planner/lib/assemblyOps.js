@@ -480,7 +480,7 @@ export const refitChildrenIn = (a, buildingId, nb, kids, opts = {}, settings) =>
         : x));
       next = relayoutSideIn(next, b, side, settings);
     }
-  } else if (resized && (isWallStrip(resized) || resized.sideParkSide)) {
+  } else if (resized && (isWallStrip(resized) || resized.sideParkSide || isFlushKidOfBuilding(next, resized))) {
     // NEW-3 — a wall strip or the parking row itself was resized: re-derive the whole side so the
     // parking stays flush against the strip's new thickness (and the strip back onto its span).
     // A resize of the parking field's RUN is user intent, so the pin rule in relayoutWallKids
@@ -496,6 +496,18 @@ export const refitChildrenIn = (a, buildingId, nb, kids, opts = {}, settings) =>
       if (Math.abs(was.run - now.run) > 0.5) {
         const keys = extentFieldsFor({ run: now.run, alongShift: now.alongShift }, sidewalkSpanForBumps(host, wside, bumpsOfHost(next, host)));
         next = next.map((x) => (x.id === resized.id ? applyZonePatch(x, keys) : x));
+      }
+    }
+    // A rear / end wall's Road or Trailer row (a FLUSH kid) is the same case: once it carries a stored extent a later host refit
+    // re-derived its length from THAT and undid the drag ("I shrink it and it goes back"). Record the dragged run + held end.
+    if (host && host.type === "building" && !host.dogEar && opts.userResize && ownedFlushKid(resized, host)) {
+      const fside = sideOfKid(host, resized);
+      if (fside) {
+        const was = wallKidAlong(host, fside, resized), now = wallKidAlong(host, fside, { ...resized, cx: nb.cx, cy: nb.cy, w: nb.w, h: nb.h });
+        if (Math.abs(was.run - now.run) > 0.5) {
+          const keys = extentFieldsFor({ run: now.run, alongShift: now.alongShift }, sidewalkSpanForBumps(host, fside, bumpsOfHost(next, host)));
+          next = next.map((x) => (x.id === resized.id ? applyZonePatch(x, keys) : x));
+        }
       }
     }
     // NEW-1 — this gesture IS aimed at the row, so it (and only it) may pin an over-length run.
@@ -582,6 +594,7 @@ export const isWallCourt = (x) => !!x && x.type === "paving" && !!x.wallCourt &&
 export const ownedFlushKid = (x, b) => !!x && (x.type === "road" || isWallTrailer(x) || isWallCourt(x)) && x.attachedTo === b.id && !x.points && !x.dogEar
   && !x.noFit && !x.truckCourt && !x.forCourt && !x.forTrailer && !x.prevZone && !isCenterlineRoad(x);
 
+const isFlushKidOfBuilding = (arr, x) => { const h = x && x.attachedTo ? arr.find((y) => y.id === x.attachedTo) : null; return !!h && h.type === "building" && ownedFlushKid(x, h); };
 export const sideParkSideOf = (b, x) => x.sideParkSide || sideOfKid(b, x);
 
 /* Re-lay every wall-hugging child of `b` from the RULE rather than from a remembered box
