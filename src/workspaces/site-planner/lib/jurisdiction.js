@@ -317,7 +317,8 @@ export const JURISDICTION_SOURCES = {
   countyUs: {
     id: "countyUs", role: "county", label: "County", kind: "polygon",
     url: GIS_SOURCES.countyUs.serviceUrl,
-    fields: { name: "BASENAME", fips: "GEOID" },
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
     buildName: tigerCountyName,
     ttl: 30 * 24 * 3600 * 1000,
     sourceName: TIGER_JURISDICTION_SOURCE_NAME,
@@ -326,7 +327,8 @@ export const JURISDICTION_SOURCES = {
   consUs: {
     id: "consUs", role: "city", label: "Consolidated city-county limits", kind: "polygon",
     url: GIS_SOURCES.consUs.serviceUrl,
-    fields: { name: "BASENAME", fips: "GEOID" },
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
     where: GIS_SOURCES.consUs.where,
     buildName: tigerPlaceName,
     municipalTier: "municipality",
@@ -339,7 +341,8 @@ export const JURISDICTION_SOURCES = {
   cityUs: {
     id: "cityUs", role: "city", label: "City limits", kind: "polygon",
     url: GIS_SOURCES.cityUs.serviceUrl,
-    fields: { name: "BASENAME", fips: "GEOID" },
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
     where: GIS_SOURCES.cityUs.where,
     buildName: tigerPlaceName,
     municipalTier: "municipality",
@@ -352,7 +355,8 @@ export const JURISDICTION_SOURCES = {
   townUs: {
     id: "townUs", role: "city", label: "Township / town limits", kind: "polygon",
     url: GIS_SOURCES.townUs.serviceUrl,
-    fields: { name: "BASENAME", fips: "GEOID" },
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
     where: GIS_SOURCES.townUs.where,
     buildName: tigerPlaceName,
     municipalTier: "township",
