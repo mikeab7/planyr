@@ -158,6 +158,14 @@ export const layoutLabelsSolve = (items, opts = {}) => {
     const candidates = [];
     const seenForm = new Set();
     const deepest = Math.max(...capped.map((f) => f.lines.length));
+    /* NEW-2 (2026-12-16) — `oneLine`: ONE string that says everything the stacked label says ("45′ Trailer
+     * Parking · 149 trailers"). It sits BETWEEN the full stack and the dropped-line forms: two lines when
+     * there is room for two, otherwise the whole message on one line, and only then the lone kept line. A
+     * thin strip used to go straight from the stack to the bare count, and two stacked rows whose centres
+     * are closer than a two-line label is tall lost a label to a collision (NEW-1). It never takes the
+     * `keptAlone` spill below — a one-line form that does not fit across the strip steps down to the count. */
+    const oneLineCand = typeof it.oneLine === "string" && it.oneLine ? { rung: "oneline", lines: [it.oneLine], noSpill: true } : null;
+    if (oneLineCand && capped[0] && capped[0].lines.length < 2) { candidates.push(oneLineCand); seenForm.add(`1|${it.oneLine}`); }
     for (let drop = 0; drop < deepest; drop++) {
       for (const f of capped) {
         const lines = takeLines(f.lines, Math.max(1, f.lines.length - drop), it.keepLine);
@@ -165,6 +173,7 @@ export const layoutLabelsSolve = (items, opts = {}) => {
         if (seenForm.has(key)) continue;
         seenForm.add(key);
         candidates.push({ rung: f.rung, lines });
+        if (oneLineCand && drop === 0 && lines.length >= 2 && !seenForm.has(`1|${it.oneLine}`)) { candidates.push(oneLineCand); seenForm.add(`1|${it.oneLine}`); }
       }
     }
 
@@ -186,7 +195,7 @@ export const layoutLabelsSolve = (items, opts = {}) => {
           // The kept line standing ALONE (`keepLine` set, one line left) may overrun a strip too thin
           // for even one line: it is the point of the label, so across the strip it is allowed to
           // spill rather than vanish (it must still fit ALONG the strip, and still win a free spot).
-          const keptAlone = Number.isInteger(it.keepLine) && cand.lines.length === 1;
+          const keptAlone = !cand.noSpill && Number.isInteger(it.keepLine) && cand.lines.length === 1;
           if (w <= halfW * 2 && (h <= halfH * 2 || keptAlone)) { chosen = { box, lines: cand.lines, x: it.cx, y: it.cy, leader: null, rung: cand.rung }; break; }
           if (!hideOverflow && !overflow) overflow = { box, lines: cand.lines, x: it.cx, y: it.cy, leader: null, rung: cand.rung };
         }
@@ -310,7 +319,7 @@ const itemSig = (it) => [
   /* B548818 — measured widths are an INPUT to placement, so they belong in the memo key: two
      frames with identical text but different measured widths must not be merged. */
   it.textW ? Object.entries(it.textW).map(([k, v]) => `${k}=${v}`).join("|") : "-",
-  it.rot || 0, it.noLeader ? 1 : 0, it.hideOverflow ? 1 : 0, it.mustLabel ? 1 : 0, Number.isInteger(it.keepLine) ? it.keepLine : "-", it.importance,
+  it.rot || 0, it.oneLine || "-", it.noLeader ? 1 : 0, it.hideOverflow ? 1 : 0, it.mustLabel ? 1 : 0, Number.isInteger(it.keepLine) ? it.keepLine : "-", it.importance,
   ringToken(it.ring), it.ringPpf, it.ringOrigin ? `${it.ringOrigin.x},${it.ringOrigin.y}` : "-",
   (it.lines || []).map(lineSig).join(""),
 ].join("");
