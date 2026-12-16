@@ -126,6 +126,20 @@
     "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows",
     "status": "pass"
   },
+  "schedule.keyboard-shortcuts-grid.indent-make-a-subtask-of-the-row-above-alt-shift-right.keyboard-nav": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Alt+Shift+Right indented the selected row",
+    "status": "pass"
+  },
+  "schedule.keyboard-shortcuts-grid.indent-make-a-subtask-of-the-row-above-alt-shift-right.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Alt+Shift+Right indented the selected row, Ctrl+Z undid",
+    "status": "pass"
+  },
   "schedule.schedule-header-shell.__surface.theme-dark": {
     "by": "Test every Schedule workflow",
     "date": "2026-12-14",
@@ -345,6 +359,34 @@
     "note": "menu readable in dark",
     "status": "pass"
   },
+  "schedule.task-context-menu.add-subtask.create": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Count 29 to 30",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.add-subtask.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z back to 29",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.add-subtask.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "New task row appears under parent",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.cut.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Cut then Paste Below moved the row",
+    "status": "pass"
+  },
   "schedule.task-context-menu.delete-row-delete-n-rows.delete": {
     "by": "Test every Schedule workflow",
     "date": "2026-12-14",
@@ -373,6 +415,48 @@
     "note": "deletes at once with a Ctrl+Z toast (constraint 31 style), Ctrl+Z restores; also with a 5 s gap and with an immediate undo",
     "status": "pass"
   },
+  "schedule.task-context-menu.duplicate-row.duplicate": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Count 29 to 30",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.duplicate-row.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z back to 29",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.duplicate-row.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Adds \"(Copy)\" row",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.indent.indent": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Nested under Permit Review #3",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.indent.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z restored level",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.indent.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Row became a subtask of the row above",
+    "status": "pass"
+  },
   "schedule.task-context-menu.insert-row-below.create": {
     "by": "Test every Schedule workflow",
     "date": "2026-12-14",
@@ -392,6 +476,48 @@
     "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
     "note": "row added, Ctrl+Z removes it",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.outdent.outdent": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Moved out of its parent",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.outdent.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z restored position",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.outdent.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Row promoted one level",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.paste-below.paste": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Moved below ETJ Permit Approval",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.paste-below.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z restored the order",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.paste-below.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Cut row landed below the target, count unchanged",
     "status": "pass"
   },
   "schedule.task-report-reports-section.columns-show-hide-columns-project-id-parent-task-task-start-.reverse-toggle": {
