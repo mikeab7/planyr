@@ -41,7 +41,7 @@ import {
   templateById, templateFromDoc, writeTemplateBody,
 } from "./lib/notesTemplates.js";
 import { absoluteStamp } from "./lib/notesTime.js";
-import { isQuickOpenChord, quickOpenResults, rankQuickOpen } from "./lib/notesQuickOpen.js";
+import { isQuickOpenChord, quickOpenResults, rankQuickOpen, textSelectedInNote, requestNoteLink } from "./lib/notesQuickOpen.js";
 import { listProjects, warmProjects, onProjectsChanged, ensureProjectExists } from "../../shared/projects/projects.js";
 import { reportClientEvent } from "../../shared/telemetry/clientErrors.js";
 /* LOUD-FAILURE: a purge that throws must be named, never an unhandled rejection nobody reads. */
@@ -992,6 +992,10 @@ export default function Notes({
     const onKey = (e) => {
       if (!quickOpenRef.current) {
         if (!isQuickOpenChord(e)) return;
+        /* Ctrl/⌘+K with TEXT SELECTED means "link this text", as in Word and Google Docs (owner 2026-12-16).
+         * Only when the toolbar's link field actually takes it (it flags `handled`); otherwise, and with
+         * no selection, the key still opens Go-to-a-note. */
+        if (textSelectedInNote() && requestNoteLink()) { e.preventDefault(); e.stopPropagation(); return; }
         e.preventDefault();
         e.stopPropagation();
         quickOpenRef.current = true;                   // synchronous — this is the whole fix

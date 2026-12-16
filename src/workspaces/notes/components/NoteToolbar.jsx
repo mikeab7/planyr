@@ -72,6 +72,7 @@ import { HEADING_LEVELS } from "../lib/notesExtensions.js";
 import {
   SPACE_AFTER_DEFAULT, SPACE_BEFORE_DEFAULT, SPACING_LINE_OPTIONS, SPACING_PRESETS, fontSizePx,
 } from "../lib/notesSpacing.js";
+import { NOTE_LINK_EVENT } from "../lib/notesQuickOpen.js";
 import { CALLOUT_TONES } from "../lib/notesCalloutNode.js";
 import { DEFAULT_SIZE, FILL_MIXED_SWATCH, FONTS, HIGHLIGHT_COLORS, SIZE_MAX, SIZE_MIN, SIZES, TEXT_COLORS } from "../lib/notesFormatPalette.js";
 import {
@@ -720,6 +721,18 @@ function LinkControl({ editor, big }) {
   /* Focus only once the popover is PLACED: until the first measurement it is visibility:hidden,
      and a hidden input silently refuses focus (typing then landed in the note, B2671393). */
   useEffect(() => { if (open && placed && inputRef.current) inputRef.current.focus(); }, [open, placed]);
+
+  /* Ctrl/⌘+K with text selected asks for this field (Notes.jsx → requestNoteLink). On a link it edits the address. */
+  useEffect(() => {
+    const onAsk = (e) => {
+      if (!editor || editor.isDestroyed || editor.state.selection.empty) return;
+      if (e.detail) e.detail.handled = true;
+      setHref(editor.getAttributes("link")?.href || "");
+      setOpen(true);
+    };
+    window.addEventListener(NOTE_LINK_EVENT, onAsk);
+    return () => window.removeEventListener(NOTE_LINK_EVENT, onAsk);
+  }, [editor]);
 
   const begin = () => {
     if (active) { editor.chain().focus().unsetLink().run(); return; }

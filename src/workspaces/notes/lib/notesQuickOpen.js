@@ -125,3 +125,21 @@ export function stepIndex(index, delta, count) {
   if (!count) return 0;
   return ((index + delta) % count + count) % count;
 }
+
+/** Is text selected inside a note's editor right now? (DOM selection: the key handler lives above the editor.) */
+export function textSelectedInNote() {
+  if (typeof window === "undefined") return false;
+  const sel = window.getSelection?.();
+  if (!sel || sel.isCollapsed || !sel.anchorNode) return false;
+  const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+  return !!el?.closest?.(".ProseMirror");
+}
+
+/** Ask the toolbar's link field to open for the current selection. True when it took the request. */
+export const NOTE_LINK_EVENT = "planyr:notes-link";
+export function requestNoteLink() {
+  if (typeof window === "undefined") return false;
+  const detail = { handled: false };
+  window.dispatchEvent(new CustomEvent(NOTE_LINK_EVENT, { detail }));
+  return detail.handled;
+}
