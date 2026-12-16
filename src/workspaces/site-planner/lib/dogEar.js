@@ -249,7 +249,7 @@ export function inboardReach(b, side, others) {
  * used to infer an untagged child's side (the PRE-resize host during a resize). Returns the SAME array when nothing
  * moves. */
 export const isFlushPackLayer = (x) => !!x && !x.points && !x.noFit
-  && ((x.type === "landscape" && !x.sidewalkSide) || x.type === "road" || (x.type === "trailer" && !!x.wallTrailer));
+  && ((x.type === "landscape" && !x.sidewalkSide) || x.type === "road" || (x.type === "trailer" && !!x.wallTrailer) || (x.type === "paving" && !!x.wallCourt));
 const isChainMember = (x) => !!(x.noFit || x.truckCourt || x.forCourt || x.forTrailer || x.prevZone);
 export function repackFlushLayers(arr, b, side, sideRef = b) {
   if (!b || !SIDE_N[side] || !Array.isArray(arr)) return arr;
