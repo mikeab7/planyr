@@ -21,9 +21,10 @@ function render(overlays, selId, extra = {}) {
 const text = (html) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 
 describe("rows", () => {
-  it("PDF row shows the ratio; multi-page appends p. N; legacy overlays show NO amber", () => {
+  it("PDF row shows NO ratio (2026-12-16); multi-page appends p. N; legacy overlays show NO amber", () => {
     const h = render([pdf({ pageCount: 5, page: 3 })], null);
-    expect(h).toContain(`1&quot; = 200&#x27; · p. 3`);
+    expect(h).toContain("PDF · p. 3");
+    expect(h).not.toMatch(/&quot; = /);
     expect(h).not.toContain("not scaled");
   });
   it("unscaled PDF and image say 'not scaled' (amber) and never a ratio", () => {

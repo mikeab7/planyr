@@ -31,8 +31,9 @@ describe("overlay kinds + scaled state (NEW-1 redesign)", () => {
 
 describe("row sub-line", () => {
   it("PDF shows the ratio; multi-page appends p. N", () => {
-    expect(overlaySubline(pdf())).toEqual({ text: `1" = 200'`, warn: false });
-    expect(overlaySubline(pdf({ pageCount: 5, page: 3 })).text).toBe(`1" = 200' · p. 3`);
+    expect(overlaySubline(pdf())).toEqual({ text: "PDF", warn: false });
+    expect(overlaySubline(pdf({ pageCount: 5, page: 3 })).text).toBe("PDF · p. 3");
+    expect(overlaySubline(pdf()).text).not.toMatch(/=/);
   });
   it("architectural scale uses the preset label; odd scale rounds", () => {
     expect(formatScaleRatio(8)).toBe(`1/8" = 1'-0"`);

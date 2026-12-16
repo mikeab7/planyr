@@ -82,7 +82,7 @@ try {
   const imgId = (await order())[0];
   check("a PDF and an image were added", !!pdfId && !!imgId && pdfId !== imgId, `${pdfId} / ${imgId}`);
   const pdfSub0 = await sub(pdfId), imgSub0 = await sub(imgId);
-  check("the PDF row reads either its ratio or amber 'not scaled' (it depends on whether the sheet carried a scale note)", /^1" = |^not scaled/.test(pdfSub0), pdfSub0);
+  check("the PDF row reads 'PDF' (no scale on the row, 2026-12-16) or amber 'not scaled' (it depends on whether the sheet carried a scale note)", /^PDF|^not scaled/.test(pdfSub0), pdfSub0);
   check("the IMAGE row shows NO ratio and says 'not scaled'", imgSub0 === "not scaled", imgSub0);
   await page.screenshot({ path: OUT + "overlays-live-1-added.png" });
 
@@ -102,11 +102,11 @@ try {
   await openRow(pdfId);
   await page.locator('[data-testid="overlay-scale-set"]').click(); await page.waitForTimeout(300);
   await page.locator('[data-testid="overlay-scale-preset"]').selectOption("eng-60"); await page.waitForTimeout(600);
-  check("Set scale → 1\" = 60' changes the ratio on the row and in Placement", (await sub(pdfId)).startsWith(`1" = 60'`) && (await page.locator('[data-testid="overlay-scale-ratio"]').innerText()) === `1" = 60'`, await sub(pdfId));
+  check("Set scale → 1\" = 60' shows in Placement (not on the row)", !(await sub(pdfId)).includes("=") && (await page.locator('[data-testid="overlay-scale-ratio"]').innerText()) === `1" = 60'`, await sub(pdfId));
   await page.waitForTimeout(2500);
   await page.reload({ waitUntil: "load" }); await page.getByTestId("planner-canvas").waitFor({ timeout: 45000 }); await page.waitForTimeout(3500);
   await page.evaluate(() => { if (!document.querySelector('[data-testid="overlays-panel"]')) document.querySelector('[data-rail-tab="references"]')?.click(); }); await page.waitForTimeout(900);
-  check("after a reload the PDF keeps its scale", (await sub(pdfId)).startsWith(`1" = 60'`), await sub(pdfId));
+  check("after a reload the PDF keeps its scale", (await page.locator('[data-testid="overlay-scale-ratio"]').innerText()) === `1" = 60'`, await sub(pdfId));
 
   // ---- 4. rotation ------------------------------------------------------------------------------------------------
   await openRow(pdfId);

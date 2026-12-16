@@ -45,7 +45,8 @@ export function overlaySubline(o) {
   const page = (o.pageCount || 1) > 1 ? ` · p. ${o.page || 1}` : "";
   if (k === OV_KIND.MAP) return { text: "Aerial from the map", warn: false };
   if (!isOverlayScaled(o)) return { text: "not scaled" + page, warn: true };
-  if (k === OV_KIND.PDF) return { text: formatScaleRatio(scaleForFtPerPoint(o.ftPerPx)) + page, warn: false };
+  // 2026-12-16 (owner): the scale is NOT repeated on the row; it shows in Placement once the overlay is open. "not scaled" stays (a warning).
+  if (k === OV_KIND.PDF) return { text: "PDF" + page, warn: false };
   if (k === OV_KIND.DXF) return { text: "Drawing units" + (o.unitsLabel ? ` · ${o.unitsLabel}` : ""), warn: false };
   return { text: "Image" + page, warn: false };
 }
