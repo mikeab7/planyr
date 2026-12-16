@@ -545,7 +545,7 @@ import { NumInput } from "./components/NumInput.jsx";
 import { ElNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
 import { bandSetter } from "./lib/bandSetter.js";
 import { FM_FILL_TYPES, ringHash, mitigationForFootprint, pondFloodFacts } from "./lib/floodFootprintMemo.js";
-import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, SEL_OUTLINE_GAP_PX, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
+import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, SEL_OUTLINE_GAP_PX, SEL_OUTLINE_W, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
 import { Section, ROAD_GUTTER_W, ROAD_SELECT_STYLE, Field, PairedField, PairedFieldHead, DockLayerPanel, PercentField, AisleSideCard, StdSubLabel, RotationField, withoutStyleOverrides, LoadingWallPicker, InspectorMoreMenu, LineSample } from "./components/PropFields.jsx";
 import { WallRows, PadElevRow } from "./components/WallRows.jsx";
 import { HatchPatternDef, ToolIcon, RailIcon } from "./components/PlannerIcons.jsx";
@@ -17171,7 +17171,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         return <polyline data-export="skip" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={2} strokeOpacity={0.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />;
       }
       const rc = elCorners(el).map(f2p);
-      return <polygon data-export="skip" data-sel-outline="el" points={rc.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1.5} pointerEvents="none" />;
+      return <polygon data-export="skip" data-sel-outline="el" points={rc.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
     }
     /* B2671407 (owner, 2026-12-16: "we can just use the boundary of the truck court … as opposed to creating a
        new outer rectangle") — a selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, through the very corners its
@@ -17180,7 +17180,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
        whose user-coloured outline it was made for. A multi-selection already hugs the footprint (selectionRingFeet). */
     const pts = el.points ? el.points.map(f2p) : elCorners(el).map(f2p);
     if (!pts || pts.length < 2) return null;
-    return <polygon data-export="skip" data-sel-outline="el" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1.5} pointerEvents="none" />;
+    return <polygon data-export="skip" data-sel-outline="el" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
   })();
 
   // Bluebeam-style editing chrome on a selected markup (select tool):
@@ -17515,7 +17515,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     return (
       <g data-export="skip">
         <g transform={rot ? `rotate(${rot} ${bp.x} ${bp.y})` : undefined}>
-          <rect x={bp.x - w / 2 - 2} y={bp.y - h / 2 - 2} width={w + 4} height={h + 4} rx={cr + 2} ry={cr + 2} fill="none" stroke={SEL_BLUE} strokeWidth={1.25} pointerEvents="none" />
+          {/* B2671407 — the outline is the box's OWN edge (through its corner grips), not a ring grown around it. */}
+          <rect data-sel-outline="callout" x={bp.x - w / 2} y={bp.y - h / 2} width={w} height={h} rx={cr} ry={cr} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />
         </g>
         {!c.locked && (<>
           <line x1={topMid.x} y1={topMid.y} x2={rotPos.x} y2={rotPos.y} stroke={SEL_BLUE} strokeWidth={1.25} />
@@ -22349,7 +22350,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     // NEW-6 — measures, callouts and parcels have no styleable footprint ring, so
                     // they show the AABB selection box. (Callouts + parcels can now join a
                     // multi-selection because a pasted mixed set selects itself.)
-                    if (m.kind === "measure" || m.kind === "callout" || m.kind === "parcel") {
+                    // B2671407 — a parcel or a length / area measurement hugs its own geometry (selectionRingFeet below);
+                    // only a callout and a Count (loose dots) keep the box.
+                    const ownRing = (m.kind === "measure" || m.kind === "parcel")
+                      ? selectionRingFeet(m.kind === "measure" ? measures.find((x) => x.id === m.id) : parcels.find((x) => x.id === m.id), m.kind) : null;
+                    if (!ownRing && (m.kind === "measure" || m.kind === "callout" || m.kind === "parcel")) {
                       const o = m.kind === "measure" ? measures.find((x) => x.id === m.id)
                         : m.kind === "callout" ? callouts.find((x) => x.id === m.id)
                           : parcels.find((x) => x.id === m.id);
@@ -22358,8 +22363,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       const p0 = f2p({ x: bb.x0, y: bb.y0 }), p1 = f2p({ x: bb.x1, y: bb.y1 });
                       return <SelectionChrome key={`ms${m.kind}${m.id}`} x={Math.min(p0.x, p1.x) - 2} y={Math.min(p0.y, p1.y) - 2} w={Math.abs(p1.x - p0.x) + 4} h={Math.abs(p1.y - p0.y) + 4} casing={PAL.selCasing} line={PAL.selLine} grips />;
                     }
-                    const o = m.kind === "el" ? els.find((x) => x.id === m.id) : markups.find((x) => x.id === m.id);
-                    const ring = o && selectionRingFeet(o, m.kind); if (!ring || !ring.pts.length) return null;
+                    const o = m.kind === "el" ? els.find((x) => x.id === m.id) : m.kind === "markup" ? markups.find((x) => x.id === m.id) : null;
+                    const ring = ownRing || (o && selectionRingFeet(o, m.kind)); if (!ring || !ring.pts.length) return null;
                     const pts = ring.pts.map((p) => { const s = f2p(p); return `${s.x},${s.y}`; }).join(" ");
                     const Tag = ring.closed ? "polygon" : "polyline";
                     return (

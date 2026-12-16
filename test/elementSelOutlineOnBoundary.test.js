@@ -33,3 +33,15 @@ describe("paint order (B2671407)", () => {
     expect(o).toBeLessThan(h);
   });
 });
+
+describe("callouts and the outline weight (B2671407, owner 2026-12-16)", () => {
+  it("the callout outline is its own box, not one grown around it", () => {
+    const b = body("calloutHandles");
+    expect(b).toMatch(/data-sel-outline="callout" x=\{bp\.x - w \/ 2\} y=\{bp\.y - h \/ 2\} width=\{w\} height=\{h\}/);
+  });
+  it("element and callout outlines use the one SEL_OUTLINE_W weight", () => {
+    expect(body("elSelOutline")).toMatch(/strokeWidth=\{SEL_OUTLINE_W\}/);
+    expect(body("elSelOutline")).not.toMatch(/strokeWidth=\{1(\.\d+)?\}/);
+  });
+});
+
