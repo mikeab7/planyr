@@ -194,7 +194,8 @@ export const SEL_HANDLE_FILL = "#ffffff";
 // the feature's own stroke, never traced exactly over it: a thin blue line drawn on the SAME
 // path as the user's own coloured outline reads as "a blue line painted on my shape", not as a
 // selection cue (owner report — an orange-outlined markup rect read as a blue line drawn on an
-// orange shape). Both elSelOutline and markupHandles' box-kind branch grow the outline outward
+// orange shape). markupHandles' box-kind branch grows the outline outward (B2671407, constraint #68: a
+// selected SITE ELEMENT is outlined on its own boundary instead, elSelOutline no longer uses this gap)
 // by this many screen px (constant regardless of zoom, matching every other handle in this
 // file) via outsetPolygon / a local half-extent expansion, so the outline can never repaint a
 // feature's own colour however the user set it.

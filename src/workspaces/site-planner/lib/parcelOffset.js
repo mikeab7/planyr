@@ -89,7 +89,7 @@ export function offsetPolygon(pts, d) {
  * to the source boundary (growing past it is the entire point). This is what the selection
  * outline on a box-kind markup / a selected site element now draws instead of tracing the
  * feature's own boundary: a ring OUTSIDE the shape's own stroke can never repaint it, however
- * the user colored it (see SitePlanner.jsx SEL_OUTLINE_GAP_PX, markupHandles, elSelOutline). */
+ * the user colored it (see SitePlanner.jsx SEL_OUTLINE_GAP_PX, markupHandles; elements no longer use it, B2671407). */
 export function outsetPolygon(pts, d) {
   const n = pts.length;
   if (n < 3) return null;

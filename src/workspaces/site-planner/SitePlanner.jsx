@@ -306,7 +306,7 @@ import { setbackChipRuns, setbackChipsVisible, CHIP_MIN_EDGE_PX, CHIP_MIN_SEP_PX
 // NEW-1 — the setback ring's inward offset (and the line-intersection primitive it is built on)
 // moved out of this file unchanged, so the buildable envelope a parcel's setbacks produce can be
 // proven in a unit test against real production geometry instead of only by rendering.
-import { offsetPolygon, outsetPolygon, setbackEnvelope } from "./lib/parcelOffset.js";
+import { offsetPolygon, setbackEnvelope } from "./lib/parcelOffset.js";
 // NEW-1 — the REGULATORY tier above the two geometric ones: a zoning ordinance names four
 // setbacks (Front / Side / Street side / Rear), not fifteen digitized sides. Pure + unit-tested;
 // roles are labels over edges and never an input to a measurement, so the canonical per-edge
@@ -17151,13 +17151,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     return <g>{decimatedHandles(el.points, on).map((h) => vtxRect(`epv${h.i}`, { x: h.x, y: h.y }, on(h.i), "move", (e) => startElVertex(e, el.id, h.i)))}</g>;
   })();
 
-  // B848720 — grow a SCREEN-SPACE ring outward by SEL_OUTLINE_GAP_PX before drawing the
-  // selection outline over it, so the outline can never trace the exact same path as the
-  // element's own (possibly user-recoloured, via elStyle's el.stroke override) boundary
-  // stroke. Falls back to the un-grown ring when there aren't enough vertices to offset
-  // (n<3) or the construction degenerates — an outline one step late beats none at all.
-  const outlineRing = (screenPts) => (screenPts.length >= 3 ? (outsetPolygon(screenPts, SEL_OUTLINE_GAP_PX) || screenPts) : screenPts);
-
   // B619 — the ONE thin blue selection outline for a selected element (never recolors the element
   // itself). Covers rect (rotated corners), polygon (its ring), AND locked elements — the single
   // place the outline lives, so it can't double up with handleNodes/elPolyHandles. Roads are linear
@@ -17177,12 +17170,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         if (pts.length < 2) return null;
         return <polyline data-export="skip" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={2} strokeOpacity={0.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />;
       }
-      const rc = outlineRing(elCorners(el).map(f2p));
-      return <polygon data-export="skip" points={rc.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1.25} pointerEvents="none" />;
+      const rc = elCorners(el).map(f2p);
+      return <polygon data-export="skip" data-sel-outline="el" points={rc.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1.5} pointerEvents="none" />;
     }
+    /* B2671407 (owner, 2026-12-16: "we can just use the boundary of the truck court … as opposed to creating a
+       new outer rectangle") — a selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, through the very corners its
+       grips sit on, so the outline and the grips read as one shape. The B848720 outward gap made a second rectangle
+       a few pixels outside the element with the grips hanging inside it; it stays for MARKUPS only (markupHandles),
+       whose user-coloured outline it was made for. A multi-selection already hugs the footprint (selectionRingFeet). */
     const pts = el.points ? el.points.map(f2p) : elCorners(el).map(f2p);
     if (!pts || pts.length < 2) return null;
-    return <polygon data-export="skip" points={outlineRing(pts).map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1} pointerEvents="none" />;
+    return <polygon data-export="skip" data-sel-outline="el" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1.5} pointerEvents="none" />;
   })();
 
   // Bluebeam-style editing chrome on a selected markup (select tool):
@@ -22916,6 +22914,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {setbackChipNodes}
                 {parcelEdgeHighlight}
                 {parcelEdgeLabels}
+                {/* B2671407 — the outline now runs THROUGH the corner/edge grips (it sits on the element's own
+                    boundary), so it paints BEFORE them: each grip stays a clean white square on top of the line. */}
+                {elSelOutline}
                 {handleNodes}
                 {/* B945/NEW-1 — the engaged road-connect magnet: a glowing ring on the target the
                     dragged endpoint will weld to on release (mirrors the road-vertex handle styling). */}
@@ -22953,7 +22954,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {parkingAddNodes}
                 {parcelHandles}
                 {grLimitHandles}
-                {elSelOutline}
                 {elPolyHandles}
                 {markupHandles}
                 {easeLabelHandles}
