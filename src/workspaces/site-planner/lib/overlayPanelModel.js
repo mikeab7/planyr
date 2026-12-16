@@ -39,14 +39,14 @@ export function formatScaleRatio(feetPerInch) {
   return `1" = ${trim(feetPerInch)}'`;
 }
 
-/** The row's second line: { text, warn }. `warn` colours the whole line amber ("not scaled"). */
+/** The row's second line: { text, warn }; `text` is "" when there is nothing to say (a scaled single-page PDF). `warn` colours the whole line amber ("not scaled"). */
 export function overlaySubline(o) {
   const k = overlayKind(o);
   const page = (o.pageCount || 1) > 1 ? ` · p. ${o.page || 1}` : "";
   if (k === OV_KIND.MAP) return { text: "Aerial from the map", warn: false };
   if (!isOverlayScaled(o)) return { text: "not scaled" + page, warn: true };
   // 2026-12-16 (owner): the scale is NOT repeated on the row; it shows in Placement once the overlay is open. "not scaled" stays (a warning).
-  if (k === OV_KIND.PDF) return { text: "PDF" + page, warn: false };
+  if (k === OV_KIND.PDF) return { text: page ? `p. ${o.page || 1}` : "", warn: false };
   if (k === OV_KIND.DXF) return { text: "Drawing units" + (o.unitsLabel ? ` · ${o.unitsLabel}` : ""), warn: false };
   return { text: "Image" + page, warn: false };
 }

@@ -54,7 +54,7 @@ async function boot(opts = {}) {
 const order = (page) => page.evaluate(() => Array.from(document.querySelectorAll("[data-overlay-row]")).map((n) => n.getAttribute("data-overlay-row")));
 const stored = (page) => page.evaluate(() => { const m = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}"); return (m.S && m.S.sheetOverlays) || []; });
 const undo = async (page) => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await page.locator('button[aria-label="Undo"]').click(); await page.waitForTimeout(350); };
-const sub = (page, id) => page.locator(`[data-overlay-row="${id}"] [data-testid="overlay-row-sub"]`).first().innerText();
+const sub = (page, id) => page.locator(`[data-overlay-row="${id}"] [data-testid="overlay-row-sub"]`).first().innerText({ timeout: 1500 }).catch(() => "");
 const open = async (page, id) => { const row = page.locator(`[data-overlay-row="${id}"]`); if ((await page.locator(`[data-testid="overlay-open-${id}"]`).count()) === 0) await page.locator(`[data-testid="reference-open-${id}"]`).click(); await page.waitForTimeout(300); return row; };
 async function menuPick(page, id, label) {
   await page.locator(`[data-testid="reference-more-${id}"]`).click();
@@ -68,7 +68,7 @@ async function menuPick(page, id, label) {
   // known-good arm: the seeded rows are all present, front-most first (array is back→front: a1,b2,c3 ⇒ c3,b2,a1)
   ok(JSON.stringify(await order(page)) === JSON.stringify(["c3", "b2", "a1"]), "known-good: rows render front-most first (c3, b2, a1)");
   ok((await sub(page, "b2")) === "not scaled", "the unscaled image row reads 'not scaled'");
-  ok((await sub(page, "a1")) === "PDF", "the PDF row no longer repeats the ratio");
+  ok((await sub(page, "a1")) === "", "the PDF row carries no scale line");
   ok(!/not scaled/.test(await sub(page, "c3")), "a legacy overlay (no flag) shows no amber");
 
   // ---- rename from a row that is NOT open (review defect 1: the selection effect used to eat it) -----
@@ -157,7 +157,7 @@ async function menuPick(page, id, label) {
   // ---- Set scale preset: ratio changes; reload keeps it ------------------------------------------
   await page.locator('[data-testid="overlay-scale-set"]').click(); await page.waitForTimeout(300);
   await page.locator('[data-testid="overlay-scale-preset"]').selectOption("eng-60"); await page.waitForTimeout(400);
-  ok((await sub(page, "a1")) === "PDF", "Set scale → the row still shows no ratio");
+  ok((await sub(page, "a1")) === "", "Set scale → the row still shows no ratio");
   ok((await page.locator('[data-testid="overlay-scale-ratio"]').innerText()) === `1" = 60'`, "…and in Placement");
   await page.reload({ waitUntil: "load" }); await page.waitForTimeout(3000);
   await page.evaluate(() => document.querySelector('[data-rail-tab="references"]')?.click()); await page.waitForTimeout(700);

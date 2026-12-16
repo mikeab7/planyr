@@ -637,7 +637,7 @@ function OverlayRow({ o, on, hidden, flags, menuOpen, renaming, drag, h, isMap, 
             title={`${o.name}${isMap ? " — the map capture; always draws beneath everything" : ""}`}
             style={{ flex: 1, minWidth: 0, textAlign: "left", border: "none", background: "transparent", padding: 0, cursor: "pointer", fontFamily: "inherit", color: "inherit", display: "flex", flexDirection: "column", gap: 1 }}>
             <span data-testid="overlay-row-name" style={{ ...valueStyle, fontWeight: 500, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.25 }}>{o.name}</span>
-            <span data-testid="overlay-row-sub" style={{ ...subStyle, color: sub.warn ? WARN : "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub.text}</span>
+            {sub.text && <span data-testid="overlay-row-sub" style={{ ...subStyle, color: sub.warn ? WARN : "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub.text}</span>}
           </button>
         )}
         </span>

@@ -23,7 +23,7 @@ const text = (html) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 describe("rows", () => {
   it("PDF row shows NO ratio (2026-12-16); multi-page appends p. N; legacy overlays show NO amber", () => {
     const h = render([pdf({ pageCount: 5, page: 3 })], null);
-    expect(h).toContain("PDF · p. 3");
+    expect(h).toContain("p. 3");
     expect(h).not.toMatch(/&quot; = /);
     expect(h).not.toContain("not scaled");
   });
