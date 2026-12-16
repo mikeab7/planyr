@@ -355,6 +355,11 @@ export default function App({
   // catches OTHER tabs) never refreshes and the stale copy lingers. Bumping this after the pull
   // forces a one-time remount so the resumed plan reflects the freshly-merged cloud copy.
   const [loadEpoch, setLoadEpoch] = useState(0);
+  /* F7b — true once the person OPENED a plan (goPlan) while the post-sign-in cloud pull is still running. The pull's
+   * resume step must not undo that: it used to fall through to `setActiveSiteId(null); setMode("map")`, which
+   * dropped a plan the person had just opened (Draw / a project row pressed while "Loading your sites…" showed)
+   * back to the bare map, leaving the project it had just created as a stray "Untitled site". */
+  const openedPlanDuringPullRef = useRef(false);
 
   // Switch the data store on sign-in / sign-out. Logged in → pull the user's cloud
   // sites into their local cache and make that the active store (cloud is home);
@@ -386,6 +391,7 @@ export default function App({
     setSignedInUid(uid);     // null when logged out → the on-device-sites prompt only shows when signed in
     setMigrateMsg(""); setHideMigrate(false); // reset the prompt on any real auth switch
     if (uid) {
+      openedPlanDuringPullRef.current = false; // F7b — only a plan opened AFTER this point (during the pull) counts
       setCloudLoading(true);
       // TEAM: invites are NOT claimed here any more (NEW-1, invite inbox). A person who already has an
       // account answers a pending invite from the account menu (Accept / Decline); a brand-new signup is
@@ -420,7 +426,8 @@ export default function App({
         plansOfGroup: loadPlansOfGroup, hasSite: (id) => !!loadSite(id),
         resumeAllowed,
       });
-      if (resumeId) {
+      if (openedPlanDuringPullRef.current) { /* F7b — the person already opened a plan while sites were loading: keep it, never resume over it or reset to the map */ }
+      else if (resumeId) {
         setActiveSiteId(resumeId); setCurrentSiteId(resumeId); setMode("plan"); // resume if it's one of theirs
         // Force the keyed planner to re-read from the post-pull merged store even though `cur` is
         // unchanged, so the resumed plan can't linger on the stale pre-auth copy (B133). Safe: the
@@ -659,7 +666,7 @@ export default function App({
     window.addEventListener(TEAMS_CHANGED_EVENT, onTeamsChanged);
     return () => window.removeEventListener(TEAMS_CHANGED_EVENT, onTeamsChanged);
   }, [signedInUid]);
-  const goPlan = (id) => { startTransition(() => { setCurrentSiteId(id); setActiveSiteId(id); setMode("plan"); }); };
+  const goPlan = (id) => { openedPlanDuringPullRef.current = true; startTransition(() => { setCurrentSiteId(id); setActiveSiteId(id); setMode("plan"); }); };
   /* NEW-1 (2026-11-03) — never navigate into an id with no record. The three mint sites (duplicate / new plan on the same parcel / new site from the map)
    * use this; `newBlankSite` deliberately keeps plain `goPlan` (a lazy blank has no record by design — constraint #5). Same check `openSite` makes. */
   const goPlanChecked = (id, entry) => {
