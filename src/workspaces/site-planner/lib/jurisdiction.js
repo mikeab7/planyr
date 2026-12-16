@@ -323,6 +323,19 @@ export const JURISDICTION_SOURCES = {
     sourceName: TIGER_JURISDICTION_SOURCE_NAME,
     note: "County boundary (U.S. Census Bureau). Screening only — verify with the jurisdiction.",
   },
+  consUs: {
+    id: "consUs", role: "city", label: "Consolidated city-county limits", kind: "polygon",
+    url: GIS_SOURCES.consUs.serviceUrl,
+    fields: { name: "BASENAME", fips: "GEOID" },
+    where: GIS_SOURCES.consUs.where,
+    buildName: tigerPlaceName,
+    municipalTier: "municipality",
+    fullPurposeOnly: GIS_SOURCES.consUs.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "Consolidated city-county limits (U.S. Census Bureau): the city and the county are one government. Screening only — verify with the jurisdiction.",
+  },
   cityUs: {
     id: "cityUs", role: "city", label: "City limits", kind: "polygon",
     url: GIS_SOURCES.cityUs.serviceUrl,
@@ -924,7 +937,7 @@ CITY_SOURCES.push({
   note: "Waller County GIS's city-limits table (edited 2025-11-06). Screening only — verify with the city.",
 });
 export function citySourcesForPoint(lat, lng) {
-  if (tigerStateFor(lat, lng)) return [JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]; // Census fallback: the place first, then the township / town that holds it
+  if (tigerStateFor(lat, lng)) return [JURISDICTION_SOURCES.consUs, JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]; // Census fallback: the place first, then the township / town that holds it
   if (inEnvelope(CO_ENVELOPE, lat, lng)) return [JURISDICTION_SOURCES.cityCo]; // Colorado — mirrors countySourcesForPoint (envelopes are disjoint from TX)
   /* NEW-1 (Georgia) — inside the Georgia envelope the city role is DCA's municipal layer and nothing
    * else (none of the Texas rows can answer here, and TX_ENVELOPE does not reach it). */
