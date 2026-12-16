@@ -28,6 +28,7 @@ import { PANE_AREA, PANE_LINE, PANE_AREA_LABEL, PANE_LINE_LABEL } from "./lib/ma
 import { tileCacheLimit } from "./lib/tileBudget.js";
 import { boundTileCache, capTileCache, armBlankTileHeal, throttleTilePruning } from "./lib/tileLifecycle.js";
 import { reportClientEvent } from "../../shared/telemetry/clientErrors.js";
+import { watchForStrayLabels } from "./lib/strayLabelProbe.js";
 import { BASEMAPS, FINDER_BASEMAP_CHOICES, ROAD_NAMES_TILES, SITE_PLAN_BASEMAP, IMAGERY_GRADE, densityTileOptions, siteStack } from "../../shared/basemaps/basemaps.js";
 import { withPlaceholderFallback } from "../../shared/basemaps/placeholderFallback.js";
 // B427410 (×2) — the ONE gate for the "Road names" overlay below, shared with LayerPanel's
@@ -1916,6 +1917,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     const onCoordOut = () => { setHoverLL(null); contourHover(map, null); };
     map.on("click", onClick);
     map.on("zoomend", onZoom);
+    // 2026-12-16 — records any stray "Building …" / area box that appears during a zoom (strayLabelProbe.js).
+    let offProbe = () => {};
+    const onZoomStartProbe = () => { offProbe(); offProbe = watchForStrayLabels(); };
+    map.on("zoomstart", onZoomStartProbe);
     map.on("moveend", onMove);
     map.on("mousemove", onMouseMove);
     map.on("mousemove", onCoordMove);
@@ -1965,7 +1970,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       // vector boundary identify reads. Panning is gated inside attachRasterIdentify.
       identifyOk: () => !selectModeRef.current && !editingNoteRef.current,
     });
-    return () => { cancelled = true; offTablesMove(); detachRasterIdentify(); detachPermWatch(); map.off("click", onClick); map.off("zoomend", onZoom); map.off("moveend", onMove); map.off("mousemove", onMouseMove); map.off("mousemove", onCoordMove); map.off("mouseout", onCoordOut); map.off("dragstart", onDragStart); map.off("dragend", onDragEnd); map.off("dragstart", markUserMoved); containerEl.removeEventListener("pointerdown", onPress); containerEl.removeEventListener("pointerup", onRelease); containerEl.removeEventListener("pointercancel", onRelease); window.removeEventListener("pointerup", onRelease); window.removeEventListener("pointercancel", onRelease); containerEl.removeEventListener("wheel", markUserMoved); detachFreeWheel(); detachLockstep(); if (typeof window !== "undefined" && window.__mapFinderMap === map) window.__mapFinderMap = null; map.remove(); mapRef.current = null; };
+    return () => { cancelled = true; offTablesMove(); detachRasterIdentify(); detachPermWatch(); map.off("click", onClick); map.off("zoomend", onZoom); map.off("zoomstart", onZoomStartProbe); offProbe(); map.off("moveend", onMove); map.off("mousemove", onMouseMove); map.off("mousemove", onCoordMove); map.off("mouseout", onCoordOut); map.off("dragstart", onDragStart); map.off("dragend", onDragEnd); map.off("dragstart", markUserMoved); containerEl.removeEventListener("pointerdown", onPress); containerEl.removeEventListener("pointerup", onRelease); containerEl.removeEventListener("pointercancel", onRelease); window.removeEventListener("pointerup", onRelease); window.removeEventListener("pointercancel", onRelease); containerEl.removeEventListener("wheel", markUserMoved); detachFreeWheel(); detachLockstep(); if (typeof window !== "undefined" && window.__mapFinderMap === map) window.__mapFinderMap = null; map.remove(); mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
