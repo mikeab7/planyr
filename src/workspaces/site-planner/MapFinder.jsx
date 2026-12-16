@@ -88,7 +88,7 @@ import ContextMenu from "../../shared/ui/ContextMenu.jsx";
 import { startClickAck } from "../../shared/ui/clickAck.js";
 import AnchoredMenu from "../../shared/ui/AnchoredMenu.jsx";
 import FloatingNotice, { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
-import NoticeCard from "../../shared/ui/NoticeCard.jsx";
+import NoticeCard, { HintPill } from "../../shared/ui/NoticeCard.jsx";
 import { ToastHost, useToasts, useToast } from "../../shared/ui/Toast.jsx";
 import { useLayerHiddenToast } from "./lib/useLayerHiddenToast.js";
 // NEW-1 (Imagery & Layers) — what the MAP draws: the saved overlays minus Hide Layers (session-only) minus rows that cannot serve where the map is looking.
@@ -5730,8 +5730,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             selection), so the state survives and only the RENDER is gated. */}
         {visible && isActive && !err && selectMode && (
           <FloatingNotice maxWidth="min(420px, calc(100vw - 16px))">
-            <div data-testid="select-parcels-tip" style={{ background: "var(--surface-overlay)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, padding: "6px 11px", fontSize: FONT_SIZE.control, color: PAL.ink, lineHeight: 1.4, pointerEvents: "none" }}>
-              {/* NEW-5 (B849588) — "Click a lot on the map" is the same phrase the Site Planner's
+            {/* NEW-5 (B849588) — "Click a lot on the map" is the same phrase the Site Planner's
                   empty state and its Parcel tools ▾ menu use for this same job (get a parcel from
                   county records), so it reads as one door with one name across all three surfaces.
                   B1427664 — a THIRD line, between the other two: past the outline zoom but the
@@ -5742,14 +5741,13 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
               {(() => {
                 const h = selectParcelsHintFor({ zoom, outlineSources, outlineFloor, wideBusy, wideRefused, slowLoading: slowDisplayKeys.size > 0 });
                 return (
-                  <span data-hint-stage={h.key} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: h.strong ? 600 : 400 }}>
-                    <SelectParcelsHintIcon kind={h.icon} />
-                    <span>{h.text}</span>
-                  </span>
+                  <HintPill data-testid="select-parcels-tip" data-hint-stage={h.key} icon={<SelectParcelsHintIcon kind={h.icon} />}
+                    style={{ background: "var(--surface-overlay)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, color: PAL.ink, fontWeight: h.strong ? 600 : 400, pointerEvents: "none" }}>
+                    {h.text}
+                  </HintPill>
                 );
               })()}
-            </div>
-          </FloatingNotice>
+            </FloatingNotice>
         )}
 
         {/* NEW-4 — the locate button's own "blocked" message, anchored to the button itself
