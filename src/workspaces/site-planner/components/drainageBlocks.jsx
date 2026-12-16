@@ -842,7 +842,9 @@ export function buildDrainageBlocks(ctx) {
       </div>
     );
   }
-  if (d.tier) {
+  // The analysis tier (Full DIA / Rate method) and hydraulic regime are Texas (HCFCD / Fort Bend) screens: never shown for another state.
+  const texasScreens = !d.siteStateId || d.siteStateId === "TX";
+  if (d.tier && texasScreens) {
     // NEW-4 dedupe: on a Harris site whose HCFCD channel lookup FAILED, the dedicated
     // "channel data unavailable" warning below already says adjacency is unknown — drop
     // the tier's redundant "Channel adjacency unknown" so it renders once.
@@ -858,7 +860,7 @@ export function buildDrainageBlocks(ctx) {
     detR.push(infoRow("Analysis tier", d.tier.tier === "dia" ? "Full DIA" : "Rate method", tierInfo, { key: "tier" }));
   }
   if (d.floodFailed) detR.push(warnNote("Flood-zone data unavailable — tier and regime can't be assessed.", "floodfail", "An outage is never an all-clear: the analysis tier and hydraulic regime stay unassessed until the source answers. Re-check shortly."));
-  if (d.regime) {
+  if (d.regime && texasScreens) {
     // NEW-1(a) — the regime collapses to ONE verdict line ("Regime B — floodplain/
     // tailwater governed ⓘ"); reasons, consequence ("never assume a deep outfall helps
     // here"), the wet-bottom note and the outfall value-of-information all move into ⓘ.
@@ -1393,7 +1395,9 @@ export function buildDrainageBlocks(ctx) {
      * it up", inviting the reader to wait for a number that is never coming. MHFD gets its
      * own chip because its state is genuinely different — the method is carried and the
      * district's tables are not — and one shared chip would have flattened that. */
-    detChip = (req.flags || []).includes("colorado-mhfd") ? "N/A · MHFD" : "N/A · CO";
+    // Only a Colorado site reads a Colorado chip; Ohio, Georgia, Tennessee, California, NJ and NY are "unavailable" too and must not say CO.
+    const coSite = !d.siteStateId || d.siteStateId === "CO"; // a missing state keeps the legacy Colorado wording
+    detChip = (req.flags || []).includes("colorado-mhfd") ? "N/A · MHFD" : coSite ? "N/A · CO" : "N/A";
   } else if (req && req.kind === "unknown") { detChip = "UNKNOWN"; }
   else if (d.reqCandidates) { detChip = "STRADDLE"; }
   else { detChip = "SET AGENCY"; }
