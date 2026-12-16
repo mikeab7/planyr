@@ -33,6 +33,7 @@ import { GA_DETENTION_HEADLINE, GA_DETENTION_DETAIL } from "./georgiaJurisdictio
 import { CA_DETENTION_HEADLINE, CA_DETENTION_DETAIL } from "./californiaJurisdiction.js"; // NEW-1 (California)
 import { NJNY_DETENTION_HEADLINE, NJNY_DETENTION_DETAIL, NJNY_NOT_WIRED_FLAGS } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
 import { OH_DETENTION_HEADLINE, OH_DETENTION_DETAIL, OH_NOT_WIRED_FLAG } from "./ohioJurisdiction.js"; // NEW-1 (Ohio)
+import { isOtherState, stateName, stateDetentionHeadline, stateDetentionDetail, STATE_NOT_WIRED_FLAG } from "./usStateJurisdiction.js"; // every other state
 import { TN_DETENTION_HEADLINE, TN_DETENTION_DETAIL, TN_NOT_WIRED_FLAG } from "./tennesseeJurisdiction.js"; // NEW-1 (Tennessee)
 import { GIS_SOURCES } from "../../../shared/gis/sources.js";
 import {
@@ -678,6 +679,21 @@ export function computeRequiredDetention(args = {}) {
       detail: NJNY_DETENTION_DETAIL[st],
       rule: null, governing: null,
       flags: [st === "NJ" ? NJNY_NOT_WIRED_FLAGS[0] : NJNY_NOT_WIRED_FLAGS[1], "no-criteria-modeled"],
+      caveat: SCREENING_CAVEAT,
+    };
+  }
+  /* EVERY OTHER STATE — Florida, Illinois, Mississippi … : no modeled criteria, so the same named carrier (never a Texas number, constraint #3). */
+  if (isOtherState(siteState)) {
+    const sname = stateName(siteState);
+    return {
+      kind: "unavailable",
+      requiredAcFt: null, bandAcFt: null, rateAcFtPerAc: null,
+      basis: `detention criteria not yet available for ${sname}`,
+      headline: stateDetentionHeadline(siteState),
+      verdictSubject: `${sname} detention`,
+      detail: stateDetentionDetail(siteState),
+      rule: null, governing: null,
+      flags: [STATE_NOT_WIRED_FLAG, "no-criteria-modeled"],
       caveat: SCREENING_CAVEAT,
     };
   }
@@ -1757,6 +1773,7 @@ export function authorityForJurisdiction({ city = [], etj = [], county = [], uni
   if (String(state || "").toUpperCase() === "OH") { out.flags.push(OH_NOT_WIRED_FLAG, "no-criteria-modeled"); return out; } // NEW-1 (Ohio) — Montgomery / Washington / Jefferson / Harrison are Texas names too
   if (String(state || "").toUpperCase() === "NJ") { out.flags.push(NJNY_NOT_WIRED_FLAGS[0], "no-criteria-modeled"); return out; }
   if (String(state || "").toUpperCase() === "NY") { out.flags.push(NJNY_NOT_WIRED_FLAGS[1], "no-criteria-modeled"); return out; }
+  if (isOtherState(state)) { out.flags.push(STATE_NOT_WIRED_FLAG, "no-criteria-modeled"); return out; } // every other state — a county name there is not a Texas county
   const counties = county.map((c) => String(c).toLowerCase());
   const cities = city.map((c) => String(c).toLowerCase());
   const etjs = etj.map((c) => String(c).toLowerCase());
@@ -2218,7 +2235,7 @@ export function slimDrainageContext(ctx) {
  * this to split a stored check's derived facts (replaced by a fresh re-derivation) from
  * its query-outcome facts (mud overlays, jurisdiction-partial, …), which describe the
  * check-time fetches and can't be re-derived from the raw jurisdiction names. */
-const AUTHORITY_DERIVED_FLAGS = new Set(["houston-etj", "no-criteria-modeled", "city-criteria-unverified", "georgia-not-wired", "california-not-wired", TN_NOT_WIRED_FLAG, OH_NOT_WIRED_FLAG, ...NJNY_NOT_WIRED_FLAGS]);
+const AUTHORITY_DERIVED_FLAGS = new Set(["houston-etj", "no-criteria-modeled", "city-criteria-unverified", "georgia-not-wired", "california-not-wired", TN_NOT_WIRED_FLAG, OH_NOT_WIRED_FLAG, STATE_NOT_WIRED_FLAG, ...NJNY_NOT_WIRED_FLAGS]);
 const AUTHORITY_DERIVED_OVERLAY_KINDS = new Set(["etj", "municipal", "city-note"]);
 
 /* Rebuild a read-context-shaped object from a slim summary: re-derive the rule record

@@ -12,6 +12,6 @@ describe("Ohio floodplain administrator notes", () => {
   it("every FFE administrator block is Ohio-gated", () => {
     const lines = src.split("\n").filter((l) => /v\.key === "ffe" && drainage\.administrator/.test(l));
     expect(lines.length).toBeGreaterThanOrEqual(4);
-    for (const l of lines) expect(l).toMatch(/siteStateId !== "OH"/);
+    for (const l of lines) expect(l).toMatch(/!isOtherState\(drainage\.siteStateId\)/);
   });
 });

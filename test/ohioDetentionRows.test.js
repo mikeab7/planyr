@@ -4,7 +4,7 @@ import { yieldVerdictStrip } from "../src/workspaces/site-planner/lib/yieldVerdi
 import { computeRequiredDetention } from "../src/workspaces/site-planner/lib/detentionRules.js";
 
 const ohReq = computeRequiredDetention({ acres: 10, impPct: 80, siteState: "OH", authorityId: null });
-const strip = (badge) => yieldVerdictStrip({ req: ohReq, siteStateId: "OH", ohioAuthorities: ohioDetentionAuthorities(badge), floodChecked: true });
+const strip = (badge) => yieldVerdictStrip({ req: ohReq, siteStateId: "OH", stateAuthorities: ohioDetentionAuthorities(badge), floodChecked: true });
 const det = (rows) => rows.filter((r) => String(r.key).startsWith("det"));
 
 describe("Ohio detention: one row per authority, criteria not yet in Planyr", () => {
@@ -37,7 +37,7 @@ describe("Ohio detention: one row per authority, criteria not yet in Planyr", ()
     expect(rows[0].sentence).toMatch(/Ohio detention/);
   });
   it("a Texas site is untouched (no authority rows)", () => {
-    const rows = yieldVerdictStrip({ req: null, siteStateId: "TX", ohioAuthorities: null, floodChecked: true });
+    const rows = yieldVerdictStrip({ req: null, siteStateId: "TX", stateAuthorities: null, floodChecked: true });
     expect(rows.every((r) => !String(r.key).startsWith("det-oh"))).toBe(true);
   });
 });
