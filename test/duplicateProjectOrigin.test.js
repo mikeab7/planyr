@@ -265,7 +265,7 @@ describe("MapFinder.jsx — FINDING-B: the decide bar and startBlankHere are gua
   // going stale, not silently unguarded.
   it("every known call site of startBlankHere is still present (an un-gated fifth entry point would need this list updated)", () => {
     const callSites = [
-      'onClick={() => startBlankHere()}', // the toolbar's own "Draw" button
+      'onClick={() => { cancelDraw(); startBlankHere(); }}', // the Drawing tip's "Start blank instead" (Draw itself now draws on the Map, 2026-12-16)
       'return startBlankHere({ lat: pin.lat, lon: pin.lon });', // the decide bar's "site" verb
       'const m = mapRef.current; startBlankHere(m ? m.getCenter() : null); setParcelInfo(null);', // ParcelInfoCard's outage fallback
       'onClick={() => startBlankHere(fallbackOffer.at)} data-testid="map-start-blank-here"', // the map-wide outage offer

@@ -25971,7 +25971,10 @@ function framingPoints(hiddenGroups, parcels, els, sheetOverlays) {
   return pts;
 }
 function framedViewFor(box, pts) {
-  if (!pts.length) return { ppf: 0.35, offX: 60, offY: 60 };
+  /* An empty plan CENTRES its origin (2026-12-16, Map Draw thread): a blank plan started from the Map is born at the spot the
+   * map was centred on (its origin is feet 0,0), so showing that spot mid-canvas is what keeps the view where he was looking.
+   * The old fixed corner offset put it at the top-left, which read as the map "bumping" him somewhere else. */
+  if (!pts.length) return box && box.w > 0 && box.h > 0 ? { ppf: 0.35, offX: box.w / 2, offY: box.h / 2 } : { ppf: 0.35, offX: 60, offY: 60 };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   pts.forEach((p) => { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); });
   const bw = Math.max(maxX - minX, 10), bh = Math.max(maxY - minY, 10);

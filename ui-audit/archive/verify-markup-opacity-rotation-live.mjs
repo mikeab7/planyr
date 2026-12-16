@@ -58,14 +58,14 @@ async function selectAndOpen(x, y) {
   await panel.waitFor({ timeout: 10000 });
 }
 const bootCanvas = async () => {
-  if (!(await T("planner-canvas").isVisible().catch(() => false))) { await T("map-toolbar-draw").click().catch(() => {}); await T("planner-canvas").waitFor({ timeout: 25000 }); }
+  if (!(await T("planner-canvas").isVisible().catch(() => false))) { await T("map-toolbar-draw").click().catch(() => {}); await T("map-draw-start-blank").click().catch(() => {}); await T("planner-canvas").waitFor({ timeout: 25000 }); }
   await sleep(1500);
 };
 
 try {
   await page.goto(BASE + "/#/site-planner", { waitUntil: "load" });
   await sleep(2500);
-  await T("map-toolbar-draw").click();
+  await T("map-toolbar-draw").click(); await T("map-draw-start-blank").click();
   await T("planner-canvas").waitFor({ timeout: 25000 });
   await sleep(1500);
   // a first real write materialises the throwaway site (lazy creation, constraint #5): draw the line, then read the site id

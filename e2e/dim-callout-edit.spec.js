@@ -29,7 +29,7 @@ async function startBlank(page) {
   // Incidental fix, found while verifying B1239328/B1239329 live: the app now boots into a
   // Dashboard landing page (unrelated to this spec) rather than straight into a workspace.
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 

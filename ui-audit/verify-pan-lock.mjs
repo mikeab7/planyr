@@ -52,7 +52,7 @@ try {
   if (vis !== "visible") throw new Error(`document.visibilityState is "${vis}" — samples would be meaningless`);
 
   await page.getByRole("button", { name: /Site/i }).first().click().catch(() => {});
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   const svg = page.getByTestId("planner-canvas");
   await svg.waitFor({ state: "visible", timeout: 20000 });
 

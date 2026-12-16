@@ -73,7 +73,7 @@ const draw = () => page.evaluate(() => {
 try {
   await page.goto(BASE + "/#/site-planner", { waitUntil: "load" });
   await sleep(2500);
-  await T("map-toolbar-draw").click();
+  await T("map-toolbar-draw").click(); await T("map-draw-start-blank").click();
   await T("planner-canvas").waitFor({ timeout: 25000 });
   await sleep(1500);
   const b0 = await T("planner-canvas").boundingBox();
@@ -135,7 +135,7 @@ try {
   ok("the cloud row carries strike + caps + valign + boxH", cc && cc.strike === true && cc.caps === true && cc.valign === "bottom" && cc.boxH > 0, JSON.stringify(cc && { strike: cc.strike, caps: cc.caps, valign: cc.valign, boxH: cc.boxH }));
   await page.reload({ waitUntil: "load" });
   await sleep(3000);
-  if (!(await T("planner-canvas").isVisible().catch(() => false))) { await T("map-toolbar-draw").click().catch(() => {}); await T("planner-canvas").waitFor({ timeout: 25000 }); await sleep(1500); }
+  if (!(await T("planner-canvas").isVisible().catch(() => false))) { await T("map-toolbar-draw").click().catch(() => {}); await T("map-draw-start-blank").click().catch(() => {}); await T("planner-canvas").waitFor({ timeout: 25000 }); await sleep(1500); }
   const d2 = await draw();
   ok("after a reload: still capitals, struck through, bottom-aligned in the taller box", d2 && d2.text === "TYPED IN MIXED CASE" && d2.deco === "line-through" && d2.boxBottom - d2.textBottom < d2.boxH * 0.35, JSON.stringify(d2));
   const c2 = await callout();

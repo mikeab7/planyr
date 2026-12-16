@@ -31,7 +31,7 @@ test.describe("bonded assembly integrity on move + undo (logged out)", () => {
 
     await page.goto("/");
     await openModule(page, "site-planner");
-    await page.getByTestId("map-toolbar-draw").first().click();
+    await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
     const svg = page.getByTestId("planner-canvas");
     await expect(svg).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: /^Building$/ }).first().click();

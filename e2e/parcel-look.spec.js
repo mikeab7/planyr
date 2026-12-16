@@ -23,7 +23,7 @@ const parcels = async (page) => (await site(page)).parcels || [];
 async function startBlank(page) {
   await page.goto("/");
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 async function drawParcel(page, n, pts) {

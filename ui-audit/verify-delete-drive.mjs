@@ -41,7 +41,7 @@ const SYNTHETIC = [
 async function boot(page) {
   await page.goto(BASE);
   await page.getByTestId("module-tab-site-planner").filter({ visible: true }).click();
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await page.locator('[data-testid="planner-canvas"]').waitFor({ state: "visible", timeout: 30_000 });
 }
 
