@@ -5961,6 +5961,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // NEW-5: lock only guards Edit parcels — a locked parcel still selects / opens its page.
       return openParcelPage(t.id);
     }
+    if (t.kind === "reference") {
+      // A placed overlay: select it and dock the Overlays panel (its inspector). Without this the root resolver skipped the overlay
+      // and the double-click fell through to the lot underneath, leaving the Parcel panel up.
+      if (!sheetOverlays.some((x) => x.id === t.id)) return false;
+      setMulti([]); setSelVtx(null); setSel(null); setSelOverlay(t.id);
+      setParcelPageId(null); setSelSectionKey(null);
+      setToolMenu(false); setDockMemo(null);
+      setLeftPanel("references");
+      if (narrow) setMobileTools(false);
+      return true;
+    }
     return false;
   };
   /* ⛔ NEW-3 — THE RIGHT-CLICK'S TWIN OF `featureDoubleAction`: ONE decision per family, so a press
@@ -9939,6 +9950,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const o = sheetOverlays.find((x) => x.id === id);
     if (!o || o.locked) return;
     e.stopPropagation();
+    // A double-click (reconstructed from two presses — pointer capture eats the native dblclick) opens the Overlays panel.
+    if (isDoubleTap(e, `reference:${id}`, selOverlay === id)) { featureDoubleAction({ kind: "reference", id }, e); return; }
     const fp = p2f(e.clientX, e.clientY);
     setSel(null); setSelOverlay(id);
     drag.current = { mode: "moveSheetOverlay", id, fx: fp.x, fy: fp.y, ox: o.x, oy: o.y, ...startGate(e) };
