@@ -201,8 +201,9 @@ export const SEL_HANDLE_FILL = "#ffffff";
 // feature's own colour however the user set it.
 export const SEL_OUTLINE_GAP_PX = 4;
 // B2671407 / constraint #69 — the weight of the selection outline drawn ON a selected element's / callout's own edge.
-// Owner 2026-12-16 on the as-built mockup: "make it like 30% heavier" (1.5 → 2).
-export const SEL_OUTLINE_W = 2;
+// Owner 2026-12-16 on the as-built mockup: "make it like 30% heavier" (1.5 → 2), then after seeing it live:
+// "do another 30% heavier" (2 → 2.6).
+export const SEL_OUTLINE_W = 2.6;
 // B617 — hold a line's on-screen weight CONSTANT RELATIVE TO THE DRAWING across zoom. A stroke drawn
 // in fixed screen px balloons on zoom-out (the geometry shrinks but the stroke doesn't) and hairlines
 // on zoom-in. Multiplying the base weight by the SAME zoom factor the callouts use (zk = view.ppf /
