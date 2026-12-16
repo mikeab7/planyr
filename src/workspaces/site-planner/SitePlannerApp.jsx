@@ -23,7 +23,7 @@ import { cloudParcelRows, cloudElementRecency, onSiteSynced } from "./lib/cloudS
 import { PLAN_RENAME_TEXT, PROJECT_RENAME_TEXT, renameBannerText, isAuthExpiredError } from "./lib/renameSyncNotice.js";
 import { summarizeParcelRowsAsync } from "./lib/parcelSummary.js";
 import { summarizeElementRecency, groupRecencyMs, pickRepresentativePlan } from "./lib/siteRecency.js";
-import { STATUS_META, roleOf } from "./lib/siteModel.js";
+import { roleOf } from "./lib/siteModel.js";
 import { isPinnedMapReference } from "./lib/overlayOrder.js";
 import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
 import FloatingNotice from "../../shared/ui/FloatingNotice.jsx";
@@ -42,7 +42,7 @@ const SitePlanner = lazy(loadPlanner);
 import { nextConceptName } from "./lib/conceptName.js";
 import { runMint, describePushFailure, saveRefusedMessage, PUSH_MISSING } from "./lib/planMint.js";
 import { reportClientEvent } from "../../shared/telemetry/clientErrors.js";
-import { recordCloudWriteFailure, clearCloudWriteFailure, readCloudWriteFailures, clearAllCloudWriteFailures, retryCloudWriteFailures, clearCloudWriteFailuresFor, WHAT_RENAME, WHAT_PLAN_RENAME, WHAT_STATUS, WHAT_DATES } from "../../shared/cloud/writeFailureLog.js";
+import { recordCloudWriteFailure, clearCloudWriteFailure, readCloudWriteFailures, clearAllCloudWriteFailures, retryCloudWriteFailures, clearCloudWriteFailuresFor, WHAT_RENAME, WHAT_PLAN_RENAME } from "../../shared/cloud/writeFailureLog.js";
 import { noteLayerContext } from "../../shared/telemetry/perfRecorderHandle.js";
 import { initialBootResolved, mayReconcileUrl, pickResumeTarget, mayWriteRouteProject, routeProjectAvailability, resumeTargetAfterSignIn, routeChangeNeedsDefer, userLeftOnSignOut } from "./lib/bootResume.js";
 // NEW-2(b) — a SECOND "open where I left off" pointer, entirely separate from `currentSite`
@@ -1217,60 +1217,25 @@ export default function App({
   // so apply the status to every plan in the group to keep it consistent however
   // the group is represented. Persists + mirrors to cloud, then refreshes.
   const setSiteStatus = (id, status) => {
-    const rec = loadSite(id); if (!rec) return;
-    const prevStatus = rec.status; // NEW-1 — captured BEFORE the write, for the undo toast below
-    // NEW-F6 — save every plan locally first, then aggregate the pushes to ONE banner.
-    const groupId = groupOf(rec);
-    const plans = loadPlansOfGroup(groupId);
-    const refusedPlan = plans.filter((s) => !saveSite({ id: s.id, status }) && lastSaveRefusal(s.id))[0];   // filter, not find: every plan must still be attempted   // NEW-1 (2026-11-03): a refused device write is said, not pushed as "saved on this device"
-    if (refusedPlan) raiseMintRefused(saveRefusedMessage("The status change", lastSaveRefusal(refusedPlan.id).reason), () => setSiteStatus(id, status));
-    Promise.all(plans.map((s) => pushSiteToCloud(s.id).then((r) => !(r && r.ok === false)).catch(() => false)))
-      .then((oks) => {
-        if (oks.some((ok) => !ok)) {
-          // B1048400 (NEW-1) — record the GROUP, not one representative plan: this write touched
-          // every plan in the group, and a `siteId` entry replays against only one row (see
-          // writeFailureLog.js's replayCloudWriteFailures header).
-          recordCloudWriteFailure({ what: WHAT_STATUS, kind: "status", groupId, error: "background push failed (site status)" });
-          // B1048400 (NEW-2) — some plans in the group may already have the new status in the
-          // cloud even though this push reports a failure; don't claim the cloud is untouched.
-          setPushErrorWithRetry("The status change may not have fully synced to the cloud — it's saved on this device, and it'll catch up on your next edit or reload.",
-            () => setSiteStatus(id, status));
-          reportClientEvent("cloud-push-failed", "background push failed (site status)", { id });
-        }
-      });
-    refreshSites();
-    // NEW-1 — a status change has no home on the planner's Ctrl+Z stack (it's a site-header
-    // write, not an element edit, and can fire from the map with no plan even open), so an
-    // undo toast is the reachable "make it reversible" affordance instead of a silent no-op.
-    if (prevStatus && prevStatus !== status) {
-      const label = rec.site || rec.name || "This site";
-      pushStatusToast({
-        text: `${label} marked ${STATUS_META[status]?.label || status}.`,
-        action: { label: "Undo", onClick: () => setSiteStatus(id, prevStatus) },
-      });
-    }
+    // The write itself lives in lib/projectMetaWrite.js (the ONE writer, shared with the header's project
+    // menu); this workspace only decides how a refusal / failed push / change is SAID here.
+    // Dynamic: the writer pulls the whole storage engine's write path and is needed only on a click.
+    import("./lib/projectMetaWrite.js").then((m) => m.setProjectStatus(id, status, siteMetaHooks)).catch(() => setPushErrorWithRetry("Couldn't change the status — the editing tools didn't load. Check your connection and try again.", () => setSiteStatus(id, status)));
   };
 
   // B1161793 (NEW-2) — set a pursuit's contractual dates (feasibility expiry / LOI response /
-  // closing). Same shape as setSiteStatus above: the map shows one marker per SITE group, so
-  // apply the patch to every plan in the group; `patch` is a partial object naming only the
-  // field(s) actually changed (e.g. {loiDate: "2026-09-12"}), never a full replacement.
+  // closing). Same shape as setSiteStatus above: `patch` names only the field(s) actually changed.
   const setSiteDates = (id, patch) => {
-    const rec = loadSite(id); if (!rec) return;
-    const groupId = groupOf(rec);
-    const plans = loadPlansOfGroup(groupId);
-    const refusedPlan = plans.filter((s) => !saveSite({ id: s.id, ...patch }) && lastSaveRefusal(s.id))[0];   // NEW-1 (2026-11-03)
-    if (refusedPlan) raiseMintRefused(saveRefusedMessage("The deal-date change", lastSaveRefusal(refusedPlan.id).reason), () => setSiteDates(id, patch));
-    Promise.all(plans.map((s) => pushSiteToCloud(s.id).then((r) => !(r && r.ok === false)).catch(() => false)))
-      .then((oks) => {
-        if (oks.some((ok) => !ok)) {
-          recordCloudWriteFailure({ what: WHAT_DATES, kind: "dates", groupId, error: "background push failed (site dates)" });
-          setPushErrorWithRetry("The date change may not have fully synced to the cloud — it's saved on this device, and it'll catch up on your next edit or reload.",
-            () => setSiteDates(id, patch));
-          reportClientEvent("cloud-push-failed", "background push failed (site dates)", { id });
-        }
-      });
-    refreshSites();
+    import("./lib/projectMetaWrite.js").then((m) => m.setProjectDates(id, patch, siteMetaHooks)).catch(() => setPushErrorWithRetry("Couldn't save the date — the editing tools didn't load. Check your connection and try again.", () => setSiteDates(id, patch)));
+  };
+  const siteMetaHooks = {
+    refused: (message, redo) => raiseMintRefused(message, redo),
+    pushFailed: (message, retry) => setPushErrorWithRetry(message, retry),
+    changed: () => refreshSites(),
+    // NEW-1 — a status change has no home on the planner's Ctrl+Z stack (it's a site-header write, not an
+    // element edit, and can fire from the map with no plan even open), so an undo toast is the reachable
+    // "make it reversible" affordance instead of a silent no-op.
+    statusChanged: ({ label, statusLabel, undo }) => pushStatusToast({ text: `${label} marked ${statusLabel}.`, action: { label: "Undo", onClick: undo } }),
   };
 
   // The map lists SITES (locations), so collapse plans to one representative per

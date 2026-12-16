@@ -348,6 +348,33 @@ describe("per-task Focus survives a reload without ever entering the cloud paylo
     expect(sb.applyTaskFocus(explicitOff).projects[1].tasks[0].focused).toBe(false);
   });
 
+  // 2026-12-15 — owner report (Grand Port > Exxon > Plan B): after rows were added/moved, a stray "○1" appeared on
+  // the wrong group and row numbers skipped. Cause: the store kept ROW NUMBERS, which renumber on every structural
+  // edit, so the old number stayed behind and a different row came back Focused on the next load.
+  it("Focus follows the task, not its row number, when rows are inserted above it", () => {
+    const sb = makeSandbox();
+    const T = (id, sid, extra = {}) => ({ id, _sid: sid, name: sid, parentId: null, ...extra });
+    let live = sb.resolveViewState(docWith([T(1, "a"), T(2, "planB"), T(3, "c", { parentId: 2 })]));
+    live = toggle(sb, live, 1, 2, true);                                   // focus Plan B (row 2)
+    // a row is inserted above it: everything below renumbers, nothing else about it changes
+    const shifted = { ...live, projects: { ...live.projects, 1: { ...live.projects[1], tasks: [
+      T(1, "a"), T(2, "new"), T(3, "planB", { focused: true }), T(4, "c", { parentId: 3 })] } } };
+    sb.persistViewState(live, shifted);
+    const reloaded = sb.resolveViewState(JSON.parse(JSON.stringify(sb.stripViewState(shifted))));
+    const byName = n => reloaded.projects[1].tasks.find(x => x._sid === n);
+    expect(byName("planB").focused).toBe(true);
+    expect(byName("new").focused).toBeFalsy();                             // the row that now sits at the OLD number stays open
+  });
+
+  it("legacy row-number entries are converted to the task's permanent id on first load", () => {
+    const sb = makeSandbox();
+    sb.localStorage.setItem("planar:taskFocus:v1", JSON.stringify({ 1: [2] }));
+    const doc = docWith([{ id: 1, _sid: "a", parentId: null }, { id: 2, _sid: "planB", parentId: null }]);
+    const r = sb.applyTaskFocus(doc);
+    expect(r.projects[1].tasks[1].focused).toBe(true);
+    expect(sb.loadTaskFocus()[1]).toEqual(["planB"]);
+  });
+
   it("silently ignores and prunes ids that no longer exist; tolerates corrupt storage", () => {
     const sb = makeSandbox();
     sb.localStorage.setItem("planar:taskFocus:v1", JSON.stringify({ 1: [10, 999], 77: [1] }));

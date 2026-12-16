@@ -89,6 +89,12 @@ export const HOVER_CLEANERS = {
   owner: (props) => titleCaseAgency(ownerLabel(props || {})),
 };
 
+/* The card ROW LABEL for each cleaner. A `{ clean }` field lists no column names, so before this
+ * its row came out with an empty label and `identifyCard.cleanRow` dropped it: clicking a
+ * transmission line showed only "Transmission line" — no voltage, no owner (regression from #2651,
+ * which moved the click card onto labelled rows; e2e/layer-point-hover-identify.spec.js). */
+export const HOVER_CLEANER_LABELS = { voltage: "Voltage", owner: "Owner" };
+
 /* A tooltip is chrome, not a report — keep it to one readable line. Anything longer belongs
  * in the click-pinned readout, which has room for rows. */
 export const HOVER_MAX_CHARS = 90;
@@ -143,7 +149,7 @@ export function hoverRows(cfg = {}, props = {}) {
     else text = (typeof cfg.nameCase === "function" ? cfg.nameCase : titleCaseAgency)(cleanAttr(pickAttr(props, f.names || []))); // cfg.nameCase: a row that words its shouted agency text with its own acronym-aware formatter (Florida, B2452976)
     if (!text) continue;
     if (f.unit && /^[\d.,]+$/.test(text)) text = `${text} ${f.unit}`;
-    out.push({ label: f.label || (f.names && f.names[0]) || "", text });
+    out.push({ label: f.label || (f.names && f.names[0]) || (f.clean && HOVER_CLEANER_LABELS[f.clean]) || "", text });
   }
   return out;
 }

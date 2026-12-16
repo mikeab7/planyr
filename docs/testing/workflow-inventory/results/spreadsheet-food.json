@@ -7,6 +7,54 @@
   "ref": "",
   "status": "blocked"
  },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.dish-row-role-button-enter-opens-dish-sheet-name-score-chip-.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "tapping the dish row opens the dish editor with score, Yes/Maybe/No and note filled in (keyboard Enter not exercised)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.dish-row-role-button-enter-opens-dish-sheet-name-score-chip-.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "tapping the dish row opens the dish editor with score, Yes/Maybe/No and note filled in (keyboard Enter not exercised)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.maybe-n-dishes-section.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "after switching the dish to Maybe in its editor and Done, it regrouped under \"MAYBE - 1 DISH\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.maybe-n-dishes-section.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "after switching the dish to Maybe in its editor and Done, it regrouped under \"MAYBE - 1 DISH\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.what-to-order-n-dishes-section.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "a Yes dish listed under \"WHAT TO ORDER - 1 DISH\" with its score and note",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-dish-list-the-dish-list-is-the-order-and-dish-editor.what-to-order-n-dishes-section.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "a Yes dish listed under \"WHAT TO ORDER - 1 DISH\" with its score and note",
+  "ref": "",
+  "status": "pass"
+ },
  "spreadsheet-food.food-globe-map.__surface.phone": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
@@ -28,6 +76,30 @@
   "date": "2026-12-14",
   "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
   "note": "Satellite and Hybrid both switch; restored to Hybrid",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-globe-map.zoom-in-to-browse-restaurants-near-you-showing-places-you-ve.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "zoomed-out shows \"Showing places you have been or want to try - zoom in to browse everywhere else\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-globe-map.zoom-navigationcontrol-top-left.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "+ zooms in one step (pins re-spread); satellite and hybrid both",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-globe-map.zoom-navigationcontrol-top-left.zoom": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "+ zooms in one step (pins re-spread); satellite and hybrid both",
   "ref": "",
   "status": "pass"
  },
@@ -95,6 +167,22 @@
   "ref": "",
   "status": "pass"
  },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.list-chips-group-aria-label-restaurant-lists-all.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "All and Katy Quick chips switch; empty list says \"Nothing on this list yet\" with Manage; pins stay un-dimmed with 0 members (by design); All restores",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-lists-overlay-chips-and-list-panel.list-chips-group-aria-label-restaurant-lists-all.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "All and Katy Quick chips switch; empty list says \"Nothing on this list yet\" with Manage; pins stay un-dimmed with 0 members (by design); All restores",
+  "ref": "",
+  "status": "pass"
+ },
  "spreadsheet-food.food-lists-overlay-chips-and-list-panel.list-colour-swatches-group-list-colour-aria-pressed.select": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
@@ -159,6 +247,62 @@
   "ref": "",
   "status": "blocked"
  },
+ "spreadsheet-food.food-log-edit-a-visit-form.add-a-dish-visit-dish-add.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "+ Add another dish adds a second row; a blank second row is dropped on save (1 dish saved)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.add-a-dish-visit-dish-add.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "+ Add another dish adds a second row; a blank second row is dropped on save (1 dish saved)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.edit": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.persists": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.redo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.cost-number-placeholder-0-00.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "FIXED PR 3188: the per-visit Cost box is gone from the log and edit forms; Date and Notes remain",
+  "ref": "",
+  "status": "pass"
+ },
  "spreadsheet-food.food-log-edit-a-visit-form.delete-this-visit-delete-visit-confirm-cancel.delete": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
@@ -180,6 +324,38 @@
   "date": "2026-12-14",
   "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
   "note": "inline \"Delete this visit? Keep / Delete\"; deleting returns the place to its empty state",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.dishes-section-in-form-dish-name-field-rating-slider-order-a.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "dish name, slider (8/10 shown with a Clear link), Yes/Maybe/No and a note all took; saved as \"Visit saved - 1 dish\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.dishes-section-in-form-dish-name-field-rating-slider-order-a.edit": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "dish name, slider (8/10 shown with a Clear link), Yes/Maybe/No and a note all took; saved as \"Visit saved - 1 dish\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.dishes-section-in-form-dish-name-field-rating-slider-order-a.rate": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "dish name, slider (8/10 shown with a Clear link), Yes/Maybe/No and a note all took; saved as \"Visit saved - 1 dish\"",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.food-log-edit-a-visit-form.dishes-section-in-form-dish-name-field-rating-slider-order-a.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x465 window)",
+  "note": "dish name, slider (8/10 shown with a Clear link), Yes/Maybe/No and a note all took; saved as \"Visit saved - 1 dish\"",
   "ref": "",
   "status": "pass"
  },
@@ -303,6 +479,30 @@
   "ref": "",
   "status": "blocked"
  },
+ "spreadsheet-food.spreadsheet-alt-key-tip-sequences-lib-keytips-js.alt-h-1-bold-bold.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Alt, H, 1 on A1 made it bold (B lit)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-alt-key-tip-sequences-lib-keytips-js.alt-press-and-release-opens-key-tip-strip-alt.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Alt shows key tips (HFP H1 H2 H3 HFC HH HW HP H0 H9) and a footer Alt > H Home / W View",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-alt-key-tip-sequences-lib-keytips-js.alt-press-and-release-opens-key-tip-strip-alt.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Alt shows key tips (HFP H1 H2 H3 HFC HH HW HP H0 H9) and a footer Alt > H Home / W View",
+  "ref": "",
+  "status": "pass"
+ },
  "spreadsheet-food.spreadsheet-cell-right-click-menu.__surface.phone": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
@@ -318,6 +518,14 @@
   "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
   "ref": "",
   "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-column-header-right-click-menu.hide-selected-column.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Hide Selected Column hid B; Ctrl+Z showed it again",
+  "ref": "",
+  "status": "pass"
  },
  "spreadsheet-food.spreadsheet-ctrl-k-command-palette.__surface.phone": {
   "by": "Test Spreadsheet and Food workflows",
@@ -799,6 +1007,38 @@
   "ref": "",
   "status": "blocked"
  },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.formula-input-edit-active-cell-contents.edit": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 84a6b0a (Michael Chrome, 1600x465 window)",
+  "note": "clicked the bar, typed =A1*10 + Enter: C5 shows 5 (A1 was 0.5)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.formula-input-edit-active-cell-contents.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 84a6b0a (Michael Chrome, 1600x465 window)",
+  "note": "clicked the bar, typed =A1*10 + Enter: C5 shows 5 (A1 was 0.5)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.name-box-cell-address-type-an-address-or-defined-name-enter-.edit": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 84a6b0a (Michael Chrome, 1600x465 window)",
+  "note": "typing C5 + Enter jumps to C5",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.name-box-cell-address-type-an-address-or-defined-name-enter-.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 84a6b0a (Michael Chrome, 1600x465 window)",
+  "note": "typing C5 + Enter jumps to C5",
+  "ref": "",
+  "status": "pass"
+ },
  "spreadsheet-food.spreadsheet-formula-bar-and-cell-editing.type-to-replace-cell-contents-clear-and-start-editing.edit": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
@@ -846,6 +1086,38 @@
   "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
   "ref": "",
   "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-inconsistent-formulas-panel.close-esc.close": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Escape did nothing with no flags (found build 4e2cc97); fixed in PR 3204, live PASS 2026-12-15 on build 6201b33 (B2671384)",
+  "ref": "PR 3204",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-inconsistent-formulas-panel.inconsistent-formulas-dialog.close": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Escape did nothing with no flags (found build 4e2cc97); fixed in PR 3204, live PASS 2026-12-15 on build 6201b33 (B2671384)",
+  "ref": "PR 3204",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-inconsistent-formulas-panel.inconsistent-formulas-dialog.escape-dismiss": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Escape did nothing with no flags (found build 4e2cc97); fixed in PR 3204, live PASS 2026-12-15 on build 6201b33 (B2671384)",
+  "ref": "PR 3204",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-inconsistent-formulas-panel.no-inconsistencies-found-in-this-sheet-no-flagged-cells-matc.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "empty state text shown",
+  "ref": "",
+  "status": "pass"
  },
  "spreadsheet-food.spreadsheet-keyboard-chords-lib-keymap-js-chords.__surface.phone": {
   "by": "Test Spreadsheet and Food workflows",
@@ -1007,6 +1279,30 @@
   "ref": "",
   "status": "blocked"
  },
+ "spreadsheet-food.spreadsheet-row-header-right-click-menu.insert-row-before-insert-n-rows-above-count-box-insert-n-row.create": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Insert 1 rows above moved the data down one row; Ctrl+Z put it back",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-row-header-right-click-menu.insert-row-before-insert-n-rows-above-count-box-insert-n-row.undo": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Insert 1 rows above moved the data down one row; Ctrl+Z put it back",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-row-header-right-click-menu.insert-row-before-insert-n-rows-above-count-box-insert-n-row.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Insert 1 rows above moved the data down one row; Ctrl+Z put it back",
+  "ref": "",
+  "status": "pass"
+ },
  "spreadsheet-food.spreadsheet-selection-navigation-keys-keymap-js-navaction-bi.__surface.phone": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
@@ -1082,8 +1378,24 @@
  "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.sheet-tab-right-click-delete.works": {
   "by": "Test Spreadsheet and Food workflows",
   "date": "2026-12-14",
-  "evidence": "planyr.io build 8d05cf3 (Michael Chrome, 1600x465 window)",
-  "note": "right-click menu opens upward and fits; Delete asks via a modal \"Confirm to delete this worksheet?\" OK/Cancel; Ctrl+Z restores the sheet. Note: this modal confirm differs from the inline Keep/Delete confirms used in Food and the workbook list",
+  "evidence": "planyr.io build 84a6b0a (Michael Chrome, 1600x465 window)",
+  "note": "Delete is disabled on the only sheet (correct)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.sheet-tab-right-click-hide.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 84a6b0a (Michael Chrome, 1600x465 window)",
+  "note": "Hide is disabled on the only sheet (correct)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-sheet-tabs-and-footer.sheet-tab-right-click-rename.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 84a6b0a (Michael Chrome, 1600x465 window)",
+  "note": "menu Rename, typed Pro forma, Enter: tab renamed; survived reload",
   "ref": "",
   "status": "pass"
  },
@@ -1094,5 +1406,53 @@
   "note": "phone width needs a narrow WebKit window; Michael window is not resized for this pass and no WebKit here",
   "ref": "",
   "status": "blocked"
+ },
+ "spreadsheet-food.spreadsheet-univer-ribbon-collapsed-one-header-strip.border-top-bottom-left-right-none-all-outside-inside-horizon.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "Borders dropdown opens, fits the short window, All borders applies, Ctrl+Z undoes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-univer-ribbon-collapsed-one-header-strip.border-top-bottom-left-right-none-all-outside-inside-horizon.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "Borders dropdown opens, fits the short window, All borders applies, Ctrl+Z undoes",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-univer-ribbon-collapsed-one-header-strip.name-manager.open": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Ctrl+K \"name\" then Enter opens Name Manager; a name with a space is refused with a red reason and Define stays disabled; qa_pair defined on Enter and deleted with the red x at once (no confirm). NOTE: the panel renders in normal flow and on a short window leaves only a few grid rows visible (by design, B1251888)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-univer-ribbon-collapsed-one-header-strip.name-manager.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 4e2cc97 (Michael Chrome, 1600x520 window)",
+  "note": "Ctrl+K \"name\" then Enter opens Name Manager; a name with a space is refused with a red reason and Define stays disabled; qa_pair defined on Enter and deleted with the red x at once (no confirm). NOTE: the panel renders in normal flow and on a short window leaves only a few grid rows visible (by design, B1251888)",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-univer-ribbon-collapsed-one-header-strip.number-format-group-percent-currency-decimal-format-dropdown.select": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "General dropdown lists General/Text/Number/Percentage/Scientific/Accounting/Currency/Date/Time...; picking Currency applied, Ctrl+Z restored General",
+  "ref": "",
+  "status": "pass"
+ },
+ "spreadsheet-food.spreadsheet-univer-ribbon-collapsed-one-header-strip.number-format-group-percent-currency-decimal-format-dropdown.works": {
+  "by": "Test Spreadsheet and Food workflows",
+  "date": "2026-12-14",
+  "evidence": "planyr.io build 6201b33",
+  "note": "General dropdown lists General/Text/Number/Percentage/Scientific/Accounting/Currency/Date/Time...; picking Currency applied, Ctrl+Z restored General",
+  "ref": "",
+  "status": "pass"
  }
 }

@@ -1,4 +1,5 @@
-import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { isPlausibleSiteLocation, OFF_MAP_START_MESSAGE } from "./lib/placementSanity.js";
 import { useMapFileDrop } from "./lib/useMapFileDrop.js";
 import { useMapFocusRequests } from "./lib/useMapFocusRequests.js";
 import { useMyTeams } from "./lib/useMyTeams.js";
@@ -41,7 +42,7 @@ import { CONTROL_H, FONT_SIZE, SPACE } from "../../shared/ui/designTokens.js";
 // why its own RADIUS.control is deliberately overridden at every call site. (The collapsed
 // "Imagery & layers" corner chip is NOT rehomed onto `MenuTrigger` — measured, its own
 // MAP_CORNER_CHIP_STYLE is already byte-for-byte SIZE.md; see that constant's own note.)
-import { Button, Dialog } from "../../shared/ui/controls.jsx";
+import { Button } from "../../shared/ui/controls.jsx";
 import { NO_AUTOFILL } from "../../shared/ui/noAutofill.js";
 import { prefetchExtents, computeCoverage, boundsFromLeaflet, getNearbyRadiusMiles, subscribeRelevance } from "./lib/coverage.js";
 /* LAZY (B1064 tranche c). Converted in the same commit as SitePlanner.jsx's copy — see that
@@ -88,7 +89,7 @@ import { startClickAck } from "../../shared/ui/clickAck.js";
 import AnchoredMenu from "../../shared/ui/AnchoredMenu.jsx";
 import FloatingNotice, { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
 import NoticeCard from "../../shared/ui/NoticeCard.jsx";
-import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
+import { ToastHost, useToasts, useToast } from "../../shared/ui/Toast.jsx";
 import { useLayerHiddenToast } from "./lib/useLayerHiddenToast.js";
 // NEW-1 (Imagery & Layers) — what the MAP draws: the saved overlays minus Hide Layers (session-only) minus rows that cannot serve where the map is looking.
 import { useDrawnOverlays } from "./lib/useDrawnOverlays.js";
@@ -97,7 +98,8 @@ import { menuPanelStyle, MenuItem } from "../../shared/ui/controls.jsx";
 // NEW-1 (B1892544, 2026-09-24) — the "Record info" dropdown's three row icons — see that item's
 // note in icons.jsx for why each shape was picked.
 import { CompIcon, SitePlanIcon, NoteIcon, SupplyIcon } from "./components/icons.jsx";
-import DealDatesForm from "./components/DealDatesForm.jsx";
+import { togglePinnedIds, isProjectPinned } from "../../shared/ui/projectMenuModel.js";
+import { moveProjectNotesOut } from "../../shared/projects/projectNotesMove.js";
 import {
   resolveLayerUrl,
   outerRingsLngLat,
@@ -138,14 +140,8 @@ import { showActiveParcelAt, activeDrawParcels, reprojectParcelRing } from "./li
 import { geocodeAddress, reverseGeocodeLatLon } from "./lib/geocode.js";
 import { compAnchorFromSelection, parcelAnchorFromSelection } from "./lib/compParcelAnchor.js";
 import { statusToken } from "../../shared/ui/statusTokens.js";
-/* lib/sharing.js is loaded ON DEMAND, and the reason is a budget one. This module is the
-   ONLY importer of it, and both of its functions are already reached through an `await`
-   inside `doShare` — so deferring it is mechanical, changes no behaviour, and takes its
-   bytes off the Site route's critical chunk, which nothing can use until someone actually
-   picks a team from the share menu. (teams.js next door is deliberately NOT deferred:
-   SitePlanner.jsx and SitePlannerApp.jsx import it too, so moving it here alone would
-   save nothing.) */
-const sharingLib = () => import("./lib/sharing.js");
+/* The project menu is the ONE shared component (rows in projectMenuModel.js) and is needed only once someone opens it, so it is its own chunk — never on a plain Site load (bundle.siteRouteAllowlist). */
+const ProjectMenu = lazy(() => import("../../shared/ui/ProjectMenu.jsx"));
 import { sharedWithDisplay } from "./lib/sharedWithTeam.js";
 import { lastEditedLabel } from "./lib/siteRecency.js";
 // B855952/B855953/B855954 (NEW-1/NEW-2/NEW-3) — the Sites panel's cross-device arrangement (group
@@ -158,7 +154,8 @@ import { cityNamesEffective, countiesCitiesOn } from "./lib/placeNamesSuppress.j
 import { setStateLineEmphasis } from "./lib/adminBoundaryGate.js";
 import { compHeadline } from "../../shared/comps/lib/comps.js";
 import { loadCompsRatePeriod } from "../../shared/comps/lib/compsRatePeriodPrefs.js";
-import { compMarkerSvg, compMarkerSize, compMarkerColor } from "../../shared/comps/lib/compMarkerIcon.js";
+import { compMarkerSvg, compMarkerSize, compMarkerColor, compSelectedRingHtml } from "../../shared/comps/lib/compMarkerIcon.js";
+import { drawnCompsFor, compJumpNote, compJumpZoom, COMP_JUMP_NOTE_TEXT } from "../../shared/comps/lib/compMapJump.js";
 import { BinBackRow } from "../../shared/ui/menuBin.jsx";
 // B1372144 (map notes) — a note is a comp's ANCHOR with a note's payload. It reuses this file's
 // existing ground-first plumbing wholesale (the dropped pin, the parcel selection, the decide bar)
@@ -567,6 +564,17 @@ const SUPPLY_CHOICES = [
   { type: "available", label: "Available space", subtitle: "A vacancy: direct or sublease" },
 ];
 
+/* What counts as a PHONE for the map's chrome: the full-width search bar with the side panels
+ * collapsed below it (`narrow`), and where the Layers and Sites panels start CLOSED (until the person chooses; their stored choice always wins).
+ * A narrow screen, AND a phone held sideways: short + touch. A sideways phone is wider than the
+ * 760 phone breakpoint, so it used to start OPEN and cover the search box, "Select parcels", Draw,
+ * Drop a pin and the Help button (WebKit, iPhone 15 / 15 Pro Max landscape, 2026-12-15). The same
+ * query decides whether opening Layers closes the Sites panel (both cannot fit side by side there).
+ * Short + COARSE only: a short desktop window (fine pointer) keeps its open default. A touch tablet
+ * held upright (iPad, about 834 wide) is too narrow for the pill between two corner panels (B2671388),
+ * so a coarse pointer up to 900 wide gets the phone chrome too. */
+const LAYERS_START_CLOSED_QUERY = "(max-width: 760px), (max-height: 500px) and (pointer: coarse), (max-width: 900px) and (pointer: coarse)";
+
 function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatus = {}, setLayerStatus, sites = [], allSites = null, parcelSummary = null, lastEditedByGroup = null, activeSiteId, onOpenSite, onDeleteSite, onSetStatus, onSetDates, onRenameSite, onSharedChange, onUseParcels, onSkip, comps = [], onPlaceComp, onCompClick, pendingCompAnchor = null, onCompAnchorConsumed, focusCompId = null, focusCompReveal = false, onCompFocusHandled, onCompsChange, onOpenReviewInDocReview, focusMissingLocations = null }) {
   const elRef = useRef(null);
   useNoticeAnchor(elRef); // floating banners centre on the map (owner, 2026-11-30)
@@ -939,6 +947,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // lets the Comps list's own "+ Site plan" button (no comp open yet — order (a), upload-first)
   // reach SitePlansSection's upload flow the same way `commitPlacementRef`/`dropIntakeRef` do.
   const [focusedComp, setFocusedComp] = useState(null);
+  // NEW-1 (owner pick S1, 2026-12-14) — the comp whose record (or edit form) is open draws selected on the map.
+  const selectedCompId = focusedComp?.id ?? null;
   const [docsSlot, setDocsSlot] = useState(null); // NEW-1: the node inside CompsPanel's scroller the Documents section portals into
   const startOverlayUploadRef = useRef(null);
   // NEW-6 (bug fix, 2026-09-27) — "+ Site plan" → "Place on map" with no project chosen used to
@@ -1106,9 +1116,12 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // the desktop layout's three top panels (search pill, sites list, layers) sit side-by-side
   // and overlap — covering the "Select parcels" button — so narrow mode reflows them into a
   // full-width search bar with the two side panels collapsed to taps below it.
-  const [narrow, setNarrow] = useState(() => { try { return window.matchMedia("(max-width: 760px)").matches; } catch (_) { return false; } });
+  // A phone held SIDEWAYS is a phone here too (LAYERS_START_CLOSED_QUERY, 2026-12-15): wider than
+  // 760 but short, it got the desktop centred pill squeezed between two side panels, so Select
+  // parcels / Draw / Drop a pin read "Sele… D.. Dr…" and the open Layers card covered them.
+  const [narrow, setNarrow] = useState(() => { try { return window.matchMedia(LAYERS_START_CLOSED_QUERY).matches; } catch (_) { return false; } });
   useEffect(() => {
-    let mq; try { mq = window.matchMedia("(max-width: 760px)"); } catch (_) { return undefined; }
+    let mq; try { mq = window.matchMedia(LAYERS_START_CLOSED_QUERY); } catch (_) { return undefined; }
     const on = () => setNarrow(mq.matches);
     mq.addEventListener ? mq.addEventListener("change", on) : mq.addListener(on);
     return () => { mq.addEventListener ? mq.removeEventListener("change", on) : mq.removeListener(on); };
@@ -1136,8 +1149,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   }, []);
   // Sites panel: collapsible (persisted) + per-row hover-reveal of the crosshair/delete actions (B106).
   // On a phone it defaults CLOSED (owner request) so the map isn't buried under the list on open.
+  // A phone held SIDEWAYS counts as a phone here too (LAYERS_START_CLOSED_QUERY): open beside the
+  // map toolbar it crushed "Select parcels / Draw / Drop a pin" to "Sele… D.. Dr…" (2026-12-15).
   const [sitesPanelOpen, setSitesPanelOpen] = useState(() => {
-    try { if (window.matchMedia("(max-width: 760px)").matches) return false; } catch (_) {}
+    try { if (window.matchMedia(LAYERS_START_CLOSED_QUERY).matches) return false; } catch (_) {}
     try { return localStorage.getItem("planarfit:sitesPanelClosed:v1") !== "1"; } catch (_) { return true; }
   });
   const toggleSitesPanel = () => setSitesPanelOpen((v) => { const n = !v; try { localStorage.setItem("planarfit:sitesPanelClosed:v1", n ? "0" : "1"); } catch (_) {} return n; });
@@ -1157,7 +1172,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     try { stored = localStorage.getItem("planarfit:layersPanelClosed:v1"); } catch (_) { /* private mode */ }
     if (stored === "1") return false;
     if (stored === "0") return true;
-    try { return !window.matchMedia("(max-width: 760px)").matches; } catch (_) { return true; }
+    try { return !window.matchMedia(LAYERS_START_CLOSED_QUERY).matches; } catch (_) { return true; }
   });
   // NEW-1 (regression from B1310209, this item) — THE ADJUST PANEL COVERED THE LAYERS PANEL.
   // Both dock to the map's right edge (Layers at `topright`, Adjust at `bottomright`, per
@@ -1195,9 +1210,50 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (!v && sitePlanAdjustOpenRef.current) return v;
     const n = !v;
     try { localStorage.setItem("planarfit:layersPanelClosed:v1", n ? "0" : "1"); } catch (_) { /* private mode */ }
-    if (n) { try { if (window.matchMedia("(max-width: 760px)").matches) setSitesPanelOpen(false); } catch (_) {} }
+    if (n) { try { if (window.matchMedia(LAYERS_START_CLOSED_QUERY).matches) setSitesPanelOpen(false); } catch (_) {} }
     return n;
   });
+  /* B2671388 — THE DESKTOP SEARCH PILL SITS IN THE GAP BETWEEN THE TWO CORNER PANELS, not at the
+   * window's centre. It used to be centred with `maxWidth: calc(100% - 540px)`, which assumed a
+   * corner panel of about 270 wide; the open Layers card is 384, so from about 1300 wide down
+   * (Michael's 1191-wide laptop, an iPad held sideways) the card covered "Drop a pin" (measured live
+   * 2026-12-15: 50 px under the card at 1191, 124 at 1024). Measured off the two panels' real
+   * boxes (they change width: comp tab, collapsed chips), re-measured only on resize, never per
+   * pan/zoom (NO-PER-MOVE-WORK). It stays window-centred whenever it fits there, so wide screens are
+   * unchanged. `null` = not measured yet: the old centred style applies. */
+  const toolbarRef = useRef(null);
+  const [pillLane, setPillLane] = useState(null);
+  useLayoutEffect(() => {
+    if (narrow || !visible || !isActive) return undefined;
+    const bar = toolbarRef.current;
+    const host = bar && bar.parentElement;
+    if (!host) return undefined;
+    const GAP = 8;
+    const measure = () => {
+      const hr = host.getBoundingClientRect();
+      if (!hr.width) return;
+      const sites = host.querySelector("[data-testid='map-sites-panel']");
+      const layers = host.querySelector("[data-testid='map-layers-panel']");
+      const l = sites ? sites.getBoundingClientRect().right - hr.left + GAP : GAP;
+      const r = layers ? layers.getBoundingClientRect().left - hr.left - GAP : hr.width - GAP;
+      // Stay at the window's centre whenever the pill fits there (wide screens look exactly as
+      // before); only slide it toward the free side when centred would run under a panel.
+      const pw = Math.min(bar.offsetWidth || 0, Math.max(0, r - l));
+      const centre = Math.min(Math.max(hr.width / 2, l + pw / 2), r - pw / 2);
+      const next = { centre: Math.round(r - l < pw ? (l + r) / 2 : centre), room: Math.round(r - l) };
+      setPillLane((prev) => (prev && prev.centre === next.centre && prev.room === next.room ? prev : next));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) {
+      ro.observe(host);
+      ro.observe(bar);
+      host.querySelectorAll("[data-testid='map-sites-panel'], [data-testid='map-layers-panel']").forEach((el) => ro.observe(el));
+    }
+    window.addEventListener("resize", measure);
+    return () => { if (ro) ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [narrow, visible, isActive, sitesPanelOpen, layersPanelOpen, panelTab]);
+
   /* B831778 (NEW-3) — THE LOAD-BEARING REQUIREMENT: what's DRAWN on the map is independent of
    * which rail tab (or toolbar switch position) is active. Two plain checkboxes, both ON by
    * default, live in the Imagery & layers panel below; the site/comp map-layer effects filter on
@@ -1214,6 +1270,14 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // The comp MARKERS follow it; `comps` itself (the KMZ export, everything else) stays the full list.
   const [visibleCompIds, setVisibleCompIds] = useState(null);
   const mapComps = useMemo(() => (visibleCompIds ? comps.filter((c) => visibleCompIds.has(c.id)) : comps), [comps, visibleCompIds]);
+  // NEW-1 (owner pick "S1", 2026-12-14) — "Show on map" from a comp record. `shownCompId` is the comp
+  // the map was asked to show: it is ALWAYS drawn (even with the Comps layer off or a Records filter
+  // hiding it, with a note saying so — compMapJump.js); `compBackPill` is the phone's way back to the
+  // record after the panel folded away to reveal the map.
+  const [shownCompId, setShownCompId] = useState(null);
+  const [compBackPill, setCompBackPill] = useState(false);
+  const drawnComps = useMemo(() => drawnCompsFor({ showCompsLayer, mapComps, comps, shownCompId }), [showCompsLayer, mapComps, comps, shownCompId]);
+  const compJumpWhy = compJumpNote({ showCompsLayer, mapComps, shownCompId });
   const toggleShowSitesLayer = (v) => { setShowSitesLayer(v); try { localStorage.setItem("planarfit:mapShowSites:v1", v ? "1" : "0"); } catch (_) {} };
   const toggleShowCompsLayer = (v) => { setShowCompsLayer(v); try { localStorage.setItem("planarfit:mapShowComps:v1", v ? "1" : "0"); } catch (_) {} };
   const [hoverRow, setHoverRow] = useState(null);
@@ -1229,7 +1293,6 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
    * `overlays` stays what the checkboxes show; everything that paints or identifies reads `overlaysDrawn`. */
   const overlaysDrawn = useDrawnOverlays(overlays, viewState, viewLoc);
   overlaysRef.current = overlaysDrawn; // the once-bound raster hover handlers read the DRAWN set
-  const [confirmDel, setConfirmDel] = useState(null); // site pending delete confirmation
   const [nameFilter, setNameFilter] = useState(""); // type-to-filter the list by name
   // LOCATIONS-MAP-CARD FIX — the Dashboard's "N projects' location(s) need fixing" line lands
   // here with `focusMissingLocations` set; while true the Sites list below narrows to exactly the
@@ -1270,8 +1333,6 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // NEW-2 — pinned site ids, most-recently-pinned first. A pinned site LEAVES its status group
   // (rendered in the Pinned section instead) rather than appearing twice.
   const pinnedIds = sitesPanelPrefs.pinned;
-  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
-  const togglePin = (id) => patchSitesPanel({ pinned: pinnedSet.has(id) ? pinnedIds.filter((x) => x !== id) : [id, ...pinnedIds] });
   // NEW-3 — the user's drag order for the five status groups; empty = today's default order.
   // Any status not named (a future status type) is appended at the end, never dropped.
   const orderedStatuses = useMemo(() => {
@@ -1317,7 +1378,6 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   };
   const setSitesSort = (sort) => patchSitesPanel({ sort });
   const [statusMenu, setStatusMenu] = useState(null); // {site, x, y} — right-click status picker
-  const [dateEditor, setDateEditor] = useState(null); // {site, x, y} — B1161793 (NEW-2) "Deal dates…" popover
   const [compMenu, setCompMenu] = useState(null);     // {comp, x, y} — right-click-on-a-comp-marker menu (KMZ site-record export) (B711329)
   const [hoverLL, setHoverLL] = useState(null);       // {lat, lng} — live "you are here" GPS readout (B683)
   // B706 / NEW-2: always a STATE, never silence. `zoom` picks the lattice band the cursor
@@ -1359,7 +1419,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     setPanelTab("site");
     if (!sitesPanelOpen) toggleSitesPanel();
     if (!passListed(s)) { setNameFilter(""); setLocationFilterOnly(false); }
-    if (!pinnedSet.has(s.id) && groupCollapsedFor(statusOf(s))) toggleGroup(statusOf(s));
+    if (!isProjectPinned(pinnedIds, s) && groupCollapsedFor(statusOf(s))) toggleGroup(statusOf(s));
     setRenaming({ id: s.id, name: s.site || s.name || "" });
   };
   // The row+editor above land in the SAME commit that opened/expanded/switched to reach them, so
@@ -1385,22 +1445,15 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     loadCompsRatePeriod(myUid).then(({ period }) => { if (live) setCompsRatePeriod(period); });
     return () => { live = false; };
   }, [myUid]);
-  const [shareBusy, setShareBusy] = useState(false);
   // NEW-2 — a confirmation the owner asked for: "not really clear that it's sharing anything."
-  // A clean share/unshare used to close the menu and say nothing at all — the only evidence was
-  // the project row eventually relabelling itself, with no causal link back to the click. Reuses
-  // the map's existing bottom-left toast slot (mutually exclusive with `err`), auto-dismissing.
-  const [shareNotice, setShareNotice] = useState(null);
-  const shareNoticeTimer = useRef(null);
-  useEffect(() => () => clearTimeout(shareNoticeTimer.current), []);
-  const flashShareNotice = (msg) => {
-    clearTimeout(shareNoticeTimer.current);
-    setShareNotice(msg);
-    shareNoticeTimer.current = setTimeout(() => setShareNotice(null), 6000);
-  };
+  // B2671385 — the confirmation is the APP toast built by `shareToast` (shareResultText.js), the same
+  // one the header door of the one project menu raises; it used to be a green banner of its own here,
+  // so the same action confirmed in two different places depending on where you shared from.
+  const appToast = useToast();
   // Open the per-project menu and refresh the team list so newly-created teams appear.
   const openSiteMenu = (s, x, y) => { setStatusMenu({ site: s, x, y }); refreshTeams(); };
-  useMapEscapeKeys({ statusMenu, setStatusMenu, compMenu, setCompMenu, calibration, setCalibration, activeOverlayId, setActiveOverlayId });
+  const cancelPinPlacing = useCallback(() => { setPlacingCompPin(false); setPinDecideArmed(false); }, []);
+  useMapEscapeKeys({ statusMenu, setStatusMenu, compMenu, setCompMenu, calibration, setCalibration, activeOverlayId, setActiveOverlayId, placingPin: placingCompPin, cancelPinPlacing });
   useCalibrationMarkers({ mapRef, calibration, COMP_ACCENT, ON_COMP_ACCENT });
   // A comp's county key -> "County, ST" (mirrors CompsPanel.jsx's own countyEntry/countyDisplayName
   // — kept as a small local copy rather than a cross-component import, same as that file's own
@@ -1546,53 +1599,21 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   const doShare = async (site, teamId) => {
     const gid = site.groupId || site.id;
     const label = site.site || site.name || "This project";
-    setShareBusy(true);
-    const r = await sharingLib().then(
-      ({ shareProject, makeProjectPrivate }) => (teamId ? shareProject(gid, teamId) : makeProjectPrivate(gid)),
-      /* LOUD-FAILURE: a chunk that fails to load must read as a failed share, never as a
-         silent success — the busy state below clears either way. */
-      (e) => ({ ok: false, error: `Couldn't load the sharing tools: ${(e && e.message) || "network error"}.` }),
-    );
-    setShareBusy(false);
+    // What to say after the write is `shareResultText.js` (shared with the header door of the same menu): it
+    // branches on the NAMED outcome, never a row count, and a half-landed write says so (LOUD-FAILURE).
+    let m, r;
+    try {
+      m = await import("./lib/shareResultText.js");
+      r = await m.runShare(gid, teamId, { label, teamName: teamId ? teamName(teamId) : undefined });
+    } catch (_) {
+      setStatusMenu(null);
+      appToast.show({ kind: "error", text: "Couldn't update sharing — check your connection and try again.", dedupeKey: "project-share-result", testId: "project-share-result", ttlMs: 12000 });
+      return;
+    }
     setStatusMenu(null);
-    setShareNotice(null); // an error and a confirmation never both stand — the outcome below picks one
-    if (!r || !r.ok) { setErr((r && r.error) || "Couldn't update sharing."); return; }
-    /* NEW-1 — branch on the NAMED outcome, never on a row count. The old test was
-     * `if (teamId && r.sites === 0)` → "This project isn't in the cloud yet", which fired every time
-     * an ALREADY-SHARED project was shared again: that write legitimately changes 0 rows, and 0 rows
-     * changed is not 0 rows existing. It was reported on "8 South" at version 587, shared for weeks.
-     * Only "not-found" may say that now, and on a migrated database that state is reported
-     * explicitly rather than inferred from a zero. */
-    if (r.outcome === "not-found") {
-      setErr("This project isn't in the cloud yet — open it once to sync, then share.");
-      return;
-    }
-    /* NEW-3, LOUD-FAILURE: the RPC re-counts its own group after writing, so a share that reached
-     * only some of a project's plans says so instead of looking like a success. A half-UNSHARE is
-     * the dangerous direction — a teammate keeps access the owner thinks he revoked — so it is
-     * named as still-shared rather than softened. */
-    if (r.mismatched > 0) {
-      setErr(teamId
-        ? `Only part of this project was shared — ${r.mismatched} of ${r.matched} plans didn't take. Try again.`
-        : `Only part of this project was made private — ${r.mismatched} of ${r.matched} plans are STILL shared. Try again.`);
-      onSharedChange && onSharedChange();
-      return;
-    }
-    // A project holding a teammate's plan is shared as far as it can be: your rows moved, theirs are
-    // deliberately left alone. Say that rather than reporting a clean success for a partial one.
-    if (teamId && r.foreign > 0) {
-      setErr(`Shared your ${r.matched} of ${r.plans} plans — the rest belong to a teammate and were left as they are.`);
-      onSharedChange && onSharedChange();
-      return;
-    }
-    // NEW-2 — the clean-success case: the RPC changed exactly the rows it meant to and nothing is
-    // left unsaid. Confirm it happened, scoped to what actually moved (site plans only — Notes,
-    // Library, Review and Schedule were never touched), so the click has a visible after-state
-    // beyond the row eventually relabelling itself on the next render.
-    flashShareNotice(teamId
-      ? `Shared “${label}”'s site plans with ${teamName(teamId)} — Notes, Library, Review and Schedule stay private.`
-      : `“${label}” is private again — its site plans are no longer shared.`);
-    onSharedChange && onSharedChange();
+    // One toast slot (shareToast's dedupeKey): an error and a confirmation never both stand.
+    appToast.show(m.shareToast(r));
+    if (r.refresh) onSharedChange && onSharedChange();
   };
   // The name filter (case-insensitive substring on the site/plan name) — B855952 (NEW-1) removed
   // the status chip filter outright (collapsing a group is the filter now; see the Sites-panel
@@ -1631,12 +1652,12 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const a = siteAnchorLatLon(s, siteDrawParcels(s, parcelSummary)) || s.origin;
       pts.push({ id: `site:${s.id}`, lat: a.lat, lon: a.lon });
     }
-    if (showCompsLayer) for (const c of mapComps) if (c?.anchor) pts.push({ id: `comp:${c.id}`, lat: c.anchor.lat, lon: c.anchor.lon });
+    for (const c of drawnComps) if (c?.anchor) pts.push({ id: `comp:${c.id}`, lat: c.anchor.lat, lon: c.anchor.lon });
     if (showNotesLayer) for (const n of mapNotes) if (n?.anchor) pts.push({ id: `note:${n.id}`, lat: n.anchor.lat, lon: n.anchor.lon });
     const next = pinStacks(pts);
     return pinStacksSig(next) === pinStacksSig(pinOffsetsRef.current) ? pinOffsetsRef.current : next;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pursuitSites, parcelSummary, mapComps, mapNotes, showSitesLayer, showCompsLayer, showNotesLayer, nameFilter]);
+  }, [pursuitSites, parcelSummary, drawnComps, mapNotes, showSitesLayer, showNotesLayer, nameFilter]);
   pinOffsetsRef.current = pinOffsets;
   const placeOf = (id) => pinPlacement(pinOffsets, id, fannedStack);
   // A fan is only ever open at the zoom it was opened at: the map starting to zoom, or a press on
@@ -1652,6 +1673,43 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   useEffect(() => {
     if (fannedStack != null && ![...pinOffsets.values()].some((s) => s.key === fannedStack)) setFannedStack(null);
   }, [pinOffsets, fannedStack]);
+
+  /* NEW-1 (owner pick "S1", 2026-12-14: "the comp should have an option to take me to where it is on
+   * the map") — the record's map-pin button, and the Dashboard / feed arrivals, land here. The map
+   * flies to the comp (never zooming out), the pin draws selected with its ring, a stack it hides in
+   * fans open once the flight ends (a fan closes on zoomstart, so it can only open after), and on a
+   * phone the Records panel folds away so the map is visible, with a "Back to record" pill. */
+  const compJumpLayersRef = useRef(null); // non-null while a phone jump folded Layers: the value to restore
+  const restoreLayersAfterCompJump = () => {
+    if (compJumpLayersRef.current != null) { setLayersPanelOpen(compJumpLayersRef.current); compJumpLayersRef.current = null; }
+  };
+  const showCompOnMap = (comp) => {
+    const m = mapRef.current;
+    const a = comp && comp.anchor;
+    if (!m || !a || !Number.isFinite(a.lat) || !Number.isFinite(a.lon)) return;
+    setShownCompId(comp.id);
+    if (narrow) {
+      // On a phone the Records panel AND an open Layers panel both cover the map, so both fold
+      // for the jump (live check, V2671321: the comp's pin sat under the Layers panel's bottom
+      // edge). The Layers fold is a temporary yield like the Adjust one above: it never writes
+      // `planarfit:layersPanelClosed:v1`, and "Back to record" restores it.
+      setSitesPanelOpen(false);
+      setCompBackPill(true);
+      setLayersPanelOpen((v) => { if (compJumpLayersRef.current == null) compJumpLayersRef.current = v; return false; });
+    }
+    const fanIfStacked = () => {
+      const st = pinOffsetsRef.current && pinOffsetsRef.current.get(`comp:${comp.id}`);
+      if (st && st.members.filter((id) => !String(id).startsWith("site:")).length > 1) setFannedStack(st.key);
+    };
+    m.once("moveend", () => setTimeout(fanIfStacked, 0));
+    m.flyTo([a.lat, a.lon], compJumpZoom(m.getZoom()));
+  };
+  // The jump belongs to the record that asked for it: open another comp, or close the record, and the
+  // forced pin, its note and the phone pill all go.
+  useEffect(() => {
+    if (shownCompId && selectedCompId !== shownCompId) { setShownCompId(null); setCompBackPill(false); }
+  }, [selectedCompId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sitesPanelOpen) setCompBackPill(false); }, [sitesPanelOpen]);
 
   const clearHilites = () => {
     const map = mapRef.current;
@@ -2518,15 +2576,19 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const group = L.layerGroup();
       // B831778 (NEW-3) — gated ONLY on the "Comps" checkbox, never on `mode` or the rail tab —
       // the same decoupling rule as the sites layer above.
-      (showCompsLayer ? mapComps : []).forEach((c) => {
+      // NEW-1 (S1) — `drawnComps` = the layer's comps plus the one "Show on map" asked for (compMapJump.js).
+      drawnComps.forEach((c) => {
         if (!c?.anchor || typeof c.anchor.lat !== "number" || typeof c.anchor.lon !== "number") return;
         const pl = placeOf(`comp:${c.id}`);
         if (pl.hidden) return; // a member of a collapsed stack: its lead stands on the spot for it
-        const { size, anchor } = compMarkerSize(false);
-        const icon = L.divIcon({ className: "map-comp-feature", html: compMarkerSvg(c.compType) + pinStackHtml(pl, anchor, anchor[0]), iconSize: size, iconAnchor: placedAnchor(anchor, pl) });
+        // NEW-1 (S1) — the comp whose record is open draws SELECTED (the bigger tag + the two-tone
+        // ring); the selected size always existed in compMarkerIcon.js but the map never used it.
+        const sel = c.id === selectedCompId;
+        const { size, anchor } = compMarkerSize(sel);
+        const icon = L.divIcon({ className: "map-comp-feature", html: compMarkerSvg(c.compType, { selected: sel }) + (sel ? compSelectedRingHtml(size[0]) : "") + pinStackHtml(pl, anchor, anchor[0]), iconSize: size, iconAnchor: placedAnchor(anchor, pl) });
         // On a site's own spot the comp draws ABOVE the site pin (it is the smaller mark, and the
         // site stays clickable around it); a fanned stack rises above everything near it.
-        const marker = L.marker([c.anchor.lat, c.anchor.lon], { icon, interactive: !selectMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
+        const marker = L.marker([c.anchor.lat, c.anchor.lon], { icon, interactive: !selectMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: sel ? 4000 : pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
         // A building under construction has no executed date: its tooltip says when it delivers instead.
         const tipWhen = c.compType === "under_construction" ? (c.ucDeliveryDate ? `delivers ${c.ucDeliveryDate}` : "") : c.compType === "available" ? (c.avDate ? `available ${c.avDate}` : "") : (c.compDate || "");
         const tip = `${c.title || compHeadline(c, compsRatePeriod)} · ${tipWhen}`;
@@ -2553,7 +2615,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (pressedRef.current) { pendingCompsRebuildRef.current = build; return; }
     build();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapComps, selectMode, placingCompPin, showCompsLayer, compsRatePeriod, pinOffsets, fannedStack]);
+  }, [drawnComps, selectedCompId, selectMode, placingCompPin, compsRatePeriod, pinOffsets, fannedStack]);
 
   /* B1372144 — the MAP NOTES layer. Same construction as the comps layer above and gated the same
    * way: ONLY on its own "Notes" checkbox (B831778's rule — what is PAINTED is never a function of
@@ -3914,6 +3976,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const c = at || (mapRef.current ? mapRef.current.getCenter() : null);
       if (!c) { await onSkip?.(); return; }
       const origin = { lat: c.lat, lon: c.lon != null ? c.lon : c.lng };
+      // LOUD-FAILURE — never start a plan where there is no map to put behind it (open ocean etc.).
+      if (!isPlausibleSiteLocation(origin)) { setFallbackOffer(null); setErr(OFF_MAP_START_MESSAGE); return; }
       setErr(""); setFallbackOffer(null);
       let county = null;
       try {
@@ -4302,7 +4366,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     decideTarget,
     mapShown: !!(visible && isActive),
     ownedElsewhere: !!(
-      recordMenuOpen || statusMenu || compMenu || dateEditor || locateNotice || editingNote || renaming ||
+      recordMenuOpen || statusMenu || compMenu || locateNotice || editingNote || renaming ||
       calibration || activeOverlayId || clickableOverlayId || placingCompPin || pinDecideArmed
     ),
     clear: clearDecide,
@@ -4386,7 +4450,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     // (same `narrow` state the panel shell above keys off), so it gets the larger row there.
     const rowH = narrow ? 44 : 28;
     return (
-      <div key={s.id} ref={(el) => { if (el) renameRowRefs.current.set(s.id, el); else renameRowRefs.current.delete(s.id); }}
+      <div key={s.id} data-testid={`site-row-${s.id}`} ref={(el) => { if (el) renameRowRefs.current.set(s.id, el); else renameRowRefs.current.delete(s.id); }}
         title={s.origin ? "Open site (double-click to fly here · right-click for status / pin / rename / delete)" : "Open site (right-click for status / pin / rename / delete)"}
         onClick={() => onOpenSite && onOpenSite(s.id)}
         onDoubleClick={() => flyToSite(s)}
@@ -4690,7 +4754,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             different number from the corner chips' MAP_OVERLAY_CHIP_H_PX (this is a compound
             cluster, not a single-label toggle — see mapChromeStack.js's own header), named so it
             reads as an intentional choice rather than a fourth hand-picked literal. */}
-        <div data-testid="map-toolbar" style={{
+        <div data-testid="map-toolbar" ref={toolbarRef} style={{
           position: "absolute", zIndex: narrow ? 1100 : 1000,
           // NEW-1 (2026-10-08) — typing a note with the on-screen keyboard up leaves a sliver of map;
           // the address bar is not needed for that and its strip is what lets the note's target stay visible.
@@ -4706,7 +4770,9 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           // sat 4px below their bare `10`, which is the specific misalignment the owner flagged.
           ...(narrow
             ? { top: 8, left: 8, right: 8, transform: "none", maxWidth: "none", minWidth: 0 }
-            : { top: MAP_OVERLAY_TOP_PX, left: "50%", transform: "translateX(-50%)", maxWidth: "calc(100% - 540px)", minWidth: 300 }),
+            : pillLane && pillLane.room >= 300
+              ? { top: MAP_OVERLAY_TOP_PX, left: pillLane.centre, transform: "translateX(-50%)", maxWidth: pillLane.room, minWidth: 300 }
+              : { top: MAP_OVERLAY_TOP_PX, left: "50%", transform: "translateX(-50%)", maxWidth: "calc(100% - 540px)", minWidth: 300 }),
         }}>
           {/* B1430384 (NEW-1) — the address field earns its place only OUTSIDE Select-parcels mode:
               while picking lots off the map, typing an address does nothing, so it is hidden and the
@@ -5196,11 +5262,11 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                 hover/focus-revealed grip. Collapsing a group is the only "filter" left (NEW-1). */}
             <div style={{ maxHeight: 340, overflowY: "auto", paddingBottom: 4, borderTop: `1px solid ${PAL.panelLine}` }}>
               {(() => {
-                const pinnedRows = sortRows(pursuitSites.filter((s) => pinnedSet.has(s.id) && passListed(s)));
+                const pinnedRows = sortRows(pursuitSites.filter((s) => isProjectPinned(pinnedIds, s) && passListed(s)));
                 const groupBlocks = orderedStatuses.map((st) => {
                   const rows = pursuitSites.filter((s) => statusOf(s) === st && passListed(s)); // TRUE group total — pinned included
                   if (!rows.length) return null;
-                  const visibleRows = sortRows(rows.filter((s) => !pinnedSet.has(s.id))); // pinned sites live in the Pinned section instead
+                  const visibleRows = sortRows(rows.filter((s) => !isProjectPinned(pinnedIds, s))); // pinned sites live in the Pinned section instead
                   // While a name filter (or the missing-location filter) is active, force matching
                   // sections open so a match in a settled (collapsed) group isn't hidden.
                   const t = statusToken(st); const collapsed = groupCollapsedFor(st) && !nf && !locationFilterOnly;
@@ -5312,6 +5378,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                     if (!m || !anchor || typeof anchor.lat !== "number" || typeof anchor.lon !== "number") return;
                     m.flyTo([anchor.lat, anchor.lon], Math.max(m.getZoom(), 17));
                   }}
+                  onShowCompOnMap={showCompOnMap}
                   // ⛔ HARDENING-13 (B986096, owner P0 live-test) — arming a row's Location cell
                   // used to leave `placingCompPin` (this component's own "is the next map click a
                   // pin drop" switch) untouched, so "click Location, then click the map" did
@@ -5392,7 +5459,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           // that stacked above it (COMPS_TOGGLE_CLEARANCE_PX); Comps moved to the left rail
           // (NEW-2), so this is topright's sole occupant again and the plain 10/60px applies.
           ...(narrow
-            ? { top: 60, right: 8, zIndex: MAP_CHROME_Z.panel, width: layersPanelOpen ? "min(300px, calc(100vw - 16px))" : "auto" }
+            ? { top: 60, right: 8, zIndex: MAP_CHROME_Z.panel, width: layersPanelOpen ? "min(300px, calc(100vw - 16px))" : "auto",
+                // A phone held sideways is short: bound the open card to the map and let its body
+                // scroll (as desktop does), or its lower half runs off the bottom of the screen.
+                ...(layersPanelOpen ? { maxHeight: panelMaxHeight({ topPx: 60, bottomPx: 12, minPx: 120 }), display: "flex", flexDirection: "column" } : null) }
             /* B427409 — DESKTOP COLLAPSES TOO, and collapsing FREES THE MAP. The width and the
                height bound are now conditional on the same `layersPanelOpen` the phone uses:
                closed, the card shrinks to its header bar (`width: "auto"`, no max-height, no flex
@@ -5569,18 +5639,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             {lookupNote}
           </div>
         )}
-        {/* NEW-2 — share/unshare confirmation (same slot as the error toast, mutually
-            exclusive with it): the visible after-state the owner asked for. */}
-        {!err && shareNotice && (
-          <div role="status" style={{ background: "var(--success-bg)", border: "1px solid var(--success-border)", borderRadius: RADIUS.lg, padding: "8px 11px", fontSize: 12.5, color: "var(--success-text)", lineHeight: 1.45 }}>
-            {shareNotice}
-          </div>
-        )}
-        {/* B855952/B855953/B855954 — LOUD-FAILURE for a failed Sites-panel arrangement save (a
-            pin, a drag reorder, a collapse toggle, or a sort change that couldn't reach the
-            account row): the change still applies on this device, but it's said out loud rather
-            than silently staying local. */}
-        {!err && !shareNotice && prefsSaveWarn && (
+        {!err && prefsSaveWarn && (
           <div role="status" style={{ background: "rgba(255,250,240,0.96)", border: "1px solid #e6c478", borderRadius: RADIUS.lg, padding: "8px 11px", fontSize: 12, color: "#8a5a00", lineHeight: 1.45 }}>
             {prefsSaveWarn}
           </div>
@@ -5594,7 +5653,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             primitive (docs/DESIGN.md "Floating notifications"). All three are transient,
             event-triggered informational notices about what the map just did — the same shape as
             a Toast — rather than something that belongs docked to a panel, so all three move
-            together (never half-migrated). The `err`/`shareNotice`/`prefsSaveWarn` toasts above
+            together (never half-migrated). The `err`/`prefsSaveWarn` toasts above
             stay in the top-left stack: they're unaffected by this report and out of scope here. */}
         {/* statewide-backup notice — the clicked lot was answered by the
             all-Texas TxGIO layer because the county's own server was down; be honest
@@ -5618,6 +5677,22 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           <FloatingNotice testId="parcel-source-notice" maxWidth="min(420px, calc(100vw - 120px))">
             {/* The shared banner look (NoticeCard, owner pick "B: Panel card", 2026-11-30); its ✕ is a 28 px target. */}
             <NoticeCard data-testid="map-status-toast" kind="warn" title={err} onDismiss={dismissSourceNotice} dismissLabel="Dismiss" dismissTestId="map-status-toast-dismiss" />
+          </FloatingNotice>
+        )}
+        {/* NEW-1 (owner pick S1, 2026-12-14) — "Show on map" put a comp on the map that the Comps switch or a
+            Records filter would hide: say so, with the one click that changes the setting (never changed silently). */}
+        {visible && isActive && compJumpWhy && (
+          <FloatingNotice testId="comp-jump-notice" maxWidth="min(460px, calc(100vw - 120px))">
+            <NoticeCard kind="notice" icon="info" title={COMP_JUMP_NOTE_TEXT[compJumpWhy]}
+              action={compJumpWhy === "layer" ? { label: "Show all comps", onClick: () => toggleShowCompsLayer(true), testId: "comp-jump-show-all" } : null}
+              onDismiss={() => setShownCompId(null)} dismissLabel="Hide this pin" dismissTestId="comp-jump-dismiss" />
+          </FloatingNotice>
+        )}
+        {/* NEW-1 (S1) — on a phone the Records panel folded away so the map could show the comp: one tap back. */}
+        {visible && isActive && compBackPill && !sitesPanelOpen && (
+          <FloatingNotice testId="comp-back-to-record">
+            <Button size="lg" variant="ghost" data-testid="comp-back-to-record-btn" style={{ boxShadow: "0 2px 10px rgba(0,0,0,.3)" }}
+              onClick={() => { restoreLayersAfterCompJump(); setPanelTab("comp"); setSitesPanelOpen(true); }}>&larr; Back to record</Button>
           </FloatingNotice>
         )}
         {visible && isActive && backupNotice && !err && (
@@ -5692,188 +5767,41 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         </AnchoredMenu>
 
       </div>
-      {/* Right-click context menu for a project — set its lifecycle stage (B7) or delete
-          it (B168). One menu, not two: the status picker now also carries Delete, which
-          routes through the existing confirmation modal (no single-click destruction).
-          Opened from a card row OR a map marker/boundary. Positioned at the cursor,
-          clamped to the viewport; the full-screen backdrop keeps it above all map layers. */}
+      {/* THE ONE PROJECT MENU (owner 2026-12-14: "one full menu identical everywhere"). Opened from a Sites-list
+          row, a status dot or a map marker/boundary right-click; the header's project switcher opens the very
+          same component (shared/ui/ProjectMenu.jsx, rows from projectMenuModel.js) in every other module.
+          Status, Deal dates, Share, Pin, Rename and Delete all live there — this door only supplies the writers. */}
       {statusMenu && (
-        <ContextMenu x={statusMenu.x} y={statusMenu.y} onClose={() => setStatusMenu(null)} width={180} zIndex={4200}
-          className="" ariaLabel="Project actions"
-          panelStyle={{ background: "var(--surface-raised)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, boxShadow: "0 14px 40px rgba(0,0,0,0.28)", padding: "4px 0" }}>
-          <>
-            <div style={{ fontSize: 10, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, padding: "6px 12px 4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{statusMenu.site.site || statusMenu.site.name || "Site"}</div>
-            {STATUSES.map((st) => {
-              const t = statusToken(st); const cur = statusOf(statusMenu.site) === st;
-              return (
-                <button key={st} onClick={() => setStatus(statusMenu.site.id, st)}
-                  style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "7px 12px", border: "none",
-                    background: cur ? "var(--surface-selected)" : "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: cur ? 700 : 500, textDecoration: t.struck ? "line-through" : "none" }}>
-                  <span style={{ width: 15, height: 15, flex: "none", display: "grid", placeItems: "center", borderRadius: RADIUS.pill,
-                    border: `1.5px solid ${t.color}`, background: t.hollow ? "var(--surface-raised)" : t.color, color: t.hollow ? t.color : "#fff", fontSize: 9, lineHeight: 1 }}>{t.glyph}</span>
-                  <span style={{ flex: 1 }}>{STATUS_META[st]?.label || st}</span>
-                  {cur && <span style={{ color: PAL.accent, fontWeight: 800 }}>✓</span>}
-                </button>
-              );
-            })}
-            {onSetDates && (
-              <>
-                <div style={{ borderTop: `1px solid ${PAL.panelLine}`, margin: "4px 0" }} />
-                {/* B1161793 (NEW-2) — the pursuit's contractual dates. Same menu as the status
-                    picker above (this IS the established place for per-site metadata edits —
-                    Pin/Rename/Delete already live here), opening a small inline date-field
-                    popover rather than a second full menu. */}
-                <button onClick={(e) => { e.stopPropagation(); const s = statusMenu.site; setStatusMenu(null); setDateEditor({ site: s, x: statusMenu.x, y: statusMenu.y }); }}
-                  title="Set this deal's feasibility/LOI/closing dates"
-                  style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "7px 12px", border: "none",
-                    background: "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600 }}>
-                  <span style={{ width: 15, height: 15, flex: "none", display: "grid", placeItems: "center", lineHeight: 0 }}>
-                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3" /></svg>
-                  </span>
-                  <span style={{ flex: 1 }}>Deal dates…</span>
-                </button>
-              </>
-            )}
-            {/* Share with team (owner only; needs at least one team) */}
-            {myTeams.length > 0 && (() => {
-              const s = statusMenu.site;
-              const owned = !s.ownerId || s.ownerId === myUid;
-              if (!owned) return (
-                <>
-                  <div style={{ borderTop: `1px solid ${PAL.panelLine}`, margin: "4px 0" }} />
-                  <div style={{ fontSize: 11, color: PAL.muted, padding: "6px 12px" }}>Shared by a teammate</div>
-                </>
-              );
-              return (
-                <>
-                  <div style={{ borderTop: `1px solid ${PAL.panelLine}`, margin: "4px 0" }} />
-                  {/* NEW-2 — THE MENU STATES ITS CURRENT STATE BEFORE IT OFFERS AN ACTION. The owner's
-                      report was that after sharing, "options still pop up to share it, so it makes it
-                      seem like it hasn't been." Two causes: the ✓ was keyed on `s.teamId`, which was
-                      always blank (the mirror bug above), and even with it lit, a list of team names
-                      reads as an invitation rather than as a state. So the state is now a SENTENCE,
-                      and the actions sit under it. */}
-                  <div style={{ fontSize: 10, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, padding: "4px 12px 2px" }}>
-                    {s.teamId ? "Sharing" : "Share with team"}
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "1px 12px 5px", fontSize: 12,
-                    color: s.teamId ? PAL.accent : PAL.muted, fontWeight: s.teamId ? 700 : 500 }}>
-                    {s.teamId && <ShareGlyph size={12} />}
-                    <span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {s.teamId ? `Shared with ${teamName(s.teamId)}` : "Private — only you can see this"}
-                    </span>
-                  </div>
-                  {/* NEW-2 — WHAT gets shared, stated before the click. Owner: "not really clear
-                      that it's sharing anything." A team NAME answers WHO; nothing here answered
-                      WHAT, and the honest answer is narrower than "this project" — sharing today
-                      moves the site plans (the drawings) only. Notes/Library/Review/Schedule have
-                      no team column at all and are never touched (see B326416's scope guarantee). */}
-                  <div style={{ padding: "0 12px 6px", fontSize: 10.5, color: PAL.muted, lineHeight: 1.35 }}>
-                    Shares this project's site plans (the drawings) — Notes, Library, Review and Schedule stay private.
-                  </div>
-                  {myTeams.map((tm) => {
-                    const on = s.teamId === tm.id;
-                    return (
-                      <button key={tm.id} disabled={shareBusy} onClick={() => doShare(s, on ? null : tm.id)}
-                        title={on ? `Stop sharing with ${tm.name}` : `Share this project with ${tm.name}`}
-                        style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "7px 12px", border: "none",
-                          background: on ? "var(--surface-selected)" : "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: on ? 700 : 500 }}>
-                        <span style={{ width: 15, height: 15, flex: "none", display: "grid", placeItems: "center", color: PAL.accent, lineHeight: 0 }}>
-                          <ShareGlyph />
-                        </span>
-                        <span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tm.name}</span>
-                        {/* An already-shared team offers the REVERSE action, and says so. Without this
-                            the row is indistinguishable from the offer to share. */}
-                        {on
-                          ? <span style={{ color: PAL.muted, fontWeight: 600, fontSize: 11, flex: "none" }}>✓ Unshare</span>
-                          : <span style={{ color: PAL.muted, fontWeight: 600, fontSize: 11, flex: "none" }}>Share</span>}
-                      </button>
-                    );
-                  })}
-                  {s.teamId && (
-                    <button disabled={shareBusy} onClick={() => doShare(s, null)}
-                      title="Pull this project back to private — teammates lose access"
-                      style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "7px 12px", border: "none",
-                        background: "transparent", color: PAL.muted, cursor: "pointer", fontFamily: "inherit", fontSize: 12, fontWeight: 600 }}>
-                      <span style={{ width: 15, flex: "none" }} />
-                      <span style={{ flex: 1 }}>Make private</span>
-                    </button>
-                  )}
-                </>
-              );
-            })()}
-            <div style={{ borderTop: `1px solid ${PAL.panelLine}`, margin: "4px 0" }} />
-            {/* B855953 (NEW-2) — owner, verbatim: "let's add an option to pin a site to the top.
-                And, like, maybe we just right click and you can pin it." This IS that menu — no
-                separate affordance was built. Reachable on a phone too: the status dot's own tap
-                (above) opens this same menu, so no long-press is needed. */}
-            <button onClick={() => { const s = statusMenu.site; setStatusMenu(null); togglePin(s.id); }}
-              title={pinnedSet.has(statusMenu.site.id) ? "Remove this project from the top of the list" : "Pin this project to the top of the list"}
-              style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "7px 12px", border: "none",
-                background: "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600 }}>
-              <span style={{ width: 15, height: 15, flex: "none", display: "grid", placeItems: "center", lineHeight: 0 }}>
-                <PinGlyph size={13} />
-              </span>
-              <span style={{ flex: 1 }}>{pinnedSet.has(statusMenu.site.id) ? "Unpin" : "Pin to top"}</span>
-            </button>
-            <button onClick={() => { const s = statusMenu.site; setStatusMenu(null); startSiteRename(s); }}
-              title="Rename this project"
-              style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "7px 12px", border: "none",
-                background: "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600 }}>
-              <span style={{ width: 15, height: 15, flex: "none", display: "grid", placeItems: "center", lineHeight: 0 }}>
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11.5 2.5l2 2L6 12l-2.5.5L4 10z" /></svg>
-              </span>
-              <span style={{ flex: 1 }}>Rename…</span>
-            </button>
-            <button onClick={() => { const s = statusMenu.site; setStatusMenu(null); setConfirmDel(s); }}
-              title="Delete this project and all its plans"
-              style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "7px 12px", border: "none",
-                background: "transparent", color: "var(--danger-text)", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600 }}>
-              <span style={{ width: 15, height: 15, flex: "none", display: "grid", placeItems: "center", lineHeight: 0 }}>
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-              </span>
-              <span style={{ flex: 1 }}>Delete project…</span>
-            </button>
-          </>
-        </ContextMenu>
-      )}
-      {/* B1161793 (NEW-2) — the "Deal dates…" inline popover: three native date fields, each
-          committing the instant it changes (no dialog-box confirm/OK — root CLAUDE.md's standing
-          inline-editor rule). Reuses the same ContextMenu primitive (positioning/clamping/
-          click-away) the status menu above does, opened at the same cursor point. */}
-      {dateEditor && (
-        <ContextMenu x={dateEditor.x} y={dateEditor.y} onClose={() => setDateEditor(null)} width={220} zIndex={4200}
-          ariaLabel="Deal dates"
-          panelStyle={{ background: "var(--surface-raised)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, boxShadow: "0 14px 40px rgba(0,0,0,0.28)", padding: "4px 0 8px" }} // design-exempt: mirrors the status menu's own panelStyle verbatim (line 3933) — no shadow-color token exists repo-wide yet
-        >
-          <DealDatesForm
-            site={dateEditor.site}
-            onChange={(patch) => {
-              onSetDates?.(dateEditor.site.id, patch);
-              setDateEditor((d) => (d ? { ...d, site: { ...d.site, ...patch } } : d));
-            }}
-          />
-        </ContextMenu>
-      )}
-      {/* QA 2026-12-14 (B2671372) — was a hand-rolled overlay: no Escape, focus left on the page (so a
-          keyboard user could not reach Cancel/Delete), no role="dialog", raw hex, and titled "Delete
-          this site?" under a menu row that says "Delete project…". Now the shared Dialog primitive
-          (Escape closes, Tab is trapped, focus returns), named like the row that opened it. */}
-      {confirmDel && (
-        <Dialog onClose={() => setConfirmDel(null)} label="Delete this project?" z={4000} width="min(340px, 92vw)" padding={20} testId="map-project-delete-confirm">
-          <div style={{ fontSize: 15, fontWeight: 700, color: PAL.ink, marginBottom: 6 }}>Delete this project?</div>
-          <div style={{ fontSize: 12.5, color: PAL.muted, lineHeight: 1.5, marginBottom: 16 }}>“{confirmDel.site || confirmDel.name || "this project"}” and all of its plans move to Recently deleted. You can restore it from the project switcher for 30 days.</div>
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <Button variant="secondary" autoFocus onClick={() => setConfirmDel(null)}>Cancel</Button>
-            <Button variant="danger" data-testid="map-project-delete-go" onClick={() => {
-              // NEW-4 — a pinned project that gets deleted must not leave a ghost pin (see the
-              // matching fix in ProjectBreadcrumb.jsx's doDelete, the same shared store).
-              if (pinnedSet.has(confirmDel.id)) togglePin(confirmDel.id);
-              onDeleteSite && onDeleteSite(confirmDel.id);
-              setConfirmDel(null);
-            }}>Delete</Button>
-          </div>
-        </Dialog>
+        <Suspense fallback={null}>
+        <ProjectMenu
+          key={statusMenu.site.id}
+          x={statusMenu.x} y={statusMenu.y} zIndex={4200}
+          project={{
+            id: statusMenu.site.id, groupId: statusMenu.site.groupId || statusMenu.site.id,
+            name: statusMenu.site.site || statusMenu.site.name || "Site",
+            status: statusOf(statusMenu.site),
+            teamId: statusMenu.site.teamId || null, ownerId: statusMenu.site.ownerId || null,
+            feasibilityExpiry: statusMenu.site.feasibilityExpiry || null, loiDate: statusMenu.site.loiDate || null, closingDate: statusMenu.site.closingDate || null,
+            unsaved: false,
+          }}
+          pinnedIds={pinnedIds}
+          can={{ status: true, dates: !!onSetDates, share: true, pin: true, rename: true, duplicate: false, delete: true }}
+          actions={{
+            setStatus: (id, st) => setStatus(id, st),
+            setDates: (id, patch) => onSetDates?.(id, patch),
+            share: (project, teamId) => doShare(statusMenu.site, teamId),
+            togglePin: (project) => patchSitesPanel({ pinned: togglePinnedIds(pinnedIds, project) }),
+            rename: () => startSiteRename(statusMenu.site),
+            remove: (project, opts) => {
+              // NEW-4 — a pinned project that gets deleted must not leave a ghost pin (the same shared store).
+              if (isProjectPinned(pinnedIds, project)) patchSitesPanel({ pinned: togglePinnedIds(pinnedIds, project) });
+              if (opts && opts.moveNotes) moveProjectNotesOut(project.id, (msg) => setErr(msg));
+              onDeleteSite && onDeleteSite(project.id);
+            },
+          }}
+          onClose={() => setStatusMenu(null)}
+        />
+        </Suspense>
       )}
     </div>
   );

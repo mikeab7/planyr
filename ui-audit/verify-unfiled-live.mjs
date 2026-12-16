@@ -96,9 +96,9 @@ try {
   /* ---- cleanup: soft-delete then Delete forever, for everything with our prefix, wherever it lives ---- */
   const sweep = async (where) => {
     for (let guard = 0; guard < 6; guard++) {
-      const btn = p.locator(`button[aria-label*="${PFX}"][data-testid="trash-delete"]`).first();
+      const btn = p.locator(`button[aria-label*="${PFX}"][data-testid="trash-kebab"]`).first();
       if (!(await btn.count())) break;
-      await btn.click(); await T("trash-confirm").first().click(); await p.waitForTimeout(2500);
+      await btn.click(); await T("trash-delete").first().click(); await T("trash-confirm").first().click(); await p.waitForTimeout(2500);
     }
   };
   try {

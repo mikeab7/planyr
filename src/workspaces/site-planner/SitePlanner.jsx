@@ -1,4 +1,5 @@
 import { withPlaceholderFallback } from "../../shared/basemaps/placeholderFallback.js";
+import { isPlausibleSiteLocation, OFF_MAP_PLAN_MESSAGE } from "./lib/placementSanity.js";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment, lazy, Suspense, useSyncExternalStore } from "react";
 import { useFileDragActive } from "../../shared/files/fileDrag.js";
 import { flushSync, createPortal } from "react-dom";
@@ -330,6 +331,7 @@ import { identifyJurisdiction, identifyRoadAuthority, formatJurisdictionBadge, c
  * badge label: that coupling silently downgraded the floodplain rule on 16 of the owner's 28 sites
  * the moment the wording changed. See jurisdictionLabel.js's header. */
 import { governingCityOf } from "./lib/jurisdictionLabel.js";
+import { ohioDetentionAuthorities } from "./lib/ohioJurisdiction.js";
 import { representativeRing, ringCentroid, ringsSignature } from "./lib/siteAnalysis.js";
 import JurisdictionBadge from "./components/JurisdictionBadge.jsx";
 import SourceTag from "./components/SourceTag.jsx";
@@ -1728,6 +1730,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const ensureBasemapOn = useCallback(() => setBasemapSrc((s) => (s === "off" ? "esri" : s)), []);
   const [layersOpen, setLayersOpen] = useState(false); // planner Layers control expanded
   const [viewMenuOpen, setViewMenuOpen] = useState(false); // on-canvas View (eye) menu expanded (B653)
+  const viewMenuOpenRef = useRef(false); viewMenuOpenRef.current = viewMenuOpen;
+  const layersOpenRef = useRef(false); layersOpenRef.current = layersOpen;
   /* NEW-2 — the sub-pixel shift that welds the DRAWING onto wherever Leaflet actually
    * seated the basemap. Measured (never assumed) after every basemap commit and every
    * gesture transform, and applied as a CSS translate on the SVG canvas only: `view` stays
@@ -5013,7 +5017,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setOrigin, setLocalSaveFailed, setSaveStatus, setCloudSaveFailed,
       setCollections: (n) => replacePlanContents(n, { withDeleted: false }),
       addParcel: (pc) => setParcels((a) => [...a, pc]),
-      selectParcel: (id) => { setSel({ kind: "parcel", id }); setLeftPanel("parcel"); },
+      /* Opens the parcel's PAGE, not just the list: promoting a deed lands on the lot it made, where its closure
+       * ("closes to 0.3′" / "⚠ 40′") and "Select the deed" live. Since the Parcels rework (B2179968) a bare select
+       * leaves the Land panel on the list, so a promoted lot's closure and its way back to the deed went unseen.
+       * `openParcelPage` can't be reused: its existence check reads this render's parcels, and the lot was added a
+       * line earlier (the page-sync effect drops the id if the lot really is gone). */
+      selectParcel: (id) => { setCombineSel([]); setSel({ kind: "parcel", id }); setSelSectionKey(null); setParcelPageId(id); setLeftPanel("parcel"); },
       parcelDefaultStyle: () => parcelDefaultStyle(settings),
       deedLib: () => deedLib(), deedGroupMembers, deedMainOf, // NOT `deed:` — that name is B570's guard subject (the flyout handler)
     };
@@ -6005,6 +6014,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // after closing could still pair with the double-click that just opened this panel (the fast-3-
     // click re-arm in isDoubleTap is deliberately generous) and misfire as another double-tap.
     lastTapRef.current = { ...EMPTY_TAP };
+    // NEW-2 (amends B1768384) — closing the inspector abandons a pending building-number
+    // Swap/Shift/Cancel choice, exactly like Cancel. The field's own Escape handler used to be the
+    // only thing that dropped it, but since Enter commits AND leaves the box (B2671335, #3085) the
+    // field no longer has focus while the choice is showing, so the Escape that closes the panel
+    // never reached it — the stale prompt then came back on the next double-click of that building.
+    setBldgNumConflict(null);
   };
   // B653 cross-links: after a "default ↗" jump lands on Standards, scroll the focused
   // section into view (it opens via its remount key); drop the focus when the panel closes
@@ -6539,6 +6554,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // the ✕ does). It runs BEFORE the catch-all below and consumes the key, so the panel can never
       // be a place you get stuck; a second Escape then falls through and deselects as always.
       if (e.key === "Escape" && inspectorShowingRef.current) { e.preventDefault(); closeInspector(); return; }
+      // QA 2026-12-14 — Escape closes the on-canvas View menu and the Imagery & Layers panel (they stayed
+      // open while Escape only disarmed the tool). Consumes the key like the inspector above, so a
+      // second Escape falls through and deselects as always.
+      if (e.key === "Escape" && (viewMenuOpenRef.current || layersOpenRef.current)) { e.preventDefault(); setViewMenuOpen(false); setLayersOpen(false); return; }
       if (e.key === "Escape") { setDraftPoly(null); setDraftRect(null); setDraftElPoly(null); setDraftRoadPts(null); branchSeedRef.current = null; setRoadVtxSel(null); setMeasDraft([]); setSplitPath([]); setCombineSel([]); setCalloutDraft(null); setAddLeaderFor(null); cancelEditCallout(); setMkRect(null); setMkPoly(null); setMkFreehand(null); setEaseDraft(null); setEaseEdges(null); setEaseMenu(false); setMarquee(null); setMulti([]); setDrillId(null); setPrintMode(false); setPrintFrame(null); setIdentifyMode(false); setIdentifyRes(null); setAttachFor(null); setAlignFor(null); setPobMode(null); setOvCalib(null); setOverlapWarn(""); setSel(null); setTypeMenu(null); setParcelMenu(null); setSelVtx(null); setVtxMenu(null); setInsHint(null); setToolMenu(false); setMeasureMenu(false); setOvMenu(null); setOvAlignBase(null); setBoundaryEdit(false); setMergePick(false); setGisHit(null); spaceRef.current = false; setSpacePan(false); abortGesture(); setTool("select"); lastTapRef.current = { ...EMPTY_TAP }; }
       if (e.key.startsWith("Arrow") && (multi.length > 1 || sel?.kind === "el")) { e.preventDefault(); nudgeSel(e.key, e.shiftKey ? 10 : 1); return; }
       if ((e.key === "Backspace" || e.key === "Delete") && removeLastVertex()) { e.preventDefault(); return; } // undo the last placed vertex mid-draw
@@ -14692,6 +14711,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return holds - counts > 0.05 * CF_PER_ACFT && !p.inTrigger;
     }),
     req: detReq, reqCandidates: detReqCandidates,
+    ohioAuthorities: siteStateId === "OH" ? ohioDetentionAuthorities(jurBadge) : null, // the Ohio rows: one per authority, "criteria not yet in Planyr"
     // NEW-8 — the Colorado regime rides the bag like every other fact the panel renders, so the
     // detail chain reads it from `d` rather than closing over the component body.
     coRegime, siteStateId,
@@ -16396,6 +16416,33 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // decides whether this control may exist is DERIVED from its outer width (the placed feature is
   // never smaller on screen than the control that places it). Hardcoding them here again is what
   // would let the threshold and the real control drift apart.
+  /* ⛔ B912 × NEW-5 — AN ACTION CONTROL THAT PRESS 1 MOUNTED MUST NOT EAT PRESS 2 (CHROME-NEVER-EATS-A-PRESS, clauses 4 and 6).
+   * Since NEW-5 (2026-10-30, lib/buildingButtons.js) a selected building's "+ / −" pair sits OUTSIDE each wall at its middle — exactly where
+   * the building's own dimension number sits once it is slid to the end of the footprint (B592's clamp). Press 1 on that number selects the
+   * building, which mounts the pair right under the still cursor; press 2 then landed on the green "+" and ADDED a sidewalk to that wall
+   * (`growEmployeeSide`), so a double-click on the number edited the plan instead of opening its length editor. The rule: when THIS press
+   * is the second half of a double-click whose first half landed on a FEATURE (the shared `lastTapRef`, same point, inside the native
+   * budget) — and NOT on an action control (`gestureActionRef` empty: two presses of the same "+" stay two presses of it, B1342704) — the
+   * control does nothing and the press goes to what lies beneath it: a dimension number gets its own double-tap (`onDimNumberDown`),
+   * anything else the root's own double-click resolution (`onBgDouble`). A single press on the control is untouched. */
+  const actionPressEndsFeatureDouble = (e) => {
+    if (gestureActionRef.current) return false;
+    const prev = lastTapRef.current;
+    if (!prev || prev.id == null) return false;
+    return pairsWithLastTap(prev, { id: prev.id, t: tapTime(e), x: e.clientX, y: e.clientY });
+  };
+  const forwardFeatureDouble = (e) => {
+    const stack = hitStackAt(e.clientX, e.clientY);
+    const under = stack.find((en) => !en.handle && en.feature);
+    if (under && under.dim && under.feature.startsWith("el:")) { onDimNumberDown(e, under.feature.slice(3)); return; }
+    onBgDouble(e);   // the ONE root resolution (same anchor/options as the native dblclick and the E2E hook)
+  };
+  const actionPress = (e, act) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    if (actionPressEndsFeatureDouble(e)) { forwardFeatureDouble(e); return; }
+    act();
+  };
   /* NEW-1 (B1342704) — THESE THREE GLYPHS ARE ACTION BUTTONS, NOT DRAG GRIPS, so the handle-layer
    * transparency rule (CHROME-NEVER-EATS-A-PRESS / featureTarget.js's B233153 rule) is the WRONG
    * rule for them. A resize/rotate/vertex grip does nothing on its own — it only carries a drag —
@@ -16419,7 +16466,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * header in featureTarget.js for the measured trace. */
   const featNode = (key, pos, exists, color, addTitle, onAdd, onRemove, r = FEAT_CTRL_R) => (
     <g key={key} data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); exists ? onRemove() : onAdd(); }}
+      onPointerDown={(e) => actionPress(e, () => (exists ? onRemove() : onAdd()))}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{exists ? "Remove this — click to subtract" : addTitle}</title>
       <circle cx={pos.x} cy={pos.y} r={r} fill={exists ? "#b91c1c" : color} stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16433,7 +16480,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // the building, not a single toggle that hides the "+" once something's there.
   const glyphPlus = (cx, cy, color, r, title, onClick) => (
     <g data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
+      onPointerDown={(e) => actionPress(e, onClick)}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{title}</title>
       <circle cx={cx} cy={cy} r={r} fill={color} stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16443,7 +16490,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   );
   const glyphMinus = (cx, cy, r, title, onClick) => (
     <g data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
+      onPointerDown={(e) => actionPress(e, onClick)}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{title}</title>
       <circle cx={cx} cy={cy} r={r} fill="#b91c1c" stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16485,7 +16532,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const r = RAMP_BTN_R;
     return (
       <g key={key} data-el-action="1" data-ramp-add="1" style={{ cursor: "pointer" }}
-        onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
+        onPointerDown={(e) => actionPress(e, onClick)}
         onDoubleClick={(e) => e.stopPropagation()}>
         <title>{title}</title>
         <circle cx={cx} cy={cy} r={r} fill="#475569" stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -21669,6 +21716,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           NOT clear it while the other tab is open (the lock is still held), which is the trap the owner
           hit — so we say so and offer "Take over editing here" (steal the lock + push the pent-up work)
           instead. Closes automatically (lock hand-off) when the other tab is closed. */}
+      {/* A plan anchored where there is no map data (open water / outside the US) used to open as a blank
+          dark canvas with no hint why. Say so and offer the one-click fix (Set location). */}
+      {origin && !isPlausibleSiteLocation(origin) && !setLocOpen && (
+        <div role="alert" data-testid="off-map-banner" style={{ ...topBanner, top: 118 }}>
+          <span style={bannerText}>📍 {OFF_MAP_PLAN_MESSAGE}</span>
+          <button onClick={() => setSetLocOpen(true)} data-testid="off-map-set-location" style={{ flex: "none", cursor: "pointer", background: "#d6b24a", color: "#2a2410", border: "none", borderRadius: 7, padding: "5px 11px", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}>Set location</button>
+        </div>
+      )}
       {readOnly && !localSaveFailed && (
         <div role="alert" data-testid="readonly-banner" style={topBanner}>
           <span style={bannerText}>👁 <b>Read-only</b> — this plan is open in another tab, which is the active editor. Your changes here are saved on <b>this device</b> but <b>aren't syncing to the cloud</b> yet. <b>Reloading won't help</b> while the other tab is open — take over here, or close the other tab.</span>
@@ -23227,10 +23282,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               (`lib/parcelActions.js`): "Click a lot on the map" = a county-recorded lot. */}
           {parcels.length === 0 && els.length === 0 && !sheetOverlays.length && !startHintDismissed
             && tool === "select" && !identifyMode && !addParcelMenu && !draftPoly && !ovCalib && (
-            <div data-testid="start-hint" style={{ position: "absolute", top: narrow ? 66 : 12, left: narrow ? TOOLS_TAB_WIDTH_PX + 8 : 12, right: narrow ? TOOLS_TAB_WIDTH_PX + 8 : "auto", maxWidth: narrow ? undefined : 420, zIndex: 5, boxSizing: "border-box", background: "var(--surface-overlay)", padding: hintRow ? "4px 6px 4px 8px" : narrow ? "6px 8px 8px 8px" : "9px 40px 10px 12px", ...(hintRow ? { display: "flex", alignItems: "center", gap: 6 } : null), borderRadius: RADIUS.md, border: `1px solid ${PAL.panelLine}`, boxShadow: "0 4px 16px rgba(28,25,20,0.10)" }}>
-              <div style={{ fontSize: FONT_SIZE.display, fontWeight: 700, color: PAL.ink, marginBottom: hintRow ? 0 : narrow ? 6 : 7, lineHeight: 1.2, whiteSpace: "nowrap", flex: "none" }}>Start your site</div>
+            /* Phone portrait: the card starts BELOW the stacked View chip + "Imagery & Layers" chip
+               (B2391216 stacks them from top 10; measured bottom 84 on a 390-wide phone, +4 gap = 88). At 66 the card's
+               top-right corner — its ✕ — sat under the Imagery & Layers chip, so tapping ✕ opened the
+               layers card instead of dismissing (e2e/start-hint-placement "dismiss is one tap").
+               To stay clear of the middle half of an 844-tall phone the narrow card is a little
+               tighter (options 30 tall, as the sideways-phone row already uses). */
+            <div data-testid="start-hint" style={{ position: "absolute", top: hintRow ? 66 : narrow ? 88 : 12, left: narrow ? TOOLS_TAB_WIDTH_PX + 8 : 12, right: narrow ? TOOLS_TAB_WIDTH_PX + 8 : "auto", maxWidth: narrow ? undefined : 420, zIndex: 5, boxSizing: "border-box", background: "var(--surface-overlay)", padding: hintRow ? "4px 6px 4px 8px" : narrow ? "6px 8px 6px 8px" : "9px 40px 10px 12px", ...(hintRow ? { display: "flex", alignItems: "center", gap: 6 } : null), borderRadius: RADIUS.md, border: `1px solid ${PAL.panelLine}`, boxShadow: "0 4px 16px rgba(28,25,20,0.10)" }}>
+              <div style={{ fontSize: FONT_SIZE.display, fontWeight: 700, color: PAL.ink, marginBottom: hintRow ? 0 : narrow ? 4 : 7, lineHeight: 1.2, whiteSpace: "nowrap", flex: "none" }}>Start your site</div>
               <button data-testid="start-hint-dismiss" onClick={dismissStartHint} aria-label="Dismiss" title="Dismiss"
-                style={{ ...(hintRow ? { order: 3, flex: "none", width: 28, height: 30 } : { position: "absolute", top: 0, right: 0, width: 36, height: narrow ? 30 : 36 }), border: "none", background: "transparent", color: PAL.muted, fontSize: FONT_SIZE.emphasis, cursor: "pointer", fontFamily: "inherit" }}>✕</button>
+                style={{ ...(hintRow ? { order: 3, flex: "none", width: 28, height: 30 } : { position: "absolute", top: 0, right: 0, width: 36, height: narrow ? 28 : 36 }), border: "none", background: "transparent", color: PAL.muted, fontSize: FONT_SIZE.emphasis, cursor: "pointer", fontFamily: "inherit" }}>✕</button>
               <div style={{ display: "grid", gridTemplateColumns: hintRow ? "repeat(4, auto)" : "1fr 1fr", gap: narrow ? 4 : 6, ...(hintRow ? { flex: 1, minWidth: 0 } : null) }}>
                 {/* [testid, full label, short label, tiny label (phone held sideways: one row), action] (narrow: a 320-wide phone wrapped every option to three lines and the strip reached the middle of the map), action] */}
                 {[
@@ -23240,7 +23301,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   ["start-hint-screenshot", "Use a screenshot", "Screenshot", "Screenshot", () => startHintFileRef.current?.click()],
                 ].map(([tid, label, short, tiny, act]) => (
                   <button key={tid} data-testid={tid} onClick={act} title={label}
-                    style={{ minHeight: hintRow ? 30 : narrow ? 34 : 36, padding: narrow ? "4px 3px 4px 5px" : "4px 7px", borderRadius: RADIUS.sm, border: `1px solid ${PAL.panelLine}`, background: "var(--planner-raised)", color: PAL.ink, fontSize: FONT_SIZE.control, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", textAlign: "left", lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{hintRow ? tiny : narrow ? short : label}</button>
+                    style={{ minHeight: hintRow || narrow ? 30 : 36, padding: narrow ? "4px 3px 4px 5px" : "4px 7px", borderRadius: RADIUS.sm, border: `1px solid ${PAL.panelLine}`, background: "var(--planner-raised)", color: PAL.ink, fontSize: FONT_SIZE.control, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", textAlign: "left", lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{hintRow ? tiny : narrow ? short : label}</button>
                 ))}
               </div>
               <input ref={startHintFileRef} type="file" accept="application/pdf,image/*,.dxf,.dwg" style={{ display: "none" }} onChange={(e) => { addOverlayFile(e.target.files?.[0]); e.target.value = ""; }} />
@@ -23504,13 +23565,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               same position/zIndex/stopPropagation guard as the Merge banner below, a live point
               count, Finish once the cut is a real line, and Done always exits the tool cleanly —
               the same clear-and-return-to-select Escape already does, reachable with the mouse. */}
+          {/* Sits at top:56, below the View / Layers buttons like the Edit-corners banner: at top:14 its right end
+              (Finish / Done) ran under those buttons on a laptop-width canvas with the Land panel open, so a press on
+              Done opened the View menu instead. Only its buttons take presses (pointerEvents) — the rest of the pill
+              lets a cut point land on the map under it, since at this height it can sit over the lot's top. */}
           {tool === "split" && (
             <div onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
-              style={{ position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
+              style={{ position: "absolute", top: 56, pointerEvents: "none", left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
               <span data-testid="split-banner-text">{splitPath.length >= 2 ? `${splitPath.length} points on the cut — double-click or Finish to split` : splitTarget ? "Draw a line across it, double-click to finish" : "Click a cut line across a parcel, double-click to finish"}</span>
-              <button className="dbtn" style={{ ...btn(splitPath.length >= 2), padding: "5px 12px", opacity: splitPath.length >= 2 ? 1 : 0.5, cursor: splitPath.length >= 2 ? "pointer" : "default" }}
+              <button className="dbtn" style={{ ...btn(splitPath.length >= 2), pointerEvents: "auto", padding: "5px 12px", opacity: splitPath.length >= 2 ? 1 : 0.5, cursor: splitPath.length >= 2 ? "pointer" : "default" }}
                 disabled={splitPath.length < 2} onClick={finishSplit}>Finish ⏎</button>
-              <button className="dbtn" style={{ ...chip, padding: "5px 10px" }} onClick={() => { setSplitTarget(null); setSplitPath([]); setTool("select"); }}>{splitTarget ? "Cancel" : "Done"}</button>
+              <button className="dbtn" style={{ ...chip, pointerEvents: "auto", padding: "5px 10px" }} onClick={() => { setSplitTarget(null); setSplitPath([]); setTool("select"); }}>{splitTarget ? "Cancel" : "Done"}</button>
             </div>
           )}
 
@@ -23578,16 +23643,19 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             return (
             <div data-testid="boundary-edit-banner" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
               style={{ position: "absolute", top: 56, // below the View / Layers buttons (the banner grew a Split button and would otherwise sit under them)
+              // …which puts it over a just-fitted lot's TOP edge, the very edge this mode asks you to Shift-click. Only
+              // the buttons take presses; a press on the words reaches the map (and the edge) under them.
+              pointerEvents: "none",
               left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
               <span style={{ color: "rgba(255,255,255,0.92)" }}>{boundaryEditHint({ hasSelection: !!bp, locked: !!(bp && bp.locked) })}</span>
               {/* A drawn parcel arrives LOCKED, and a locked boundary has no editable path — so the
                   mode would teach three gestures and then swallow all of them. Say so, and put the
                   one control that fixes it right here (never unlock behind the user's back). */}
               {bp && bp.locked && (
-                <button className="dbtn" data-testid="boundary-edit-unlock" style={{ ...btn(true), padding: "5px 12px" }} onClick={() => toggleParcelLock(bp.id)}><span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}><LockGlyph locked size={13} />Unlock</span></button>
+                <button className="dbtn" data-testid="boundary-edit-unlock" style={{ ...btn(true), pointerEvents: "auto", padding: "5px 12px" }} onClick={() => toggleParcelLock(bp.id)}><span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}><LockGlyph locked size={13} />Unlock</span></button>
               )}
-              {bp && <button className="dbtn" data-testid="boundary-edit-split" style={{ ...chip, padding: "5px 13px" }} title="Draw a line across this parcel to split it in two" onClick={() => { exitBoundaryEdit(); startPanelSplit(bp.id); }}>Split</button>}
-              <button className="dbtn" style={{ ...chip, padding: "5px 13px" }} title="Finish reshaping (Esc)" onClick={exitBoundaryEdit}>Done</button>
+              {bp && <button className="dbtn" data-testid="boundary-edit-split" style={{ ...chip, pointerEvents: "auto", padding: "5px 13px" }} title="Draw a line across this parcel to split it in two" onClick={() => { exitBoundaryEdit(); startPanelSplit(bp.id); }}>Split</button>}
+              <button className="dbtn" style={{ ...chip, pointerEvents: "auto", padding: "5px 13px" }} title="Finish reshaping (Esc)" onClick={exitBoundaryEdit}>Done</button>
             </div>
             );
           })()}
@@ -25804,7 +25872,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {/* ── 3. Common actions — separated by ONE rule. ── */}
                   <div style={{ height: 1, background: PAL.panelLine, margin: "4px 0" }} />
                   {miRow({ icon: <PropertiesIcon />, text: "Properties…", onClick: () => { setSel({ kind: "el", id: typeMenu.id }); openInspector(); setTypeMenu(null); } })}
-                  {miRow({ icon: <CopyIcon />, text: "Copy", onClick: () => { copyRef({ kind: "el", id: typeMenu.id }); setTypeMenu(null); } })}
+                  {miRow({ icon: <CopyIcon />, text: "Copy", hint: `${MOD_LABEL}C`, onClick: () => { copyRef({ kind: "el", id: typeMenu.id }); setTypeMenu(null); } })}
                   {miRow({ icon: <MenuDuplicateIcon />, text: "Duplicate", hint: `${MOD_LABEL}D`, onClick: () => { duplicateEl(typeMenu.id); setTypeMenu(null); } })}
                   {miRow({ icon: <LockGlyph locked={!!t.locked} size={14} />, text: t.locked ? "Unlock" : "Lock", onClick: () => { toggleLock(typeMenu.id); setTypeMenu(null); } })}
                   {t.type === "trailer" && miRow({ icon: <LabelIcon />, text: t.labelHidden ? "Show label" : "Hide label", testId: "el-menu-label-toggle", onClick: () => { toggleElLabel(typeMenu.id); setTypeMenu(null); } })}
@@ -25812,7 +25880,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {t.attachedTo
                     ? miRow({ icon: <DetachIcon />, text: "Detach", onClick: () => { detach(typeMenu.id); setTypeMenu(null); } })
                     : miRow({ icon: <AttachIcon />, text: "Attach to…", onClick: () => { setAttachFor(typeMenu.id); setTypeMenu(null); } })}
-                  {miRow({ icon: <MenuDeleteIcon />, text: "Delete", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {miRow({ icon: <MenuDeleteIcon />, text: "Delete", hint: "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
                 </>
               );
             })()}

@@ -12,11 +12,19 @@ describe("comps Escape (B2671373)", () => {
     const ta = grid.slice(grid.indexOf("const pasteBoxNode = ("), grid.indexOf("placeholder=\"Paste a broker email"));
     expect(ta).toMatch(/autoFocus=\{!isMobile\}/);
   });
-  it("the filter panel closes on Escape, stops the key, and hands focus back to Filters", () => {
-    const panel = bar.slice(bar.indexOf('id="comps-filter-panel"'), bar.indexOf('id="comps-filter-panel"') + 600);
-    expect(panel).toMatch(/e\.key !== "Escape"/);
-    expect(panel).toMatch(/e\.stopPropagation\(\)/);
-    expect(panel).toMatch(/onClose\(\)/);
-    expect(panel).toMatch(/aria-controls="comps-filter-panel"/);
+  it("Escape closes the filter panel from the whole query bar, including the Filters button that keeps focus after the click", () => {
+    // The first fix put the handler on the panel only; live on planyr.io focus stays on the Filters
+    // button (outside the panel) after it is clicked, so Escape still did nothing. The handler must sit
+    // on the query-bar wrapper that CONTAINS the toggle.
+    const start = bar.indexOf('data-testid="comps-query-bar"');
+    expect(start).toBeGreaterThan(-1);
+    const wrapperOpen = bar.slice(start, bar.indexOf("<input", start));
+    expect(wrapperOpen).toMatch(/onKeyDown=/);
+    expect(wrapperOpen).toMatch(/!panelOpen \|\| e\.key !== "Escape"/);
+    expect(wrapperOpen).toMatch(/e\.stopPropagation\(\)/);
+    expect(wrapperOpen).toMatch(/setPanelOpen\(false\)/);
+    expect(wrapperOpen).toMatch(/aria-controls="comps-filter-panel"/);
+    const toggleAt = bar.indexOf('aria-controls="comps-filter-panel" onClick');
+    expect(toggleAt).toBeGreaterThan(start); // the toggle is inside the wrapper that listens
   });
 });

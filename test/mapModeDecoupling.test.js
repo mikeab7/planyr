@@ -78,7 +78,11 @@ describe("MapFinder map-layer effects never read `mode` (B831778/NEW-3)", () => 
   it("the real comps-layer effect never mentions `mode`", () => {
     const src = readFileSync(SRC, "utf8");
     const body = extractEffectBody(src, "leasing-comp markers: a sibling layer");
-    expect(body).toContain("showCompsLayer");
+    // The effect draws `drawnComps`, which `drawnCompsFor({ showCompsLayer, ... })` derives from
+    // the Comps checkbox (plus the one comp a "Show on map" jump asked for). Still gated on the
+    // checkbox, never on a mode.
+    expect(body).toContain("drawnComps");
+    expect(src).toMatch(/drawnCompsFor\(\{\s*showCompsLayer/);
     expect(MENTIONS_MODE.test(body)).toBe(false);
   });
 

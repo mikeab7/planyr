@@ -97,8 +97,7 @@ function FilterPanel({ filters, setFilters, comps, counts, onClearAll, onClose, 
     // QA 2026-12-14 (B2671373) — Escape anywhere in the open filter panel closes it, like the
     // "Show N comps" button does (filters already apply live). Bubble-phase and stopped here so the
     // map's own Escape (deselect) does not also fire; a field that claims Escape first wins.
-    <div id="comps-filter-panel" data-testid="comps-filter-panel" style={{ marginTop: 8, borderTop: RULE_HEAVY }}
-      onKeyDown={(e) => { if (e.key !== "Escape" || e.defaultPrevented) return; e.preventDefault(); e.stopPropagation(); const back = e.currentTarget.ownerDocument.querySelector('[aria-controls="comps-filter-panel"]'); onClose(); back?.focus(); }}>
+    <div id="comps-filter-panel" data-testid="comps-filter-panel" style={{ marginTop: 8, borderTop: RULE_HEAVY }}>
       <FilterSection id="type" title="Type" value={sum.type}>
         <div style={CHIP_ROW}>
           {Object.keys(TYPE_FILTER_LABEL).map((t) => (
@@ -215,7 +214,17 @@ export default function CompsQueryBar({ filters, setFilters, sort, setSort, pane
   // Filled while the panel is open, outlined when closed with filters applied, plain with none.
   const filterBtnStyle = { flex: "none", ...(!panelOpen && chips.length ? { borderColor: "var(--accent)", color: "var(--accent)", fontWeight: 650 } : null) };
   return (
-    <div data-testid="comps-query-bar" style={{ padding: "8px 14px 0" }}>
+    <div data-testid="comps-query-bar" style={{ padding: "8px 14px 0" }}
+      /* QA 2026-12-14 (B2671373, live recheck) — Escape closes the open Filters panel from ANYWHERE in the
+         query bar. The first fix listened on the panel only, but clicking Filters leaves focus on the
+         Filters button itself, outside the panel, so Escape still did nothing live. Listening here covers
+         the button, the search box and the panel; focus returns to the Filters button. */
+      onKeyDown={(e) => {
+        if (!panelOpen || e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault(); e.stopPropagation();
+        const back = e.currentTarget.querySelector('[aria-controls="comps-filter-panel"]');
+        setPanelOpen(false); back?.focus();
+      }}>
       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
         <input
           {...NO_AUTOFILL} type="search" value={filters.q} placeholder="Search comps" aria-label="Search comps"

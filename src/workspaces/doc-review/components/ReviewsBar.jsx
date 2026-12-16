@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import AnchoredMenu from "../../../shared/ui/AnchoredMenu.jsx";
 import { listReviews, listProjects, composeTitle, DISCIPLINES } from "../lib/reviewStore.js";
-import { useReviewTrash, TrashNotice, UndoToast } from "../../library/components/ReviewTrash.jsx";
+import { useReviewTrash, TrashNotice, UndoToast, RowDeleteMenu } from "../../library/components/ReviewTrash.jsx";
 import { NO_AUTOFILL } from "../../../shared/ui/noAutofill.js";
 
 const PAL = { ink: "var(--text-primary)", muted: "var(--text-secondary)", line: "var(--border-default)", accent: "var(--accent)", chromeInk: "var(--chrome-text)", chromeMuted: "var(--chrome-muted)" };
@@ -28,6 +28,7 @@ export default function ReviewsBar({ signedIn = false, meta = {}, onMeta, onOpen
   const [rows, setRows] = useState(null);     // saved reviews (null = not loaded)
   const [projects, setProjects] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [rowMenu, setRowMenu] = useState(null); // { id, x, y } — a saved review's ⋯ / right-click menu (delete lives here, not as an inline ✕)
   const ref = useRef(null);
   const reqRef = useRef(0); // in-flight token: a newer refresh supersedes an older slow one (B44)
 
@@ -53,7 +54,7 @@ export default function ReviewsBar({ signedIn = false, meta = {}, onMeta, onOpen
   const { pendingDel, setPendingDel, delNotice, setDelNotice, undoDel, setUndoDel, undoDelete } = trash;
 
   useEffect(() => { // fetch the lists when the menu opens / auth flips (refresh is token-guarded)
-    if (!open) { setPendingDel(null); setDelNotice(null); setUndoDel(null); return; } // closing the menu disarms any pending delete confirm
+    if (!open) { setPendingDel(null); setDelNotice(null); setUndoDel(null); setRowMenu(null); return; } // closing the menu disarms any pending delete confirm
     if (signedIn) refresh(); else { setRows([]); setProjects([]); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, signedIn]);
@@ -128,33 +129,42 @@ export default function ReviewsBar({ signedIn = false, meta = {}, onMeta, onOpen
             {busy && <div style={{ fontSize: 11.5, color: PAL.muted, marginTop: 6 }}>Loading…</div>}
             {!busy && rows && rows.length === 0 && <div style={{ fontSize: 11.5, color: PAL.muted, marginTop: 6 }}>{signedIn ? "No saved reviews yet." : "—"}</div>}
             {!busy && rows && rows.map((r) => (
-              <div key={r.id} onClick={() => { onOpen?.(r); setOpen(false); }}
+              <div key={r.id} className="file-row" data-menu-open={rowMenu?.id === r.id ? "1" : undefined} onClick={() => { onOpen?.(r); setOpen(false); }}
+                onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setRowMenu({ id: r.id, x: e.clientX, y: e.clientY }); }}
                 role="button" tabIndex={0} aria-label={`Open ${r.title || "untitled review"}`}
                 onKeyDown={(e) => { if (e.target !== e.currentTarget) return; /* a child button (delete confirm ✓/✕) handles its own Enter/Space — the row must not hijack it and open the review mid-confirm */ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen?.(r); setOpen(false); } }} /* B531: keyboard-reachable row */
-                style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 6px", borderRadius: 7, cursor: "pointer" }}
+                style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "7px 6px", borderRadius: 7, cursor: "pointer" }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover-ghost)")}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ flex: "1 1 120px", minWidth: 0 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title || "Untitled review"}</div>
                   <div style={{ fontSize: 10.5, color: PAL.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.kind === "stitch" ? "Stitched set" : "Single sheet"}{r.project ? ` · ${r.project}` : ""}{r.discipline ? ` · ${r.discipline}` : ""} · {fmtWhen(r.updated_at)}
                   </div>
                 </div>
-                {pendingDel === r.id ? (
-                  <span style={{ flex: "none", display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: PAL.muted, fontWeight: 700, whiteSpace: "nowrap" }}
+                {pendingDel !== r.id && (
+                  <button className="file-kebab" onClick={(e) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); setRowMenu({ id: r.id, x: b.left, y: b.bottom }); }}
+                    aria-label={`More actions for ${r.title || "untitled review"}`} aria-haspopup="menu" title="More actions" data-testid="reviews-row-kebab"
+                    style={{ flex: "none", border: "none", background: "transparent", cursor: "pointer", color: PAL.muted, fontSize: 15, fontWeight: 700, lineHeight: 1, padding: "2px 6px", borderRadius: 6 }}>⋯</button>
+                )}
+                {pendingDel === r.id && (
+                  /* the confirm sits on its OWN line under the name, so the review's name keeps its full room */
+                  <span style={{ flex: "1 0 100%", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, fontSize: 10, color: PAL.muted, fontWeight: 700, whiteSpace: "nowrap" }}
                     onClick={(e) => e.stopPropagation()}>
                     Move to Recently deleted?
                     <button onClick={(e) => del(e, r.id)} title="Yes — restorable ~30 days from the Library" style={{ border: "none", background: "transparent", color: "var(--danger)", cursor: "pointer", fontSize: 13, fontWeight: 700, padding: 2 }}>✓</button>
                     <button onClick={(e) => { e.stopPropagation(); setPendingDel(null); }} title="Cancel" style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: 13, padding: 2 }}>✕</button>
                   </span>
-                ) : (
-                  <button onClick={(e) => { e.stopPropagation(); setPendingDel(r.id); }} title="Delete (moves to Recently deleted)" style={{ flex: "none", border: "none", background: "transparent", color: "var(--danger)", cursor: "pointer", fontSize: 15, lineHeight: 1, padding: 4 }}>×</button>
                 )}
               </div>
             ))}
           </div>
         </div>
       </AnchoredMenu>
+      {rowMenu && (
+        <RowDeleteMenu x={rowMenu.x} y={rowMenu.y} title={(rows || []).find((r) => r.id === rowMenu.id)?.title || "untitled review"}
+          onClose={() => setRowMenu(null)} onDelete={() => { setPendingDel(rowMenu.id); setRowMenu(null); }} />
+      )}
     </div>
   );
 }

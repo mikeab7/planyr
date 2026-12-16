@@ -82,6 +82,11 @@ test.describe("NEW-1 paste a clipboard image as an overlay", () => {
   });
 
   test("a clipboard image wins over a pending element paste (no double-fire)", async ({ page }) => {
+    // A WORKING system clipboard is this case's precondition. Since B2382272 (2026-10-22) Ctrl+C also writes the
+    // copy to the SYSTEM clipboard, and when that write is REFUSED (headless Chromium without the permission) the
+    // app warns "system clipboard refused" and the in-app copy deliberately beats an image (`systemWriteFailed()`
+    // in the paste handler). Granted, as e2e/copy-paste-system-clipboard.spec.js does, the image wins as asked.
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await startBlank(page);
     const box = await canvas(page).boundingBox();
     await drawBuilding(page, box);

@@ -65,7 +65,10 @@ test.describe("smooth zoom lives in Settings → Interface", () => {
     await expect(view).toBeVisible({ timeout: 20_000 });
     await view.click();
     await expect(view).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByText("Show dock doors")).toBeVisible(); // the card really is open
+    // The card really is open. Its old probe, "Show dock doors", was RETIRED from the View menu
+    // (contentVisibility.normalizeRetiredToggles; guarded by test/contentVisibility.test.js "the retired
+    // dock-door toggle cannot strand a plan"), so probe a row the card always renders instead.
+    await expect(page.getByTestId("view-parcel-acreage")).toBeVisible();
     await expect(page.getByTestId("smooth-zoom-toggle")).toHaveCount(0);
     await view.click(); // close it again so it cannot cover the plan crumb below
 

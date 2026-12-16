@@ -26,6 +26,13 @@
  * coordinate. (The flush-snap is what makes the owner's case a couple of FEET; this makes the
  * test able to see a hundredth of one.)
  *
+ * ⚠ …but Alt goes down only AFTER the press. B548822 (2026-09-12) made an Alt+PRESS the stack
+ * picker: `handleStackPick` consumes it in the capture phase (select only — no drag can start), so a
+ * press made WITH Alt already held never reaches the move path at all, and the tremor tests would
+ * pass by vacuum. Alt held mid-gesture is still the snap bypass (`altSnapOffRef`, re-read from
+ * `e.altKey` on every pointer move), which is the sensitivity this file wants. `pressThenAlt`
+ * below is that order: press, THEN hold Alt.
+ *
  * Run: npx playwright test e2e/click-never-moves.spec.js
  */
 import { test, expect } from "@playwright/test";
@@ -89,15 +96,21 @@ const rectOf = (page, id) => page.evaluate((elId) => {
   return { x: r.x, y: r.y };
 }, id);
 
+/* Press at (x, y) with NO modifier, then hold Alt for the rest of the gesture (B548822: an Alt+press is
+ * the stack picker and never starts a drag; Alt held after the press is the snap bypass). */
+async function pressThenAlt(page, x, y) {
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.keyboard.down("Alt");
+}
+
 test.describe("NEW-1: a click selects and never moves", () => {
   test("a press with a pixel or two of tremor leaves the geometry byte-identical", async ({ page }) => {
     await startBlank(page);
     const c = await drawBuilding(page);
     const before = await settled(page);
 
-    await page.keyboard.down("Alt");
-    await page.mouse.move(c.cx, c.cy);
-    await page.mouse.down();
+    await pressThenAlt(page, c.cx, c.cy);   // B548822: Alt after the press, never before it
     // The owner's gesture: a hand that is not quite still.
     for (const [dx, dy] of [[1, 0], [1, 1], [2, 1], [1, 2], [0, 1]]) await page.mouse.move(c.cx + dx, c.cy + dy);
     await page.mouse.up();
@@ -119,9 +132,7 @@ test.describe("NEW-1: a click selects and never moves", () => {
     const c = await drawBuilding(page);
     const before = await settled(page);
 
-    await page.keyboard.down("Alt");
-    await page.mouse.move(c.cx, c.cy);
-    await page.mouse.down();
+    await pressThenAlt(page, c.cx, c.cy);   // B548822: Alt after the press, never before it
     await page.waitForTimeout(2500);                 // far past PARCEL_CLICK_MS
     await page.mouse.move(c.cx + 2, c.cy + 1);       // …with a little drift, as a real hand has
     await page.waitForTimeout(1500);
@@ -137,9 +148,7 @@ test.describe("NEW-1: a click selects and never moves", () => {
     const c = await drawBuilding(page);
     const before = await settled(page);
 
-    await page.keyboard.down("Alt");
-    await page.mouse.move(c.cx, c.cy);
-    await page.mouse.down();
+    await pressThenAlt(page, c.cx, c.cy);   // B548822: Alt after the press, never before it
     await page.mouse.move(c.cx + 3, c.cy);           // inside the slop: nothing may move yet
     const atSlop = await rectOf(page, before.id);
     await page.mouse.move(c.cx + 7, c.cy);           // the frame the drag begins on
@@ -167,9 +176,7 @@ test.describe("NEW-2: an undo frame only for a real change", () => {
     const placed = await settled(page);
 
     // ONE real edit: drag it somewhere new.
-    await page.keyboard.down("Alt");
-    await page.mouse.move(c.cx, c.cy);
-    await page.mouse.down();
+    await pressThenAlt(page, c.cx, c.cy);   // B548822: Alt after the press, never before it
     await page.mouse.move(c.cx + 40, c.cy + 25, { steps: 6 });
     await page.mouse.move(c.cx + 90, c.cy + 60, { steps: 6 });
     await page.mouse.up();
@@ -177,14 +184,14 @@ test.describe("NEW-2: an undo frame only for a real change", () => {
     const moved = await settled(page);
 
     // Then a run of plain clicks — the gesture the owner performs dozens of times an hour.
+    await page.keyboard.up("Alt");
     for (let i = 0; i < 5; i++) {
-      await page.mouse.move(c.cx + 90, c.cy + 60);
-      await page.mouse.down();
+      await pressThenAlt(page, c.cx + 90, c.cy + 60);   // B548822: Alt after the press, never before it
       await page.mouse.move(c.cx + 91, c.cy + 61);
       await page.mouse.up();
+      await page.keyboard.up("Alt");
       await page.waitForTimeout(60);
     }
-    await page.keyboard.up("Alt");
     await page.waitForTimeout(400);
     expect((await first(page)).key, "one of the plain clicks moved it").toBe(moved.key);
 

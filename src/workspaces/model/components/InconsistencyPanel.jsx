@@ -65,7 +65,10 @@ function FlagRow({ flag, onGoTo, onDismiss }) {
 export default function InconsistencyPanel({ open, flags, onClose, onGoTo, onDismiss }) {
   const [search, setSearch] = useState("");
   const searchRef = useRef(null);
-  useEffect(() => { if (open) { setSearch(""); searchRef.current?.focus(); } }, [open]);
+  const dialogRef = useRef(null);
+  // The search box exists only while there are flags, so with none the panel had nothing focusable and Esc (handled on the
+  // dialog) never reached it. Focus the dialog itself in that case so Esc always closes it (QA 2026-12-14, B-NEW).
+  useEffect(() => { if (open) { setSearch(""); (searchRef.current || dialogRef.current)?.focus(); } }, [open]);
 
   if (!open) return null;
 
@@ -78,6 +81,8 @@ export default function InconsistencyPanel({ open, flags, onClose, onGoTo, onDis
     <div data-testid="inconsistency-panel-row" style={{ flex: "none", display: "flex", justifyContent: "flex-end", margin: "0 8px" }}>
     <div
       role="dialog"
+      ref={dialogRef}
+      tabIndex={-1}
       aria-label="Inconsistent Formulas"
       data-testid="inconsistency-panel"
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } }}
@@ -86,7 +91,7 @@ export default function InconsistencyPanel({ open, flags, onClose, onGoTo, onDis
         width: 320, maxHeight: "min(70vh, 520px)",
         borderRadius: RADIUS.md, border: "1px solid var(--border-default)", background: "var(--surface-raised)",
         boxShadow: "0 8px 24px rgba(0,0,0,0.18)", // design-exempt: no shadow-color token exists repo-wide (NameManager's/FindReplaceBar's own popPanel carries the identical gap)
-        overflow: "hidden",
+        overflow: "hidden", outline: "none",
       }}
     >
       <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 6, padding: 8, borderBottom: "1px solid var(--border-default)" }}>

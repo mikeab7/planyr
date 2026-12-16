@@ -71,6 +71,13 @@ describe("featureCard — every DeSoto / Olive Branch row's card is clean", () =
     expect(rows.map((r) => r.label)).toEqual(["Zone", "Case", "Approved"]);
     expect(rows[2].text).toBe("Aug 18, 2026");
   });
+  it("a cleaner field ({ clean }) keeps its row on the click card: a transmission line shows Voltage and Owner", () => {
+    // the hifld_tx row's own card fields (lib/layers.js EVIDENCE.hifld_tx; layers.js itself pulls in leaflet, which needs a window)
+    const hifldTx = { hoverTitle: "Transmission line", source: "HIFLD (US DOE/NETL)", hoverFields: [{ clean: "voltage" }, { clean: "owner" }] };
+    const c = cleanCard({ ...featureCard(hifldTx, { OBJECTID: 1, VOLTAGE: 138, OWNER: "CenterPoint Energy" }), sourceName: hifldTx.source });
+    expect(c.title).toBe("Transmission line");
+    expect(c.rows.map((r) => [r.label, r.text])).toEqual([["Voltage", "138 kV"], ["Owner", "CenterPoint Energy"]]);
+  });
 });
 
 describe("cardNode (the Map view popup)", () => {

@@ -13,7 +13,9 @@ describe("AnchoredMenu Escape listener", () => {
   it("calls onCloseRef.current and does not depend on a bare onClose", () => {
     const i = src.indexOf('e.key === "Escape") onCloseRef.current?.()');
     expect(i).toBeGreaterThan(0);
-    const tail = src.slice(i, i + 260);
-    expect(tail).toMatch(/\}, \[open, swallowOutsidePress\]\);/);
+    const tail = src.slice(i, i + 400);
+    // anchorRef (a ref object) joined the deps on 2026-12-15 for the focus-return; onClose must still never be one.
+    expect(tail).toMatch(/\}, \[open, swallowOutsidePress(, anchorRef)?\]\);/);
+    expect(tail).not.toMatch(/\[open, swallowOutsidePress[^\]]*onClose/);
   });
 });

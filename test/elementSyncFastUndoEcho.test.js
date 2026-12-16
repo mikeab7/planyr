@@ -87,3 +87,34 @@ describe("fast undo echo — real second tab still warns, rapid cycles stay quie
     expect(bad(events)).toEqual([]);
   });
 });
+
+describe("add then undo while the create is in flight (ghost row)", () => {
+  for (const kind of ["el", "markup"]) {
+    it(`${kind}: the acked create is followed by a delete — the server keeps no ghost`, async () => {
+      let release; const g = new Promise((r) => { release = r; });
+      const E = mk("n1", kind);
+      const { s, commits, events } = make({ gate: async (ops) => { if (ops[0].op !== "delete") await g; } });
+      const col = kind === "el" ? "els" : "markups";
+      s.seed([]);
+      s.reconcile({ [col]: [E] }, {}); s.flushGesture(); await tick();
+      s.reconcile({ [col]: [] }, {}); s.flushGesture(); await tick();
+      release(); await tick(); await tick(); await tick(); s.flushGesture(); await tick(); await tick();
+      const ops = commits.flat().map((o) => `${o.op}:${o.id}`);
+      expect(ops).toContain("create:n1");
+      expect(ops).toContain("delete:n1");
+      expect(bad(events)).toEqual([]);
+    });
+  }
+
+  it("add, undo, redo while in flight: the element is on the canvas at the ack, so NO delete is sent", async () => {
+    let release; const g = new Promise((r) => { release = r; });
+    const E = mk("n2");
+    const { s, commits } = make({ gate: async (ops) => { if (ops[0].op !== "delete") await g; } });
+    s.seed([]);
+    s.reconcile({ els: [E] }, {}); s.flushGesture(); await tick();
+    s.reconcile({ els: [] }, {}); s.flushGesture(); await tick();
+    s.reconcile({ els: [E] }, {}); s.flushGesture(); await tick();
+    release(); await tick(); await tick(); await tick(); s.flushGesture(); await tick(); await tick();
+    expect(commits.flat().map((o) => `${o.op}:${o.id}`)).not.toContain("delete:n2");
+  });
+});

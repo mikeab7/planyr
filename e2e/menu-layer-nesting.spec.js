@@ -60,9 +60,14 @@ test("the delete confirmation still knows WHICH project it is for", async ({ pag
   await openPicker(page);
   await page.getByTestId("project-row-zzmenu-b").click({ button: "right" });
   await page.getByTestId("project-delete").click();
-  const menu = page.getByTestId("project-manage-menu");
-  await expect(menu).toContainText("ZZ Menu Beta");
-  await expect(menu).not.toContainText("Delete this project?");
+  // 2026-12-14 (one project menu): the confirmation is the shared Dialog, a layer above the dropdown.
+  const dlg = page.getByTestId("project-delete-dialog");
+  await expect(dlg).toContainText("ZZ Menu Beta");
+  await expect(dlg).toContainText("Delete this project?");
+  // …and a press INSIDE it is a press on a layer above the dropdown, so the dropdown (and its target) survive.
+  await dlg.getByText("Delete this project?").click();
+  await expect(dlg).toBeVisible();
+  await expect(search(page)).toBeVisible();
 });
 
 test("Rename opens its inline editor instead of nothing at all", async ({ page }) => {

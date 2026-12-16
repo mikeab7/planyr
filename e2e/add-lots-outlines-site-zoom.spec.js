@@ -42,6 +42,13 @@ const FIELDS = [
 const HCAD_RELAY_B64 = Buffer.from("https://www.gis.hctx.net/arcgis/rest/services/HCAD/Parcels/MapServer/0").toString("base64url");
 async function mockCounty(page, log, { pointDelayMs = 1500 } = {}) {
   await page.route("**/*.jpg", (route) => route.abort());
+  /* Every OTHER parcel service stays unreachable, as the header assumes: the sandbox this was written in
+   * blocks the agency hosts, but the CI runner reaches them — and then a neighbouring county's or the
+   * state's real layer (lower draw floors, real lots) paints into the same view and answers for it, so
+   * the far-out view reads "drawn" and the click's outline is not the mocked lot's. Refusing them at
+   * the network boundary restores exactly the situation the spec measures; the HCAD handlers below are
+   * registered AFTER this and so take precedence (Playwright runs the newest matching route first). */
+  await page.context().route(/\/(MapServer|FeatureServer|ImageServer)(\/|\?|$)|\/gis-proxy\//i, (route) => route.abort("connectionrefused"));
   const handle = (viaRelay) => async (route) => {
     const req = route.request();
     const u = new URL(req.url());
@@ -103,7 +110,14 @@ async function zoomInto(page, lo, hi) {
   await page.mouse.move(cx, cy);
   for (let i = 0; i < 80; i++) {
     const z = await mapZoom(page);
-    if (z != null && z >= lo && z <= hi) { await page.waitForTimeout(400); const z2 = await mapZoom(page); if (z2 >= lo && z2 <= hi) return z2; }
+    if (z != null && z >= lo && z <= hi) {
+      /* Return only once the wheel's zoom has STOPPED (two reads 300 ms apart agree): on a slow CI runner the last wheel step was still
+       * animating 400 ms on, so the view kept moving after this returned — the "arming does not auto-zoom" check then saw the tail of
+       * the test's own wheel (0.16 of a level, triage run 49170222221 attempt 3) and the lot set never settled under the click. */
+      let z2 = await mapZoom(page);
+      for (let k = 0; k < 20; k++) { await page.waitForTimeout(300); const z3 = await mapZoom(page); if (Math.abs(z3 - z2) < 1e-3) break; z2 = z3; }
+      if (z2 >= lo && z2 <= hi) return z2;
+    }
     await page.mouse.wheel(0, z != null && z > hi ? 100 : -100);
     await page.waitForTimeout(60);
   }
@@ -132,6 +146,7 @@ const lotCentre = (page, lot) => page.evaluate(({ la, lo }) => {
 }, { la: (lot.s + lot.n) / 2, lo: (lot.w + lot.e) / 2 });
 
 test("at a site-scale zoom under 16 the county's lot lines draw by default, no 'Zoom in' hint, and a click shows its outline the same frame", async ({ page }) => {
+  test.setTimeout(90_000); // the wheel loop settles slowly on a loaded runner (~25 s of the old 30 s budget)
   const log = { points: [], band: [], close: [], pointAnswered: 0 };
   await load(page, log);
   const z = await zoomInto(page, 15.1, 15.9);
@@ -152,8 +167,15 @@ test("at a site-scale zoom under 16 the county's lot lines draw by default, no '
   // ── a click: the clicked lot's outline is on screen THIS frame, before the county answers ──
   // (let the lot set settle first: a click that lands in the instant a tile is being re-laid has nothing drawn under it to outline — the ring is its feedback then, not this)
   await expect.poll(async () => { const a = (await outlines(page)).lots; await page.waitForTimeout(700); return a === (await outlines(page)).lots; }, { timeout: 15000 }).toBe(true);
-  const target = LOTS[1];
-  const pt = await lotCentre(page, target);
+  /* The lot to click is one whose centre is ON the visible canvas. The wheel loop above settles anywhere in 15.1–15.9, and the lots sit
+   * east of where it zooms about, so the far column's centres move with that settle point: at 15.61 (CI triage run 49169852599) LOTS[1]'s
+   * centre was 6 px under the right tool rail (canvas right edge 1111.8, centre x 1118) and the press went to the rail, not the map — no
+   * lot, no flash. Not a product change: the press never reached the map. A centre that is on the canvas is the click the owner makes. */
+  const cbox = await page.getByTestId("planner-canvas").boundingBox();
+  const centres = await Promise.all(LOTS.map((l) => lotCentre(page, l)));
+  const ti = centres.findIndex((c) => c.x > cbox.x + 20 && c.x < cbox.x + cbox.width - 20 && c.y > cbox.y + 20 && c.y < cbox.y + cbox.height - 20);
+  expect(ti, "VOID: no county lot's centre is on the visible canvas, so there is no lot for the owner to click").toBeGreaterThanOrEqual(0);
+  const pt = centres[ti];
   await page.evaluate(() => {
     window.__flash = { sawAtFrame: null, atPointer: null };
     window.addEventListener("pointerup", () => {
@@ -181,6 +203,7 @@ test("at a site-scale zoom under 16 the county's lot lines draw by default, no '
 });
 
 test("a view that is genuinely too far out keeps the short 'Zoom in' hint, and the tool never moves the view by itself", async ({ page }) => {
+  test.setTimeout(90_000); // as above: two wheel loops, ~25 s measured against a 30 s budget
   const log = { points: [], band: [], close: [], pointAnswered: 0 };
   await load(page, log);
   const z0 = await zoomInto(page, 15.1, 15.9);

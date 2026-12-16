@@ -1167,8 +1167,7 @@
     const dates = meetingDatesInRange(body, readyDate, addD(readyDate, 366 * 3));
     for (const m of dates) {
       if (afterDate && m <= afterDate) continue;
-      const dl = agendaDeadline(body, m);
-      if (dl >= readyDate) return { meetingDate: m, deadline: dl };
+      return { meetingDate: m, deadline: agendaDeadline(body, m) };
     }
     return null;
   };
@@ -1363,7 +1362,7 @@
     const p = c.predName ? `"${c.predName}"` : c.predId != null ? `task ${c.predId}` : "its predecessor";
     let msg;
     if (c.kind === "finish") msg = `${n}'s locked finish ${fmt(c.date)} can't be met — ${p} needs more time. The locked date holds; edit ${p}, or unlock the finish.`;
-    else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but that agenda closed ${fmt(c.deadline)} and ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
+    else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
     else if (c.id === typedId) msg = `${n} is set to ${fmt(c.date)}, earlier than ${p} allows (${fmt(c.allowedFrom)}). Your date holds; edit ${p} to move it, or unpin the date.`;
     else msg = `${p} now runs past ${n}'s typed date ${fmt(c.date)} (it can't start before ${fmt(c.allowedFrom)}). The typed date holds; edit ${p}, or unpin the date.`;
     return conflicts.length > 1 ? `${msg} (+${conflicts.length - 1} more row${conflicts.length > 2 ? "s" : ""} in conflict.)` : msg;
@@ -1444,7 +1443,7 @@
       t.start = t.end = pinnedDate;
       t.meetingDeadline = agendaDeadline(body, pinnedDate) || "";
       t.meetingDateOffCalendar = !meetingDatesInRange(body, pinnedDate, pinnedDate).length;
-      t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && t.meetingDeadline && packetReady > t.meetingDeadline);
+      t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && packetReady > pinnedDate);
       return;
     }
     if (!packetReady) {
@@ -12210,9 +12209,9 @@ ${resizeScript}
               const typeWord = { FS: "finish-to-start", SS: "start-to-start", FF: "finish-to-finish", SF: "start-to-finish" }[(dep.type || "FS").toUpperCase()] || "finish-to-start";
               const lagPhrase = dep.lag ? `, plus a lag of ${lagWords(dep)} (${typeWord}),` : ` (${typeWord}, no lag)`;
               traceLines.push(`Driven by "${predTask.name || "task " + predTask.id}", finishing ${fmtD(predTask.end || predTask.start)}${lagPhrase} ready no earlier than ${fmtD(trace.earliestDate)}.`);
-              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (agenda closed ${fmtD(sk.deadline)}, before the packet was ready)`).join("; ")}.`);
+              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (too early for this row)`).join("; ")}.`);
             }
-            const dupFlag = meetingDoubleLagFlag(task, b);
+            const dupFlag = null;
             const title = [
               `${b.name || "Meeting body"}${b.jurisdiction ? " · " + b.jurisdiction : ""}`,
               `Meets ${cadenceSummary(b)}; ${agendaLeadSummary(b)}.`,
@@ -13977,17 +13976,39 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     } catch (_) {
     }
   }
+  var focusKeyOf = (t) => t && t._sid || t && t.id;
+  function resolveFocusEntries(tasks, entries) {
+    const byId = /* @__PURE__ */ new Map(), liveKeys = /* @__PURE__ */ new Set();
+    tasks.forEach((t) => {
+      if (!t) return;
+      byId.set(t.id, t);
+      liveKeys.add(focusKeyOf(t));
+    });
+    const out = [];
+    (entries || []).forEach((e) => {
+      const k = typeof e === "number" ? byId.has(e) ? focusKeyOf(byId.get(e)) : null : liveKeys.has(e) ? e : null;
+      if (k !== null && k !== void 0 && !out.includes(k)) out.push(k);
+    });
+    return out;
+  }
+  var sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   function applyTaskFocus(d) {
     if (!d || typeof d !== "object" || !d.projects || typeof d.projects !== "object") return d;
     const store = loadTaskFocus();
-    let projects = null;
+    let projects = null, dirty = false;
     Object.keys(store).forEach((pid) => {
       const proj = d.projects[pid], ids = store[pid];
       if (!proj || !Array.isArray(proj.tasks) || !Array.isArray(ids) || !ids.length) return;
-      const want = new Set(ids);
+      const keys = resolveFocusEntries(proj.tasks, ids);
+      if (!sameList(keys, ids)) {
+        dirty = true;
+        if (keys.length) store[pid] = keys;
+        else delete store[pid];
+      }
+      const want = new Set(keys);
       let changed = false;
       const tasks = proj.tasks.map((t) => {
-        if (t && want.has(t.id) && t.focused === void 0) {
+        if (t && want.has(focusKeyOf(t)) && t.focused === void 0) {
           changed = true;
           return { ...t, focused: true };
         }
@@ -13997,6 +14018,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (!projects) projects = { ...d.projects };
       projects[pid] = { ...proj, tasks };
     });
+    if (dirty) saveTaskFocus(store);
     return projects ? { ...d, projects } : d;
   }
   function persistTaskFocus(prev, next) {
@@ -14006,15 +14028,14 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     Object.entries(next.projects).forEach(([pid, proj]) => {
       if (!proj || !Array.isArray(proj.tasks) || !proj.tasks.length) return;
       const before = Array.isArray(store[pid]) ? store[pid] : [];
-      const live = new Set(proj.tasks.map((t) => t && t.id));
-      const set = new Set(before.filter((id) => live.has(id)));
+      const set = new Set(resolveFocusEntries(proj.tasks, before));
       proj.tasks.forEach((t) => {
         if (!t) return;
-        if (t.focused === true) set.add(t.id);
-        else if (t.focused === false) set.delete(t.id);
+        if (t.focused === true) set.add(focusKeyOf(t));
+        else if (t.focused === false) set.delete(focusKeyOf(t));
       });
       const after = [...set];
-      if (after.length === before.length && after.every((id, i) => id === before[i])) return;
+      if (sameList(after, before)) return;
       dirty = true;
       if (after.length) store[pid] = after;
       else delete store[pid];
@@ -19601,6 +19622,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         prevData.current = data;
         return;
       }
+      if (prevData.current !== null && !coreChanged(prevData.current, data)) {
+        prevData.current = data;
+        return;
+      }
       if (prevData.current !== null) {
         history.current = [...history.current.slice(-19), prevData.current];
         future.current = [];
@@ -20381,13 +20406,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
             if (t.id === taskId && ("start" in updates2 || "end" in updates2 || boundEdit.rebinding)) continue;
             if (!rollToastRef.current && t.meetingBound && prev && t.start && t.start !== prev) {
               const body = MEETING_BODY_INDEX[t.meetingBodyId];
-              if (body && !body.agendaLead) rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body.name || "meeting"} meeting.`;
-              else rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)} — the ${fmtD(prev)} agenda closed ${fmtD(body ? agendaDeadline(body, prev) : "")}.`;
+              rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body && body.name || "meeting"} meeting.`;
             }
           }
           if (!rollToastRef.current && boundEdit.rebinding && editedT && editedT.meetingBound && _origStart && editedT.start && editedT.start !== _origStart) {
             const body = MEETING_BODY_INDEX[editedT.meetingBodyId];
-            rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${body && body.name || "meeting"} meeting${body && body.agendaLead ? " whose agenda is still open" : ""}.`;
+            rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${body && body.name || "meeting"} meeting.`;
           }
           const _typedDate = !!("start" in updates2 && updates2.start || "end" in updates2 && updates2.end);
           const _pcMsg = pinConflictNotice(newPinConflicts(_beforeTasks, tasks, _typedDate ? [taskId] : []), _typedDate ? taskId : null, fmtD);

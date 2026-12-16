@@ -3,6 +3,7 @@
  * sits behind a small (i), never on the card face. Colours come in as props so the card follows the planner's palette without importing it. */
 import { useState } from "react";
 import { cleanCard } from "../lib/identifyCard.js";
+import { MAP_CHROME_Z } from "../lib/mapChromeStack.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
 
 function CardItem({ item, first, ink, muted, accent }) {
@@ -35,7 +36,7 @@ export default function GisIdentifyCard({ hit, size, onClose, ink, muted, accent
   if (!items.length) return null;
   return (
     <div data-export="skip" data-testid="gis-identify"
-      style={{ position: "absolute", zIndex: 45, maxWidth: 260,
+      style={{ position: "absolute", zIndex: MAP_CHROME_Z.identify, maxWidth: 260,
         left: Math.max(6, Math.min(hit.x + 10, (size.w || 0) - 268)),
         top: Math.max(6, Math.min(hit.y + 10, (size.h || 0) - 120)),
         background: "var(--surface-overlay)", color: ink, border: `1px solid ${line}`,

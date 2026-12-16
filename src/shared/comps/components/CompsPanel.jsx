@@ -221,6 +221,21 @@ function KebabIcon() {
   );
 }
 
+// NEW-1 (owner pick "S1", 2026-12-14: "the comp should have an option to take me to where it is on
+// the map") — a small map-pin icon trailing the record's NAME. Every field keeps its full width (the
+// owner rejected options that squeezed the title block or took information away).
+function MapPinIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: "block" }}>
+      <path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" />
+    </svg>
+  );
+}
+
+/** True when a comp has a real point the map can fly to (a comp with none gets no jump at all,
+ *  never a greyed-out one — owner: disabled buttons are not welcome). */
+export const compHasMapPoint = (comp) => !!(comp && comp.anchor && Number.isFinite(comp.anchor.lat) && Number.isFinite(comp.anchor.lon));
+
 function TypeChip({ type }) {
   return (
     <span style={{
@@ -325,7 +340,7 @@ function sourceOverlayOf(comp, overlaysById) {
   return (overlaysById && overlaysById[comp.anchor.sitePlanOverlayId]) || null;
 }
 
-export function CompDetail({ comp, canEdit, onEdit, onConvert, onDelete, onBack, overlaysById, onOpenBrochure, assignNotice, onDismissAssignNotice, projects, trackedSites, compsRatePeriod }) {
+export function CompDetail({ comp, canEdit, onEdit, onConvert, onDelete, onBack, overlaysById, onOpenBrochure, assignNotice, onDismissAssignNotice, projects, trackedSites, compsRatePeriod, onShowOnMap }) {
   // HARDENING-14 — the detail view showed every structured field EXCEPT where the comp actually
   // is, despite that being real, already-resolved information (an address, an APN, a plan name).
   const locationText = useCompLocationText(comp.anchor, overlaysById);
@@ -362,7 +377,18 @@ export function CompDetail({ comp, canEdit, onEdit, onConvert, onDelete, onBack,
       {/* Title block — name, the location under it, the menu on the right; capped by a 2px dark rule. */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, paddingBottom: 10, borderBottom: "2px solid var(--text-primary)" }}>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div data-testid="comp-record-name" style={{ ...RECORD_BODY, fontWeight: 600, color: "var(--text-primary)", overflowWrap: "anywhere" }}>{name}</div>
+          <div data-testid="comp-record-name" style={{ ...RECORD_BODY, fontWeight: 600, color: "var(--text-primary)", overflowWrap: "anywhere" }}>
+            {name}
+            {onShowOnMap && compHasMapPoint(comp) && (
+              <button type="button" data-testid="comp-show-on-map" className="comp-show-on-map" onClick={() => onShowOnMap(comp)}
+                aria-label="Show on map" title="Show on map" style={{
+                  display: "inline-grid", placeItems: "center", verticalAlign: "-4px", marginLeft: 6, width: 22, height: 22, padding: 0,
+                  border: "none", borderRadius: RADIUS.pill, background: "transparent", color: "var(--accent-site-text)", cursor: "pointer",
+                }}>
+                <MapPinIcon />
+              </button>
+            )}
+          </div>
           {subLine && <div data-testid="comp-record-location" style={{ ...RECORD_BODY, color: "var(--text-secondary)", overflowWrap: "anywhere" }}>{subLine}</div>}
         </div>
         {canEdit && (
@@ -765,6 +791,8 @@ export function CompForm({ draft, setDraft, teams, projects, trackedSites, party
  *  - onOpenBrochure(overlay) — open that overlay's source document in Review, at its page (B848848)
  *  - onFocusAnchor(anchor) — pan/zoom the map to a {lat,lon} the paste-grid isn't done with yet
  *    (B849232/NEW-1: clicking an entry-grid row highlights its location before it's even saved)
+ *  - onShowCompOnMap(comp) — NEW-1 (owner pick S1, 2026-12-14): the record's map-pin button; the map
+ *    flies to the comp and shows it selected (MapFinder owns the map side). Absent → no button.
  *  - onDetailCompChange({id,projectId}|null) — B1167712-B1167714 (NEW-1/2/3): which comp's own
  *    site plan (if any) should surface right now. Fired whenever a saved comp's detail/edit form
  *    opens or closes; SitePlansSection (a MapFinder sibling, not a child of this component) is
@@ -781,7 +809,7 @@ export function CompForm({ draft, setDraft, teams, projects, trackedSites, party
  */
 export default function CompsPanel({
   open, active = true, pendingAnchor, onAnchorConsumed, focusCompId, onFocusHandled, focusReveal = false,
-  projects, onCompsChange, overlaysById, onOpenBrochure, reloadToken, onFocusAnchor,
+  projects, onCompsChange, overlaysById, onOpenBrochure, reloadToken, onFocusAnchor, onShowCompOnMap,
   onArmMapPin, onDisarmMapPin,
   // B1167712-B1167714 (NEW-1/2/3) — `onDetailCompChange({id,projectId}|null)` tells MapFinder
   // which comp's site plan (if any) should show right now, so the standalone Site Plans list
@@ -1127,7 +1155,9 @@ export default function CompsPanel({
     if (r.action === "idle" || r.action === "wait") return;
     if (r.action === "open") {
       setActiveComp(r.comp); setView("detail"); setAssignNotice(null); setFocusMissNotice(null);
-      if (focusReveal && r.comp.anchor) onFocusAnchor?.(r.comp.anchor);
+      // NEW-1 (S1) — an arrival from the Dashboard card / feed lands exactly like the record's own
+      // map-pin button (selected pin, ring, stack fanned); the bare pan stays as the fallback.
+      if (focusReveal && r.comp.anchor) { if (onShowCompOnMap) onShowCompOnMap(r.comp); else onFocusAnchor?.(r.comp.anchor); }
     } else {
       setFocusMissNotice(loadError ? null : COMP_FOCUS_MISSING_NOTICE);
       tele("comp-focus-missing", "comp focus request found no comp", { id: focusCompId, loadError: !!loadError });
@@ -1504,6 +1534,7 @@ export default function CompsPanel({
             overlaysById={overlaysById} onOpenBrochure={onOpenBrochure}
             assignNotice={assignNotice} onDismissAssignNotice={() => setAssignNotice(null)}
             projects={projects} trackedSites={trackedSites} compsRatePeriod={compsRatePeriod}
+            onShowOnMap={onShowCompOnMap}
           />
         )}
         {/* NEW-1 (site-record panel V1) — where SitePlansSection's Documents section lands: INSIDE this

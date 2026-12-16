@@ -346,8 +346,12 @@ export function assessAdministrator({ signals = {}, rules = {}, ffeFt = null, re
       : null,
     // NEW-1c — authorities that plausibly govern here and whose rule we have not transcribed.
     unmodelledCandidates: unmodelled,
+    /* Scope of the missing rule, for the panel's wording: "part" ONLY when the site straddles two
+     * authorities (`split`); otherwise the authority holds the whole site ("this site"). It used to
+     * say "part of this site" always, which read wrong for Lebanon, Ohio, wholly inside the city. */
+    unmodelledScope: split ? "part" : "all",
     unmodelledNote: unmodelled.length
-      ? `No floodplain rule is modeled for ${unmodelled.map((u) => u.label).join(" and ")}, which ${unmodelled.length === 1 ? "administers" : "administer"} part or all of this site. ` +
+      ? `No floodplain rule is modeled for ${unmodelled.map((u) => u.label).join(" and ")}, which ${unmodelled.length === 1 ? "administers" : "administer"} ${split ? "part of this" : "this"} site. ` +
         `The elevation shown comes from the authorities we DO have, so it is a floor, not the answer — transcribe the missing ordinance before setting pads.`
       : null,
     splitNote: split

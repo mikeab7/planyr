@@ -911,6 +911,11 @@ path.pf-county-line { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9)) dr
 }
 .planyr-flash { animation: planyr-flash 0.9s ease; }
 @media (prefers-reduced-motion: reduce) { .planyr-flash { animation: none; } }
+/* NEW-1 (owner pick S1, 2026-12-14) — the soft pulse round a selected comp pin (compSelectedRingHtml): three beats, then still. */
+@keyframes map-comp-ring-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+.map-comp-ring-pulse { animation: map-comp-ring-pulse 1.4s ease-out 3 both; }
+@media (prefers-reduced-motion: reduce) { .map-comp-ring-pulse { animation: none; opacity: 0; } }
+.comp-show-on-map:hover, .comp-show-on-map:focus-visible { background: var(--hover-chrome) !important; }
 
 /* Project Files upload tray (B260): a filed row demotes into the "Recently filed"
    trail with a subtle slide/fade — never an abrupt removal. */
