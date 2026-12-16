@@ -53,8 +53,8 @@ async function run() {
   // "Draw" button since NEW-1 (2026-09-08) took that toolbar ground-first.
   const startCaret = page.locator('[data-testid="map-toolbar-draw"]');
   if (await startCaret.count()) {
-    await startCaret.click();
-    await page.locator('[data-testid="map-toolbar-draw"]').click();
+    await startCaret.click(); await page.getByTestId("map-draw-start-blank").click();
+    await page.locator('[data-testid="map-toolbar-draw"]').click(); await page.locator('[data-testid="map-draw-start-blank"]:visible').click();
     await page.waitForTimeout(1200);
     ok("Opened blank site");
   } else fail("Start blank caret not found");

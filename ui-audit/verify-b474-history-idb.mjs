@@ -58,8 +58,8 @@ check("app booted clean with initHistoryStore at module load", errs.length === 0
 // Create a new site + place several count-changing edits (each distinct shape → forces a snapshot).
 const startCaret = page.getByTestId("map-toolbar-draw").first();
 if (await startCaret.isVisible().catch(() => false)) {
-  await startCaret.click();
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await startCaret.click(); await page.getByTestId("map-draw-start-blank").click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await page.waitForTimeout(2500);
 }
 const newId = await page.evaluate((k) => { try { return (globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))(k); } catch (_) { return null; } }, CUR_KEY);

@@ -124,3 +124,12 @@ describe("roadDrawSpec — the Road tool draws the designed section, not a stale
     expect(roadDrawLabel({ travelW: 30, rowFt: null, lengthFt: 125 })).toBe("30′ wide · 125′ long");
   });
 });
+
+describe("the Road tool's remembered section keeps its right-of-way across a reload (live finding 2026-12-16)", () => {
+  it("makeXSection(stored.bands, stored.rowDesignFt, stored.rowShiftFt) round-trips the designated ROW", () => {
+    const xs = makeXSection([{ type: "travel", w: 60 }], 100);
+    const v = JSON.parse(JSON.stringify(xs));
+    const back = makeXSection(v.bands, v.rowDesignFt, v.rowShiftFt);
+    expect(designatedRowFt(back)).toBe(100);
+  });
+});

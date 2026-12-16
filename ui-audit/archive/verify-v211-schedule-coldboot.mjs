@@ -70,8 +70,8 @@ async function runOnce(label) {
   // was promoted out of the "Select parcels" caret menu when that toolbar went ground-first.
     const startCaret = page.getByTestId("map-toolbar-draw");
     await startCaret.waitFor({ state: "visible", timeout: 20000 });
-    await startCaret.click();
-    await page.getByTestId("map-toolbar-draw").click();
+    await startCaret.click(); await page.getByTestId("map-draw-start-blank").click();
+    await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
     await page.waitForTimeout(1000);
 
     const switchAt = Date.now();

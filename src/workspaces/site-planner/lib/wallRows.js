@@ -17,7 +17,7 @@
  * its own row — the two dock walls of a cross-dock building too (NEW-1: the old linked "N·S dock" row and
  * its same/split toggle are gone; a stored `dockStacksLinked` on an old plan is simply ignored).
  * No React, no DOM, no host state. */
-import { dockSidesFor, dockSideCompassLabel, compassLabelForBearing, anchoredAlongSpan, normalizeAlongAnchor } from "./dockZones.js";
+import { dockSidesFor, dockSideCompassLabel, compassLabelForBearing, anchoredAlongSpan, normalizeAlongAnchor, spanPastWall } from "./dockZones.js";
 import { WALLS, OPPOSITE_WALL } from "./loadingWalls.js";
 
 /* ------------------------------------------------------------------ rows */
@@ -307,7 +307,7 @@ export function applyDockPieceRemoval(els, plan) {
 /** A layer's resolved { along, shift } — exactly what `layoutZoneByKind` will draw. The head (court) IS the chain span. */
 export function resolveLayerExtent(el, isHead, ctx) {
   if (isHead || !el) return { along: ctx.chainAlong, shift: ctx.chainShift || 0 };
-  return anchoredAlongSpan({ stored: el.alongLen, anchor: el.alongAnchor, off: el.alongOff, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong });
+  return anchoredAlongSpan({ stored: el.alongLen, anchor: el.alongAnchor, off: el.alongOff, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong, beyond: !!el.alongPast });
 }
 /** The extent fields a NEW layer takes from the layer immediately before it (the one it sits outside of): the same
  *  length AND position along the wall. A previous layer that simply tracks the court (or is the court) hands over
@@ -322,16 +322,18 @@ export function inheritExtentFields(prev, isHead, ctx) {
  *  (a layer pulled in from one end keeps that end), an align (-1 start · 0 centre · 1 end) pins that end of the court's
  *  span, and `full` hands the layer back to tracking the court. Only that layer's keys — never a neighbour's. */
 export function layerExtentPatch(el, { len, align, full } = {}, ctx) {
-  const clear = { alongLen: undefined, alongAnchor: undefined, alongOff: undefined };
+  const clear = { alongLen: undefined, alongAnchor: undefined, alongOff: undefined, alongPast: undefined };
   if (full) return clear;
   const cur = resolveLayerExtent(el, false, ctx);
   const cap = Math.max(1, Number(ctx.fullAlong) || Number(ctx.chainAlong) || 1);
-  const length = len == null ? cur.along : Math.max(1, Math.min(cap, Math.round(Number(len))));
+  const length = len == null ? cur.along : Math.max(1, Math.min(Math.max(cap, Math.round(cur.along)), Math.round(Number(len))));   // a run already dragged past the corner is not cut back by a re-type
   const anchor = align == null ? normalizeAlongAnchor(el && el.alongAnchor) : normalizeAlongAnchor(align);
   const off = align == null ? (Number(el && el.alongOff) || 0) : 0;
   if (align == null && Math.abs(length - ctx.chainAlong) < 0.01) return clear;                      // typed the court's own length ⇒ track the court again
   if (anchor === 0 && Math.abs(off) < 0.01 && Math.abs(length - ctx.chainAlong) < 0.01) return clear;
-  return { alongLen: length, alongAnchor: anchor, alongOff: off };
+  // Owner 2026-12-16 — a length still reaching past the building's corner keeps its `alongPast` stamp; one that fits drops it.
+  const past = !!(el && el.alongPast) && spanPastWall({ len: length, anchor, off, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong });
+  return { alongLen: length, alongAnchor: anchor, alongOff: off, alongPast: past || undefined };
 }
 
 /** Another trailer row on a dock wall, as the fields of a new chain element — or null when the wall can't take one

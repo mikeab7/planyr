@@ -1,11 +1,12 @@
 # Owner product constraint #68
 
-68. **(2026-12-16) A selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, never by a second rectangle around it.**
+68. **(2026-12-16) A truck court (dock wall or end wall) and an end wall's trailer parking / road may be DRAGGED PAST the building's corner and stay there; deleting an end-wall truck court leaves what was beyond it in place, untied.**
 
-Michael, 2026-12-16, with a screenshot of a selected truck court on Building 1: "when I select an item, I don't understand why it gives me like effectively a second rectangle to select it. Like … for the truck court I've selected here, we can just use the boundary of the truck court. Same thing for car parking, trailer parking, building, etc., as opposed to creating a new outer rectangle."
+Michael, 2026-12-16, on his Goose Creek Phase 2-3 Walmart plan: "If I delete the truck court and there's trailer parking after it, as in further from the building, that trailer parking should no longer be tied to the building, at least. And then also, it's not letting me drag the trailer parking up or down to like expand it past the building boundary." Then: "when I do drag it, it lets me drag it, but then it snaps back", and "now that I found it actually doesn't allow any truck court to go past the building wall. So let's fix that."
 
-- `elSelOutline` (SitePlanner.jsx) draws the blue outline through the element's own corners (`elCorners`) or its own ring (polygon elements), the same points the corner and edge grips sit on. No outward offset.
-- The outline paints BEFORE `handleNodes` in the handle layer, so each grip stays a clean white square on top of the line.
-- MARKUPS keep the B848720 outward gap (a blue line exactly on a user-coloured markup outline read as paint); a multi-selection already hugged each footprint (`selectionRingFeet`) and is unchanged.
+- A user resize that carries a piece's along-wall span past the building's own corner stamps `alongPast: true` with its `alongLen`/`alongAnchor`/`alongOff` (dock zones: `refitChildrenIn` via `spanPastWall`; end-wall flush pieces: `extentFieldsFor(…, { beyond: true })`). `anchoredAlongSpan({ beyond })` then keeps that span unclamped.
+- Without the stamp nothing changed: a host that shrinks under a stored length still re-clamps it (B1123 / NEW-1 tests), and the court still sits on the clear bump-out face (B492). A later drag that ends inside the wall clears the stamp.
+- The load-time heal `normalizeHostRuns` treats a stamped run as intent, never as another host's copied number.
+- Deleting an end-wall court (`wallCourt`) from the panel bin, the canvas Delete key or a menu un-ties the flush pieces beyond it (`detachBeyondRemovedWallCourts`) and keeps their geometry; Undo restores the court and the ties.
 
-Guards: `test/elementSelOutlineOnBoundary.test.js` (source + paint order), `e2e/selection-outline-on-boundary.spec.js` (every element type, square and rotated, grow, shrink and undo; a markup known-good arm that must still SEE its gap). B2671407.
+Guards: `test/wallCourt.test.js`, `test/zoneAlongAnchor.test.js`, e2e `truck-court-past-corner.spec.js`, `wall-court-end-wall.spec.js`.

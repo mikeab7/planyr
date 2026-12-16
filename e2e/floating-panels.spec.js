@@ -12,7 +12,7 @@ async function openBlankPlanner(page) {
   await page.goto("/#/site-planner", { waitUntil: "load" });
   // NEW-1 (2026-09-08) — "Start blank" is the map toolbar's first-class "Draw" button now; it
   // was promoted out of the "Select parcels" caret menu when that toolbar went ground-first.
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await page.locator('button[title="Analysis"]').first().waitFor({ state: "visible", timeout: 20_000 });
 }
 

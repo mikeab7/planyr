@@ -377,7 +377,7 @@ import { scaledPatch } from "./lib/overlayPanelModel.js";
 import { cropClipShapeScreen, cropEditBlock, normalizeCropShape, recropForRaster, withCropOff } from "../../shared/overlay/overlayCrop.js";
 import { isAerialVisible, withAerialVisible, wantBasemapSrc } from "./lib/aerialVisibility.js";
 import { DOCK_ZONES, MAX_DOCK_ZONES, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, dockSidesFor, footprintDepth, footprintLength, footprintAxes, strandedZoneIds, pruneStrandedZones, healDockAxes, dockSideCompassLabel } from "./lib/dockZones.js";
-import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
+import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, detachBeyondRemovedWallCourts, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
 import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
@@ -841,7 +841,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // default exactly like roadWidth beside it; drawing itself is unchanged). null = the plain
   // single-width road every road has always been. Sticky across sessions, same key family as
   // roadWidth (persisted in the effect below).
-  const [roadXSection, setRoadXSectionTool] = useState(() => { try { const v = JSON.parse(lsGet("roadXSection", "null")); return v && Array.isArray(v.bands) && v.bands.length ? makeXSection(v.bands) : null; } catch (_) { return null; } });
+  const [roadXSection, setRoadXSectionTool] = useState(() => { try { const v = JSON.parse(lsGet("roadXSection", "null")); return v && Array.isArray(v.bands) && v.bands.length ? makeXSection(v.bands, v.rowDesignFt, v.rowShiftFt) : null; } catch (_) { return null; } });
   const [xsDialog, setXsDialog] = useState(null); // { mode:"new"|"edit", elId? } — the cross-section designer
   // Easement tool (NEW-1/2/3): a first-class easement object on the editable layer.
   // `easeMode` is the input mode; easeType/easeWidth are sticky tool defaults.
@@ -6633,7 +6633,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     pushHistory("delete");
     // B556/TOMBSTONE-DELETES — tombstone exactly what the filters remove, bonded children included,
     // so a cloud / cross-tab union merge can't resurrect half an assembly.
-    if (elIds.length) { const s = new Set(elIds); setEls((a) => a.filter((e) => !s.has(e.id))); }
+    if (elIds.length) { const s = new Set(elIds); setEls((a) => detachBeyondRemovedWallCourts(a, elIds).filter((e) => !s.has(e.id))); }   // an end-wall court's outer trailer / buffer / road stay put, untied
     if (mkIds.length) { const s = new Set(mkIds); setMarkups((a) => a.filter((m) => !s.has(m.id))); }
     if (measIds.length || measureIdx.length) {
       const s = new Set(measIds), ix = new Set(measureIdx);
@@ -10682,7 +10682,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const killed = killSetWithChildren(stateRef.current.els, [id]); // B556/NEW-1 — tombstone the WHOLE cascade (court → its trailer → its buffer), not just `id`
     setEls((a) => {
       const el = a.find((x) => x.id === id);
-      let next = removeWithChildren(a, [id]);
+      let next = removeWithChildren(detachBeyondRemovedWallCourts(a, [id]), [id]);   // an end-wall court's trailer / buffer / road stay put, untied
       const b = el && a.find((x) => x.id === el.attachedTo);
       // NEW-3 — deleting the sidewalk pulls the side parking back FLUSH against the wall (its
       // clearance is derived from whatever strip is actually there, so removing one closes the gap).
@@ -18805,7 +18805,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const src = stateRef.current.els;
     const killed = killSetWithChildren(src, layer.ids);
     pushHistory();
-    setEls((a) => repackFlushBeyond(relayoutWallKids(relayoutAllSides(removeWithChildren(a, layer.ids), b), b), b, side));
+    setEls((a) => repackFlushBeyond(relayoutWallKids(relayoutAllSides(removeWithChildren(detachBeyondRemovedWallCourts(a, layer.ids), layer.ids), b), b), b, side));
     tombstone([...killed]);
     setSel({ kind: "el", id: b.id });
   };
@@ -26023,7 +26023,10 @@ function framingPoints(hiddenGroups, parcels, els, sheetOverlays) {
   return pts;
 }
 function framedViewFor(box, pts) {
-  if (!pts.length) return { ppf: 0.35, offX: 60, offY: 60 };
+  /* An empty plan CENTRES its origin (2026-12-16, Map Draw thread): a blank plan started from the Map is born at the spot the
+   * map was centred on (its origin is feet 0,0), so showing that spot mid-canvas is what keeps the view where he was looking.
+   * The old fixed corner offset put it at the top-left, which read as the map "bumping" him somewhere else. */
+  if (!pts.length) return box && box.w > 0 && box.h > 0 ? { ppf: 0.35, offX: box.w / 2, offY: box.h / 2 } : { ppf: 0.35, offX: 60, offY: 60 };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   pts.forEach((p) => { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); });
   const bw = Math.max(maxX - minX, 10), bh = Math.max(maxY - minY, 10);

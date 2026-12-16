@@ -56,7 +56,7 @@ async function startBlank(page) {
   // comment used to route `.first()` around instead of fixing. That duplicate is gone now: there is
   // ONE entry point (the toolbar's own "Draw" button since NEW-1), so `.first()` is no longer load-
   // bearing here — left in place only because it is harmless.
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 

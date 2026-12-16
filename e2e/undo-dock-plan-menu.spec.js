@@ -16,7 +16,7 @@ const canvas = (p) => p.getByTestId("planner-canvas");
 async function startBlank(page) {
   await armPlannerHooks(page);
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window.__plannerView ? 1 : 0)), { timeout: 20_000 }).toBe(1);
 }
