@@ -22,7 +22,8 @@ import { rowSideLine } from "../lib/roadRowBand.js";
 import { offsetPolyline } from "../lib/metesAndBounds.js";
 import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
-import { ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim.js";
+import { islandSpans } from "../lib/parkingIslands.js";
+import { ringsPathD, ringMinusTrim, ISLAND_NOSE_FT } from "../lib/parkingRoadTrim.js";
 import { roadTravelWidth } from "../lib/siteModel.js";
 import { roadRowLabelPlace } from "../lib/roadRowLabel.js";
 import { CURB_STROKE_MIN_PX, GRID_FLEX, GRID_LINE, GRID_WALL, INLINE_LABEL_SPACING, POND_ADD_FILL_DEFAULT, centroid, inlineLabelEls, labelPlaceOf, ringMinSpanFt } from "../lib/planRenderHelpers.jsx";
@@ -811,7 +812,27 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     /* NEW-1 (road → parking) — the stalls a DRIVE takes (lib/parkingApproach.js: a road crossing a row to reach the aisle, a road crossing the field) are not drawn:
      * each band is drawn as its KEPT runs, every run with its own outline and end walls, dividers only between two kept stalls. With nothing removed this is the
      * whole band as one run — the exact nodes it always drew. */
-    const clipSet = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;
+    const roadClip = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;
+    /* Parking islands (owner, 2026-12-16; lib/parkingIslands.js): the field's own manual islands are slots the stall rows skip, exactly like a road-clipped
+     * stall, so each row breaks into runs at them. Untrimmed, each island is painted here as a planted, curbed cell with a tree; a road-trimmed field's
+     * islands are already in the trim's planted rings (park-trim-island) above. */
+    let clipSet = roadClip;
+    if (cs.islands && cs.islands.size) {
+      clipSet = new Set(roadClip || []);
+      cs.bands.forEach((b, i) => cs.islands.forEach((k) => clipSet.add(`${i}:${k}`)));
+      if (!roadTrim) {
+        const landStyle = elStyle({ type: "landscape" }, settings);
+        const nose = Math.min(ISLAND_NOSE_FT, cs.pitch / 2) * ppf;
+        const isl = [], trees = [];
+        cs.bands.forEach((b) => islandSpans(cs.islands).forEach(({ k0, k1 }) => {
+          const x = tl.x + k0 * b.pitch * ppf, y = tl.y + b.y * ppf, iw = (k1 - k0 + 1) * b.pitch * ppf, ih = b.depth * ppf;
+          isl.push(<rect key={`isl${b.y}_${k0}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} stroke={landStyle.stroke} strokeWidth={0.6} />);
+          const r = Math.min(3.6 * ppf, Math.min(iw, ih) * 0.4);      // one tree per island
+          if (r * 2 >= 2) trees.push(<circle key={`ist${b.y}_${k0}`} cx={x + iw / 2} cy={y + ih / 2} r={r} fill={landStyle.stroke} stroke="none" />);
+        }));
+        parts.push(<g key="islands" data-testid="park-island" data-el-id={el.id} pointerEvents="none">{isl}{trees}</g>);
+      }
+    }
     cs.bands.forEach((b, i) => {
       const lean = b.dir * b.slantDx; // angled stalls lean toward their aisle
       const runs = clipSet && clipSet.size ? keptRuns(b.n, clipSet, i) : [{ k0: 0, k1: b.n - 1 }];
