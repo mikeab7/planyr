@@ -125,3 +125,36 @@ describe("owner 2026-12-16 — an end-wall trailer / court / road may be dragged
     expect(side === "top" ? box2.dimBX : box2.dimBY).toBeCloseTo(wall + 150, 6);
   });
 });
+
+describe("owner 2026-12-16 — a dock court dragged past ONE corner grows from that end only", () => {
+  it("a zone tracking a chain span wider than the wall keeps the chain's centre (no re-centring on the wall)", async () => {
+    const { layoutZoneByKind } = await import("../src/workspaces/site-planner/lib/dockZones.js");
+    const b = { cx: 0, cy: 0, w: 1200, h: 300, rot: 0 };
+    // the court's resolved span: 1308 long, centre +54 (held at the start end -600, grown out past +600)
+    const g = layoutZoneByKind(b, "bottom", 0, [135], ["strip"], { along: 1308, alongShift: 54, alongs: [null], anchors: [0], offs: [0] });
+    expect(g.w).toBe(1308);
+    expect(g.cx - g.w / 2).toBeCloseTo(-600, 6);
+    // a chain span that fits the wall is laid exactly as before
+    const f = layoutZoneByKind(b, "bottom", 0, [135], ["strip"], { along: 1000, alongShift: 50, alongs: [null], anchors: [0], offs: [0] });
+    expect([f.w, f.cx]).toEqual([1000, 50]);
+  });
+});
+
+describe("owner 2026-12-16 (Goose Creek Walmart) — an end-wall truck court carrying SIDE-PARKING tags still keeps its dragged run", () => {
+  it("the load heal drops the side-parking tags and leaves a past-the-corner run alone", async () => {
+    const { normalizeBondedChildren } = await import("../src/workspaces/site-planner/lib/siteModel.js");
+    // the owner's building (cross-dock, 1885 × 640 at ~358.9°) and his right-wall court, as saved, but already at its dragged run
+    const b = { id: "B", type: "building", cx: 0, cy: 0, w: 1885, h: 640, rot: 0, dock: "cross" };
+    const court = { id: "C", type: "paving", attachedTo: "B", wallCourt: true, stackSide: "right", alongLen: 761, alongAnchor: 0, alongOff: 60.5, alongPast: true,
+      sideParkSide: "right", sideParkPiece: 0, cx: 1885 / 2 + 5 + 42.5, cy: 60.5, w: 85, h: 761, rot: 0 };
+    const walk = { id: "S", type: "sidewalk", attachedTo: "B", sidewalkSide: "right", cx: 1885 / 2 + 2.5, cy: 0, w: 5, h: 640, rot: 0 };
+    const heals = [];
+    const out = normalizeBondedChildren([b, walk, court], (h) => heals.push(h.kind));
+    const c = out.find((e) => e.id === "C");
+    expect(c.sideParkSide).toBeUndefined();
+    expect(c.sideParkPiece).toBeUndefined();
+    expect(c.h).toBe(761);
+    expect(c.cy).toBeCloseTo(60.5, 6);
+    expect(heals).toContain("flush-layer-park-tags");
+  });
+});

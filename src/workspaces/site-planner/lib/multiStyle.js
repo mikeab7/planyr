@@ -119,5 +119,16 @@ export function selectionRingFeet(o, kind) {
     if (!pts || !pts.length) return null;
     return { pts, closed: CLOSED_MARKUP.has(o.kind) };
   }
+  // B2671407 (owner 2026-12-16: "really anything that makes sense") — a parcel and a length / polylength / area
+  // measurement hug their OWN geometry in a multi-selection too, never a bounding box around it. A Count (loose
+  // dots) has no outline of its own: null, and the caller keeps its box.
+  if (kind === "parcel") return Array.isArray(o.points) && o.points.length >= 3 ? { pts: o.points, closed: true } : null;
+  if (kind === "measure") {
+    const mode = o.mode || "line";
+    if (mode === "count") return null;
+    const pts = o.pts ? o.pts : (o.a && o.b ? [o.a, o.b] : []);
+    if (pts.length < 2) return null;
+    return { pts, closed: mode === "area" && pts.length >= 3 };
+  }
   return null;
 }

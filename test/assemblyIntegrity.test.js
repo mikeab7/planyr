@@ -599,7 +599,8 @@ describe("every seam that can put a child on the canvas or on the wire runs the 
     expect(model).toMatch(/kind: "bond-rotation"/);
     // NEW-3 inserted the orphaned-wall-pad repair between the two: every pass after it is keyed on
     // the role tag it restores, so it has to run before them and after the cross-host re-bond.
-    expect(model).toMatch(/normalizeBondedRotations\(\s*normalizeOrphanWallPads\(normalizeCrossHostBonds\(els, onHeal\), onHeal, \{ mintId \}\), onHeal\)/);
+    // Owner 2026-12-16 — the flush-layer park-tag drop runs right before it, so a truck court never enters the pad passes as a pad.
+    expect(model).toMatch(/normalizeBondedRotations\(\s*normalizeOrphanWallPads\(normalizeFlushLayerParkTags\(normalizeCrossHostBonds\(els, onHeal\), onHeal\), onHeal, \{ mintId \}\), onHeal\)/);
   });
 
   it("the POST-WRITE assertion is wired into the engine and cannot break the commit path", () => {

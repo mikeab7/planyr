@@ -130,3 +130,18 @@ describe("selectionRingFeet — rotation-aware outline", () => {
     expect(selectionRingFeet({ id: "z" }, "measure")).toBe(null);
   });
 });
+
+/* B2671407 — a parcel / measurement in a multi-selection hugs its own geometry, never a box. */
+describe("selectionRingFeet — parcels and measurements (B2671407)", () => {
+  it("a parcel returns its own closed ring", () => {
+    const pts = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 5, y: 8 }];
+    expect(selectionRingFeet({ points: pts }, "parcel")).toEqual({ pts, closed: true });
+  });
+  it("a length is an open line, an area a closed ring, a count has no ring", () => {
+    expect(selectionRingFeet({ a: { x: 0, y: 0 }, b: { x: 3, y: 4 } }, "measure")).toEqual({ pts: [{ x: 0, y: 0 }, { x: 3, y: 4 }], closed: false });
+    const tri = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 0, y: 3 }];
+    expect(selectionRingFeet({ mode: "area", pts: tri }, "measure")).toEqual({ pts: tri, closed: true });
+    expect(selectionRingFeet({ mode: "polyline", pts: tri }, "measure")).toEqual({ pts: tri, closed: false });
+    expect(selectionRingFeet({ mode: "count", pts: tri }, "measure")).toBeNull();
+  });
+});
