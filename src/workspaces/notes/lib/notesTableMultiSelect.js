@@ -32,7 +32,7 @@
  */
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
-import { CellSelection, TableMap, cellAround } from "@tiptap/pm/tables";
+import { CellSelection, TableMap, cellAround, __pastedCells, __insertCells } from "@tiptap/pm/tables";
 import {
   MULTI_SELECTION_MESSAGE, addRange, makeSelection, rangesOf, selContains, toggleCellOut,
 } from "../../../shared/selection/rangeSelection.js";
@@ -199,6 +199,25 @@ export function refuseMultiCell(editor) {
   return false;
 }
 
+/** ⛔ B2671391 — A PASTE BIGGER THAN THE SELECTED CELLS GROWS THE TABLE; IT NEVER DROPS ROWS OR COLUMNS.
+ *  prosemirror-tables clips a pasted table to the size of a selected cell range, so pasting a 3-row block onto two
+ *  selected cells kept one row and lost the rest with no word (measured 2026-12-14). With a caret it grows the table,
+ *  as Excel does. Same here: when the clipboard holds MORE rows or columns than the selection, paste from the
+ *  selection's top-left cell and grow; a clipboard no bigger than the selection keeps the library's fill/clip. */
+export function growOverSelection(view, slice) {
+  const sel = view.state.selection;
+  if (!(sel instanceof CellSelection)) return false;
+  const cells = __pastedCells(slice);
+  if (!cells) return false;
+  const table = sel.$anchorCell.node(-1);
+  const start = sel.$anchorCell.start(-1);
+  const map = TableMap.get(table);
+  const rect = map.rectBetween(sel.$anchorCell.pos - start, sel.$headCell.pos - start);
+  if (cells.width <= rect.right - rect.left && cells.height <= rect.bottom - rect.top) return false;
+  __insertCells(view.state, view.dispatch, start, { left: rect.left, top: rect.top, right: rect.left + 1, bottom: rect.top + 1 }, cells);
+  return true;
+}
+
 export const NoteTableMultiSelect = Extension.create({
   name: "noteTableMultiSelect",
   priority: 1000,            // ahead of prosemirror-tables' own handlers
@@ -231,9 +250,9 @@ export const NoteTableMultiSelect = Extension.create({
           copy(view, event) { if (view.state.selection instanceof MultiCellSelection) { event.preventDefault(); refuseMultiCell(editor); return true; } return false; },
           cut(view, event) { if (view.state.selection instanceof MultiCellSelection) { event.preventDefault(); refuseMultiCell(editor); return true; } return false; },
         },
-        handlePaste(view) {
+        handlePaste(view, _event, slice) {
           if (view.state.selection instanceof MultiCellSelection) { refuseMultiCell(editor); return true; }
-          return false;
+          return growOverSelection(view, slice);
         },
       },
     })];
