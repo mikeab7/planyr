@@ -199,11 +199,33 @@ test.describe("delete is unconditional and never silent (logged out)", () => {
     await select(page, b);
     await page.getByRole("button", { name: /^Properties$/ }).first().click();
     await page.waitForTimeout(300);
-    const field = page.locator('input[type="number"], input[inputmode="decimal"]').first();
+    // The building's Depth value box (same locator as inspector-key-scope.spec.js's depthField).
+    const h = await page.evaluateHandle(() => {
+      for (const row of document.querySelectorAll("div")) {
+        const label = row.firstElementChild;
+        if (label && label.tagName === "SPAN" && (label.textContent || "").trim() === "Depth") {
+          const input = row.querySelector("input");
+          if (input) return input;
+        }
+      }
+      return null;
+    });
+    const field = h.asElement();
+    expect(field, "the building inspector has no Depth input").not.toBeNull();
     await field.click();
     await page.keyboard.press("Delete");
-    // The element is deliberately NOT deleted (you must be able to type) — but the silence is gone.
-    await expect(page.getByText(/box you're typing in/i).first()).toBeVisible({ timeout: 5_000 });
+    // Inside the text box Delete is ordinary text editing: the element is deliberately NOT deleted. That press is
+    // SILENT on purpose since NEW-1/B754752 (lib/keyContract.js shouldHintRefusal: "a FIELD refusal is never hinted" —
+    // a toast on every keystroke clearing a dimension told the user to press Delete on the plan, i.e. to delete the
+    // building they were editing). This case used to expect the "box you're typing in" toast right here.
+    await page.waitForTimeout(300);
+    expect(await buildings(page)).toBe(1);
+    // Never-silent still holds where the keystroke goes NOWHERE: one Tab lands on the Depth row's own stepper button
+    // (panel chrome, not a text box) and a Delete there is refused out loud, with the building kept — the same leave
+    // the critical contract in inspector-key-scope.spec.js uses after B754752 (R3, B1857905).
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Delete");
+    await expect(page.getByText(/keyboard is still on the panel/i).first()).toBeVisible({ timeout: 5_000 });
     expect(await buildings(page)).toBe(1);
   });
 });
