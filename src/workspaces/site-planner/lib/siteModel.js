@@ -633,6 +633,25 @@ function dockSidesOfHost(els, host) {
   return out;
 }
 
+/* Owner 2026-12-16 ("the non-dock wall still doesn't really let me extend it") — on his Goose Creek Walmart plan the end
+ * wall's truck court (`wallCourt`) carried SIDE-PARKING tags (`sideParkSide` / `sideParkPiece`), so every side-parking pass
+ * (the host-run heal, the wall-kid relayout) treated it as a parking field and pulled its dragged run back to the wall.
+ * A flush wall layer (truck court, trailer parking) is never side parking: drop those tags on load. Nothing else changes. */
+const SIDE_PARK_TAGS = ["sideParkSide", "sideParkPiece", "sideParkFit"];
+export function normalizeFlushLayerParkTags(list, onHeal) {
+  const els = arr(list);
+  let changed = false;
+  const out = els.map((e) => {
+    if (!e || !(e.wallCourt || e.wallTrailer) || !SIDE_PARK_TAGS.some((k) => e[k] !== undefined)) return e;
+    changed = true;
+    const o = { ...e };
+    SIDE_PARK_TAGS.forEach((k) => { delete o[k]; });
+    if (onHeal) onHeal({ id: e.id, host: e.attachedTo, kind: "flush-layer-park-tags", type: e.type, from: { sideParkSide: e.sideParkSide, sideParkPiece: e.sideParkPiece } });
+    return o;
+  });
+  return changed ? out : els;
+}
+
 export function normalizeOrphanWallPads(list, onHeal, { mintId = null } = {}) {
   const els = arr(list);
   if (els.length < 2) return els;
@@ -1137,7 +1156,7 @@ export function normalizeHostRuns(list, onHeal) {
 
   /* ---- side-parking rows. Same test, the wall-kid geometry instead of the stack layout. */
   for (const e of els) {
-    if (!e || e.points || !e.sideParkSide || isStackMember(e) || !finiteBoxEl(e)) continue;
+    if (!e || e.points || !e.sideParkSide || e.wallCourt || e.wallTrailer || isStackMember(e) || !finiteBoxEl(e)) continue;
     const side = e.sideParkSide;
     if (!SIDE_NORMAL[side]) continue;
     const host = e.attachedTo != null ? byId.get(e.attachedTo) : null;
@@ -1270,7 +1289,7 @@ export function normalizeBondedChildren(els, onHeal, { mintId = null } = {}) {
     normalizeHostRuns(
       normalizeZoneAlongLen(
         normalizeWallKids(normalizeDogEarPositions(normalizeBondedRotations(
-          normalizeOrphanWallPads(normalizeCrossHostBonds(els, onHeal), onHeal, { mintId }), onHeal), onHeal), onHeal),
+          normalizeOrphanWallPads(normalizeFlushLayerParkTags(normalizeCrossHostBonds(els, onHeal), onHeal), onHeal, { mintId }), onHeal), onHeal), onHeal),
         onHeal,
       ),
       onHeal,
