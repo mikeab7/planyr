@@ -11,6 +11,7 @@ import { commaInt as f0, commaDec1 as f1 } from "../../../shared/units/numberFor
 import { frameBBox, dockSegExtent, clipSegmentToRing } from "../lib/footprintEdit.js";
 import { computeBuildingGrid, resolveGridSettings, placeDockDoors, gridLinesVisible } from "../lib/buildingGrid.js";
 import { dogEarSize, isDogEarSide } from "../lib/dogEar.js";
+import { pavingCarveOf } from "../lib/pavingCarve.js";
 import { rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "../lib/driveInRamp.js";
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
@@ -215,6 +216,7 @@ export function resolveElNeighbors(allEls, settings) {
       curbEdges: curbEdgesOf(el, list),
       dogEars,
       dimSlide: dimSlideFor(el, list),
+      carve: el.type === "paving" ? pavingCarveOf(el, list) : null,   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
       dockPlan: wantDock ? resolveDockPlan(el, settings, dogEars, ramps) : null,
     });
   }
@@ -1015,6 +1017,21 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       parts.push(<line key="cu0" x1={tl.x + cp} y1={tl.y} x2={tl.x + cp} y2={tl.y + h} stroke={st.stroke} strokeWidth={cw} />);
       parts.push(<line key="cu1" x1={tl.x + w - cp} y1={tl.y} x2={tl.x + w - cp} y2={tl.y + h} stroke={st.stroke} strokeWidth={cw} />);
     }
+  }
+  /* Paving reaches over a building / corner bump-out: cut the fill + outline out of it (derived, never stored; area is cut the same way in siteMetrics).
+   * The group is drawn in this element's rotated frame, so each world-feet hole is taken to screen px and counter-rotated about the centre. */
+  if (el.type === "paving" && nb && nb.carve && nb.carve.rings.length) {
+    const rotBack = (pt) => { const q = f2p(pt), r = (-(el.rot || 0) * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r), dx = q.x - c.x, dy = q.y - c.y; return { x: c.x + dx * co - dy * si, y: c.y + dx * si + dy * co }; };
+    const holesD = nb.carve.rings.map((ring) => ring.map((pt, i) => { const q = rotBack(pt); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + "Z").join("");
+    const cid = `carve-${el.id}`, ext = Math.max(w, h) + 200;   // a frame just past the court: a huge frame (1e7) made Chromium skip the evenodd cut when painting
+    const fx0 = c.x - ext, fx1 = c.x + ext, fy0 = c.y - ext, fy1 = c.y + ext;
+    const inner = parts.splice(0);
+    parts.push(
+      <g key="carve" data-testid="paving-carve" clipPath={`url(#${cid})`}>
+        <clipPath id={cid}><path d={`M${fx0.toFixed(1)},${fy0.toFixed(1)}H${fx1.toFixed(1)}V${fy1.toFixed(1)}H${fx0.toFixed(1)}Z ${holesD}`} clipRule="evenodd" /></clipPath>
+        {inner}
+      </g>,
+    );
   }
   if ((el.type === "building" || el.type === "paving" || el.type === "road") && !el.points && !el.noLabel) {
     // Dimension line along the short side (depth of a building/truck court, width
