@@ -88,3 +88,20 @@ export default function NoticeCard({ kind = "notice", icon, title, detail, actio
     </div>
   );
 }
+
+/* HintPill — the small one-line guidance pill that floats over a surface ("Click lots to add or remove", "Use Ctrl +
+ * scroll to zoom"). Owner 2026-12-16: the text sat off-centre in its pill. Cause: the text lived in an inline-flex span
+ * inside a plain block, so the line box added descender space under it and the icon + text rode high. This is a flex
+ * row (icon + text centred on the same line, text centred when it wraps), so every hint pill shares ONE centring.
+ * Position is FloatingNotice's job (or the caller's `style` for an absolutely placed pill). */
+export function HintPill({ icon = null, children, style, ...rest }) {
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxSizing: "border-box",
+      padding: "7px 12px", fontSize: FONT_SIZE.control, lineHeight: 1.3, textAlign: "center", ...style,
+    }} {...rest}>
+      {icon}
+      <span style={{ minWidth: 0 }}>{children}</span>
+    </div>
+  );
+}

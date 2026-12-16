@@ -17,6 +17,7 @@
  *   sortRank 0 SHORT · 1 loading · 2 OK  (the strip sorts by this: shortfalls first)
  */
 
+import { NOT_WIRED_FLAGS, isOtherState } from "./usStateJurisdiction.js";
 import { CF_PER_ACFT } from "../../../shared/units/areaUnits.js";
 const EPS = 0.005; // an ac-ft residue inside display precision is "met", never a phantom SHORT
 // NEW-16 — a MATERIALITY floor for a mitigation requirement. Below this the "requirement" is
@@ -260,16 +261,16 @@ function criteriaMissingRow(key, label, requestCriteria) {
   });
 }
 
-/* Ohio: one plain row PER AUTHORITY that sets detention on the site (city/village, township or county), each saying its criteria are not
+/* Every state with no modeled criteria (all but Texas and Colorado): one plain row PER AUTHORITY that sets detention on the site (city/village, township or county), each saying its criteria are not
  * in Planyr yet with the existing "Request criteria" action. No figure and no N/A pill (owner, 2026-12-16): nothing is shown for an
- * authority we hold no rules for. `authorities` comes from `ohioDetentionAuthorities`; empty (badge still loading) keeps the state row. */
-function ohioAuthorityRows(authorities) {
-  return authorities.map((a, i) => criteriaMissingRow(`det-oh${i}`, a.label, { countyKey: a.key, countyLabel: a.label, family: "detention", buttonLabel: "Request criteria →" }));
+ * authority we hold no rules for. `authorities` comes from `stateDetentionAuthorities`; empty (badge still loading) keeps the state row. */
+function stateAuthorityRows(authorities) {
+  return authorities.map((a, i) => criteriaMissingRow(`det-st${i}`, a.label, { countyKey: a.key, countyLabel: a.label, family: "detention", buttonLabel: "Request criteria →" }));
 }
 function detentionRows(d) {
   const req = d.req;
-  if (req && req.kind === "unavailable" && Array.isArray(req.flags) && req.flags.includes("ohio-not-wired") && d.ohioAuthorities && d.ohioAuthorities.length) {
-    return ohioAuthorityRows(d.ohioAuthorities);
+  if (req && req.kind === "unavailable" && Array.isArray(req.flags) && req.flags.some((f) => NOT_WIRED_FLAGS.has(f)) && d.stateAuthorities && d.stateAuthorities.length) {
+    return stateAuthorityRows(d.stateAuthorities);
   }
   return [detentionVerdict(d)];
 }
@@ -458,7 +459,7 @@ function buildabilityVerdict(d) {
    * certainly wrong (the same four-state discipline the freshness light uses: unchecked is not a
    * pass). `provisionalFfeFt` is what the detail line prints. */
   // Ohio: no floodplain rule is modeled at all, so there is nothing to be "unsettled" about.
-  if (d.siteStateId === "OH") return row("?", "neutral", "no FFE rule modeled");
+  if (isOtherState(d.siteStateId)) return row("?", "neutral", "no FFE rule modeled");
   if (d.administrator && (d.administrator.unresolved || d.administrator.split || d.administrator.unmodelledCandidates?.length)) {
     /* PANEL-BREVITY, and it is a genuine collapse rather than a deletion: the verdict row states
      * the VERDICT and the line immediately beneath it — `yield-ffe-unresolved`, `yield-ffe-split`

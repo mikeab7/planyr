@@ -331,7 +331,7 @@ import { identifyJurisdiction, identifyRoadAuthority, formatJurisdictionBadge, c
  * badge label: that coupling silently downgraded the floodplain rule on 16 of the owner's 28 sites
  * the moment the wording changed. See jurisdictionLabel.js's header. */
 import { governingCityOf } from "./lib/jurisdictionLabel.js";
-import { ohioDetentionAuthorities } from "./lib/ohioJurisdiction.js";
+import { stateDetentionAuthorities, isOtherState } from "./lib/usStateJurisdiction.js";
 import { representativeRing, ringCentroid, ringsSignature } from "./lib/siteAnalysis.js";
 import JurisdictionBadge from "./components/JurisdictionBadge.jsx";
 import SourceTag from "./components/SourceTag.jsx";
@@ -12157,7 +12157,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     ? computeRequiredDetention({ ...detReqInputsCo, authorityId: null })
     // NEW-1 (Georgia) — no modeled Georgia criteria: the guard's named "not available in Georgia yet"
     // carrier, regardless of whatever the (Texas-shaped) drainage context resolved.
-    : siteStateId === "GA" || siteStateId === "TN" || siteStateId === "CA" || siteStateId === "OH" || isNjNyState(siteStateId) // NEW-1 (Ohio) — NEW-1 (California; New Jersey + New York) — same carrier, "not available in <State> yet"
+    : isOtherState(siteStateId) // NEW-1 (Ohio) — NEW-1 (California; New Jersey + New York) — same carrier, "not available in <State> yet"
     ? computeRequiredDetention({ ...detReqInputs, authorityId: null })
     : drainCtxData && siteSqft > 0 && drainAuthorityId
       ? computeRequiredDetention({ ...detReqInputs, authorityId: drainAuthorityId })
@@ -12165,7 +12165,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         ? { ...computeRequiredDetention({ ...detReqInputs, authorityId: null }), governingCounty: drainCountyUnmodeled }
         : null;
   // A boundary straddle leaves primary null — compute EVERY candidate, labeled (never default).
-  const detReqCandidates = siteStateId !== "CO" && siteStateId !== "GA" && siteStateId !== "TN" && siteStateId !== "CA" && siteStateId !== "OH" && !isNjNyState(siteStateId) && drainCtxData && siteSqft > 0 && !drainAuthorityId && drainCtxData.authority?.ambiguous?.length
+  const detReqCandidates = siteStateId !== "CO" && !isOtherState(siteStateId) && drainCtxData && siteSqft > 0 && !drainAuthorityId && drainCtxData.authority?.ambiguous?.length
     ? drainCtxData.authority.ambiguous[0].candidates.filter(Boolean).map((aid) => ({ aid, r: computeRequiredDetention({ ...detReqInputs, authorityId: aid }) }))
     : null;
   // Tier + regime need flood facts — a FAILED flood query is an unknown, never "clean".
@@ -14711,7 +14711,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return holds - counts > 0.05 * CF_PER_ACFT && !p.inTrigger;
     }),
     req: detReq, reqCandidates: detReqCandidates,
-    ohioAuthorities: siteStateId === "OH" ? ohioDetentionAuthorities(jurBadge) : null, // the Ohio rows: one per authority, "criteria not yet in Planyr"
+    stateAuthorities: isOtherState(siteStateId) ? stateDetentionAuthorities(jurBadge, siteStateId) : null, // one row per authority, "criteria not yet in Planyr" (every state but TX / CO)
     // NEW-8 — the Colorado regime rides the bag like every other fact the panel renders, so the
     // detail chain reads it from `d` rather than closing over the component body.
     coRegime, siteStateId,
