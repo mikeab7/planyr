@@ -106,3 +106,15 @@ test("a parcel double-click does not leave Edit parcels armed; building and over
   const o = await centre(page, OV); await twoPresses(page, o.x, o.y);
   expect(await showing(page), "overlay inside Edit parcels").toMatchObject({ overlays: true });
 });
+
+test("a LOCKED markup opens Properties on a double-click and does not move", async ({ page }) => {
+  const s = mk();
+  s.markups = [{ id: "mk1", kind: "rect", cx: 250, cy: 650, w: 200, h: 100, rot: 0, stroke: "#e11d48", weight: 2, fill: "#e11d48", fillOpacity: 0.4, locked: true, z: 2 }];
+  await load(page, s);
+  const m0 = await centre(page, '[data-feature="markup:mk1"]');
+  await twoPresses(page, m0.x, m0.y);
+  expect(await showing(page)).toMatchObject({ props: true, parcel: false });
+  // the dock opening re-flows the canvas, so compare the STORED position, not the screen position
+  const stored = await page.evaluate(() => { const map = JSON.parse((globalThis.__planyrSitesRaw || ((k) => localStorage.getItem(k)))("planarfit:sites:v1") || "{}"); const m = (map["e2e-dbl-after-parcel"] || {}).markups || []; return m[0] && { cx: m[0].cx, cy: m[0].cy }; });
+  expect(stored).toEqual({ cx: 250, cy: 650 });
+});
