@@ -841,7 +841,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // default exactly like roadWidth beside it; drawing itself is unchanged). null = the plain
   // single-width road every road has always been. Sticky across sessions, same key family as
   // roadWidth (persisted in the effect below).
-  const [roadXSection, setRoadXSectionTool] = useState(() => { try { const v = JSON.parse(lsGet("roadXSection", "null")); return v && Array.isArray(v.bands) && v.bands.length ? makeXSection(v.bands) : null; } catch (_) { return null; } });
+  const [roadXSection, setRoadXSectionTool] = useState(() => { try { const v = JSON.parse(lsGet("roadXSection", "null")); return v && Array.isArray(v.bands) && v.bands.length ? makeXSection(v.bands, v.rowDesignFt, v.rowShiftFt) : null; } catch (_) { return null; } });
   const [xsDialog, setXsDialog] = useState(null); // { mode:"new"|"edit", elId? } — the cross-section designer
   // Easement tool (NEW-1/2/3): a first-class easement object on the editable layer.
   // `easeMode` is the input mode; easeType/easeWidth are sticky tool defaults.
@@ -26023,7 +26023,10 @@ function framingPoints(hiddenGroups, parcels, els, sheetOverlays) {
   return pts;
 }
 function framedViewFor(box, pts) {
-  if (!pts.length) return { ppf: 0.35, offX: 60, offY: 60 };
+  /* An empty plan CENTRES its origin (2026-12-16, Map Draw thread): a blank plan started from the Map is born at the spot the
+   * map was centred on (its origin is feet 0,0), so showing that spot mid-canvas is what keeps the view where he was looking.
+   * The old fixed corner offset put it at the top-left, which read as the map "bumping" him somewhere else. */
+  if (!pts.length) return box && box.w > 0 && box.h > 0 ? { ppf: 0.35, offX: box.w / 2, offY: box.h / 2 } : { ppf: 0.35, offX: 60, offY: 60 };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   pts.forEach((p) => { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); });
   const bw = Math.max(maxX - minX, 10), bh = Math.max(maxY - minY, 10);

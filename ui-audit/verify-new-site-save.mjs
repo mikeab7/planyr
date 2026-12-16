@@ -59,9 +59,9 @@ const caretBtn = page.locator('[data-testid="map-toolbar-draw"]').first();
 const haveCaret = await caretBtn.isVisible().catch(() => false);
 check('"Select parcels" caret is reachable on boot', haveCaret);
 if (haveCaret) {
-  await caretBtn.click(); await page.waitForTimeout(200);
+  await caretBtn.click(); await page.getByTestId("map-draw-start-blank").click(); await page.waitForTimeout(200);
   const startItem = page.locator('[data-testid="map-toolbar-draw"]').first();
-  await startItem.click(); await page.waitForTimeout(2500);
+  await startItem.click(); await page.getByTestId("map-draw-start-blank").click(); await page.waitForTimeout(2500);
 }
 const newId = await currentSite(page);
 check("a new site id was created + set as current", !!newId, `currentSite=${newId}`);

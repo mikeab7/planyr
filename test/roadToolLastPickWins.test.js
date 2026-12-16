@@ -17,3 +17,9 @@ describe("Road tool: last pick wins", () => {
     expect((src.match(/roadDrawSpec\(/g) || []).length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("Road tool: remembered section reload", () => {
+  it("restores rowDesignFt and rowShiftFt, not just the bands", () => {
+    expect(src).toMatch(/makeXSection\(v\.bands, v\.rowDesignFt, v\.rowShiftFt\)/);
+  });
+});

@@ -21,6 +21,7 @@ import { selectParcelsHintFor } from "./lib/selectParcelsHint.js";
 import { wideViewReady } from "./lib/parcelAreaFieldsLazy.js";
 import { landingView, milesBetween, CLUSTER_RADIUS_MI, locatedPoints } from "./lib/landingView.js";
 import { decideTargetOf, escapeClearsDecideBar, escapeLeavesSelectMode, orderVerbs, verbLabel } from "./lib/decideBar.js";
+import { drawClickAction, finishBlocker, drawnSelectionRecord, selectionSummary, drawStatusText, drawTipText, drawKeyAction, isDrawnRecord, parcelOutlinesWanted, readShowParcels, writeShowParcels } from "./lib/mapDrawBoundary.js";
 import { addLocateControl } from "../../shared/map/locateControl.js";
 import { ensureSnapshot, getSnapshot, snapshotVintage, onSnapshotChange, snapshotHitAt as snapshotHitAtLib, preferSnapshotForDisplay } from "./lib/parcelSnapshot.js";
 import { recordSourceResult, filterHealthyCandidates, isSourceOpen, isStatewideBackup, suppressRedundantStatewide } from "./lib/sourceHealth.js";
@@ -465,7 +466,8 @@ function computeAssembly(selected, exportBase) {
   const lon0 = (lonMin + lonMax) / 2, lat0 = (latMin + latMax) / 2;
   // One planner parcel per part, in the shared frame — a multipart parcel (e.g.
   // "TRS 3 & 5") brings in ALL its tracts, not just the biggest (acreage was undercounted before).
-  const parcels = selected.flatMap((s) => s.rings.map((r) => ({ points: lngLatRingToFeet(r, lon0, lat0), addr: s.addr || null, acct: s.acct || null, attrs: s.attrs || null })));
+  // A hand-drawn outline (Map Draw) carries `source: "drawn"` through to the planner — the Parcels list's "Drawn" needs it.
+  const parcels = selected.flatMap((s) => s.rings.map((r) => ({ points: lngLatRingToFeet(r, lon0, lat0), addr: s.addr || null, acct: s.acct || null, attrs: s.attrs || null, ...(s.source ? { source: s.source } : {}) })));
   const totalSqft = parcels.reduce((sum, p) => sum + shoelace(p.points), 0);
   // Generous context around the site so you can see access roads / neighbors.
   const padLon = Math.max((lonMax - lonMin) * 0.4, 0.0012);
@@ -779,6 +781,23 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // DEFAULT is set for crispness, not for the old "context tier" quietness — see PLACE_NAMES_DEFAULT_OPACITY.
   const [labelsOpacity, setLabelsOpacity] = useState(PLACE_NAMES_DEFAULT_OPACITY);
   const [selectMode, setSelectMode] = useState(false); // off = pan only; on = add/remove parcels
+  /* Map Draw IN PLACE (owner ask 2026-12-16, lib/mapDrawBoundary.js): Draw arms a mode like Select parcels. The view never
+   * moves; each map click drops a corner; "Show parcels" draws the county lot lines for reference only (never clickable);
+   * finishing hands the outline to the same decide bar a parcel selection gets. `drawPtsRef` is written synchronously on
+   * each click so two quick clicks (a double-click) never read a stale list. */
+  const [drawMode, setDrawMode] = useState(false);
+  const [drawPts, setDrawPts] = useState([]);
+  const [drawNote, setDrawNote] = useState(""); // the one plain sentence when Finish is refused (too few corners / crosses itself)
+  const [drawShowParcels, setDrawShowParcels] = useState(() => readShowParcels(typeof localStorage === "undefined" ? null : localStorage)); // stale-ok: a per-device reading preference only this component writes (toggleDrawShowParcels), not shared data
+  const toggleDrawShowParcels = (v) => { setDrawShowParcels(v); writeShowParcels(typeof localStorage === "undefined" ? null : localStorage, v); };
+  const drawModeRef = useRef(false);
+  drawModeRef.current = drawMode;
+  const drawPtsRef = useRef([]);
+  const drawClickRef = useRef(null);
+  const drawFinishRef = useRef(null);
+  // Parcel lot lines are drawn while Select parcels is on (they are what you click) or while drawing with "Show parcels" ticked.
+  const outlinesWanted = parcelOutlinesWanted({ selectMode, drawMode, drawShowParcels });
+  const outlinesWantedRef = useRef(false);
   // NEW-1 (map "Start blank" consolidation) — the secondary-action dropdown on the "Select
   // parcels" split button, below. One state/ref pair for the one caret this toolbar now has.
   // NEW-COMPS: armed by "+ Comp" — the next map click drops a leasing comp anchor there. A
@@ -1009,12 +1028,12 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
    * drop and a calibration click are crosshair, Select parcels is the +/− cursor, and a pan shows grabbing and then goes back to
    * whatever mode is armed — it used to fall back to the open hand while the next click still dropped the pin. Written by the
    * layout effect below and the pan/hover handlers; never assigned directly (see `setMapCursor`). */
-  const mapBaseCursor = (placingCompPin || !!calibration || !!clickableOverlayId) ? "crosshair" : selectMode ? ADD_CURSOR : "";
+  const mapBaseCursor = (placingCompPin || drawMode || !!calibration || !!clickableOverlayId) ? "crosshair" : selectMode ? ADD_CURSOR : "";
   const mapCursorBaseRef = useRef("");
   const mapCursorAppliedRef = useRef(null);
   mapCursorBaseRef.current = mapBaseCursor;
   // While a pin / note / select-parcels mode is armed, site pins and shapes are inert (the click belongs to the armed mode).
-  const sitesInert = selectMode || placingCompPin || !!editingNote;
+  const sitesInert = selectMode || placingCompPin || drawMode || !!editingNote;
   const calibRef = useRef(null);
   calibRef.current = calibration;
   const startCalibration = (kind, id) => { setActiveOverlayId(null); setClickableOverlayId(null); setCalibration({ kind, id, pts: [] }); };
@@ -1810,6 +1829,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         else placeCompPinAtRef.current(e.latlng);
         return;
       }
+      // Map Draw in place — every click while drawing is a corner (lot lines, pins and layers never take it).
+      if (drawModeRef.current) { drawClickRef.current && drawClickRef.current(e); return; }
       // NEW-1 — ring at the cursor the moment the click lands; handleClick clears it on every exit.
       if (selectModeRef.current) {
         /* 2026-12-16 — a click from the whole-continent view lands on thousands of lots at once: it used to route to every county there
@@ -1975,7 +1996,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       layerHealthy: (id) => (layerStatusRef.current?.[id]?.state ?? null) !== "failed",
       // Parcel-select owns the pointer while it's on (the B98 rule) — the same gate the
       // vector boundary identify reads. Panning is gated inside attachRasterIdentify.
-      identifyOk: () => !selectModeRef.current && !editingNoteRef.current,
+      identifyOk: () => !selectModeRef.current && !editingNoteRef.current && !drawModeRef.current,
     });
     return () => { cancelled = true; offTablesMove(); detachRasterIdentify(); detachPermWatch(); map.off("click", onClick); map.off("zoomend", onZoom); map.off("zoomstart", onZoomStartProbe); offProbe(); map.off("moveend", onMove); map.off("mousemove", onMouseMove); map.off("mousemove", onCoordMove); map.off("mouseout", onCoordOut); map.off("dragstart", onDragStart); map.off("dragend", onDragEnd); map.off("dragstart", markUserMoved); containerEl.removeEventListener("pointerdown", onPress); containerEl.removeEventListener("pointerup", onRelease); containerEl.removeEventListener("pointercancel", onRelease); window.removeEventListener("pointerup", onRelease); window.removeEventListener("pointercancel", onRelease); containerEl.removeEventListener("wheel", markUserMoved); detachFreeWheel(); detachLockstep(); if (typeof window !== "undefined" && window.__mapFinderMap === map) window.__mapFinderMap = null; map.remove(); mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2188,7 +2209,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       onError: (cfg, msg) => setErr(`“${cfg.label}” layer failed: ${msg || "service may be down or moved"}.`),
       // Boundary hover/click identify (B695) — read live per event; parcel-select mode
       // owns the map's clicks, so the identify yields while it's on (the B98 rule).
-      identifyOk: () => !selectModeRef.current && !editingNoteRef.current,
+      identifyOk: () => !selectModeRef.current && !editingNoteRef.current && !drawModeRef.current,
     });
     sync();
     /* NEW-6 — the re-probe is gated on VISIBLE. This map is never unmounted (SitePlannerApp hides
@@ -2362,6 +2383,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
      existing "clears a committed selection on return" contract above. */
   useEffect(() => {
     setSelectMode(false); setBackupNotice(null); setCachedNotice(null);
+    setDrawMode(false); drawPtsRef.current = []; setDrawPts([]); setDrawNote("");
     if (visible) { selectEpochRef.current += 1; clearHilites(); setSelected([]); setParcelInfo(null); setPlacingCompPin(false); }
      
   }, [visible]);
@@ -2442,7 +2464,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const openSiteNow = () => { if (editingNoteRef.current) return; /* the composer owns the map (NEW-1, 2026-10-08) */ return onOpenSiteRef.current && onOpenSiteRef.current(site.id); };
       // Right-click anywhere on a site → status picker at the cursor. (Suppress
       // the browser's native menu via the underlying DOM event.)
-      const onCtx = (e) => { if (selectModeRef.current || editingNoteRef.current) return; const oe = e.originalEvent; if (oe) { oe.preventDefault(); oe.stopPropagation(); } setStatusMenu({ site, x: (oe && oe.clientX) || 0, y: (oe && oe.clientY) || 0 }); };
+      const onCtx = (e) => { if (selectModeRef.current || drawModeRef.current || editingNoteRef.current) return; const oe = e.originalEvent; if (oe) { oe.preventDefault(); oe.stopPropagation(); } setStatusMenu({ site, x: (oe && oe.clientX) || 0, y: (oe && oe.clientY) || 0 }); };
 
       // B849344 — the same canonical parcels the acreage number above was built from, not
       // `site.parcels`: drawing the boundary from a different source than the number describes
@@ -2600,11 +2622,11 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         const icon = L.divIcon({ className: "map-comp-feature", html: compMarkerSvg(c.compType, { selected: sel }) + (sel ? compSelectedRingHtml(size[0]) : "") + pinStackHtml(pl, anchor, anchor[0]), iconSize: size, iconAnchor: placedAnchor(anchor, pl) });
         // On a site's own spot the comp draws ABOVE the site pin (it is the smaller mark, and the
         // site stays clickable around it); a fanned stack rises above everything near it.
-        const marker = L.marker([c.anchor.lat, c.anchor.lon], { icon, interactive: !selectMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: sel ? 4000 : pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
+        const marker = L.marker([c.anchor.lat, c.anchor.lon], { icon, interactive: !selectMode && !drawMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: sel ? 4000 : pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
         // A building under construction has no executed date: its tooltip says when it delivers instead.
         const tipWhen = c.compType === "under_construction" ? (c.ucDeliveryDate ? `delivers ${c.ucDeliveryDate}` : "") : c.compType === "available" ? (c.avDate ? `available ${c.avDate}` : "") : (c.compDate || "");
         const tip = `${c.title || compHeadline(c, compsRatePeriod)} · ${tipWhen}`;
-        if (!selectMode && !placingCompPin) {
+        if (!selectMode && !drawMode && !placingCompPin) {
           // B711329 — right-click a comp marker (any type, not just lease) to export its owning
           // site record to Google Earth. Same "select mode wins every click" discipline the site
           // pins' own onCtx uses, via the same open-state-menu shape (compMenu / ContextMenu).
@@ -2627,7 +2649,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (pressedRef.current) { pendingCompsRebuildRef.current = build; return; }
     build();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawnComps, selectedCompId, selectMode, placingCompPin, compsRatePeriod, pinOffsets, fannedStack]);
+  }, [drawnComps, selectedCompId, selectMode, drawMode, placingCompPin, compsRatePeriod, pinOffsets, fannedStack]);
 
   /* B1372144 — the MAP NOTES layer. Same construction as the comps layer above and gated the same
    * way: ONLY on its own "Notes" checkbox (B831778's rule — what is PAINTED is never a function of
@@ -2657,8 +2679,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           html: `<span data-note-id="${String(n.id).replace(/"/g, "")}"${isOpen ? ' data-open="1"' : ""}>${pinHtml(mapNoteMarkerSvg({ selected: isOpen }), isOpen)}</span>` + pinStackHtml(pl, iconAnchor, PIN_KEYLINE_R),
           iconSize: size, iconAnchor: placedAnchor(iconAnchor, pl),
         });
-        const marker = L.marker([n.anchor.lat, n.anchor.lon], { icon, interactive: !selectMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
-        if (!selectMode && !placingCompPin) {
+        const marker = L.marker([n.anchor.lat, n.anchor.lon], { icon, interactive: !selectMode && !drawMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
+        if (!selectMode && !drawMode && !placingCompPin) {
           marker.on("click", (e) => { if (editingNoteRef.current) return; /* never silently swap or drop the open composer (NEW-1, 2026-10-08) */ if (isStackBadgePress(e)) return toggleStack(pl.key); setEditingNote(n); }).bindTooltip(mapNoteHeadline(n), { direction: "top", offset: [0, -(PIN_KEYLINE_R + 2)] });
         }
         marker.addTo(group);
@@ -2669,7 +2691,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (pressedRef.current) { pendingNotesRebuildRef.current = build; return; }
     build();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapNotes, selectMode, placingCompPin, showNotesLayer, editingNote?.id, notePulseId, pinOffsets, fannedStack]);
+  }, [mapNotes, selectMode, drawMode, placingCompPin, showNotesLayer, editingNote?.id, notePulseId, pinOffsets, fannedStack]);
 
   /* ── NEW-1 (2026-10-08): THE NOTE COMPOSER KEEPS ITS TARGET IN VIEW ─────────────────────────────
    * Owner report (iPhone): choosing "Add a note" made the thing he had clicked disappear and left a
@@ -2800,11 +2822,11 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       if (asked.has(key)) return;
       asked.add(key);
       resolveLayerUrl(cfg.layerUrl || cfg.mapServer)
-        .then((url) => { if (!cancelled) { layerUrlsRef.current[key] = url; if (selectModeRef.current) syncDisplaysToView(); } })
+        .then((url) => { if (!cancelled) { layerUrlsRef.current[key] = url; if (outlinesWantedRef.current) syncDisplaysToView(); } })
         .catch(() => {}); // a single county being down must not break the others
     });
     resolveNew();
-    const offTables = onParcelTablesLoaded(() => { if (!cancelled) { resolveNew(); if (selectModeRef.current) syncDisplaysToView(); } });
+    const offTables = onParcelTablesLoaded(() => { if (!cancelled) { resolveNew(); if (outlinesWantedRef.current) syncDisplaysToView(); } });
     return () => { cancelled = true; offTables(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -2846,7 +2868,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
    * the reporting layer is still a live display, and it is inside the zoom range it can draw in. A layer's hang / slow
    * timers outlive the layer (turning the tool off removes it, not its timers), so they ask this when they FIRE. */
   const parcelNoticeAllowed = (fl) => parcelNoticeMayRaise({
-    selectMode: selectModeRef.current,
+    selectMode: outlinesWantedRef.current,
     layerLive: isLiveDisplayLayer(displaysRef.current, fl),
     inDrawRange: layerInDrawRange(fl),
   });
@@ -3036,7 +3058,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       // county): the layer is already gone, so there is nothing to pull, record or announce. Retire quietly.
       if (!parcelNoticeAllowed(fl)) {
         // Gone (tool off / layer removed) → retire for good. Merely below its draw range → leave it armed-able for zoom-in.
-        if (!(selectModeRef.current && isLiveDisplayLayer(displaysRef.current, fl))) { settled = true; stopTimer(); clearSlowTimer(); markDisplaySlow(key, false); }
+        if (!(outlinesWantedRef.current && isLiveDisplayLayer(displaysRef.current, fl))) { settled = true; stopTimer(); clearSlowTimer(); markDisplaySlow(key, false); }
         return;
       }
       settled = true; stopTimer(); clearSlowTimer(); markDisplaySlow(key, false);
@@ -3108,7 +3130,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   const snapshotsWarmedRef = useRef(new Set()); // B2092656 ×3 — counties whose saved copy this select session already warmed (one Drive check each, as before)
   const syncDisplaysToView = (stagger = false) => {
     const map = mapRef.current;
-    if (!map || !selectModeRef.current) return;
+    if (!map || !outlinesWantedRef.current) return;
     const b = map.getBounds();
     /* 2026-12-16 — below the wide floor NO county draws a lot line (WIDE_ABS_MIN_ZOOM), yet every county in a continental view used to get its
      * layer built, its service metadata fetched and its credit added. Out there the wanted set is empty (which also drops their credits). */
@@ -3142,7 +3164,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
        * lot-number layer: ~15–25 ms each). One task per layer, so the toggle never holds the thread for the sum. */
       want.forEach((k) => {
         if (!layerUrlsRef.current[k]) return;
-        setTimeout(() => { if (selectModeRef.current) { addDisplay(k); scopeBackups(); } }, 0);
+        setTimeout(() => { if (outlinesWantedRef.current) { addDisplay(k); scopeBackups(); } }, 0);
       });
       return;
     }
@@ -3249,7 +3271,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
      from the reliable local copy. If it's already the snapshot layer, it self-refreshes. */
   useEffect(() => {
     const off = onSnapshotChange((county) => {
-      if (!selectModeRef.current || !mapRef.current) return;
+      if (!outlinesWantedRef.current || !mapRef.current) return;
       const cur = displaysRef.current[county];
       if (cur && cur._isSnapshot) return; // already the snapshot layer (self-refreshing)
       // B787 — swap the on-map display to the snapshot when it's actually the preferred display
@@ -3278,8 +3300,15 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     // Flag select mode on the container so the boundary overlays' interactive fills
     // (`.pf-boundary-hit`, B695) drop Leaflet's pointer cursor and inherit the +/−
     // parcel cursor — the tool owns the cursor, not the fill (see index.css).
-    try { map.getContainer().classList.toggle("pf-select-mode", !!selectMode); } catch (_) {}
-    if (selectMode) {
+    // Drawing flags the same class: those fills must not take the pointer from a corner click either.
+    try { map.getContainer().classList.toggle("pf-select-mode", !!(selectMode || drawMode)); } catch (_) {}
+  }, [selectMode, drawMode]);
+  /* The lot-line display set follows `outlinesWanted` (Select parcels, or Draw with "Show parcels" ticked). */
+  useEffect(() => {
+    outlinesWantedRef.current = outlinesWanted;
+    const map = mapRef.current;
+    if (!map) return;
+    if (outlinesWanted) {
       // The cached parcel snapshots (B629) are warmed by `syncDisplaysToView` for the counties IN VIEW only
       // (B2092656 ×3) — warming both Texas counties here froze the toggle wherever the map was.
       /* B2092656 — turning Select parcels on ran React's commit AND the whole display sync (two county-polygon
@@ -3295,7 +3324,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       clearDisplays();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectMode]);
+  }, [outlinesWanted]);
 
   /* Stable per-parcel key (county-namespaced — OBJECTIDs are only unique within one
      CAD layer, so a multi-county assembly could otherwise collide). */
@@ -3971,6 +4000,96 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
    * `startPinOnOverlay` is untouched and is still the one door to the third of those — it just
    * no longer has a second caller on this toolbar. */
 
+
+  /* ── MAP DRAW, IN PLACE (owner ask 2026-12-16) ────────────────────────────────────────────────────────────────────
+   * "It should go through the same workflow [as] select parcels, except when I click draw, I get the same screen. I can just
+   * now click the vertices. And there should be a checkbox that just says show parcels, so that I can draw around them, but
+   * not interact with them." The old Draw opened a blank plan straight away, which framed to a default view and moved him
+   * somewhere else; drawing now happens on the Map at the view he was already looking at. The rules are pure in
+   * lib/mapDrawBoundary.js; this block only wires them to the map. Finishing hands ONE drawn record to the decide bar, the
+   * same bar a parcel selection reaches, so "Plan this site" / "Record info ▾" need no second path. */
+  const resetDraw = () => { drawPtsRef.current = []; setDrawPts([]); setDrawNote(""); };
+  const startDraw = () => {
+    setSelectMode(false); setPlacingCompPin(false); setPinDecideArmed(false);
+    resetDraw(); setDrawMode(true);
+  };
+  const cancelDraw = () => { setDrawMode(false); resetDraw(); };
+  const undoDrawPoint = () => { const next = drawPtsRef.current.slice(0, -1); drawPtsRef.current = next; setDrawPts(next); setDrawNote(""); };
+  const finishDraw = () => {
+    const pts = drawPtsRef.current;
+    const why = finishBlocker(pts);
+    if (why) { setDrawNote(why); return false; }
+    const rec = drawnSelectionRecord(pts, `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+    const map = mapRef.current;
+    clearSel();
+    if (map) hilitesRef.current[rec.key] = L.polygon(rec.latlngsList.map((ll) => [ll]), { color: PAL.accent, weight: 2.5, fillColor: PAL.accent, fillOpacity: 0.14, interactive: false }).addTo(map);
+    setSelected([rec]);
+    setDrawMode(false); resetDraw();
+    return true;
+  };
+  drawFinishRef.current = finishDraw;
+  drawClickRef.current = (e) => {
+    const map = mapRef.current;
+    if (!map || !e || !e.latlng) return;
+    const pts = drawPtsRef.current;
+    const px = e.containerPoint || map.latLngToContainerPoint(e.latlng);
+    const act = drawClickAction(pts, px, (p) => map.latLngToContainerPoint([p.lat, p.lng]));
+    if (act === "duplicate") return;
+    if (act === "close") { finishDraw(); return; }
+    const next = [...pts, { lat: e.latlng.lat, lng: e.latlng.lng }];
+    drawPtsRef.current = next; setDrawPts(next); setDrawNote("");
+  };
+  /* While drawing, a double-click does NOT finish (owner 2026-12-16: "I don't want it to double click. Just have it so where
+   * you press enter … or click the first point"). Leaflet's double-click zoom is off for the duration too, so a quick
+   * second click can never move the view; its second click is just the same corner again (ignored as a duplicate).
+   * The outline so far is drawn in its own pane above the lot lines, with a dashed line following the cursor. */
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !drawMode) return undefined;
+    const hadDblZoom = map.doubleClickZoom && map.doubleClickZoom.enabled();
+    if (hadDblZoom) map.doubleClickZoom.disable();
+    return () => { if (hadDblZoom) map.doubleClickZoom.enable(); };
+  }, [drawMode]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !drawMode) return undefined;
+    if (!map.getPane("planyrMapDraw")) { const pane = map.createPane("planyrMapDraw"); pane.style.zIndex = 645; pane.style.pointerEvents = "none"; }
+    const pane = "planyrMapDraw";
+    const group = L.layerGroup().addTo(map);
+    const lls = drawPts.map((p) => [p.lat, p.lng]);
+    if (lls.length >= 3) L.polygon(lls, { pane, stroke: false, fillColor: PAL.accent, fillOpacity: 0.12, interactive: false }).addTo(group);
+    if (lls.length >= 2) L.polyline(lls, { pane, color: PAL.accent, weight: 2.5, interactive: false }).addTo(group);
+    const band = L.polyline([], { pane, color: PAL.accent, weight: 1.5, dashArray: "6 5", interactive: false }).addTo(group);
+    lls.forEach((ll, i) => L.circleMarker(ll, {
+      pane, radius: i === 0 && lls.length >= 3 ? 6 : 4, color: MAP_CHIP_INK, weight: 2, fillColor: PAL.accent, fillOpacity: 1, interactive: false,
+      className: i === 0 ? "map-draw-first-corner" : "map-draw-corner",
+    }).addTo(group));
+    const onMove = (e) => {
+      if (!lls.length || !e || !e.latlng) return;
+      const tip = [e.latlng.lat, e.latlng.lng];
+      band.setLatLngs(lls.length >= 2 ? [lls[lls.length - 1], tip, lls[0]] : [lls[0], tip]);
+    };
+    map.on("mousemove", onMove);
+    return () => { map.off("mousemove", onMove); try { map.removeLayer(group); } catch (_) {} };
+  }, [drawMode, drawPts]);
+  /* Keys while drawing (lib/mapDrawBoundary.js `drawKeyAction`): Escape cancels, Backspace / Delete / Ctrl+Z take back the
+   * last corner, Enter finishes. Never while typing, never a key something else already handled, never off the Map. */
+  useEffect(() => {
+    if (!drawMode) return undefined;
+    const onKey = (e) => {
+      const ae = document.activeElement;
+      const typing = isTextControl(ae) || (!!ae && PICKER_TAGS.includes(ae.tagName));
+      const act = drawKeyAction({ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, drawing: true, mapShown: !!(visible && isActive), typing, defaultPrevented: e.defaultPrevented });
+      if (!act) return;
+      e.preventDefault();
+      if (act === "cancel") cancelDraw();
+      else if (act === "undo") undoDrawPoint();
+      else if (act === "finish") finishDraw();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawMode, visible, isActive]);
 
   /* B1399568/FINDING-B — `startBlankHere` is reachable from FOUR places (the toolbar's own "Draw"
    * button, the decide bar's "site" verb, ParcelInfoCard's outage fallback, and the map-wide
@@ -4798,7 +4917,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
               bar's space goes to the parcel-selection controls instead. `addr` lives in this
               component's own state (not the field's), so unmounting it here never loses what the
               owner typed — re-entering the field on exit restores the same text. */}
-          {!selectMode && (
+          {/* Map Draw: the address box also steps aside while drawing AND while a drawn outline waits on the decide bar —
+              the same as Select parcels, which keeps it hidden through its decide bar (owner 2026-12-16: "we should draw it
+              from a visual as opposed to typing in another address"). */}
+          {!selectMode && !drawMode && !selected.some(isDrawnRecord) && (
             <>
               {/* B831779 (NEW-4) — the address field is now a live-suggestion combobox; the red "Go"
                   pill is gone (see PlaceSearchField.jsx for the full behaviour contract). */}
@@ -4844,7 +4966,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
               SAME thing (a plan) competing for the same press. These three make different things,
               and hiding two of them behind a caret is what forced the toolbar to guess with a mode
               in the first place. The caret and its AnchoredMenu are gone with it. */}
-          {!selectMode && !placingCompPin && !decideTarget && (
+          {!drawMode && !selectMode && !placingCompPin && !decideTarget && (
             <>
               <Button
                 variant="primary"
@@ -4858,9 +4980,9 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
               <span style={{ width: 6, flex: "none" }} />
               <Button
                 variant="ghost"
-                onClick={() => startBlankHere()}
+                onClick={startDraw}
                 data-testid="map-toolbar-draw"
-                title="Start a plan with no parcel, where the map is looking — draw the boundary yourself"
+                title="Draw the site's outline right here on the map: click each corner"
                 style={{ ...NESTED_ACTION_SIZE, flex: "0 1 auto", minWidth: 40, overflow: "hidden", color: PAL.chromeInk, background: "var(--chrome-bg-elev)", border: "1px solid var(--chrome-divider)", boxShadow: "none" }}
               >
                 <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Draw</span>
@@ -4874,6 +4996,56 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                 style={{ ...NESTED_ACTION_SIZE, flex: "0 1 auto", minWidth: 40, overflow: "hidden", color: PAL.chromeInk, background: "var(--chrome-bg-elev)", border: "1px solid var(--chrome-divider)", boxShadow: "none" }}
               >
                 <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Drop a pin</span>
+              </Button>
+            </>
+          )}
+          {/* ── DRAWING — Map Draw in place (owner ask 2026-12-16) ─────────────────────────────────────────────
+              The "Selecting…" bar's twin: status · Show parcels · Undo point · Finish · Cancel. "Show parcels" draws the county
+              lot lines for reference only — while drawing, every click is a corner, so a lot can never be picked or opened. */}
+          {drawMode && (
+            <>
+              <span data-testid="map-draw-status" role="status" style={{
+                flex: "1 1 auto", minWidth: 0, color: drawNote ? "var(--warn-text)" : PAL.chromeMuted, fontSize: FONT_SIZE.control,
+                fontWeight: drawNote ? 600 : 400, padding: "0 6px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+              }} title={drawNote || undefined}>
+                {drawNote || (narrow ? `${drawPts.length} pt${drawPts.length === 1 ? "" : "s"}` : drawStatusText(drawPts.length))}
+              </span>
+              <label data-testid="map-draw-show-parcels" title="Show the county lot lines while you draw. They are for reference only and can't be clicked."
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, flex: "none", padding: "0 8px 0 2px", color: PAL.chromeInk, fontSize: FONT_SIZE.control, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", userSelect: "none" }}>
+                <input type="checkbox" checked={drawShowParcels} onChange={(e) => toggleDrawShowParcels(e.target.checked)}
+                  style={{ margin: 0, width: 15, height: 15, accentColor: "var(--accent)", cursor: "pointer" }} />
+                <span>{narrow ? "Parcels" : "Show parcels"}</span>
+              </label>
+              <Button
+                variant="ghost"
+                onClick={undoDrawPoint}
+                disabled={!drawPts.length}
+                data-testid="map-draw-undo"
+                title="Take back the last corner (Backspace)"
+                style={{ ...NESTED_ACTION_SIZE, flex: "0 1 auto", minWidth: 40, overflow: "hidden", color: PAL.chromeInk, background: "var(--chrome-bg-elev)", border: "1px solid var(--chrome-divider)", boxShadow: "none" }}
+              >
+                <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{narrow ? "Undo" : "Undo point"}</span>
+              </Button>
+              <span style={{ width: 6, flex: "none" }} />
+              <Button
+                variant="primary"
+                onClick={finishDraw}
+                disabled={drawPts.length < 3}
+                data-testid="map-draw-finish"
+                title="Close the outline (or press Enter, or click the first point)"
+                style={{ ...NESTED_ACTION_SIZE, fontWeight: 700, flex: "0 1 auto", minWidth: 44, overflow: "hidden", boxShadow: "none" }}
+              >
+                <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Finish</span>
+              </Button>
+              <span style={{ width: 6, flex: "none" }} />
+              <Button
+                variant="ghost"
+                onClick={cancelDraw}
+                data-testid="map-draw-cancel"
+                title="Stop drawing (Esc)"
+                style={{ ...NESTED_ACTION_SIZE, flex: "none", color: PAL.chromeInk, background: "var(--chrome-bg-elev)", border: "1px solid var(--chrome-divider)", boxShadow: "none" }}
+              >
+                Cancel
               </Button>
             </>
           )}
@@ -4979,7 +5151,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                 padding: "0 8px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
               }}>
                 {decideTarget === "parcels"
-                  ? `${selected.length} parcel${selected.length > 1 ? "s" : ""} · ${asm ? `${asm.totalAc.toFixed(2)} AC` : "…"}`
+                  ? selectionSummary(selected, asm ? asm.totalAc : NaN)
                   : "Pin dropped"}
               </span>
               <button
@@ -5747,6 +5919,23 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             `visible` still true, and the portal paints over the other module. The reset effect is
             deliberately NOT keyed on `isActive` (peeking at another tab must not wipe a parcel
             selection), so the state survives and only the RENDER is gated. */}
+        {/* Map Draw — the one-line how-to while drawing, plus the old door: a blank plan HERE, drawn in the planner instead
+            (its typed dimensions and snapping). That is `startBlankHere`, unchanged, at the map's centre. */}
+        {visible && isActive && !err && drawMode && (
+          <FloatingNotice maxWidth="min(460px, calc(100vw - 16px))">
+            <div data-testid="map-draw-tip" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "center", background: "var(--surface-overlay)", border: `1px solid ${PAL.panelLine}`, borderRadius: RADIUS.lg, padding: "6px 8px 6px 11px", fontSize: FONT_SIZE.control, color: PAL.ink, lineHeight: 1.4 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <SelectParcelsHintIcon kind="pointer" />
+                <span>{drawTipText(drawPts.length, typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches)}</span>
+              </span>
+              <button type="button" onClick={() => { cancelDraw(); startBlankHere(); }} data-testid="map-draw-start-blank"
+                title="Open a new plan here with no outline, and draw it in the planner instead"
+                style={{ flex: "none", height: 26, padding: "0 10px", borderRadius: RADIUS.sm, border: `1px solid ${PAL.panelLine}`, background: "var(--surface-raised)", color: PAL.ink, fontSize: FONT_SIZE.control, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                Start blank instead
+              </button>
+            </div>
+          </FloatingNotice>
+        )}
         {visible && isActive && !err && selectMode && (
           <FloatingNotice maxWidth="min(420px, calc(100vw - 16px))">
             {/* NEW-5 (B849588) — "Click a lot on the map" is the same phrase the Site Planner's

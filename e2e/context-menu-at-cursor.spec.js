@@ -20,7 +20,7 @@ const MENU = '.menu[role="menu"]';
 async function startBlank(page) {
   await armPlannerHooks(page);
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 async function drawRoad(page, x1, x2, y) {

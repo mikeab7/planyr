@@ -45,7 +45,7 @@ try {
   if (process.argv.includes("--throwaway")) {
     const tab = page.getByTestId("module-tab-site-planner").filter({ visible: true });
     await tab.first().click({ timeout: 20000 });
-    await page.getByTestId("map-toolbar-draw").first().click({ timeout: 20000 });
+    await page.getByTestId("map-toolbar-draw").first().click({ timeout: 20000 }); await page.getByTestId("map-draw-start-blank").click({ timeout: 20000 });
     const canvas = page.locator('[data-testid="planner-canvas"]:visible').first();
     await canvas.waitFor({ timeout: 30000 });
     const box = await canvas.boundingBox();

@@ -56,7 +56,7 @@ async function openBlank(page) {
     if ((await tab.getAttribute("aria-current").catch(() => null)) === "page") break;
     await page.waitForTimeout(500);
   }
-  if (!(await canvas(page).isVisible().catch(() => false))) await page.getByTestId("map-toolbar-draw").first().click();
+  if (!(await canvas(page).isVisible().catch(() => false))) await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await canvas(page).waitFor({ state: "visible", timeout: 30000 });
 }
 
@@ -137,7 +137,7 @@ async function runDevice(spec) {
     await page.waitForTimeout(4000);
     const tab = page.getByTestId("module-tab-site-planner").filter({ visible: true });
     for (let i = 0; i < 6; i++) { await tab.click({ timeout: 3000 }).catch(() => {}); if (await canvas(page).isVisible().catch(() => false)) break; await page.waitForTimeout(500); }
-    if (!(await canvas(page).isVisible().catch(() => false))) await page.getByTestId("map-toolbar-draw").first().click().catch(() => {});
+    if (!(await canvas(page).isVisible().catch(() => false))) await page.getByTestId("map-toolbar-draw").first().click().catch(() => {}); await page.getByTestId("map-draw-start-blank").click().catch(() => {});
     await canvas(page).waitFor({ state: "visible", timeout: 30000 });
     await page.waitForTimeout(2500);
     check(dev, "D stays dismissed after reload", (await hint(page).count()) === 0);

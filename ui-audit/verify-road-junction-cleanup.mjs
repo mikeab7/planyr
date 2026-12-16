@@ -37,7 +37,7 @@ async function newPage(browser) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
   await page.addInitScript(() => { window.__PLANYR_E2E = true; });
   await page.goto(BASE + "/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await page.getByTestId("planner-canvas").waitFor({ state: "visible" });
   return page;
 }
