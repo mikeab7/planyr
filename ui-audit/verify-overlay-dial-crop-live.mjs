@@ -122,10 +122,10 @@ async function dialArm(tag) {
   ok(`[${tag}] ▲ is +1°`, (await rotBox()) === 46);
   await page.getByRole("button", { name: "Decrease rotation 1 degree" }).click(); await page.getByRole("button", { name: "Decrease rotation 1 degree" }).click(); await sleep(250);
   ok(`[${tag}] ▼ is −1° (twice → 44)`, (await rotBox()) === 44);
-  await page.getByRole("button", { name: "Turn 90° clockwise" }).click(); await sleep(250);
-  ok(`[${tag}] Turn 90° clockwise → 134`, (await rotBox()) === 134 && near(await rotCanvas(), 134, 0.01));
-  await page.getByRole("button", { name: "Turn 90° counterclockwise" }).click(); await page.getByRole("button", { name: "Turn 90° counterclockwise" }).click(); await sleep(250);
-  ok(`[${tag}] Turn 90° counterclockwise ×2 → 314`, (await rotBox()) === 314);
+  await page.getByRole("button", { name: "Rotate 90° clockwise" }).click(); await sleep(250);
+  ok(`[${tag}] Rotate 90° clockwise → 134`, (await rotBox()) === 134 && near(await rotCanvas(), 134, 0.01));
+  await page.getByRole("button", { name: "Rotate 90° counterclockwise" }).click(); await page.getByRole("button", { name: "Rotate 90° counterclockwise" }).click(); await sleep(250);
+  ok(`[${tag}] Rotate 90° counterclockwise ×2 → 314`, (await rotBox()) === 314);
   await T("overlay-rot-dial").focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Shift+ArrowLeft"); await sleep(300);
   ok(`[${tag}] the dial's own keys: → +1°, Shift+← −15° (314 → 300)`, (await rotBox()) === 300);
 }

@@ -122,7 +122,10 @@ export function gestureAnchorTarget(anchor, at) {
 
 /* The kinds a double-click can address. `measure` is addressed BY INDEX (that is how the planner's
  * own selection stores it: `sel = { kind: "measure", i }`); everything else by id. */
-export const FEATURE_KINDS = ["el", "markup", "callout", "parcel", "measure"];
+export const FEATURE_KINDS = ["el", "markup", "callout", "parcel", "measure", "reference"];
+/* "reference" = a placed site-plan overlay (`data-feature="reference:<id>"`). It was missing from this list, so the resolver
+ * skipped it as "not a feature" and a double-click on an overlay drawn inside a lot fell through to the lot's own page
+ * (parcelAtPoint) — Properties stayed on the parcel. */
 
 /* `"el:e17abc"` → `{ kind: "el", id: "e17abc" }`; `"measure:3"` → `{ kind: "measure", i: 3 }`.
  * Anything malformed, unknown, or empty-suffixed returns null — an unrecognised marker must never

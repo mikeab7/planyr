@@ -124,3 +124,25 @@ describe("tool rail: the setting sits LEFT with the tool name, the ▾ stands al
     expect(split).toMatch(/width: narrow \? 44 : 24/);
   });
 });
+
+import { roadDrawSpec, roadDrawLabel } from "../src/workspaces/site-planner/lib/toolRailModel.js";
+import { makeXSection, curbToCurbWidth, designatedRowFt } from "../src/workspaces/site-planner/lib/roadCrossSection.js";
+describe("roadDrawSpec — the Road tool draws the designed section, not a stale width", () => {
+  const xs = makeXSection([{ type: "travel", w: 60 }], 100);
+  it("a cross-section wins over the plain width and reports its ROW", () => {
+    const s = roadDrawSpec({ roadWidth: "30", xsection: xs, curbToCurb: curbToCurbWidth, designatedRow: designatedRowFt });
+    expect(s).toEqual({ travelW: 60, rowFt: 100, fromSection: true });
+  });
+  it("clearing the section returns to the plain width (reverse direction)", () => {
+    const s = roadDrawSpec({ roadWidth: "30", xsection: null, curbToCurb: curbToCurbWidth, designatedRow: designatedRowFt });
+    expect(s).toEqual({ travelW: 30, rowFt: null, fromSection: false });
+  });
+  it("a branched road's own section outranks the tool's", () => {
+    const s = roadDrawSpec({ roadWidth: "24", xsection: xs, seed: { xsection: makeXSection([{ type: "travel", w: 36 }]) }, curbToCurb: curbToCurbWidth, designatedRow: designatedRowFt });
+    expect(s.travelW).toBe(36);
+  });
+  it("label says pavement width and ROW only when designated", () => {
+    expect(roadDrawLabel({ travelW: 60, rowFt: 100, lengthFt: 125 })).toBe("60′ wide · 100′ ROW · 125′ long");
+    expect(roadDrawLabel({ travelW: 30, rowFt: null, lengthFt: 125 })).toBe("30′ wide · 125′ long");
+  });
+});

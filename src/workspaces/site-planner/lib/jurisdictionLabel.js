@@ -60,7 +60,8 @@
  * test/jurisdictionShapes.test.js. */
 
 import { isNewYorkCity, nycBoroughOf } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
-import { municipalDisplayFor, sortMunicipalFor } from "./ohioJurisdiction.js"; // NEW-1 (Ohio) — state-aware municipal names
+import { municipalDisplayFor, sortMunicipalFor } from "./ohioJurisdiction.js";
+import { isTigerForm, COUNTY_NAME_HAS_NOUN_RE } from "./tigerJurisdiction.js"; // NEW-1 (Ohio) — state-aware municipal names
 
 // The three separators, exported so no consumer re-types one and no test asserts a literal.
 export const SLOT_SEP = " · ";   // governing chain:  ·
@@ -176,15 +177,15 @@ function leadFor(model, shape) {
   if (list(model.etjReleased).length) return releasedText(list(model.etjReleased));
   /* NEW-1 (New Jersey + New York) — no ETJ, and NO unincorporated land. A confirmed NJ / NY point that no municipal layer named is a
    * data gap (open water, a boundary seam), said as exactly that — never "Unincorporated", which is false in both states. */
-  if (isMuni(model)) return String(model.state).toUpperCase() === "OH" ? "No township found" : "No municipality found";
+  if (isMuni(model) && !isCensus(model)) return String(model.state).toUpperCase() === "OH" ? "No township found" : "No municipality found";
   /* NEW-1 (Tennessee) — a consolidated county (Davidson, Moore, Trousdale) has NO unincorporated land: a point in it that no city
    * polygon names is still inside the Metro government, and the lead says so ("Metro Lynchburg-Moore County, TN"). */
   if (isTn(model) && model.consolidated) return `${model.consolidated.label}, TN`;
   /* NEW-1 (Georgia) — no ETJ exists there, and outside city limits the COUNTY governs, so the lead names
    * the county: "Unincorporated Gwinnett County, GA". Without a county (a failed lookup) it stays honest. */
-  if (isGa(model)) {
+  if (isGa(model) || isCensus(model)) {
     const cs = list(model.counties);
-    return cs.length ? `Unincorporated ${cs.map((c) => `${c} County`).join(PEER_SEP)}, ${stateAbbr(model)}` : `Unincorporated, ${stateAbbr(model)}`;
+    return cs.length ? `Unincorporated ${cs.map(countyNoun).join(PEER_SEP)}, ${stateAbbr(model)}` : `Unincorporated, ${stateAbbr(model)}`;
   }
   /* ⛔ NEW-1 (DFW ETJ) — "Unincorporated" is a POSITIVE finding, and it is only made when the ETJ data
    * actually covers the point. Where it does not (or the lookup failed) the lead says what WAS
@@ -201,7 +202,10 @@ const isTn = (model) => String(model.state || "").toUpperCase() === "TN";
 /* NEW-1 (New Jersey + New York) — municipal-form states: every acre is in a municipality, there is no ETJ, the municipality's type
  * is part of its name, and the county slot never leads. Deliberately NOT folded into `isGa` (whose branches say "Unincorporated
  * <County>, GA"). */
-const isMuni = (model) => ["NJ", "NY", "OH"].includes(String(model.state || "").toUpperCase());
+const isMuni = (model) => ["NJ", "NY", "OH"].includes(String(model.state || "").toUpperCase()) || isCensus(model);
+/* Every state answered by the Census fallback: printed names, but UNINCORPORATED IS REAL (the county governs), so no "No municipality found" data-gap line. */
+const isCensus = (model) => isTigerForm(String(model.state || "").toUpperCase(), model.tiger);
+const countyNoun = (c) => (COUNTY_NAME_HAS_NOUN_RE.test(String(c)) ? String(c) : `${c} County`);
 const stateAbbr = (model) => String(model.state || "").toUpperCase();
 const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
@@ -275,7 +279,7 @@ export function formatJurisdictionLabel(model = {}) {
      * satellite city such as Belle Meade, which is a city inside that county government. */
     if (isTn(model) && model.consolidated && sameName(c, model.consolidated.county)) return model.consolidated.label;
     const borough = isMuni(model) && String(model.state).toUpperCase() === "NY" && isNewYorkCity(list(model.governingCities)) ? nycBoroughOf(c) : null;
-    return borough ? `${borough} (${c} County)` : `${c} County`;
+    return borough ? `${borough} (${c} County)` : countyNoun(c);
   };
   const county = counties.length
     ? counties.map(countyText).join(PEER_SEP)
@@ -300,7 +304,7 @@ export function formatJurisdictionLabel(model = {}) {
   /* NEW-1 (Georgia) — the county is already IN the lead when Georgia's county is the governing body
    * (unincorporated: "Unincorporated Gwinnett County, GA") or the city IS the county (consolidated), so
    * printing it again as its own slot would say the same thing twice. The `county` field is unchanged. */
-  const countyInLead = isGa(model) && county && (
+  const countyInLead = (isGa(model) || isCensus(model)) && county && (
     (shape === "unincorporated" && counties.length > 0)
     || (model.consolidated && list(model.governingCities).some((c) => sameName(c, model.consolidated.city))));
   const chain = [jur, countyInLead ? null : county, isd].filter(Boolean).join(SLOT_SEP);

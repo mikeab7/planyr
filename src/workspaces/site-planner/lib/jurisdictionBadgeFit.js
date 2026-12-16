@@ -24,6 +24,7 @@
  * Pure — no DOM, no React. Guarded in test/headerNavPriority.test.js.
  */
 
+import { isTigerForm } from "./tigerJurisdiction.js";
 import { isMunicipalFormState, municipalDisplayFor, sortMunicipalFor } from "./ohioJurisdiction.js"; // NEW-1 (New Jersey + New York + Ohio)
 
 /**
@@ -111,7 +112,8 @@ export function governingIdentity(badge) {
   const part = one(badge.partialCities);
   /* NEW-1 (New Jersey + New York) — a municipality is named with its own type ("Village of Pleasantville"), never "City of …", and a
    * confirmed NJ / NY point with no municipality is a data gap, never "Unincorporated" (neither state has any). */
-  const nn = isMunicipalFormState(badge.state);
+  const nn = isMunicipalFormState(badge.state, badge.tiger);
+  const censusForm = isTigerForm(badge.state, badge.tiger); // Census-fallback states: unincorporated land is real (the county governs)
   const nameOf = (c) => (nn ? municipalDisplayFor(badge.state, c) : `City of ${c}`);
   if (part) return `Part in ${nameOf(part)}`;
   /* NEW-1 (Tennessee) — a Metro government names itself ("Metro Nashville-Davidson County"), never "City of Nashville", and a point
@@ -126,7 +128,7 @@ export function governingIdentity(badge) {
   const etj = one(badge.etjLabels);
   if (etj) return `City of ${etj} ETJ`;
   if (badge.cityContainment === "unknown") return "Couldn't check city limits";
-  return badge.cityContainment === "none" ? (nn ? (String(badge.state).toUpperCase() === "OH" ? "No township found" : "No municipality found") : "Unincorporated") : null;
+  return badge.cityContainment === "none" ? (nn && !censusForm ? (String(badge.state).toUpperCase() === "OH" ? "No township found" : "No municipality found") : "Unincorporated") : null;
 }
 
 export function jurisdictionRungs(badge) {
