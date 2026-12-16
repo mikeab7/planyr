@@ -65,7 +65,9 @@ test.describe("NEW-1 — the project can never be stranded without a create/link
 
   test("Dashboard clears the route — then routing BACK brings the empty state straight back", async ({ page }) => {
     await openUnlinkedSchedule(page);
-    await page.getByRole("button", { name: "Dashboard", exact: true }).first().click();
+    // #1712 (B1638833/B1638834) renamed Schedule's leading crumb from "Dashboard" to "Reports": it
+    // leads to Schedule's own reports view, never the app Dashboard. Same control, same job.
+    await page.getByRole("button", { name: "Reports", exact: true }).first().click();
     // The outer route must follow the iframe, and the empty state must unmount with it.
     await expect.poll(() => page.url(), { timeout: 10_000 }).not.toContain("/project/");
     await expect(emptyState(page)).toHaveCount(0);
@@ -111,8 +113,9 @@ test.describe("NEW-2 — it is the tab's empty state, not a modal over the grid"
     }));
     expect(box.shadow).toBe("none");
     expect(box.border).toBe("0px");
-    // Pressing Dashboard reveals the real dashboard, unobstructed.
-    await page.getByRole("button", { name: "Dashboard", exact: true }).first().click();
+    // Pressing the leading crumb reveals the real reports view, unobstructed. #1712 renamed that
+    // crumb from "Dashboard" to "Reports" (it is Schedule's own reports view, not the app Dashboard).
+    await page.getByRole("button", { name: "Reports", exact: true }).first().click();
     await expect(emptyState(page)).toHaveCount(0);
     const iframeShown = await page.locator("iframe").first().evaluate(
       (el) => getComputedStyle(el).visibility === "visible");
