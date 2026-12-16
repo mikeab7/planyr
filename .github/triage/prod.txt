@@ -1,1 +1,1 @@
-e2e/wall-parking-buildup.spec.js
+e2e/layer-point-hover-identify.spec.js
