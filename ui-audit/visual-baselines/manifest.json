@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "dark": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "light--phone": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "dark": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "light--phone": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "dark": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "light--phone": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "dark": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "light--phone": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedCommit": "b687ad5b5",
+        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
       }
     }
   }
