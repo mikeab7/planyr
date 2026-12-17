@@ -10,7 +10,7 @@ export const POND_ADD_FILL_DEFAULT = "#A7D3DD"; // B157: default "added area" fi
 export const GRID_LINE = "#6b7480";       // interior column line (solid 0.5px) — also the speed-bay line
 export const GRID_FLEX = "#6b7480";       // end/rear/centre flex boundary (dashed)
 export const GRID_WALL = "#4a525e";       // dock wall — the heaviest edge
-// Dock-door wall marks (constraint #70): the seal / bumper / overhead-door ink and the stair landing fill. Plan-paper literals,
+// Dock-door wall marks (constraint #70): the door-bracket / far-line / stair ink and the stair fill. Plan-paper literals,
 // like the grid's: they sit on the pale court and building fills in both themes (ink on court ≈ 9:1).
 export const DOCK_MARK_INK = "#2b333c";
 export const DOCK_STAIR_FILL = "#eef1f4";

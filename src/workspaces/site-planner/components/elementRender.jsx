@@ -1096,7 +1096,7 @@ export const ElNode = memo(function ElNode({ el, f2p, isSel, tool, settings, H, 
   return renderElPx(el, f2p, isSel, tool, settings, H.startMoveEl, H.onElDouble, nb, H.startDimMove, H.onDimNumberDown, H.onElContext, dimHidden, roadNet, lf, editingCorners, roadPass);
 });
 
-/* ---- Dock-door wall marks + dock-wall stairs (owner pick "A · Wall marks", 2026-12-16, constraint #70) -------------------------
+/* ---- Dock-door wall marks + dock-wall stairs (owner pick "A · Wall marks", 2026-12-16, then "A · Fine lines", 2026-12-17; constraint #70) ----
  *
  * Drawn as their OWN pass, above every element (SitePlanner renders <DockMarksNode> after the whole paint stack, lifted tier
  * included), because the truck court in front of a dock wall is a LATER element whose fill would cover anything drawn outside
@@ -1147,11 +1147,12 @@ export function renderDockMarks(el, f2p, settings, nb, lf = null) {
     if (!run || (!run.doors.length && !(run.stairs || []).length)) continue;
     const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf);
     const d = (polys, close) => polys.map((poly) => poly.map(([u, v], i) => { const q = f2p(toWorld(s, u, v)); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + (close ? "Z" : "")).join("");
-    if (sh.seals.length) parts.push(<path key={`ds${s}`} data-dock-seals d={d(sh.seals, true)} fill={DOCK_MARK_INK} stroke="none" />);
-    if (sh.bumpers.length) parts.push(<path key={`db${s}`} d={d(sh.bumpers, true)} fill={DOCK_MARK_INK} stroke="none" />);
-    if (sh.overhead.length) parts.push(<path key={`do${s}`} d={d(sh.overhead, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.8} strokeDasharray="3 2" />);
-    if (sh.stairs.length) parts.push(<path key={`dst${s}`} data-dock-stairs d={d(sh.stairs, true)} fill={DOCK_STAIR_FILL} stroke={DOCK_MARK_INK} strokeWidth={sh.detail ? 0.9 : 0.6} strokeLinejoin="round" />);
+    const w = sh.detail ? 1.2 : 0.8;
+    if (sh.line.length) parts.push(<path key={`dl${s}`} data-dock-line d={d(sh.line, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.75} />);
+    if (sh.brackets.length) parts.push(<path key={`db${s}`} data-dock-doors d={d(sh.brackets, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
+    if (sh.stairs.length) parts.push(<path key={`dst${s}`} data-dock-stairs d={d(sh.stairs, true)} fill={DOCK_STAIR_FILL} stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
     if (sh.treads.length) parts.push(<path key={`dt${s}`} d={d(sh.treads, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.6} />);
+    if (sh.arrows.length) parts.push(<path key={`da${s}`} d={d(sh.arrows, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.9} strokeLinejoin="round" strokeLinecap="round" />);
   }
   if (!parts.length) return null;
   return <g key={`dock-${el.id}`} data-dock-marks={el.id} pointerEvents="none">{parts}</g>;
