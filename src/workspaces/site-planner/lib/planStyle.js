@@ -173,7 +173,8 @@ export const parcelDefaultStyle = (settings) => {
  *
  * The defaults ARE today's look: weight 1.25, and `dashed` at that weight is exactly "7 6".
  */
-export const SETBACK_LINE = { weight: 1.25, dash: "dashed" };
+// 2026-12-17 thinner default (owner): 1.25 → 1, kept equal to LOOK_BUILTIN.setback.weightPx in parcelLook.js.
+export const SETBACK_LINE = { weight: 1, dash: "dashed" };
 
 const round3 = (n) => +n.toFixed(3);
 /** Line style name → SVG dash pattern, scaled off the line weight (so "7 6" holds at 1.25). */

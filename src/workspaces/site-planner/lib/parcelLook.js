@@ -21,13 +21,15 @@
  * straight through for the boundary and the setback ring, and nothing else.
  */
 
-export const LOOK_LIMITS = { weightPx: { min: 1, max: 6 }, sizePt: { min: 8, max: 16 } };
+// Weight floor 0.25 (owner 2026-12-17: "it's already kind of thick … I can't reduce it any"); was 1.
+export const LOOK_LIMITS = { weightPx: { min: 0.25, max: 6 }, sizePt: { min: 8, max: 16 } };
 
 /** Built-in fallbacks. Colours are `null` here on purpose: the built-in colour is the THEME's (PAL.parcel / PAL.setback /
  *  PAL.ink), which only the canvas can read (an SVG attribute cannot use a CSS var) — the caller passes them in. */
 export const LOOK_BUILTIN = {
-  boundary: { color: null, weightPx: 2, dashed: false },
-  setback: { color: null, weightPx: 1.25, dashed: true },
+  // Owner 2026-12-17: "default it to a little bit thinner than what it is" — boundary 2 → 1.5, setback 1.25 → 1.
+  boundary: { color: null, weightPx: 1.5, dashed: false },
+  setback: { color: null, weightPx: 1, dashed: true },
   labels: { show: true, color: null, sizePt: null }, // sizePt null = "Auto": the existing zoom-scaled size
 };
 
@@ -167,3 +169,12 @@ export const hasParcelOverride = (pc) => !!pc && parcelLookKeys.some((k) => pc[k
 export const ptToPx = (pt) => (pt * 96) / 72;
 
 
+
+/* The dark CASING under a boundary / setback / paving line (NEW-2) is a halo a touch wider than the line. It used to be a
+ * flat +1.4 at every weight, so a thin line chosen in the panel still read heavy (owner 2026-12-17: "I can't reduce it
+ * any"): the halo now shrinks with a thin line (70% of the weight) and never grows past the old +1.4 on a heavy one. */
+export const CASING_EXTRA_MAX = 1.4;
+export const casingWidth = (w) => {
+  const n = Number.isFinite(w) && w > 0 ? w : 0;
+  return +(n + Math.min(CASING_EXTRA_MAX, n * 0.7)).toFixed(3);
+};

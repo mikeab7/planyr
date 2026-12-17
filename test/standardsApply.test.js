@@ -256,15 +256,17 @@ describe("applyAllStandards — every standard at once, counted in objects", () 
  * plan that never set them renders EXACTLY as it did before (the upgrade must be invisible).
  */
 describe("setback line standards", () => {
-  it("an untouched parcel resolves to the OLD hardcoded look, byte for byte", () => {
+  // 2026-12-17 (owner: "default it to a little bit thinner"): the built-in setback weight is 1 (was 1.25); the
+  // dashed pattern still scales off the weight, so 1 → "5.6 4.8" (the old 1.25 → "7 6" rhythm, just finer).
+  it("an untouched parcel resolves to the built-in look", () => {
     const s = setbackLineStyle({ id: "p1" }, "#b45309");
-    expect(s.stroke).toBe("#b45309");   // PAL.setback, exactly as before
-    expect(s.weight).toBe(1.25);
-    expect(s.dash).toBe("7 6");
+    expect(s.stroke).toBe("#b45309");   // PAL.setback
+    expect(s.weight).toBe(1);
+    expect(s.dash).toBe("5.6 4.8");
   });
   it("an empty / missing parcel is the same default (no crash on an unstyled ring)", () => {
-    expect(setbackLineStyle(null, "#b45309")).toEqual({ stroke: "#b45309", weight: 1.25, dash: "7 6", opacity: 1 });
-    expect(setbackLineStyle({}, "#b45309").dash).toBe("7 6");
+    expect(setbackLineStyle(null, "#b45309")).toEqual({ stroke: "#b45309", weight: 1, dash: "5.6 4.8", opacity: 1 });
+    expect(setbackLineStyle({}, "#b45309").dash).toBe("5.6 4.8");
   });
   it("a per-parcel override wins over the theme default, key by key", () => {
     expect(setbackLineStyle({ sbStroke: "#ff0000" }, "#b45309").stroke).toBe("#ff0000");
@@ -278,7 +280,7 @@ describe("setback line standards", () => {
     expect(setbackDashArray("dashed", 2.5)).toBe("14 12");
     expect(setbackDashArray("dotted", 1.25)).toBe("1.25 3");
     expect(setbackDashArray("solid", 1.25)).toBeUndefined();
-    expect(setbackDashArray(undefined, undefined)).toBe("7 6"); // unset === today's ring
+    expect(setbackDashArray(undefined, undefined)).toBe("5.6 4.8"); // unset === the built-in ring
   });
   it("is STAMPED onto a new parcel from the standards, exactly like the boundary style", () => {
     expect(parcelDefaultStyle({ parcelStyle: { sbStroke: "#123456", sbWeight: 2, sbDash: "dotted" } }))

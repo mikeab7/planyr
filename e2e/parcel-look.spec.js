@@ -71,8 +71,14 @@ test("per-parcel styling, workspace default, inheritance, reset — and weight i
   await expect(outline(page, a.id)).toHaveAttribute("stroke", "#ff0000");
   await expect(outline(page, b.id)).not.toHaveAttribute("stroke", "#ff0000"); // the other parcel is untouched
   await setRange(T(page, "look-boundary-weight"), 4);
-  await expect(outline(page, a.id)).toHaveAttribute("stroke-width", /^(4|3)$/); // selected lines draw at least 3
-  await expect.poll(async () => +(await outline(page, a.id).getAttribute("stroke-width"))).toBeGreaterThanOrEqual(4);
+  await expect(outline(page, a.id)).toHaveAttribute("stroke-width", "4");
+  // 2026-12-17 (owner: "I can't reduce it any"): the SELECTED lot draws at its TRUE weight — it used to be max(3, w), so
+  // every weight at or under 3 looked identical while the page was open. Thinner than 1 is allowed, and the slider shows no unit.
+  await setRange(T(page, "look-boundary-weight"), 0.5);
+  await expect(outline(page, a.id)).toHaveAttribute("stroke-width", "0.5");
+  await expect(T(page, "parcel-style-panel")).not.toContainText("px");
+  await setRange(T(page, "look-boundary-weight"), 4);
+  await expect(outline(page, a.id)).toHaveAttribute("stroke-width", "4");
   await T(page, "look-boundary-dashed").click();
   await expect(outline(page, a.id)).toHaveAttribute("stroke-dasharray", /\d/);
   await expect.poll(async () => (await parcels(page)).find((p) => p.id === a.id)).toMatchObject({ stroke: "#ff0000", weight: 4, dash: "dashed" }); // autosave lands it on device

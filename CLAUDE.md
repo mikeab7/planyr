@@ -161,7 +161,7 @@ were split out of this file.
 <!--constraint:22-->
 22. **(2026-10-11) The Parcel tools ▾ menu has NO "Remove parcels — click to delete" row.** **AMENDED 2026-10-22 (#31): click-to-delete is retired everywhere** (B2243168).
 <!--constraint:23-->
-23. **(2026-10-11) Parcel & setback styling is three objects (boundary, setback line, dimension labels), one default + one override, weight in SCREEN PIXELS** (never a zoom factor); resolution override → `profiles.prefs.parcelLook` → built-in; a failed write reverts and says so. **Do not build:** presets, a no-build band, envelope styling, swatch palette, dash picker (B2254144).
+23. **(2026-10-11) Parcel & setback styling is three objects (boundary, setback line, dimension labels), one default + one override, weight in SCREEN PIXELS** (never a zoom factor); resolution override → `profiles.prefs.parcelLook` → built-in; a failed write reverts and says so. **Do not build:** presets, a no-build band, envelope styling, swatch palette, dash picker (B2254144) **AMENDED 2026-12-17** ("we don't use fucking pixel … I can't reduce it any … default it to a little bit thinner"): the weight shows NO unit (still screen pixels internally), goes down to 0.25 (`LOOK_LIMITS`), defaults are thinner (boundary 1.5, setback 1), a SELECTED lot draws at its TRUE weight (never max(3, w)), and the dark casing shrinks with a thin line (`casingWidth`). `test/parcelLook.test.js`.
 <!--constraint:24-->
 24. **(2026-10-12) Overlay Lock blocks ONLY a direct map drag/resize/rotate;** everything typed or clicked in a panel works when locked, on BOTH surfaces; a panel control is never gated on `locked`. `test/overlayLockPanelControls.test.js` (B2262864).
 <!--constraint:25-->

@@ -103,9 +103,9 @@ test.describe("the setback line has the same tools as the parcel line", () => {
     const ring = page.getByTestId("setback-ring").first();
     // B966627 (pinned by test/bugHuntGuards.test.js "a defaulted ring still paints sparser than one someone
     // set"): a freshly drawn parcel has no explicit setbacks, so its ring is the DEFAULTED look, dash "2 5"
-    // on the 1.25 weight (ratio 1.6 / 4), no longer the "7 6" an explicit ring keeps.
+    // on the built-in weight (1 since 2026-12-17, was 1.25: ratio 2 / 5), no longer the dash an explicit ring keeps.
     await expect(ring).toHaveAttribute("data-setback-explicit", "0");
-    expect(await ringShape(ring)).toEqual({ dashRatio: [1.6, 4], stroke: SETBACK_DEFAULT });
+    expect(await ringShape(ring)).toEqual({ dashRatio: [2, 5], stroke: SETBACK_DEFAULT });
 
     // Pick a new setback colour: it is a DRAFT — the ring on the canvas has not moved yet,
     // because a parcel is STAMPED at creation and only Apply rewrites what is already drawn.
@@ -134,11 +134,11 @@ test.describe("the setback line has the same tools as the parcel line", () => {
     await startBlank(page);
     await drawParcel(page);
     const ring = page.getByTestId("setback-ring").first();
-    // The unchanged look: the theme setback colour on the 1.25 weight. B966627 (pinned by
+    // The built-in look: the theme setback colour on the built-in weight (1 since 2026-12-17, was 1.25). B966627 (pinned by
     // test/bugHuntGuards.test.js) made a DEFAULTED ring — no explicit setbacks, as here — paint the sparser
-    // "2 5" dash (ratio 1.6 / 4) instead of the "7 6" an explicitly set ring keeps.
+    // "2 5" dash (ratio 2 / 5 at weight 1) instead of the dash an explicitly set ring keeps.
     await expect(ring).toHaveAttribute("data-setback-explicit", "0");
-    expect(await ringShape(ring)).toEqual({ dashRatio: [1.6, 4], stroke: SETBACK_DEFAULT });
+    expect(await ringShape(ring)).toEqual({ dashRatio: [2, 5], stroke: SETBACK_DEFAULT });
     const stored = (await site(page)).parcels[0];
     expect("sbStroke" in stored).toBe(false);
     expect("sbWeight" in stored).toBe(false);
