@@ -44,7 +44,7 @@ import { buildingSfRows } from "./buildingSfTable.js";
 import { buildSheetFurnitureSvg } from "./sheetFurnitureLayout.js";
 import { printSheetLayout, buildPrintSheetSvg, sheetFileName, formatDateStamp, pageSizeForFit } from "./printSheet.js";
 export { pageSizeForFit };
-import { printStrokeWidth, sheetFitScale, overlayStrokeWidth, overlayPointRadius, overlayKeylineWidth, overlayPrintOpacity, overlayLabelFontSize, overlayLabelHalo } from "./exportStyle.js";
+import { printStrokeWidth, printDashScale, sheetFitScale, overlayStrokeWidth, overlayPointRadius, overlayKeylineWidth, overlayPrintOpacity, overlayLabelFontSize, overlayLabelHalo } from "./exportStyle.js";
 import { sheetLabelPpf } from "./exportLabelScale.js";
 import { ROAD_NAMES_TILES } from "../../../shared/basemaps/basemaps.js";
 import { roadNamesSnapshotPlan, renderRoadNamesSnapshot } from "../../../shared/basemaps/roadNamesSnapshot.js";
@@ -579,9 +579,12 @@ export function createExportSheet(ctx) {
         }
         // Keep dashes proportional to the now-thinner strokes. Filter out any token
         // that doesn't parse (a stray/trailing separator) so we never emit "NaN".
+        // B2671417 (2026-12-17): ONE sheet-wide factor (`printDashScale`), never each stroke's own CLAMPED width
+        // ratio — a line and its casing (or two neighbouring setback rings at different weights) must keep the
+        // same dash on paper; a thin line clamped up to the print minimum used to get longer dashes than its casing.
         const da = node.getAttribute && node.getAttribute("stroke-dasharray");
         if (da && /[\d.]/.test(da) && cur != null && cur !== "") {
-          const f = parseFloat(cur) > 0 ? printStrokeWidth(parseFloat(cur), sheetScale) / parseFloat(cur) : 1;
+          const f = printDashScale(sheetScale);
           if (Number.isFinite(f) && f > 0) {
             const scaled = da.trim().split(/[\s,]+/).map((n) => parseFloat(n) * f).filter((v) => Number.isFinite(v)).map((v) => Number(Number(v).toPrecision(6)));
             if (scaled.length) node.setAttribute("stroke-dasharray", scaled.join(" "));

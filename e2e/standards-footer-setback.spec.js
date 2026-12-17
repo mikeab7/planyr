@@ -68,15 +68,6 @@ async function openStandardsParcels(page) {
 }
 
 const bar = (p) => p.getByTestId("standards-bar");
-/* The ring's weight and dash are both multiplied by the live zoom factor, so what is stable —
- * and what "renders byte-identically to before" actually means — is the dash pattern's ratio to
- * the stroke weight (5.6 / 4.8 at any zoom = the historic "7 6" at weight 1.25). */
-const ringShape = async (ring) => {
-  const [dash, w, stroke] = await Promise.all([
-    ring.getAttribute("stroke-dasharray"), ring.getAttribute("stroke-width"), ring.getAttribute("stroke"),
-  ]);
-  return { dashRatio: dash.split(/[\s,]+/).map((n) => +(+n / +w).toFixed(2)), stroke: (stroke || "").toLowerCase() };
-};
 const dirtyMark = (p) => p.getByTestId("standards-dirty");
 const lineStyleSelect = (p, nth) => p.locator('select').filter({ has: p.locator('option[value="dotted"]') }).nth(nth);
 
@@ -101,11 +92,11 @@ test.describe("the setback line has the same tools as the parcel line", () => {
     // The colour is the palette's `canvasSetback` — B1192 moved that default indigo → the owner's
     // property-line green, so read the token rather than restating a hex that has already drifted once.
     const ring = page.getByTestId("setback-ring").first();
-    // B966627 (pinned by test/bugHuntGuards.test.js "a defaulted ring still paints sparser than one someone
-    // set"): a freshly drawn parcel has no explicit setbacks, so its ring is the DEFAULTED look, dash "2 5"
-    // on the 1.25 weight (ratio 1.6 / 4), no longer the "7 6" an explicit ring keeps.
+    // B966627: a freshly drawn parcel has no explicit setbacks, so its ring is the DEFAULTED one. B2671417
+    // (2026-12-17): it dashes exactly like an explicit ring (the fixed long dash "12 6"); only its opacity differs.
     await expect(ring).toHaveAttribute("data-setback-explicit", "0");
-    expect(await ringShape(ring)).toEqual({ dashRatio: [1.6, 4], stroke: SETBACK_DEFAULT });
+    expect(await ring.getAttribute("stroke-dasharray")).toBe("12 6");
+    expect((await ring.getAttribute("stroke") || "").toLowerCase()).toBe(SETBACK_DEFAULT);
 
     // Pick a new setback colour: it is a DRAFT — the ring on the canvas has not moved yet,
     // because a parcel is STAMPED at creation and only Apply rewrites what is already drawn.
@@ -134,11 +125,11 @@ test.describe("the setback line has the same tools as the parcel line", () => {
     await startBlank(page);
     await drawParcel(page);
     const ring = page.getByTestId("setback-ring").first();
-    // The unchanged look: the theme setback colour on the 1.25 weight. B966627 (pinned by
-    // test/bugHuntGuards.test.js) made a DEFAULTED ring — no explicit setbacks, as here — paint the sparser
-    // "2 5" dash (ratio 1.6 / 4) instead of the "7 6" an explicitly set ring keeps.
+    // The default look: the theme setback colour and the fixed long setback dash (B2671417, 2026-12-17: a
+    // DEFAULTED ring — no explicit setbacks, as here — dashes exactly like an explicitly set one).
     await expect(ring).toHaveAttribute("data-setback-explicit", "0");
-    expect(await ringShape(ring)).toEqual({ dashRatio: [1.6, 4], stroke: SETBACK_DEFAULT });
+    expect(await ring.getAttribute("stroke-dasharray")).toBe("12 6");
+    expect((await ring.getAttribute("stroke") || "").toLowerCase()).toBe(SETBACK_DEFAULT);
     const stored = (await site(page)).parcels[0];
     expect("sbStroke" in stored).toBe(false);
     expect("sbWeight" in stored).toBe(false);

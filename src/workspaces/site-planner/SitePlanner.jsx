@@ -21682,8 +21682,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 // one someone actually set. A sparser dash + a lighter stroke is the same idiom this
                 // repo already uses for "not yet confirmed" (the uncalibrated-measurement amber), and
                 // it costs no panel copy (PANEL-BREVITY: this is the canvas, not a panel sentence).
+                // B2671417 (2026-12-17) — the defaulted ring used to ALSO swap to a short "2 5" dash, so a split child
+                // sat next to its sibling with a different dash, and a 2 px dash under its casing read as a short thick
+                // blob. Every ring now dashes the same; the group's 0.65 opacity alone marks a defaulted ring.
                 const explicit = parcelSetbacksExplicit(pc);
-                const dash = explicit || lkP.from.setback.dashed !== "builtin" ? sbs.dash : "2 5"; // a dash someone CHOSE (parcel or workspace default) is honoured on a defaulted ring too; the 0.65 opacity still marks it defaulted
+                const dash = sbs.dash;
                 // NEW-2 — CASING under the ring, on the same dash so the halo dashes with it.
                 const sbCase = sbs.weight + PARCEL_CASING_W;
                 const goneAt = gone ? polylabel(pc.points) : null;
