@@ -207,6 +207,8 @@ describe("map_notes.sql mirrors comps.sql's ownership, sharing and soft-delete s
 
 /* NEW-1 (2026-12-16) — files attached to a note (option A). The list lives on the note row; the
  * bytes live under the uploader's own folder in the private bucket. */
+// The browser side (upload, Open, Remove + Undo, Cancel releases, drop on the card, phone corner) is
+// ui-audit/verify-map-note-files.mjs, run against a stub Supabase (B2671414).
 describe("attached files", () => {
   const anchor = { kind: "pin", lat: 29.78, lon: -95.81 };
   const f = (k, extra = {}) => ({ id: k, key: `u1/map-notes/${k}/a.pdf`, name: `${k}.pdf`, size: 2048, type: "application/pdf", addedAt: "2026-12-16T00:00:00Z", ...extra });
