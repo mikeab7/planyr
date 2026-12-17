@@ -6,90 +6,90 @@
   "surfaces": {
     "map-landing": {
       "light": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "dark": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       }
     },
     "site-planner-header": {
       "light": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "dark": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       }
     },
     "site-planner-left-rail": {
       "light": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "dark": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       }
     },
     "library": {
       "light": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "dark": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "b687ad5b5",
-        "note": "B2671409 / constraint #70: dock doors now draw as wall marks (seal outside the wall) with dock stairs every 100 ft; the grey apron band inside the wall is gone (owner picked option A) [CI-authored by run 49936166242 on b687ad5b50233bae63e399a9012153b1d916e0c0]"
+        "approvedAt": "2026-12-17",
+        "approvedCommit": "db778dd98",
+        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
       }
     }
   }

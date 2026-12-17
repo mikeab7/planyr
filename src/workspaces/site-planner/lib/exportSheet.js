@@ -50,6 +50,7 @@ import { ROAD_NAMES_TILES } from "../../../shared/basemaps/basemaps.js";
 import { roadNamesSnapshotPlan, renderRoadNamesSnapshot } from "../../../shared/basemaps/roadNamesSnapshot.js";
 import { enforceMeasureValueOnSheet, droppedMeasureWarning } from "./measureSheet.js";
 import { jpegToPdf } from "./imagePdf.js";
+import { resolveCssVarsInTree, documentVarLookup } from "./cssVarResolve.js";
 import { buildOverlayVectorFragment, esriPrintFeatures, esriLineLabels, esriZoneLabels, esriLineFeatures, esriPolygonFeatures, contourFeatures, arrowGlyphFeatures, swapLatLng } from "./overlayVectorSvg.js";
 import { declutterBoxes, titleCaseName } from "./boundaryLabels.js";
 import { VECTOR_SOURCES, styleFor, isCountyLinesId, isCityLimitsId } from "./vectorLayers.js";
@@ -218,6 +219,11 @@ export function createExportSheet(ctx) {
     const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
     const clone = svgRef.current.cloneNode(true);
     clone.querySelectorAll('[data-export="skip"]').forEach((n) => n.remove());
+    /* B2671412 — theme tokens (`var(--…)`) in colour attributes only resolve inside the live page; the sheet is rasterised or
+       turned into annotations OUTSIDE it, so a road's median (and every other token-coloured band) printed as nothing.
+       Inline the colours the screen is painting right now, once, before anything else reads the clone (PDF-PARITY). */
+    const varFix = resolveCssVarsInTree(clone, documentVarLookup());
+    if (varFix.unresolved.length) console.warn(`[export] ${varFix.unresolved.length} colour token(s) could not be resolved for the sheet: ${varFix.unresolved.slice(0, 5).join(", ")}`);
     /* NEW-1 — PARCELS IN FRONT is a SCREEN state (mapStack.parcelsOnTop): with the Parcels tool open the plan's own parcel +
        setback group is rendered after the annotations. The sheet shows the NORMAL order, so the group goes back into the slot
        the canvas left for it (PDF-PARITY: printing with the tool open prints what printing without it prints). */

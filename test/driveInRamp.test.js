@@ -388,12 +388,12 @@ describe("the real renderer → the real editable-PDF walker", () => {
     expect(tiny(0.45)).not.toContain("data-ramp-label");
   });
   it("the building's door belt loses the doors under the ramp on the canvas", () => {
-    // constraint #70 — the doors draw as wall marks in their own pass (DockMarksNode); one dock seal per door
+    // constraint #70 — the doors draw as wall marks in their own pass (DockMarksNode); one door bracket per door (A · Fine lines, 2026-12-17)
     const marks = (n) => renderToStaticMarkup(createElement("svg", null, createElement(DockMarksNode, { el: HOST, f2p, settings, nb: n, lf: null })));
     const withRamp = marks(nb.get("b1"));
     const without = resolveElNeighbors([HOST], settings);
     const bare = marks(without.get("b1"));
-    const count = (s) => { const m = s.match(/data-dock-seals="[^"]*" d="([^"]*)"|d="([^"]*)" data-dock-seals/g) || []; return m.reduce((n, x) => n + (x.match(/M/g) || []).length, 0); };
+    const count = (s) => { const m = s.match(/data-dock-doors="[^"]*" d="([^"]*)"|d="([^"]*)" data-dock-doors/g) || []; return m.reduce((n, x) => n + (x.match(/M/g) || []).length, 0); };
     expect(count(bare) - count(withRamp)).toBe(1);
   });
   it("it becomes ONE Bluebeam annotation with the Subject 'Drive-in ramp', footprint + label inside it", () => {

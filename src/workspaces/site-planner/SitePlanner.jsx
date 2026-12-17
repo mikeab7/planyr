@@ -539,6 +539,7 @@ import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trai
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
 import { useDrainageCheck } from "./lib/useDrainageCheck.js";
 import { useParcelIdentifyState, useParcelIdentify } from "./lib/useParcelIdentify.js";
+import { countLiveAdded } from "./lib/identifyAddedCount.js";
 import { usePrintState, usePrintHandlers } from "./lib/usePrintCompose.js";
 import { BuildingNumberConflict, BuildingFootprintSection, BuildingLoadingSection, BuildingStructureSection, BuildingAppearanceSection } from "./components/BuildingInspectorSections.jsx";
 import { EasementInspector, NeutralMarkupInspector } from "./components/MarkupInspector.jsx";
@@ -11623,6 +11624,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     e.stopPropagation();
     const el = els.find((x) => x.id === id);
     if (!el) return;
+    // Owner 2026-12-16 ("a street adjacent to the building, like on the end wall, I can't extend it further than the end wall itself"):
+    // a road BONDED to a building (a dock-chain road, or a rear / end wall road) is a wall layer, not a free two-point line. Its end
+    // circle is the SAME along-the-wall edge drag every other wall layer uses (`edgeResize` → refitChildren stamps the dragged run,
+    // `alongPast` when it passes the corner), so only the grabbed end moves and the run survives the relayout. The free angle+length
+    // drag below wrote the box straight into the plan, which the wall relayout then pulled back to the wall ("snaps back").
+    if (!isCenterlineRoad(el) && !el.points && (el.attachedTo || el.prevZone)) { startEdgeResize(e, id, which === "a" ? -1 : 1, 0); return; }
     const ends = roadEndsF(el);
     const fixed = which === "a" ? ends[1] : ends[0]; // pivot on the opposite end
     drag.current = { mode: "roadEnd", id, fixed, ...startGate(e, { rebase: false }) };
@@ -15918,6 +15925,23 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (a > 90) a -= 180;            // normalize to [-90,90] for readability
     return a;
   };
+  /* B2671413 — a rectangular trailer row's label always runs ALONG the row (kept upright), whatever its rotation: a label
+     left level on an angled row crossed its edges even when it was short enough to fit along it. A polygon zone stays level. */
+  const trailerLabelRot = (el) => {
+    if (!el || el.points) return 0;
+    let a = (el.rot || 0) + (el.w >= el.h ? 0 : 90);
+    a = ((a % 180) + 180) % 180;
+    if (a > 90) a -= 180;
+    return a;
+  };
+  // B2671413 — a trailer candidate's font (sized for the ONE line it will show: the full message when there is one, not a
+  // two-line stack), its along-the-row rotation, and, for a rectangular row, its OWN frame (length along, depth across) so
+  // fit is judged at any rotation. A polygon zone keeps the axis-aligned test (strip null).
+  const trailerCandSetup = (el, flat, oneLine, poly, rppf) => ({
+    ...trailerLabelFont(el, oneLine ? [oneLine] : flat, poly),
+    rot: trailerLabelRot(el),
+    strip: poly ? null : { long: Math.max(el.w, el.h) * rppf, short: Math.min(el.w, el.h) * rppf },
+  });
   // B195: a trailer-parking label is sized as a FRACTION of the strip's real-world extent (feet)
   // → screen px via view.ppf, so it scales WITH the area on zoom and stays inside the strip by
   // construction. (The screen-space `fs` below is floored at ls≥0.34, so it stayed ~constant while
@@ -16067,6 +16091,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         // first and read as unlabelled beside the deeper row under it.
         // 2026-12-16 — a single row IS its own depth (trailerStallDepthOf): a row dragged to 45′ reads 45′, never a stale 50′.
         ({ lines, keepLine, oneLine } = trailerRowLabel({ depthFt: trailerStallDepthOf(el, tc), count, est: poly, name, rowDepths: poly ? null : tc.trailerRowDepths }));
+        /* B2671413 (owner, 2026-12-16: "the 45 foot trailer parking label … is getting out into the truck court … we can just
+           put this all in one line") — a trailer label is ONE line: the whole message, else the count alone; never the two-line
+           stack, which was taller than a row is deep and hung off it. */
+        lines = [lines[1]]; keepLine = 0;
         trailerInfo = { count, est: poly, depth: trailerStallDepthOf(el, tc), name };
       } else {
         lines = [name];
@@ -16095,13 +16123,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // in place rather than floating outside). stripLabelRot reads the candidate's own char width.
     let cfs = fs, clh = lh, ccharW = charW, noLeader = false;
     const flat = inlineLines(lines); // plain strings for the two consumers that measure text directly
-    if (el.type === "trailer") { ({ fs: cfs, lh: clh, charW: ccharW } = trailerLabelFont(el, flat, poly)); noLeader = true; }
+    // B2671413 — every trailer-only decision lives in trailerCandSetup (its own function) so this loop body gains no new
+    // branches: react-hooks/rules-of-hooks walks every code path of the component, and each fork here multiplies them.
+    let stripFit = null, crot;
+    if (el.type === "trailer") {
+      ({ fs: cfs, lh: clh, charW: ccharW, strip: stripFit, rot: crot } = trailerCandSetup(el, flat, oneLine, poly, rppf)); noLeader = true;
+    } else crot = stripLabelRot(el, flat, ccharW, rppf);
     // NEW-1 — a POLYGON element hands the shared fit ladder its real ring, so "does the label fit"
     // is answered against the interior that exists rather than a bounding box that overstates it,
     // and the label may slide within that interior to clear an obstacle. A pond is additionally
     // `mustLabel`: it may never end a frame unnamed (see lib/labelFitLadder's header).
     const ringOpts = poly ? { ring: el.points, ringOrigin: fc, ringPpf: rppf } : null;
-    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: stripLabelRot(el, flat, ccharW, rppf), fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, noLeader, keepLine, carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
+    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: crot, fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, noLeader, keepLine, strip: stripFit, noSpill: el.type === "trailer", hideOverflow: el.type === "trailer", carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
     if (pondAdd) {
       // B157: the added-detention label, seated on the thickest part of the NEW ground.
       // Rides the SAME LOD/collision pool (its own label id) — not a parallel renderer.
@@ -16266,7 +16299,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   });
 
   const labelShow = layoutLabels(
-    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, oneLine: d.oneLine, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel })),
+    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, oneLine: d.oneLine, strip: d.strip, noSpill: d.noSpill, hideOverflow: d.hideOverflow, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel })),
     // A measurement's summary chip joins the parcel badges as an immovable obstacle, so an element
     // label yields around it. B1147's fit ladder still guarantees a `mustLabel` element (a pond) an
     // outside placement, so seeding these can shorten or relocate a label but never blank one.
@@ -16324,7 +16357,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const total = members.reduce((n, m) => n + m.trailerInfo.count, 0);
     const depths = [...new Set(members.map((m) => Math.round(m.trailerInfo.depth)))];
     const st = trailerStackLabel({ depths, count: total, est: members.some((m) => m.trailerInfo.est), name: d.trailerInfo.name, rows: members.length });
-    const lns = place.lines.length >= 2 ? st.lines : (place.rung === "oneline" ? [st.oneLine] : [st.lines[1]]);
+    let lns = place.lines.length >= 2 ? st.lines : (place.rung === "oneline" ? [st.oneLine] : [st.lines[1]]);
+    // B2671413 — the stack's one line is longer than the row's own; if it would run past the row's ends, say the total alone.
+    if (lns.length === 1 && d.strip && String(lns[0]).length * d.charW > d.strip.long) lns = [st.lines[1]];
+    if (lns.length === 1 && d.strip && String(lns[0]).length * d.charW > d.strip.long) return null;
     const cx = members.reduce((n, m) => n + m.c.x, 0) / members.length, cy = members.reduce((n, m) => n + m.c.y, 0) / members.length;
     return { ...place, lines: lns, x: cx, y: cy };
   };
@@ -20580,7 +20616,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         gsSettings={gsSettings}
         gsShrinkPct={gsShrinkPct}
         gsTarget={gsTarget}
-        identAdded={identAdded}
+        identAdded={countLiveAdded(identifyAddedRef.current, parcels)}
         identifyMode={identifyMode}
         identifyRes={identifyRes}
         impPct={impPct}

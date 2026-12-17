@@ -6,7 +6,7 @@ Michael, 2026-12-16: the Site Planner dock doors "are just kind of like shitty d
 
 Then: "but we also need to account for like the stairs. Like figure out what the code is based on, or figure out how we normally do it. I think it's like about 1 every 100 feet. So we lose a dock door every once in a while." The building code does not set the spacing (IBC 1017.2 / 1017.2.2 cap exit-access travel distance at 250 ft, or 400 ft for a one-story sprinklered S-1/F-1 warehouse with at least 24 ft clear); the Grand Port civil set (C-13) shows a dock stair about every 110 ft. So the spacing is a plan-wide Standard.
 
-- `lib/dockMarks.js` (pure): the seal outside the wall, never thinner than a few screen pixels; bumpers, the dashed overhead door inside the wall and stair treads only at the detail tier (one door module ≥ `DOCK_MARK_DETAIL_PX` across).
+- `lib/dockMarks.js` (pure): ~~the seal outside the wall, never thinner than a few screen pixels; bumpers, the dashed overhead door inside the wall and stair treads only at the detail tier~~ (superseded 2026-12-17, see the amendment below).
 - `lib/dockStairs.js` (pure): `dockStairEveryOf(settings)` (missing → 100, ≤ 0 → none); `pickDockStairs` spreads floor(length / every) targets evenly, none at a corner, each taking the nearest free door slot. Applied inside `dockDoorRun` before drive-in ramps, so the building panel count, yield count and the KMZ export (`kmzExport` uses the same split) agree.
 - `renderDockMarks` / `DockMarksNode` (elementRender.jsx) draw after the whole element paint stack, lifted tier included, so a truck court created after its building never covers them. Never clickable. Both the plain and reshaped (`footEdit`) footprints.
 - Editable PDF: `annotationExtract` lifts each `data-dock-marks` group as family `dock-doors`, a Stamp with Subject "Dock doors" and no /Contents (#33), ordered after the court. It is not a member of the building annotation (that would straddle the court and flatten both).
@@ -14,3 +14,13 @@ Then: "but we also need to account for like the stairs. Like figure out what the
 - NOT chosen: B, C, D; truck court striping.
 
 Guards: `test/dockStairs.test.js`, `test/dockPlanCache.test.js` (the marks pass reads the resolved plan), `test/driveInRamp.test.js` (a ramp still removes its door). B2671409.
+
+## Amendment 2026-12-17: "A · Fine lines"
+
+Michael, 2026-12-17, on the shipped wall marks (PII-III Walmart copy, Goose Creek): "give me options on how the dock stairs and doors should look, this is better, but needs improvement", then with a whole-site screenshot: "like see how long they look when i zoom out, doesnt make sense". Cause: the seal was held at a minimum screen size (`DOCK_SEAL_MIN_PX`) and its lips nearly closed the gaps, so far out the doors became a heavy dashed band much deeper than any real dock seal. Four true-scale looks were rendered on the real app (laptop and phone, light and dark, five zooms; artifact https://claude.ai/artifact/U7MjJHNK8ZqzZGQS8utLTB): A fine lines, B grey seal band + safety-yellow stairs, C heavy broker dock wall with door knock-outs, D civil-sheet ticks with a man-door swing and nothing drawn far out. He picked **A · Fine lines**.
+
+- `lib/dockMarks.js` (pure, wall coordinates): `dockMarkTier(doorOC, ppf)` = far (< `DOCK_MARK_FAR_PX` per door module) / mid / near (≥ `DOCK_MARK_DETAIL_PX`). Nothing is clamped to a screen size.
+- Mid and near: each door an open bracket 2.5 ft deep on the wall face spanning the leaf; each stair a landing and a flight running ALONG the wall inside its own 12 ft door slot. Near adds the treads and a "down" arrow.
+- Far: no per-door marks; one fine line 2.5 ft off the wall spanning the run, broken 4 ft either side of each stair, so the stair spacing still reads.
+- Hooks: `data-dock-doors` (brackets), `data-dock-line` (far line), `data-dock-stairs`; the `data-dock-seals` hook is gone. The editable PDF still lifts the whole `data-dock-marks` group as one "Dock doors" Stamp; counts, yield and KMZ are unchanged (drawing only).
+- NOT chosen (round 2): B, C, D.
