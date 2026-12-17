@@ -153,7 +153,7 @@ export const layoutLabelsSolve = (items, opts = {}) => {
     // Trailer parking is the one strip label whose identity is stable in the label itself. Keep
     // this fallback at the shared-engine boundary because older/export callers may not yet carry
     // the explicit flag through their candidate projection.
-    const hideOverflow = it.hideOverflow || forms.some((f) => f.lines.some((line) => /Trailer Parking/.test(line)));
+    const hideOverflow = it.hideOverflow || forms.some((f) => f.lines.some((line) => /Trailer Parking/.test(line))) || /Trailer Parking/.test(it.oneLine || ""); // B2671409 — a trailer item's stack is now just the count; its name rides `oneLine`
     const capped = forms.map((f) => ({ rung: f.rung, lines: fitLines(f.lines, it.lh, halfH * 2, it.keepLine) })); // LOD height cap
     const candidates = [];
     const seenForm = new Set();
@@ -195,8 +195,14 @@ export const layoutLabelsSolve = (items, opts = {}) => {
           // The kept line standing ALONE (`keepLine` set, one line left) may overrun a strip too thin
           // for even one line: it is the point of the label, so across the strip it is allowed to
           // spill rather than vanish (it must still fit ALONG the strip, and still win a free spot).
-          const keptAlone = !cand.noSpill && Number.isInteger(it.keepLine) && cand.lines.length === 1;
-          if (w <= halfW * 2 && (h <= halfH * 2 || keptAlone)) { chosen = { box, lines: cand.lines, x: it.cx, y: it.cy, leader: null, rung: cand.rung }; break; }
+          const keptAlone = !cand.noSpill && !it.noSpill && Number.isInteger(it.keepLine) && cand.lines.length === 1;
+          /* B2671409 — `strip` ({ long, short }, px): a label that runs ALONG a rotated strip is judged in the strip's own
+             frame (text length against the strip's length, the line stack against its depth). The axis-aligned boxes used
+             otherwise let a label on a 30° row pass while its ends hung off the row into the truck court beside it. */
+          const fits = it.strip
+            ? (widthOf(cand.lines, it) <= it.strip.long && (cand.lines.length * it.lh <= it.strip.short || keptAlone))
+            : (w <= halfW * 2 && (h <= halfH * 2 || keptAlone));
+          if (fits) { chosen = { box, lines: cand.lines, x: it.cx, y: it.cy, leader: null, rung: cand.rung }; break; }
           if (!hideOverflow && !overflow) overflow = { box, lines: cand.lines, x: it.cx, y: it.cy, leader: null, rung: cand.rung };
         }
         continue;
@@ -319,7 +325,7 @@ const itemSig = (it) => [
   /* B548818 — measured widths are an INPUT to placement, so they belong in the memo key: two
      frames with identical text but different measured widths must not be merged. */
   it.textW ? Object.entries(it.textW).map(([k, v]) => `${k}=${v}`).join("|") : "-",
-  it.rot || 0, it.oneLine || "-", it.noLeader ? 1 : 0, it.hideOverflow ? 1 : 0, it.mustLabel ? 1 : 0, Number.isInteger(it.keepLine) ? it.keepLine : "-", it.importance,
+  it.rot || 0, it.oneLine || "-", it.noSpill ? 1 : 0, it.strip ? `${it.strip.long},${it.strip.short}` : "-", it.noLeader ? 1 : 0, it.hideOverflow ? 1 : 0, it.mustLabel ? 1 : 0, Number.isInteger(it.keepLine) ? it.keepLine : "-", it.importance,
   ringToken(it.ring), it.ringPpf, it.ringOrigin ? `${it.ringOrigin.x},${it.ringOrigin.y}` : "-",
   (it.lines || []).map(lineSig).join(""),
 ].join("");

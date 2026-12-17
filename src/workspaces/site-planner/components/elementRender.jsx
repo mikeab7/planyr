@@ -562,7 +562,10 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
             if (!left || !right) return null;
             return <polygon key={`xb${e.index}`} points={toPts([...left, ...right.slice().reverse()])} fill={BAND_FILL_TOKEN[e.band.type]} fillOpacity={BAND_FILL_OPACITY[e.band.type]} stroke="none" pointerEvents="none" />;
           };
-          const bandVisible = (e) => e.band.w * ppf >= XSEC_BAND_FILL_MIN_PX;
+          /* B2671412 — on an EXPORT pass the legibility gate reads the SHEET's px-per-foot (`lfPpf`), not the zoom the user happened to
+             be at: a 20′ median exported from a zoomed-out view is wide on paper and must print. On screen lfPpf is null → unchanged. */
+          const gatePpf = lfPpf || ppf;
+          const bandVisible = (e) => e.band.w * gatePpf >= XSEC_BAND_FILL_MIN_PX;
           const bandFillsIn = xsLayout.edges.filter((e) => bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
           const bandFillsOut = xsLayout.edges.filter((e) => !bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
           const markW = Math.max(0.8, lfK);
@@ -572,7 +575,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
             return <polyline key={key} points={toPts(line)} fill="none" stroke="#f2f2f2" strokeWidth={markW} strokeDasharray={style === "white-dash" ? `${8 * lfK} ${6 * lfK}` : undefined} pointerEvents="none" />;
           };
           const laneMarks = bandStripeMarksWithWidth(el.xsection)
-            .filter((m) => m.minBandFt * ppf >= XSEC_STRIPE_MIN_PX)
+            .filter((m) => m.minBandFt * gatePpf >= XSEC_STRIPE_MIN_PX)
             .map((m, i) => drawSeam(m.atOffset, `xm${i}`, m.style)).filter(Boolean);
           if (decoD && (bandFillsIn.length || laneMarks.length)) {
             rparts.push(
