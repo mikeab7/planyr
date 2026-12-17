@@ -26,6 +26,8 @@
 // element's axis-aligned frame (and the existing rot/ppf transform handles rotation), so
 // the geometry survives reload and rotation untouched.
 
+import { dockStairEveryOf } from "./dockStairs.js";
+
 const EPS = 1e-6;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const num = (v) => { const n = typeof v === "number" ? v : parseFloat(v); return Number.isFinite(n) ? n : null; };
@@ -107,6 +109,8 @@ export function resolveGridSettings(el, settings = {}) {
     bayMax,
     doorWidth: doorWidth.val,
     doorOC: doorOC.val,
+    // Dock-wall exit stairs (owner 2026-12-16) — plan-wide spacing, ft (0 = none); lib/dockStairs.js.
+    dockStairEvery: dockStairEveryOf(settings),
     overrides: {
       speedBay: speedBay.overridden,
       bayLengthTarget: bayLengthTarget.overridden,

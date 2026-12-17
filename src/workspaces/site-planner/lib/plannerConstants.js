@@ -577,6 +577,8 @@ export const DEFAULT_SETTINGS = {
   showRowLines: true,
   speedBay: 60, bayLengthTarget: 56, bayDepthTarget: 50, bayMin: 50, bayMax: 58,
   doorWidth: 9, doorOC: 12,
+  // Dock stairs (constraint #70): one exit stair on each dock wall per this many feet; each takes a door slot. 0 = none.
+  dockStairEvery: 100,
   typeStyles: {}, // user-set default colors per element type (Bluebeam-style defaults)
   // B750 — drainage overrides + remembered last check. drainsToHcfcdChannel / authorityId:
   // null = auto (use GIS detection); true/false or an authority id = the user's own answer,
