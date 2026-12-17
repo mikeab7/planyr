@@ -182,20 +182,31 @@ export const parcelDefaultStyle = (settings) => {
  * can never drift, and it is pure so the "existing plan renders byte-identically" guard is a
  * unit test rather than a screenshot.
  *
- * The defaults ARE today's look: weight 1.25, and `dashed` at that weight is exactly "7 6".
+ * `dashed` is a fixed long dash in screen pixels (see `setbackDashArray`), the same at every ordinary weight.
  */
 // 2026-12-17 thinner default (owner): 1.25 → 1, kept equal to LOOK_BUILTIN.setback.weightPx in parcelLook.js.
 export const SETBACK_LINE = { weight: 1, dash: "dashed" };
 
 const round3 = (n) => +n.toFixed(3);
-/** Line style name → SVG dash pattern, scaled off the line weight ("7 6" at the old 1.25 weight; "5.6 4.8" at today's built-in 1). */
+/**
+ * Line style name → SVG dash pattern, in SCREEN PIXELS.
+ *
+ * B2671417 (owner, 2026-12-17: "it ends up being short and thick instead of long and thin … different size
+ * dashes with two parcels that are next to each other"): the dash LENGTH no longer shrinks with the line
+ * weight. It used to be weight × 5.6, so a thinner line got shorter dashes and two neighbouring lots at
+ * different weights dashed differently. Now a dash is a fixed long-and-thin length that only GROWS for a
+ * heavy line (so a thick line never turns into a row of squares); every weight up to 2.4 px
+ * draws the identical pattern.
+ */
+export const SETBACK_DASH = { dash: 12, gap: 6 };
+const grow = (min, w, k) => round3(Math.max(min, w * k));
 export const setbackDashArray = (dash, weight) => {
   const w = weight != null ? weight : SETBACK_LINE.weight;
   if (dash === "solid") return undefined;
-  if (dash === "dotted") return `${round3(w)} ${round3(w * 2.4)}`;
-  if (dash === "dashdot") return [5.6, 3.2, 1, 3.2].map((m) => round3(w * m)).join(" ");
-  if (dash === "longdash") return `${round3(w * 11)} ${round3(w * 5)}`;
-  return `${round3(w * 5.6)} ${round3(w * 4.8)}`; // "dashed" — the historic ring
+  if (dash === "dotted") return `${round3(w)} ${grow(3, w, 2.4)}`;
+  if (dash === "dashdot") return `${grow(10, w, 5.6)} ${grow(4, w, 3.2)} ${grow(1.5, w, 1)} ${grow(4, w, 3.2)}`;
+  if (dash === "longdash") return `${grow(20, w, 11)} ${grow(7, w, 5)}`;
+  return `${grow(SETBACK_DASH.dash, w, 5)} ${grow(SETBACK_DASH.gap, w, 2.5)}`; // "dashed" — the setback ring
 };
 
 /**

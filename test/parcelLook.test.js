@@ -15,7 +15,7 @@ const THEME = { parcel: "#1d9e75", setback: "#7c3aed", ink: "#111111" };
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 describe("resolution: parcel override → workspace default → built-in", () => {
-  it("an untouched parcel with no default is the old look (2px solid, 1.25px dashed setback, theme colours)", () => {
+  it("an untouched parcel with no default is the built-in look (thinner since 2026-12-17: 1.5 solid boundary, 1 dashed setback, theme colours)", () => {
     const l = resolveParcelLook({ points: [] }, undefined, THEME);
     expect(l.boundary).toMatchObject({ color: THEME.parcel, weightPx: 1.5, dash: "solid", dashed: false });
     expect(l.setback).toMatchObject({ color: THEME.setback, weightPx: 1, dash: "dashed", dashed: true });

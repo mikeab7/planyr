@@ -35,6 +35,15 @@ export function printStrokeWidth(sw, sheetScale, opts = {}) {
   return desiredPt / (s * PT_PER_CENTI_INCH);
 }
 
+// B2671417 (2026-12-17): the factor a DASH PATTERN is scaled by on paper, the same for every stroke on the sheet —
+// the unclamped object-line ratio. Dashes follow the drawing, not each stroke's clamped print weight, so a line and
+// its casing stay in step and two lots' setback rings dash identically whatever their weights.
+export function printDashScale(sheetScale) {
+  const s = Number(sheetScale);
+  if (!(s > 0)) return 1;
+  return PRINT_WEIGHTS.objectPt / (PRINT_WEIGHTS.refSw * s * PT_PER_CENTI_INCH);
+}
+
 // The sheet-fit scale (centi-inches per viewBox unit) a clone of viewBox `w×h` gets
 // when nested into a plan box of `planW×planH` (centi-inches) with preserveAspectRatio
 // "meet". `min` because "meet" fits the limiting dimension. Pure → testable, and the
