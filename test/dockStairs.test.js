@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { DOCK_STAIR_EVERY_DEFAULT, dockStairEveryOf, pickDockStairs, splitDockStairs } from "../src/workspaces/site-planner/lib/dockStairs.js";
-import { dockMarkShapes, DOCK_MARK_DETAIL_PX, DOCK_SEAL_MIN_PX } from "../src/workspaces/site-planner/lib/dockMarks.js";
+import { dockMarkShapes, dockMarkTier, DOCK_MARK_DETAIL_PX, DOCK_MARK_FAR_PX } from "../src/workspaces/site-planner/lib/dockMarks.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ElNode, DockMarksNode, resolveElNeighbors } from "../src/workspaces/site-planner/components/elementRender.jsx";
@@ -61,42 +61,59 @@ describe("pickDockStairs / splitDockStairs", () => {
   });
 });
 
-describe("dockMarkShapes", () => {
-  const run = { doors: [6, 18], stairs: [30], doorWidth: 9, doorOC: 12 };
-  it("far out: seals only, never thinner than the minimum", () => {
-    const ppf = 0.1;
-    const sh = dockMarkShapes(run, ppf);
-    expect(sh.detail).toBe(false);
-    expect(sh.seals).toHaveLength(2);
-    expect(sh.bumpers).toHaveLength(0);
-    expect(sh.overhead).toHaveLength(0);
-    expect(sh.treads).toHaveLength(0);
-    const depth = Math.max(...sh.seals[0].map((p) => p[1]));
-    expect(depth * ppf).toBeGreaterThanOrEqual(DOCK_SEAL_MIN_PX - 1e-9);
-    expect(sh.stairs).toHaveLength(1);
+describe("dockMarkShapes (A · Fine lines, true scale)", () => {
+  const run = { doors: [6, 18, 42], stairs: [30], doorWidth: 9, doorOC: 12 };
+  const nearPpf = DOCK_MARK_DETAIL_PX / 12 + 0.1, midPpf = (DOCK_MARK_FAR_PX + 1) / 12, farPpf = (DOCK_MARK_FAR_PX - 1) / 12;
+  it("picks the tier from one door module's size on screen", () => {
+    expect(dockMarkTier(12, nearPpf)).toBe("near");
+    expect(dockMarkTier(12, midPpf)).toBe("mid");
+    expect(dockMarkTier(12, farPpf)).toBe("far");
   });
-  it("close in: bumpers, dashed overhead door inside the wall, stair treads", () => {
-    const ppf = DOCK_MARK_DETAIL_PX / 12 + 0.1;
-    const sh = dockMarkShapes(run, ppf);
-    expect(sh.detail).toBe(true);
-    expect(sh.bumpers).toHaveLength(4);
-    expect(sh.overhead).toHaveLength(2);
-    for (const l of sh.overhead) for (const [, v] of l) expect(v).toBeLessThan(0);
-    expect(sh.treads.length).toBeGreaterThan(0);
+  it("far out: no per-door marks, ONE fine line broken at each stair", () => {
+    const sh = dockMarkShapes(run, farPpf);
+    expect(sh.tier).toBe("far");
+    expect(sh.brackets).toHaveLength(0);
+    expect(sh.stairs).toHaveLength(0);
+    expect(sh.line).toHaveLength(2); // split by the one stair
+    expect(sh.line[0][1][0]).toBeLessThan(30);
+    expect(sh.line[1][0][0]).toBeGreaterThan(30);
+    expect(sh.line[0][0][0]).toBe(0);  // first door 6 - module/2
+    expect(sh.line[1][1][0]).toBe(48); // last door 42 + module/2
   });
-  it("the seal sits outside the wall and spans the door plus its lips", () => {
-    const sh = dockMarkShapes(run, 2);
-    const us = sh.seals[0].map((p) => p[0]), vs = sh.seals[0].map((p) => p[1]);
-    expect(Math.min(...vs)).toBe(0);
-    expect(Math.max(...us) - Math.min(...us)).toBeCloseTo(10);
+  it("nothing is held at a minimum screen size: marks are the same feet at every zoom", () => {
+    const a = dockMarkShapes(run, midPpf), b = dockMarkShapes(run, nearPpf * 10);
+    expect(a.brackets).toEqual(b.brackets);
+    expect(a.stairs).toEqual(b.stairs);
   });
-  it("the stair is one outline outside the wall", () => {
-    const sh = dockMarkShapes(run, 2);
-    for (const [, v] of sh.stairs[0]) expect(v).toBeGreaterThanOrEqual(0);
-    expect(sh.stairs[0].length).toBe(8);
+  it("a door is an open bracket outside the wall spanning the door leaf", () => {
+    const sh = dockMarkShapes(run, midPpf);
+    expect(sh.brackets).toHaveLength(3);
+    const br = sh.brackets[0];
+    expect(br).toHaveLength(4);
+    expect(br[0][1]).toBe(0); expect(br[3][1]).toBe(0);
+    expect(br[3][0] - br[0][0]).toBeCloseTo(9);
+    for (const [, v] of br) expect(v).toBeGreaterThanOrEqual(0);
   });
-  it("nothing for a bad view", () => {
-    expect(dockMarkShapes(run, 0).seals).toEqual([]);
+  it("a stair runs along the wall inside its own door slot: landing + flight; treads and arrow only near", () => {
+    const mid = dockMarkShapes(run, midPpf);
+    expect(mid.stairs).toHaveLength(2);
+    expect(mid.treads).toHaveLength(0);
+    expect(mid.arrows).toHaveLength(0);
+    const us = mid.stairs.flat().map((p) => p[0]);
+    expect(Math.min(...us)).toBeGreaterThanOrEqual(30 - 6);
+    expect(Math.max(...us)).toBeLessThanOrEqual(30 + 6);
+    for (const [, v] of mid.stairs.flat()) expect(v).toBeGreaterThanOrEqual(0);
+    const near = dockMarkShapes(run, nearPpf);
+    expect(near.detail).toBe(true);
+    expect(near.treads.length).toBeGreaterThan(0);
+    expect(near.arrows.length).toBe(2);
+  });
+  it("no stairs: the far line is one unbroken run", () => {
+    expect(dockMarkShapes({ ...run, stairs: [] }, farPpf).line).toHaveLength(1);
+  });
+  it("nothing for a bad view or an empty run", () => {
+    expect(dockMarkShapes(run, 0).brackets).toEqual([]);
+    expect(dockMarkShapes({ doors: [], stairs: [], doorWidth: 9, doorOC: 12 }, 2).line).toEqual([]);
   });
 });
 
@@ -119,7 +136,7 @@ describe("dock marks on the canvas and in the editable PDF", () => {
     expect((on.match(/data-dock-stairs/g) || []).length).toBe(2); // one stair path per dock wall
     const off = render({ showDocks: true, showGrid: true, dockStairEvery: 0 });
     expect(off).not.toContain("data-dock-stairs");
-    expect(off).toContain("data-dock-seals");
+    expect(off).toContain("data-dock-doors");
   });
   it("draws nothing with docks hidden", () => {
     expect(render({ showDocks: false, showGrid: true })).not.toContain("data-dock-marks");
