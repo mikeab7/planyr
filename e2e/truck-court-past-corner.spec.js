@@ -54,6 +54,7 @@ for (const deg of [0, 315]) for (const end of ["plus", "minus"]) {
     await dragWallLayerEnd(page, await hostOf(page), side, court0, end, -120);           // grow OUT past the corner
     await expect.poll(() => over(page, isCourt, side), { message: "the court runs past the corner" }).toBeGreaterThan(60);
     expect(await heldEnd(page, isCourt, side, end), "only the GRABBED end moves; the other end stays put").toBe(held0);
+    await expect(page.getByText(/Largest allowed is/), "a length dragged past the corner is not flagged as too long").toHaveCount(0);
     const grown = await over(page, isCourt, side);
     await expect.poll(() => over(page, isTrailer, side), { message: "its trailer parking follows" }).toBe(grown);
     expect(await heldEnd(page, isTrailer, side, end), "the trailer parking keeps the same held end").toBe(held0);

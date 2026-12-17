@@ -1,4 +1,4 @@
-/* Parking islands (owner, 2026-12-16; constraint #70) — the car-parking Properties panel's manual Islands dropdown (layout B). Off by default; picking a kind
+/* Parking islands (owner, 2026-12-16; constraint #71) — the car-parking Properties panel's manual Islands dropdown (layout B). Off by default; picking a kind
  * draws planted islands in place of stalls, drops the Stalls count by exactly the island slots, undoes in one step, survives a reload, follows a resize and a
  * rotation, and None gives the full field back. Plain canvas/panel UI, logged out. Verify: sandbox + live. */
 import { test, expect } from "@playwright/test";

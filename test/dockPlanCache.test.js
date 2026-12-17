@@ -92,6 +92,10 @@ describe("the dock plan is a pure function of (element, settings) — the premis
  * the next module-scope declaration. Everything inside it runs once per element per frame. */
 const renderStart = SP.indexOf("function renderElPx(");
 const renderBlock = SP.slice(renderStart, SP.indexOf("\n/* ---- ElNode", renderStart));
+/* constraint #70 (2026-12-16) — dock doors and stairs now draw in their own after-everything pass, `renderDockMarks`,
+ * so the door solve it reads is asserted there; `renderElPx` no longer draws doors at all. */
+const marksStart = SP.indexOf("export function renderDockMarks(");
+const marksBlock = SP.slice(marksStart, SP.indexOf("\nexport const DockMarksNode", marksStart));
 
 /* `resolveElNeighbors` + `resolveDockPlan` are the once-per-model-change tier. */
 const resolveStart = SP.indexOf("function resolveElNeighbors(");
@@ -109,7 +113,8 @@ describe("the wiring — a re-introduced per-frame solve is invisible to every o
 
   it("renderElPx reads the RESOLVED plan rather than solving one per frame", () => {
     expect(renderBlock).toContain("nb.dockPlan");
-    expect(renderBlock).toContain("plan.runs[s]");
+    expect(marksBlock).toContain("(nb && nb.dockPlan) || resolveDockPlan(");
+    expect(marksBlock).toContain("runs = plan.runs");
   });
 
   it("the only computeBuildingGrid / dockDoorRun calls left in renderElPx are the total-function fallback", () => {
@@ -124,10 +129,11 @@ describe("the wiring — a re-introduced per-frame solve is invisible to every o
      * building is gone entirely; a second call appearing here is the regression. */
     expect(grids.length).toBe(1);
     expect(renderBlock).toContain("computeBuildingGrid({ length: L, depth: D");
-    /* TWO `dockDoorRun` calls remain: the reshape path's, and the guarded fallback. */
-    expect(runs.length).toBe(2);
-    expect(renderBlock).toContain("plan.runs[s] || dockDoorRun(");
-    expect(renderBlock).toContain("(nb && nb.dockPlan) || resolveDockPlan(");
+    /* constraint #70: renderElPx draws no doors any more, so it solves none. The dock-marks pass reads the resolved plan for a
+     * settled building and solves per frame ONLY on the live-reshape path (one `dockDoorRun` call). */
+    expect(runs.length).toBe(0);
+    expect((marksBlock.match(/dockDoorRun\(/g) || []).length).toBe(1);
+    expect(marksBlock).toContain("(nb && nb.dockPlan) || resolveDockPlan(");
     /* THE SHARP ONE: the exact unconditional per-frame solve that this item removed. Its return
      * would restore the defect with the picture unchanged and nothing else to notice. */
     expect(renderBlock).not.toContain("computeBuildingGrid({ length: footprintLength(el)");
