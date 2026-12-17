@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "f85ffae13",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging main [CI-authored by run 50184785656 on f85ffae13222f5e04c1f43556125594a9467aadf]"
       }
     }
   }
