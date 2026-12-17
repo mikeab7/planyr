@@ -45,7 +45,7 @@ import { CURB_STROKE_MIN_PX, DOCK_MARK_INK, DOCK_STAIR_FILL, GRID_FLEX, GRID_LIN
 // so a printed pond's contour tier is a function of the plan and the paper, never of the zoom
 // the user was at. The sub-pixel ring gate rides it too — an export dropped or grew contour
 // paths with the zoom before this (the paths 44 → 96 half of the V481(f) report).
-function pondContourEls(el, f2p, ppf, keyPfx = "", lf = null) {
+function pondContourEls(el, f2p, ppf, keyPfx = "", lf = null, flatFill = false) {
   const lfPpf = lf && lf.ppf > 0 ? lf.ppf : ppf;
   const lfK = lf && lf.k > 0 ? lf.k : 1;
   if (el.type !== "pond") return [];
@@ -70,7 +70,8 @@ function pondContourEls(el, f2p, ppf, keyPfx = "", lf = null) {
     lv.rings.forEach((r, ri) => {
       const d = toPath(r);
       if (lv.isWater) {
-        out.push(<path key={`${keyPfx}wf${idx}_${ri}`} d={d} fill="#3E7C8C" fillOpacity={0.16} stroke="none" pointerEvents="none" />);
+        // A CHOSEN pond fill paints exactly (constraint #71): the water-surface tint would shift it, the ring outlines stay.
+        if (!flatFill) out.push(<path key={`${keyPfx}wf${idx}_${ri}`} d={d} fill="#3E7C8C" fillOpacity={0.16} stroke="none" pointerEvents="none" />);
         out.push(<path key={`${keyPfx}w${idx}_${ri}`} d={d} fill="none" stroke="#2C5D6B" strokeWidth={2} opacity={0.95} pointerEvents="none" data-contour="water" />);
       } else if (lv.isBottom) {
         out.push(<path key={`${keyPfx}b${idx}_${ri}`} d={d} fill="none" stroke="#2C5D6B" strokeWidth={1.75} strokeDasharray="4 3" opacity={0.9} pointerEvents="none" data-contour="bottom" />);
@@ -453,7 +454,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           </g>
         )}
         {ghostPath && ghostEl("ghost")}
-        {el.type === "pond" && pondContourEls(el, f2p, f2p({ x: 1, y: 0 }).x - f2p({ x: 0, y: 0 }).x, "pc", lf)}
+        {el.type === "pond" && pondContourEls(el, f2p, f2p({ x: 1, y: 0 }).x - f2p({ x: 0, y: 0 }).x, "pc", lf, !st.cartoWater)}
       </g>
     );
   }
@@ -779,7 +780,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   if (ghostPath) parts.push(<g key="ghost" transform={`rotate(${-el.rot} ${c.x} ${c.y})`}>{ghostEl("g")}</g>);
   // Stage contours: built from elCorners (world feet, rotation baked in), so counter-rotate
   // this branch's el.rot group — same trick as the ghost — to land them true on the basin.
-  if (el.type === "pond") parts.push(<g key="pondc" transform={`rotate(${-(el.rot || 0)} ${c.x} ${c.y})`}>{pondContourEls(el, f2p, ppf, "pc", lf)}</g>);
+  if (el.type === "pond") parts.push(<g key="pondc" transform={`rotate(${-(el.rot || 0)} ${c.x} ${c.y})`}>{pondContourEls(el, f2p, ppf, "pc", lf, !st.cartoWater)}</g>);
 
   /* NEW-2 — GEOMETRY LOD for stall striping. The N per-stall <line>s become the N subpaths of
    * ONE <path>: identical coordinates, identical stroke, same rasteriser, same pass — so the
