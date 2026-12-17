@@ -24751,7 +24751,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         </div>
                         {explodePiecesOf(selEl).length >= 2 &&
                           <button data-testid="split-parking" title="Explode this field into its individual stall rows + drive aisles" style={{ ...chip, width: "100%", marginTop: 2, marginBottom: 6 }} onClick={() => splitParkingRows(selEl)}>Split rows/aisles</button>}
-                        {/* Parking islands (owner pick 2026-12-16, layout B "Pick the kind"; constraint #71): MANUAL ONLY. None by default on every field; nothing
+                        {/* Parking islands (owner pick 2026-12-16, layout B "Pick the kind"; constraint #72): MANUAL ONLY. None by default on every field; nothing
                             reads a city rule. One box whose label and unit follow the kind, an ends checkbox, and a readout so the owner checks a code himself. */}
                         {(() => {
                           const isl = islandSpec(pc);
