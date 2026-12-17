@@ -538,6 +538,7 @@ import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trai
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
 import { useDrainageCheck } from "./lib/useDrainageCheck.js";
 import { useParcelIdentifyState, useParcelIdentify } from "./lib/useParcelIdentify.js";
+import { countLiveAdded } from "./lib/identifyAddedCount.js";
 import { usePrintState, usePrintHandlers } from "./lib/usePrintCompose.js";
 import { BuildingNumberConflict, BuildingFootprintSection, BuildingLoadingSection, BuildingStructureSection, BuildingAppearanceSection } from "./components/BuildingInspectorSections.jsx";
 import { EasementInspector, NeutralMarkupInspector } from "./components/MarkupInspector.jsx";
@@ -20614,7 +20615,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         gsSettings={gsSettings}
         gsShrinkPct={gsShrinkPct}
         gsTarget={gsTarget}
-        identAdded={identAdded}
+        identAdded={countLiveAdded(identifyAddedRef.current, parcels)}
         identifyMode={identifyMode}
         identifyRes={identifyRes}
         impPct={impPct}
