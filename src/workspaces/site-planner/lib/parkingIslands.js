@@ -89,3 +89,22 @@ export function islandAreaOf(L) {
   if (!L || !L.islands || !L.islands.size) return 0;
   return L.islands.size * L.bands.length * L.pitch * L.rowDepth;
 }
+
+/**
+ * The islands of a `carStalls` layout as drawn BLOCKS, in the field's local feet: [{ x0, x1, y0, y1, rows }].
+ * Two stall rows that meet back to back (one row's far edge is the next row's near edge, no aisle between) share ONE island that runs
+ * through both rows (owner, 2026-12-17: "islands back to back should run together"); touching island slots in a row read as one wider island.
+ */
+export function islandBlocks(L) {
+  if (!L || !L.islands || !L.islands.size || !L.bands || !L.bands.length) return [];
+  const spans = islandSpans(L.islands);
+  const bands = [...L.bands].sort((a, b) => a.y - b.y);
+  const groups = [];
+  for (const b of bands) {
+    const g = groups[groups.length - 1];
+    if (g && Math.abs(g.y1 - b.y) < 1e-6) { g.y1 = b.y + b.depth; g.rows++; } else groups.push({ y0: b.y, y1: b.y + b.depth, rows: 1, pitch: b.pitch });
+  }
+  const out = [];
+  for (const g of groups) for (const { k0, k1 } of spans) out.push({ x0: k0 * g.pitch, x1: (k1 + 1) * g.pitch, y0: g.y0, y1: g.y1, rows: g.rows });
+  return out;
+}

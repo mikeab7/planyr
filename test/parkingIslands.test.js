@@ -103,3 +103,24 @@ describe("a road-trimmed field keeps the owner's islands", () => {
     expect(net.stallClips.get && net.stallClips.get("F")).toBeFalsy();
   });
 });
+
+describe("islandBlocks — back-to-back rows share one island", () => {
+  it("a 7-row field (3 back-to-back pairs + 1 single row) draws 4 island bands per column, not 7", async () => {
+    const { islandBlocks } = await import("../src/workspaces/site-planner/lib/parkingIslands.js");
+    const L = carStalls(700, 236, { ...S, islands: { kind: "perRow", value: 3, ends: false } });
+    expect(L.bands.length).toBe(7);
+    const blocks = islandBlocks(L);
+    expect(blocks.length).toBe(4 * 3);
+    expect(blocks.filter((b) => b.rows === 2).length).toBe(3 * 3);
+    for (const b of blocks.filter((b) => b.rows === 2)) expect(b.y1 - b.y0).toBeCloseTo(40, 6);
+  });
+  it("the aisle-first flip still pairs the back-to-back rows", async () => {
+    const { islandBlocks } = await import("../src/workspaces/site-planner/lib/parkingIslands.js");
+    const L = carStalls(700, 236, { ...S, flipDepth: true, islands: { kind: "perRow", value: 3, ends: false } });
+    expect(islandBlocks(L).filter((b) => b.rows === 2).length).toBe(9);
+  });
+  it("no islands ⇒ no blocks", async () => {
+    const { islandBlocks } = await import("../src/workspaces/site-planner/lib/parkingIslands.js");
+    expect(islandBlocks(carStalls(700, 236, S))).toEqual([]);
+  });
+});

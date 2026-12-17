@@ -25,7 +25,7 @@ import { rowSideLine } from "../lib/roadRowBand.js";
 import { offsetPolyline } from "../lib/metesAndBounds.js";
 import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
-import { islandSpans } from "../lib/parkingIslands.js";
+import { islandBlocks } from "../lib/parkingIslands.js";
 import { ringsPathD, ringMinusTrim, ISLAND_NOSE_FT } from "../lib/parkingRoadTrim.js";
 import { roadTravelWidth } from "../lib/siteModel.js";
 import { roadRowLabelPlace } from "../lib/roadRowLabel.js";
@@ -811,21 +811,40 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     /* Parking islands (owner, 2026-12-16; lib/parkingIslands.js): the field's own manual islands are slots the stall rows skip, exactly like a road-clipped
      * stall, so each row breaks into runs at them. Untrimmed, each island is painted here as a planted, curbed cell with a tree; a road-trimmed field's
      * islands are already in the trim's planted rings (park-trim-island) above. */
-    let clipSet = roadClip;
+    let clipSet = roadClip, islandsNode = null;
     if (cs.islands && cs.islands.size) {
       clipSet = new Set(roadClip || []);
       cs.bands.forEach((b, i) => cs.islands.forEach((k) => clipSet.add(`${i}:${k}`)));
       if (!roadTrim) {
         const landStyle = elStyle({ type: "landscape" }, settings);
-        const nose = Math.min(ISLAND_NOSE_FT, cs.pitch / 2) * ppf;
-        const isl = [], trees = [];
-        cs.bands.forEach((b) => islandSpans(cs.islands).forEach(({ k0, k1 }) => {
-          const x = tl.x + k0 * b.pitch * ppf, y = tl.y + b.y * ppf, iw = (k1 - k0 + 1) * b.pitch * ppf, ih = b.depth * ppf;
-          isl.push(<rect key={`isl${b.y}_${k0}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} stroke={landStyle.stroke} strokeWidth={0.6} />);
-          const r = Math.min(3.6 * ppf, Math.min(iw, ih) * 0.4);      // one tree per island
-          if (r * 2 >= 2) trees.push(<circle key={`ist${b.y}_${k0}`} cx={x + iw / 2} cy={y + ih / 2} r={r} fill={landStyle.stroke} stroke="none" />);
-        }));
-        parts.push(<g key="islands" data-testid="park-island" data-el-id={el.id} pointerEvents="none">{isl}{trees}</g>);
+        const art = [];
+        const look = (typeof globalThis !== "undefined" && globalThis.__planyrIslandLook) || "A";   // TEMP (mockup captures): removed once the owner picks a look
+        islandBlocks(cs).forEach((bk, bi) => {
+          const x = tl.x + bk.x0 * ppf, y = tl.y + bk.y0 * ppf, iw = (bk.x1 - bk.x0) * ppf, ih = (bk.y1 - bk.y0) * ppf;
+          const nose = look === "D" ? Math.min(ISLAND_NOSE_FT * ppf, iw / 2) : iw / 2;          // a full round nose on each aisle end
+          const rowH = ih / bk.rows;
+          const treesAt = look === "A" ? [y + ih / 2] : Array.from({ length: bk.rows }, (_, r) => y + rowH * (r + 0.5));
+          if (look === "C") {
+            const inset = Math.min(0.6 * ppf, iw / 6);
+            art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} fillOpacity={0.55} stroke={landStyle.stroke} strokeWidth={0.9} />);
+            if (inset > 0.4) art.push(<rect key={`isc${bi}`} x={x + inset} y={y + inset} width={iw - 2 * inset} height={ih - 2 * inset} rx={Math.max(0, nose - inset)} ry={Math.max(0, nose - inset)} fill="none" stroke={landStyle.stroke} strokeWidth={0.5} />);
+            treesAt.forEach((cy, ti) => {
+              const r = Math.min(iw * 0.42, rowH * 0.42);
+              if (r < 1.5) return;
+              art.push(<circle key={`ist${bi}_${ti}`} cx={x + iw / 2} cy={cy} r={r} fill="none" stroke={landStyle.stroke} strokeWidth={0.6} />);
+              art.push(<path key={`isx${bi}_${ti}`} d={`M${x + iw / 2 - r * 0.5},${cy}H${x + iw / 2 + r * 0.5}M${x + iw / 2},${cy - r * 0.5}V${cy + r * 0.5}`} stroke={landStyle.stroke} strokeWidth={0.5} />);
+            });
+            return;
+          }
+          art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} stroke={landStyle.stroke} strokeWidth={0.8} />);
+          treesAt.forEach((cy, ti) => {
+            const r = look === "B" ? Math.min(iw * 0.62, rowH * 0.45) : Math.min(iw * 0.4, ih * 0.4);   // B: the canopy spreads past the curb, as a tree does
+            if (r < 1.5) return;
+            art.push(<circle key={`ist${bi}_${ti}`} cx={x + iw / 2} cy={cy} r={r} fill={landStyle.stroke} fillOpacity={look === "B" ? 0.55 : 0.9} stroke={landStyle.stroke} strokeWidth={0.6} />);
+            if (look === "B" && r > 4) art.push(<circle key={`istk${bi}_${ti}`} cx={x + iw / 2} cy={cy} r={Math.max(0.8, r * 0.12)} fill={landStyle.stroke} />);
+          });
+        });
+        islandsNode = <g key="islands" data-testid="park-island" data-el-id={el.id} pointerEvents="none">{art}</g>;   // painted after the stall lines, so a tree reads on top
       }
     }
     cs.bands.forEach((b, i) => {
@@ -845,6 +864,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       });
     });
     if (segs.length) parts.push(<path key="bdiv" d={segmentsPath(segs)} fill="none" stroke={st.stroke} strokeWidth={0.5} />);
+    if (islandsNode) parts.push(islandsNode);
     if (roadTrim) roadTrim.lines.forEach(([a, b], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`a${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" />); });
     else cs.aisles.forEach((a, i) =>
       parts.push(<line key={`a${i}`} x1={tl.x} y1={tl.y + (a.y0 + a.y1) / 2 * ppf} x2={tl.x + w} y2={tl.y + (a.y0 + a.y1) / 2 * ppf} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" />));
