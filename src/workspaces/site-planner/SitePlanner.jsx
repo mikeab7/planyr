@@ -24876,7 +24876,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         }}
                         overall={{
                           length: curLen,
-                          maxLength: chain ? (i === 1 ? faceLen : undefined) : undefined,
+                          maxLength: chain ? (i === 1 && !selEl.alongPast ? faceLen : undefined) : undefined,
                           onLength: (n) => (chain ? (b && side ? setDockLayerLength(selEl, b, side, n) : null) : resizeSelEl({ w: n })),
                           isFull: chain && b && side ? lengthIsFull(curLen, faceLen) : null,
                           onFullWall: () => { if (chain && b && side) setDockLayerLength(selEl, b, side, Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
@@ -24961,7 +24961,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         size={{
                           depth: b && side ? Math.round(zoneDepthOf(selEl, b, side, i)) : zoneDepthShown(selEl, i),
                           onDepth: (n2) => (b && side ? setDockLayerDepth(selEl, b, side, n2) : null),
-                          length: curLen, maxLength: i === 0 ? faceLen : wallLen,
+                          length: curLen, maxLength: selEl.alongPast ? undefined : (i === 0 ? faceLen : wallLen),   // a length DRAGGED past the corner (alongPast) is kept as dragged: no "Largest allowed" warning
                           isFull: lengthIsFull(curLen, faceLen),
                           onLength: (n2) => (b && side ? setDockLayerLength(selEl, b, side, n2) : null),
                           onFullWall: () => { if (b && side) setDockLayerLength(selEl, b, side, i === 0 || Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
