@@ -454,9 +454,12 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     // B617 zoom-scaled `strokeZoom(...)` / `dashZoom(...)` on this ring is deliberately GONE. Colour / weight /
     // dash resolve through `lookOf` (parcel override → workspace default → built-in).
     expect(src).toMatch(/const lkP = lookOf\(pc\), lkS = lkP\.setback;/);
-    // B966627 — a defaulted ring still paints sparser than one someone set (LOUD-FAILURE).
+    // B966627 — a defaulted ring is still marked (the group's 0.65 opacity), but B2671417 (2026-12-17) retired its
+    // separate short "2 5" dash: neighbouring lots (a split child beside its sibling) must dash identically.
     expect(src).toMatch(/const explicit = parcelSetbacksExplicit\(pc\);/);
-    expect(src).toMatch(/const dash = explicit \|\| lkP\.from\.setback\.dashed !== "builtin" \? sbs\.dash : "2 5";/);
+    expect(src).toMatch(/const dash = sbs\.dash;/);
+    expect(src).not.toMatch(/sbs\.dash : "2 5"/);
+    expect(src).toMatch(/<g key=\{`sb\$\{pc\.id\}`\} opacity=\{explicit \? 1 : 0\.65\}>/);
     expect(src).toMatch(/stroke=\{sbs\.stroke\} strokeWidth=\{sbs\.weight\} strokeDasharray=\{dash\}/);
     expect(src).not.toMatch(/strokeWidth=\{1\.25\} strokeDasharray="7 6"/);
     // the B617-sibling dashes fold through dashZoom too (markup source, easement/deed spines)
