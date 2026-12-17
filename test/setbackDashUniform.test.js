@@ -37,4 +37,11 @@ describe("setback dashes are uniform", () => {
     expect(printDashScale(0)).toBe(1);
     expect(printDashScale(NaN)).toBe(1);
   });
+  it("legacy line styles (dotted, dash-dot, long dash) also keep a floor, so a thin line never turns stubby", () => {
+    for (const style of ["dotted", "dashdot", "longdash"]) {
+      const thin = setbackDashArray(style, 0.25), base = setbackDashArray(style, 1.25);
+      if (style === "dotted") { expect(thin.split(" ")[1]).toBe("3"); continue; }
+      expect(thin).toBe(base); // thin weights share the default weight's pattern
+    }
+  });
 });
