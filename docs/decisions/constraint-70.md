@@ -20,7 +20,20 @@ Guards: `test/dockStairs.test.js`, `test/dockPlanCache.test.js` (the marks pass 
 Michael, 2026-12-17, on the shipped wall marks (PII-III Walmart copy, Goose Creek): "give me options on how the dock stairs and doors should look, this is better, but needs improvement", then with a whole-site screenshot: "like see how long they look when i zoom out, doesnt make sense". Cause: the seal was held at a minimum screen size (`DOCK_SEAL_MIN_PX`) and its lips nearly closed the gaps, so far out the doors became a heavy dashed band much deeper than any real dock seal. Four true-scale looks were rendered on the real app (laptop and phone, light and dark, five zooms; artifact https://claude.ai/artifact/U7MjJHNK8ZqzZGQS8utLTB): A fine lines, B grey seal band + safety-yellow stairs, C heavy broker dock wall with door knock-outs, D civil-sheet ticks with a man-door swing and nothing drawn far out. He picked **A · Fine lines**.
 
 - `lib/dockMarks.js` (pure, wall coordinates): `dockMarkTier(doorOC, ppf)` = far (< `DOCK_MARK_FAR_PX` per door module) / mid / near (≥ `DOCK_MARK_DETAIL_PX`). Nothing is clamped to a screen size.
-- Mid and near: each door an open bracket 2.5 ft deep on the wall face spanning the leaf; each stair a landing and a flight running ALONG the wall inside its own 12 ft door slot. Near adds the treads and a "down" arrow.
+- Mid and near: each door an open bracket 2.5 ft deep on the wall face spanning the leaf; each stair a landing and a flight running ALONG the wall inside its own 12 ft door slot (SUPERSEDED same day: perpendicular, see the amendment below). Near adds the treads and a "down" arrow.
 - Far: no per-door marks; one fine line 2.5 ft off the wall spanning the run, broken 4 ft either side of each stair, so the stair spacing still reads.
 - Hooks: `data-dock-doors` (brackets), `data-dock-line` (far line), `data-dock-stairs`; the `data-dock-seals` hook is gone. The editable PDF still lifts the whole `data-dock-marks` group as one "Dock doors" Stamp; counts, yield and KMZ are unchanged (drawing only).
 - NOT chosen (round 2): B, C, D.
+
+## Amendment 2026-12-17 (later the same day): stairs run PERPENDICULAR to the wall
+
+Owner, verbatim: "All right, so the dock stairs are showing as running like parallel to the length of the building, and that's not
+how dock stairs on industrial buildings work because you would lose more space than you need to, so let's fix that."
+
+- Each stair is now drawn STRAIGHT OUT from the dock wall: a 5 ft x 5 ft landing at the man door, then a 4 ft wide flight running
+  7 ft out into the truck court (about 7 risers down from dock height). It uses 5 ft of wall instead of the whole 12 ft module.
+  Near tier: treads run across the flight (parallel to the wall) and the "down" arrow points straight out. Far tier unchanged
+  (the fine line breaks at each stair).
+- The door count is unchanged: a stair still takes its door slot. With the default 9 ft doors at 12 ft on centre the gap between
+  seals is 3 ft, too narrow for a stair, so it cannot slip between two doors. `lib/dockStairs.js` is untouched.
+- Geometry constant `DOCK_STAIR` in `lib/dockMarks.js`; guard `test/dockStairs.test.js` ("runs STRAIGHT OUT from the wall").
