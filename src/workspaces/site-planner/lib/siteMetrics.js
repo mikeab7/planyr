@@ -16,6 +16,7 @@
  * pre-existing name collision in this codebase; do not confuse the two.
  */
 import { islandAreaOf } from "./parkingIslands.js";
+import { pavingCarveOf } from "./pavingCarve.js";
 import { dissolvedParcelSqft } from "./polyClip.js";
 import { detentionStorage } from "./pondGeom.js";
 import { DOGEAR_W, DOGEAR_D } from "./dogEar.js";
@@ -82,7 +83,8 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
         if (Math.abs((horiz ? e.w : e.h) - DOGEAR_W) > 0.5 || Math.abs((horiz ? e.h : e.w) - DOGEAR_D) > 0.5) bumpsUniform = false;
       }
     }
-    else if (e.type === "paving" || e.type === "sidewalk" || e.type === "road") paving += a + curb;
+    else if (e.type === "paving") { const cv = pavingCarveOf(e, els); paving += Math.max(0, a - (cv ? cv.area : 0)) + curb; }   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
+    else if (e.type === "sidewalk" || e.type === "road") paving += a + curb;
     /* NEW-1 (2026-11-24) — a field a road trims (lib/parkingRoadTrim.js) is paved only where its pavement is drawn: its islands are landscape, the part under
      * the road is the road's. */
     else if (e.type === "parking") { const tr = fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).trim; parkArea += (tr ? tr.pavedArea : a - (e.points ? 0 : islandAreaOf(carStalls(e.w, e.h, cfgOf(e))))) + curb; stalls += e.points ? estStalls(a, settings) : (effectiveStallCount(fieldInside, e, settings) ?? carStalls(e.w, e.h, cfgOf(e)).count); }   // a field's own parking islands are planted, not paved (lib/parkingIslands.js)
@@ -96,9 +98,8 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
       maxPondDepthFt = Math.max(maxPondDepthFt, det.depth ?? 8);
     }
   });
-  // No bump/court de-double-count: the truck court's wall-length span is trimmed to the clear face
-  // BETWEEN the corner bump-outs, so the court's paving area already excludes the bump footprint.
-  // The bump itself is type "building", already counted in `bldg`.
+  // Court / bump-out de-double-count: a court DRAGGED PAST the corner (`alongPast`) can reach over a bump-out, so its paving area is
+  // less whatever building ground it shares (pavingCarveOf above). The bump itself is type "building", counted once in `bldg`.
   const impervious = bldg + paving + parkArea + trailArea;
   const cov = siteSqft ? (bldg / siteSqft) * 100 : 0;
   const impPct = siteSqft ? (impervious / siteSqft) * 100 : 0;

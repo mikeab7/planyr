@@ -169,7 +169,7 @@ were split out of this file.
 <!--constraint:26-->
 26. **(2026-10-20) The Food restaurant panel is the approved mockup: the DISH LIST IS THE ORDER** ("i like it all as is, send it"). **Do not bring back** the "THE ORDER" card + Copy, "Best dish:", VISITS/COST tiles, Sort, per-row ⋮ or eat-again circle; one rating precision (`restaurantPanel.formatRating`) (B2365312).
 <!--constraint:27-->
-27. **(2026-10-20) While the Parcels tool is up the parcels are the TOP of the drawing** ("show above anything"): `mapStack.parcelsOnTop`, RENDER ORDER only, nothing stored, no toggle, the PDF/PNG sheet keeps normal order (B2370480).
+27. **(2026-10-20) While the Parcels tool is up the parcels are the TOP of the drawing** ("show above anything"): `mapStack.parcelsOnTop`, RENDER ORDER only, nothing stored, no toggle, the PDF/PNG sheet keeps normal order (B2370480). **AMENDED 2026-12-16: a parcel's colour FILL is NOT on top; it always stays under every site element** ("I filled a parcel and tried putting my building elements above it … the parcel takes precedent"); only the lot's lines, setback ring and pick tint jump to the front. e2e **parcels-in-front** (fill test).
 <!--constraint:28-->
 28. **(2026-10-20) In the editable PDF ("Flatten markups" OFF) every drawn site element is an editable annotation** (roads, ponds, paving, parking, trailer parking, sidewalks…) with plain-word Subjects; page content (aerial, parcels, GIS layers, overlays, title block, scale bar, north arrow) stays; anything left printed says why (B2384528).
 <!--constraint:29-->
