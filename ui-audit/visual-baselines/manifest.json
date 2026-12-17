@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "30f26e436",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (the demo plan ring was the short defaulted 2/5 dash) [CI-authored by run 50183206373 on 30f26e436c0c10bc5b052bff768c7ac5f07e485a]"
       }
     }
   }
