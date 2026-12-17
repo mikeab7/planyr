@@ -111,8 +111,19 @@ export const typeStyle = (type, settings) => {
   return { ...TYPE[type], ...over };
 };
 
+/* A fill the person CHOSE (on the element, a project/account default, or an eyedropper match) must paint as exactly
+ * that colour. The built-in textures (landscape hatch lines, trailer diagonals, sidewalk dots, the pond's radial
+ * water gradient) are inked over / instead of the fill in fixed colours, so over a chosen fill they darken or replace
+ * it and a colour matched to something else visibly stops matching (Michael, 2026-12-17, Goose Creek overlay match).
+ * So a chosen fill is flat; the textures stay on the unchanged built-in colour. */
+export const fillIsChosen = (type, fill) => {
+  const d = TYPE[type] && TYPE[type].fill;
+  return !!fill && !!d && String(fill).trim().toLowerCase() !== d.toLowerCase();
+};
+
 export const elStyle = (el, settings) => {
   const base = typeStyle(el.type, settings);
+  const flat = fillIsChosen(el.type, el.fill ?? base.fill);
   return {
     label: base.label,
     fill: el.fill ?? base.fill,
@@ -129,9 +140,9 @@ export const elStyle = (el, settings) => {
     strokeWidthSet: el.strokeWidth ?? base.strokeWidth ?? null,
     weight: el.strokeWidth ?? base.strokeWidth ?? base.weight ?? 1,
     shadow: !!base.shadow,
-    hatch: !!base.hatch,
-    cartoWater: !!base.cartoWater,
-    pattern: base.pattern || null,
+    hatch: !!base.hatch && !flat,
+    cartoWater: !!base.cartoWater && !flat,
+    pattern: flat ? null : (base.pattern || null),
   };
 };
 
