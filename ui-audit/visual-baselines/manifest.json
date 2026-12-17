@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "f18bbf464",
-        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
+        "approvedCommit": "5cc8b097e",
+        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
       }
     }
   }
