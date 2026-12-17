@@ -140,7 +140,8 @@ import { siteAnchorLatLon } from "./lib/siteAnchor.js";
 import { pinStacks, pinStacksSig, pinPlacement, placedAnchor, pinStackHtml, isStackBadgePress } from "./lib/pinCluster.js";
 // B1923744 — the pure zoom-gate/filter/reproject-outcome half of "draw the record's own active
 // parcel boundary alongside the pin at close zoom" (see the render site below for the Leaflet half).
-import { showActiveParcelAt, activeDrawParcels, reprojectParcelRing } from "./lib/activeParcelBoundary.js";
+import { showActiveParcelAt, activeDrawParcels, reprojectParcelRing, PARCEL_ZOOM } from "./lib/activeParcelBoundary.js";
+import { anchorDisplayLatLon, anchorOutlineLatLngs } from "./lib/shapeCenter.js";
 import { geocodeAddress, reverseGeocodeLatLon } from "./lib/geocode.js";
 import { compAnchorFromSelection, parcelAnchorFromSelection } from "./lib/compParcelAnchor.js";
 import { statusToken } from "../../shared/ui/statusTokens.js";
@@ -1674,8 +1675,9 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const a = siteAnchorLatLon(s, siteDrawParcels(s, parcelSummary)) || s.origin;
       pts.push({ id: `site:${s.id}`, lat: a.lat, lon: a.lon });
     }
-    for (const c of drawnComps) if (c?.anchor) pts.push({ id: `comp:${c.id}`, lat: c.anchor.lat, lon: c.anchor.lon });
-    if (showNotesLayer) for (const n of mapNotes) if (n?.anchor) pts.push({ id: `note:${n.id}`, lat: n.anchor.lat, lon: n.anchor.lon });
+    // A parcel-anchored comp / note is DRAWN at its land's centre (lib/shapeCenter.js), so it stacks where it is drawn.
+    for (const c of drawnComps) { const a = anchorDisplayLatLon(c?.anchor); if (a) pts.push({ id: `comp:${c.id}`, lat: a.lat, lon: a.lon }); }
+    if (showNotesLayer) for (const n of mapNotes) { const a = anchorDisplayLatLon(n?.anchor); if (a) pts.push({ id: `note:${n.id}`, lat: a.lat, lon: a.lon }); }
     const next = pinStacks(pts);
     return pinStacksSig(next) === pinStacksSig(pinOffsetsRef.current) ? pinOffsetsRef.current : next;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1707,7 +1709,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   };
   const showCompOnMap = (comp) => {
     const m = mapRef.current;
-    const a = comp && comp.anchor;
+    const a = anchorDisplayLatLon(comp && comp.anchor); // the point the pin is DRAWN at (its land's centre)
     if (!m || !a || !Number.isFinite(a.lat) || !Number.isFinite(a.lon)) return;
     setShownCompId(comp.id);
     if (narrow) {
@@ -2401,6 +2403,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // B1923744 — a much lighter reveal than PLAN_ZOOM (see lib/activeParcelBoundary.js): the
   // record's own active parcel boundary joins the pin well before the full plan swap.
   const showActiveParcel = showActiveParcelAt(zoom, showPlans);
+  /* Owner ask 2026-12-16 ("at this Zoom level … you should see the parcel outline"): a comp or map note pinned ON A
+   * PARCEL draws that parcel's outline from the same zoom a site's own boundary joins its pin, and keeps it when zoomed
+   * further in (a record has no plan to swap to). The record's own stored shape, never a county fetch. */
+  const showRecordOutlines = (zoom ?? 0) >= PARCEL_ZOOM;
   // NEW-2 (B834577) — this map sits the plan directly OVER the aerial (unlike the planner canvas,
   // which draws on a blank sheet), so a near-opaque element fill blots out the photo underneath.
   // Matches the fill this file ALREADY uses for a translucent-over-aerial overlay — the parcel
@@ -2594,6 +2600,25 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     const fn = pendingRebuildRef.current; pendingRebuildRef.current = null; fn();
   }, [visible]);
 
+  /* The parcel outline of a comp / map note pinned on a parcel (owner ask 2026-12-16). Drawn in the record's own marker
+   * colour, solid (a site's boundary is the dashed status line), faint fill, NEVER clickable: it must not take a click
+   * from the lots, sites or pins underneath it, and the pin stays the one thing to click. Heavier while its record is
+   * open. One outline per distinct parcel shape per layer, so two notes on one lot do not double the line. */
+  const addRecordOutline = (group, anchor, color, emphasis, id) => {
+    const polys = anchorOutlineLatLngs(anchor);
+    if (!polys.length) return;
+    const seen = group.__outlineKeys || (group.__outlineKeys = new Set());
+    const key = JSON.stringify(anchor.parcelGeom) || id;
+    if (seen.has(key) && !emphasis) return;
+    seen.add(key);
+    polys.forEach((rings) => {
+      L.polygon(rings, {
+        color, weight: emphasis ? 3 : 2, opacity: 0.95, fillColor: color, fillOpacity: emphasis ? 0.1 : 0.06,
+        interactive: false, className: "map-record-parcel-outline",
+      }).addTo(group);
+    });
+  };
+
   // NEW-COMPS — leasing-comp markers: a sibling layer to the site-pin one above, deliberately
   // simpler (always a flat point marker, no zoom-dependent footprint rendering — a comp has no
   // drawn plan). Every comp the viewer can see (own + team's, regardless of project) is a
@@ -2617,11 +2642,13 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         // NEW-1 (S1) — the comp whose record is open draws SELECTED (the bigger tag + the two-tone
         // ring); the selected size always existed in compMarkerIcon.js but the map never used it.
         const sel = c.id === selectedCompId;
+        const at = anchorDisplayLatLon(c.anchor); // inside its parcel, as centred as the margin allows (shapeCenter.js)
+        if (showRecordOutlines) addRecordOutline(group, c.anchor, compMarkerColor(c.compType), sel, `comp:${c.id}`);
         const { size, anchor } = compMarkerSize(sel);
         const icon = L.divIcon({ className: "map-comp-feature", html: compMarkerSvg(c.compType, { selected: sel }) + (sel ? compSelectedRingHtml(size[0]) : "") + pinStackHtml(pl, anchor, anchor[0]), iconSize: size, iconAnchor: placedAnchor(anchor, pl) });
         // On a site's own spot the comp draws ABOVE the site pin (it is the smaller mark, and the
         // site stays clickable around it); a fanned stack rises above everything near it.
-        const marker = L.marker([c.anchor.lat, c.anchor.lon], { icon, interactive: !selectMode && !drawMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: sel ? 4000 : pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
+        const marker = L.marker([at.lat, at.lon], { icon, interactive: !selectMode && !drawMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: sel ? 4000 : pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
         // A building under construction has no executed date: its tooltip says when it delivers instead.
         const tipWhen = c.compType === "under_construction" ? (c.ucDeliveryDate ? `delivers ${c.ucDeliveryDate}` : "") : c.compType === "available" ? (c.avDate ? `available ${c.avDate}` : "") : (c.compDate || "");
         const tip = `${c.title || compHeadline(c, compsRatePeriod)} · ${tipWhen}`;
@@ -2648,7 +2675,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (pressedRef.current) { pendingCompsRebuildRef.current = build; return; }
     build();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawnComps, selectedCompId, selectMode, drawMode, placingCompPin, compsRatePeriod, pinOffsets, fannedStack]);
+  }, [drawnComps, selectedCompId, selectMode, drawMode, placingCompPin, compsRatePeriod, pinOffsets, fannedStack, showRecordOutlines]);
 
   /* B1372144 — the MAP NOTES layer. Same construction as the comps layer above and gated the same
    * way: ONLY on its own "Notes" checkbox (B831778's rule — what is PAINTED is never a function of
@@ -2666,6 +2693,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       (showNotesLayer ? mapNotes : []).forEach((n) => {
         if (!n?.anchor || typeof n.anchor.lat !== "number" || typeof n.anchor.lon !== "number") return;
         const isOpen = (editingNote?.id != null && editingNote.id === n.id) || (notePulseId != null && notePulseId === n.id); // ring on the note being edited / just saved
+        const at = anchorDisplayLatLon(n.anchor); // inside its parcel, as centred as the margin allows (shapeCenter.js)
+        if (showRecordOutlines) addRecordOutline(group, n.anchor, NOTE_MARKER_COLOR, isOpen, `note:${n.id}`);
         const pl = placeOf(`note:${n.id}`);
         if (pl.hidden) return; // a member of a collapsed stack: its lead stands on the spot for it
         const { size, anchor: iconAnchor } = mapNoteMarkerSize(isOpen);
@@ -2678,7 +2707,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           html: `<span data-note-id="${String(n.id).replace(/"/g, "")}"${isOpen ? ' data-open="1"' : ""}>${pinHtml(mapNoteMarkerSvg({ selected: isOpen }), isOpen)}</span>` + pinStackHtml(pl, iconAnchor, PIN_KEYLINE_R),
           iconSize: size, iconAnchor: placedAnchor(iconAnchor, pl),
         });
-        const marker = L.marker([n.anchor.lat, n.anchor.lon], { icon, interactive: !selectMode && !drawMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
+        const marker = L.marker([at.lat, at.lon], { icon, interactive: !selectMode && !drawMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
         if (!selectMode && !drawMode && !placingCompPin) {
           marker.on("click", (e) => { if (editingNoteRef.current) return; /* never silently swap or drop the open composer (NEW-1, 2026-10-08) */ if (isStackBadgePress(e)) return toggleStack(pl.key); setEditingNote(n); }).bindTooltip(mapNoteHeadline(n), { direction: "top", offset: [0, -(PIN_KEYLINE_R + 2)] });
         }
@@ -2690,7 +2719,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     if (pressedRef.current) { pendingNotesRebuildRef.current = build; return; }
     build();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapNotes, selectMode, drawMode, placingCompPin, showNotesLayer, editingNote?.id, notePulseId, pinOffsets, fannedStack]);
+  }, [mapNotes, selectMode, drawMode, placingCompPin, showNotesLayer, editingNote?.id, notePulseId, pinOffsets, fannedStack, showRecordOutlines]);
 
   /* ── NEW-1 (2026-10-08): THE NOTE COMPOSER KEEPS ITS TARGET IN VIEW ─────────────────────────────
    * Owner report (iPhone): choosing "Add a note" made the thing he had clicked disappear and left a
@@ -5569,8 +5598,9 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                   // no state and touches nothing the site-plan-overlay work in this file owns.
                   onFocusAnchor={(anchor) => {
                     const m = mapRef.current;
-                    if (!m || !anchor || typeof anchor.lat !== "number" || typeof anchor.lon !== "number") return;
-                    m.flyTo([anchor.lat, anchor.lon], Math.max(m.getZoom(), 17));
+                    const a = anchorDisplayLatLon(anchor); // where the pin is DRAWN (its land's centre), shapeCenter.js
+                    if (!m || !a) return;
+                    m.flyTo([a.lat, a.lon], Math.max(m.getZoom(), 17));
                   }}
                   onShowCompOnMap={showCompOnMap}
                   // ⛔ HARDENING-13 (B986096, owner P0 live-test) — arming a row's Location cell
