@@ -15926,6 +15926,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (a > 90) a -= 180;
     return a;
   };
+  // B2671413 — a trailer candidate's font (sized for the ONE line it will show: the full message when there is one, not a
+  // two-line stack), its along-the-row rotation, and, for a rectangular row, its OWN frame (length along, depth across) so
+  // fit is judged at any rotation. A polygon zone keeps the axis-aligned test (strip null).
+  const trailerCandSetup = (el, flat, oneLine, poly, rppf) => ({
+    ...trailerLabelFont(el, oneLine ? [oneLine] : flat, poly),
+    rot: trailerLabelRot(el),
+    strip: poly ? null : { long: Math.max(el.w, el.h) * rppf, short: Math.min(el.w, el.h) * rppf },
+  });
   // B195: a trailer-parking label is sized as a FRACTION of the strip's real-world extent (feet)
   // → screen px via view.ppf, so it scales WITH the area on zoom and stays inside the strip by
   // construction. (The screen-space `fs` below is floored at ls≥0.34, so it stayed ~constant while
@@ -16107,19 +16115,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // in place rather than floating outside). stripLabelRot reads the candidate's own char width.
     let cfs = fs, clh = lh, ccharW = charW, noLeader = false;
     const flat = inlineLines(lines); // plain strings for the two consumers that measure text directly
-    let stripFit = null;
+    // B2671413 — every trailer-only decision lives in trailerCandSetup (its own function) so this loop body gains no new
+    // branches: react-hooks/rules-of-hooks walks every code path of the component, and each fork here multiplies them.
+    let stripFit = null, crot;
     if (el.type === "trailer") {
-      // B2671413 — sized for the ONE line it will show (the full message when there is one), not for a two-line stack.
-      ({ fs: cfs, lh: clh, charW: ccharW } = trailerLabelFont(el, oneLine ? [oneLine] : flat, poly)); noLeader = true;
-      // …and a rectangular row judges fit in its OWN frame, along its length and across its depth, at any rotation.
-      if (!poly) stripFit = { long: Math.max(el.w, el.h) * rppf, short: Math.min(el.w, el.h) * rppf };
-    }
+      ({ fs: cfs, lh: clh, charW: ccharW, strip: stripFit, rot: crot } = trailerCandSetup(el, flat, oneLine, poly, rppf)); noLeader = true;
+    } else crot = stripLabelRot(el, flat, ccharW, rppf);
     // NEW-1 — a POLYGON element hands the shared fit ladder its real ring, so "does the label fit"
     // is answered against the interior that exists rather than a bounding box that overstates it,
     // and the label may slide within that interior to clear an obstacle. A pond is additionally
     // `mustLabel`: it may never end a frame unnamed (see lib/labelFitLadder's header).
     const ringOpts = poly ? { ring: el.points, ringOrigin: fc, ringPpf: rppf } : null;
-    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: el.type === "trailer" ? trailerLabelRot(el) : stripLabelRot(el, flat, ccharW, rppf), fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, noLeader, keepLine, strip: stripFit, noSpill: el.type === "trailer", hideOverflow: el.type === "trailer", carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
+    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: crot, fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, noLeader, keepLine, strip: stripFit, noSpill: el.type === "trailer", hideOverflow: el.type === "trailer", carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
     if (pondAdd) {
       // B157: the added-detention label, seated on the thickest part of the NEW ground.
       // Rides the SAME LOD/collision pool (its own label id) — not a parallel renderer.
