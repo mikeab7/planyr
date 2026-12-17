@@ -11603,6 +11603,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     e.stopPropagation();
     const el = els.find((x) => x.id === id);
     if (!el) return;
+    // Owner 2026-12-16 ("a street adjacent to the building, like on the end wall, I can't extend it further than the end wall itself"):
+    // a road BONDED to a building (a dock-chain road, or a rear / end wall road) is a wall layer, not a free two-point line. Its end
+    // circle is the SAME along-the-wall edge drag every other wall layer uses (`edgeResize` → refitChildren stamps the dragged run,
+    // `alongPast` when it passes the corner), so only the grabbed end moves and the run survives the relayout. The free angle+length
+    // drag below wrote the box straight into the plan, which the wall relayout then pulled back to the wall ("snaps back").
+    if (!isCenterlineRoad(el) && !el.points && (el.attachedTo || el.prevZone)) { startEdgeResize(e, id, which === "a" ? -1 : 1, 0); return; }
     const ends = roadEndsF(el);
     const fixed = which === "a" ? ends[1] : ends[0]; // pivot on the opposite end
     drag.current = { mode: "roadEnd", id, fixed, ...startGate(e, { rebase: false }) };
