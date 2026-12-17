@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "f18bbf464",
+        "note": "B2671416 dock stairs redrawn perpendicular to the dock wall (constraint #70 amended): only the dock wall region of the site-planner desktop surfaces changes [CI-authored by run 50181265225 on f18bbf464bfe1adb7c626604eb26f2a68317a836]"
       }
     }
   }

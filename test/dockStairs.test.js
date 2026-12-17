@@ -94,19 +94,39 @@ describe("dockMarkShapes (A · Fine lines, true scale)", () => {
     expect(br[3][0] - br[0][0]).toBeCloseTo(9);
     for (const [, v] of br) expect(v).toBeGreaterThanOrEqual(0);
   });
-  it("a stair runs along the wall inside its own door slot: landing + flight; treads and arrow only near", () => {
+  it("a stair runs STRAIGHT OUT from the wall (perpendicular), using only its own width of wall; treads and arrow only near", () => {
+    // owner 2026-12-17: a stair along the wall "is not how dock stairs on industrial buildings work … you would lose more space"
     const mid = dockMarkShapes(run, midPpf);
     expect(mid.stairs).toHaveLength(2);
     expect(mid.treads).toHaveLength(0);
     expect(mid.arrows).toHaveLength(0);
-    const us = mid.stairs.flat().map((p) => p[0]);
-    expect(Math.min(...us)).toBeGreaterThanOrEqual(30 - 6);
-    expect(Math.max(...us)).toBeLessThanOrEqual(30 + 6);
-    for (const [, v] of mid.stairs.flat()) expect(v).toBeGreaterThanOrEqual(0);
+    const pts = mid.stairs.flat(), us = pts.map((p) => p[0]), vs = pts.map((p) => p[1]);
+    const wallUsed = Math.max(...us) - Math.min(...us), outward = Math.max(...vs) - Math.min(...vs);
+    expect(wallUsed).toBeLessThanOrEqual(5);           // the landing's width, not the whole 12 ft module
+    expect(outward).toBeGreaterThan(wallUsed * 2);      // longer OUT from the wall than along it
+    expect(Math.min(...us)).toBeGreaterThanOrEqual(30 - 2.5);
+    expect(Math.max(...us)).toBeLessThanOrEqual(30 + 2.5);
+    expect(Math.min(...vs)).toBe(0);                    // the landing starts at the wall face
+    for (const v of vs) expect(v).toBeGreaterThanOrEqual(0);
+    // the flight is the outer piece, narrower than the landing, and its far edge is the stair's far end
+    const [landing, flight] = mid.stairs;
+    expect(Math.max(...landing.map((p) => p[1]))).toBe(Math.min(...flight.map((p) => p[1])));
     const near = dockMarkShapes(run, nearPpf);
     expect(near.detail).toBe(true);
     expect(near.treads.length).toBeGreaterThan(0);
+    for (const t of near.treads) expect(t[0][1]).toBe(t[1][1]); // each tread runs ALONG the wall (across the flight)
     expect(near.arrows.length).toBe(2);
+    const shaft = near.arrows[0];
+    expect(shaft[0][0]).toBe(shaft[1][0]);                     // the down arrow points straight out
+    expect(shaft[1][1]).toBeGreaterThan(shaft[0][1]);
+  });
+  it("the stair still sits inside its own door slot, clear of the neighbouring door brackets", () => {
+    const sh = dockMarkShapes(run, nearPpf);
+    const sU = sh.stairs.flat().map((p) => p[0]);
+    for (const br of sh.brackets) {
+      const bu = br.map((p) => p[0]);
+      expect(Math.max(...bu) <= Math.min(...sU) || Math.min(...bu) >= Math.max(...sU)).toBe(true);
+    }
   });
   it("no stairs: the far line is one unbroken run", () => {
     expect(dockMarkShapes({ ...run, stairs: [] }, farPpf).line).toHaveLength(1);

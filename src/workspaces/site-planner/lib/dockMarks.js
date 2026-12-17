@@ -5,8 +5,10 @@
  * https://claude.ai/artifact/U7MjJHNK8ZqzZGQS8utLTB). Every mark is drawn at TRUE SCALE — nothing is held at a minimum screen size
  * any more (the old `DOCK_SEAL_MIN_PX` floor is what turned a whole-site view into a heavy dashed band):
  *   - a door is a thin open BRACKET on the wall face (the dock seal drawn in pen), `BRACKET_FT` deep;
- *   - a stair runs ALONG the wall, like the civil sets: a landing beside the man door, then the flight; treads and a down arrow
- *     appear once close enough to read;
+ *   - a stair runs STRAIGHT OUT from the wall (perpendicular to it): a small landing at the man door, then the flight down into
+ *     the truck court; treads and a down arrow appear once close enough to read. Owner, 2026-12-17: the first cut ran the stair
+ *     ALONG the wall, "and that's not how dock stairs on industrial buildings work because you would lose more space than you
+ *     need to" — a perpendicular stair uses only its own width of wall (5 ft of the 12 ft door module), not the whole module;
  *   - FAR out (one door module < `DOCK_MARK_FAR_PX` across) the doors fold into ONE fine line along the wall that BREAKS at each
  *     stair, so the stair spacing still reads from the whole-site view.
  *
@@ -22,8 +24,11 @@ export const DOCK_MARK_FAR_PX = 5;
 
 const BRACKET_FT = 2.5;     // door bracket depth outside the wall (also the far line's offset)
 const FAR_GAP_FT = 4;       // the far line stops this far either side of a stair centre
-// A stair along the wall, centred on its door slot (one 12 ft module): landing [c-6, c-1] x [0, 5], flight [c-1, c+6] x [0, 4].
-const STAIR = { landing: [-6, -1, 0, 5], flight: [-1, 6, 0, 4], treads: 6 };
+// A stair PERPENDICULAR to the wall, centred on its door slot (owner 2026-12-17): a 5 ft x 5 ft landing at the man door, then a
+// 4 ft wide flight running 7 ft straight out (about 7 risers down from dock height). Wall used: the landing's 5 ft only.
+// [u0, u1, v0, v1] relative to the stair centre.
+export const DOCK_STAIR = { landing: [-2.5, 2.5, 0, 5], flight: [-2, 2, 5, 12], treads: 6 };
+const STAIR = DOCK_STAIR;
 
 /** "far" | "mid" | "near" for a door spacing (ft) at `ppf` px per foot. */
 export function dockMarkTier(doorOC, ppf) {
@@ -63,10 +68,10 @@ export function dockMarkShapes(run, ppf) {
   for (const c of stairs) {
     out.stairs.push(rect(c, STAIR.landing), rect(c, STAIR.flight));
     if (tier !== "near") continue;
-    const [f0, f1, , fv] = STAIR.flight, step = (f1 - f0) / STAIR.treads;
-    for (let k = 1; k < STAIR.treads; k++) out.treads.push([[c + f0 + k * step, 0], [c + f0 + k * step, fv]]);
-    // "down" arrow from the landing along the flight
-    out.arrows.push([[c - 4, 2.5], [c + 5, 2]], [[c + 3.6, 1.2], [c + 5, 2], [c + 3.6, 2.8]]);
+    const [f0, f1, v0, v1] = STAIR.flight, step = (v1 - v0) / STAIR.treads;
+    for (let k = 1; k < STAIR.treads; k++) out.treads.push([[c + f0, v0 + k * step], [c + f1, v0 + k * step]]);
+    // "down" arrow from the landing straight out along the flight
+    out.arrows.push([[c, 2.5], [c, v1 - 1]], [[c - 1.2, v1 - 2.4], [c, v1 - 1], [c + 1.2, v1 - 2.4]]);
   }
   return out;
 }
