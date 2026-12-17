@@ -97,4 +97,28 @@ for (const deg of [0, 315]) for (const end of ["plus", "minus"]) {
     await expect.poll(() => over(page, isTr, side), { message: "runs past the corner" }).toBeGreaterThan(60);
     expect(await heldEnd(page, isTr, side, end), "only the GRABBED end moves").toBe(held0);
   });
+  for (const [role, pre] of [["ends", []], ["ends", ["court"]], ["ends", ["trailer"]], ["ends", ["buffer"]], ["ends", ["court", "trailer"]], ["rear", []], ["dock", ["court"]], ["dock", ["court", "trailer"]]]) test(`rot ${deg} · a ${role}-wall ROAD${pre.length ? ` (after ${pre.join(" + ")})` : ""} (Owner 2026-12-16 "street adjacent to the building … can't extend it past the end wall") grows only from the grabbed ${end} end, past the corner, holds through a reload, then shrinks back`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await boot(page, deg);
+    const row = page.locator('[data-testid="wall-row"][data-role="' + role + '"]').first(), side = await row.getAttribute("data-sides");
+    for (const k of pre) { await addWallLayer(row, k); await page.waitForTimeout(300); }
+    await addWallLayer(row, "road");
+    const isRd = (e) => e.type === "road" && !e.points && (!!e.attachedTo || !!e.prevZone);
+    await expect.poll(async () => !!(await plan(page)).find(isRd)).toBe(true);
+    const held0 = await heldEnd(page, isRd, side, end);
+    await dragWallLayerEnd(page, await hostOf(page), side, (await plan(page)).find(isRd), end, -120);
+    await expect.poll(() => over(page, isRd, side), { message: "the road runs past the corner" }).toBeGreaterThan(60);
+    expect(await heldEnd(page, isRd, side, end), "only the GRABBED end moves").toBe(held0);
+    const grown = await over(page, isRd, side);
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => over(page, isRd, side), { message: "Ctrl+Z takes the extension back" }).toBeLessThan(grown - 30);
+    await page.keyboard.press("Control+y");
+    await expect.poll(() => over(page, isRd, side), { message: "redo brings it back" }).toBe(grown);
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await expect.poll(() => over(page, isRd, side), { timeout: 20000, message: "kept through a reload" }).toBe(grown);
+    await page.getByTestId("planner-canvas").click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await dragWallLayerEnd(page, await hostOf(page), side, (await plan(page)).find(isRd), end, grown + 60);
+    await expect.poll(() => over(page, isRd, side), { message: "shrank back inside the wall" }).toBeLessThan(0);
+  });
 }
