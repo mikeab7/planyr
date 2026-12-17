@@ -23,10 +23,13 @@
  * comps and exactly what this feature must not do.
  */
 import React, { useEffect, useRef, useState } from "react";
+import MapNoteFiles from "./MapNoteFiles.jsx";
+import { uploadNoteFile, noteFileLink, removeNoteFileBytes } from "../lib/mapNoteFiles.js";
+import { reportClientEvent } from "../../telemetry/clientErrors.js";
 import { Button } from "../../ui/controls.jsx";
 import { RADIUS } from "../../ui/radius.js";
 import { FONT_SIZE, SPACE } from "../../ui/designTokens.js";
-import { NOTE_BODY_MAX, NOTE_TITLE_MAX, validateMapNote, mapNoteHeadline } from "../lib/mapNotes.js";
+import { NOTE_BODY_MAX, NOTE_TITLE_MAX, validateMapNote, mapNoteHeadline, normalizeNoteFiles, droppedNoteFileKeys, noteFileProblem } from "../lib/mapNotes.js";
 
 const INPUT_STYLE = {
   width: "100%", boxSizing: "border-box",
@@ -57,6 +60,13 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [confirmDel, setConfirmDel] = useState(false);
+  // NEW-1 (2026-12-16) — attached files. `files` is the DRAFT list: Save writes it with the note,
+  // Cancel throws it away (and releases anything uploaded in this session that never got saved).
+  const [files, setFiles] = useState(() => normalizeNoteFiles(note?.files));
+  const [uploading, setUploading] = useState([]);
+  const [removed, setRemoved] = useState(null);     // { entry, index } — Undo until Save/Cancel
+  const [dropping, setDropping] = useState(false);
+  const sessionKeysRef = useRef(new Set());         // uploaded by THIS card session, not yet saved
   const bodyRef = useRef(null);
   const isNew = !note?.id;
 
@@ -65,21 +75,97 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
   useEffect(() => {
     setTitle(note?.title || ""); setBody(note?.body || "");
     setErr(""); setConfirmDel(false);
+    setFiles(normalizeNoteFiles(note?.files)); setUploading([]); setRemoved(null);
   }, [note?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (isNew && bodyRef.current) bodyRef.current.focus(); }, [isNew]);
 
   // NEW-2 (2026-09-24) — `projectId` rides straight through from whatever the note already had
   // (null for a brand-new one); there is no control here that can change it. See the file header.
-  const draft = { ...(note || {}), title, body, projectId: note?.projectId || null };
+  const draft = { ...(note || {}), title, body, files, projectId: note?.projectId || null };
   const problems = validateMapNote(draft);
+  const isUploading = uploading.length > 0;
+
+  // A byte nothing lists any more is wasted space, not lost work — but it is never dropped
+  // silently: a failed release is reported (LOUD-FAILURE; the note itself is already right).
+  const release = async (keys, why) => {
+    if (!keys.length) return;
+    const { error } = await removeNoteFileBytes(keys);
+    if (error) reportClientEvent("map-note-file-release", `${why}: ${error.message || error}`, { count: keys.length });
+  };
+
+  const attach = async (list) => {
+    setErr("");
+    let count = files.length + uploading.length;
+    const jobs = [];
+    for (const file of list) {
+      const problem = noteFileProblem(file, count);
+      if (problem) { setErr(problem); continue; }
+      count += 1;
+      const tmpId = `up${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+      setUploading((u) => [...u, { tmpId, name: file.name }]);
+      jobs.push((async () => {
+        const res = await uploadNoteFile(file, { count: 0 });
+        setUploading((u) => u.filter((x) => x.tmpId !== tmpId));
+        if (res.error) { setErr(res.error.message || String(res.error)); return; }
+        sessionKeysRef.current.add(res.data.key);
+        setFiles((fs) => [...fs, res.data]);
+      })());
+    }
+    await Promise.all(jobs);
+  };
+
+  const openFile = async (entry, { download = false } = {}) => {
+    setErr("");
+    // Open the tab INSIDE the click (a pop-up blocker refuses one opened after an await), then
+    // point it at the short-lived link once it arrives. A download needs no tab.
+    const tab = download ? null : window.open("", "_blank");
+    const res = await noteFileLink(entry, { download });
+    if (res.error) { try { tab?.close(); } catch (_) { /* already closed */ } setErr(res.error.message); return; }
+    if (download) {
+      const a = document.createElement("a");
+      a.href = res.data; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    if (tab) { try { tab.opener = null; } catch (_) { /* cross-origin */ } tab.location.href = res.data; }
+    else setErr(`Your browser blocked the new tab — allow pop-ups for planyr.io to open ${entry.name}.`);
+  };
+
+  const removeFile = (id) => {
+    const index = files.findIndex((f) => f.id === id);
+    if (index < 0) return;
+    setRemoved({ entry: files[index], index });
+    setFiles((fs) => fs.filter((f) => f.id !== id));
+  };
+  const undoRemove = () => {
+    if (!removed) return;
+    setFiles((fs) => { const next = [...fs]; next.splice(Math.min(removed.index, next.length), 0, removed.entry); return next; });
+    setRemoved(null);
+  };
+
+  const close = () => {
+    // Cancel / Escape: anything uploaded this session that the note never saved is released.
+    const unsaved = [...sessionKeysRef.current];
+    sessionKeysRef.current = new Set();
+    if (unsaved.length) release(unsaved, "cancelled note card");
+    onClose?.();
+  };
 
   const save = async () => {
+    if (isUploading) { setErr("Wait for the files to finish uploading."); return; }
     if (problems.length) { setErr(problems[0]); return; }
     setBusy(true); setErr("");
     try {
       const res = await onSave(draft);
       if (res?.error) { setErr(res.error.message || String(res.error)); return; }
+      // Saved. Only bytes that were NEVER saved anywhere are released: this session's uploads that
+      // were removed again before Save. A file the note had BEFORE and the person removed keeps its
+      // bytes — the soft-delete contract (docs/DATA.md §6): removing a listed file never destroys
+      // data in the same click; a future purge may sweep keys no note lists.
+      const before = [...sessionKeysRef.current].map((key) => ({ key, name: key }));
+      const dropped = droppedNoteFileKeys(before, files);
+      sessionKeysRef.current = new Set();
+      if (dropped.length) release(dropped, "saved note");
       onClose?.();
     } catch (e) { setErr(e?.message || String(e)); } finally { setBusy(false); }
   };
@@ -104,12 +190,12 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
             </Button>
           )}
           <span style={{ flex: 1 }} />
-          <Button variant="ghost" onClick={() => onClose?.()} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={save} disabled={busy || problems.length > 0}
+          <Button variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
+          <Button variant="primary" onClick={save} disabled={busy || isUploading || problems.length > 0}
             accent="var(--accent-notes)" onAccent="var(--on-accent-notes)"
             data-testid="map-note-save"
-            title={problems.length ? problems[0] : `Save ${mapNoteHeadline(draft)}`}>
-            {busy ? "Saving…" : "Save"}
+            title={isUploading ? "Wait for the files to finish uploading" : problems.length ? problems[0] : `Save ${mapNoteHeadline(draft)}`}>
+            {busy ? "Saving…" : isUploading ? "Uploading…" : "Save"}
           </Button>
             </>
   );
@@ -129,12 +215,18 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
       // Stop map gestures underneath: a drag inside the card must not pan the map behind it.
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose?.(); } }}
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}
+      // A file dropped on the open card attaches to the note (the map's own drop — "Drop to add a
+      // site plan" — must not also take it, so the drop stops here).
+      onDragOver={(e) => { if (Array.from(e.dataTransfer?.types || []).includes("Files")) { e.preventDefault(); e.stopPropagation(); if (!dropping) setDropping(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropping(false); }}
+      onDrop={(e) => { const list = Array.from(e.dataTransfer?.files || []); if (!list.length) return; e.preventDefault(); e.stopPropagation(); setDropping(false); if (!busy) attach(list); }}
       style={{
         display: "flex", flexDirection: "column", gap: SPACE.sm,
         width: 300, maxWidth: "calc(100vw - 24px)",
         background: "var(--surface-raised)", color: "var(--text-primary)",
         border: "1px solid var(--border-default)", borderRadius: RADIUS.lg,
+        ...(dropping ? { outline: "2px dashed var(--accent-notes)", outlineOffset: 2 } : null),
         boxShadow: "0 10px 30px rgba(28,25,20,0.22)", // design-exempt: shadow tint, matches the map's other floating panels (ContextMenu)
         padding: compact ? SPACE.md : SPACE.xl,
         ...(compact ? { gap: SPACE.xs } : null),
@@ -182,6 +274,17 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
         aria-label="Note text"
         data-testid="map-note-body"
         style={{ ...INPUT_STYLE, resize: "vertical", minHeight: compact ? 44 : maxHeight && maxHeight < 360 ? 56 : 84, lineHeight: 1.45 }}
+      />
+
+      <MapNoteFiles
+        files={files}
+        uploading={uploading}
+        removed={removed}
+        disabled={busy}
+        onPick={attach}
+        onOpen={openFile}
+        onRemove={removeFile}
+        onUndoRemove={undoRemove}
       />
 
       {err && (

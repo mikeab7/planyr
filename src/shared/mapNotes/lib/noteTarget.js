@@ -90,9 +90,15 @@ export function noteTargetLabel(anchor, sites) {
 }
 
 /** Where the composer sits and how tall it may be. `containerH` is the map's height, `kbInset` the
- * part of the map's bottom the on-screen keyboard covers (0 with no keyboard). */
-export function composerBox({ containerH, kbInset = 0, bottomGap = 44, topReserve = 64 } = {}) {
-  const bottom = Math.max(8, kbInset > 0 ? kbInset + 8 : bottomGap);
+ * part of the map's bottom the on-screen keyboard covers (0 with no keyboard).
+ * NEW-1 (2026-12-16) — on a map too narrow for the centred card to clear the bottom-corner controls
+ * (zoom / locate on the left, Help on the right), the card half covered them on a phone. Given the
+ * map's width and how tall those corner stacks reach (`cornerH`, measured), the card now sits ABOVE
+ * them there; a wide map keeps the old low position. */
+export function composerBox({ containerH, kbInset = 0, bottomGap = 44, topReserve = 64, containerW = 0, cardW = 300, cornerW = 64, cornerH = 0 } = {}) {
+  const narrow = containerW > 0 && cornerH > 0 && containerW < cardW + 2 * cornerW;
+  const clearCorners = narrow ? cornerH + 8 : 0;
+  const bottom = Math.max(8, kbInset > 0 ? kbInset + 8 : Math.max(bottomGap, clearCorners));
   const maxHeight = Math.max(160, Math.floor(containerH - bottom - topReserve));
   return { bottom, maxHeight };
 }

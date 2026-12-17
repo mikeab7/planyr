@@ -168,7 +168,7 @@ import { BinBackRow } from "../../shared/ui/menuBin.jsx";
 import { mapNoteMarkerSvg, mapNoteMarkerSize, NOTE_MARKER_COLOR } from "../../shared/mapNotes/lib/mapNoteMarkerIcon.js";
 import { noteTargetLabel, selectionLabel, composerBox, panToFitRect, keyboardInset } from "../../shared/mapNotes/lib/noteTarget.js";
 import { sitePinSvg, pinHitBox, pinHtml, PIN_KEYLINE_R } from "../../shared/mapNotes/lib/mapPinSymbol.js";
-import { emptyMapNote, mapNoteHeadline } from "../../shared/mapNotes/lib/mapNotes.js";
+import { emptyMapNote, mapNoteTooltip } from "../../shared/mapNotes/lib/mapNotes.js";
 import { fetchAllMapNotes, insertMapNote, updateMapNote, deleteMapNote } from "../../shared/mapNotes/lib/mapNotesStore.js";
 // B834580 — the SAME time-sliced-paint primitive B802400 round 5 built for the contour layer
 // (terrainLayers.js). REUSED, not reimplemented: this module owns only the pure "where to split a
@@ -830,6 +830,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   const [notePulseId, setNotePulseId] = useState(null);
   const [kbInset, setKbInset] = useState(0);        // px of the map's bottom the on-screen keyboard covers
   const [mapBoxH, setMapBoxH] = useState(0);
+  const [mapBoxW, setMapBoxW] = useState(0);
+  const [cornerH, setCornerH] = useState(0);
   const noteCardRef = useRef(null);
   const noteTargetRef = useRef(null);               // the highlight layer drawn on the note's target
   const [showNotesLayer, setShowNotesLayer] = useState(() => {
@@ -2680,7 +2682,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         });
         const marker = L.marker([n.anchor.lat, n.anchor.lon], { icon, interactive: !selectMode && !drawMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
         if (!selectMode && !drawMode && !placingCompPin) {
-          marker.on("click", (e) => { if (editingNoteRef.current) return; /* never silently swap or drop the open composer (NEW-1, 2026-10-08) */ if (isStackBadgePress(e)) return toggleStack(pl.key); setEditingNote(n); }).bindTooltip(mapNoteHeadline(n), { direction: "top", offset: [0, -(PIN_KEYLINE_R + 2)] });
+          marker.on("click", (e) => { if (editingNoteRef.current) return; /* never silently swap or drop the open composer (NEW-1, 2026-10-08) */ if (isStackBadgePress(e)) return toggleStack(pl.key); setEditingNote(n); }).bindTooltip(mapNoteTooltip(n), { direction: "top", offset: [0, -(PIN_KEYLINE_R + 2)] });
         }
         marker.addTo(group);
       });
@@ -2748,6 +2750,16 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const host = mapHostRef.current;
       if (!host) return;
       setMapBoxH(host.clientHeight);
+      // NEW-1 (2026-12-16) — how far up the bottom-corner controls reach (zoom/locate, Help), so a
+      // phone-narrow map can lift the note card above them instead of half covering them.
+      const hb = host.getBoundingClientRect();
+      setMapBoxW(Math.round(hb.width));
+      let reach = 0;
+      host.querySelectorAll(".leaflet-bottom.leaflet-left > *, [data-canvas-dock-slot=\"map\"]").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.top < hb.bottom) reach = Math.max(reach, Math.round(hb.bottom - r.top));
+      });
+      setCornerH(reach);
       if (!vv) return;
       setKbInset(keyboardInset({ mapBottom: host.getBoundingClientRect().bottom, vvTop: vv.offsetTop, vvHeight: vv.height, innerHeight: window.innerHeight }));
     };
@@ -2761,7 +2773,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   }, [noteOpen]);
 
   const noteTypingKb = noteOpen && kbInset > 0;   // phone, keyboard up: compact card, no address bar
-  const noteBox = composerBox({ containerH: mapBoxH || 600, kbInset });
+  const noteBox = composerBox({ containerH: mapBoxH || 600, kbInset, containerW: mapBoxW, cornerH });
 
   // The card's own height, so the pan below leaves exactly its footprint clear.
   useEffect(() => {
@@ -4828,7 +4840,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
             <div style={{ background: COMP_ACCENT, color: ON_COMP_ACCENT, borderRadius: RADIUS.lg, padding: "12px 20px", fontSize: 14, fontWeight: 700 }}>
-              Drop to add a site plan
+              {editingNote ? "Drop on the note card to attach it, or on the map to add a site plan" : "Drop to add a site plan"}
             </div>
           </div>
         )}

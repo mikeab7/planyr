@@ -34,6 +34,7 @@ export function rowToMapNote(r) {
       parcelApn: r.parcel_apn || null,
       parcelGeom: r.parcel_geom || null,
     },
+    files: normalizeNoteFiles(r.files),
     deletedAt: r.deleted_at || null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -56,13 +57,14 @@ export function mapNoteToRow(note) {
     county: note.anchor?.county || null,
     parcel_apn: note.anchor?.parcelApn || null,
     parcel_geom: note.anchor?.parcelGeom || null,
+    files: normalizeNoteFiles(note.files),
     updated_at: new Date().toISOString(),
   };
 }
 
 /** A blank note seeded with a just-placed anchor — the create path's starting value. */
 export function emptyMapNote(anchor = null) {
-  return { title: "", body: "", projectId: null, teamId: null, anchor: anchor || null };
+  return { title: "", body: "", projectId: null, teamId: null, anchor: anchor || null, files: [] };
 }
 
 /** What the marker tooltip and any list row call this note. Falls back to the body's first line,
@@ -83,6 +85,120 @@ export function mapNoteHasText(note) {
   return Boolean((note?.title || "").trim() || (note?.body || "").trim());
 }
 
+/* ── ATTACHED FILES (NEW-1, 2026-12-16 — option A: "Attach file" on a Files heading + a file list) ──
+ * Owner: "I need to be able to add documents to … where I log a note … here I've got a site plan I
+ * want to add, but I can't add it." A note now carries a list of files. The BYTES live in the private
+ * `doc-review-files` bucket under the uploader's own folder (`<uid>/map-notes/…`, so the bucket's
+ * existing own-folder policy covers them unchanged); the LIST lives on the note row itself
+ * (`map_notes.files`, db/map_notes_files.sql) — one home, read and written with the note, never a
+ * second copy in component state or another table. */
+
+/** Most files one note may carry. A note is a short annotation, not a document folder. */
+export const NOTE_FILES_MAX = 20;
+/** Largest single file — the bucket's own ceiling (doc-review lib reviewStore.MAX_BYTES). A 35 MB
+ * civil set fits. Refused in a sentence before any upload starts, never cut or squeezed. */
+export const NOTE_FILE_MAX_BYTES = 50 * 1024 * 1024;
+
+/** A stored file entry, cleaned: only the fields the app writes, and only entries that can be
+ * opened (a key and a name). Anything else in the jsonb is dropped rather than trusted. */
+export function normalizeNoteFiles(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const f of list) {
+    if (!f || typeof f !== "object") continue;
+    const key = typeof f.key === "string" ? f.key : "";
+    const name = typeof f.name === "string" ? f.name.trim() : "";
+    if (!key || !name) continue;
+    out.push({
+      id: typeof f.id === "string" && f.id ? f.id : key,
+      key, name,
+      size: Number.isFinite(Number(f.size)) && Number(f.size) >= 0 ? Number(f.size) : 0,
+      type: typeof f.type === "string" ? f.type : "",
+      addedAt: typeof f.addedAt === "string" ? f.addedAt : null,
+    });
+  }
+  return out;
+}
+
+/** A file name made safe for a storage key: no folders, no control or reserved characters, not
+ * empty, and not absurdly long. The DISPLAY name keeps the original; only the key is cleaned. */
+export function safeStorageName(name) {
+  const base = String(name || "").split(/[\\/]/).pop() || "";
+  const cleaned = base.replace(/[^A-Za-z0-9._ -]+/g, "_").replace(/\s+/g, " ").trim().replace(/^\.+/, "");
+  const capped = cleaned.length > 120 ? cleaned.slice(cleaned.length - 120) : cleaned;
+  return capped || "file";
+}
+
+/** The storage key for one attached file. Uid FIRST, so the bucket's own-folder rule applies. */
+export function noteFileKey(uid, fileId, name) {
+  return `${uid}/map-notes/${fileId}/${safeStorageName(name)}`;
+}
+
+/** The short type tag shown on a file row: the extension, upper-cased (PDF, JPG, DWG…), else FILE. */
+export function noteFileTag(name, type = "") {
+  const ext = /\.([A-Za-z0-9]{1,5})$/.exec(String(name || ""))?.[1];
+  if (ext) return ext.toUpperCase();
+  const sub = /^[a-z]+\/([a-z0-9.+-]+)$/i.exec(String(type || ""))?.[1];
+  if (sub && sub.length <= 5) return sub.toUpperCase();
+  return "FILE";
+}
+
+/** A human file size: "820 KB", "2.4 MB". */
+export function formatFileSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  const mb = n / (1024 * 1024);
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+}
+
+/** What the bucket accepts (storage.buckets.allowed_mime_types for `doc-review-files`, read
+ * 2026-12-16): PDFs, JPG/PNG photos and CAD drawings. Keyed by extension because a browser often
+ * reports "" or a generic type for a DWG/DXF; the upload sends THIS type, never the browser's guess. */
+export const NOTE_FILE_TYPES = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg", jpeg: "image/jpeg",
+  png: "image/png",
+  dwg: "image/vnd.dwg",
+  dxf: "image/vnd.dxf",
+};
+/** The file picker's `accept` list (also what makes an iPhone hand over a JPEG, not a HEIC). */
+export const NOTE_FILE_ACCEPT = ".pdf,.jpg,.jpeg,.png,.dwg,.dxf,application/pdf,image/jpeg,image/png";
+
+/** The content type a picked file is stored as, or null when the bucket would refuse it. */
+export function noteFileContentType(file) {
+  const ext = /\.([A-Za-z0-9]{1,5})$/.exec(String(file?.name || ""))?.[1]?.toLowerCase();
+  if (ext && NOTE_FILE_TYPES[ext]) return NOTE_FILE_TYPES[ext];
+  const t = String(file?.type || "").toLowerCase();
+  return Object.values(NOTE_FILE_TYPES).includes(t) ? t : null;
+}
+
+/** Why a file the person picked cannot be attached (a sentence), or null when it can. Checked
+ * BEFORE the upload so a refusal never costs a wait. `count` is how many the note already has. */
+export function noteFileProblem(file, count = 0) {
+  if (!file) return "No file was picked.";
+  const name = String(file.name || "this file");
+  if (!(Number(file.size) > 0)) return `${name} is empty.`;
+  if (Number(file.size) > NOTE_FILE_MAX_BYTES) return `${name} is ${formatFileSize(file.size)}; a note can hold files up to ${formatFileSize(NOTE_FILE_MAX_BYTES)}.`;
+  if (count >= NOTE_FILES_MAX) return `A note can hold up to ${NOTE_FILES_MAX} files.`;
+  if (!noteFileContentType(file)) return `${name} can't be attached. A note takes PDFs, photos (JPG, PNG) and drawings (DWG, DXF).`;
+  return null;
+}
+
+/** The marker tooltip: the headline, plus how many files the note carries. */
+export function mapNoteTooltip(note) {
+  const n = normalizeNoteFiles(note?.files).length;
+  const head = mapNoteHeadline(note);
+  return n ? `${head} · ${n} file${n === 1 ? "" : "s"}` : head;
+}
+
+/** The storage keys a SAVE stops pointing at (removed from the note) — safe to delete only AFTER
+ * the save has landed, so a failed save never loses a file the note still lists. */
+export function droppedNoteFileKeys(before, after) {
+  const keep = new Set(normalizeNoteFiles(after).map((f) => f.key));
+  return normalizeNoteFiles(before).map((f) => f.key).filter((k) => !keep.has(k));
+}
+
 /** Every reason this note cannot be saved, as plain sentences (empty array = saveable). Returned
  * rather than thrown so the editor can show them inline; nothing here silently repairs the note. */
 export function validateMapNote(note) {
@@ -97,7 +213,8 @@ export function validateMapNote(note) {
     // failure reads as a sentence here instead of a Postgres constraint name from the network.
     out.push("This parcel anchor carries no parcel to draw.");
   }
-  if (!mapNoteHasText(note)) out.push("Type a note before saving.");
+  if (!mapNoteHasText(note) && !normalizeNoteFiles(note?.files).length) out.push("Type a note or attach a file before saving.");
+  if (normalizeNoteFiles(note?.files).length > NOTE_FILES_MAX) out.push(`A note can hold up to ${NOTE_FILES_MAX} files.`);
   if ((note?.title || "").trim().length > NOTE_TITLE_MAX) out.push(`Keep the title under ${NOTE_TITLE_MAX} characters.`);
   if ((note?.body || "").length > NOTE_BODY_MAX) out.push(`Keep the note under ${NOTE_BODY_MAX} characters.`);
   return out;
