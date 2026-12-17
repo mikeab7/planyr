@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "db778dd98",
-        "note": "B2671415 dock doors redrawn as true-scale fine lines (owner pick A, constraint #70 amended): only the dock wall region of the site-planner surfaces changes [CI-authored by run 50111614618 on db778dd986f0fc359b708a50173404712a247a04]"
+        "approvedCommit": "8aa835e89",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283) [CI-authored by run 50183512071 on 8aa835e894382459020b64f6d42066c43222570e]"
       }
     }
   }
