@@ -188,7 +188,7 @@ export const parcelDefaultStyle = (settings) => {
 export const SETBACK_LINE = { weight: 1, dash: "dashed" };
 
 const round3 = (n) => +n.toFixed(3);
-/** Line style name → SVG dash pattern, scaled off the line weight (so "7 6" holds at 1.25). */
+/** Line style name → SVG dash pattern, scaled off the line weight ("7 6" at the old 1.25 weight; "5.6 4.8" at today's built-in 1). */
 export const setbackDashArray = (dash, weight) => {
   const w = weight != null ? weight : SETBACK_LINE.weight;
   if (dash === "solid") return undefined;
