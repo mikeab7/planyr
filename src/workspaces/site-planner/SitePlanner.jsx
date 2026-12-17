@@ -382,6 +382,7 @@ import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
 import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull } from "./lib/dockLayerPanel.js";
+import { pavingCarveOf } from "./lib/pavingCarve.js";
 import { wallRowPlan, KIND_LABEL, clampTrailerRows, trailerSpec, applyZonePatch, trailerPatchRows, trailerPatchRowDepth, trailerPatchAisle, zdAfterRowDepth, bumpEnds, areaWithBumps, planDockPieceRemoval, applyDockPieceRemoval, planTrailerRowAdd, inheritExtentFields } from "./lib/wallRows.js";
 import { computeBuildingGrid, resolveGridSettings } from "./lib/buildingGrid.js";
 import { convertBuildingToPolygon, dockLineAt, dockEdgeLine, projectOntoLine, frameBBox, translateDockLines } from "./lib/footprintEdit.js";
@@ -3641,8 +3642,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // Put one applyRemoteRow instruction onto the canvas. The engine already updated its shadow, so
   // the autosave-effect diff that this setState triggers sees the element as unchanged (no echo
   // commit). Insertion respects the collection's z (byZ reads z, not array position).
+  const lastRemoteElAtRef = useRef(0); // B2671410 — when a remote row last landed on the canvas (read by the overlay-edit instrument below)
   const applyRemoteInstr = (instr) => {
     if (!instr || instr.action === "ignore") return;
+    lastRemoteElAtRef.current = Date.now();
     const setter = { el: setElsRaw, markup: setMarkups, measure: setMeasures, callout: setCallouts, parcel: setParcels }[instr.kind];
     if (!setter) return;
     setter((a) => applyInstrToList(a, instr));
@@ -3665,6 +3668,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * Deferred while a gesture is in flight (`busyRef`): the drag owns the canvas until pointer-up and
    * its own refit keeps the assembly together; `flushElems` re-runs the check at that boundary, and
    * the write-side guard in `reconcileElems` re-runs it before anything reaches the wire. */
+  /* B2671410 (owner 2026-12-16, "the paving corners flash a second or two after I move the overlay") — INSTRUMENT. Moving an overlay edits no element, so
+   * nothing drawn should change for the next several seconds; an `els` change inside that window is the flash. Read-only: remembers when the overlays last
+   * changed, and when `els` then changes inside the window reports WHICH elements and WHICH keys moved and whether a remote row / the heal caused it. */
+  const lastOverlayEditAtRef = useRef(0), prevElsForOverlayRef = useRef(els), overlayEditSeenRef = useRef(sheetOverlays);
+  useEffect(() => { if (overlayEditSeenRef.current !== sheetOverlays) { overlayEditSeenRef.current = sheetOverlays; lastOverlayEditAtRef.current = Date.now(); } }, [sheetOverlays]);
+  useEffect(() => {
+    const prev = prevElsForOverlayRef.current; prevElsForOverlayRef.current = els;
+    const since = Date.now() - lastOverlayEditAtRef.current;
+    if (!lastOverlayEditAtRef.current || since > 8000 || prev === els || busyRef.current) return;
+    try {
+      const byId = new Map(prev.map((x) => [x.id, x])), changed = [];
+      for (const x of els) { const o = byId.get(x.id); if (o === x) continue; if (!o) { changed.push({ id: x.id, type: x.type, added: true }); continue; }
+        const keys = Object.keys(x).filter((k) => JSON.stringify(x[k]) !== JSON.stringify(o[k])).slice(0, 6); if (keys.length) changed.push({ id: x.id, type: x.type, keys }); }
+      if (changed.length) reportClientEvent("els-changed-after-overlay-edit", "drawn elements changed shortly after an overlay edit (the paving flash)", { id: siteId, afterMs: since, remoteMsAgo: lastRemoteElAtRef.current ? Date.now() - lastRemoteElAtRef.current : null, count: changed.length, changed: changed.slice(0, 12) });
+    } catch (_) { /* instrument only */ }
+  }, [els]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (busyRef.current) return;
     const guarded = assemblyGuard(els, "canvas");
@@ -21598,6 +21617,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const FURNITURE_ROW = narrow ? 8 + narrowSafeBottom : 40;
   /* NEW-1 — the plan's own setback rings + parcels (boundary, casing, fill, hit-strokes, boundary sections), as one
    * node tree so it can render in either place: the normal slot, or the Parcels-in-front slot. The JSX is unchanged. */
+  /* Owner 2026-12-16: "I just filled a parcel and I tried putting some of my building elements above it … the parcel seems to take
+   * precedent in terms of order." A parcel's user FILL (the colour wash) is NOT part of the Parcels-in-front group: it always paints in
+   * the normal slot, under the setback ring and every site element, so an element drawn over a filled lot is never buried while the Land
+   * panel is open. Only the lot's lines (outline, casing, setback ring, grab strokes) and the pick tint jump to the top (constraint #27,
+   * amended). Pointer-inert; no data-feature key (the lot's own group owns it). */
+  const parcelFillNodes = (
+    <g data-testid="parcel-fills" pointerEvents="none">
+      {drawParcels.map((pc) => {
+        if (supersededParcelIds.has(pc.id)) return null;
+        const fillOp = pc.fillOpacity ?? (pc.fill ? 0.12 : 0);
+        if (!(fillOp > 0) || combineSel.includes(pc.id)) return null;
+        const ring = pc.points.map((p) => `${f2p(p).x},${f2p(p).y}`).join(" ");
+        return <polygon key={pc.id} data-testid="parcel-fill" data-parcel-fill-id={pc.id} points={ring} fill={pc.fill || PARCEL_FILL_DEFAULT} fillOpacity={fillOp} stroke="none" opacity={pc.active === false ? 0.4 : 1} pointerEvents="none" />;
+      })}
+    </g>
+  );
   const parcelTierNodes = (<>
               {/* setback outlines (per-edge) — anchored to the parcel, so an INACTIVE
                   parcel draws none (B213: inherits active state, like the yield math).
@@ -21717,7 +21752,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       strokeDasharray={dashArray(lkB.dash, baseW)} strokeLinejoin="round" pointerEvents="none" />
                   )}
                   <polygon data-testid="parcel-outline" points={ring}
-                    fill={picked ? "#2563eb" : (pcFillOp > 0 ? (pc.fill || PARCEL_FILL_DEFAULT) : "none")} fillOpacity={picked ? 0.16 : (pcFillOp > 0 ? pcFillOp : 1)} strokeOpacity={pc.strokeOpacity ?? 1}
+                    fill={picked ? "#2563eb" : "none"} fillOpacity={picked ? 0.16 : 1} strokeOpacity={pc.strokeOpacity ?? 1}
                     stroke={picked ? "#2563eb" : lkB.color} strokeWidth={(picked || isSel) ? Math.max(3, baseW) : (inactive ? offLine.width : baseW)}
                     strokeDasharray={inactive ? offLine.dash : dashArray(lkB.dash, baseW)} opacity={inactive ? 0.4 : 1}
                     pointerEvents="none" />
@@ -22149,6 +22184,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   after the annotations (see the `data-parcel-tier="top"` group further down), leaving only this empty
                   slot behind. The slot is the export clone's marker: the sheet puts the group back here, so a PDF taken
                   with the tool open prints the normal order (PDF-PARITY). */}
+              {parcelFillNodes}
               {parcelsFront ? <g {...{ [PARCEL_TIER_SLOT_ATTR]: "1" }} /> : parcelTierNodes}
               {/* elements (drawn in PIXELS; coords pre-transformed by f2p).
                   Painted in ground→structure order so paving never covers a
@@ -24828,7 +24864,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const b = chain ? els.find((x) => x.id === selEl.attachedTo && !x.points) : null;
                     const side = b ? zoneSideOf(els, selEl) : null;
                     const along = side === "top" || side === "bottom";
-                    const curLen = chain && b && side ? Math.round(along ? selEl.w : selEl.h) : Math.round(selEl.w);
+                    // A trailer zone is laid out with w = length along the wall on EVERY side (dockZones.layoutZoneByKind turns it
+                    // +90° on a side wall), so its length is always w; reading h on a side wall showed the stall depth (live 2026-12-16).
+                    const curLen = Math.round(selEl.w);
                     const faceLen = chain && b && side ? Math.round(courtBumpOpts(els, b, side).faceAlong) : curLen;
                     const courtLen = (() => { const c = chain && b && side ? findCourtIn(els, b, side) : null; return c ? Math.round(along ? c.w : c.h) : faceLen; })();
                     const i = chain ? zoneIndexOf(selEl) : -1;
@@ -24860,7 +24898,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         }}
                         overall={{
                           length: curLen,
-                          maxLength: chain ? (i === 1 ? faceLen : undefined) : undefined,
+                          maxLength: chain ? (i === 1 && !selEl.alongPast ? faceLen : undefined) : undefined,
                           onLength: (n) => (chain ? (b && side ? setDockLayerLength(selEl, b, side, n) : null) : resizeSelEl({ w: n })),
                           isFull: chain && b && side ? lengthIsFull(curLen, faceLen) : null,
                           onFullWall: () => { if (chain && b && side) setDockLayerLength(selEl, b, side, Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
@@ -24945,11 +24983,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         size={{
                           depth: b && side ? Math.round(zoneDepthOf(selEl, b, side, i)) : zoneDepthShown(selEl, i),
                           onDepth: (n2) => (b && side ? setDockLayerDepth(selEl, b, side, n2) : null),
-                          length: curLen, maxLength: i === 0 ? faceLen : wallLen,
+                          length: curLen, maxLength: selEl.alongPast ? undefined : (i === 0 ? faceLen : wallLen),   // a length DRAGGED past the corner (alongPast) is kept as dragged: no "Largest allowed" warning
                           isFull: lengthIsFull(curLen, faceLen),
                           onLength: (n2) => (b && side ? setDockLayerLength(selEl, b, side, n2) : null),
                           onFullWall: () => { if (b && side) setDockLayerLength(selEl, b, side, i === 0 || Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
-                          area: selEl.w * selEl.h,
+                          area: selEl.w * selEl.h - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area,   // paving stops at a bump-out it reaches over
                           extra: trailerStallsNode,
                         }}
                         grade={hasGrade ? {
@@ -25117,7 +25155,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
               {selEl.type !== "pond" && !bldgPanel && !roadPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const poly = !!selEl.points;
-                const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : poly ? polyArea(selEl.points) : selEl.w * selEl.h;
+                const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : (poly ? polyArea(selEl.points) : selEl.w * selEl.h) - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area;
                 return (
                   <div style={{ fontSize: 12, color: PAL.muted, marginTop: 6, lineHeight: 1.6 }}>
                     {poly ? "Area" : "Footprint"}: <b style={{ color: PAL.ink }}>{f0(area)} SF</b>{poly ? ` · ${f2(area / SQFT_PER_ACRE)} AC` : ""}<br />
