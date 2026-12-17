@@ -21,7 +21,8 @@ import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { assertMeasurable, pacedWait } from "./lib/tabTiming.mjs";
+import { assertMeasurable } from "./lib/tabTiming.mjs";
+import { pacedWait } from "./lib/tabTiming.mjs";
 import { decodePng } from "./lib/pngDiff.mjs";
 
 const BASE = (process.argv.slice(2).find((a) => /^https?:/.test(a)) || "http://127.0.0.1:4173").replace(/\/$/, "");

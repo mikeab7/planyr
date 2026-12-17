@@ -1,5 +1,7 @@
 /* B2671412 — a road's boulevard median (and every token-coloured cross-section band) vanished from prints: the export clone
+ * Live/print harness: ui-audit/verify-print-median-trailer-label.mjs (editable + flattened PDFs, light/dark, zoomed out).
  * carried `fill="var(--success-text)"`, which only resolves inside the live page. These pin the resolver and its wiring. */
+// source-scan: pins that the export clone is resolved before anything reads it and that the band gate reads the sheet scale (wiring only; the behaviour is the resolver tests above and the harness).
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolveVarsInValue, resolveCssVarsInTree } from "../src/workspaces/site-planner/lib/cssVarResolve.js";
