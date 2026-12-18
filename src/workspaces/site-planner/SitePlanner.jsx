@@ -21693,7 +21693,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {goneAt && (() => { const c = f2p(goneAt); return (
                     <text data-testid="setback-collapsed-badge" x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" pointerEvents="none"
                       style={{ fontSize: 12, fontWeight: 700, fill: "var(--danger-text)", paintOrder: "stroke", stroke: "var(--surface-raised)", strokeWidth: 3, strokeLinejoin: "round" }}>Setbacks exceed parcel — no buildable area</text>); })()}
-                  <polygon data-testid="setback-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={sbCase} strokeDasharray={dash} strokeLinejoin="round" pointerEvents="none" />
+                  <polygon data-testid="setback-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={sbCase} strokeDasharray={dash} strokeOpacity={sbs.opacity} strokeLinejoin="round" pointerEvents="none" />
                   <polygon data-testid="setback-ring" data-setback-explicit={explicit ? "1" : "0"} points={ring} fill="none" stroke={sbs.stroke} strokeWidth={sbs.weight} strokeDasharray={dash} strokeOpacity={sbs.opacity} pointerEvents="none" />
                   {/* NEW-4 — the SELECTED lot's grab band is not drawn here: it moves up into the
                       selection-chrome layer with the chips, so it isn't buried under a building
@@ -21721,7 +21721,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 const w = lookOf(pc).setback.weightPx;
                 const dots = `0.1 ${Math.max(3.5, w * 2.5)}`;
                 return <g key={`pv${pc.id}`} data-testid="paving-ring-group" data-paving-edges={pv.join(",")}>
-                  <polygon data-testid="paving-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={casingWidth(w)} strokeDasharray={dots} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                  <polygon data-testid="paving-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={casingWidth(w)} strokeDasharray={dots} strokeOpacity={pc.sbOpacity ?? 1} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
                   <polygon data-testid="paving-ring" points={ring} fill="none" stroke={PAL.paving} strokeWidth={w + 0.5} strokeDasharray={dots} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={pc.sbOpacity ?? 1} pointerEvents="none" />
                 </g>;
               })}
@@ -21767,7 +21767,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 return <g key={pc.id} data-feature={`parcel:${pc.id}`}>
                   {cased && (
                     <polygon data-testid="parcel-casing" points={ring} fill="none" stroke={PAL.lineCasing}
-                      strokeWidth={casingWidth(baseW)}
+                      strokeWidth={casingWidth(baseW)} strokeOpacity={pc.strokeOpacity ?? 1}
                       strokeDasharray={dashArray(lkB.dash, baseW)} strokeLinejoin="round" pointerEvents="none" />
                   )}
                   <polygon data-testid="parcel-outline" points={ring}
