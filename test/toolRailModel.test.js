@@ -102,10 +102,11 @@ describe("toolRailModel — left inset: headings sit on the icon column; a thin 
   });
 });
 
-describe("tool rail: the setting sits LEFT with the tool name, the ▾ stands alone (owner, 2026-11-26/30, B1 look)", () => {
+describe("tool rail: the setting sits LEFT with the tool name, the ▾ stands alone; look I — every tool the same button (owner, 2026-11-26/30, 2026-12-18)", () => {
   const root = new URL("../", import.meta.url);
   const split = readFileSync(new URL("src/workspaces/site-planner/components/RailSplit.jsx", root), "utf8");
   const css = readFileSync(new URL("src/index.css", root), "utf8");
+  const planner = readFileSync(new URL("src/workspaces/site-planner/SitePlanner.jsx", root), "utf8");
   it("Building says SL / CD, and nothing at all for no docks", () => {
     expect(buildingPill("single").text).toBe("SL");
     expect(buildingPill("cross").text).toBe("CD");
@@ -118,10 +119,17 @@ describe("tool rail: the setting sits LEFT with the tool name, the ▾ stands al
     expect(caretBlock).not.toMatch(/\{value \? <span/);
     expect(caretBlock).not.toContain("rail-main-val");
   });
-  it("the ▾ is a fixed box with a short soft divider, and the setting is never a CSS-hidden or faded thing", () => {
-    expect(css).toMatch(/\.rail-split-pill::before \{[^}]*height: 14px[^}]*var\(--chrome-divider\)/);
-    expect(css).toMatch(/\.rail-main-val \{[^}]*color: var\(--chrome-muted\)/);
-    expect(split).toMatch(/width: narrow \? 44 : 24/);
+  it("the setting is the name's OWN type: no size, weight or colour of its own (the rejected B1 was smaller and greyer)", () => {
+    const val = css.match(/\.rail-main-val \{([^}]*)\}/)[1];
+    expect(val).not.toMatch(/font-size|font-weight|color|opacity/);
+    expect(css).not.toMatch(/\.rail-split-main[^{]*\.rail-main-val \{/);
+  });
+  it("look I: a plain tool and a split tool rest on the SAME fill; no divider inside the button", () => {
+    expect(planner).toMatch(/background: active \? PAL\.ember : \(open \? "var\(--hover-chrome\)" : "var\(--rail-tool-fill\)"\)/);
+    expect(css).toMatch(/\.rail-split \{[^}]*background: var\(--rail-tool-fill\)/);
+    expect(css).not.toMatch(/\.rail-split-pill::before/);
+    expect(css.match(/--rail-tool-fill:/g).length).toBe(2); // light + dark
+    expect(split).toMatch(/width: narrow \? 44 : 20/);
   });
 });
 

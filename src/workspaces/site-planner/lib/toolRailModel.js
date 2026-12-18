@@ -92,7 +92,9 @@ export function dockGlyphKind(dock) {
   return dock === "cross" ? "cross" : dock === "single" ? "single" : "none";
 }
 export const DOCK_WORDS = { cross: "cross-dock, two sides", single: "single-load, one side", none: "no docks" };
-/** The words after "Building": SL (single-load) / CD (cross-dock); no docks shows nothing (owner, 2026-11-30). */
+/** The words after "Building": SL (single-load) / CD (cross-dock); no docks shows nothing (owner, 2026-11-30).
+ *  The Dock layout menu rows carry the SAME token at their right end, so the rail's "Building SL"
+ *  visibly comes from the "Single-load … SL" row (look I, 2026-12-18). */
 export const DOCK_ABBR = { cross: "CD", single: "SL", none: null };
 export function buildingPill(dock) {
   const k = dockGlyphKind(dock);
@@ -107,12 +109,16 @@ export function buildingPill(dock) {
  */
 export const RAIL = Object.freeze({
   rowH: 27,          // a tool row's height — unchanged from before this item
-  flexGap: 3,        // the rail's column gap between any two siblings — unchanged
+  // Look I (owner, 2026-12-18, "ship I"): every tool is its own filled button, so the buttons need a
+  // visible gap between them. The rail's column gap grew 3 → 9 and the heading margins shrank by the
+  // same 6 (22 → 19 above minus the gap growth, 4 → 1 below) so a heading still sits where it did
+  // relative to the tools around it.
+  flexGap: 9,        // the rail's column gap between any two siblings
   rowCapH: 8.7,      // Inter 12px cap-height, rounded; the ink inside a row
   hdrH: 12,          // heading line box
   hdrCapH: 7.6,      // Inter 10.5px cap-height
-  hdrMarginTop: 22,  // visible white space ABOVE a heading is this + flexGap (+ ink insets)
-  hdrMarginBottom: 4,
+  hdrMarginTop: 19,  // visible white space ABOVE a heading is this + flexGap (+ ink insets)
+  hdrMarginBottom: 1,
   hdrFirstMarginTop: 4,
   padL: 5,           // rail padding, left of every row (pill edge sits padL + 1px border from the rail's outer edge)
   padR: 6,           // rail padding, right of every row (before the scrollbar strip)

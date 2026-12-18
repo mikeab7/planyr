@@ -9,6 +9,7 @@
  *   · each heading's gap above is larger than its gap below (and matches lib/toolRailModel.js's RAIL,
  *     so the page cannot drift from the stated rule).
  * Mutation-checked: dropping `.rail-hdr`'s top margin, or the caret's fixed box, takes the matching test red.
+ * Look I (owner, 2026-12-18, "ship I"): every tool is the same filled button, with or without a ▾.
  */
 import { test, expect } from "@playwright/test";
 import { startBlank } from "./drawKinds.js";
@@ -220,21 +221,53 @@ test.describe("right tool rail — values, menus, states", () => {
     await expect(page.locator('button.rail-split-pill[aria-label^="Measure mode:"]')).toHaveAttribute("data-rail-pill", "value");
   });
 
-  test("armed = one flat shape: shared fill, no gap, no shadow, a faint divider", async ({ page }) => {
+  test("look I: every tool is the same filled button; armed = one flat accent shape; menu open = one ring", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: /^Road$/ }).click();
-    const s = await page.evaluate(() => {
+    const read = () => page.evaluate(() => {
       const el = [...document.querySelectorAll(".rail-split")].find((e) => e.querySelector(".rail-split-main").textContent.includes("Road"));
       const m = el.querySelector(".rail-split-main"), p = el.querySelector(".rail-split-pill");
-      const cm = getComputedStyle(m), cp = getComputedStyle(p);
-      return { bgM: cm.backgroundColor, bgP: cp.backgroundColor, shM: cm.boxShadow, shP: cp.boxShadow, gap: p.getBoundingClientRect().left - m.getBoundingClientRect().right, divider: getComputedStyle(p, "::before").backgroundColor, dividerW: getComputedStyle(p, "::before").width, inkM: cm.color, inkP: cp.color };
+      const pond = [...document.querySelectorAll(".rail-scroll > button.rbtn")].find((b) => b.textContent.includes("Detention Pond"));
+      const cm = getComputedStyle(m), cp = getComputedStyle(p), cs = getComputedStyle(el);
+      const nameText = [...m.querySelector(".rail-main-text").childNodes].find((n) => n.nodeType === 3);
+      const val = m.querySelector(".rail-main-val"), cv = getComputedStyle(val);
+      const r = document.createRange(); r.selectNodeContents(nameText);
+      return { wrapBg: cs.backgroundColor, pondBg: getComputedStyle(pond).backgroundColor, pondR: pond.getBoundingClientRect().right, wrapR: el.getBoundingClientRect().right, pondL: pond.getBoundingClientRect().left, wrapL: el.getBoundingClientRect().left,
+        shM: cm.boxShadow, shP: cp.boxShadow, gap: p.getBoundingClientRect().left - m.getBoundingClientRect().right, divider: getComputedStyle(p, "::before").content, inkM: cm.color, inkP: cp.color,
+        val: { size: cv.fontSize, weight: cv.fontWeight, color: cv.color }, name: { size: cm.fontSize, weight: cm.fontWeight, color: cm.color },
+        baseline: Math.abs(val.getBoundingClientRect().bottom - r.getBoundingClientRect().bottom), ring: cs.boxShadow };
     });
-    expect(s.bgM).toBe(s.bgP);
+    const rest = await read();
+    // Detention Pond (no ▾) and Road (with ▾) are the same shape, same fill, same edges.
+    expect(rest.pondBg).toBe(rest.wrapBg);
+    expect(rest.wrapBg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(Math.abs(rest.pondL - rest.wrapL)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(rest.pondR - rest.wrapR)).toBeLessThanOrEqual(0.5);
+    expect(rest.divider === "none" || rest.divider === "normal").toBe(true);
+    // The setting is in the name's own type.
+    expect(rest.val).toEqual(rest.name);
+    expect(rest.baseline).toBeLessThanOrEqual(1);
+    // Menu open: one ring round the whole button.
+    await page.getByRole("button", { name: /^Road presets/ }).click();
+    expect((await read()).ring).toMatch(/inset/);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Road$/ }).click();
+    const s = await read();
+    expect(s.wrapBg).not.toBe(rest.wrapBg);
     expect(s.shM).toBe("none"); expect(s.shP).toBe("none");
     expect(s.gap).toBeLessThanOrEqual(0.5);
-    expect(s.dividerW).toBe("1px");
-    expect(s.divider).not.toBe("rgba(0, 0, 0, 0)");
     expect(s.inkM).toBe(s.inkP);
+  });
+
+  test("the menus show the same token the rail shows (SL / CD, car stall, trailer stall)", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: /^Dock layout/ }).click();
+    await expect(page.getByRole("button", { name: /^Single-load/ }).locator("[data-menu-token]")).toHaveText("SL");
+    await expect(page.getByRole("button", { name: /^Cross-dock/ }).locator("[data-menu-token]")).toHaveText("CD");
+    await expect(page.getByRole("button", { name: /^No docks/ }).locator("[data-menu-token]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Parking type/ }).click();
+    await expect(page.locator("[data-menu-token]").filter({ hasText: "9′×18′" })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^Trailer parking/ }).locator("[data-menu-token]")).toHaveText("12′×53′");
   });
 
   test("shortcut letters: hidden at rest, shown on hover; keyboard focus ring is visible", async ({ page }) => {

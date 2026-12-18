@@ -9,8 +9,11 @@
  *    a short soft divider and a thin chevron). The LEFT button carries icon + name + the setting ("Road
  *    24′", "Parking 9′×18′", "Building SL", Measure's mode icon) and arms the tool; the RIGHT button is
  *    only the ▾ and only opens the menu. Each half lights up on its own when pointed at. Every ▾ is
- *    one fixed box, so they form a single column down the rail whatever the setting's width. Armed =
- *    ONE flat rounded shape (both halves share the fill, no gap, no shadow, a faint divider between).
+ *    one fixed box, so they form a single column down the rail whatever the setting's width.
+ *    LOOK I (owner, 2026-12-18, "ship I"; replaces B1's divider): the whole row is ONE filled button,
+ *    the SAME shape and fill as a tool with no ▾ (Detention Pond, Paving), with the ▾ INSIDE its right
+ *    end and no divider. The setting is set in the name's own type (same size, colour, weight and
+ *    baseline). Armed = the whole button turns accent; menu open = one ring round the whole button.
  *    The name button keeps its plain accessible name ("Road") so every selector and screen-reader
  *    habit is unchanged; the setting is spoken by the ▾'s own label.
  *    The setting never lives inside the ▾ button (owner rule; test/toolRailLayout).
@@ -33,9 +36,12 @@ export function RailSplit({
   // row style already carries the 4px right padding), and the ▾ is the one other shape. The armed
   // "one flat shape" is painted by the wrapper (`.rail-split.on`, index.css) with both halves
   // transparent, so no half needs its own corner geometry.
-  const main = { ...rowStyle, flex: 1, minWidth: 0, boxShadow: "none" };
+  // Look I: both halves are transparent; the wrapper carries the one fill (index.css `.rail-split`).
+  // The ▾ box narrows on desktop (24 → 20) and the name gives up its right padding so the widest real
+  // settings ("Parking 12′×53′", "Parking 10′×20′") fit in the name's own full-size type.
+  const main = { ...rowStyle, flex: 1, minWidth: 0, boxShadow: "none", background: "transparent", ...(narrow ? null : { paddingRight: 2 }) };
   const caret = {
-    ...rowStyle, flex: "none", width: narrow ? 44 : 24, boxShadow: "none", gap: 0, justifyContent: narrow ? "flex-end" : "center",
+    ...rowStyle, flex: "none", width: narrow ? 44 : 20, boxShadow: "none", background: "transparent", gap: 0, justifyContent: narrow ? "flex-end" : "center",
     // Caret centre is the same for every row (fixed box), so the ▾ column cannot shift.
     padding: narrow ? "0 15px 0 0" : 0,
   };
