@@ -29,7 +29,7 @@ import { reportClientEvent } from "../../telemetry/clientErrors.js";
 import { Button } from "../../ui/controls.jsx";
 import { RADIUS } from "../../ui/radius.js";
 import { FONT_SIZE, SPACE } from "../../ui/designTokens.js";
-import { NOTE_BODY_MAX, NOTE_TITLE_MAX, validateMapNote, mapNoteHeadline, normalizeNoteFiles, droppedNoteFileKeys, noteFileProblem, noteMapEntry } from "../lib/mapNotes.js";
+import { NOTE_BODY_MAX, NOTE_TITLE_MAX, validateMapNote, mapNoteHeadline, normalizeNoteFiles, droppedNoteFileKeys, noteFileProblem, noteMapEntry, renameNoteEntry, renamedNoteMaps } from "../lib/mapNotes.js";
 
 const INPUT_STYLE = {
   width: "100%", boxSizing: "border-box",
@@ -58,11 +58,12 @@ const INPUT_STYLE = {
  *                    note's spot, and reports back once. Absent → the menu offers File only.
  *  - onCancelMap()   abandon a map still being chosen
  *  - mapState(entry) → { known, exists, visible } for a map row's eye
+ *  - onRenameMaps([{ overlayId, name }]) → error sentence | null: after Save, rename those site plans
  *  - onShowMap(entry) / onHideMap(entry) → Promise<error sentence | null>
  */
 export default function MapNoteEditor({
   note, onSave, onDelete, onClose, targetLabel = null, maxHeight = null, compact = false,
-  onAttachMap = null, onCancelMap, mapState = null, onShowMap, onHideMap,
+  onAttachMap = null, onCancelMap, mapState = null, onShowMap, onHideMap, onRenameMaps = null,
 }) {
   const [title, setTitle] = useState(note?.title || "");
   const [body, setBody] = useState(note?.body || "");
@@ -73,6 +74,7 @@ export default function MapNoteEditor({
   // Cancel throws it away (and releases anything uploaded in this session that never got saved).
   const [files, setFiles] = useState(() => normalizeNoteFiles(note?.files));
   const [uploading, setUploading] = useState([]);
+  const [renamed, setRenamed] = useState(null);     // { id, from, to } — Undo until Save/Cancel
   const [removed, setRemoved] = useState(null);     // { entry, index } — Undo until Save/Cancel
   const [dropping, setDropping] = useState(false);
   const [pendingMap, setPendingMap] = useState(false); // a map is being chosen in the Records panel
@@ -85,7 +87,7 @@ export default function MapNoteEditor({
   useEffect(() => {
     setTitle(note?.title || ""); setBody(note?.body || "");
     setErr(""); setConfirmDel(false);
-    setFiles(normalizeNoteFiles(note?.files)); setUploading([]); setRemoved(null); setPendingMap(false);
+    setFiles(normalizeNoteFiles(note?.files)); setUploading([]); setRemoved(null); setRenamed(null); setPendingMap(false);
   }, [note?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (isNew && bodyRef.current) bodyRef.current.focus(); }, [isNew]);
@@ -167,6 +169,18 @@ export default function MapNoteEditor({
     setRemoved({ entry: files[index], index });
     setFiles((fs) => fs.filter((f) => f.id !== id));
   };
+  const renameEntry = (id, typed) => {
+    const from = files.find((f) => f.id === id)?.name;
+    const res = renameNoteEntry(files, id, typed);
+    if (!res.changed) return;
+    setFiles(res.files);
+    setRenamed({ id, from, to: res.name });
+  };
+  const undoRename = () => {
+    if (!renamed) return;
+    setFiles((fs) => fs.map((f) => (f.id === renamed.id ? { ...f, name: renamed.from } : f)));
+    setRenamed(null);
+  };
   const undoRemove = () => {
     if (!removed) return;
     setFiles((fs) => { const next = [...fs]; next.splice(Math.min(removed.index, next.length), 0, removed.entry); return next; });
@@ -190,6 +204,12 @@ export default function MapNoteEditor({
     try {
       const res = await onSave(draft);
       if (res?.error) { setErr(res.error.message || String(res.error)); return; }
+      // A map's name is its site plan's own name, so a renamed map renames the plan as well.
+      const mapRenames = renamedNoteMaps(normalizeNoteFiles(note?.files), files);
+      if (mapRenames.length && onRenameMaps) {
+        const msg = await onRenameMaps(mapRenames);
+        if (msg) { setErr(msg); return; }
+      }
       // Saved. Only bytes that were NEVER saved anywhere are released: this session's uploads that
       // were removed again before Save. A file the note had BEFORE and the person removed keeps its
       // bytes — the soft-delete contract (docs/DATA.md §6): removing a listed file never destroys
@@ -317,6 +337,9 @@ export default function MapNoteEditor({
         onOpen={openFile}
         onRemove={removeFile}
         onUndoRemove={undoRemove}
+        renamed={renamed}
+        onRename={renameEntry}
+        onUndoRename={undoRename}
         onAttachMap={onAttachMap ? attachMap : null}
         pendingMap={pendingMap}
         onCancelMap={cancelMap}
