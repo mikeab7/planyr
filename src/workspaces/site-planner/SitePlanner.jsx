@@ -17949,7 +17949,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // measured at 27px tall against Apple's 44px / Material's 48dp floor. `minHeight` (not just more
     // padding) is what actually guarantees the floor — a caret sibling overrides this padding to 0
     // (see the `▾` buttons below) and would otherwise stay tiny. Desktop is untouched.
-    padding: narrow ? "12px 10px" : `5px 4px 5px ${RAIL.rowPadL}px`, minHeight: narrow ? 44 : undefined,
+    // Look I: right padding 2 (was 4) so a plain row and a split row's name half are ONE shape (signature budget).
+    padding: narrow ? "12px 10px" : `5px 2px 5px ${RAIL.rowPadL}px`, minHeight: narrow ? 44 : undefined,
     fontSize: FONT_SIZE.control, borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap",
     // Look I (owner, 2026-12-18, "ship I"): EVERY tool rests as the same filled button, whether or not
     // it has a ▾, so Detention Pond and Easement read as the same kind of thing. A split row's two

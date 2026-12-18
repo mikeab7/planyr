@@ -785,6 +785,8 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 /* The tool's current setting sits right after its name, inside the LEFT (arming) button — never in the ▾. */
 .rail-main-text { min-width: 0; white-space: nowrap; }
 .rail-main-val { display: inline-flex; align-items: center; vertical-align: baseline; margin-left: 0.3em; white-space: nowrap; }
+/* Measure's value is its mode SYMBOL: centre it on the text and keep it inside the line so the row stays every other row's height. */
+.rail-main-val:has(> svg) { vertical-align: middle; height: 1em; }
 /* LOOK I (owner, 2026-12-18, "ship I"): EVERY tool is the same filled button, with or without a ▾. A split row's
    wrapper carries the fill and both halves sit transparent on it, with the ▾ INSIDE the button's right end and no
    divider; each half still lights up on its own when pointed at. Armed = the whole button is accent; menu open =

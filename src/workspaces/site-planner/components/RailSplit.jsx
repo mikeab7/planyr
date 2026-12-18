@@ -37,9 +37,9 @@ export function RailSplit({
   // "one flat shape" is painted by the wrapper (`.rail-split.on`, index.css) with both halves
   // transparent, so no half needs its own corner geometry.
   // Look I: both halves are transparent; the wrapper carries the one fill (index.css `.rail-split`).
-  // The ▾ box narrows on desktop (24 → 20) and the name gives up its right padding so the widest real
+  // The ▾ box narrows on desktop (24 → 20) and the row style's small right padding lets the widest real
   // settings ("Parking 12′×53′", "Parking 10′×20′") fit in the name's own full-size type.
-  const main = { ...rowStyle, flex: 1, minWidth: 0, boxShadow: "none", background: "transparent", ...(narrow ? null : { paddingRight: 2 }) };
+  const main = { ...rowStyle, flex: 1, minWidth: 0, boxShadow: "none", background: "transparent" };
   const caret = {
     ...rowStyle, flex: "none", width: narrow ? 44 : 20, boxShadow: "none", background: "transparent", gap: 0, justifyContent: narrow ? "flex-end" : "center",
     // Caret centre is the same for every row (fixed box), so the ▾ column cannot shift.
