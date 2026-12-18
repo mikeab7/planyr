@@ -105,7 +105,7 @@ test.describe("NEW-1 — a junction's paved surface has no line between the road
       return ["G", "S"].map((id) => {
         const deco = document.querySelector(`[data-road-deco="${id}"]`);
         const clip = document.getElementById(`xsclip-${id}`);
-        return { id, after: !!deco && all.indexOf(deco) > all.indexOf(surface), fills: deco ? deco.querySelectorAll("polygon").length : 0, clipD: clip ? clip.querySelector("path").getAttribute("d") : null };
+        return { id, after: !!deco && all.indexOf(deco) > all.indexOf(surface), fills: deco ? deco.querySelectorAll("polygon, path[data-median-nose]").length : 0, clipD: clip ? clip.querySelector("path").getAttribute("d") : null };
       });
     });
     for (const m of r) {

@@ -53,7 +53,7 @@ const order = (page) => page.evaluate(() => {
         const deco = document.querySelector(`[data-road-deco="${id}"]`) || document.querySelector(`[data-el-id="${id}"]`);
         return {
           id, decoAfterSurface: !!(deco && idx(deco) > idx(surface)),
-          bandFills: deco ? deco.querySelectorAll("polygon").length : 0,
+          bandFills: deco ? deco.querySelectorAll("polygon, path[data-median-nose]").length : 0,
           laneMarks: deco ? [...deco.querySelectorAll("polyline")].filter((p) => p.getAttribute("stroke") === "#f2f2f2").length : 0,
         };
       }),

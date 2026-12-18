@@ -102,7 +102,7 @@ try {
         const deco = document.querySelector(`[data-road-deco="${id}"]`);
         const clip = document.getElementById(`xsclip-${id}`);
         const own = surfaces.find((sf) => sf.closest("[data-road-cluster]")?.getAttribute("data-road-cluster").split(",").includes(id));
-        return { id, after: !!deco && !!own && all.indexOf(deco) > all.indexOf(own), fills: deco ? deco.querySelectorAll("polygon").length : 0, clip: !!(clip && clip.querySelector("path")?.getAttribute("d")), outClip: !!document.getElementById(`xsout-${id}`) };
+        return { id, after: !!deco && !!own && all.indexOf(deco) > all.indexOf(own), fills: deco ? deco.querySelectorAll("polygon, path[data-median-nose]").length : 0, clip: !!(clip && clip.querySelector("path")?.getAttribute("d")), outClip: !!document.getElementById(`xsout-${id}`) };
       });
     });
     ok(`[${scheme}] B1958144 holds: both designed roads paint their bands ABOVE the cluster fill, bounded by a decoration domain`, dom.every((d) => d.after && d.fills > 0 && d.clip), JSON.stringify(dom));

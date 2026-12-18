@@ -173,9 +173,9 @@ await page.screenshot({ path: OUT + "02-canvas-row-lines-zoom1.png" });
 const decoration = await page.evaluate((id) => {
   const g = document.querySelector(`[data-road-deco="${id}"]`) || document.querySelector(`[data-el-id="${id}"]`); // decoration lives in the cluster's own paint item (B1788912 fix)
   if (!g) return null;
-  const allPolys = [...g.querySelectorAll("polygon")];
+  const allPolys = [...g.querySelectorAll("polygon, path[data-median-nose]")];
   const clippedG = g.querySelector("g[clip-path]");
-  const clippedPolys = clippedG ? [...clippedG.querySelectorAll("polygon")] : [];
+  const clippedPolys = clippedG ? [...clippedG.querySelectorAll("polygon, path[data-median-nose]")] : [];
   const unclippedPolys = allPolys.filter((p) => !clippedG || !clippedG.contains(p));
   return { total: allPolys.length, clipped: clippedPolys.length, unclipped: unclippedPolys.length, clipPaths: g.querySelectorAll("clipPath").length };
 }, road.id);
