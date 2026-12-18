@@ -64,7 +64,7 @@ export const terminatedMode = (mode) => TERMINATED_MODES.includes(mode);
  * @returns [{x1,y1,x2,y2}, …] — 0, 1 or 2 ticks (a degenerate end contributes none)
  */
 export function terminatorTicks(pts, { halfPx = TERMINATOR_HALF_PX } = {}) {
-  // Constraint #76 (2026-12-18): the 45° slash is now the ONE end mark for every measurement, on the
+  // Constraint #77 (2026-12-18): the 45° slash is now the ONE end mark for every measurement, on the
   // canvas as well as the sheet — the geometry lives in src/shared/markup/dimensionTicks.js.
   return endSlashTicks(pts, halfPx);
 }

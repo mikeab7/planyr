@@ -1,5 +1,5 @@
 // source-scan: which renderer draws a measurement's end marks is JSX wiring across five surfaces with no lightweight mount path here; the geometry itself is tested directly above them.
-/* Constraint #76 (2026-12-18): every measurement END is the 45° architectural slash — the Measure
+/* Constraint #77 (2026-12-18): every measurement END is the 45° architectural slash — the Measure
  * tool's lengths (canvas and sheet), the red element dimensions (building / paving / truck court /
  * road width) and Review's distance / dimension markups. A perpendicular bar across the line is gone. */
 import { describe, it, expect } from "vitest";

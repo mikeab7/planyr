@@ -9,7 +9,7 @@
  *   world.x = A*x − B*y + e ;  world.y = B*x + A*y + f   (SVG matrix(A,B,−B,A,e,f))
  * World↔screen is a single pan/zoom group.
  */
-import { endSlashTicks } from "../../shared/markup/dimensionTicks.js"; // constraint #76: a length ends in a 45° slash
+import { endSlashTicks } from "../../shared/markup/dimensionTicks.js"; // constraint #77: a length ends in a 45° slash
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNoticeToast } from "../../shared/ui/Toast.jsx";
 import { loadPdf, renderPageToImage, renderPageToImageData } from "./lib/pdf.js";

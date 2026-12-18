@@ -25,6 +25,7 @@ import { curbStrokePx } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
 import { rowSideLine } from "../lib/roadRowBand.js";
 import { offsetPolyline } from "../lib/metesAndBounds.js";
+import { roundedMedianRingsCached } from "../lib/medianNose.js";
 import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
 import { islandBlocks } from "../lib/parkingIslands.js";
@@ -599,7 +600,20 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
              be at: a 20′ median exported from a zoomed-out view is wide on paper and must print. On screen lfPpf is null → unchanged. */
           const gatePpf = lfPpf || ppf;
           const bandVisible = (e) => e.band.w * gatePpf >= XSEC_BAND_FILL_MIN_PX;
-          const bandFillsIn = xsLayout.edges.filter((e) => bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
+          /* Owner, 2026-12-18 ("the median … should round out at the end and then have a gray line to signify the curved line that holds the
+             median") — a MEDIAN is not a square-ended tint: it is the band cut to the decoration domain and given ROUND NOSES (lib/medianNose.js),
+             outlined in the road's own curb colour at the road's own curb weight. Every other within-curb band keeps its plain fill. */
+          const medianFor = (e) => {
+            const left = xsOff(e.from), right = xsOff(e.to);
+            if (!left || !right) return null;
+            const rings = roundedMedianRingsCached(left, right, decoRings, e.band.w / 2);
+            if (!rings.length) return null;
+            const d = rings.map((rg) => rg.map((p, i) => { const q = f2p(p); return `${i ? "L" : "M"}${q.x},${q.y}`; }).join(" ") + "Z").join(" ");
+            return <path key={`xb${e.index}`} data-median-nose={el.id} d={d} fill={BAND_FILL_TOKEN[e.band.type]} fillOpacity={BAND_FILL_OPACITY[e.band.type]} stroke={stroke} strokeOpacity={st.strokeOpacity ?? 1} strokeWidth={curbStrokePx(roadCurbWidth(el), ppf, CURB_STROKE_MIN_PX * lfK)} strokeLinejoin="round" pointerEvents="none" />;
+          };
+          const bandFillsIn = xsLayout.edges.filter((e) => bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e))
+            .sort((a, b) => (a.band.type === "median") - (b.band.type === "median"))   // medians last, so no lane fill paints over their curb line
+            .map((e) => (e.band.type === "median" ? medianFor(e) : bandFillFor(e))).filter(Boolean);
           const bandFillsOut = xsLayout.edges.filter((e) => !bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
           const markW = Math.max(0.8, lfK);
           const drawSeam = (offFt, key, style) => {
@@ -726,7 +740,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         if (moved) dim.push(<line key="lead" x1={M.x} y1={M.y} x2={anchorPx.x} y2={anchorPx.y} stroke={RED} strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />);
         dim.push(<line key="dl" x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={RED} strokeWidth={1.25} />);
         const tnx = nrm.x * tick, tny = nrm.y * tick; // the number's small offset off the dim line (along the road)
-        // Constraint #76 — the ends are the 45° architectural slash, not a bar across the line.
+        // Constraint #77 — the ends are the 45° architectural slash, not a bar across the line.
         endSlashTicks([A, B], DIM_SLASH_HALF * k).forEach((t, ti) => dim.push(<line key={`t${ti}`} data-dim-tick="1" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={RED} strokeWidth={1.25} />));
         if (dimSel) dim.push(<line key="grab" data-testid="el-dim-grab" x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke="transparent" strokeWidth={14} />);
         dim.push(<text key="tx" data-testid="el-dim" x={M.x + dir.x * (fz * 0.9) - tnx} y={M.y + dir.y * (fz * 0.9) - tny} textAnchor="middle" dominantBaseline="middle" fontSize={fz} fontFamily={NUM_FONT} fontVariantNumeric={TABULAR_NUMS} fill={RED} stroke="#fff" strokeWidth={2.5} paintOrder="stroke" fontWeight="600" {...numHandlers}>{txt}</text>);
@@ -1131,7 +1145,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       // (oy is pinned to 0), so there is never a gap to bridge back to an anchor.
       const X = x + ox, Y0 = y0 + oy, Y1 = y1 + oy, MY = my + oy;
       dim.push(<line key="dl" x1={X} y1={Y0} x2={X} y2={Y1} stroke={RED} strokeWidth={1.25} />);
-      // Constraint #76 — the ends are the 45° architectural slash, not a bar across the line.
+      // Constraint #77 — the ends are the 45° architectural slash, not a bar across the line.
       endSlashTicks([{ x: X, y: Y0 }, { x: X, y: Y1 }], DIM_SLASH_HALF * k).forEach((t, ti) => dim.push(<line key={`t${ti}`} data-dim-tick="1" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={RED} strokeWidth={1.25} />));
       if (dimSel) dim.push(<line key="grab" data-testid="el-dim-grab" x1={X} y1={Y0} x2={X} y2={Y1} stroke="transparent" strokeWidth={14} />); // fat invisible grab target
       // number OUTBOARD of the line (away from the centred label) so it doesn't clutter by default

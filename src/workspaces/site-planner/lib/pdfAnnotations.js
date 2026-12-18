@@ -497,7 +497,7 @@ const pdfDate = (iso) => {
 
 /* ---------------------------------------------------------------- descriptors → annotation specs */
 const SUBJECT = { line: "Line", polyline: "Polyline", rect: "Rectangle", ellipse: "Ellipse", polygon: "Polygon", cloud: "Cloud" };
-/* Constraint #76 (2026-12-18) — a length measurement ENDS in a slash, on screen and on paper. The appearance stream
+/* Constraint #77 (2026-12-18) — a length measurement ENDS in a slash, on screen and on paper. The appearance stream
    already carries the drawn 45° ticks; /LE /Slash makes a viewer that REBUILDS the line from its dictionary (Bluebeam,
    Acrobat after an edit) draw slashed ends too, instead of bare ends. */
 export const MEASURE_LINE_ENDS = ["Slash", "Slash"];

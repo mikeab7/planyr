@@ -1,14 +1,15 @@
 # Owner product constraint #76
 
-76. **(2026-12-18) Every measurement END is a 45° DIAGONAL SLASH, never a bar across the line.**
+76. **(2026-12-18) A divided road's MEDIAN rounds out at each end and is held by a grey curb line.**
 
-Michael, 2026-12-18 (thread "Use diagonal ticks on measurement ends"), with a screenshot of a truck court's red 140′ depth dimension whose ends were short bars square across the line: "And then make the ticks for measurements diagonal instead of like in line parallel. Just like, and this goes for all measurements. So there, I think that's the better way to do it, so you can clearly see like what the boundary is. You know what I'm talking about? … just the endpoints of a measurement."
+Michael, 2026-12-18 (thread "Round boulevard median ends with curb", with a screenshot of his PII-III Walmart plan in Baytown, a 4-lane boulevard with side roads teeing in): "The median in a divided boulevard should, round out at the end and then have a gray line to signify the curved line that holds the median."
+
+Before this, the median band was a flat tint clipped to the road's decoration domain (`roadDeco.js`), so it stopped on a SQUARE cut with no edge wherever it ended (a junction throat, the road's own end, a taper).
 
 As built:
-- One geometry, `src/shared/markup/dimensionTicks.js`: `endSlashTicks(pts, half)` puts a slash at 45° to the run, centred on each END point; both ends lean the same way, as drafted. An interior corner of a multi-segment length is not an end and gets none.
-- Site Planner Measure tool: a Length / Path length wears the slashes on the canvas as well as on an exported sheet (before, only the sheet had them; the canvas showed nothing at the ends unless selected). Area and Count are not lengths and get none.
-- Site Planner element dimensions (the red number on a building, paving, truck court, road): both ends are slashes (`DIM_SLASH_HALF` = 6 label px, a touch longer than the old ±4 bar so the slash reads as clearly; sized by the same zoom→font scale as the number).
-- Review: distance and path-length markups end in slashes (interior corners keep their dot); the Dimension markup's witness ticks are slashes; the Stitcher's distance measure too.
-- Editable PDF: a length measurement is written with `/LE [/Slash /Slash]`, so a viewer that rebuilds the line from its dictionary (Bluebeam, Acrobat after an edit) keeps slashed ends; the appearance already carries the drawn 45° ticks.
+- The median is the band cut to where the road's decoration may paint, then OPENED by its own half-width (`lib/medianNose.js`, `roundedMedianRings`): straight edges are unchanged, every end comes back as a half-circle whose tip sits on the old cut. A junction opening keeps its full width; the nose never pokes into the crossing. Where the band narrows (a taper) the median ends where it is still full width. A piece shorter than it is wide draws nothing.
+- Outlined in the ROAD'S OWN curb colour and curb weight (the road style's stroke, `curbStrokePx(roadCurbWidth(el))`), so it reads as the same curb as the road's outer edge and follows a restyled road.
+- Drawn last among the band fills so no lane fill covers its curb line. Screen and sheet are one render; the editable and flattened PDFs both carry it (PDF-PARITY).
+- Cached per band-edge array (VIEW-INDEPENDENT-ONCE): a pan or zoom never re-runs the clipper.
 
-Guards: `test/dimensionTicks.test.js`, `test/measureSheet.test.js`.
+Guards: `test/medianNose.test.js`, e2e **median-round-nose**, `ui-audit/verify-print-median-trailer-label.mjs` (the sheet's median path carries a real fill AND stroke colour).

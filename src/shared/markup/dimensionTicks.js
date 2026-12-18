@@ -1,6 +1,6 @@
 /* dimensionTicks — THE ONE answer for how the END of a measurement is marked, everywhere in Planyr.
  *
- * Owner decision (2026-12-18, constraint #76): "make the ticks for measurements diagonal instead of
+ * Owner decision (2026-12-18, constraint #77): "make the ticks for measurements diagonal instead of
  * … in line parallel … this goes for all measurements … so you can clearly see what the boundary
  * is." Every measurement end — the Measure tool's lengths (canvas AND sheet), the red width/depth
  * dimension on a building, paving, truck court or road, and Review's distance / dimension markups —
