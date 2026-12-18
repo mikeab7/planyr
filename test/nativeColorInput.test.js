@@ -1,79 +1,63 @@
-/* The OS colour picker's numbers on a wide-colour Mac (Michael, 2026-12-17: a fill colour-matched to the architect's
- * overlay "doesn't match correctly"). Chrome on macOS passes the colour panel's colour as the DISPLAY's numbers
- * (device RGB, Display P3 on every recent Mac screen) and the page paints them as sRGB. `nativeColor.js` translates
- * both ways on exactly that pairing; `NativeColorInput.jsx` is the only native colour input. */
 // source-scan: "only one native colour input in src/" is a whole-tree property no unit can run; the behaviour itself is e2e native-color-p3.
-import { describe, it, expect, afterEach } from "vitest";
+/* A colour picked off the screen lands on the colour really drawn there (B2671419; Michael, 2026-12-17: a fill
+ * colour-matched to the architect's overlay "doesn't match correctly"). His overlay green is sRGB 125,149,94; the
+ * eyedropper returned 131,148,98 (that green in his screen's own numbers). */
+import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import {
-  srgbToP3Hex, p3ToSrgbHex, nativePickerIsP3, toNative, fromNative, __setNativeP3ForTest,
-} from "../src/shared/ui/nativeColor.js";
+import { srgbToP3Hex, p3ToSrgbHex, deltaE, rgbOf } from "../src/shared/ui/colorSpace.js";
+import { snapTarget, snapPicked, paletteFromPixels, setScreenColorSource, storedPick, SNAP_LIMIT } from "../src/shared/ui/screenColor.js";
+import { plannerScreenColors } from "../src/workspaces/site-planner/lib/overlayPalette.js";
 
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const near = (a, b, tol = 1) => rgb(a).every((v, i) => Math.abs(v - rgb(b)[i]) <= tol);
+const OVERLAY = "#7d955e", PICKED = "#839462";
 
-describe("sRGB ↔ Display P3", () => {
-  it("the owner's case: the overlay green written in P3 numbers is what the Mac panel handed back", () => {
-    // Overlay pixel measured on his screenshot: sRGB 125,149,94. The panel returned 131,148,98.
-    expect(srgbToP3Hex("#7d955e")).toBe("#829464"); // 130,148,100: within 2 of what he got
-    // and reading his picked value back as P3 lands within a couple of units of the overlay (was 6 off in red)
-    const back = rgb(p3ToSrgbHex("#839462"));
-    expect(Math.abs(back[0] - 125)).toBeLessThanOrEqual(2);
-    expect(Math.abs(back[2] - 94)).toBeLessThanOrEqual(2);
+describe("colour maths", () => {
+  it("the owner's pick is the overlay green in wide-colour numbers", () => {
+    expect(srgbToP3Hex(OVERLAY)).toBe("#829464");
+    expect(deltaE(rgbOf(PICKED), rgbOf(OVERLAY))).toBeGreaterThan(3);   // visibly off when laid edge to edge
+    expect(deltaE(rgbOf(PICKED), rgbOf(srgbToP3Hex(OVERLAY)))).toBeLessThan(1.5);
   });
-  it("greys, black and white are untouched", () => {
-    for (const h of ["#000000", "#ffffff", "#808080", "#3a3a3a"]) {
-      expect(srgbToP3Hex(h)).toBe(h);
-      expect(p3ToSrgbHex(h)).toBe(h);
-    }
-  });
-  it("round-trips everyday (not fully saturated) colours within two units", () => {
-    // 8-bit P3 numbers cannot hold every sRGB colour exactly near a fully saturated edge (that is why
-    // NativeColorInput maps an UNCHANGED value back to the stored colour rather than through the maths).
-    for (let r = 34; r < 230; r += 17) for (let g = 34; g < 230; g += 17) for (let b = 34; b < 230; b += 17) {
-      const h = "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
-      expect(near(p3ToSrgbHex(srgbToP3Hex(h)), h, 2), h).toBe(true);
-    }
-  });
-  it("an out-of-sRGB P3 colour clips instead of wrapping", () => {
+  it("greys are untouched; out-of-gamut clips", () => {
+    for (const h of ["#000000", "#ffffff", "#808080"]) { expect(srgbToP3Hex(h)).toBe(h); expect(p3ToSrgbHex(h)).toBe(h); }
     expect(p3ToSrgbHex("#ff0000")).toBe("#ff0000");
-    expect(p3ToSrgbHex("#00ff00")).toBe("#00ff00");
-  });
-  it("leaves anything that is not a 6-digit hex alone", () => {
-    expect(srgbToP3Hex("red")).toBe("red");
-    expect(p3ToSrgbHex("")).toBe("");
   });
 });
 
-describe("which browsers hand over P3 numbers", () => {
-  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-  it("Chrome / Edge on a Mac with a P3 screen: yes", () => {
-    expect(nativePickerIsP3({ userAgent: mac, p3: true })).toBe(true);
-    expect(nativePickerIsP3({ brands: [{ brand: "Microsoft Edge" }], platform: "macOS", p3: true })).toBe(true);
+describe("snap a pick to what is on screen", () => {
+  it("his pick lands exactly on the overlay green", () => expect(snapPicked(PICKED, [OVERLAY])).toBe(OVERLAY));
+  it("an exact screen pixel (plain sRGB screen) also lands on it", () => expect(snapPicked("#7e955e", [OVERLAY])).toBe(OVERLAY));
+  it("a deliberately different colour is kept exactly as picked", () => {
+    expect(snapPicked("#c0392b", [OVERLAY])).toBe("#c0392b");
+    expect(snapPicked("#6f8a52", [OVERLAY])).toBe("#6f8a52"); // a darker green, clearly a different colour
   });
-  it("same Mac on a plain (sRGB) screen: no", () => expect(nativePickerIsP3({ userAgent: mac, p3: false })).toBe(false));
-  it("Safari / Firefox on a Mac: no (they colour-match the panel themselves)", () => {
-    expect(nativePickerIsP3({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", p3: true })).toBe(false);
-    expect(nativePickerIsP3({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:132.0) Gecko/20100101 Firefox/132.0", p3: true })).toBe(false);
+  it("nothing on screen: unchanged", () => { expect(snapPicked(PICKED, [])).toBe(PICKED); expect(snapPicked(PICKED, null)).toBe(PICKED); });
+  it("several colours: the nearest wins", () => {
+    expect(snapTarget(PICKED, ["#2a2a2a", "#7a925b", OVERLAY])).toBe(OVERLAY);
+    expect(snapTarget("#5f6a4c", ["#5d6b4a", OVERLAY])).toBe("#5d6b4a");
   });
-  it("Windows Chrome and an iPad asking for the desktop site: no", () => {
-    expect(nativePickerIsP3({ userAgent: mac.replace("Macintosh; Intel Mac OS X 10_15_7", "Windows NT 10.0; Win64; x64"), p3: true })).toBe(false);
-    expect(nativePickerIsP3({ userAgent: mac, maxTouchPoints: 5, p3: true })).toBe(false);
+  it("the limit is a few just-noticeable steps, no more", () => expect(SNAP_LIMIT).toBeLessThanOrEqual(3));
+  it("not a hex: unchanged", () => expect(snapPicked("red", [OVERLAY])).toBe("red"));
+});
+
+describe("palette of an image", () => {
+  it("keeps flat fills, drops anti-aliased edge shades and transparency", () => {
+    const px = [];
+    const put = (rgb, n, a = 255) => { for (let i = 0; i < n; i++) px.push(...rgb, a); };
+    put([125, 149, 94], 6000); put([255, 255, 255], 3000); put([120, 140, 90], 5); put([0, 0, 0], 2000, 0);
+    expect(paletteFromPixels(new Uint8ClampedArray(px))).toEqual(["#7d955e", "#ffffff"]);
   });
 });
 
-describe("toNative / fromNative", () => {
-  afterEach(() => __setNativeP3ForTest(null));
-  it("identity where the browser does not need it", () => {
-    __setNativeP3ForTest(false);
-    expect(toNative("#7d955e")).toBe("#7d955e");
-    expect(fromNative("#839462")).toBe("#839462");
+describe("the planner's on-screen colours", () => {
+  it("drawn overlays only (hidden ones and the map snapshot are not), then chosen fills", () => {
+    const got = plannerScreenColors({ overlays: [{ src: "x-hidden", visible: false }, { src: "x-map", fromMap: true }], els: [{ fill: "#123456" }], parcels: [{}], markups: [] });
+    expect(got).toEqual(["#123456"]);
   });
-  it("translates both ways where it does", () => {
-    __setNativeP3ForTest(true);
-    expect(toNative("#7d955e")).toBe("#829464");
-    expect(fromNative("#829464")).toBe("#7d955e");
+  it("the registry feeds the input's stored value, and unregisters", () => {
+    const off = setScreenColorSource(() => [OVERLAY]);
+    expect(storedPick(PICKED)).toBe(OVERLAY);
+    off();
+    expect(storedPick(PICKED)).toBe(PICKED);
   });
 });
 
@@ -85,14 +69,10 @@ describe("one native colour input", () => {
       .filter((f) => /<input\b[^>]*\btype=\{?["']color["']/.test(code(f)) || /\.type\s*=\s*["']color["']/.test(code(f)));
     expect(bad).toEqual([]);
   });
-  it("every colour picker that used one now goes through it", () => {
+  it("every colour picker goes through it", () => {
     for (const f of ["src/shared/ui/ColorField.jsx", "src/shared/markup/PropertyPanel.jsx",
       "src/workspaces/site-planner/components/ParcelStylePanel.jsx", "src/workspaces/doc-review/docEditor/DocEditor.jsx"]) {
       expect(fs.readFileSync(f, "utf8"), f).toMatch(/<NativeColorInput\b/);
     }
-  });
-  it("the chip paints the stored colour, not the panel numbers", () => {
-    expect(fs.readFileSync("src/index.css", "utf8")).toMatch(/\[data-native-color\]::-webkit-color-swatch \{ background-color: var\(--native-swatch\) !important; \}/);
-    expect(fs.readFileSync("src/shared/ui/NativeColorInput.jsx", "utf8")).toMatch(/"--native-swatch": shown/);
   });
 });
