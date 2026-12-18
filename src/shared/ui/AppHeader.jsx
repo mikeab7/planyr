@@ -445,7 +445,14 @@ function ModuleTab({ m, isActive, onClick, iconOnly = false }) {
  * scaling + browser zoom is ~300 CSS px tall, and three chrome rows took 43% of it. The chip names the
  * module you are in (its accent, its icon) and opens the same list the tabs show, with the same
  * prefetch-on-intent the tabs do. Module scope (MODULE-SCOPE-COMPONENTS). */
-function ModuleSwitcher({ modules, activeId, onSwitch }) {
+/* Does header row 2 hold anything a person can see or use? (Phone row-2 fold, 2026-12-18.) */
+export function row2HasContent(row) {
+  if (!row) return false;
+  if ((row.textContent || "").trim()) return true;
+  return !!row.querySelector("button, a, input, select, textarea, svg, img, canvas, [role]");
+}
+
+function ModuleSwitcher({ modules, activeId, onSwitch, compact = false }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef(null);
   const active = modules.find((m) => m.id === activeId) || modules[0];
@@ -461,18 +468,24 @@ function ModuleSwitcher({ modules, activeId, onSwitch }) {
         ref={anchor}
         type="button"
         data-testid="module-switcher"
+        data-active-module={active.id}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${active.label} — switch module`}
         title="Switch module"
+        // Phone (2026-12-18, owner: "our phones have a drop down, so we don't waste all that space"):
+        // the same menu, as the module's icon + ▾ only, so the crumbs keep the room; `tap-target`
+        // floors the touch area without growing the chip.
+        className={compact ? "tap-target" : undefined}
+        data-compact={compact ? "1" : undefined}
         onClick={() => setOpen((o) => !o)}
         style={{
-          display: "inline-flex", alignItems: "center", gap: 6, flex: "none", height: 28, padding: "0 8px", marginLeft: 2,
+          display: "inline-flex", alignItems: "center", gap: compact ? 3 : 6, flex: "none", height: 28, padding: compact ? "0 6px" : "0 8px", marginLeft: 2,
           borderRadius: RADIUS.sm, border: `1px solid ${LINE}`, background: "var(--chrome-bg)", color: ink,
           font: "inherit", fontSize: CHROME_FONT_CONTROL, fontWeight: 650, cursor: "pointer", whiteSpace: "nowrap",
         }}
       >
-        {glyph(active)}<span>{active.label}</span><span aria-hidden="true">▾</span>
+        {glyph(active)}{compact ? null : <span>{active.label}</span>}<span aria-hidden="true">▾</span>
       </button>
       <AnchoredMenu open={open} onClose={() => setOpen(false)} anchorRef={anchor} placement="below-left" width={200} gap={6}>
         <div role="menu" aria-label="Modules">
@@ -975,6 +988,24 @@ export default function AppHeader({
   const inlineBadgeRef = useRef(null), badgeHiddenRef = useRef(false), badgeNeedRef = useRef(0);
   const [badgeHidden, setBadgeHidden] = useState(false);
   const shortChromeOn = shortChrome && showModuleTabs && !singleRow;
+  /* 2026-12-18 (owner, B2671348 amendment): a PHONE gets the same module dropdown beside the logo, in its
+     compact (icon + ▾) form, instead of the sideways-scrolling row of module tabs in row 2. */
+  const phoneSwitcher = narrow && showModuleTabs && !singleRow;
+  /* …and with the tabs gone, a phone's row 2 holds only the module's own actions. When the module has
+     none right now (the Map before a plan is open, Library, Notes before a note is open), the row
+     would be an empty band, so it folds away and comes back the moment an action renders into it.
+     Watched on the row's own DOM: the actions arrive through several props and portals. */
+  const [row2Empty, setRow2Empty] = useState(false);
+  useLayoutEffect(() => {
+    const row = row2Ref.current;
+    if (!phoneSwitcher || !row) { setRow2Empty(false); return undefined; }
+    const check = () => setRow2Empty(!row2HasContent(row));
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(row, { childList: true, subtree: true, characterData: true });
+    return () => mo.disconnect();
+  }, [phoneSwitcher]);
+  const row2Bare = phoneSwitcher && row2Empty;
   useLayoutEffect(() => {
     if (!shortChromeOn) { setInlineBudget(null); return undefined; }
     const zone = inlineZoneRef.current;
@@ -1383,7 +1414,7 @@ export default function AppHeader({
           </button>
           {/* B2671348 amended 2026-12-14 (owner pick "A"): the short-window module switcher sits RIGHT AFTER
               the logo, ahead of the crumb trail, so it is never squeezed or clipped with the crumbs. */}
-          {shortMerge && <ModuleSwitcher modules={visibleModules} activeId={module} onSwitch={onSwitch} />}
+          {(shortMerge || phoneSwitcher) && <ModuleSwitcher modules={visibleModules} activeId={module} onSwitch={onSwitch} compact={phoneSwitcher && !shortMerge} />}
 
           {/* Project breadcrumb / switcher (B191–B193) — immediately right of the wordmark */}
           {onSelectProject && (
@@ -1606,14 +1637,14 @@ export default function AppHeader({
         // B1610640 — see Row 1's identical wrapper comment above: the chevrons move to a
         // non-scrolling `position:relative` wrapper around `row2Ref` so they stop scrolling with
         // the row's own content.
-        <div data-header-row2="1" style={{ position: "relative", ...(merged ? { display: "none" } : null) }}>
+        <div data-header-row2="1" data-row2-empty={row2Bare ? "1" : undefined} style={{ position: "relative", ...(merged || row2Bare ? { display: "none" } : null) }}>
         <div ref={row2Ref} data-header-row="2" className={narrow ? "no-hscrollbar" : undefined} style={{ minHeight: HEADER_ROW_H, display: "flex", alignItems: "center", position: "relative", flexWrap: "nowrap", justifyContent: "flex-end", minWidth: 0, borderTop: `1px solid ${LINE}`, WebkitMaskImage: row2Mask, maskImage: row2Mask, ...rowScroll }}>
           {/* Left zone — module tabs. B1012560: content-sized (`"none"` = `0 0 auto`) and
               never shrinks, same as the 2-zone layout's tabs zone below — primary navigation
               is the last thing to lose space. Omitted entirely when showModuleTabs is false
               (B651873) — no unrendered spacer, since nothing currently pairs toolbarCenter
               with a hidden-tabs caller. */}
-          {showModuleTabs && (
+          {showModuleTabs && !phoneSwitcher && (
             <div ref={row2LeftZoneRef} style={{ display: "flex", alignItems: "stretch", alignSelf: "stretch", paddingLeft: 4, flex: "none" }}>
               {tabStrip}
             </div>
@@ -1689,14 +1720,14 @@ export default function AppHeader({
         // The module tab strip stretches the same additional 10px — the same disclosed trade-off
         // the 26→30 move already made, just one more step of it.
         // B1610640 — same non-scrolling wrapper as the branch above; see its comment.
-        <div data-header-row2="1" style={{ position: "relative", ...(merged ? { display: "none" } : null) }}>
+        <div data-header-row2="1" data-row2-empty={row2Bare ? "1" : undefined} style={{ position: "relative", ...(merged || row2Bare ? { display: "none" } : null) }}>
         <div ref={row2Ref} data-header-row="2" className={narrow ? "no-hscrollbar" : undefined} style={{ height: HEADER_ROW_H, display: "flex", alignItems: "center", position: "relative", borderTop: `1px solid ${LINE}`, WebkitMaskImage: row2Mask, maskImage: row2Mask, ...rowScroll }}>
 
           {/* Module tabs — the planner's own workspace navigation. Omitted entirely on a
               standalone route (B651873, e.g. /food): the toolbar zone below is already
               flex:1/flex:"1 0 auto" and simply reclaims the width, so the layout is
               byte-identical for every existing caller (all of which leave this true). */}
-          {showModuleTabs && (
+          {showModuleTabs && !phoneSwitcher && (
             <div ref={row2LeftZoneRef} style={{ display: "flex", alignItems: "stretch", height: "100%", paddingLeft: 4, flex: "none" }}>
               {tabStrip}
             </div>

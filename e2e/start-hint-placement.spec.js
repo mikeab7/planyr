@@ -15,6 +15,7 @@
  * against the pre-change build as the red proof: there the card is a centred 380px box.
  */
 import { test, expect } from "@playwright/test";
+import { openModule } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
 
@@ -30,12 +31,7 @@ const VIEWPORTS = {
 
 async function startBlank(page) {
   await page.goto("/");
-  const tab = page.getByTestId("module-tab-site-planner").filter({ visible: true });
-  await tab.waitFor({ state: "visible", timeout: 20_000 });
-  await expect(async () => {
-    await tab.click({ timeout: 3_000 });
-    await expect(tab).toHaveAttribute("aria-current", "page", { timeout: 3_000 });
-  }).toPass({ timeout: 30_000 });
+  await openModule(page, "site-planner");
   await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible({ timeout: 15_000 });
 }
@@ -114,12 +110,7 @@ for (const [name, dev] of Object.entries(VIEWPORTS)) {
       await page.getByTestId("start-hint-dismiss").click();
       await expect(heading(page)).toHaveCount(0);
       await page.reload();
-      const tab = page.getByTestId("module-tab-site-planner").filter({ visible: true });
-      await tab.waitFor({ state: "visible", timeout: 20_000 });
-      await expect(async () => {
-        await tab.click({ timeout: 3_000 });
-        await expect(tab).toHaveAttribute("aria-current", "page", { timeout: 3_000 });
-      }).toPass({ timeout: 30_000 });
+      await openModule(page, "site-planner");
       // a reload may reopen the plan straight onto the canvas; only walk the map flow if it did not
       if (!(await canvas(page).isVisible().catch(() => false))) {
         await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();

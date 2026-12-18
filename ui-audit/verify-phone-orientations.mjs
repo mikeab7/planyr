@@ -292,7 +292,7 @@ async function driveOpenPropertiesSheet(page, issues) {
  *
  * LEG = fresh context + fresh load of #/site (the hint shows ONCE per page visit, so reusing a page
  * reads as a false pass) → Select parcels → assert the hint is visible → switch through the phone
- * header (wordmark for Dashboard, module-tab-* for the rest) → assert the hint is gone.
+ * header (wordmark for Dashboard, the module dropdown beside the logo for the rest) → assert the hint is gone.
  *
  * THREE INSTRUMENT TRAPS, each guarded rather than remembered:
  *  1. KNOWN-GOOD ARM — the hint must be VISIBLE immediately before the switch, else the leg is VOID
@@ -308,12 +308,17 @@ async function driveOpenPropertiesSheet(page, issues) {
 const LEAK_DEVICES = ["iPhone SE", "iPhone SE landscape", "iPhone 15", "iPhone 15 landscape"];
 const LEAK_DESTINATIONS = [
   { id: "dashboard", label: "Dashboard (wordmark)", go: (page) => page.getByRole("button", { name: "Planyr", exact: true }).first().click({ timeout: 5000 }), landed: (h) => /^#?\/?$/.test(h) || /^#\/(dashboard|home)/.test(h) },
-  { id: "schedule", label: "Schedule", go: (page) => page.getByTestId("module-tab-scheduler").click({ timeout: 5000 }), landed: (h) => /schedule/.test(h) },
-  { id: "review", label: "Review", go: (page) => page.getByTestId("module-tab-doc-review").click({ timeout: 5000 }), landed: (h) => /markup|review/.test(h) },
-  { id: "library", label: "Library", go: (page) => page.getByTestId("module-tab-library").click({ timeout: 5000 }), landed: (h) => /library/.test(h) },
-  { id: "notes", label: "Notes", go: (page) => page.getByTestId("module-tab-notes").click({ timeout: 5000 }), landed: (h) => /notes/.test(h) },
-  { id: "spreadsheet", label: "Spreadsheet", go: (page) => page.getByTestId("module-tab-model").click({ timeout: 5000 }), landed: (h) => /spreadsheet|model/.test(h) },
+  { id: "schedule", label: "Schedule", go: (page) => phoneSwitch(page, "scheduler"), landed: (h) => /schedule/.test(h) },
+  { id: "review", label: "Review", go: (page) => phoneSwitch(page, "doc-review"), landed: (h) => /markup|review/.test(h) },
+  { id: "library", label: "Library", go: (page) => phoneSwitch(page, "library"), landed: (h) => /library/.test(h) },
+  { id: "notes", label: "Notes", go: (page) => phoneSwitch(page, "notes"), landed: (h) => /notes/.test(h) },
+  { id: "spreadsheet", label: "Spreadsheet", go: (page) => phoneSwitch(page, "model"), landed: (h) => /spreadsheet|model/.test(h) },
 ];
+/* Phones switch modules through the dropdown beside the logo (2026-12-18, B2671348), not a tab row. */
+async function phoneSwitch(page, id) {
+  await page.getByTestId("module-switcher").filter({ visible: true }).click({ timeout: 5000 });
+  await page.getByTestId(`module-switch-${id}`).filter({ visible: true }).click({ timeout: 5000 });
+}
 const HINT_WINDOW_MS = 4000;
 const TRANSPARENT_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const HINT_SEL = '[data-floating-notice="1"]';
