@@ -17,7 +17,7 @@ import { pavingCarveOf } from "../lib/pavingCarve.js";
 import { rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "../lib/driveInRamp.js";
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
-import { elStyle, typeStyle } from "../lib/planStyle.js";
+import { elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
 import { curbStrokePx } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
@@ -737,7 +737,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   if (roadTrim) {
     const landStyle = elStyle({ type: "landscape" }, settings);
     parts.push(<path key="trimPave" data-testid="park-trim-paved" d={ringsPathD(roadTrim.paved, lpx)} fill={st.fill} fillOpacity={waterOp} fillRule="evenodd" stroke="none" />);
-    if (roadTrim.islands.length) parts.push(<path key="trimIsl" data-testid="park-trim-island" d={ringsPathD(roadTrim.islands, lpx)} fill={landStyle.fill} fillRule="evenodd" stroke={landStyle.stroke} strokeWidth={0.6} />);
+    if (roadTrim.islands.length) parts.push(<path key="trimIsl" data-testid="park-trim-island" d={ringsPathD(roadTrim.islands, lpx)} fill={landStyle.fill} fillRule="evenodd" stroke={ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} />);
     const mouthsT = roadNet.mouths && roadNet.mouths.get(el.id);
     if (outlineCut || (mouthsT && mouthsT.length)) {
       const f = (q) => { const r = (el.rot || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), dx = q.x - el.w / 2, dy = q.y - el.h / 2; return { x: el.cx + dx * cs - dy * sn, y: el.cy + dx * sn + dy * cs }; };
@@ -821,6 +821,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       if (!roadTrim) {
         const landStyle = elStyle({ type: "landscape" }, settings);
         const art = [];
+        const curbW = Math.max(1.5, ISLAND_CURB_FT * ppf);   // the grey curb at true scale, never thinner than a hairline
         const look = (typeof globalThis !== "undefined" && globalThis.__planyrIslandLook) || "A";   // TEMP (mockup captures): removed once the owner picks a look
         islandBlocks(cs).forEach((bk, bi) => {
           const x = tl.x + bk.x0 * ppf, y = tl.y + bk.y0 * ppf, iw = (bk.x1 - bk.x0) * ppf, ih = (bk.y1 - bk.y0) * ppf;
@@ -829,7 +830,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           const treesAt = look === "A" ? [y + ih / 2] : Array.from({ length: bk.rows }, (_, r) => y + rowH * (r + 0.5));
           if (look === "C") {
             const inset = Math.min(0.6 * ppf, iw / 6);
-            art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} fillOpacity={0.55} stroke={landStyle.stroke} strokeWidth={0.9} />);
+            art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} fillOpacity={0.55} stroke={ISLAND_CURB} strokeWidth={curbW} />);
             if (inset > 0.4) art.push(<rect key={`isc${bi}`} x={x + inset} y={y + inset} width={iw - 2 * inset} height={ih - 2 * inset} rx={Math.max(0, nose - inset)} ry={Math.max(0, nose - inset)} fill="none" stroke={landStyle.stroke} strokeWidth={0.5} />);
             treesAt.forEach((cy, ti) => {
               const r = Math.min(iw * 0.42, rowH * 0.42);
@@ -839,7 +840,16 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
             });
             return;
           }
-          art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} stroke={landStyle.stroke} strokeWidth={0.8} />);
+          art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} stroke={ISLAND_CURB} strokeWidth={curbW} />);
+          const treeKind = typeof globalThis !== "undefined" && globalThis.__planyrTreeLook;   // TEMP (mockup captures): removed once the owner picks a tree
+          if (treeKind) {
+            Array.from({ length: bk.rows }, (_, r) => y + rowH * (r + 0.5)).forEach((cy, ti) => {
+              const r = Math.min(rowH * 0.4, iw * 1.15);
+              if (r < 1.5) return;
+              art.push(...islandTree(treeKind, x + iw / 2, cy, r, `ist${bi}_${ti}`));
+            });
+            return;
+          }
           treesAt.forEach((cy, ti) => {
             const r = look === "B" ? Math.min(iw * 0.62, rowH * 0.45) : Math.min(iw * 0.4, ih * 0.4);   // B: the canopy spreads past the curb, as a tree does
             if (r < 1.5) return;
@@ -1218,3 +1228,30 @@ export function renderDockMarks(el, f2p, settings, nb, lf = null) {
 export const DockMarksNode = memo(function DockMarksNode({ el, f2p, settings, nb, lf }) {
   return renderDockMarks(el, f2p, settings, nb, lf);
 });
+
+/* Plan-view island trees (owner, 2026-12-18, mockup round): four styles behind a TEMP switch until the owner picks one.
+ * T1 lobed canopy · T2 shaded crown · T3 branch symbol · T4 leaf cluster. A canopy may overhang the curb, as a real tree does. */
+function islandTree(kind, cx, cy, r, key) {
+  const k = TREE_INK, out = [];
+  if (kind === "T1") {
+    const n = 9, pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86]; });
+    const lob = r * 0.34;
+    const d = `M${pts[0][0]},${pts[0][1]}` + pts.map((_, i) => { const q = pts[(i + 1) % n]; return `A${lob},${lob} 0 0 1 ${q[0]},${q[1]}`; }).join("") + "Z";
+    out.push(<path key={`${key}c`} d={d} fill={k.canopy} fillOpacity={0.9} stroke={k.shade} strokeWidth={0.7} />);
+    out.push(<circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(0.7, r * 0.09)} fill={k.trunk} />);
+  } else if (kind === "T2") {
+    out.push(<circle key={`${key}s`} cx={cx + r * 0.14} cy={cy + r * 0.14} r={r} fill={k.shade} fillOpacity={0.35} />);
+    out.push(<circle key={`${key}c`} cx={cx} cy={cy} r={r} fill={k.canopy} />);
+    out.push(<circle key={`${key}m`} cx={cx - r * 0.12} cy={cy - r * 0.12} r={r * 0.68} fill={k.light} fillOpacity={0.45} />);
+    out.push(<circle key={`${key}h`} cx={cx - r * 0.3} cy={cy - r * 0.3} r={r * 0.3} fill={k.light} fillOpacity={0.75} />);
+  } else if (kind === "T3") {
+    out.push(<circle key={`${key}c`} cx={cx} cy={cy} r={r} fill={k.canopy} fillOpacity={0.35} stroke={k.shade} strokeWidth={0.8} />);
+    const d = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 2 * Math.PI + 0.2; return `M${cx + Math.cos(a) * r * 0.16},${cy + Math.sin(a) * r * 0.16}L${cx + Math.cos(a) * r * 0.8},${cy + Math.sin(a) * r * 0.8}`; }).join("");
+    out.push(<path key={`${key}b`} d={d} stroke={k.shade} strokeWidth={0.6} strokeLinecap="round" />);
+    out.push(<circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(0.7, r * 0.1)} fill={k.trunk} />);
+  } else {
+    const blobs = [[0, -0.48, 0.46], [0.45, -0.18, 0.44], [0.32, 0.4, 0.46], [-0.3, 0.42, 0.44], [-0.47, -0.12, 0.45], [0, 0, 0.5]];
+    blobs.forEach(([dx, dy, rr], i) => out.push(<circle key={`${key}b${i}`} cx={cx + dx * r} cy={cy + dy * r} r={rr * r} fill={i === 5 ? k.light : k.canopy} fillOpacity={i === 5 ? 0.55 : 0.92} stroke={k.shade} strokeWidth={0.55} />));
+  }
+  return out;
+}

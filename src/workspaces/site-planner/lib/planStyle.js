@@ -48,6 +48,12 @@ export const TYPE = {
  * fills in BOTH themes (the fills are pale in light and dark alike, so the text is always dark). Declared once here
  * (this file is on the design-drift audit's drawing-surface list) so no component carries a raw hex. */
 export const WALL_KIND_INK = { court: "#4f5964", trailer: "#76643c", buffer: "#4f6b38", sidewalk: "#77746b", parking: "#3f6a8c", road: "#2f3a45" };
+/* Parking islands (owner, 2026-12-18: "edge of the island should be a grey curb") — the island's edge is a concrete curb, drawn in this
+ * grey at true scale (a 6-inch curb), never in the landscape green. */
+export const ISLAND_CURB = "#8e949a";
+export const ISLAND_CURB_FT = 0.5;
+/* Island trees (owner, 2026-12-18: "make the trees look more like trees") — the plan-view tree inks: canopy, its shade, its sunlit side, trunk. */
+export const TREE_INK = { canopy: "#6e9a4c", shade: "#3f6229", light: "#a7cc7f", trunk: "#5e4b32" };
 export const WALL_PIECE_TEXT = "#1B1E26";
 export const WALL_PIECE_EDGE = "#d9d7cf";      // the 1-px inset edge a near-white sidewalk piece needs to read as a piece
 
