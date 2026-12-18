@@ -4,6 +4,7 @@
  * (above ≈ 2× below; below a little LESS than the gap between two tools). */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { plannerSource } from "./helpers/plannerSource.js";
 import { fmtFeet, fmtStall, roadPill, parkingPill, buildingPill, dockGlyphKind, headingInkGaps, RAIL } from "../src/workspaces/site-planner/lib/toolRailModel.js";
 
 describe("toolRailModel — values", () => {
@@ -106,7 +107,7 @@ describe("tool rail: the setting sits LEFT with the tool name, the ▾ stands al
   const root = new URL("../", import.meta.url);
   const split = readFileSync(new URL("src/workspaces/site-planner/components/RailSplit.jsx", root), "utf8");
   const css = readFileSync(new URL("src/index.css", root), "utf8");
-  const planner = readFileSync(new URL("src/workspaces/site-planner/SitePlanner.jsx", root), "utf8");
+  const planner = plannerSource();
   it("Building says SL / CD, and nothing at all for no docks", () => {
     expect(buildingPill("single").text).toBe("SL");
     expect(buildingPill("cross").text).toBe("CD");
