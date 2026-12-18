@@ -899,9 +899,8 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         if (k1 < k0) return;
         const bandX = k0 * ts.tw, bandW = (k1 - k0 + 1) * ts.tw;
         const key = runs.length === 1 && k0 === 0 ? `tb${i}` : `tb${i}r${ri}`;
-        parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth }, stripeOld
-          ? <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />
-          : <path key={key} d={runOutlineD(b, i, k0, k1)} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
+        parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth },
+          <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
         for (let k = k0 + 1; k <= k1; k++) {
           const x = tl.x + k * ts.tw * ppf;
           const seg = [x, tl.y + b.y * ppf, x, tl.y + (b.y + b.depth) * ppf];
