@@ -975,6 +975,10 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   const selectedCompId = focusedComp?.id ?? null;
   const [docsSlot, setDocsSlot] = useState(null); // NEW-1: the node inside CompsPanel's scroller the Documents section portals into
   const startOverlayUploadRef = useRef(null);
+  // Map notes "+ Attach ▾ → Map" (owner pick 2026-12-18): SitePlansSection's note API (start the
+  // ordinary site-plan upload for a note, show/hide a plan, read the list). Null until it mounts.
+  const noteMapApiRef = useRef(null);
+  const [sitePlansLoaded, setSitePlansLoaded] = useState(false);
   // NEW-6 (bug fix, 2026-09-27) — "+ Site plan" → "Place on map" with no project chosen used to
   // mint a tracked ("market record") site asynchronously with nothing here ever learning its id,
   // so the Records rail never focused the just-placed plan's own card (its "Adjust" reachable
@@ -4229,6 +4233,78 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     return () => clearInterval(iv);
   }, [sitePlanUploadReq]);
 
+  /* Map notes — "+ Attach ▾ → Map" and the note's map rows (owner pick 2026-12-18). Everything a
+   * plan does goes through SitePlansSection (its one upload flow, its one write path), which only
+   * mounts on the Records tab; so a press that needs it opens that tab, exactly as "Place a site
+   * plan" above does, and runs once the section is there. LOUD-FAILURE: a section that never comes
+   * up says so on the note card instead of the press doing nothing. */
+  const runWithSitePlans = (fn, onFail) => {
+    if (noteMapApiRef.current) return fn(noteMapApiRef.current);
+    setPanelTab("comp");
+    if (!sitesPanelOpen) toggleSitesPanel();
+    let tries = 0;
+    const iv = setInterval(() => {
+      tries += 1;
+      if (noteMapApiRef.current) { clearInterval(iv); fn(noteMapApiRef.current); }
+      else if (tries >= 60) { clearInterval(iv); onFail && onFail(); }
+    }, 50);
+    return undefined;
+  };
+  const attachMapToNote = ({ onCreated, onAbandon, onError }) => {
+    const a = editingNoteRef.current?.anchor;
+    const dropPlacement = a && Number.isFinite(a.lat) && Number.isFinite(a.lon) ? { lat: a.lat, lng: a.lon } : null;
+    runWithSitePlans(
+      (api) => api.startUpload({ dropPlacement, onCreated, onAbandon }),
+      () => { onAbandon && onAbandon(); onError && onError("Couldn't open the site plan upload — open the Records tab on the left and try again."); },
+    );
+  };
+  const cancelNoteMap = () => { if (noteMapApiRef.current) noteMapApiRef.current.cancelUpload(); };
+  // What the note card shows for a map row: unknown until the plan list has been read once.
+  const noteMapState = (entry) => {
+    if (!sitePlansLoaded) return { known: false, visible: false, exists: true };
+    const o = overlaysById[entry.overlayId];
+    return { known: true, exists: !!o, visible: !!(o && o.visible) };
+  };
+  // A note that carries maps opens with their real state on its eyes: if the plan list has not been
+  // read yet this session (the Records tab never opened), read it once — the SAME read
+  // SitePlansSection does, into the same mirror it reports into; nothing is written here.
+  const noteHasMaps = !!(editingNote?.files || []).some((f) => f && f.kind === "map");
+  useEffect(() => {
+    if (!noteHasMaps || sitePlansLoaded) return undefined;
+    let live = true;
+    import("../../shared/sitePlans/lib/sitePlanOverlayStore.js").then(({ fetchAllOverlays }) => fetchAllOverlays()).then(({ data, error }) => {
+      if (!live || error) return;
+      setSitePlanOverlays((prev) => (prev && prev.length ? prev : data));
+      setSitePlansLoaded(true);
+    }).catch((e) => console.warn("[mapNotes] plan list read failed:", e));
+    return () => { live = false; };
+  }, [noteHasMaps, sitePlansLoaded]);
+  const MAP_GONE = "This map was deleted, or it isn't shared with you.";
+  // Show it: make it visible if it was hidden, then fly there. Answers an error sentence or null.
+  const showNoteMap = (entry) => new Promise((resolve) => {
+    const known = sitePlansLoaded ? overlaysById[entry.overlayId] : null;
+    if (known && known.visible) { zoomToOverlay(known); resolve(null); return; }
+    runWithSitePlans(async (api) => {
+      const list = await api.ensureLoaded();
+      const o = (list || []).find((x) => x.id === entry.overlayId);
+      if (!o) { resolve(MAP_GONE); return; }
+      if (!o.visible) {
+        const { error } = await api.setVisible(o.id, true);
+        if (error) { resolve(`Couldn't show ${entry.name} on the map — try again.`); return; }
+      }
+      zoomToOverlay(o);
+      resolve(null);
+    }, () => resolve("Couldn't reach the site plans — open the Records tab on the left and try again."));
+  });
+  const hideNoteMap = (entry) => new Promise((resolve) => {
+    runWithSitePlans(async (api) => {
+      const list = await api.ensureLoaded();
+      if (!(list || []).some((x) => x.id === entry.overlayId)) { resolve(MAP_GONE); return; }
+      const { error } = await api.setVisible(entry.overlayId, false);
+      resolve(error ? `Couldn't hide ${entry.name} — try again.` : null);
+    }, () => resolve("Couldn't reach the site plans — open the Records tab on the left and try again."));
+  });
+
   /* NEW-1 — THE THREE VERBS. One table, read by the decide bar's buttons AND by the Enter key, so
    * the keystroke and the button can never drift into doing different things (which is exactly
    * what B941152 had to go back and fix once already, when Enter mirrored a button by hand).
@@ -4869,6 +4945,11 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                 onSave={saveMapNote}
                 onDelete={removeMapNote}
                 onClose={() => setEditingNote(null)}
+                onAttachMap={attachMapToNote}
+                onCancelMap={cancelNoteMap}
+                mapState={noteMapState}
+                onShowMap={showNoteMap}
+                onHideMap={hideNoteMap}
               />
             </Suspense>
           </div>
@@ -5611,7 +5692,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                     open={visible}
                     active={sitesPanelOpen && panelTab === "comp"}
                     projects={sites}
-                    onOverlaysChange={setSitePlanOverlays}
+                    onOverlaysChange={(list) => { setSitePlanOverlays(list); setSitePlansLoaded(true); }}
                     suggestPlacement={suggestPlacement}
                     activeOverlayId={activeOverlayId}
                     onActivateOverlay={selectOverlay}
@@ -5629,6 +5710,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                     onStartPinExistingComp={pinExistingCompOnOverlay}
                     onOverlayProjectResolved={setFocusedTrackedProjectId}
                     startUploadRef={startOverlayUploadRef}
+                    noteMapApiRef={noteMapApiRef}
                     mapHostRef={mapHostRef}
                     onAdjustOpenChange={setSitePlanAdjustOpen}
                     calibration={calibration}

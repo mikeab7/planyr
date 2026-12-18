@@ -15,6 +15,7 @@ import {
   validateMapNote, sortMapNotesByRecency, NOTE_TITLE_MAX, NOTE_BODY_MAX,
   normalizeNoteFiles, safeStorageName, noteFileKey, noteFileTag, formatFileSize, noteFileProblem,
   mapNoteTooltip, droppedNoteFileKeys, NOTE_FILES_MAX, NOTE_FILE_MAX_BYTES, noteFileContentType,
+  isNoteMap, noteMapEntry,
 } from "../src/shared/mapNotes/lib/mapNotes.js";
 
 const pinRow = {
@@ -81,7 +82,7 @@ describe("validateMapNote: refuses in sentences, never silently repairs", () => 
   });
 
   it("refuses a note with no text at all rather than writing a pin nobody can find", () => {
-    expect(validateMapNote(emptyMapNote(anchor))).toContain("Type a note or attach a file before saving.");
+    expect(validateMapNote(emptyMapNote(anchor))).toContain("Type a note or attach a file or map before saving.");
   });
 
   it("refuses a note with no place", () => {
@@ -281,5 +282,52 @@ describe("attached files", () => {
   it("only keys the save stopped listing are released (added and kept ones are not)", () => {
     expect(droppedNoteFileKeys([f("a"), f("b")], [f("b"), f("c")])).toEqual(["u1/map-notes/a/a.pdf"]);
     expect(droppedNoteFileKeys([], [f("a")])).toEqual([]);
+  });
+});
+
+/* Owner pick 2026-12-18 ("ship a": one "+ Attach" menu, File / Map) — a MAP attachment is a site
+ * plan laid on the ground; the note only points at its site_plan_overlays row. */
+describe("attached maps", () => {
+  const anchor = { kind: "pin", lat: 29.78, lon: -95.81 };
+  const file = { id: "a", key: "u1/map-notes/a/a.pdf", name: "a.pdf", size: 10, type: "application/pdf", addedAt: null };
+  const map = { id: "map-o1", kind: "map", overlayId: "o1", name: "Falcon concept site plan", addedAt: "2026-12-18T00:00:00Z" };
+
+  it("a map entry survives normalize and the row round-trip next to a file", () => {
+    const out = normalizeNoteFiles([file, map]);
+    expect(out).toHaveLength(2);
+    expect(out[1]).toEqual(map);
+    expect(isNoteMap(out[1])).toBe(true);
+    expect(isNoteMap(out[0])).toBe(false);
+    const row = mapNoteToRow({ ...emptyMapNote(anchor), body: "x", files: [file, map] });
+    expect(rowToMapNote({ ...row, id: "n", user_id: "u", anchor_kind: "pin", lat: 29.78, lon: -95.81 }).files).toEqual([file, map]);
+  });
+
+  it("a map entry with no overlay id or name is dropped, and stray fields are never kept", () => {
+    expect(normalizeNoteFiles([{ kind: "map", name: "x" }, { kind: "map", overlayId: "o2" }])).toEqual([]);
+    expect(normalizeNoteFiles([{ kind: "map", overlayId: "o3", name: " Plan ", key: "evil", url: "https://x" }]))
+      .toEqual([{ id: "map-o3", kind: "map", overlayId: "o3", name: "Plan", addedAt: null }]);
+  });
+
+  it("noteMapEntry names the map after the plan's title, then its file, never blank", () => {
+    const now = new Date("2026-12-18T12:00:00Z");
+    expect(noteMapEntry({ id: "o1", docTitle: "Falcon concept", sourceFileName: "f.pdf" }, now))
+      .toEqual({ id: "map-o1", kind: "map", overlayId: "o1", name: "Falcon concept", addedAt: "2026-12-18T12:00:00.000Z" });
+    expect(noteMapEntry({ id: "o2", docTitle: "", sourceFileName: "plan.pdf" }, now).name).toBe("plan.pdf");
+    expect(noteMapEntry({ id: "o3" }, now).name).toBe("Site plan");
+  });
+
+  it("a note holding only a map can be saved", () => {
+    expect(validateMapNote({ ...emptyMapNote(anchor), files: [map] })).toEqual([]);
+  });
+
+  it("the tooltip counts maps and files apart", () => {
+    expect(mapNoteTooltip({ title: "Falcon", files: [map] })).toBe("Falcon · 1 map");
+    expect(mapNoteTooltip({ title: "Falcon", files: [map, file, { ...file, id: "b", key: "k2" }] })).toBe("Falcon · 1 map, 2 files");
+    expect(mapNoteTooltip({ title: "Falcon", files: [map, { ...map, id: "m2", overlayId: "o2" }] })).toBe("Falcon · 2 maps");
+  });
+
+  it("removing a map never releases any stored bytes (a map has none)", () => {
+    expect(droppedNoteFileKeys([file, map], [file])).toEqual([]);
+    expect(droppedNoteFileKeys([file, map], [map])).toEqual(["u1/map-notes/a/a.pdf"]);
   });
 });

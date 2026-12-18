@@ -35,6 +35,20 @@ let rows = [{
   anchor_kind: "pin", lat: 29.78, lon: -95.95, county: "waller",
   parcel_apn: null, parcel_geom: null, files: [seededFile],
   created_at: "2026-12-16T10:00:00Z", updated_at: "2026-12-16T10:00:00Z",
+}, {
+  // owner pick 2026-12-18 — a note carrying a MAP (a site plan laid on the ground) and a file
+  id: "note-b", user_id: UID, team_id: null, project_id: null,
+  title: "Falcon plan note", body: "Their concept plan, laid on the land.",
+  anchor_kind: "pin", lat: 29.79, lon: -95.93, county: "waller",
+  parcel_apn: null, parcel_geom: null,
+  files: [{ id: "map-ov-1", kind: "map", overlayId: "ov-1", name: "Falcon concept", addedAt: "2026-12-18T00:00:00Z" }, { ...seededFile, id: "f-b", key: `${UID}/map-notes/f-b/photo.jpg`, name: "photo.jpg" }],
+  created_at: "2026-12-18T10:00:00Z", updated_at: "2026-12-18T10:00:00Z",
+}];
+let overlays = [{
+  id: "ov-1", user_id: UID, team_id: null, project_id: "proj-1", site_link_declined: false, review_id: "rev-1", page: 1,
+  doc_title: "Falcon concept", doc_date: "2026-12-16", source_file_name: "falcon.pdf", img_w: 800, img_h: 600,
+  raster_key: null, thumb_data_url: null, center_lat: 29.7955, center_lon: -95.9205, ft_per_px: 2, rotation_deg: 0,
+  crop: null, opacity: 0.85, visible: true, locked: false, version: 1, created_at: "2026-12-18T09:00:00Z", updated_at: "2026-12-18T09:00:00Z",
 }];
 const seen = [];
 let uploadDelayMs = 0;
@@ -62,6 +76,25 @@ const stub = async (route) => {
     return json({ Key: "doc-review-files/x", Id: "x" });
   }
   if (url.includes("/storage/v1/object/sign") || url.includes("/storage/")) return json({});
+  if (url.includes("/rest/v1/site_plan_overlays")) {
+    let body = null; try { body = req.postDataJSON(); } catch (_) {}
+    const single = (req.headers()["accept"] || "").includes("pgrst.object");
+    const shape = (r) => (single ? r : [r]);
+    if (method === "GET") return json(overlays.filter((o) => !o.deleted_at));
+    if (method === "POST") { const r = { ...body, id: `ov-new-${seen.length}`, user_id: UID, version: 1, created_at: new Date().toISOString() }; overlays = [r, ...overlays]; seen.push({ kind: "overlay-insert", body }); return json(shape(r), 201); }
+    if (method === "PATCH") {
+      const id = decodeURIComponent((url.match(/id=eq\.([^&]+)/) || [])[1] || "");
+      seen.push({ kind: "overlay-update", id, body });
+      overlays = overlays.map((o) => (o.id === id ? { ...o, ...body } : o));
+      return json(shape(overlays.find((o) => o.id === id)));
+    }
+  }
+  if (url.includes("/rest/v1/doc_reviews") && method === "POST") {
+    let body = null; try { body = req.postDataJSON(); } catch (_) {}
+    seen.push({ kind: "review-insert" });
+    const r = Array.isArray(body) ? body[0] : body;
+    return json([{ ...(r || {}), version: 1 }], 201);
+  }
   if (url.includes("/rest/v1/map_notes")) {
     let body = null; try { body = req.postDataJSON(); } catch (_) {}
     const single = (req.headers()["accept"] || "").includes("pgrst.object");
@@ -132,8 +165,8 @@ const startNewNote = async (page) => {
   const tip = await openSeeded(page);
   ok("A · the seeded note's marker tooltip counts its file", /Falcon development · 1 file/.test(tip || ""), JSON.stringify(tip));
   const listed = await fileRows(page);
-  ok("A · the card lists the attached file under Files · 1", listed.length === 1 && /Falcon concept site plan\.pdf/.test(listed[0])
-    && (await page.locator('[data-testid="map-note-files"]').textContent()).includes("Files · 1"), JSON.stringify(listed));
+  ok("A · the card lists the attached file under Attached · 1", listed.length === 1 && /Falcon concept site plan\.pdf/.test(listed[0])
+    && (await page.locator('[data-testid="map-note-files"]').textContent()).includes("Attached · 1"), JSON.stringify(listed));
 
   // B
   uploadDelayMs = 1200;
@@ -237,6 +270,85 @@ const startNewNote = async (page) => {
   ok("G · the new row carries the file", (ins?.body?.files || []).length === 1 && ins.body.files[0].name === "dropped plan.pdf", JSON.stringify(ins?.body?.files?.map((f) => f.name)));
   const relG = seen.filter((s) => s.kind === "release").slice(relG0);
   ok("G · an upload removed before it was ever saved is released after Save", relG.length === 1 && /changed my mind\.pdf/.test(JSON.stringify(relG[0].body)), JSON.stringify(relG[0]?.body));
+
+  // J–N — "+ Attach ▾" menu, File / Map (owner pick 2026-12-18)
+  await page.evaluate(() => window.__mapFinderMap?.setView([29.79, -95.93], 15)); await pacedWait(page, 900);
+  const tipB = await page.evaluate(async () => {
+    const el = document.querySelector('[data-note-id="note-b"]'); if (!el) return null;
+    const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  let tipText = "";
+  if (tipB) { await page.mouse.move(tipB.x, tipB.y); await pacedWait(page, 400); tipText = await page.evaluate(() => document.querySelector(".leaflet-tooltip")?.textContent || ""); await page.mouse.click(tipB.x, tipB.y); await pacedWait(page, 800); }
+  ok("J · a note with a map and a file says so on hover", /Falcon plan note · 1 map, 1 file/.test(tipText), JSON.stringify(tipText));
+  ok("J · the map is listed with the file", await page.locator('[data-testid="map-note-map"]').count() === 1 && (await fileRows(page)).length === 1);
+  await page.click('[data-testid="map-note-attach"]'); await pacedWait(page, 300);
+  const menuItems = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-attach-menu"] [role="menuitem"]')].map((b) => b.textContent));
+  ok("J · + Attach opens a menu with File and Map", menuItems.length === 2 && /^File/.test(menuItems[0]) && /^Map/.test(menuItems[1]), JSON.stringify(menuItems));
+  await page.keyboard.press("Escape"); await pacedWait(page, 200);
+  const stillOpen = await page.locator('[data-testid="map-note-editor"]').count();
+  if (!stillOpen) { await page.mouse.click(tipB.x, tipB.y); await pacedWait(page, 800); }
+
+  // K — show / hide: the eye reads the plan's own visibility and writes it through the plan's one path
+  await pacedWait(page, 400);
+  await page.locator('[data-testid="map-note-map-open"]').click(); await pacedWait(page, 1800);
+  const centre = await page.evaluate(() => { const c = window.__mapFinderMap?.getCenter(); return c ? [c.lat, c.lng] : null; });
+  ok("K · clicking the map's name flies to the plan", !!centre && Math.abs(centre[0] - 29.7955) < 0.002 && Math.abs(centre[1] + 95.9205) < 0.002, JSON.stringify(centre));
+  const shown1 = await page.getAttribute('[data-testid="map-note-map"]', "data-map-shown");
+  ok("K · the eye shows the plan as on the map", shown1 === "1", shown1);
+  const upd0 = seen.filter((x) => x.kind === "overlay-update").length;
+  await page.click('[data-testid="map-note-map-eye"]'); await pacedWait(page, 1500);
+  const updK = seen.filter((x) => x.kind === "overlay-update").slice(upd0);
+  ok("K · the eye hides the plan through its own save", updK.some((u) => u.id === "ov-1" && u.body?.visible === false), JSON.stringify(updK.map((u) => u.body?.visible)));
+  ok("K · and the row now reads hidden", (await page.getAttribute('[data-testid="map-note-map"]', "data-map-shown")) === "0");
+  await page.click('[data-testid="map-note-map-eye"]'); await pacedWait(page, 1500);
+  ok("K · the eye shows it again", (await page.getAttribute('[data-testid="map-note-map"]', "data-map-shown")) === "1" && overlays.find((o) => o.id === "ov-1").visible === true);
+
+  // L — Attach map: the ordinary site-plan flow opens, centred on the note; Save waits; Cancel undoes the wait
+  await page.click('[data-testid="map-note-attach"]'); await pacedWait(page, 300);
+  await page.click('[data-testid="map-note-attach-map"]'); await pacedWait(page, 1500);
+  const pend = await page.evaluate(() => ({
+    pending: !!document.querySelector('[data-testid="map-note-map-pending"]'),
+    saveDisabled: document.querySelector('[data-testid="map-note-save"]')?.disabled,
+    saveText: document.querySelector('[data-testid="map-note-save"]')?.textContent,
+    flow: /Choose a PDF or image/.test(document.body.innerText),
+  }));
+  ok("L · Map opens the site plan upload in the Records panel", pend.flow, JSON.stringify(pend));
+  ok("L · the note shows the map being chosen and Save waits", pend.pending && pend.saveDisabled && /Placing map/.test(pend.saveText || ""), JSON.stringify(pend));
+  await page.click('[data-testid="map-note-map-cancel"]'); await pacedWait(page, 600);
+  const afterCancel = await page.evaluate(() => ({
+    pending: !!document.querySelector('[data-testid="map-note-map-pending"]'),
+    flow: /Choose a PDF or image/.test(document.body.innerText),
+    saveDisabled: document.querySelector('[data-testid="map-note-save"]')?.disabled,
+  }));
+  ok("L · Cancel on the note closes the upload and frees Save", !afterCancel.pending && !afterCancel.flow && !afterCancel.saveDisabled, JSON.stringify(afterCancel));
+  await page.click('[data-testid="map-note-attach"]'); await pacedWait(page, 300);
+  await page.click('[data-testid="map-note-attach-map"]'); await pacedWait(page, 1200);
+  await page.getByRole("button", { name: "Cancel", exact: true }).first().click().catch(() => {});
+  await pacedWait(page, 600);
+  const afterFlowCancel = await page.evaluate(() => ({
+    pending: !!document.querySelector('[data-testid="map-note-map-pending"]'),
+    flow: /Choose a PDF or image/.test(document.body.innerText),
+  }));
+  ok("L · cancelling in the Records panel also ends the wait on the note", !afterFlowCancel.pending && !afterFlowCancel.flow, JSON.stringify(afterFlowCancel));
+
+  // M — the whole round trip: pick a picture, place it, and the note lists the new map; Save writes it
+  if (!(await page.locator('[data-testid="map-note-editor"]').count())) { await page.mouse.click(tipB.x, tipB.y); await pacedWait(page, 800); }
+  await page.click('[data-testid="map-note-attach"]'); await pacedWait(page, 300);
+  await page.click('[data-testid="map-note-attach-map"]'); await pacedWait(page, 1200);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8DwnwEJMDEgARQOAEQ1AQeT8l3tAAAAAElFTkSuQmCC", "base64");
+  await page.locator('input[type="file"][accept="application/pdf,image/*"]').setInputFiles({ name: "Falcon phase 2.png", mimeType: "image/png", buffer: png });
+  await pacedWait(page, 1500);
+  await page.getByRole("button", { name: "Place on map" }).click().catch((e) => console.log("  place:", String(e).slice(0, 120)));
+  await pacedWait(page, 4000);
+  const ovIns = seen.filter((x) => x.kind === "overlay-insert").pop();
+  const maps = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-map"]')].map((r) => r.textContent));
+  ok("M · placing it makes an ordinary site plan, centred on the note", !!ovIns && Math.abs((ovIns.body?.center_lat ?? 0) - 29.79) < 0.0005 && Math.abs((ovIns.body?.center_lon ?? 0) + 95.93) < 0.0005, JSON.stringify(ovIns && { lat: ovIns.body?.center_lat, lon: ovIns.body?.center_lon }));
+  ok("M · and the note lists the new map", maps.length === 2 && maps.some((t) => /Falcon phase 2/.test(t)), JSON.stringify(maps));
+  const upNotes0 = seen.filter((x) => x.kind === "update").length;
+  await page.click('[data-testid="map-note-save"]'); await pacedWait(page, 1200);
+  const saved = seen.filter((x) => x.kind === "update").slice(upNotes0).pop();
+  const savedMaps = (saved?.body?.files || []).filter((f) => f.kind === "map");
+  ok("M · Save writes both maps on the note (pointers only)", savedMaps.length === 2 && savedMaps.every((f) => f.overlayId && !f.key), JSON.stringify(savedMaps));
   await ctx.close();
 }
 

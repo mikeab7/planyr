@@ -99,25 +99,47 @@ export const NOTE_FILES_MAX = 20;
  * civil set fits. Refused in a sentence before any upload starts, never cut or squeezed. */
 export const NOTE_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
-/** A stored file entry, cleaned: only the fields the app writes, and only entries that can be
- * opened (a key and a name). Anything else in the jsonb is dropped rather than trusted. */
+/** A stored attachment, cleaned: only the fields the app writes, and only entries that can be
+ * opened. Two kinds share the one list (owner pick 2026-12-18, "+ Attach" menu, File / Map):
+ *  - a FILE  {id, key, name, size, type, addedAt}: bytes in the private bucket under `key`;
+ *  - a MAP   {id, kind: "map", overlayId, name, addedAt}: a site plan laid on the ground. The
+ *    picture and its placement live in `site_plan_overlays` (the same record "Place a site plan"
+ *    makes; constraint #11 — overlays converge in code, never in storage), so the note only points.
+ * Anything else in the jsonb is dropped rather than trusted. */
 export function normalizeNoteFiles(list) {
   if (!Array.isArray(list)) return [];
   const out = [];
   for (const f of list) {
     if (!f || typeof f !== "object") continue;
-    const key = typeof f.key === "string" ? f.key : "";
     const name = typeof f.name === "string" ? f.name.trim() : "";
-    if (!key || !name) continue;
+    if (!name) continue;
+    const addedAt = typeof f.addedAt === "string" ? f.addedAt : null;
+    if (f.kind === "map") {
+      const overlayId = typeof f.overlayId === "string" ? f.overlayId : "";
+      if (!overlayId) continue;
+      out.push({ id: typeof f.id === "string" && f.id ? f.id : `map-${overlayId}`, kind: "map", overlayId, name, addedAt });
+      continue;
+    }
+    const key = typeof f.key === "string" ? f.key : "";
+    if (!key) continue;
     out.push({
       id: typeof f.id === "string" && f.id ? f.id : key,
       key, name,
       size: Number.isFinite(Number(f.size)) && Number(f.size) >= 0 ? Number(f.size) : 0,
       type: typeof f.type === "string" ? f.type : "",
-      addedAt: typeof f.addedAt === "string" ? f.addedAt : null,
+      addedAt,
     });
   }
   return out;
+}
+
+/** True for a MAP attachment (a site plan on the ground), false for a stored file. */
+export function isNoteMap(entry) { return !!entry && entry.kind === "map"; }
+
+/** The map entry a freshly placed site plan becomes on the note. */
+export function noteMapEntry(overlay, now = new Date()) {
+  const name = String(overlay?.docTitle || overlay?.sourceFileName || "Site plan").trim() || "Site plan";
+  return { id: `map-${overlay.id}`, kind: "map", overlayId: overlay.id, name, addedAt: now.toISOString() };
 }
 
 /** A file name made safe for a storage key: no folders, no control or reserved characters, not
@@ -180,23 +202,28 @@ export function noteFileProblem(file, count = 0) {
   const name = String(file.name || "this file");
   if (!(Number(file.size) > 0)) return `${name} is empty.`;
   if (Number(file.size) > NOTE_FILE_MAX_BYTES) return `${name} is ${formatFileSize(file.size)}; a note can hold files up to ${formatFileSize(NOTE_FILE_MAX_BYTES)}.`;
-  if (count >= NOTE_FILES_MAX) return `A note can hold up to ${NOTE_FILES_MAX} files.`;
+  if (count >= NOTE_FILES_MAX) return `A note can hold up to ${NOTE_FILES_MAX} files and maps.`;
   if (!noteFileContentType(file)) return `${name} can't be attached. A note takes PDFs, photos (JPG, PNG) and drawings (DWG, DXF).`;
   return null;
 }
 
-/** The marker tooltip: the headline, plus how many files the note carries. */
+/** The marker tooltip: the headline, plus what the note carries ("· 1 map, 2 files"). */
 export function mapNoteTooltip(note) {
-  const n = normalizeNoteFiles(note?.files).length;
+  const all = normalizeNoteFiles(note?.files);
+  const maps = all.filter(isNoteMap).length, files = all.length - maps;
+  const parts = [];
+  if (maps) parts.push(`${maps} map${maps === 1 ? "" : "s"}`);
+  if (files) parts.push(`${files} file${files === 1 ? "" : "s"}`);
   const head = mapNoteHeadline(note);
-  return n ? `${head} · ${n} file${n === 1 ? "" : "s"}` : head;
+  return parts.length ? `${head} · ${parts.join(", ")}` : head;
 }
 
 /** The storage keys a SAVE stops pointing at (removed from the note) — safe to delete only AFTER
  * the save has landed, so a failed save never loses a file the note still lists. */
 export function droppedNoteFileKeys(before, after) {
-  const keep = new Set(normalizeNoteFiles(after).map((f) => f.key));
-  return normalizeNoteFiles(before).map((f) => f.key).filter((k) => !keep.has(k));
+  const keys = (list) => normalizeNoteFiles(list).filter((f) => !isNoteMap(f)).map((f) => f.key);
+  const keep = new Set(keys(after));
+  return keys(before).filter((k) => !keep.has(k));
 }
 
 /** Every reason this note cannot be saved, as plain sentences (empty array = saveable). Returned
@@ -213,8 +240,8 @@ export function validateMapNote(note) {
     // failure reads as a sentence here instead of a Postgres constraint name from the network.
     out.push("This parcel anchor carries no parcel to draw.");
   }
-  if (!mapNoteHasText(note) && !normalizeNoteFiles(note?.files).length) out.push("Type a note or attach a file before saving.");
-  if (normalizeNoteFiles(note?.files).length > NOTE_FILES_MAX) out.push(`A note can hold up to ${NOTE_FILES_MAX} files.`);
+  if (!mapNoteHasText(note) && !normalizeNoteFiles(note?.files).length) out.push("Type a note or attach a file or map before saving.");
+  if (normalizeNoteFiles(note?.files).length > NOTE_FILES_MAX) out.push(`A note can hold up to ${NOTE_FILES_MAX} files and maps.`);
   if ((note?.title || "").trim().length > NOTE_TITLE_MAX) out.push(`Keep the title under ${NOTE_TITLE_MAX} characters.`);
   if ((note?.body || "").length > NOTE_BODY_MAX) out.push(`Keep the note under ${NOTE_BODY_MAX} characters.`);
   return out;

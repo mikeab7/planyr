@@ -29,7 +29,7 @@ import { reportClientEvent } from "../../telemetry/clientErrors.js";
 import { Button } from "../../ui/controls.jsx";
 import { RADIUS } from "../../ui/radius.js";
 import { FONT_SIZE, SPACE } from "../../ui/designTokens.js";
-import { NOTE_BODY_MAX, NOTE_TITLE_MAX, validateMapNote, mapNoteHeadline, normalizeNoteFiles, droppedNoteFileKeys, noteFileProblem } from "../lib/mapNotes.js";
+import { NOTE_BODY_MAX, NOTE_TITLE_MAX, validateMapNote, mapNoteHeadline, normalizeNoteFiles, droppedNoteFileKeys, noteFileProblem, noteMapEntry } from "../lib/mapNotes.js";
 
 const INPUT_STYLE = {
   width: "100%", boxSizing: "border-box",
@@ -53,8 +53,17 @@ const INPUT_STYLE = {
  *                    map the keyboard leaves. Same controls, same test ids — only their position moves.
  *  - maxHeight       px cap from the parent (map height minus keyboard); the card scrolls inside it
  *                    and the text box shrinks, so the thing being annotated stays visible above it.
+ *  - onAttachMap({ onCreated(overlay), onAbandon(), onError(msg) })   "+ Attach ▾ → Map" (owner pick
+ *                    2026-12-18): the parent opens the ordinary site-plan upload flow, placed at the
+ *                    note's spot, and reports back once. Absent → the menu offers File only.
+ *  - onCancelMap()   abandon a map still being chosen
+ *  - mapState(entry) → { known, exists, visible } for a map row's eye
+ *  - onShowMap(entry) / onHideMap(entry) → Promise<error sentence | null>
  */
-export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetLabel = null, maxHeight = null, compact = false }) {
+export default function MapNoteEditor({
+  note, onSave, onDelete, onClose, targetLabel = null, maxHeight = null, compact = false,
+  onAttachMap = null, onCancelMap, mapState = null, onShowMap, onHideMap,
+}) {
   const [title, setTitle] = useState(note?.title || "");
   const [body, setBody] = useState(note?.body || "");
   const [busy, setBusy] = useState(false);
@@ -66,6 +75,7 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
   const [uploading, setUploading] = useState([]);
   const [removed, setRemoved] = useState(null);     // { entry, index } — Undo until Save/Cancel
   const [dropping, setDropping] = useState(false);
+  const [pendingMap, setPendingMap] = useState(false); // a map is being chosen in the Records panel
   const sessionKeysRef = useRef(new Set());         // uploaded by THIS card session, not yet saved
   const bodyRef = useRef(null);
   const isNew = !note?.id;
@@ -75,7 +85,7 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
   useEffect(() => {
     setTitle(note?.title || ""); setBody(note?.body || "");
     setErr(""); setConfirmDel(false);
-    setFiles(normalizeNoteFiles(note?.files)); setUploading([]); setRemoved(null);
+    setFiles(normalizeNoteFiles(note?.files)); setUploading([]); setRemoved(null); setPendingMap(false);
   }, [note?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (isNew && bodyRef.current) bodyRef.current.focus(); }, [isNew]);
@@ -131,6 +141,26 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
     else setErr(`Your browser blocked the new tab — allow pop-ups for planyr.io to open ${entry.name}.`);
   };
 
+  // "Attach map": the site plan is chosen and placed with the ordinary flow (the Records panel),
+  // centred on this note's spot; once its row exists it joins this note's list. Nothing is written
+  // to the NOTE until Save, like a file. The plan itself is a normal site plan from that moment.
+  const attachMap = () => {
+    if (!onAttachMap || pendingMap) return;
+    setErr(""); setPendingMap(true);
+    onAttachMap({
+      onCreated: (overlay) => {
+        setPendingMap(false);
+        if (!overlay || !overlay.id) return;
+        setFiles((fs) => (fs.some((f) => f.overlayId === overlay.id) ? fs : [...fs, noteMapEntry(overlay)]));
+      },
+      onAbandon: () => setPendingMap(false),
+      onError: (msg) => { setPendingMap(false); if (msg) setErr(msg); },
+    });
+  };
+  const cancelMap = () => { setPendingMap(false); onCancelMap?.(); };
+  const showMap = async (entry) => { setErr(""); const msg = await onShowMap?.(entry); if (msg) setErr(msg); };
+  const hideMap = async (entry) => { setErr(""); const msg = await onHideMap?.(entry); if (msg) setErr(msg); };
+
   const removeFile = (id) => {
     const index = files.findIndex((f) => f.id === id);
     if (index < 0) return;
@@ -148,11 +178,13 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
     const unsaved = [...sessionKeysRef.current];
     sessionKeysRef.current = new Set();
     if (unsaved.length) release(unsaved, "cancelled note card");
+    if (pendingMap) onCancelMap?.();
     onClose?.();
   };
 
   const save = async () => {
     if (isUploading) { setErr("Wait for the files to finish uploading."); return; }
+    if (pendingMap) { setErr("Finish placing the site plan first, or cancel it."); return; }
     if (problems.length) { setErr(problems[0]); return; }
     setBusy(true); setErr("");
     try {
@@ -191,11 +223,11 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
           )}
           <span style={{ flex: 1 }} />
           <Button variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={save} disabled={busy || isUploading || problems.length > 0}
+          <Button variant="primary" onClick={save} disabled={busy || isUploading || pendingMap || problems.length > 0}
             accent="var(--accent-notes)" onAccent="var(--on-accent-notes)"
             data-testid="map-note-save"
-            title={isUploading ? "Wait for the files to finish uploading" : problems.length ? problems[0] : `Save ${mapNoteHeadline(draft)}`}>
-            {busy ? "Saving…" : isUploading ? "Uploading…" : "Save"}
+            title={isUploading ? "Wait for the files to finish uploading" : pendingMap ? "Finish placing the site plan first" : problems.length ? problems[0] : `Save ${mapNoteHeadline(draft)}`}>
+            {busy ? "Saving…" : isUploading ? "Uploading…" : pendingMap ? "Placing map…" : "Save"}
           </Button>
             </>
   );
@@ -285,6 +317,12 @@ export default function MapNoteEditor({ note, onSave, onDelete, onClose, targetL
         onOpen={openFile}
         onRemove={removeFile}
         onUndoRemove={undoRemove}
+        onAttachMap={onAttachMap ? attachMap : null}
+        pendingMap={pendingMap}
+        onCancelMap={cancelMap}
+        mapState={mapState}
+        onShowMap={showMap}
+        onHideMap={hideMap}
       />
 
       {err && (
