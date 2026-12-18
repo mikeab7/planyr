@@ -813,7 +813,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
      * whole band as one run — the exact nodes it always drew. */
     const roadClip = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;
     /* Parking islands (owner, 2026-12-16; lib/parkingIslands.js): the field's own manual islands are slots the stall rows skip, exactly like a road-clipped
-     * stall, so each row breaks into runs at them. Untrimmed, each island is painted here as a planted, curbed cell with a tree; a road-trimmed field's
+     * stall, so each row breaks into runs at them. Untrimmed, each joined island is painted here with a round nose, a grey curb and one lobed tree per stall row (constraint #72); a road-trimmed field's
      * islands are already in the trim's planted rings (park-trim-island) above. */
     let clipSet = roadClip, islandsNode = null;
     if (cs.islands && cs.islands.size) {
