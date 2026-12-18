@@ -15,10 +15,10 @@ const THEME = { parcel: "#1d9e75", setback: "#7c3aed", ink: "#111111" };
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 describe("resolution: parcel override → workspace default → built-in", () => {
-  it("an untouched parcel with no default is the old look (2px solid, 1.25px dashed setback, theme colours)", () => {
+  it("an untouched parcel with no default is the built-in look (thinner since 2026-12-17: 1.5 solid boundary, 1 dashed setback, theme colours)", () => {
     const l = resolveParcelLook({ points: [] }, undefined, THEME);
-    expect(l.boundary).toMatchObject({ color: THEME.parcel, weightPx: 2, dash: "solid", dashed: false });
-    expect(l.setback).toMatchObject({ color: THEME.setback, weightPx: 1.25, dash: "dashed", dashed: true });
+    expect(l.boundary).toMatchObject({ color: THEME.parcel, weightPx: 1.5, dash: "solid", dashed: false });
+    expect(l.setback).toMatchObject({ color: THEME.setback, weightPx: 1, dash: "dashed", dashed: true });
     expect(l.labels).toMatchObject({ show: true, color: THEME.ink, sizePt: null });
     expect(l.from.boundary.color).toBe("builtin");
   });
@@ -62,7 +62,9 @@ describe("validation on write", () => {
   it("accepts good values and refuses bad hex / out-of-range numbers / wrong types", () => {
     expect(validateLook({ boundary: { color: "#A1b2C3", weightPx: 6, dashed: true }, labels: { show: false, color: "#fff", sizePt: 8 } })).toEqual([]);
     expect(validateLook({ boundary: { color: "red" } }).length).toBe(1);
-    expect(validateLook({ boundary: { weightPx: 0.5 } }).length).toBe(1);
+    expect(validateLook({ boundary: { weightPx: 0.5 } })).toEqual([]); // 2026-12-17: thinner than 1 is allowed now
+    expect(validateLook({ boundary: { weightPx: 0.25 } })).toEqual([]);
+    expect(validateLook({ boundary: { weightPx: 0.2 } }).length).toBe(1);
     expect(validateLook({ setback: { weightPx: 7 } }).length).toBe(1);
     expect(validateLook({ labels: { sizePt: 7 } }).length).toBe(1);
     expect(validateLook({ labels: { sizePt: 17 } }).length).toBe(1);
@@ -238,7 +240,9 @@ describe("source guards on the render rules", () => {
   it("boundary and setback ring strokes carry NO zoom factor (screen pixels, constant across zoom)", () => {
     const outline = src.slice(src.indexOf('data-testid="parcel-outline"'), src.indexOf('data-testid="parcel-outline"') + 900);
     // 2026-11-26: a switched-off lot draws at the thin screen-pixel weight from inactiveParcelStroke (still no zoom factor)
-    expect(outline).toMatch(/strokeWidth=\{\(picked \|\| isSel\) \? Math\.max\(3, baseW\) : \(inactive \? offLine\.width : baseW\)\}/);
+    expect(outline).toMatch(/strokeWidth=\{picked \? Math\.max\(3, baseW\) : \(inactive \? offLine\.width : baseW\)\}/);
+    // 2026-12-17: a SELECTED lot draws at its true weight (it used to be max(3, w), which hid every weight change ≤ 3).
+    expect(outline).not.toMatch(/isSel\) \? Math\.max\(3/);
     expect(outline).not.toMatch(/strokeZoom/);
     const ring = src.slice(src.indexOf('data-testid="setback-ring"'), src.indexOf('data-testid="setback-ring"') + 400);
     expect(ring).toMatch(/strokeWidth=\{sbs\.weight\}/);
@@ -277,5 +281,29 @@ describe("the panel with no parcel selected", () => {
     expect(withParcel).toMatch(/data-scope="parcel"/);
     expect(withParcel).not.toMatch(/data-testid="parcel-style-scope-parcel"[^>]*disabled/);
     expect(withParcel).toMatch(/data-testid="parcel-look-reset"/);
+  });
+});
+
+describe("thinner lines (owner 2026-12-17)", () => {
+  it("the built-in default is thinner than before and the floor is below 1", async () => {
+    const { LOOK_BUILTIN, LOOK_LIMITS } = await import("../src/workspaces/site-planner/lib/parcelLook.js");
+    const { SETBACK_LINE } = await import("../src/workspaces/site-planner/lib/planStyle.js");
+    expect(LOOK_BUILTIN.boundary.weightPx).toBeLessThan(2);
+    expect(LOOK_BUILTIN.setback.weightPx).toBeLessThan(1.25);
+    expect(SETBACK_LINE.weight).toBe(LOOK_BUILTIN.setback.weightPx); // the two setback defaults never drift
+    expect(LOOK_LIMITS.weightPx.min).toBeLessThan(1);
+  });
+  it("the casing halo shrinks with a thin line and never exceeds the old +1.4", async () => {
+    const { casingWidth, CASING_EXTRA_MAX } = await import("../src/workspaces/site-planner/lib/parcelLook.js");
+    expect(casingWidth(2)).toBe(3.4); // unchanged at the old default weight
+    expect(casingWidth(6)).toBe(6 + CASING_EXTRA_MAX);
+    expect(casingWidth(0.5)).toBeCloseTo(0.85, 3);
+    expect(casingWidth(0.25) - 0.25).toBeLessThan(0.25);
+    for (let w = 0.25; w <= 6; w += 0.25) expect(casingWidth(w + 0.25)).toBeGreaterThan(casingWidth(w)); // thinner line → thinner halo
+  });
+  it("the style panel shows NO pixel unit on the weight sliders", () => {
+    const panel = read("src/workspaces/site-planner/components/ParcelStylePanel.jsx");
+    expect(panel).not.toMatch(/unit=" px"/);
+    expect(panel).toMatch(/LOOK_LIMITS\.weightPx\.min/);
   });
 });

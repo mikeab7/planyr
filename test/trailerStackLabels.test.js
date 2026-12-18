@@ -86,3 +86,31 @@ describe("NEW-1 — the collision the owner saw", () => {
     expect(out.size).toBe(1); // one row's label lost the spot: SitePlanner folds the pair into one combined label
   });
 });
+
+/* B2671413 — the owner's print: "45′ Trailer Parking / 159 trailers" stacked on a thin row hung off it into the truck court. */
+describe("B2671413 — a trailer label stays inside its row", () => {
+  const base = { id: "t", cx: 500, cy: 500, lines: ["159 trailers"], oneLine: "45′ Trailer Parking · 159 trailers", lh: 8, charW: 3.6, noLeader: true, keepLine: 0, noSpill: true, hideOverflow: true, importance: 1 };
+  it("shows the whole message on one line when it fits along the row", () => {
+    const p = layoutLabelsSolve([{ ...base, halfW: 400, halfH: 6, strip: { long: 800, short: 12 } }]).get("t");
+    expect(p.lines).toEqual(["45′ Trailer Parking · 159 trailers"]);
+  });
+  it("a short row falls back to the count alone", () => {
+    const p = layoutLabelsSolve([{ ...base, halfW: 30, halfH: 6, strip: { long: 60, short: 12 } }]).get("t");
+    expect(p.lines).toEqual(["159 trailers"]);
+  });
+  it("never spills across a row too shallow for one line (hidden, not hanging into the court)", () => {
+    expect(layoutLabelsSolve([{ ...base, halfW: 400, halfH: 2, strip: { long: 800, short: 4 } }]).get("t")).toBeUndefined();
+  });
+  it("judges a rotated row in its own frame: a 30° row whose bounding box is roomy still refuses a label longer than the row", () => {
+    // the row is 100 long × 12 deep at 30°: its bounding box is ~93 × ~60, roomy for a one-liner by box — but 123 px of text is longer than the row
+    const p = layoutLabelsSolve([{ ...base, rot: 30, halfW: 46.3, halfH: 30.2, strip: { long: 100, short: 12 } }]).get("t");
+    expect(p.lines).toEqual(["159 trailers"]);
+  });
+});
+
+describe("B2671413 — a trailer label that cannot fit is hidden, never drawn hanging off its row", () => {
+  it("hides even without an explicit hideOverflow flag (its name now rides oneLine, not lines)", () => {
+    const it0 = { id: "t", cx: 0, cy: 0, lines: ["9 trailers"], oneLine: "45′ Trailer Parking · 9 trailers", lh: 8, charW: 4, noLeader: true, keepLine: 0, halfW: 5, halfH: 2, importance: 1 };
+    expect(layoutLabelsSolve([it0]).get("t")).toBeUndefined();
+  });
+});

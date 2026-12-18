@@ -11,6 +11,7 @@
  */
 import { schemaForMarkup } from "./propertySchema.js";
 import { NO_AUTOFILL } from "../ui/noAutofill.js";
+import NativeColorInput from "../ui/NativeColorInput.jsx";
 
 const FONT = "system-ui, sans-serif";
 const L = "var(--text-secondary)";  // label / caption
@@ -24,7 +25,7 @@ function ColorControl({ value, label, onChange }) {
   // committed value. The host coalesces the live burst into one undo frame. (B567)
   return (
     <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-      <input type="color" value={hex} aria-label={label}
+      <NativeColorInput value={hex} aria-label={label}
         onInput={(e) => onChange(e.target.value, { live: true })}
         onChange={(e) => onChange(e.target.value, { live: false })}
         style={{ width: 30, height: 24, padding: 1, border: `1px solid ${B}`, borderRadius: 4, cursor: "pointer", background: "none" }} />

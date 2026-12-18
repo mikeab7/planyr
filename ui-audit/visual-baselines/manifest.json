@@ -6,90 +6,90 @@
   "surfaces": {
     "map-landing": {
       "light": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "dark": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       }
     },
     "site-planner-header": {
       "light": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "dark": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       }
     },
     "site-planner-left-rail": {
       "light": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "dark": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       }
     },
     "library": {
       "light": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "dark": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-16",
-        "approvedCommit": "78668e481",
-        "note": "Map attribution is now one short credit line plus an Sources toggle (PR 3249); only the bottom-right credit bar of map-landing changes [CI-authored by run 49891420739 on 78668e4816fd0fde4af685a16ef413ecba607091]"
+        "approvedAt": "2026-12-18",
+        "approvedCommit": "3b10e5d04",
+        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
       }
     }
   }

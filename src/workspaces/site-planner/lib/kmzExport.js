@@ -27,6 +27,7 @@ import { isBuilding, buildingNumbers } from "./siteModel.js";
 import { effectiveBuildingProps, normalizeRules } from "./buildingProps.js";
 import { dockSidesFor } from "./dockZones.js";
 import { placeDockDoors } from "./buildingGrid.js";
+import { splitDockStairs, dockStairEveryOf } from "./dockStairs.js";
 import { rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "./driveInRamp.js";
 
 export const KMZ_MIME = "application/vnd.google-earth.kmz";
@@ -167,7 +168,8 @@ function buildingDockDoorRuns(el, els, settings) {
     const startF = bump(-1), endF = L - bump(1);
     if (endF - startF < doorWidth) continue;
     // a drive-in ramp on this wall takes the doors under its footprint out of the belt, exactly as on the canvas (NEW-1, 2026-10-30)
-    const doors = doorsAfterRamps(placeDockDoors(startF, endF, [], { doorOC, doorWidth }), doorWidth, rampSpans[side]);
+    // dock-wall exit stairs take door slots, exactly as on the canvas and in the panel count (lib/dockStairs.js, owner 2026-12-16)
+    const doors = doorsAfterRamps(splitDockStairs(placeDockDoors(startF, endF, [], { doorOC, doorWidth }), startF, endF, dockStairEveryOf(settings)).doors, doorWidth, rampSpans[side]);
     if (!doors.length) continue;
     // The run spans the full door openings, so a side carrying a single door still gets a real
     // line (one door wide) rather than a degenerate zero-length one.

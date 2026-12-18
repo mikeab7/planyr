@@ -258,3 +258,21 @@ describe("real plans — the owner's own junctions", () => {
     }
   });
 });
+
+describe("rectBandOutlineCutPolylines leaves out the edges a car stall run does not paint (constraint #72, 2026-12-18)", () => {
+  const pad = { id: "P", type: "parking", cx: 100, cy: 50, w: 200, h: 100, rot: 30 };
+  const band = { x: 0, y: 0, w: 90, h: 18 };
+  const len = (chains) => chains.reduce((s, ch) => s + ch.slice(1).reduce((t, q, i) => t + Math.hypot(q.x - ch[i].x, q.y - ch[i].y), 0), 0);
+  it("all four edges by default, as before", () => {
+    expect(len(rectBandOutlineCutPolylines(pad, band, []))).toBeCloseTo(2 * (90 + 18), 6);
+  });
+  it("no aisle-mouth line: dropping the bottom edge drops exactly its length", () => {
+    expect(len(rectBandOutlineCutPolylines(pad, band, [], undefined, [true, true, false, true]))).toBeCloseTo(90 + 2 * 18, 6);
+  });
+  it("no end stripe at an island: dropping the right end drops exactly its length", () => {
+    expect(len(rectBandOutlineCutPolylines(pad, band, [], undefined, [true, false, false, true]))).toBeCloseTo(90 + 18, 6);
+  });
+  it("nothing left draws nothing", () => {
+    expect(rectBandOutlineCutPolylines(pad, band, [], undefined, [false, false, false, false])).toEqual([]);
+  });
+});

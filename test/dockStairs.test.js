@@ -1,0 +1,184 @@
+import { describe, it, expect } from "vitest";
+import { DOCK_STAIR_EVERY_DEFAULT, dockStairEveryOf, pickDockStairs, splitDockStairs } from "../src/workspaces/site-planner/lib/dockStairs.js";
+import { dockMarkShapes, dockMarkTier, DOCK_MARK_DETAIL_PX, DOCK_MARK_FAR_PX } from "../src/workspaces/site-planner/lib/dockMarks.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ElNode, DockMarksNode, resolveElNeighbors } from "../src/workspaces/site-planner/components/elementRender.jsx";
+import { extractMarkupAnnotations } from "../src/workspaces/site-planner/lib/annotationExtract.js";
+import { buildAnnotations } from "../src/workspaces/site-planner/lib/pdfAnnotations.js";
+import { svgToFake } from "./fixtures/svgToFake.js";
+import { M0, frame } from "./fixtures/pdfAnnotationsFixture.js";
+
+// constraint #70 — dock stairs take door slots; doors draw as wall marks
+const slotsFor = (len, oc = 12) => { const out = []; for (let c = oc / 2; c < len; c += oc) out.push(c); return out; };
+
+describe("dockStairEveryOf", () => {
+  it("defaults a missing or garbage setting to 100 ft", () => {
+    expect(DOCK_STAIR_EVERY_DEFAULT).toBe(100);
+    expect(dockStairEveryOf(undefined)).toBe(100);
+    expect(dockStairEveryOf({})).toBe(100);
+    expect(dockStairEveryOf({ dockStairEvery: "x" })).toBe(100);
+  });
+  it("0 or negative means no stairs; a number is kept", () => {
+    expect(dockStairEveryOf({ dockStairEvery: 0 })).toBe(0);
+    expect(dockStairEveryOf({ dockStairEvery: -5 })).toBe(0);
+    expect(dockStairEveryOf({ dockStairEvery: 150 })).toBe(150);
+  });
+});
+
+describe("pickDockStairs / splitDockStairs", () => {
+  it("one stair per full 100 ft of wall, each taking one door slot", () => {
+    const slots = slotsFor(600);
+    const { doors, stairs } = splitDockStairs(slots, 0, 600, 100);
+    expect(stairs).toHaveLength(6);
+    expect(doors).toHaveLength(slots.length - 6);
+    for (const s of stairs) expect(slots).toContain(s);
+    for (const s of stairs) expect(doors).not.toContain(s);
+  });
+  it("spreads stairs evenly, none at a corner", () => {
+    const stairs = pickDockStairs(slotsFor(400), 0, 400, 100);
+    expect(stairs).toHaveLength(4);
+    expect(stairs[0]).toBeGreaterThan(30);
+    expect(stairs[3]).toBeLessThan(370);
+    const gaps = stairs.slice(1).map((s, i) => s - stairs[i]);
+    for (const g of gaps) expect(Math.abs(g - 100)).toBeLessThanOrEqual(12);
+  });
+  it("a wall shorter than the spacing gets none; 0 turns them off", () => {
+    expect(pickDockStairs(slotsFor(90), 0, 90, 100)).toEqual([]);
+    expect(splitDockStairs(slotsFor(600), 0, 600, 0).stairs).toEqual([]);
+    expect(splitDockStairs(slotsFor(600), 0, 600, 0).doors).toHaveLength(slotsFor(600).length);
+  });
+  it("never takes more slots than exist and never the same slot twice", () => {
+    const s = pickDockStairs([50, 62], 0, 1000, 100);
+    expect(s).toEqual([50, 62]);
+    expect(pickDockStairs([], 0, 1000, 100)).toEqual([]);
+  });
+  it("works on a run that does not start at zero", () => {
+    const slots = slotsFor(300).map((c) => c + 50);
+    const st = pickDockStairs(slots, 50, 350, 100);
+    expect(st).toHaveLength(3);
+    for (const c of st) expect(c).toBeGreaterThan(50);
+  });
+});
+
+describe("dockMarkShapes (A · Fine lines, true scale)", () => {
+  const run = { doors: [6, 18, 42], stairs: [30], doorWidth: 9, doorOC: 12 };
+  const nearPpf = DOCK_MARK_DETAIL_PX / 12 + 0.1, midPpf = (DOCK_MARK_FAR_PX + 1) / 12, farPpf = (DOCK_MARK_FAR_PX - 1) / 12;
+  it("picks the tier from one door module's size on screen", () => {
+    expect(dockMarkTier(12, nearPpf)).toBe("near");
+    expect(dockMarkTier(12, midPpf)).toBe("mid");
+    expect(dockMarkTier(12, farPpf)).toBe("far");
+  });
+  it("far out: no per-door marks, ONE fine line broken at each stair", () => {
+    const sh = dockMarkShapes(run, farPpf);
+    expect(sh.tier).toBe("far");
+    expect(sh.brackets).toHaveLength(0);
+    expect(sh.stairs).toHaveLength(0);
+    expect(sh.line).toHaveLength(2); // split by the one stair
+    expect(sh.line[0][1][0]).toBeLessThan(30);
+    expect(sh.line[1][0][0]).toBeGreaterThan(30);
+    expect(sh.line[0][0][0]).toBe(0);  // first door 6 - module/2
+    expect(sh.line[1][1][0]).toBe(48); // last door 42 + module/2
+  });
+  it("nothing is held at a minimum screen size: marks are the same feet at every zoom", () => {
+    const a = dockMarkShapes(run, midPpf), b = dockMarkShapes(run, nearPpf * 10);
+    expect(a.brackets).toEqual(b.brackets);
+    expect(a.stairs).toEqual(b.stairs);
+  });
+  it("a door is an open bracket outside the wall spanning the door leaf", () => {
+    const sh = dockMarkShapes(run, midPpf);
+    expect(sh.brackets).toHaveLength(3);
+    const br = sh.brackets[0];
+    expect(br).toHaveLength(4);
+    expect(br[0][1]).toBe(0); expect(br[3][1]).toBe(0);
+    expect(br[3][0] - br[0][0]).toBeCloseTo(9);
+    for (const [, v] of br) expect(v).toBeGreaterThanOrEqual(0);
+  });
+  it("a stair runs STRAIGHT OUT from the wall (perpendicular), using only its own width of wall; treads and arrow only near", () => {
+    // owner 2026-12-17: a stair along the wall "is not how dock stairs on industrial buildings work … you would lose more space"
+    const mid = dockMarkShapes(run, midPpf);
+    expect(mid.stairs).toHaveLength(2);
+    expect(mid.treads).toHaveLength(0);
+    expect(mid.arrows).toHaveLength(0);
+    const pts = mid.stairs.flat(), us = pts.map((p) => p[0]), vs = pts.map((p) => p[1]);
+    const wallUsed = Math.max(...us) - Math.min(...us), outward = Math.max(...vs) - Math.min(...vs);
+    expect(wallUsed).toBeLessThanOrEqual(5);           // the landing's width, not the whole 12 ft module
+    expect(outward).toBeGreaterThan(wallUsed * 2);      // longer OUT from the wall than along it
+    expect(Math.min(...us)).toBeGreaterThanOrEqual(30 - 2.5);
+    expect(Math.max(...us)).toBeLessThanOrEqual(30 + 2.5);
+    expect(Math.min(...vs)).toBe(0);                    // the landing starts at the wall face
+    for (const v of vs) expect(v).toBeGreaterThanOrEqual(0);
+    // the flight is the outer piece, narrower than the landing, and its far edge is the stair's far end
+    const [landing, flight] = mid.stairs;
+    expect(Math.max(...landing.map((p) => p[1]))).toBe(Math.min(...flight.map((p) => p[1])));
+    const near = dockMarkShapes(run, nearPpf);
+    expect(near.detail).toBe(true);
+    expect(near.treads.length).toBeGreaterThan(0);
+    for (const t of near.treads) expect(t[0][1]).toBe(t[1][1]); // each tread runs ALONG the wall (across the flight)
+    expect(near.arrows.length).toBe(2);
+    const shaft = near.arrows[0];
+    expect(shaft[0][0]).toBe(shaft[1][0]);                     // the down arrow points straight out
+    expect(shaft[1][1]).toBeGreaterThan(shaft[0][1]);
+  });
+  it("the stair still sits inside its own door slot, clear of the neighbouring door brackets", () => {
+    const sh = dockMarkShapes(run, nearPpf);
+    const sU = sh.stairs.flat().map((p) => p[0]);
+    for (const br of sh.brackets) {
+      const bu = br.map((p) => p[0]);
+      expect(Math.max(...bu) <= Math.min(...sU) || Math.min(...bu) >= Math.max(...sU)).toBe(true);
+    }
+  });
+  it("no stairs: the far line is one unbroken run", () => {
+    expect(dockMarkShapes({ ...run, stairs: [] }, farPpf).line).toHaveLength(1);
+  });
+  it("nothing for a bad view or an empty run", () => {
+    expect(dockMarkShapes(run, 0).brackets).toEqual([]);
+    expect(dockMarkShapes({ doors: [], stairs: [], doorWidth: 9, doorOC: 12 }, 2).line).toEqual([]);
+  });
+});
+
+/* The real renderer → the editable-PDF walker: a building and a truck court painted after it, then the dock marks pass. The marks
+ * become ONE "Dock doors" Stamp per building, ordered after the court, and nothing is flattened into the page. */
+
+describe("dock marks on the canvas and in the editable PDF", () => {
+  const B = { id: "b1", type: "building", cx: 0, cy: 0, w: 600, h: 250, rot: 0, dock: "cross" };
+  const f2p = (p) => ({ x: p.x * 2 + 700, y: p.y * 2 + 400 });
+  const H = { startMoveEl() {}, onElDouble() {}, startDimMove() {}, onDimNumberDown() {}, onElContext() {} };
+  const render = (settings) => {
+    const nb = resolveElNeighbors([B], settings);
+    return renderToStaticMarkup(createElement("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 1400 800" },
+      createElement(ElNode, { el: B, f2p, isSel: false, tool: "select", settings, H, nb: nb.get("b1"), dimHidden: false, roadNet: null, lf: null, editingCorners: false }),
+      createElement(DockMarksNode, { el: B, f2p, settings, nb: nb.get("b1"), lf: null })));
+  };
+  it("draws stairs on each dock wall at the default spacing, and none when the Standard is 0", () => {
+    const on = render({ showDocks: true, showGrid: true });
+    expect(on).toContain('data-dock-marks="b1"');
+    expect((on.match(/data-dock-stairs/g) || []).length).toBe(2); // one stair path per dock wall
+    const off = render({ showDocks: true, showGrid: true, dockStairEvery: 0 });
+    expect(off).not.toContain("data-dock-stairs");
+    expect(off).toContain("data-dock-doors");
+  });
+  it("draws nothing with docks hidden", () => {
+    expect(render({ showDocks: false, showGrid: true })).not.toContain("data-dock-marks");
+  });
+  it("the stairs take door slots: the resolved runs lose one door per stair", () => {
+    const nOn = resolveElNeighbors([B], { showDocks: true }).get("b1").dockPlan.runs;
+    const nOff = resolveElNeighbors([B], { showDocks: true, dockStairEvery: 0 }).get("b1").dockPlan.runs;
+    for (const s of Object.keys(nOn)) {
+      expect(nOn[s].stairs.length).toBe(6);
+      expect(nOff[s].doors.length - nOn[s].doors.length).toBe(nOn[s].stairs.length);
+    }
+  });
+  it("becomes a 'Dock doors' Stamp, after the building, never flattening anything", () => {
+    const clone = svgToFake(render({ showDocks: true, showGrid: true }));
+    const r = extractMarkupAnnotations(clone, { markups: [], els: [B], f2p: (p) => p });
+    const fams = r.descriptors.map((d) => `${d.family}:${d.id}`);
+    expect(fams).toEqual(["building:b1", "dock-doors:b1"]);
+    expect(r.flattened).toEqual([]);
+    const ann = buildAnnotations(r.descriptors, { M0, frame, patterns: r.patterns });
+    const list = ann.annots || ann.annotations || ann;
+    const s = JSON.stringify(list);
+    expect(s).toContain("Dock doors");
+    expect(s).not.toContain("(unmapped)");
+  });
+});

@@ -4,6 +4,7 @@
  *    neighbours, breaker-skipped, statewide fallback), parcelGisKey / parcelsFromRings, the lot flash, quickAddAt, addByAddress and the outline-set effect.
  * The GIS routing itself still lives in lib/identifyWithFallback.js and the shared gisFetch (audit M3 routes those fetches); this file only hosts the React wiring.
  * No import back from SitePlanner.jsx. */
+import { countLiveAdded } from "./identifyAddedCount.js";
 import { useState, useRef, useEffect } from "react";
 import { feetToLatLng, humanizeError, largestRingLngLat, lngLatRingToFeet, outerRingsLngLat, resolveLayerUrl } from "./arcgis.js";
 import { COUNTIES_MAP, STATEWIDE_KEYS, candidateCountiesForPoint, countyIdentity, displaySourcesForView, ensureCountyGeometryAt, isStatewideLayerUrl, lineNeighbourKeysForPoint, loadCountyPolygons, onParcelTablesLoaded, silentServerPhrase, stackRuleForCounty, statewideBackupScope, statewideKeysForState } from "./counties.js";
@@ -190,13 +191,13 @@ export function useParcelIdentify({ PAL, ackRef, addrBusy, addrQuery, ensureBase
       const addr = situsFor(hit.county, attrs); // NEW-2 — the SITUS, never the owner's mailing address (shared ladder); a county that declares split situs columns is composed (addrParts)
       const key = parcelGisKey(attrs, rings, hit.county);
       // Re-click a lot added THIS session → toggle it back off.
-      if (identifyAddedRef.current.has(key)) {
+      if (identifyAddedRef.current.has(key) && countLiveAdded(new Map([[key, identifyAddedRef.current.get(key)]]), stateRef.current.parcels)) {
         const ids = identifyAddedRef.current.get(key);
         identifyAddedRef.current.delete(key);
         pushHistory();
         setParcels((a) => a.filter((p) => !ids.includes(p.id)));
         tombstone(ids); // NEW-1 — the toggled-off identify lot(s) stay gone across a merge + a multipart lot's ≥2 drop doesn't trip the thin-clobber guard
-        setSel(null); setIdentAdded(identifyAddedRef.current.size);
+        setSel(null); setIdentAdded(identifyAddedRef.current.size); // value unused by the banner (derived); kept as a re-render nudge
         setRes({ removed: true, addr });
         return;
       }
