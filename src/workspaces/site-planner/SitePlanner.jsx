@@ -21306,9 +21306,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                  * distance, whose one segment IS the headline (printing it twice is noise). */
                 const segs = fpts.length > 2 || isArea ? measureSegments(fpts, isArea) : [];
                 const segFs = 9.5 * ls * labelK;
-                // NEW-1 — the drafting terminators an open run wears ON PAPER, in place of the
-                // vertex discs. `labelK` puts the tick at a constant physical size on the sheet.
-                const termTicks = labelFrame.sheet && terminatedMode(mode)
+                // NEW-1 — the drafting terminators an open run wears, in place of the vertex discs.
+                // Constraint #76 (2026-12-18): the 45° slash marks a length's two ENDS on the canvas
+                // too, not only on paper ("so you can clearly see what the boundary is"). `labelK`
+                // puts it at a constant physical size on the sheet (1 on screen).
+                const termTicks = terminatedMode(mode)
                   ? terminatorTicks(pts, { halfPx: TERMINATOR_HALF_PX * labelK })
                   : [];
                 return (

@@ -9,6 +9,7 @@
  *   world.x = A*x − B*y + e ;  world.y = B*x + A*y + f   (SVG matrix(A,B,−B,A,e,f))
  * World↔screen is a single pan/zoom group.
  */
+import { endSlashTicks } from "../../shared/markup/dimensionTicks.js"; // constraint #76: a length ends in a 45° slash
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNoticeToast } from "../../shared/ui/Toast.jsx";
 import { loadPdf, renderPageToImage, renderPageToImageData } from "./lib/pdf.js";
@@ -1180,7 +1181,7 @@ export default function Stitcher({ onReview, loadReq = null, onConsumeLoad, onOp
               })}
               {/* measures (world coords) */}
               {measures.map((m) => {
-                if (m.kind === "distance") { const a = m.pts[0], b = m.pts[1]; const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return <g key={m.id}><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#0e7490" strokeWidth={ls(2)} /><text x={mid.x} y={mid.y - ls(4)} fontSize={ls(12)} fontWeight="700" fill="#0e7490" style={{ paintOrder: "stroke", stroke: "#fff", strokeWidth: ls(3) }}>{ftPerUnit ? `${f1(dist(a, b) * ftPerUnit)} ft` : "set scale"}</text></g>; }
+                if (m.kind === "distance") { const a = m.pts[0], b = m.pts[1]; const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return <g key={m.id}><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#0e7490" strokeWidth={ls(2)} />{endSlashTicks([a, b], ls(6)).map((t, ti) => <line key={ti} data-dim-tick="1" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke="#0e7490" strokeWidth={ls(2)} />)}<text x={mid.x} y={mid.y - ls(4)} fontSize={ls(12)} fontWeight="700" fill="#0e7490" style={{ paintOrder: "stroke", stroke: "#fff", strokeWidth: ls(3) }}>{ftPerUnit ? `${f1(dist(a, b) * ftPerUnit)} ft` : "set scale"}</text></g>; }
                 const c = centroidOf(m.pts); // area-weighted centroid, clamped inside concave shapes (B307)
                 const sf = polyArea(m.pts) * ftPerUnit * ftPerUnit;
                 return <g key={m.id}><polygon points={m.pts.map((q) => `${q.x},${q.y}`).join(" ")} fill="#0e749022" stroke="#0e7490" strokeWidth={ls(2)} /><text x={c.x} y={c.y} fontSize={ls(12)} fontWeight="700" fill="#0e7490" textAnchor="middle" style={{ paintOrder: "stroke", stroke: "#fff", strokeWidth: ls(3) }}>{ftPerUnit ? `${f2(ftToAcres(sf))} AC` : "set scale"}</text></g>;
