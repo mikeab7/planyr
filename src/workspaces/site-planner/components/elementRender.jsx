@@ -4,7 +4,7 @@
 import { memo } from "react";
 import { taperedOffsetScaled } from "../lib/roadTaper.js";
 import { trailerCourtSides, trailerPrintLook, DIVIDER_W_K, DIVIDER_OPACITY } from "../lib/trailerPrintLook.js";
-import { rot2, elCorners, carStalls, trailerStalls, CURB, curbEdgesOf, isCenterlineRoad, roadCurbWidth, roadDenseCenterline, roadStripRing, roadCurbLines } from "../lib/siteGeometry.js";
+import { rot2, elCorners, carStalls, carBandFronts, trailerStalls, CURB, curbEdgesOf, isCenterlineRoad, roadCurbWidth, roadDenseCenterline, roadStripRing, roadCurbLines } from "../lib/siteGeometry.js";
 import { dimCalloutVisible, detailLabelVisible, pondParamLabelVisible, pondParamFontPx, dimFontScale, stallStripesExplicit, segmentsPath } from "../lib/labelLayout.js";
 import { pondContours, contourLabelPoint } from "../lib/pondGeom.js";
 import { ringsArea } from "../lib/pondOffset.js";
@@ -765,6 +765,24 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
    * the trim's rings (field-local feet, drawn in this branch's rotated frame), never the full rect. Untrimmed fields draw exactly as before. */
   const roadTrim = (el.type === "parking" || el.type === "trailer") && roadNet && roadNet.parkTrims ? roadNet.parkTrims.get(el.id) : null;
   const lpx = (p) => ({ x: tl.x + p.x * ppf, y: tl.y + p.y * ppf });
+  /* A car field whose own edge IS a stall row's open front (a single-row field, or a leftover row facing out) draws no outline along that edge either: the stall
+   * has no painted line across its front (owner 2026-12-18, constraint #72). [top, right, bottom, left] in the field's local frame; null = all four, as before. */
+  const carCs = el.type === "parking" && !el.points ? carStalls(el.w, el.h, cfgOf(el)) : null;
+  const fieldEdges = (() => {
+    if (!carCs || !carCs.bands.length) return null;
+    const fronts = carBandFronts(carCs, cfgOf(el).flipDepth);
+    const openTop = carCs.bands.some((b, i) => fronts[i] === "top" && Math.abs(b.y) < 0.01);
+    const openBot = carCs.bands.some((b, i) => fronts[i] === "bottom" && Math.abs(b.y + b.depth - el.h) < 0.01);
+    return openTop || openBot ? [!openTop, true, !openBot, true] : null;
+  })();
+  const edgesPathD = (edges) => {   // the plain rect's outline as only the kept edges
+    const X0 = tl.x, Y0 = tl.y, X1 = tl.x + w, Y1 = tl.y + h, d = [];
+    if (edges[0]) d.push(`M${X0},${Y0}H${X1}`);
+    if (edges[1]) d.push(`M${X1},${Y0}V${Y1}`);
+    if (edges[2]) d.push(`M${X0},${Y1}H${X1}`);
+    if (edges[3]) d.push(`M${X0},${Y0}V${Y1}`);
+    return d.join("") || "M0,0";
+  };
   if (roadTrim) {
     const landStyle = elStyle({ type: "landscape" }, settings);
     parts.push(<path key="trimPave" data-testid="park-trim-paved" d={ringsPathD(roadTrim.paved, lpx)} fill={st.fill} fillOpacity={waterOp} fillRule="evenodd" stroke="none" />);
@@ -786,11 +804,19 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           ))}
         </g>);
     } else {
-      parts.push(<path key="trimOl" data-testid="park-trim-outline" d={ringsPathD(roadTrim.lot, lpx)} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
+      const trimOlD = fieldEdges ? (() => {   // the lot ring minus any run lying ON an open-front field edge
+        const openY = [!fieldEdges[0] && 0, !fieldEdges[2] && el.h].filter((v) => v !== false);
+        const onOpen = (p, q) => openY.some((y) => Math.abs(p.y - y) < 0.01 && Math.abs(q.y - y) < 0.01);
+        const d = [];
+        roadTrim.lot.forEach((ring) => ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; if (!onOpen(p, q)) { const A = lpx(p), B = lpx(q); d.push(`M${A.x},${A.y}L${B.x},${B.y}`); } }));
+        return d.join("") || "M0,0";
+      })() : ringsPathD(roadTrim.lot, lpx);
+      parts.push(<path key="trimOl" data-testid="park-trim-outline" d={trimOlD} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
     }
   } else {
     parts.push(<rect key="r" x={tl.x} y={tl.y} width={w} height={h} fill={ghostPath ? rectAddF : waterFill} fillOpacity={waterOp}
-      stroke={outlineCut ? "none" : st.stroke /* B619: no accent recolor on select */} strokeOpacity={st.strokeOpacity} strokeWidth={outlineCut ? 0 : rectStrokeW} rx={rx} />);
+      stroke={outlineCut || fieldEdges ? "none" : st.stroke /* B619: no accent recolor on select */} strokeOpacity={st.strokeOpacity} strokeWidth={outlineCut || fieldEdges ? 0 : rectStrokeW} rx={rx} />);
+    if (fieldEdges && !outlineCut) parts.push(<path key="rOpen" data-testid="park-outline-open-front" d={edgesPathD(fieldEdges)} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
     if (outlineCut) {
       // NEW-1 — rectOutlineCutSegments returns WORLD feet with el.rot ALREADY BAKED into the corners,
       // but this whole branch renders inside a `rotate(el.rot, c)` group (see the return at the end of
@@ -799,7 +825,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       // lines projecting out over bare aerial, and — because outlineCut also blanks the plain rect's own
       // stroke above — the field's real edge missing entirely. Same counter-rotate the pond baseline
       // ghost and the stage contours already apply for exactly this reason.
-      const segs = rectOutlineCutSegments(el, outlineCut, roadNet.mouths && roadNet.mouths.get(el.id));
+      const segs = rectOutlineCutSegments(el, outlineCut, roadNet.mouths && roadNet.mouths.get(el.id), fieldEdges || undefined);
       if (segs.length) parts.push(
         <g key="olcut" transform={`rotate(${-(el.rot || 0)} ${c.x} ${c.y})`} data-testid="rect-outline-cut" data-el-id={el.id}>
           {segs.map((seg, i) => (
@@ -841,7 +867,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     );
   };
   if (el.type === "parking") {
-    const cs = carStalls(el.w, el.h, cfgOf(el));
+    const cs = carCs || carStalls(el.w, el.h, cfgOf(el));
     const collapse = !stallStripesExplicit(cs.pitch * ppf, lfK);
     const segs = [];
     /* NEW-1 (road → parking) — the stalls a DRIVE takes (lib/parkingApproach.js: a road crossing a row to reach the aisle, a road crossing the field) are not drawn:
@@ -874,10 +900,10 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     /* Stall striping as painted (owner, 2026-12-18): a stall has NO line across its aisle mouth ("that doesn't even actually exist"), and a run that ends at an
      * island has no end stripe there (the island's curb is the edge, so no sliver of stripe shows past its round nose). A run is drawn as its back line(s) plus the
      * end walls that do not touch an island; an edge counts as an aisle mouth when an aisle of this field starts or ends on it. */
-    const onAisle = (yy) => cs.aisles.some((a) => Math.abs(a.y0 - yy) < 1e-6 || Math.abs(a.y1 - yy) < 1e-6);
+    const fronts = carBandFronts(cs, cfgOf(el).flipDepth);   // each row's open front, aisle or not (a single row fronts on the drive outside the field)
     const runEdges = (b, k0, k1) => {   // [top, right, bottom, left]: the one answer for both the plain path and a road-cut field's outline
-      const isl = cs.islands || new Set();
-      return [!onAisle(b.y), !isl.has(k1 + 1), !onAisle(b.y + b.depth), !isl.has(k0 - 1)];
+      const isl = cs.islands || new Set(), fr = fronts[cs.bands.indexOf(b)];
+      return [fr !== "top", !isl.has(k1 + 1), fr !== "bottom", !isl.has(k0 - 1)];
     };
     const runOutlineD = (b, i, k0, k1) => {
       const X0 = tl.x + k0 * b.pitch * ppf, X1 = tl.x + (k1 + 1) * b.pitch * ppf, Y0 = tl.y + b.y * ppf, Y1 = tl.y + (b.y + b.depth) * ppf;

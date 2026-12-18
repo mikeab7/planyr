@@ -44,6 +44,24 @@ export const ringOf = (e) => (e.points ? e.points : elCorners(e));
 // Double-loaded modules (two stall rows + a drive aisle) filling a rectangle.
 // Supports 90/60/45° stalls: angling narrows the row depth and the aisle the
 // user sets, and spaces stalls farther apart along the row.
+/* Which edge of each car stall row is its OPEN FRONT (the side a car drives in from), "top" (b.y) or "bottom" (b.y + depth), in the field's local frame.
+ * Owner 2026-12-18 (constraint #72): a stall has no painted line across its front. A row facing one of the field's own aisles fronts on that aisle; a row with no
+ * aisle of its own (a single-row field, or the leftover row past the last double-loaded module) fronts AWAY from the row it backs onto, and a lone row fronts on the
+ * side its drive aisle would be (bottom, or top when the layout is flipped to hug a building). One answer for the stall striping and the field outline. */
+export function carBandFronts(cs, flipDepth) {
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const bands = (cs && cs.bands) || [], aisles = (cs && cs.aisles) || [];
+  return bands.map((b, i) => {
+    const top = b.y, bot = b.y + b.depth;
+    if (aisles.some((a) => near(a.y0, bot) || near(a.y1, bot))) return "bottom";
+    if (aisles.some((a) => near(a.y0, top) || near(a.y1, top))) return "top";
+    const backAtTop = bands.some((o, j) => j !== i && near(o.y + o.depth, top));
+    const backAtBot = bands.some((o, j) => j !== i && near(o.y, bot));
+    if (backAtTop && !backAtBot) return "bottom";
+    if (backAtBot && !backAtTop) return "top";
+    return flipDepth ? "top" : "bottom";
+  });
+}
 export function carStalls(w, h, s) {
   const ang = [45, 60, 90].includes(+s.parkAngle) ? +s.parkAngle : 90;
   const rad = (ang * Math.PI) / 180, sinA = Math.sin(rad);
