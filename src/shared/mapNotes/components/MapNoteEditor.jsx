@@ -79,6 +79,7 @@ export default function MapNoteEditor({
   const [dropping, setDropping] = useState(false);
   const [pendingMap, setPendingMap] = useState(false); // a map is being chosen in the Records panel
   const sessionKeysRef = useRef(new Set());         // uploaded by THIS card session, not yet saved
+  const attachedMapsRef = useRef([]);               // maps attached in THIS session, as first named (for Save's plan rename)
   const bodyRef = useRef(null);
   const isNew = !note?.id;
 
@@ -88,6 +89,7 @@ export default function MapNoteEditor({
     setTitle(note?.title || ""); setBody(note?.body || "");
     setErr(""); setConfirmDel(false);
     setFiles(normalizeNoteFiles(note?.files)); setUploading([]); setRemoved(null); setRenamed(null); setPendingMap(false);
+    attachedMapsRef.current = [];
   }, [note?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (isNew && bodyRef.current) bodyRef.current.focus(); }, [isNew]);
@@ -153,7 +155,9 @@ export default function MapNoteEditor({
       onCreated: (overlay) => {
         setPendingMap(false);
         if (!overlay || !overlay.id) return;
-        setFiles((fs) => (fs.some((f) => f.overlayId === overlay.id) ? fs : [...fs, noteMapEntry(overlay)]));
+        const entry = noteMapEntry(overlay);
+        attachedMapsRef.current = [...attachedMapsRef.current, entry];
+        setFiles((fs) => (fs.some((f) => f.overlayId === overlay.id) ? fs : [...fs, entry]));
       },
       onAbandon: () => setPendingMap(false),
       onError: (msg) => { setPendingMap(false); if (msg) setErr(msg); },
@@ -205,7 +209,7 @@ export default function MapNoteEditor({
       const res = await onSave(draft);
       if (res?.error) { setErr(res.error.message || String(res.error)); return; }
       // A map's name is its site plan's own name, so a renamed map renames the plan as well.
-      const mapRenames = renamedNoteMaps(normalizeNoteFiles(note?.files), files);
+      const mapRenames = renamedNoteMaps([...normalizeNoteFiles(note?.files), ...attachedMapsRef.current], files);
       if (mapRenames.length && onRenameMaps) {
         const msg = await onRenameMaps(mapRenames);
         if (msg) { setErr(msg); return; }
