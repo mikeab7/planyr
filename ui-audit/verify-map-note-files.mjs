@@ -444,6 +444,16 @@ const startNewNote = async (page) => {
   });
   ok("I · phone: the note card opened and the corner controls were found", geo.hasCard && geo.controls >= 2, `${geo.controls} controls`);
   ok("I · phone: the card covers none of the bottom-corner controls", geo.hit.length === 0, JSON.stringify(geo.hit));
+  // R · phone: no right-click on a touch screen, so the ⋯ menu's Rename must work by tap
+  await page.setInputFiles('[data-testid="map-note-file-input"]', [pdf("phone scan.pdf")]); await pacedWait(page, 800);
+  await page.locator('[data-testid="map-note-file"] [data-testid="map-note-file-menu"]').first().tap(); await pacedWait(page, 300);
+  await page.locator('[data-testid="map-note-file-rename"]').tap(); await pacedWait(page, 300);
+  const phoneInput = page.locator('[data-testid="map-note-file-rename-input"]');
+  const inView = await phoneInput.evaluate((i) => { const r = i.getBoundingClientRect(); return r.width > 40 && r.left >= 0 && r.right <= innerWidth; }).catch(() => false);
+  ok("R · phone: ⋯ → Rename opens the name box inside the screen", inView);
+  await phoneInput.fill("Phone renamed"); await page.keyboard.press("Enter"); await pacedWait(page, 300);
+  const phoneName = (await page.locator('[data-testid="map-note-file-open"]').first().textContent()) || "";
+  ok("R · phone: the new name is kept with its extension", phoneName === "Phone renamed.pdf", phoneName);
   await ctx.close();
 }
 
