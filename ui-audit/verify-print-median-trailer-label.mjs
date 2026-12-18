@@ -16,6 +16,10 @@
  *   · the editable PDF (Flatten OFF) and the flattened PDF (ON) both PAINT the median: the pixel on the boulevard's centre
  *     line is green-tinted and differs from the same spot on the plain road (KNOWN-GOOD ARM: the plain road's centre is
  *     asphalt grey, so the probe can tell a painted median from none).
+ *   · B2671421 (owner pick "A" + "L3 · barely there", 2026-12-18): on the SCREEN a trailer row keeps its tan hatch and has no
+ *     divider; on the SHEET it carries no trailer hatch, T0 (behind the truck court) takes the court's own fill with ONE
+ *     faint divider on the court side, a row touching no court takes the plain paving fill with no divider; and NEITHER
+ *     PDF has any trailer-tan pixel left (KNOWN-BAD ARM: before this change every trailer row printed tan).
  * Exit 1 on any failure. Shots + PDFs in --out. */
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
@@ -131,6 +135,15 @@ try {
       check(bad.length === 0, `${label}: ${audit.out.length} trailer label(s) drawn, none off its row${bad.length ? " — OFF: " + bad.map((b) => b.text).join(" | ") : ""}`);
     };
     judge(`[${scheme}] screen`, await labelAudit('[data-testid="planner-canvas"]'));
+    const look = (root) => page.evaluate((sel) => {
+      const r = document.querySelector(sel); if (!r) return null;
+      const g = (id) => r.querySelector(`[data-el-id="${id}"]`);
+      const info = (id) => { const e = g(id); if (!e) return null; const rects = [...e.querySelectorAll(":scope > rect")]; return { hatch: rects.some((x) => /pat-trailer/.test(x.getAttribute("fill") || "")), fill: rects[0] && rects[0].getAttribute("fill"), dividers: [...e.querySelectorAll("[data-trailer-divider]")].map((d) => d.getAttribute("data-trailer-divider")) }; };
+      const tc = g("TC"); const tcRect = tc && tc.querySelector("rect");
+      return { T0: info("T0"), T30: info("T30"), court: tcRect && tcRect.getAttribute("fill") };
+    }, root);
+    const scr = await look('[data-testid="planner-canvas"]');
+    check(scr && scr.T0 && scr.T0.hatch && scr.T0.dividers.length === 0, `[${scheme}] screen: trailer rows are unchanged (tan hatch kept, no print divider) ${JSON.stringify(scr)}`);
 
     // ---- the sheet clone
     const sheet = await page.evaluate(() => window.__plannerExportSvg && window.__plannerExportSvg());
@@ -141,6 +154,11 @@ try {
       check(leftover.length === 0, `[${scheme}] sheet: no colour is left as a page-only token (${leftover.length}${leftover.length ? ": " + leftover.slice(0, 3).join(" ") : ""})`);
       await page.evaluate((s) => { const d = document.createElement("div"); d.id = "__sheetProbe"; d.style.cssText = "position:fixed;left:0;top:0;width:2000px;height:1400px;z-index:99999;background:#fff"; d.innerHTML = s; document.body.appendChild(d); }, sheet);
       judge(`[${scheme}] sheet`, await labelAudit("#__sheetProbe"));
+      const sh = await look("#__sheetProbe");
+      check(sh && sh.T0 && !sh.T0.hatch && !sh.T30.hatch, `[${scheme}] sheet: no trailer row carries the diagonal hatch`);
+      check(sh && sh.T0 && sh.T0.fill === sh.court, `[${scheme}] sheet: the row behind the truck court prints in the court's own fill (${sh && sh.T0 && sh.T0.fill} vs court ${sh && sh.court})`);
+      check(sh && sh.T0 && sh.T0.dividers.length === 1, `[${scheme}] sheet: exactly one faint divider where that row meets the court (${sh && sh.T0 && sh.T0.dividers.join(",")})`);
+      check(sh && sh.T30 && sh.T30.dividers.length === 0 && /^#d5d9de$/i.test(sh.T30.fill || ""), `[${scheme}] sheet: a row touching no court takes the plain paving fill and no divider (${sh && sh.T30 && sh.T30.fill})`);
       await page.evaluate(() => document.getElementById("__sheetProbe")?.remove());
     }
 
@@ -232,6 +250,10 @@ for (const [tag] of Object.entries(results)) {
   if (!verdict) { check(false, `[${tag}] VOID: could not find the two roads on the sheet`); continue; }
   const green = ([r, g, b]) => g - r >= 15 && g >= b - 5;
   check(green(verdict.c1) && !green(verdict.c2), `[${tag}] the boulevard's centre is a painted median (rgb ${verdict.c1}) while the plain road's centre is asphalt (rgb ${verdict.c2})`);
+  // B2671421 — no trailer-tan (#e3d4b2) left anywhere on the printed page.
+  let tan = 0;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const [r, g, b] = px(x, y); if (Math.abs(r - 227) <= 6 && Math.abs(g - 212) <= 6 && Math.abs(b - 178) <= 8) tan++; }
+  check(tan < 50, `[${tag}] no trailer-tan left on the printed page (${tan} sampled tan pixels)`);
 }
 console.log(`\n${pass} passed, ${fail} failed — shots and PDFs in ${OUT}`);
 process.exit(fail ? 1 : 0);
