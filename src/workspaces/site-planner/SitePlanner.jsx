@@ -276,7 +276,7 @@ import { wideViewReady } from "./lib/parcelAreaFieldsLazy.js"; // NEW-1 (Add par
 import { geocodeAddress } from "./lib/geocode.js";
 import { TYPE, typeStyle, elStyle, parcelDefaultStyle, toHex6, byZ, zOrder, setPreviewStyleDefaults, setbackDashArray, setbackChipStyle } from "./lib/planStyle.js";
 // NEW-2 — parcel boundary / setback line / dimension-label look: resolution (parcel override → workspace default → built-in), validation, the debounced writer.
-import { resolveParcelLook, parcelPatchFor, parcelResetPatch, validateLook, ptToPx } from "./lib/parcelLook.js";
+import { resolveParcelLook, parcelPatchFor, parcelResetPatch, validateLook, ptToPx, casingWidth } from "./lib/parcelLook.js";
 import { createTrailingWriter } from "./lib/trailingWrite.js";
 import { persistLookBatch } from "./lib/parcelLookPersist.js";
 import ParcelStylePanel from "./components/ParcelStylePanel.jsx";
@@ -17056,10 +17056,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // ACTIVE parcel is selected (an inactive parcel's anchored chrome is hidden — B213).
   const SETBACK_RUN_TOL_DEG = 7; // an edge within ±7° of the run's first edge stays in the run
   const PARCEL_DIM_MIN_SEP_PX = 44; // NEW-2: min on-screen spacing between two side-length numbers
-  /* NEW-2 — how much wider the dark CASING is than the line it sits under, in the same weight
-     units as pc.weight (so it scales with zoom exactly like the line does). Just enough to read
-     as a halo on a busy aerial; any more and the boundary starts reading as a double line. */
-  const PARCEL_CASING_W = 1.4;
+  /* NEW-2 — the dark CASING under a parcel line is `casingWidth(weight)` (lib/parcelLook.js): a halo that shrinks with a
+     thin line and never exceeds the old +1.4, so it reads on a busy aerial without making a thin line look heavy. */
   const selParcel = sel?.kind === "parcel" && !selHiddenNow ? parcels.find((p) => p.id === sel.id) : null;
   const selRuns = (selParcel && selParcel.active !== false) ? edgeRuns(selParcel.points, SETBACK_RUN_TOL_DEG) : null;
   // Screen anchors for a run's fanned labels (B215): the boundary/run-length dimension sits
@@ -21683,10 +21681,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 // one someone actually set. A sparser dash + a lighter stroke is the same idiom this
                 // repo already uses for "not yet confirmed" (the uncalibrated-measurement amber), and
                 // it costs no panel copy (PANEL-BREVITY: this is the canvas, not a panel sentence).
+                // B2671417 (2026-12-17) — the defaulted ring used to ALSO swap to a short "2 5" dash, so a split child
+                // sat next to its sibling with a different dash, and a 2 px dash under its casing read as a short thick
+                // blob. Every ring now dashes the same; the group's 0.65 opacity alone marks a defaulted ring.
                 const explicit = parcelSetbacksExplicit(pc);
-                const dash = explicit || lkP.from.setback.dashed !== "builtin" ? sbs.dash : "2 5"; // a dash someone CHOSE (parcel or workspace default) is honoured on a defaulted ring too; the 0.65 opacity still marks it defaulted
+                const dash = sbs.dash;
                 // NEW-2 — CASING under the ring, on the same dash so the halo dashes with it.
-                const sbCase = sbs.weight + PARCEL_CASING_W;
+                const sbCase = casingWidth(sbs.weight);
                 const goneAt = gone ? polylabel(pc.points) : null;
                 return <g key={`sb${pc.id}`} opacity={explicit ? 1 : 0.65}>
                   {goneAt && (() => { const c = f2p(goneAt); return (
@@ -21720,7 +21721,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 const w = lookOf(pc).setback.weightPx;
                 const dots = `0.1 ${Math.max(3.5, w * 2.5)}`;
                 return <g key={`pv${pc.id}`} data-testid="paving-ring-group" data-paving-edges={pv.join(",")}>
-                  <polygon data-testid="paving-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={w + PARCEL_CASING_W} strokeDasharray={dots} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                  <polygon data-testid="paving-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={casingWidth(w)} strokeDasharray={dots} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
                   <polygon data-testid="paving-ring" points={ring} fill="none" stroke={PAL.paving} strokeWidth={w + 0.5} strokeDasharray={dots} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={pc.sbOpacity ?? 1} pointerEvents="none" />
                 </g>;
               })}
@@ -21742,7 +21743,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 const lkB = lookOf(pc).boundary; // NEW-2: parcel override → workspace default → built-in
                 const baseW = lkB.weightPx; // screen pixels, constant across zoom (owner-locked)
                 // B619: no accent recolor on select — the property line keeps its own color; the square
-                // vertex handles carry the selection. B617: the boundary weight holds constant relative
+                // vertex handles carry the selection.
+                // 2026-12-17 (owner: "it's already kind of thick … I can't reduce it any"): a SELECTED lot used to draw at
+                // max(3, weight), so while its page was open every weight at or under 3 looked identical and the weight
+                // control appeared dead. The selected lot now draws at its TRUE weight; the handles carry the selection. B617: the boundary weight holds constant relative
                 // to the drawing across zoom (dominant property outline → scaled, not fixed pixels).
                 // NEW-2 — CASING: a dark under-stroke a touch wider than the line itself. The
                 // default boundary colour is a very saturated green and many of these sites are
@@ -21763,12 +21767,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 return <g key={pc.id} data-feature={`parcel:${pc.id}`}>
                   {cased && (
                     <polygon data-testid="parcel-casing" points={ring} fill="none" stroke={PAL.lineCasing}
-                      strokeWidth={((isSel) ? Math.max(3, baseW) : baseW) + PARCEL_CASING_W}
+                      strokeWidth={casingWidth(baseW)}
                       strokeDasharray={dashArray(lkB.dash, baseW)} strokeLinejoin="round" pointerEvents="none" />
                   )}
                   <polygon data-testid="parcel-outline" points={ring}
                     fill={picked ? "#2563eb" : "none"} fillOpacity={picked ? 0.16 : 1} strokeOpacity={pc.strokeOpacity ?? 1}
-                    stroke={picked ? "#2563eb" : lkB.color} strokeWidth={(picked || isSel) ? Math.max(3, baseW) : (inactive ? offLine.width : baseW)}
+                    stroke={picked ? "#2563eb" : lkB.color} strokeWidth={picked ? Math.max(3, baseW) : (inactive ? offLine.width : baseW)}
                     strokeDasharray={inactive ? offLine.dash : dashArray(lkB.dash, baseW)} opacity={inactive ? 0.4 : 1}
                     pointerEvents="none" />
                   <polygon points={ring} fill="none" stroke="rgba(0,0,0,0.001)" strokeWidth={12} strokeLinejoin="round" pointerEvents="stroke"
