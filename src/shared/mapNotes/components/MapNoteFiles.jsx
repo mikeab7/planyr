@@ -4,7 +4,7 @@
  * "Attached · N" heading. A file row: type tag, name that opens it, size, ⋯ (Open / Download /
  * Remove). A map row: map icon, name that shows it on the map, an eye (show / hide on the map), ⋯
  * (Show on map / Hide on map / Remove from note). With nothing attached it is just the + Attach
- * link, so a plain text note looks as it did. Constraint #70.
+ * link, so a plain text note looks as it did. Constraint #74.
  *
  * Presentational: the LIST is the editor's draft (MapNoteEditor owns it, so Save / Cancel keep their
  * meaning); this component only raises intents. Removing asks once on the row's own line (never a
