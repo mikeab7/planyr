@@ -36,7 +36,7 @@ for (let z = 0; z < 3; z++) {
     const all = [...document.querySelectorAll('[data-testid="planner-canvas"] *')];
     const surf = document.querySelector('[data-testid="road-network-surface"]');
     const deco = document.querySelector('[data-road-deco="dsg"]') || document.querySelector('[data-el-id="dsg"]');
-    return { after: all.indexOf(deco) > all.indexOf(surf), fills: deco.querySelectorAll("polygon").length,
+    return { after: all.indexOf(deco) > all.indexOf(surf), fills: deco.querySelectorAll("polygon, path[data-median-nose]").length,
       marks: [...deco.querySelectorAll("polyline")].filter((p) => p.getAttribute("stroke") === "#f2f2f2").length };
   });
   console.log(`zoom step ${z}: decoration above fill=${r.after} bandFills=${r.fills} laneMarks=${r.marks}`);

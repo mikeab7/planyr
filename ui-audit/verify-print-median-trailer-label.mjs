@@ -205,7 +205,10 @@ try {
     if (sheetOut) {
       writeFileSync(join(OUT, `sheet-zoomedout-${scheme}.svg`), sheetOut);
       const blvd = (sheetOut.match(/<g clip-path="url\(#xsclip-BLVD\)">[\s\S]*?<\/g>/) || [""])[0];
-      check(/<polygon[^>]*fill="(#|rgb)/.test(blvd), `[${scheme}] sheet exported while zoomed out still paints the median band (${/<polygon/.test(blvd) ? "band present" : "NO band"})`);
+      /* 2026-12-18 — the median is now ONE rounded, curb-stroked <path data-median-nose> (lib/medianNose.js), not a square-ended <polygon>. */
+      const medianTag = (blvd.match(/<path[^>]*data-median-nose="BLVD"[^>]*>/) || [""])[0];
+      check(/fill="(#|rgb)/.test(medianTag), `[${scheme}] sheet exported while zoomed out still paints the median band (${medianTag ? "band present" : "NO band"})`);
+      check(/stroke="(#|rgb)/.test(medianTag), `[${scheme}] sheet: the median's rounded curb line prints in a real colour (${(medianTag.match(/stroke="[^"]*"/) || ["none"])[0]})`);
       await page.evaluate((s) => { const d = document.createElement("div"); d.id = "__sheetProbe"; d.style.cssText = "position:fixed;left:0;top:0;width:2000px;height:1400px;z-index:99999;background:#fff"; d.innerHTML = s; document.body.appendChild(d); const sv = d.querySelector("svg"); sv.setAttribute("width", 2000); sv.setAttribute("height", 1400); }, sheetOut);
       judge(`[${scheme}] sheet from zoomed-out view`, await labelAudit("#__sheetProbe"));
       await page.evaluate(() => document.getElementById("__sheetProbe")?.remove());

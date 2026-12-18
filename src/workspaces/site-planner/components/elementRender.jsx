@@ -24,6 +24,7 @@ import { curbStrokePx } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
 import { rowSideLine } from "../lib/roadRowBand.js";
 import { offsetPolyline } from "../lib/metesAndBounds.js";
+import { roundedMedianRingsCached } from "../lib/medianNose.js";
 import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
 import { islandBlocks } from "../lib/parkingIslands.js";
@@ -598,7 +599,20 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
              be at: a 20′ median exported from a zoomed-out view is wide on paper and must print. On screen lfPpf is null → unchanged. */
           const gatePpf = lfPpf || ppf;
           const bandVisible = (e) => e.band.w * gatePpf >= XSEC_BAND_FILL_MIN_PX;
-          const bandFillsIn = xsLayout.edges.filter((e) => bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
+          /* Owner, 2026-12-18 ("the median … should round out at the end and then have a gray line to signify the curved line that holds the
+             median") — a MEDIAN is not a square-ended tint: it is the band cut to the decoration domain and given ROUND NOSES (lib/medianNose.js),
+             outlined in the road's own curb colour at the road's own curb weight. Every other within-curb band keeps its plain fill. */
+          const medianFor = (e) => {
+            const left = xsOff(e.from), right = xsOff(e.to);
+            if (!left || !right) return null;
+            const rings = roundedMedianRingsCached(left, right, decoRings, e.band.w / 2);
+            if (!rings.length) return null;
+            const d = rings.map((rg) => rg.map((p, i) => { const q = f2p(p); return `${i ? "L" : "M"}${q.x},${q.y}`; }).join(" ") + "Z").join(" ");
+            return <path key={`xb${e.index}`} data-median-nose={el.id} d={d} fill={BAND_FILL_TOKEN[e.band.type]} fillOpacity={BAND_FILL_OPACITY[e.band.type]} stroke={stroke} strokeOpacity={st.strokeOpacity ?? 1} strokeWidth={curbStrokePx(roadCurbWidth(el), ppf, CURB_STROKE_MIN_PX * lfK)} strokeLinejoin="round" pointerEvents="none" />;
+          };
+          const bandFillsIn = xsLayout.edges.filter((e) => bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e))
+            .sort((a, b) => (a.band.type === "median") - (b.band.type === "median"))   // medians last, so no lane fill paints over their curb line
+            .map((e) => (e.band.type === "median" ? medianFor(e) : bandFillFor(e))).filter(Boolean);
           const bandFillsOut = xsLayout.edges.filter((e) => !bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
           const markW = Math.max(0.8, lfK);
           const drawSeam = (offFt, key, style) => {
