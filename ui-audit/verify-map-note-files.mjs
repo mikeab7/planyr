@@ -388,6 +388,10 @@ const startNewNote = async (page) => {
   await page.keyboard.press("Control+a"); await page.keyboard.type("Falcon concept v2"); await page.keyboard.press("Tab"); await pacedWait(page, 300);
   const mapNames = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-map-open"]')].map((b) => b.textContent));
   ok("R · Tab (leaving the box) keeps a map's new name, as typed", mapNames.includes("Falcon concept v2"), JSON.stringify(mapNames));
+  // the map attached in THIS session (not yet saved on the note) renames its plan too (found live 2026-12-18)
+  await page.locator('[data-testid="map-note-map"]').nth(1).click({ button: "right" }); await pacedWait(page, 300);
+  await page.locator('[data-testid="map-note-file-rename"]').click(); await pacedWait(page, 300);
+  await page.keyboard.press("Control+a"); await page.keyboard.type("Falcon phase 2b"); await page.keyboard.press("Enter"); await pacedWait(page, 300);
   const ovUp0 = seen.filter((x) => x.kind === "overlay-update").length;
   const upNotes0 = seen.filter((x) => x.kind === "update").length;
   await page.click('[data-testid="map-note-save"]'); await pacedWait(page, 1200);
@@ -399,6 +403,7 @@ const startNewNote = async (page) => {
   await pacedWait(page, 1500);
   const ovRenames = seen.filter((x) => x.kind === "overlay-update").slice(ovUp0).filter((x) => x.body && "doc_title" in x.body);
   ok("R · and the renamed map renames its site plan (one name)", ovRenames.some((x) => x.id === "ov-1" && x.body.doc_title === "Falcon concept v2"), JSON.stringify(ovRenames.map((x) => [x.id, x.body.doc_title])));
+  ok("R · a map attached and renamed before the first Save renames its plan too", ovRenames.some((x) => /^ov-new/.test(x.id) && x.body.doc_title === "Falcon phase 2b"), JSON.stringify(ovRenames.map((x) => [x.id, x.body.doc_title])));
   // O — the plan's Adjust panel / Records row names the note it is on, and opens it. The stub has no
   // Market record for a new plan, so neither surface mounts here: the pure answer is unit-tested
   // (notesByOverlayId, test/mapNotes.test.js) and the panels are checked live (V# for B2671414 ×2).
