@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "2b5ba5a15",
-        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
+        "approvedCommit": "7c4eae18d",
+        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
       }
     }
   }
