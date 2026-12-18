@@ -497,6 +497,10 @@ const pdfDate = (iso) => {
 
 /* ---------------------------------------------------------------- descriptors → annotation specs */
 const SUBJECT = { line: "Line", polyline: "Polyline", rect: "Rectangle", ellipse: "Ellipse", polygon: "Polygon", cloud: "Cloud" };
+/* Constraint #77 (2026-12-18) — a length measurement ENDS in a slash, on screen and on paper. The appearance stream
+   already carries the drawn 45° ticks; /LE /Slash makes a viewer that REBUILDS the line from its dictionary (Bluebeam,
+   Acrobat after an edit) draw slashed ends too, instead of bare ends. */
+export const MEASURE_LINE_ENDS = ["Slash", "Slash"];
 const MEASURE_SUBJECT = { line: "Length measurement", path: "Length measurement", polyline: "Length measurement", area: "Area measurement", count: "Count" };
 
 /* A viewer that REGENERATES a cloud draws its own scallops from /BE /I; the AP stream's are Planyr's. The
@@ -772,8 +776,8 @@ export function buildAnnotations(descriptors, opts) {
           // and fold a typed note in after the number rather than losing either.
           const cap = keepValue;
           const contents = cap ? winAnsi([chipLines.join(" "), meta.comment].filter(Boolean).join(" — ")).text : base.contents;
-          annots.push({ ...base, contents, subtype: "Line", L: [v[0][0], v[0][1], v[1][0], v[1][1]], LE: ["None", "None"], cap, IT: measureDict ? "LineDimension" : null, measure: measureDict });
-        } else annots.push({ ...base, subtype: "PolyLine", vertices: v.flat(), LE: ["None", "None"], IT: measureDict ? "PolyLineDimension" : null, measure: measureDict });
+          annots.push({ ...base, contents, subtype: "Line", L: [v[0][0], v[0][1], v[1][0], v[1][1]], LE: MEASURE_LINE_ENDS, cap, IT: measureDict ? "LineDimension" : null, measure: measureDict });
+        } else annots.push({ ...base, subtype: "PolyLine", vertices: v.flat(), LE: MEASURE_LINE_ENDS, IT: measureDict ? "PolyLineDimension" : null, measure: measureDict });
       } else { annots.push({ ...base, subtype: "Stamp" }); degraded.push(`measure ${d.id}: no line geometry — written as a Stamp`); }
     }
   }

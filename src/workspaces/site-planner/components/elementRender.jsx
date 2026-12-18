@@ -2,6 +2,7 @@
  * (B1064 step 1). A pure text move: nothing here reads the planner component's state, and nothing imports back from
  * SitePlanner.jsx. SVG output is byte-identical (ui-audit/capture-plan-html.mjs). @planner-extract */
 import { memo } from "react";
+import { endSlashTicks, DIM_SLASH_HALF } from "../../../shared/markup/dimensionTicks.js";
 import { taperedOffsetScaled } from "../lib/roadTaper.js";
 import { trailerCourtSides, trailerPrintLook, DIVIDER_W_K, DIVIDER_OPACITY } from "../lib/trailerPrintLook.js";
 import { rot2, elCorners, carStalls, carBandFronts, trailerStalls, CURB, curbEdgesOf, isCenterlineRoad, roadCurbWidth, roadDenseCenterline, roadStripRing, roadCurbLines } from "../lib/siteGeometry.js";
@@ -738,9 +739,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         const dim = [];
         if (moved) dim.push(<line key="lead" x1={M.x} y1={M.y} x2={anchorPx.x} y2={anchorPx.y} stroke={RED} strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />);
         dim.push(<line key="dl" x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={RED} strokeWidth={1.25} />);
-        const tnx = nrm.x * tick, tny = nrm.y * tick; // ticks perpendicular to the dim line (along the road)
-        dim.push(<line key="t0" x1={A.x - dir.x * tick} y1={A.y - dir.y * tick} x2={A.x + dir.x * tick} y2={A.y + dir.y * tick} stroke={RED} strokeWidth={1.25} />);
-        dim.push(<line key="t1" x1={B.x - dir.x * tick} y1={B.y - dir.y * tick} x2={B.x + dir.x * tick} y2={B.y + dir.y * tick} stroke={RED} strokeWidth={1.25} />);
+        const tnx = nrm.x * tick, tny = nrm.y * tick; // the number's small offset off the dim line (along the road)
+        // Constraint #77 — the ends are the 45° architectural slash, not a bar across the line.
+        endSlashTicks([A, B], DIM_SLASH_HALF * k).forEach((t, ti) => dim.push(<line key={`t${ti}`} data-dim-tick="1" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={RED} strokeWidth={1.25} />));
         if (dimSel) dim.push(<line key="grab" data-testid="el-dim-grab" x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke="transparent" strokeWidth={14} />);
         dim.push(<text key="tx" data-testid="el-dim" x={M.x + dir.x * (fz * 0.9) - tnx} y={M.y + dir.y * (fz * 0.9) - tny} textAnchor="middle" dominantBaseline="middle" fontSize={fz} fontFamily={NUM_FONT} fontVariantNumeric={TABULAR_NUMS} fill={RED} stroke="#fff" strokeWidth={2.5} paintOrder="stroke" fontWeight="600" {...numHandlers}>{txt}</text>);
         rparts.push(
@@ -1116,7 +1117,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     // are detail-tier and ride the self-tuning min-on-screen-length rule keyed on the span
     // they actually measure (dimW). Reuses dimCalloutVisible as the shared floor — no new gate.
     const dimVisible = el.type === "building" ? dimCalloutVisible(lfPpf || ppf) : detailLabelVisible(dimW, lfPpf || ppf);
-    const RED = "#dc2626", tick = 4 * k, fz = 11 * k, txt = `${f0(dimW)}′`;
+    const RED = "#dc2626", fz = 11 * k, txt = `${f0(dimW)}′`;
     const horizLong = el.w >= el.h;
     // B146/B592: user reposition (local feet → px). Clamp the stored offset to the slide
     // constraint for DISPLAY too — a legacy free-drag offset (off the shape, or carrying a depth
@@ -1144,8 +1145,8 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       // (oy is pinned to 0), so there is never a gap to bridge back to an anchor.
       const X = x + ox, Y0 = y0 + oy, Y1 = y1 + oy, MY = my + oy;
       dim.push(<line key="dl" x1={X} y1={Y0} x2={X} y2={Y1} stroke={RED} strokeWidth={1.25} />);
-      dim.push(<line key="t0" x1={X - tick} y1={Y0} x2={X + tick} y2={Y0} stroke={RED} strokeWidth={1.25} />);
-      dim.push(<line key="t1" x1={X - tick} y1={Y1} x2={X + tick} y2={Y1} stroke={RED} strokeWidth={1.25} />);
+      // Constraint #77 — the ends are the 45° architectural slash, not a bar across the line.
+      endSlashTicks([{ x: X, y: Y0 }, { x: X, y: Y1 }], DIM_SLASH_HALF * k).forEach((t, ti) => dim.push(<line key={`t${ti}`} data-dim-tick="1" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={RED} strokeWidth={1.25} />));
       if (dimSel) dim.push(<line key="grab" data-testid="el-dim-grab" x1={X} y1={Y0} x2={X} y2={Y1} stroke="transparent" strokeWidth={14} />); // fat invisible grab target
       // number OUTBOARD of the line (away from the centred label) so it doesn't clutter by default
       dim.push(<text key="tx" data-testid="el-dim" x={X - 6 * lfK} y={MY} transform={`rotate(${-el.rot} ${X - 6 * lfK} ${MY})`} textAnchor="end" fontSize={fz} fontFamily={NUM_FONT} fontVariantNumeric={TABULAR_NUMS} fill={RED} stroke="#fff" strokeWidth={2.5} paintOrder="stroke" dominantBaseline="middle" fontWeight="600" {...numHandlers}>{txt}</text>);
@@ -1155,8 +1156,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       // (ox is pinned to 0 here), so there is never a gap to bridge back to an anchor.
       const Y = y + oy, X0 = x0 + ox, X1 = x1 + ox, MX = mx + ox;
       dim.push(<line key="dl" x1={X0} y1={Y} x2={X1} y2={Y} stroke={RED} strokeWidth={1.25} />);
-      dim.push(<line key="t0" x1={X0} y1={Y - tick} x2={X0} y2={Y + tick} stroke={RED} strokeWidth={1.25} />);
-      dim.push(<line key="t1" x1={X1} y1={Y - tick} x2={X1} y2={Y + tick} stroke={RED} strokeWidth={1.25} />);
+      endSlashTicks([{ x: X0, y: Y }, { x: X1, y: Y }], DIM_SLASH_HALF * k).forEach((t, ti) => dim.push(<line key={`t${ti}`} data-dim-tick="1" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={RED} strokeWidth={1.25} />));
       if (dimSel) dim.push(<line key="grab" data-testid="el-dim-grab" x1={X0} y1={Y} x2={X1} y2={Y} stroke="transparent" strokeWidth={14} />); // fat invisible grab target
       dim.push(<text key="tx" data-testid="el-dim" x={MX} y={Y - 6 * lfK} transform={`rotate(${-el.rot} ${MX} ${Y - 6 * lfK})`} textAnchor="middle" fontSize={fz} fontFamily={NUM_FONT} fontVariantNumeric={TABULAR_NUMS} fill={RED} stroke="#fff" strokeWidth={2.5} paintOrder="stroke" fontWeight="600" {...numHandlers}>{txt}</text>);
     }

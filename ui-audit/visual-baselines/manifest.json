@@ -7,13 +7,13 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedCommit": "78f8719bc",
+        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedCommit": "78f8719bc",
+        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
@@ -29,13 +29,13 @@
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedCommit": "78f8719bc",
+        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedCommit": "78f8719bc",
+        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
@@ -51,13 +51,13 @@
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedCommit": "78f8719bc",
+        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedCommit": "78f8719bc",
+        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
@@ -73,13 +73,13 @@
     "library": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedCommit": "78f8719bc",
+        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedCommit": "78f8719bc",
+        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",

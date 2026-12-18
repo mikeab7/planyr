@@ -115,9 +115,10 @@ describe("(b) the endpoint markers are an editing affordance — the sheet gets 
 
   it("the vertex discs carry data-export=\"skip\" so they can never reach a sheet", () => {
     expect(SP).toMatch(new RegExp(`data-export="skip" ${MEASURE_VERTEX_ATTR}="1"`));
-    // …and the terminators are rendered off the label frame's sheet flag, sized through labelK so
-    // they hold one physical size on paper.
-    expect(SP).toMatch(/labelFrame\.sheet && terminatedMode\(mode\)/);
+    // …and the terminators are rendered on EVERY pass (constraint #77: the canvas wears the 45° slash
+    // too, not only paper), sized through labelK so they hold one physical size on paper.
+    expect(SP).toMatch(/const termTicks = terminatedMode\(mode\)/);
+    expect(SP).not.toMatch(/labelFrame\.sheet && terminatedMode\(mode\)/);
     expect(SP).toMatch(new RegExp(`${MEASURE_TERM_ATTR}="1"`));
     expect(SP).toMatch(/TERMINATOR_HALF_PX \* labelK/);
     expect(SP).toMatch(/TERMINATOR_WEIGHT_PX \* labelK/);

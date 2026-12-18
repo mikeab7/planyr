@@ -14,6 +14,7 @@
  * Import path: "../../shared/markup/MarkupRenderer.jsx" from either workspace.
  */
 import { measureLabel } from "./measure.js";
+import { endSlashTicks } from "./dimensionTicks.js";
 import { midOfPath, centroidOf, nearestRectPerimeterPoint, calloutCornerRadius } from "./geometry.js";
 import { readProp } from "./propertySchema.js";
 import { resolveMarkupStyle, MEASURE_KINDS, MEAS_STROKE } from "./markupStyle.js";
@@ -31,6 +32,9 @@ function cloudPath(x, y, w, h, r = 9) {
   return `M ${x} ${y}` + edge(x, y, x + w, y) + edge(x + w, y, x + w, y + h) +
          edge(x + w, y + h, x, y + h) + edge(x, y + h, x, y) + " Z";
 }
+
+/* Half-length of the end slash on a Review distance / path length, in screen px (constraint #77). */
+const MEAS_SLASH_HALF = 6;
 
 /* Inline arrowhead triangle (no SVG defs/markers needed). `from` is the penultimate
  * point, `to` is the tip. Size is in screen pixels (not scaled — arrowhead stays constant). */
@@ -98,7 +102,9 @@ export default function MarkupRenderer({ markup: m, view, selected = false, ftPe
     return (
       <g opacity={p.opacity}>
         <polyline points={dd} fill="none" stroke={p.stroke} strokeWidth={p.strokeWidth} strokeDasharray={p.dashArray} />
-        {pts.map((q, i) => <circle key={i} cx={q.x} cy={q.y} r={3} fill={p.stroke} />)}
+        {/* Constraint #77 — a length's two ENDS are the 45° slash; only an interior corner keeps a dot. */}
+        {pts.slice(1, -1).map((q, i) => <circle key={i} cx={q.x} cy={q.y} r={3} fill={p.stroke} />)}
+        {endSlashTicks(pts, MEAS_SLASH_HALF).map((t, i) => <line key={`e${i}`} data-dim-tick="1" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={p.stroke} strokeWidth={Math.max(1.5, p.strokeWidth)} />)}
         {lbl && <MeasLabel x={mid.x + 4} y={mid.y - 4} text={lbl} color={p.stroke} />}
       </g>
     );
@@ -234,15 +240,15 @@ export default function MarkupRenderer({ markup: m, view, selected = false, ftPe
     const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
     if (len < 1) return null;
     const ux = dx / len, uy = dy / len; // unit vector along dimension line
-    const tick = 7;                      // witness tick half-length (screen px already scaled)
+    const tick = 7;                      // end-slash half-length (screen px already scaled)
     const fs = Math.max(6, (readProp(m, "fontSize") || 11) * scale / 16);
     const fc = readProp(m, "fontColor") || p.stroke;
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     return (
       <g opacity={p.opacity}>
         <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={p.stroke} strokeWidth={p.strokeWidth} strokeDasharray={p.dashArray} />
-        <line x1={a.x - uy * tick} y1={a.y + ux * tick} x2={a.x + uy * tick} y2={a.y - ux * tick} stroke={p.stroke} strokeWidth={p.strokeWidth} />
-        <line x1={b.x - uy * tick} y1={b.y + ux * tick} x2={b.x + uy * tick} y2={b.y - ux * tick} stroke={p.stroke} strokeWidth={p.strokeWidth} />
+        {/* Constraint #77 — the ends are the 45° architectural slash, not a bar across the line. */}
+        {endSlashTicks([a, b], tick).map((t, i) => <line key={i} data-dim-tick="1" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={p.stroke} strokeWidth={p.strokeWidth} />)}
         {lbl && (
           <text x={mid.x - uy * (fs + 3)} y={mid.y + ux * (fs + 3)} fontSize={fs} fontWeight="700" fill={fc}
             textAnchor="middle" pointerEvents="none"
