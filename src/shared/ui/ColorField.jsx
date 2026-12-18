@@ -34,6 +34,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredMenu from "./AnchoredMenu.jsx";
 import { getRecents, subscribeRecents, uniqueHexes, normalizeHex, commitPick } from "./colorRecents.js";
 import { RADIUS } from "./radius.js";
+import NativeColorInput from "./NativeColorInput.jsx";
 
 /** Live view of the shared recents list — only colours actually used, never padded. */
 export function useColorRecents(max) {
@@ -118,7 +119,7 @@ function ColorPicker({ palette, current, onPick, pick, onClose, testId }) {
         }} />
         Custom…
       </button>
-      <input ref={wheelRef} type="color" value={current || "#808080"} aria-label="Custom color"
+      <NativeColorInput ref={wheelRef} value={current || "#808080"} aria-label="Custom color"
         {...{ onChange: () => {}, ...(pick || {}) }}
         onBlur={(e) => { pick?.onBlur?.(e); onClose?.(); }}
         style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }} />
