@@ -3,6 +3,7 @@
  * SitePlanner.jsx. SVG output is byte-identical (ui-audit/capture-plan-html.mjs). @planner-extract */
 import { memo } from "react";
 import { taperedOffsetScaled } from "../lib/roadTaper.js";
+import { trailerCourtSides, trailerPrintLook, DIVIDER_W_K, DIVIDER_OPACITY } from "../lib/trailerPrintLook.js";
 import { rot2, elCorners, carStalls, trailerStalls, CURB, curbEdgesOf, isCenterlineRoad, roadCurbWidth, roadDenseCenterline, roadStripRing, roadCurbLines } from "../lib/siteGeometry.js";
 import { dimCalloutVisible, detailLabelVisible, pondParamLabelVisible, pondParamFontPx, dimFontScale, stallStripesExplicit, segmentsPath } from "../lib/labelLayout.js";
 import { pondContours, contourLabelPoint } from "../lib/pondGeom.js";
@@ -207,6 +208,12 @@ export function dimSlideFor(el, allEls) {
  * none of it depends on the view. It was being recomputed, per element, on every frame of a
  * gesture that cannot change its answer.
  */
+function trailerCourtRecord(el, list) {
+  if (el.type !== "trailer") return null;
+  const courtSides = trailerCourtSides(el, list);
+  const courtEl = courtSides.length ? list.find((x) => x.id === courtSides[0].courtId) || null : null;
+  return { courtSides, courtEl };
+}
 export function resolveElNeighbors(allEls, settings) {
   const out = new Map();
   const list = allEls || [];
@@ -225,6 +232,7 @@ export function resolveElNeighbors(allEls, settings) {
       dogEars,
       dimSlide: dimSlideFor(el, list),
       carve: el.type === "paving" ? pavingCarveOf(el, list) : null,   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
+      ...trailerCourtRecord(el, list),   // B2671421 — the truck court(s) a trailer row runs along, for its print look
       dockPlan: wantDock ? resolveDockPlan(el, settings, dogEars, ramps) : null,
     });
   }
@@ -324,6 +332,25 @@ function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDoubl
    `ElNode`'s memo is sound. `isSel`/`dimHidden` are likewise pre-resolved booleans rather than the
    whole `sel` object and the whole suppressed-id Set, so a selection change re-renders the two
    elements it concerns instead of all of them. */
+/* B2671421 — one shared row/court edge on a print, in the rect branch's own (rotated) frame. */
+function trailerDividerPx(key, sd, tl, ppf, w, h, cover, coverFill, ink, inkW, inkOp, inset = 0) {
+  const horiz = sd.side === "top" || sd.side === "bottom";
+  const len = horiz ? w : h;   // stop short of the row's own corner so its end outlines stay whole
+  const at = sd.side === "top" ? tl.y : sd.side === "bottom" ? tl.y + h : sd.side === "left" ? tl.x : tl.x + w;
+  const o = horiz ? tl.x : tl.y;
+  const a = o + Math.max(sd.a * ppf, inset), b = o + Math.min(sd.b * ppf, len - inset);
+  if (!(b > a)) return null;
+  return (
+    <g key={key} data-trailer-divider={sd.side} pointerEvents="none">
+      {horiz
+        ? <rect x={a} y={at - cover / 2} width={b - a} height={cover} fill={coverFill} stroke="none" />
+        : <rect x={at - cover / 2} y={a} width={cover} height={b - a} fill={coverFill} stroke="none" />}
+      {horiz
+        ? <line x1={a} y1={at} x2={b} y2={at} stroke={ink} strokeWidth={inkW} strokeOpacity={inkOp} />
+        : <line x1={at} y1={a} x2={at} y2={b} stroke={ink} strokeWidth={inkW} strokeOpacity={inkOp} />}
+    </g>
+  );
+}
 function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, startDimMove, onDimNumberDown, onElContext, dimHidden, roadNet, lf = null, editingCorners = false, roadPass = null) {
   // NEW-2 — the junction vertices whose corners render SHARP, read off the road-network data this
   // renderer already receives (renderElPx is module-level, so it cannot close over the memo).
@@ -345,7 +372,10 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // fill / stroke / opacity — a recoloured or faded building carries its bump-outs with it (owner
   // request). Falls back to the bump's own style if the host isn't in the list.
   const styleEl = (el.dogEar && nb && nb.styleEl) || el;
-  const st = elStyle(styleEl, settings);
+  const st0 = elStyle(styleEl, settings);
+  // B2671421 — on an EXPORT pass (lf.sheet; the screen frame has sheet:false) a trailer row prints in its truck court's paving colours, no hatch.
+  const tpl = lf && lf.sheet && el.type === "trailer" ? trailerPrintLook(st0, nb && nb.courtSides, nb && nb.courtEl, settings) : null;
+  const st = tpl ? tpl.st : st0;
   const fillOp = st.fillOpacity ?? 1;
   const texFill = st.pattern ? `url(#pat-${st.pattern})` : st.hatch ? "url(#pat-landscape)" : null;
   // B231 — cartographic water body (detention pond): a radial steel-teal gradient fill at
@@ -906,6 +936,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     if (roadTrim) roadTrim.lines.forEach(([a, b], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`ta${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="8 6" />); });
     else ts.aisles.forEach((a, i) =>
       parts.push(<line key={`ta${i}`} x1={tl.x} y1={tl.y + (a.y0 + a.y1) / 2 * ppf} x2={tl.x + w} y2={tl.y + (a.y0 + a.y1) / 2 * ppf} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="8 6" />));
+    // B2671421 — print only: where the row meets its truck court the dividing line is "barely there". A court-coloured strip
+    // first hides the two full-weight edges that meet there (the row's outline and the court's own), then one faint hairline.
+    if (tpl && tpl.sides.length) tpl.sides.forEach((sd, i) => parts.push(trailerDividerPx(`tdv${i}`, sd, tl, ppf, w, h, Math.max(rectStrokeW, tpl.courtWeight) * 1.3, tpl.courtFill, st.stroke, rectStrokeW * DIVIDER_W_K, DIVIDER_OPACITY, rectStrokeW / 2)));
   }
   // Derived curbs: thin bands on the terminal / sidewalk-transition edges. Always
   // drawn (their width scales, so a 12" curb visibly doubles a 6" one); the band's
