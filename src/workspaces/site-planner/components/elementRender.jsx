@@ -26,7 +26,7 @@ import { offsetPolyline } from "../lib/metesAndBounds.js";
 import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
 import { islandBlocks } from "../lib/parkingIslands.js";
-import { ringsPathD, ringMinusTrim, ISLAND_NOSE_FT } from "../lib/parkingRoadTrim.js";
+import { ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim.js";
 import { roadTravelWidth } from "../lib/siteModel.js";
 import { roadRowLabelPlace } from "../lib/roadRowLabel.js";
 import { CURB_STROKE_MIN_PX, DOCK_MARK_INK, DOCK_STAIR_FILL, GRID_FLEX, GRID_LINE, GRID_WALL, INLINE_LABEL_SPACING, POND_ADD_FILL_DEFAULT, centroid, inlineLabelEls, labelPlaceOf, ringMinSpanFt } from "../lib/planRenderHelpers.jsx";
@@ -822,40 +822,14 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         const landStyle = elStyle({ type: "landscape" }, settings);
         const art = [];
         const curbW = Math.max(1.5, ISLAND_CURB_FT * ppf);   // the grey curb at true scale, never thinner than a hairline
-        const look = (typeof globalThis !== "undefined" && globalThis.__planyrIslandLook) || "A";   // TEMP (mockup captures): removed once the owner picks a look
         islandBlocks(cs).forEach((bk, bi) => {
           const x = tl.x + bk.x0 * ppf, y = tl.y + bk.y0 * ppf, iw = (bk.x1 - bk.x0) * ppf, ih = (bk.y1 - bk.y0) * ppf;
-          const nose = look === "D" ? Math.min(ISLAND_NOSE_FT * ppf, iw / 2) : iw / 2;          // a full round nose on each aisle end
           const rowH = ih / bk.rows;
-          const treesAt = look === "A" ? [y + ih / 2] : Array.from({ length: bk.rows }, (_, r) => y + rowH * (r + 0.5));
-          if (look === "C") {
-            const inset = Math.min(0.6 * ppf, iw / 6);
-            art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} fillOpacity={0.55} stroke={ISLAND_CURB} strokeWidth={curbW} />);
-            if (inset > 0.4) art.push(<rect key={`isc${bi}`} x={x + inset} y={y + inset} width={iw - 2 * inset} height={ih - 2 * inset} rx={Math.max(0, nose - inset)} ry={Math.max(0, nose - inset)} fill="none" stroke={landStyle.stroke} strokeWidth={0.5} />);
-            treesAt.forEach((cy, ti) => {
-              const r = Math.min(iw * 0.42, rowH * 0.42);
-              if (r < 1.5) return;
-              art.push(<circle key={`ist${bi}_${ti}`} cx={x + iw / 2} cy={cy} r={r} fill="none" stroke={landStyle.stroke} strokeWidth={0.6} />);
-              art.push(<path key={`isx${bi}_${ti}`} d={`M${x + iw / 2 - r * 0.5},${cy}H${x + iw / 2 + r * 0.5}M${x + iw / 2},${cy - r * 0.5}V${cy + r * 0.5}`} stroke={landStyle.stroke} strokeWidth={0.5} />);
-            });
-            return;
+          art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={iw / 2} ry={iw / 2} fill={landStyle.fill} stroke={ISLAND_CURB} strokeWidth={curbW} />);   // a full round nose at each aisle end
+          for (let r = 0; r < bk.rows; r++) {   // one tree per row of stalls; the canopy may overhang the curb, as a real tree does
+            const tr = Math.min(rowH * 0.4, iw * 1.15);
+            if (tr >= 1.5) art.push(...islandTree(x + iw / 2, y + rowH * (r + 0.5), tr, `ist${bi}_${r}`));
           }
-          art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={nose} ry={nose} fill={landStyle.fill} stroke={ISLAND_CURB} strokeWidth={curbW} />);
-          const treeKind = typeof globalThis !== "undefined" && globalThis.__planyrTreeLook;   // TEMP (mockup captures): removed once the owner picks a tree
-          if (treeKind) {
-            Array.from({ length: bk.rows }, (_, r) => y + rowH * (r + 0.5)).forEach((cy, ti) => {
-              const r = Math.min(rowH * 0.4, iw * 1.15);
-              if (r < 1.5) return;
-              art.push(...islandTree(treeKind, x + iw / 2, cy, r, `ist${bi}_${ti}`));
-            });
-            return;
-          }
-          treesAt.forEach((cy, ti) => {
-            const r = look === "B" ? Math.min(iw * 0.62, rowH * 0.45) : Math.min(iw * 0.4, ih * 0.4);   // B: the canopy spreads past the curb, as a tree does
-            if (r < 1.5) return;
-            art.push(<circle key={`ist${bi}_${ti}`} cx={x + iw / 2} cy={cy} r={r} fill={landStyle.stroke} fillOpacity={look === "B" ? 0.55 : 0.9} stroke={landStyle.stroke} strokeWidth={0.6} />);
-            if (look === "B" && r > 4) art.push(<circle key={`istk${bi}_${ti}`} cx={x + iw / 2} cy={cy} r={Math.max(0.8, r * 0.12)} fill={landStyle.stroke} />);
-          });
         });
         islandsNode = <g key="islands" data-testid="park-island" data-el-id={el.id} pointerEvents="none">{art}</g>;   // painted after the stall lines, so a tree reads on top
       }
@@ -863,7 +837,6 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     /* Stall striping as painted (owner, 2026-12-18): a stall has NO line across its aisle mouth ("that doesn't even actually exist"), and a run that ends at an
      * island has no end stripe there (the island's curb is the edge, so no sliver of stripe shows past its round nose). A run is drawn as its back line(s) plus the
      * end walls that do not touch an island; an edge counts as an aisle mouth when an aisle of this field starts or ends on it. */
-    const stripeOld = typeof globalThis !== "undefined" && globalThis.__planyrStallStripe === "old";   // TEMP (mockup captures): today's closed boxes
     const onAisle = (yy) => cs.aisles.some((a) => Math.abs(a.y0 - yy) < 1e-6 || Math.abs(a.y1 - yy) < 1e-6);
     const runOutlineD = (b, i, k0, k1) => {
       const X0 = tl.x + k0 * b.pitch * ppf, X1 = tl.x + (k1 + 1) * b.pitch * ppf, Y0 = tl.y + b.y * ppf, Y1 = tl.y + (b.y + b.depth) * ppf;
@@ -881,9 +854,8 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       runs.forEach(({ k0, k1 }, ri) => {
         const bandX = k0 * b.pitch, bandW = (k1 - k0 + 1) * b.pitch;
         const key = runs.length === 1 && k0 === 0 ? `b${i}` : `b${i}r${ri}`;
-        parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth }, stripeOld
-          ? <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />
-          : <path key={key} d={runOutlineD(b, i, k0, k1)} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
+        parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth },
+          <path key={key} d={runOutlineD(b, i, k0, k1)} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
         for (let k = k0 + 1; k <= k1; k++) {
           const x = tl.x + k * b.pitch * ppf;
           const seg = [x, tl.y + b.y * ppf, x + lean * ppf, tl.y + (b.y + b.depth) * ppf];
@@ -1229,29 +1201,14 @@ export const DockMarksNode = memo(function DockMarksNode({ el, f2p, settings, nb
   return renderDockMarks(el, f2p, settings, nb, lf);
 });
 
-/* Plan-view island trees (owner, 2026-12-18, mockup round): four styles behind a TEMP switch until the owner picks one.
- * T1 lobed canopy · T2 shaded crown · T3 branch symbol · T4 leaf cluster. A canopy may overhang the curb, as a real tree does. */
-function islandTree(kind, cx, cy, r, key) {
-  const k = TREE_INK, out = [];
-  if (kind === "T1") {
-    const n = 9, pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86]; });
-    const lob = r * 0.34;
-    const d = `M${pts[0][0]},${pts[0][1]}` + pts.map((_, i) => { const q = pts[(i + 1) % n]; return `A${lob},${lob} 0 0 1 ${q[0]},${q[1]}`; }).join("") + "Z";
-    out.push(<path key={`${key}c`} d={d} fill={k.canopy} fillOpacity={0.9} stroke={k.shade} strokeWidth={0.7} />);
-    out.push(<circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(0.7, r * 0.09)} fill={k.trunk} />);
-  } else if (kind === "T2") {
-    out.push(<circle key={`${key}s`} cx={cx + r * 0.14} cy={cy + r * 0.14} r={r} fill={k.shade} fillOpacity={0.35} />);
-    out.push(<circle key={`${key}c`} cx={cx} cy={cy} r={r} fill={k.canopy} />);
-    out.push(<circle key={`${key}m`} cx={cx - r * 0.12} cy={cy - r * 0.12} r={r * 0.68} fill={k.light} fillOpacity={0.45} />);
-    out.push(<circle key={`${key}h`} cx={cx - r * 0.3} cy={cy - r * 0.3} r={r * 0.3} fill={k.light} fillOpacity={0.75} />);
-  } else if (kind === "T3") {
-    out.push(<circle key={`${key}c`} cx={cx} cy={cy} r={r} fill={k.canopy} fillOpacity={0.35} stroke={k.shade} strokeWidth={0.8} />);
-    const d = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 2 * Math.PI + 0.2; return `M${cx + Math.cos(a) * r * 0.16},${cy + Math.sin(a) * r * 0.16}L${cx + Math.cos(a) * r * 0.8},${cy + Math.sin(a) * r * 0.8}`; }).join("");
-    out.push(<path key={`${key}b`} d={d} stroke={k.shade} strokeWidth={0.6} strokeLinecap="round" />);
-    out.push(<circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(0.7, r * 0.1)} fill={k.trunk} />);
-  } else {
-    const blobs = [[0, -0.48, 0.46], [0.45, -0.18, 0.44], [0.32, 0.4, 0.46], [-0.3, 0.42, 0.44], [-0.47, -0.12, 0.45], [0, 0, 0.5]];
-    blobs.forEach(([dx, dy, rr], i) => out.push(<circle key={`${key}b${i}`} cx={cx + dx * r} cy={cy + dy * r} r={rr * r} fill={i === 5 ? k.light : k.canopy} fillOpacity={i === 5 ? 0.55 : 0.92} stroke={k.shade} strokeWidth={0.55} />));
-  }
-  return out;
+/* The plan-view island tree (owner, 2026-12-18: "make the trees look more like trees … I just want a different default tree"): ONE tree for everyone,
+ * a lobed canopy with a trunk dot, the classic landscape-plan symbol. Not an option and not a setting. */
+function islandTree(cx, cy, r, key) {
+  const k = TREE_INK, n = 9, lob = r * 0.34;
+  const pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86]; });
+  const d = `M${pts[0][0]},${pts[0][1]}` + pts.map((_, i) => { const q = pts[(i + 1) % n]; return `A${lob},${lob} 0 0 1 ${q[0]},${q[1]}`; }).join("") + "Z";
+  return [
+    <path key={`${key}c`} data-testid="park-island-tree" d={d} fill={k.canopy} fillOpacity={0.9} stroke={k.shade} strokeWidth={0.7} />,
+    <circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(0.7, r * 0.09)} fill={k.trunk} />,
+  ];
 }

@@ -53,7 +53,7 @@ export const WALL_KIND_INK = { court: "#4f5964", trailer: "#76643c", buffer: "#4
 export const ISLAND_CURB = "#8e949a";
 export const ISLAND_CURB_FT = 0.5;
 /* Island trees (owner, 2026-12-18: "make the trees look more like trees") — the plan-view tree inks: canopy, its shade, its sunlit side, trunk. */
-export const TREE_INK = { canopy: "#6e9a4c", shade: "#3f6229", light: "#a7cc7f", trunk: "#5e4b32" };
+export const TREE_INK = { canopy: "#6e9a4c", shade: "#3f6229", trunk: "#5e4b32" };
 export const WALL_PIECE_TEXT = "#1B1E26";
 export const WALL_PIECE_EDGE = "#d9d7cf";      // the 1-px inset edge a near-white sidewalk piece needs to read as a piece
 

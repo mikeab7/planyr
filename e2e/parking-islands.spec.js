@@ -68,6 +68,10 @@ test("islands: off by default, a kind adds them, the count agrees, undo, resize,
   const rects = await page.locator('[data-testid="park-island"] rect').count();
   expect(rects).toBeGreaterThan(0);
   await expect(page.getByTestId("park-islands-readout")).toContainText("of lot");
+  // the look (constraint #72): every island edge is the grey curb, and at least one tree per island
+  const curbs = await page.locator('[data-testid="park-island"] rect').evaluateAll((rs) => rs.map((r) => r.getAttribute("stroke")));
+  expect(new Set(curbs)).toEqual(new Set(["#8e949a"]));
+  expect(await page.locator('[data-testid="park-island-tree"]').count()).toBeGreaterThanOrEqual(rects);
 
   // a smaller run ⇒ more islands
   await page.getByTestId("park-islands-value").fill("5"); await page.getByTestId("park-islands-value").press("Enter");
