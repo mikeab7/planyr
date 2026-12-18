@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "dark": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "light--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-18",
-        "approvedCommit": "3b10e5d04",
-        "note": "Parking islands (constraint #72): car stalls open at the aisle (no front line), no end stripe along island curbs; islands with grey curb and lobed trees [CI-authored by run 50316851258 on 3b10e5d04b971d38c22fdcc218f6ec591da6506a]"
+        "approvedCommit": "2b5ba5a15",
+        "note": "Look I tool rail (owner pick 2026-12-18, constraint #73): every right-rail tool is the same filled button; rail gap widened [CI-authored by run 50339303825 on 2b5ba5a15df6be612fce052617f4d48bb9c96886]"
       }
     }
   }
