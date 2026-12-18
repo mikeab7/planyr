@@ -20,3 +20,4 @@ _Backstory moved verbatim out of `/CLAUDE.md` (audit batch H, 2026-11-23). Nothi
 - Root cause of "can't reduce it": a SELECTED parcel drew at max(3, weight), and a parcel is always selected while its page (where the style panel lives) is open, so every weight ≤ 3 looked identical. A selected lot now draws at its true weight; the vertex handles carry the selection (B619).
 - The dark casing under the boundary / setback / paving lines was a flat +1.4, which kept a thin line looking heavy; it is now `casingWidth(w) = w + min(1.4, 0.7·w)` (unchanged at weight 2 and above).
 - Prints: `printStrokeWidth` already scales the on-screen weight to paper (weight 2 → 0.6 pt) with a 0.32 pt floor, so a thinner line prints thinner down to that floor and never vanishes.
+- Interplay with B2671417 (#3282, same day): the setback DASH is now a fixed long screen-pixel dash ("12 6" up to weight 2.4), so the thinner setback default keeps a long thin dash rather than a shorter one.
