@@ -86,7 +86,13 @@ try {
   const adjacentTable = [];
   for (const vp of VIEWPORTS) {
     await load("?project=long&plan=long&module=site-planner", vp);
-    for (const [sel, label] of NEW1_TARGETS) {
+    for (const [sel0, label0] of NEW1_TARGETS) {
+      // 2026-12-18 (B2671348): phones have no module tab row; the module dropdown beside the logo
+      // is the control to measure there.
+      const phoneTab = vp.w <= 760 && sel0.includes("module-tab-");
+      if (phoneTab && sel0.includes("module-tab-model")) continue;
+      const sel = phoneTab ? '[data-testid="module-switcher"]' : sel0;
+      const label = phoneTab ? "module dropdown" : label0;
       const m = await tapArea(page, sel);
       if (!m) { ok(`${vp.name}: ${label} present`, false, "not found"); continue; }
       const pass = !!m.tap && m.tap.w >= MIN_TAP - 0.5 && m.tap.h >= MIN_TAP - 0.5;
@@ -176,42 +182,33 @@ try {
   let eFit = await edgesAndChevrons(row1);
   ok("a Row 1 that already fits shows NO chevron on either side (no permanent furniture)", !eFit.leftChevron && !eFit.rightChevron, JSON.stringify(eFit));
 
-  // Row 2 (module tabs) — six tabs at the narrowest phone width should overflow and show its own
-  // chevron, exactly like Row 1 above (the same mechanism, proven on the other row).
-  await load("?project=short&plan=none&module=site-planner", { w: 320, h: 568 });
-  const row2Sel = () => page.evaluate(() => {
-    const tabs = document.querySelectorAll('[data-testid^="module-tab-"]');
-    let row = tabs[0]?.parentElement;
-    while (row && getComputedStyle(row).overflowX !== "auto") row = row.parentElement;
-    return row ? row.dataset.probeRow2 || (row.dataset.probeRow2 = "1") : null;
-  }).then(() => '[data-probe-row2="1"]');
-  const eRow2 = await edgesAndChevrons(await row2Sel());
-  ok("Row 2's six tabs overflow at the narrowest phone width and show a chevron", eRow2 && eRow2.overflow && eRow2.rightChevron, JSON.stringify(eRow2));
-
-  // ── NEW-3: the active tab is kept on-screen, on load AND after a later switch ───────────────
-  console.log("\n=== NEW-3 — active tab visibility ===");
-  await load("?project=short&plan=none&module=model", { w: 375, h: 667 }); // "model" is the LAST tab
-  const activeVisible = async () => page.evaluate(() => {
-    const active = document.querySelector('[aria-current="page"][data-testid^="module-tab-"]');
-    if (!active) return null;
-    let row = active.parentElement;
-    while (row && getComputedStyle(row).overflowX !== "auto") row = row.parentElement;
-    if (!row) return null;
-    const a = active.getBoundingClientRect(), r = row.getBoundingClientRect();
-    return { insideLeft: a.left >= r.left - 0.5, insideRight: a.right <= r.right + 0.5 };
+  // Row 2's module tabs (and their own chevron, NEW-3's keep-the-active-tab-in-view) are gone on
+  // phones since 2026-12-18 (B2671348, owner: "our phones have a drop down, so we don't waste all
+  // that space"). What must hold instead: no tab row at all, and the dropdown beside the logo
+  // always names the module you are on, on load AND after a later switch.
+  console.log("\n=== Phone module dropdown (replaces Row 2 tabs and NEW-3) ===");
+  const phoneNav = () => page.evaluate(() => {
+    const sw = document.querySelector('[data-testid="module-switcher"]');
+    const logo = document.querySelector('header [data-menu-scope="app-header"] button');
+    return {
+      tabs: document.querySelectorAll('[data-testid^="module-tab-"]').length,
+      active: sw ? sw.getAttribute("data-active-module") : null,
+      inRow1: !!(sw && sw.closest('[data-header-row="1"]')),
+      afterLogo: !!(sw && logo && sw.getBoundingClientRect().left >= logo.getBoundingClientRect().right - 0.5),
+    };
   });
-  let av = await activeVisible();
-  ok("the LAST tab, active on first load, is scrolled into view with no interaction", av && av.insideLeft && av.insideRight, JSON.stringify(av));
-
-  // Switch to the FIRST tab (scrolls back left), then back to a MIDDLE one — "leave and return".
+  await load("?project=short&plan=none&module=model", { w: 320, h: 568 });
+  let pn = await phoneNav();
+  ok("narrowest phone: no module tab row, the dropdown sits in row 1 after the logo", pn.tabs === 0 && pn.inRow1 && pn.afterLogo, JSON.stringify(pn));
+  ok("the LAST module, active on first load, is the one the dropdown names", pn.active === "model", JSON.stringify(pn));
   await page.click('[data-testid="switch-site-planner"]');
   await page.waitForTimeout(80);
-  av = await activeVisible();
-  ok("switching to the FIRST tab keeps it visible", av && av.insideLeft && av.insideRight, JSON.stringify(av));
-  await page.click('[data-testid="switch-doc-review"]'); // a MIDDLE tab
+  pn = await phoneNav();
+  ok("switching to the FIRST module updates the dropdown", pn.active === "site-planner", JSON.stringify(pn));
+  await page.click('[data-testid="switch-doc-review"]');
   await page.waitForTimeout(80);
-  av = await activeVisible();
-  ok("switching to a MIDDLE tab keeps it visible (leave-and-return case)", av && av.insideLeft && av.insideRight, JSON.stringify(av));
+  pn = await phoneNav();
+  ok("switching to a MIDDLE module updates the dropdown (leave-and-return case)", pn.active === "doc-review", JSON.stringify(pn));
 
   // ── NEW-4: the breadcrumb collapses its MIDDLE crumb, never the first or last ────────────────
   console.log("\n=== NEW-4 — breadcrumb middle-truncation ===");
