@@ -799,9 +799,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   /* NEW-1 (B1783376 ×3) — a stall-row band's outline rect starts exactly at the field's FACE, so on a field a drive tees into the row nearest the entrance drew its
    * top edge straight across the drive's mouth. When this field's outline is interrupted (`outlineCut`), each band's outline is interrupted the same way (the pieces
    * are world feet with the rotation baked in, so the group counter-rotates exactly like `rect-outline-cut`); otherwise it is the plain rect, byte for byte. */
-  const bandOutline = (key, band, plain) => {
+  const bandOutline = (key, band, plain, edges) => {
     if (!outlineCut) return plain;
-    const chains = rectBandOutlineCutPolylines(el, band, (roadNet.bandCuts && roadNet.bandCuts.get(el.id)) || outlineCut, roadNet.mouths && roadNet.mouths.get(el.id));
+    const chains = rectBandOutlineCutPolylines(el, band, (roadNet.bandCuts && roadNet.bandCuts.get(el.id)) || outlineCut, roadNet.mouths && roadNet.mouths.get(el.id), edges);
     return (
       <g key={`${key}cut`} transform={`rotate(${-(el.rot || 0)} ${c.x} ${c.y})`} data-testid="band-outline-cut" data-el-id={el.id}>
         {chains.map((ch, k) => (
@@ -845,14 +845,18 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
      * island has no end stripe there (the island's curb is the edge, so no sliver of stripe shows past its round nose). A run is drawn as its back line(s) plus the
      * end walls that do not touch an island; an edge counts as an aisle mouth when an aisle of this field starts or ends on it. */
     const onAisle = (yy) => cs.aisles.some((a) => Math.abs(a.y0 - yy) < 1e-6 || Math.abs(a.y1 - yy) < 1e-6);
+    const runEdges = (b, k0, k1) => {   // [top, right, bottom, left]: the one answer for both the plain path and a road-cut field's outline
+      const isl = cs.islands || new Set();
+      return [!onAisle(b.y), !isl.has(k1 + 1), !onAisle(b.y + b.depth), !isl.has(k0 - 1)];
+    };
     const runOutlineD = (b, i, k0, k1) => {
       const X0 = tl.x + k0 * b.pitch * ppf, X1 = tl.x + (k1 + 1) * b.pitch * ppf, Y0 = tl.y + b.y * ppf, Y1 = tl.y + (b.y + b.depth) * ppf;
-      const isl = cs.islands || new Set();
+      const [top, right, bottom, left] = runEdges(b, k0, k1);
       const d = [];
-      if (!onAisle(b.y)) d.push(`M${X0},${Y0}H${X1}`);
-      if (!onAisle(b.y + b.depth)) d.push(`M${X0},${Y1}H${X1}`);
-      if (!isl.has(k0 - 1)) d.push(`M${X0},${Y0}V${Y1}`);
-      if (!isl.has(k1 + 1)) d.push(`M${X1},${Y0}V${Y1}`);
+      if (top) d.push(`M${X0},${Y0}H${X1}`);
+      if (bottom) d.push(`M${X0},${Y1}H${X1}`);
+      if (left) d.push(`M${X0},${Y0}V${Y1}`);
+      if (right) d.push(`M${X1},${Y0}V${Y1}`);
       return d.join("") || "M0,0";
     };
     cs.bands.forEach((b, i) => {
@@ -862,7 +866,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         const bandX = k0 * b.pitch, bandW = (k1 - k0 + 1) * b.pitch;
         const key = runs.length === 1 && k0 === 0 ? `b${i}` : `b${i}r${ri}`;
         parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth },
-          <path key={key} d={runOutlineD(b, i, k0, k1)} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
+          <path key={key} d={runOutlineD(b, i, k0, k1)} fill="none" stroke={st.stroke} strokeWidth={0.75} />, runEdges(b, k0, k1)));
         for (let k = k0 + 1; k <= k1; k++) {
           const x = tl.x + k * b.pitch * ppf;
           const seg = [x, tl.y + b.y * ppf, x + lean * ppf, tl.y + (b.y + b.depth) * ppf];
