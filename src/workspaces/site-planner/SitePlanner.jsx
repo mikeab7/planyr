@@ -555,6 +555,8 @@ import { Section, ROAD_GUTTER_W, ROAD_SELECT_STYLE, Field, PairedField, PairedFi
 import { WallRows, PadElevRow } from "./components/WallRows.jsx";
 import { HatchPatternDef, ToolIcon, RailIcon } from "./components/PlannerIcons.jsx";
 import { NO_AUTOFILL } from "../../shared/ui/noAutofill.js";
+import { setScreenColorSource } from "../../shared/ui/screenColor.js";
+import { warmOverlayPalettes, plannerScreenColors } from "./lib/overlayPalette.js";
 // B2671375 — a closed Leaflet popup must not keep eating Escape (see leafletPopupRelease.js).
 installLeafletPopupRelease(L);
 
@@ -10519,6 +10521,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * forth costs none. What is retained is the encoded PNG blob (~3.5 MB), never the decoded
    * texture; the cache is LRU-bounded per overlay and every eviction revokes its URL. */
   const [hiresById, setHiresById] = useState({});     // id → hi-res object URL (render override only; never persisted)
+  /* A colour picked off the screen snaps to the colour really drawn there (B2671419, Michael's overlay match): the
+   * eyedropper copies the screen's raw pixel, which drifts on any screen that is not plain sRGB. The planner tells the
+   * one native colour input what is on screen (`shared/ui/screenColor.js`); overlay palettes decode once per source. */
+  const screenColorRef = useRef(null);
+  screenColorRef.current = { overlays: sheetOverlays, els, parcels, markups };
+  useEffect(() => { warmOverlayPalettes(sheetOverlays); }, [sheetOverlays]);
+  useEffect(() => setScreenColorSource(() => plannerScreenColors(screenColorRef.current)), []);
   const hiresRef = useRef({});                         // id → { key, url, scale, page, knockout } — what is DISPLAYED
   const hiresCache = useRef(new Map());                // `${id}|${key}` → { url, revoke, at } — every rung still held (LRU)
   const hiresBusy = useRef(new Set());

@@ -13,6 +13,7 @@
  */
 import { useRef, useState } from "react";
 import { RADIUS } from "../../../shared/ui/radius.js";
+import NativeColorInput from "../../../shared/ui/NativeColorInput.jsx";
 import { FONT_SIZE, SPACE } from "../../../shared/ui/designTokens.js";
 import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { SegmentedControl, Switch } from "../../../shared/ui/controls.jsx";
@@ -39,7 +40,7 @@ function Slider({ value, min, max, step, onChange, ariaLabel, testid, unit, show
 }
 
 function Swatch({ value, fallback, onChange, ariaLabel, testid, inherited }) {
-  return <input type="color" value={normalizeHex(value) || normalizeHex(fallback) || value} aria-label={ariaLabel} data-testid={testid} data-inherited={inherited ? "1" : "0"} onChange={(e) => onChange(e.target.value)} style={swatch} />;
+  return <NativeColorInput value={normalizeHex(value) || normalizeHex(fallback) || value} aria-label={ariaLabel} data-testid={testid} data-inherited={inherited ? "1" : "0"} onChange={(e) => onChange(e.target.value)} style={swatch} />;
 }
 
 function Dashed({ checked, onChange, ariaLabel, testid }) {
