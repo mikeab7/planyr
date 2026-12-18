@@ -17,6 +17,9 @@
  *   G  a files-only new note saves (no text) and the POST carries the file
  *   H  a file dropped on the open card attaches and never reaches the map's site-plan drop
  *   I  phone width: the card no longer covers the bottom-corner controls (Help, zoom)
+ *   N  a note's plans are read with the notes, so a plan draws (and its row's eye knows) without Records
+ *   R  Rename from ⋯ and from a right-click, files and maps: Enter/blur keep, Escape abandons, Undo, Save
+ *      writes the names, a renamed map renames its site plan, and reopening the note shows the new names
  */
 import { chromium } from "playwright";
 import { assertMeasurable } from "./lib/tabTiming.mjs";
@@ -80,7 +83,7 @@ const stub = async (route) => {
     let body = null; try { body = req.postDataJSON(); } catch (_) {}
     const single = (req.headers()["accept"] || "").includes("pgrst.object");
     const shape = (r) => (single ? r : [r]);
-    if (method === "GET") return json(overlays.filter((o) => !o.deleted_at));
+    if (method === "GET") { seen.push({ kind: "overlay-get" }); return json(overlays.filter((o) => !o.deleted_at)); }
     if (method === "POST") { const r = { ...body, id: `ov-new-${seen.length}`, user_id: UID, version: 1, created_at: new Date().toISOString() }; overlays = [r, ...overlays]; seen.push({ kind: "overlay-insert", body }); return json(shape(r), 201); }
     if (method === "PATCH") {
       const id = decodeURIComponent((url.match(/id=eq\.([^&]+)/) || [])[1] || "");
@@ -281,6 +284,11 @@ const startNewNote = async (page) => {
   if (tipB) { await page.mouse.move(tipB.x, tipB.y); await pacedWait(page, 400); tipText = await page.evaluate(() => document.querySelector(".leaflet-tooltip")?.textContent || ""); await page.mouse.click(tipB.x, tipB.y); await pacedWait(page, 800); }
   ok("J · a note with a map and a file says so on hover", /Falcon plan note · 1 map, 1 file/.test(tipText), JSON.stringify(tipText));
   ok("J · the map is listed with the file", await page.locator('[data-testid="map-note-map"]').count() === 1 && (await fileRows(page)).length === 1);
+  // N — the plan is paired with its note without the Records tab: the note list alone reads the plans once,
+  // and the map row knows its plan is on the map (owner 2026-12-18: "it doesnt seem to pair to the note").
+  const recordsOpenN = await page.locator('[data-testid="comp-record-document"]').count();
+  ok("N · with the Records tab never opened, the plans were read for the notes", seen.some((x) => x.kind === "overlay-get") && recordsOpenN === 0, `records rows ${recordsOpenN}`);
+  ok("N · and the note's map row already knows its plan is on the map", (await page.getAttribute('[data-testid="map-note-map"]', "data-map-shown")) === "1");
   await page.click('[data-testid="map-note-attach"]'); await pacedWait(page, 300);
   const menuItems = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-attach-menu"] [role="menuitem"]')].map((b) => b.textContent));
   ok("J · + Attach opens a menu with File and Map", menuItems.length === 2 && /^File/.test(menuItems[0]) && /^Map/.test(menuItems[1]), JSON.stringify(menuItems));
@@ -344,11 +352,71 @@ const startNewNote = async (page) => {
   const maps = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-map"]')].map((r) => r.textContent));
   ok("M · placing it makes an ordinary site plan, centred on the note", !!ovIns && Math.abs((ovIns.body?.center_lat ?? 0) - 29.79) < 0.0005 && Math.abs((ovIns.body?.center_lon ?? 0) + 95.93) < 0.0005, JSON.stringify(ovIns && { lat: ovIns.body?.center_lat, lon: ovIns.body?.center_lon }));
   ok("M · and the note lists the new map", maps.length === 2 && maps.some((t) => /Falcon phase 2/.test(t)), JSON.stringify(maps));
+  // R — Rename (owner 2026-12-18: "let me rename the file from the note … on right click, I should also be able to rename")
+  const nameOfFile = async () => (await page.locator('[data-testid="map-note-file-open"]').first().textContent()) || "";
+  const fileWas = await nameOfFile();
+  await page.locator('[data-testid="map-note-file"] [data-testid="map-note-file-menu"]').first().click(); await pacedWait(page, 300);
+  const fileMenu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-file-menu-panel"] [role="menuitem"]')].map((b) => b.textContent));
+  ok("R · a file's ⋯ menu has Rename next to Remove", JSON.stringify(fileMenu) === JSON.stringify(["Open", "Download", "Rename", "Remove"]), JSON.stringify(fileMenu));
+  await page.locator('[data-testid="map-note-file-rename"]').click(); await pacedWait(page, 300);
+  const sel = await page.evaluate(() => { const i = document.querySelector('[data-testid="map-note-file-rename-input"]'); return i && document.activeElement === i ? i.value.slice(i.selectionStart, i.selectionEnd) : null; });
+  ok("R · the name opens for typing with the part before the extension selected", sel === fileWas.replace(/\.[^.]+$/, ""), JSON.stringify(sel));
+  await page.keyboard.type("Falcon survey"); await page.keyboard.press("Enter"); await pacedWait(page, 300);
+  ok("R · Enter keeps the new name, with the file's own extension", (await nameOfFile()) === fileWas.replace(/^.*(\.[^.]+)$/, "Falcon survey$1"), await nameOfFile());
+  ok("R · and the note card is still open", await page.locator('[data-testid="map-note-editor"]').count() === 1);
+  await page.locator('[data-testid="map-note-file-rename-undo"]').click(); await pacedWait(page, 300);
+  ok("R · Undo puts the old name back", (await nameOfFile()) === fileWas, await nameOfFile());
+  await page.locator('[data-testid="map-note-file"]').first().click({ button: "right" }); await pacedWait(page, 300);
+  const rcMenu = await page.locator('[data-testid="map-note-file-menu-panel"]').count();
+  ok("R · right-clicking the file row opens the same menu", rcMenu === 1);
+  await page.locator('[data-testid="map-note-file-rename"]').click(); await pacedWait(page, 300);
+  await page.keyboard.type("throwaway"); await page.keyboard.press("Escape"); await pacedWait(page, 300);
+  ok("R · Escape abandons the typing and keeps the old name", (await nameOfFile()) === fileWas && await page.locator('[data-testid="map-note-editor"]').count() === 1, await nameOfFile());
+  await page.locator('[data-testid="map-note-file"]').first().click({ button: "right" }); await pacedWait(page, 300);
+  await page.locator('[data-testid="map-note-file-rename"]').click(); await pacedWait(page, 300);
+  await page.keyboard.press("Control+a"); await page.keyboard.press("Delete"); await page.keyboard.press("Enter"); await pacedWait(page, 300);
+  ok("R · a blank name is refused (the old name stays)", (await nameOfFile()) === fileWas, await nameOfFile());
+  await page.locator('[data-testid="map-note-file"]').first().click({ button: "right" }); await pacedWait(page, 300);
+  await page.locator('[data-testid="map-note-file-rename"]').click(); await pacedWait(page, 300);
+  await page.keyboard.type("Falcon survey"); await page.keyboard.press("Enter"); await pacedWait(page, 300);
+  const mapRow0 = page.locator('[data-testid="map-note-map"]').first();
+  await mapRow0.click({ button: "right" }); await pacedWait(page, 300);
+  const mapMenu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-file-menu-panel"] [role="menuitem"]')].map((b) => b.textContent));
+  ok("R · right-clicking a map row offers Rename too", mapMenu.includes("Rename") && mapMenu.includes("Remove from note"), JSON.stringify(mapMenu));
+  ok("R · and the map's right-click never opens the map's own menu", await page.locator('[data-testid="map-context-menu"], .leaflet-contextmenu').count() === 0);
+  await page.locator('[data-testid="map-note-file-rename"]').click(); await pacedWait(page, 300);
+  await page.keyboard.press("Control+a"); await page.keyboard.type("Falcon concept v2"); await page.keyboard.press("Tab"); await pacedWait(page, 300);
+  const mapNames = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-map-open"]')].map((b) => b.textContent));
+  ok("R · Tab (leaving the box) keeps a map's new name, as typed", mapNames.includes("Falcon concept v2"), JSON.stringify(mapNames));
+  const ovUp0 = seen.filter((x) => x.kind === "overlay-update").length;
   const upNotes0 = seen.filter((x) => x.kind === "update").length;
   await page.click('[data-testid="map-note-save"]'); await pacedWait(page, 1200);
   const saved = seen.filter((x) => x.kind === "update").slice(upNotes0).pop();
   const savedMaps = (saved?.body?.files || []).filter((f) => f.kind === "map");
   ok("M · Save writes both maps on the note (pointers only)", savedMaps.length === 2 && savedMaps.every((f) => f.overlayId && !f.key), JSON.stringify(savedMaps));
+  ok("R · Save writes the new names on the note", (saved?.body?.files || []).some((f) => /^Falcon survey\.[a-z]+$/.test(f.name)) && savedMaps.some((f) => f.name === "Falcon concept v2"), JSON.stringify((saved?.body?.files || []).map((f) => f.name)));
+  ok("R · the saved file keeps its storage key (only the name changed)", (saved?.body?.files || []).some((f) => /^Falcon survey\./.test(f.name) && f.key && !/Falcon survey/.test(f.key)), JSON.stringify((saved?.body?.files || []).filter((f) => f.key).map((f) => f.key)));
+  await pacedWait(page, 1500);
+  const ovRenames = seen.filter((x) => x.kind === "overlay-update").slice(ovUp0).filter((x) => x.body && "doc_title" in x.body);
+  ok("R · and the renamed map renames its site plan (one name)", ovRenames.some((x) => x.id === "ov-1" && x.body.doc_title === "Falcon concept v2"), JSON.stringify(ovRenames.map((x) => [x.id, x.body.doc_title])));
+  // O — the plan's Adjust panel / Records row names the note it is on, and opens it. The stub has no
+  // Market record for a new plan, so neither surface mounts here: the pure answer is unit-tested
+  // (notesByOverlayId, test/mapNotes.test.js) and the panels are checked live (V# for B2671414 ×2).
+  await pacedWait(page, 800);
+  const surfaces = await page.locator('[data-testid="site-plan-adjust-panel"], [data-testid="comp-record-documents"]').count();
+  if (!surfaces) console.log("  ⏭  O · no Adjust panel or Records card in the stub (no Market record) — checked live instead");
+  else {
+    const noteLine = await page.evaluate(() => [...document.querySelectorAll('[data-testid="comp-record-document-note"], [data-testid="site-plan-adjust-note"]')].map((e) => e.textContent));
+    ok("O · the new plan's Adjust panel / Records row says which note it is on", noteLine.some((t) => /On note\s*Falcon plan note/.test(t)), JSON.stringify(noteLine));
+  }
+  // R — reopened, the note shows the new names
+  if (await page.locator('[data-testid="map-note-editor"]').count()) { await page.locator('[data-testid="map-note-editor"]').getByRole("button", { name: "Cancel" }).click().catch(() => {}); await pacedWait(page, 400); }
+  await page.evaluate(() => window.__mapFinderMap?.setView([29.79, -95.93], 15)); await pacedWait(page, 900);
+  const tipR = await page.evaluate(() => { const el = document.querySelector('[data-note-id="note-b"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  // The new plan is still in move/resize mode right after placing, so its handles cover the pin: click the pin itself.
+  if (tipR) { await page.locator('[data-note-id="note-b"]').dispatchEvent("click"); await pacedWait(page, 900); }
+  const reopenedNames = await page.evaluate(() => [...document.querySelectorAll('[data-testid="map-note-file-open"], [data-testid="map-note-map-open"]')].map((b) => b.textContent));
+  ok("R · reopening the note shows the new names", reopenedNames.some((n) => /^Falcon survey\./.test(n)) && reopenedNames.includes("Falcon concept v2"), JSON.stringify({ reopenedNames, tipR, editors: await page.locator('[data-testid="map-note-editor"]').count() }));
   await ctx.close();
 }
 

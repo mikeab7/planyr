@@ -331,3 +331,49 @@ describe("attached maps", () => {
     expect(droppedNoteFileKeys([file, map], [map])).toEqual(["u1/map-notes/a/a.pdf"]);
   });
 });
+
+describe("notesByOverlayId (a plan names the note it is attached to)", () => {
+  it("maps each attached plan to its note, title falling back to the body", async () => {
+    const { notesByOverlayId } = await import("../src/shared/mapNotes/lib/mapNotes.js");
+    const m = notesByOverlayId([
+      { id: "n1", title: "Falcon", body: "", files: [{ kind: "map", overlayId: "ov1" }, { id: "f1", key: "k", name: "a.pdf" }] },
+      { id: "n2", title: "", body: "Second\nline", files: [{ kind: "map", overlayId: "ov2" }, { kind: "map", overlayId: "ov1" }] },
+      { id: "n3", files: null },
+    ]);
+    expect(m.get("ov1")).toEqual({ id: "n1", title: "Falcon" });
+    expect(m.get("ov2")).toEqual({ id: "n2", title: "Second" });
+    expect(m.has("k")).toBe(false);
+    expect(m.size).toBe(2);
+    expect(notesByOverlayId(null).size).toBe(0);
+  });
+});
+
+describe("renameNoteEntry / renamedNoteMaps (rename from the note, 2026-12-18)", () => {
+  const files = [
+    { id: "f1", key: "u/map-notes/f1/plan.pdf", name: "plan.pdf", size: 1, type: "application/pdf" },
+    { id: "map-ov1", kind: "map", overlayId: "ov1", name: "image002" },
+  ];
+  it("renames a file's display name only, keeping its key and its extension", async () => {
+    const { renameNoteEntry } = await import("../src/shared/mapNotes/lib/mapNotes.js");
+    const r = renameNoteEntry(files, "f1", "  Falcon site plan ");
+    expect(r.changed).toBe(true);
+    expect(r.files[0]).toEqual({ ...files[0], name: "Falcon site plan.pdf" });
+    expect(renameNoteEntry(files, "f1", "Falcon.PDF").files[0].name).toBe("Falcon.PDF");
+    expect(files[0].name).toBe("plan.pdf"); // the input list is never mutated
+  });
+  it("refuses a blank name, an unchanged name and an unknown id", async () => {
+    const { renameNoteEntry } = await import("../src/shared/mapNotes/lib/mapNotes.js");
+    expect(renameNoteEntry(files, "f1", "   ").changed).toBe(false);
+    expect(renameNoteEntry(files, "f1", "plan").changed).toBe(false);
+    expect(renameNoteEntry(files, "nope", "x").changed).toBe(false);
+  });
+  it("a map takes the name as typed (no extension added) and Save knows which plans to rename", async () => {
+    const { renameNoteEntry, renamedNoteMaps } = await import("../src/shared/mapNotes/lib/mapNotes.js");
+    const r = renameNoteEntry(files, "map-ov1", "Falcon concept");
+    expect(r.files[1].name).toBe("Falcon concept");
+    expect(renamedNoteMaps(files, r.files)).toEqual([{ overlayId: "ov1", name: "Falcon concept" }]);
+    expect(renamedNoteMaps(files, files)).toEqual([]);
+    expect(renamedNoteMaps(files, renameNoteEntry(files, "f1", "x").files)).toEqual([]);
+    expect(renamedNoteMaps(files, [files[0], { ...files[1], overlayId: "ov9", name: "new" }])).toEqual([]);
+  });
+});

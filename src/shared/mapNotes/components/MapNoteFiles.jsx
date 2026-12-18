@@ -16,7 +16,7 @@ import { Button, MenuItem, menuPanelStyle } from "../../ui/controls.jsx";
 import ContextMenu from "../../ui/ContextMenu.jsx";
 import { RADIUS } from "../../ui/radius.js";
 import { FONT_SIZE, SPACE } from "../../ui/designTokens.js";
-import { NOTE_FILE_ACCEPT, noteFileTag, formatFileSize, isNoteMap } from "../lib/mapNotes.js";
+import { NOTE_FILE_ACCEPT, NOTE_FILE_NAME_MAX, noteFileTag, formatFileSize, isNoteMap } from "../lib/mapNotes.js";
 
 const ROW = {
   display: "flex", alignItems: "center", gap: SPACE.md,
@@ -65,6 +65,8 @@ function EyeIcon({ off = false }) {
  *  onPick(list)   the person picked or dropped files
  *  onOpen(entry, { download })
  *  onRemove(id) · onUndoRemove()
+ *  renamed        { id, from, to } | null — the last rename this session (for Undo)
+ *  onRename(id, name) · onUndoRename()   rename from ⋯ or a right-click on the row (2026-12-18)
  *  onAttachMap()  start "Attach map" (absent → the + Attach link picks a file directly)
  *  pendingMap     a map is being chosen/placed in the Records panel
  *  onCancelMap()
@@ -73,12 +75,16 @@ function EyeIcon({ off = false }) {
  */
 export default function MapNoteFiles({
   files, uploading = [], removed = null, disabled = false, onPick, onOpen, onRemove, onUndoRemove,
+  renamed = null, onRename, onUndoRename,
   onAttachMap = null, pendingMap = false, onCancelMap, mapState = null, onShowMap, onHideMap,
 }) {
   const inputRef = useRef(null);
   const [menu, setMenu] = useState(null);          // { id, x, y }
   const [attachMenu, setAttachMenu] = useState(null); // { x, y }
   const [confirmId, setConfirmId] = useState(null);
+  const [renamingId, setRenamingId] = useState(null);
+  const [renameText, setRenameText] = useState("");
+  const renameDoneRef = useRef(false); // Enter/Escape already finished; the blur that follows must not commit again
   const count = files.length;
   const hasAny = count > 0 || uploading.length > 0 || pendingMap;
 
@@ -92,7 +98,54 @@ export default function MapNoteFiles({
   const menuEntry = menu ? files.find((f) => f.id === menu.id) : null;
   const stateOf = (f) => (mapState ? mapState(f) : { known: false, exists: true, visible: false });
 
-  const nameButton = (f, onClick, title, testId) => (
+  // Rename edits in place (no dialog box): Enter, Tab or clicking away keeps the new name, Escape keeps
+  // the old one (EDITOR-EXIT-CONTRACT, text class). A file's name is selected up to its extension.
+  const startRename = (f) => {
+    if (disabled || !onRename) return;
+    renameDoneRef.current = false;
+    setRenameText(f.name || "");
+    setRenamingId(f.id);
+  };
+  const finishRename = (commit) => {
+    if (renameDoneRef.current) return;
+    renameDoneRef.current = true;
+    const id = renamingId;
+    setRenamingId(null);
+    if (commit && id) onRename?.(id, renameText);
+  };
+  const openRowMenu = (e, f) => {
+    if (disabled || renamingId === f.id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setAttachMenu(null);
+    setMenu({ id: f.id, x: e.clientX, y: e.clientY, at: "pointer" });
+  };
+  const renameInput = (f) => (
+    <input
+      autoFocus
+      data-testid="map-note-file-rename-input"
+      aria-label={`New name for ${f.name}`}
+      value={renameText}
+      maxLength={NOTE_FILE_NAME_MAX}
+      onChange={(e) => setRenameText(e.target.value)}
+      onFocus={(e) => {
+        const v = e.target.value;
+        const dot = isNoteMap(f) ? -1 : v.lastIndexOf(".");
+        e.target.setSelectionRange(0, dot > 0 ? dot : v.length);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); finishRename(true); }
+        else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finishRename(false); }
+      }}
+      onBlur={() => finishRename(true)}
+      style={{
+        flex: 1, minWidth: 0, font: "inherit", fontSize: FONT_SIZE.emphasis, color: "var(--text-primary)",
+        background: "var(--surface-raised)", border: "1px solid var(--accent-notes)", borderRadius: RADIUS.sm,
+        padding: `${SPACE.xxs}px ${SPACE.xs}px`,
+      }}
+    />
+  );
+  const nameButton = (f, onClick, title, testId) => (renamingId === f.id ? renameInput(f) : (
     <button
       type="button"
       onClick={onClick}
@@ -106,7 +159,7 @@ export default function MapNoteFiles({
     >
       {f.name}
     </button>
-  );
+  ));
   const dotsButton = (f) => (
     <button
       type="button"
@@ -122,7 +175,7 @@ export default function MapNoteFiles({
   );
 
   const fileRow = (f) => (
-    <div key={f.id} data-testid="map-note-file" data-file-key={f.key} style={ROW}>
+    <div key={f.id} data-testid="map-note-file" data-file-key={f.key} style={ROW} onContextMenu={(e) => openRowMenu(e, f)}>
       <span style={TAG}>{noteFileTag(f.name, f.type)}</span>
       {nameButton(f, () => onOpen?.(f, { download: false }), `Open ${f.name}`, "map-note-file-open")}
       <span style={{ flex: "none", fontSize: FONT_SIZE.control, color: "var(--text-secondary)" }}>{formatFileSize(f.size)}</span>
@@ -133,7 +186,7 @@ export default function MapNoteFiles({
     const st = stateOf(f);
     const shown = st.known && st.exists && st.visible;
     return (
-      <div key={f.id} data-testid="map-note-map" data-overlay-id={f.overlayId} data-map-shown={shown ? "1" : "0"} style={ROW}>
+      <div key={f.id} data-testid="map-note-map" data-overlay-id={f.overlayId} data-map-shown={shown ? "1" : "0"} style={ROW} onContextMenu={(e) => openRowMenu(e, f)}>
         <span style={{ flex: "none", display: "inline-flex", color: "var(--accent-notes-text)" }}><MapIcon /></span>
         {nameButton(f, () => onShowMap?.(f), `Show ${f.name} on the map`, "map-note-map-open")}
         {st.known && !st.exists ? (
@@ -234,6 +287,16 @@ export default function MapNoteFiles({
         </div>
       )}
 
+      {renamed && (
+        <div data-testid="map-note-file-renamed" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: FONT_SIZE.control, color: "var(--text-secondary)" }}>
+          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Renamed {renamed.from} to {renamed.to}</span>
+          <button type="button" onClick={() => onUndoRename?.()} data-testid="map-note-file-rename-undo"
+            style={{ ...LINKISH, minHeight: 28, fontSize: FONT_SIZE.control, fontWeight: 600, color: "var(--accent-notes-text)" }}>
+            Undo
+          </button>
+        </div>
+      )}
+
       {attachMenu && (
         <ContextMenu panelStyle={menuPanelStyle} x={attachMenu.x - 240} y={attachMenu.y} minWidth={240} onClose={() => setAttachMenu(null)} ariaLabel="Attach to this note" testId="map-note-attach-menu">
           <MenuItem role="menuitem" data-testid="map-note-attach-file" onClick={() => { setAttachMenu(null); pick(); }}
@@ -257,17 +320,19 @@ export default function MapNoteFiles({
 
       {menu && menuEntry && (
         isNoteMap(menuEntry) ? (
-          <ContextMenu panelStyle={menuPanelStyle} x={menu.x - 170} y={menu.y} minWidth={170} onClose={() => setMenu(null)} ariaLabel={`${menuEntry.name} actions`} testId="map-note-file-menu-panel">
+          <ContextMenu panelStyle={menuPanelStyle} x={menu.at === "pointer" ? menu.x : menu.x - 170} y={menu.y} minWidth={170} onClose={() => setMenu(null)} ariaLabel={`${menuEntry.name} actions`} testId="map-note-file-menu-panel">
             <MenuItem role="menuitem" onClick={() => { setMenu(null); onShowMap?.(menuEntry); }}>Show on map</MenuItem>
             {stateOf(menuEntry).visible && (
               <MenuItem role="menuitem" onClick={() => { setMenu(null); onHideMap?.(menuEntry); }}>Hide on map</MenuItem>
             )}
+            {onRename && <MenuItem role="menuitem" data-testid="map-note-file-rename" onClick={() => { setMenu(null); startRename(menuEntry); }}>Rename</MenuItem>}
             <MenuItem role="menuitem" data-testid="map-note-file-remove" style={{ color: "var(--danger-text)" }} onClick={() => { setConfirmId(menuEntry.id); setMenu(null); }}>Remove from note</MenuItem>
           </ContextMenu>
         ) : (
-          <ContextMenu panelStyle={menuPanelStyle} x={menu.x - 150} y={menu.y} minWidth={150} onClose={() => setMenu(null)} ariaLabel={`${menuEntry.name} actions`} testId="map-note-file-menu-panel">
+          <ContextMenu panelStyle={menuPanelStyle} x={menu.at === "pointer" ? menu.x : menu.x - 150} y={menu.y} minWidth={150} onClose={() => setMenu(null)} ariaLabel={`${menuEntry.name} actions`} testId="map-note-file-menu-panel">
             <MenuItem role="menuitem" onClick={() => { setMenu(null); onOpen?.(menuEntry, { download: false }); }}>Open</MenuItem>
             <MenuItem role="menuitem" onClick={() => { setMenu(null); onOpen?.(menuEntry, { download: true }); }}>Download</MenuItem>
+            {onRename && <MenuItem role="menuitem" data-testid="map-note-file-rename" onClick={() => { setMenu(null); startRename(menuEntry); }}>Rename</MenuItem>}
             <MenuItem role="menuitem" data-testid="map-note-file-remove" style={{ color: "var(--danger-text)" }} onClick={() => { setConfirmId(menuEntry.id); setMenu(null); }}>Remove</MenuItem>
           </ContextMenu>
         )
