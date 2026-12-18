@@ -12,4 +12,16 @@ As built (B2671414):
 
 NOT chosen: B (two links), C (buttons + chips), D (separate sections), and round 1's picture strip and tabs.
 
-Guards: `test/mapNotes.test.js` (attached maps), `ui-audit/verify-map-note-files.mjs` (arms J–M).
+## Amended 2026-12-18 (later): pairing and Rename
+
+Michael, after placing a plan from his Falcon note: "also i placed the site plan after clicking attach map on the falcon not but it doesnt seem to pair to the note". The pointer was stored, but after a reload the plan only drew once the Records tab had been opened, and nothing on the plan's side named the note. Now:
+- The note list reads the plans its notes point at (once), so a note's plan draws on the Map and its row's eye knows its state without opening Records.
+- The plan's Adjust panel and its Records row say "On note <title>"; the title opens that note (never swapping out a different note card that is open).
+
+Michael, same day: "Also, let me rename the file from the note. Like where it offers me to delete. On right click, I should also be able to rename."
+- Rename sits in every attached row's ⋯ menu next to Remove, and a right-click on the row opens the same menu (files and maps).
+- The name edits in place (no dialog box): Enter, Tab or clicking away keeps it, Escape abandons it, a blank name is refused, and an Undo line stays until Save or Cancel.
+- A file's display name changes only: its storage key stays, and a name typed without an extension keeps the old one.
+- A map's name is its site plan's own name, so Save renames the plan too (one home for the name).
+
+Guards: `test/mapNotes.test.js` (attached maps, `notesByOverlayId`, `renameNoteEntry`, `renamedNoteMaps`), `ui-audit/verify-map-note-files.mjs` (arms J–N, R; arm O is live-only because the stub has no Market record).
