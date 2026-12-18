@@ -97,7 +97,8 @@ export function stallFieldLayout(el, settings) {
   if (!(pitch > 0)) return null;
   const cells = [];
   L.bands.forEach((b, band) => {
-    for (let k = 0; k < (b.n || 0); k++) cells.push({ band, k, x0: k * pitch, x1: (k + 1) * pitch, y0: b.y, y1: b.y + b.depth });
+    // a manual parking island's slot (lib/parkingIslands.js) is a cell too, flagged `island`: the trim plants it and never counts it as a stall
+    for (let k = 0; k < (b.n || 0); k++) cells.push({ band, k, x0: k * pitch, x1: (k + 1) * pitch, y0: b.y, y1: b.y + b.depth, ...(b.islands && b.islands.has(k) ? { island: true } : {}) });
   });
   const spans = L.bands.filter((b) => b.n > 0).map((b) => [b.y, b.y + b.depth]).sort((a, b) => a[0] - b[0]);
   const aisles = [];
@@ -306,7 +307,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
    * least SPLIT_PIECE_SHARE of the biggest piece's. A pocket of a few stalls stranded across the road (reached only past the field's end) is dropped — a civil
    * plan would not stripe it, and it would otherwise earn a connecting aisle of its own. A road straight through the middle leaves two real halves: both stay. */
   const minRunAll = lay.kind === "car" ? MIN_RUN_CAR : MIN_RUN_TRAILER;
-  const untouched = lay.cells.filter((c) => !touched.has(`${c.band}:${c.k}`));
+  const untouched = lay.cells.filter((c) => !c.island && !touched.has(`${c.band}:${c.k}`));
   const openP = keepPiecesWith(clean(minus(rectP, bufferPaths)), untouched, minRunAll, SPLIT_PIECE_SHARE);
   const openRings = openP.map(fromPath);
 
@@ -326,7 +327,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
   for (const c of lay.cells) {
     const key = `${c.band}:${c.k}`;
     const onLot = insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings);   // not on a dropped scrap across the road
-    state.set(key, touched.has(key) || !onLot ? "island" : inCross(c) ? "cross" : !reachable(c) ? "island" : "keep");
+    state.set(key, c.island ? "manual" : touched.has(key) || !onLot ? "island" : inCross(c) ? "cross" : !reachable(c) ? "island" : "keep");
   }
   /* A row the trim breaks up keeps only runs worth parking in: a run of fewer than MIN_RUN stalls left between the road, a connecting aisle or an island is
    * planted (a civil plan ends a row on a landscape island, it does not leave one or two orphan stalls). A band no road touched is never judged. */
@@ -335,16 +336,20 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
   for (const c of lay.cells) { if (!byBand.has(c.band)) byBand.set(c.band, []); byBand.get(c.band).push(c); }
   for (const cells of byBand.values()) {
     cells.sort((p, q) => p.k - q.k);
-    if (cells.every((c) => state.get(`${c.band}:${c.k}`) === "keep")) continue;
+    if (cells.every((c) => state.get(`${c.band}:${c.k}`) === "keep" || c.island)) continue;   // a band only the owner's own islands break is not judged
     let run = [];
     const flush = () => { if (run.length && run.length < minRun) run.forEach((c) => state.set(`${c.band}:${c.k}`, "island")); run = []; };
     for (const c of cells) { if (state.get(`${c.band}:${c.k}`) === "keep") run.push(c); else flush(); }
     flush();
   }
-  const removed = [], islandCells = [], keptCells = [], kept = [];
+  const removed = [], islandCells = [], keptCells = [], kept = [], manualKept = [];
   for (const c of lay.cells) {
     const st = state.get(`${c.band}:${c.k}`);
     if (st === "keep") { keptCells.push(cellPath(c)); kept.push(c); continue; }
+    if (st === "manual") {                                         // the owner's island: the layout already left it out of the count, so it is never `removed`
+      if (!touched.has(`${c.band}:${c.k}`) && insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings)) { keptCells.push(cellPath(c)); islandCells.push(cellPath(c)); manualKept.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }); }
+      continue;
+    }
     removed.push({ band: c.band, k: c.k });
     if (st === "island") islandCells.push(cellPath(c));
   }
@@ -381,6 +386,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
   return {
     roadIds: keepOuts.map((k) => k.roadId), removed, crosses: crosses.map(({ x0, x1, y0, y1 }) => ({ x0, x1, y0, y1 })),
     lot: lotP.map(fromPath), paved, islands: islandsP.map(fromPath), lines,
+    islandTrees: manualKept.filter((c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, islandsP.map(fromPath))),   // the owner's island cells that survive as planting (a connecting aisle or a cut-off piece can take one): the canvas plants one tree in each (constraint #72)
     bufferPaths, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
   };
 }

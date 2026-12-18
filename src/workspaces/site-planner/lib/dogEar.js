@@ -135,25 +135,36 @@ export function wallStripBox(b, side, bumps = [], depth) {
  * Everything here is in the host's LOCAL frame (alongShift is +X on a top/bottom wall, +Y on a left/right one). */
 export const hasWallExtent = (k) => !!k && Number(k.alongLen) > 0;
 /** A layer's resolved { run, alongShift } against the wall span `{ run, alongShift }`. */
-export function wallKidExtent(kid, span) {
+export function wallKidExtent(kid, span, { beyond = false } = {}) {
+  // `beyond` (owner 2026-12-16): a FLUSH layer on a rear / end wall (trailer parking, truck court, road) that the user DRAGGED
+  // past the building's corner carries `alongPast` and keeps that run unclamped. Strips (walk / buffer) never do; without the
+  // stamp the clamp window is the extended wall, so a host that shrinks under a stored length still pulls it in.
   const e = anchoredAlongSpan({ stored: kid && kid.alongLen, anchor: kid && kid.alongAnchor, off: kid && kid.alongOff,
     chainAlong: span.run, chainShift: span.alongShift || 0, fullAlong: span.run,
-    limitAlong: span.run, limitShift: span.alongShift || 0 });   // the clamp window IS the extended wall, wherever its centre sits
+    limitAlong: span.run, limitShift: span.alongShift || 0,   // the clamp window IS the extended wall, wherever its centre sits
+    beyond: beyond && !!(kid && kid.alongPast) });
   return { run: e.along, alongShift: e.shift };
 }
 const EXT_TOL = 0.5;
 /** The stored keys for a layer that should run `{ run, alongShift }` on a wall whose span is `span`. A layer on the span
  *  default stores NOTHING (it keeps tracking the wall); one flush with the wall's start / end stores that anchor, so it
  *  follows that end when a bump-out later lengthens the wall; anything else is a centre offset. `undefined` = drop key. */
-export function extentFieldsFor(ext, span) {
-  const clear = { alongLen: undefined, alongAnchor: undefined, alongOff: undefined };
-  const run = Math.max(1, Math.min(span.run, Number(ext.run) || span.run)), sh = Number(ext.alongShift) || 0;
+export function extentFieldsFor(ext, span, { beyond = false } = {}) {
+  const clear = { alongLen: undefined, alongAnchor: undefined, alongOff: undefined, alongPast: undefined };
+  const sh = Number(ext.alongShift) || 0;
+  // Owner 2026-12-16 — a drag that carries a flush layer PAST the wall's end is stored as dragged, stamped `alongPast`.
+  const rawRun = Number(ext.run) || span.run;
+  if (beyond && Math.abs(sh - (span.alongShift || 0)) + rawRun / 2 > span.run / 2 + EXT_TOL) {
+    const q = (n) => Math.round(n * 100) / 100;
+    return { alongLen: q(Math.max(1, rawRun)), alongAnchor: 0, alongOff: q(sh - (span.alongShift || 0)), alongPast: true };
+  }
+  const run = Math.max(1, Math.min(span.run, rawRun));
   const sStart = (span.alongShift || 0) - span.run / 2, sEnd = (span.alongShift || 0) + span.run / 2;
   if (Math.abs(run - span.run) <= EXT_TOL) return clear;
   const q = (n) => Math.round(n * 100) / 100;
-  if (Math.abs(sh - run / 2 - sStart) <= EXT_TOL) return { alongLen: q(run), alongAnchor: -1, alongOff: 0 };
-  if (Math.abs(sh + run / 2 - sEnd) <= EXT_TOL) return { alongLen: q(run), alongAnchor: 1, alongOff: 0 };
-  return { alongLen: q(run), alongAnchor: 0, alongOff: q(sh - (span.alongShift || 0)) };
+  if (Math.abs(sh - run / 2 - sStart) <= EXT_TOL) return { alongLen: q(run), alongAnchor: -1, alongOff: 0, alongPast: undefined };
+  if (Math.abs(sh + run / 2 - sEnd) <= EXT_TOL) return { alongLen: q(run), alongAnchor: 1, alongOff: 0, alongPast: undefined };
+  return { alongLen: q(run), alongAnchor: 0, alongOff: q(sh - (span.alongShift || 0)), alongPast: undefined };
 }
 /** What the edit box shows for a layer running `ext` on `span`: its length, whether it is the full wall, and which end
  *  (if any) it is flush with — read off the GEOMETRY, so it is the same answer for strips, road, trailer and parking. */
@@ -181,7 +192,7 @@ export function wallExtentAfter(cur, change, span) {
 /** The box of a FLUSH road / wall-trailer layer with an along extent: its current perpendicular centre and depth kept,
  *  its length and position along the wall resolved from its keys (host-local, same shape as `wallKidBox`). */
 export function flushKidBoxFor(b, side, bumps, kid) {
-  const span = sidewalkSpanForBumps(b, side, bumps), e = wallKidExtent(kid, span);
+  const span = sidewalkSpanForBumps(b, side, bumps), e = wallKidExtent(kid, span, { beyond: true });
   const isVert = side === "left" || side === "right";
   const l = rot2(kid.cx - b.cx, kid.cy - b.cy, -(b.rot || 0));
   const { dimBX, dimBY } = hostAxisExtents(b, kid);
@@ -249,7 +260,7 @@ export function inboardReach(b, side, others) {
  * used to infer an untagged child's side (the PRE-resize host during a resize). Returns the SAME array when nothing
  * moves. */
 export const isFlushPackLayer = (x) => !!x && !x.points && !x.noFit
-  && ((x.type === "landscape" && !x.sidewalkSide) || x.type === "road" || (x.type === "trailer" && !!x.wallTrailer));
+  && ((x.type === "landscape" && !x.sidewalkSide) || x.type === "road" || (x.type === "trailer" && !!x.wallTrailer) || (x.type === "paving" && !!x.wallCourt));
 const isChainMember = (x) => !!(x.noFit || x.truckCourt || x.forCourt || x.forTrailer || x.prevZone);
 export function repackFlushLayers(arr, b, side, sideRef = b) {
   if (!b || !SIDE_N[side] || !Array.isArray(arr)) return arr;

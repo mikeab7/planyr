@@ -231,8 +231,10 @@ test("an EXPLODED (split) parking stack: the lead adds a row beyond the outermos
  * Then EVERY offered icon is pressed (a real click) and must change the wall without overlapping, and the row is MEASURED (not eyeballed)
  * for one line / no clipped icon at desktop width and at phone width, before and after the presses. */
 const SENSIBLE = (have) => {
-  if (have.includes("road")) return [];
-  return [...(have.includes("sidewalk") ? [] : ["sidewalk"]), "parking", "trailer", "buffer", "road"];
+  // A truck court (2026-12-16) is on offer ONCE per wall, and — going in at the head, inboard of everything flush — even behind a road.
+  const court = have.includes("court") ? [] : ["court"];
+  if (have.includes("road")) return court;
+  return [...(have.includes("sidewalk") ? [] : ["sidewalk"]), "parking", "trailer", "buffer", "road", ...court];
 };
 const LEAD = { "": "sidewalk", sidewalk: "parking", parking: "parking", "sidewalk,parking": "parking", "sidewalk,parking,buffer": "road", "sidewalk,buffer": "parking" };
 const STATES = [
@@ -335,8 +337,8 @@ for (const deg of [0, 315]) {
 test("the add control is a plus then one icon per option, each the layer's own icon in its legend swatch (same fill as the strip piece), the full name in aria-label/title, no word, no ▾", async ({ page }) => {
   await boot(page, 0);
   const row = rowByRole(page, "ends").first();
-  // empty end wall: sidewalk, parking, buffer, road, trailer — five icons (the order orderedAddOptions gives), each its own button
-  expect(await iconKinds(row)).toEqual(["sidewalk", "parking", "buffer", "road", "trailer"]);
+  // empty end wall: sidewalk, parking, buffer, road, trailer, court — six icons (the order orderedAddOptions gives; the court trails), each its own button
+  expect(await iconKinds(row)).toEqual(["sidewalk", "parking", "buffer", "road", "trailer", "court"]);
   const btn = lead(row);
   await expect(btn).toHaveAttribute("aria-label", /^Add sidewalk to the End wall \(/);
   await expect(btn).toHaveAttribute("title", "Add sidewalk to this wall");

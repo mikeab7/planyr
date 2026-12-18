@@ -14,7 +14,7 @@
  * ⛔ UNINCORPORATED IS REAL HERE. Unlike NJ / NY / OH, most of these states have unincorporated land that the COUNTY governs, so "no municipality found" is
  * the honest word "Unincorporated <County>" — never a data-gap line. ETJ is not modeled outside Texas (no "ETJ not mapped" noise, no invented ETJ).
  *
- * Names print the way people say them: a city bare ("Orlando"), "Village of Milford", "Borough of Aldan", "Town of Hanover", "Naperville Township".
+ * Names print the way people say them: "City of Orlando", "Village of Milford", "Borough of Aldan", "Town of Hanover", "Naperville Township".
  * A parish / borough / independent city keeps the Census word ("East Baton Rouge Parish"). Pure. No React, no DOM, no network. */
 
 import { siteState, US_STATE_CODES } from "./siteRegion.js";
@@ -39,18 +39,23 @@ export const TIGER_GOVERNS_NOTE =
   "City, county and township limits are the U.S. Census Bureau's boundaries. Outside a city the county (and, where one exists, the township or town) governs. Whether this state allows an ETJ is not modeled. Screening only — verify with the jurisdiction.";
 export const TIGER_JURISDICTION_SOURCE_NAME = "U.S. Census Bureau (TIGERweb county, place and county-subdivision boundaries)";
 
-/* LSADC (legal/statistical area description code) → how the name prints. Anything not listed prints bare (37 municipality, 22 CCD, 12 …). */
-const PLACE_STYLE = { "43": "town", "47": "village", "21": "borough", "44": "township", "49": "township" };
-const WORD = { town: "Town", village: "Village", borough: "Borough" };
+/* LSADC (legal/statistical area description code) → how the name prints. ONE STYLE EVERYWHERE: a city reads "City of Orlando" — the same as Texas, Colorado, Georgia,
+ * Tennessee and California — and a village / town / borough / township carries its own type like New Jersey and New York ("Village of Milford", "Naperville Township").
+ * A consolidated government keeps the Census's own legal name ("Louisville/Jefferson County metro government"); a municipality (Alaska) reads bare. */
+const PLACE_STYLE = { "25": "city", "43": "town", "47": "village", "21": "borough", "44": "township", "49": "township" };
+const WORD = { city: "City", town: "Town", village: "Village", borough: "Borough" };
 
-/* The printed name of a Census place or county subdivision (`attrs`: BASENAME, LSADC). */
+/* The printed name of a Census place or county subdivision (`attrs`: BASENAME, NAME, LSADC). */
 export function tigerPlaceName(attrs) {
   const base = String((attrs && attrs.BASENAME) != null ? attrs.BASENAME : "").trim();
   if (!base) return null;
-  const style = PLACE_STYLE[String((attrs && attrs.LSADC) != null ? attrs.LSADC : "").trim()];
+  const code = String((attrs && attrs.LSADC) != null ? attrs.LSADC : "").trim();
+  const style = PLACE_STYLE[code];
   if (style === "township") return `${base} Township`;
   if (style) return `${WORD[style]} of ${base}`;
-  return base; // a city (25) — and anything the Census types otherwise — prints bare
+  if (code === "37" || code === "12" || code === "") return base; // Alaska's municipalities / a feature with no type code read bare
+  const full = String((attrs && attrs.NAME) != null ? attrs.NAME : "").trim();
+  return full || base; // consolidated governments, urban counties, cities-and-boroughs: the Census's own legal name
 }
 /* A county's name: the bare BASENAME for a county (06), the Census's own full name for a parish, borough, census area, municipality or independent city. */
 export function tigerCountyName(attrs) {

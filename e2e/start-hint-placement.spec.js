@@ -36,7 +36,7 @@ async function startBlank(page) {
     await tab.click({ timeout: 3_000 });
     await expect(tab).toHaveAttribute("aria-current", "page", { timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible({ timeout: 15_000 });
 }
 
@@ -122,7 +122,7 @@ for (const [name, dev] of Object.entries(VIEWPORTS)) {
       }).toPass({ timeout: 30_000 });
       // a reload may reopen the plan straight onto the canvas; only walk the map flow if it did not
       if (!(await canvas(page).isVisible().catch(() => false))) {
-        await page.getByTestId("map-toolbar-draw").first().click();
+        await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
       }
       await expect(canvas(page)).toBeVisible({ timeout: 15_000 });
       await page.waitForTimeout(1500);

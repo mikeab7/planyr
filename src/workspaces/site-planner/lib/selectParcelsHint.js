@@ -12,6 +12,9 @@
  * on the Keyboard Shortcuts page ("site.map-remove-lot"). Pure — the component only picks the icon from `icon`. */
 import { outlineHoldForView } from "./parcelWideRequest.js";
 
+/** Below this zoom a map click means no one lot (Select parcels) and no one corner (Map Draw): one cutoff for both (2026-12-16). */
+export const SELECT_MIN_ZOOM = 10;
+
 export const SELECT_PARCELS_HINT = Object.freeze({
   far: Object.freeze({ key: "far", icon: "zoom-in", strong: true, text: "Zoom in to see lots" }),
   large: Object.freeze({ key: "large", icon: "zoom-in", strong: false, text: "Large lots only. Zoom in for all." }),

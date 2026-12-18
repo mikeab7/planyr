@@ -774,7 +774,7 @@ export default function App({
     markProjectFreshlyMinted(id); // B1202176 (extended) — this ref's cross-reload twin
     const parcels = (payload.parcels || [])
       .filter((p) => p.points?.length >= 3)
-      .map((p, i) => ({ id: `p${id}_${i}`, points: p.points, locked: true, addr: p.addr || null, acct: p.acct || null, attrs: p.attrs || null }));
+      .map((p, i) => ({ id: `p${id}_${i}`, points: p.points, locked: true, addr: p.addr || null, acct: p.acct || null, attrs: p.attrs || null, ...(p.source === "drawn" ? { source: "drawn" } : {}) })); // Map Draw: an outline drawn on the Map is born "Drawn" (parcelOrigin.js)
     const { teamId } = await defaultShareTeam(signedInUid, SHARE_LOADERS);
     const mint = await mintSave(id, "site", "The new site", () => saveSite({ id, groupId: id, site: payload.name || "Untitled site", name: "Concept A", origin: payload.origin || null, county: payload.county || null, parcels, els: [], measures: [], settings: {}, underlay: payload.underlay || null, teamId }));
     if (!mint.ok) { raiseMintRefused(mint.message, () => newSiteFromMap(payload)); return false; }   // NEW-1: nothing saved → no push, no refresh, no navigation

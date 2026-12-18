@@ -360,9 +360,9 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     //  Appearance Collapse replaces its slot in the shared Properties section but the section stays for
     //  every other type, so 33 → 35 and 34 → 36.)
     expect(src).toMatch(/const colorCtl = \(apply, hist = true, commit = null\) => \(\{\s*\n\s*pick: livePick\(apply, hist, commit\),/);
-    expect((src.match(/\{\.\.\.colorCtl\(\(v\) =>/g) || []).length).toBe(36); // NEW-1 2026-11-24: the deed panel's name-colour + course-label-colour controls (+2). B2344608: the dock-layer panel's own Outline + Fill pair (+2, replaces its slot in the generic Properties section, which stays for every other type). Parcels rework: the parcel Boundary section (5 colour controls) became the page's Style grid (4); NEW-2: the outline + setback colours moved into the native-picker ParcelStylePanel (-2), only the Fill colour stays a ColorField here
+    expect((src.match(/\{\.\.\.colorCtl\(\(v\) =>/g) || []).length).toBe(38); // Trailer panel (2026-12-16, option A): the trailer panel's own Outline + Fill pair (+2, replaces its slot in the generic Properties section). NEW-1 2026-11-24: the deed panel's name-colour + course-label-colour controls (+2). B2344608: the dock-layer panel's own Outline + Fill pair (+2, replaces its slot in the generic Properties section, which stays for every other type). Parcels rework: the parcel Boundary section (5 colour controls) became the page's Style grid (4); NEW-2: the outline + setback colours moved into the native-picker ParcelStylePanel (-2), only the Fill colour stays a ColorField here
     expect((src.match(/pick=\{livePick\(\(v\) =>/g) || []).length).toBe(1);
-    expect((src.match(/<ColorField /g) || []).length).toBe(37); // NEW-1 2026-11-24: +2 (deed panel name + course label colour). B2344608: +2 (dock-layer panel Outline + Fill)
+    expect((src.match(/<ColorField /g) || []).length).toBe(39); // Trailer panel 2026-12-16: +2 (its own Outline + Fill). NEW-1 2026-11-24: +2 (deed panel name + course label colour). B2344608: +2 (dock-layer panel Outline + Fill)
     // A swatch click is a DISCRETE commit: exactly one undo frame, then the color is recorded.
     expect(src).toMatch(/onSwatch: \(v\) => \{ if \(hist\) pushHistory\(\); apply\(v\); pushRecent\(v\);/);
     // NEW-4 (bug) — the wheel picks LIVE, so `change` fires for EVERY shade the cursor crosses.
@@ -454,9 +454,12 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     // B617 zoom-scaled `strokeZoom(...)` / `dashZoom(...)` on this ring is deliberately GONE. Colour / weight /
     // dash resolve through `lookOf` (parcel override → workspace default → built-in).
     expect(src).toMatch(/const lkP = lookOf\(pc\), lkS = lkP\.setback;/);
-    // B966627 — a defaulted ring still paints sparser than one someone set (LOUD-FAILURE).
+    // B966627 — a defaulted ring is still marked (the group's 0.65 opacity), but B2671417 (2026-12-17) retired its
+    // separate short "2 5" dash: neighbouring lots (a split child beside its sibling) must dash identically.
     expect(src).toMatch(/const explicit = parcelSetbacksExplicit\(pc\);/);
-    expect(src).toMatch(/const dash = explicit \|\| lkP\.from\.setback\.dashed !== "builtin" \? sbs\.dash : "2 5";/);
+    expect(src).toMatch(/const dash = sbs\.dash;/);
+    expect(src).not.toMatch(/sbs\.dash : "2 5"/);
+    expect(src).toMatch(/<g key=\{`sb\$\{pc\.id\}`\} opacity=\{explicit \? 1 : 0\.65\}>/);
     expect(src).toMatch(/stroke=\{sbs\.stroke\} strokeWidth=\{sbs\.weight\} strokeDasharray=\{dash\}/);
     expect(src).not.toMatch(/strokeWidth=\{1\.25\} strokeDasharray="7 6"/);
     // the B617-sibling dashes fold through dashZoom too (markup source, easement/deed spines)
@@ -596,7 +599,7 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     expect(src).toMatch(/if \(zone === "interior"\) beginEditCallout\(id\);/);
     expect(src).toMatch(/else openInspector\(\);/);
     // B935 — a markup (line/polyline/easement) double-tap ALWAYS opens Properties, never an inline editor
-    expect(src).toMatch(/if \(m && \(!m\.locked \|\| m\.kind === "encumbrance"\) && isDoubleTap\(e, id, sel\?\.kind === "markup" && sel\.id === id\)\) \{[\s\S]{0,160}featureDoubleAction\(\{ kind: "markup", id \}, e\)/);
+    expect(src).toMatch(/if \(m && isDoubleTap\(e, id, sel\?\.kind === "markup" && sel\.id === id\)\) \{[\s\S]{0,160}featureDoubleAction\(\{ kind: "markup", id \}, e\)/);
     // B935 — an element (centerline road) double-tap ALWAYS opens Properties, never an inline editor.
     // NEW-1 — a POND routes through revealPondInspector so the double-click keeps B875's scroll+flash.
     expect(src).toMatch(/if \(!el\.groupId && isDoubleTap\(e, id, sel\?\.kind === "el" && sel\.id === id\)\) \{[\s\S]{0,200}featureDoubleAction\(\{ kind: "el", id \}, e\)/);

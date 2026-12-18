@@ -11,6 +11,7 @@ import ParcelRequestLink from "./ParcelRequestLink.jsx";
 import { feetToLatLng } from "../lib/arcgis.js";
 import { apprRows, apprVal } from "../lib/appraisal.js";
 import { TYPE, typeStyle, toHex6, SETBACK_LINE } from "../lib/planStyle.js";
+import { LOOK_BUILTIN, LOOK_LIMITS } from "../lib/parcelLook.js";
 import ActionLink from "./ActionLink.jsx";
 import WatchOutChip from "./WatchOutChip.jsx";
 import YieldFooterDisclaimer from "./YieldFooterDisclaimer.jsx";
@@ -813,8 +814,8 @@ export const LeftPanelBody = memo(function LeftPanelBody({
               left={<ColorField value={toHex6(parcelStdValue("stroke") ?? PAL.parcel)} title="Outline color" seed={COLOR_SEED} {...colorCtl((v) => draftParcelStd({ stroke: v }), false)} />}
               right={parcelStdValue("fill") ? <ColorField value={toHex6(parcelStdValue("fill"))} title="Fill color" seed={COLOR_SEED} {...colorCtl((v) => draftParcelStd({ fill: v }), false)} /> : undefined}
             />
-            <PairedField label="Width"
-              left={<NumInput style={{ ...numInput, width: "100%" }} value={parcelStdValue("weight") ?? 2} min={0.5} step={0.5} coarse={2} onCommit={(n) => draftParcelStd({ weight: n })} />}
+            <PairedField label="Weight"
+              left={<NumInput style={{ ...numInput, width: "100%" }} value={parcelStdValue("weight") ?? LOOK_BUILTIN.boundary.weightPx} min={LOOK_LIMITS.weightPx.min} step={0.25} coarse={2} onCommit={(n) => draftParcelStd({ weight: n })} />}
             />
             <PairedField label="Pattern"
               left={<select value={parcelStdValue("dash") ?? "solid"} onChange={(e) => draftParcelStd({ dash: e.target.value })} style={{ ...numInput, width: "100%", cursor: "pointer" }}>{DASH_OPTIONS}</select>}
@@ -836,7 +837,7 @@ export const LeftPanelBody = memo(function LeftPanelBody({
                 {...colorCtl((v) => draftParcelStd({ sbStroke: v }), false)} />
             </Field>
             <Field label="Line weight">
-              <NumInput style={numInput} value={parcelStdValue("sbWeight") ?? SETBACK_LINE.weight} min={0.25} step={0.25} coarse={2} onCommit={(n) => draftParcelStd({ sbWeight: n })} />
+              <NumInput style={numInput} value={parcelStdValue("sbWeight") ?? SETBACK_LINE.weight} min={LOOK_LIMITS.weightPx.min} max={LOOK_LIMITS.weightPx.max} step={0.25} coarse={2} onCommit={(n) => draftParcelStd({ sbWeight: n })} />
             </Field>
             <Field label="Line style">
               <select value={parcelStdValue("sbDash") ?? SETBACK_LINE.dash} onChange={(e) => draftParcelStd({ sbDash: e.target.value })}
@@ -898,6 +899,7 @@ export const LeftPanelBody = memo(function LeftPanelBody({
             <Field label="Typ. bay — depth"><NumInput style={numInput} value={settings.bayDepthTarget} min={1} onCommit={(n) => setSettings((s) => ({ ...s, bayDepthTarget: n }))} /></Field>
             <Field label="Bay band (min / max)"><span style={{ display: "flex", gap: 5 }}><NumInput style={{ ...numInput, width: 42 }} value={settings.bayMin} min={1} onCommit={(n) => setSettings((s) => ({ ...s, bayMin: n }))} /> <NumInput style={{ ...numInput, width: 42 }} value={settings.bayMax} min={1} onCommit={(n) => setSettings((s) => ({ ...s, bayMax: n }))} /></span></Field>
             <Field label="Dock door — W / o.c."><span style={{ display: "flex", gap: 5 }}><NumInput style={{ ...numInput, width: 42 }} value={settings.doorWidth} min={1} onCommit={(n) => setSettings((s) => ({ ...s, doorWidth: n }))} /> <NumInput style={{ ...numInput, width: 42 }} value={settings.doorOC} min={2} onCommit={(n) => setSettings((s) => ({ ...s, doorOC: n }))} /></span></Field>
+            <Field label="Dock stairs every (ft)"><NumInput style={numInput} value={settings.dockStairEvery ?? 100} min={0} onCommit={(n) => setSettings((s) => ({ ...s, dockStairEvery: n }))} /></Field>
             <div style={{ fontSize: 10.5, color: PAL.muted, lineHeight: 1.45, marginTop: 2 }}>Interior bays are sized evenly within the band toward the typical size, so the columns are uniformly spaced; the speed bay is pinned. The band is the allowed bay range.</div>
           </Section>
           </div>

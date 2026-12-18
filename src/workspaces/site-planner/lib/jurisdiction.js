@@ -77,6 +77,10 @@ import { classifyCityLimit, CITY_LIMIT_CLASSES, dominantClass } from "./cityLimi
 // tolerance (roads). `fields` maps the source's column names to our internal keys.
 // A row with `unavailable:true` (no public endpoint yet) degrades gracefully.
 // ---------------------------------------------------------------------------
+/* Census rows (countyUs, consUs, cityUs, townUs) answered WITHOUT the LSADC / NAME columns for about an hour on 2026-12-16 (build b8ac2d7 to 3a9e832) and that was cached for up to 30 days;
+ * their keys carry a revision so those incomplete copies are never read again. */
+const censusCacheRev = (id) => (/^(countyUs|consUs|cityUs|townUs)$/.test(id) ? ":f2" : "");
+
 export const JURISDICTION_SOURCES = {
   county: {
     id: "county", role: "county", label: "County", kind: "polygon",
@@ -317,16 +321,32 @@ export const JURISDICTION_SOURCES = {
   countyUs: {
     id: "countyUs", role: "county", label: "County", kind: "polygon",
     url: GIS_SOURCES.countyUs.serviceUrl,
-    fields: { name: "BASENAME", fips: "GEOID" },
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
     buildName: tigerCountyName,
     ttl: 30 * 24 * 3600 * 1000,
     sourceName: TIGER_JURISDICTION_SOURCE_NAME,
     note: "County boundary (U.S. Census Bureau). Screening only — verify with the jurisdiction.",
   },
+  consUs: {
+    id: "consUs", role: "city", label: "Consolidated city-county limits", kind: "polygon",
+    url: GIS_SOURCES.consUs.serviceUrl,
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
+    where: GIS_SOURCES.consUs.where,
+    buildName: tigerPlaceName,
+    municipalTier: "municipality",
+    fullPurposeOnly: GIS_SOURCES.consUs.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "Consolidated city-county limits (U.S. Census Bureau): the city and the county are one government. Screening only — verify with the jurisdiction.",
+  },
   cityUs: {
     id: "cityUs", role: "city", label: "City limits", kind: "polygon",
     url: GIS_SOURCES.cityUs.serviceUrl,
-    fields: { name: "BASENAME", fips: "GEOID" },
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
     where: GIS_SOURCES.cityUs.where,
     buildName: tigerPlaceName,
     municipalTier: "municipality",
@@ -339,7 +359,8 @@ export const JURISDICTION_SOURCES = {
   townUs: {
     id: "townUs", role: "city", label: "Township / town limits", kind: "polygon",
     url: GIS_SOURCES.townUs.serviceUrl,
-    fields: { name: "BASENAME", fips: "GEOID" },
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
     where: GIS_SOURCES.townUs.where,
     buildName: tigerPlaceName,
     municipalTier: "township",
@@ -924,7 +945,7 @@ CITY_SOURCES.push({
   note: "Waller County GIS's city-limits table (edited 2025-11-06). Screening only — verify with the city.",
 });
 export function citySourcesForPoint(lat, lng) {
-  if (tigerStateFor(lat, lng)) return [JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]; // Census fallback: the place first, then the township / town that holds it
+  if (tigerStateFor(lat, lng)) return [JURISDICTION_SOURCES.consUs, JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]; // Census fallback: the place first, then the township / town that holds it
   if (inEnvelope(CO_ENVELOPE, lat, lng)) return [JURISDICTION_SOURCES.cityCo]; // Colorado — mirrors countySourcesForPoint (envelopes are disjoint from TX)
   /* NEW-1 (Georgia) — inside the Georgia envelope the city role is DCA's municipal layer and nothing
    * else (none of the Texas rows can answer here, and TX_ENVELOPE does not reach it). */
@@ -1271,7 +1292,7 @@ export function identifySource(source, geom, opts = {}) {
   const where = geom.points ? "mpt:" + ringKey(geom.points)
     : geom.ring ? "poly:" + ringKey(geom.ring)
     : Number(geom.lng).toFixed(4) + "," + Number(geom.lat).toFixed(4);
-  const key = "juris:" + source.id + ":" + where;
+  const key = "juris:" + source.id + censusCacheRev(source.id) + ":" + where;
   const fetcher = async () => {
     // NEW-4 — fit the request to the URL ceiling before anything is sent. A ring that overflows it
     // comes back as an HTML 404 that parses as "this layer has nothing here".
@@ -1626,7 +1647,7 @@ export function identifyCityShares(src, rings, ref, opts = {}) {
   if (!ring) return Promise.resolve(null);
   // NEW-1 — an ETJ answer netted against city limits is a different quantity from the raw one cached before; its own key.
   const net = src.role === "etj" && typeof opts.clipOutFn === "function";
-  const key = "jurshare:" + src.id + (net ? ":net1" : "") + ":" + ringKey(rings.flat());
+  const key = "jurshare:" + src.id + censusCacheRev(src.id) + (net ? ":net1" : "") + ":" + ringKey(rings.flat());
   /* ⛔ ONE COMPUTE PER (cache, key) AT A TIME. The header badge and the drainage authority both ask for the same share the
    * moment a plan opens, and `cache.swr` only dedupes a FETCH (via the shared request coalescer), not the clipper work that
    * follows it — so a cold open measured the same city boundary being dissolved twice, back to back. A second caller now

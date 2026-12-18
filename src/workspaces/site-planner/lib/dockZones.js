@@ -136,6 +136,16 @@ export function zoneAlongSpan(stored, chainAlong, fullAlong) {
 export const ALONG_ANCHOR = { START: -1, CENTER: 0, END: 1 };
 export const normalizeAlongAnchor = (a) => (Number(a) === 1 ? 1 : Number(a) === -1 ? -1 : 0);
 
+/** Owner 2026-12-16 — does a stored span (length + the end it is held from) reach PAST its wall's own corner? The ONE
+ *  test a resize stamp uses to mark `alongPast` (a length the user dragged beyond the building, kept as dragged). */
+export function spanPastWall({ len, anchor = 0, off = 0, chainAlong, chainShift = 0, fullAlong, tol = 0.5 } = {}) {
+  const v = Number(len), full = Number(fullAlong);
+  if (!(v > 0) || !(full > 0)) return false;
+  const a = normalizeAlongAnchor(anchor), o = Number.isFinite(Number(off)) ? Number(off) : 0;
+  const c = (Number(chainShift) || 0) + a * ((Number(chainAlong) || 0) / 2) + o - a * (v / 2);
+  return Math.abs(c) + v / 2 > full / 2 + tol;
+}
+
 /**
  * Resolve an anchored along-wall span into the length to draw and the along-wall centre shift.
  *
@@ -149,9 +159,22 @@ export const normalizeAlongAnchor = (a) => (Number(a) === 1 ? 1 : Number(a) === 
  *        The court head passes the CLEAR FACE here, so a typed length can never slide onto a bump-out.
  * @returns { along, shift } — feet, both already clamped to the limit window.
  */
-export function anchoredAlongSpan({ stored, anchor = 0, off = 0, chainAlong, chainShift = 0, fullAlong, limitAlong, limitShift } = {}) {
+export function anchoredAlongSpan({ stored, anchor = 0, off = 0, chainAlong, chainShift = 0, fullAlong, limitAlong, limitShift, beyond = false } = {}) {
   const cap = Number.isFinite(limitAlong) ? limitAlong : Number(fullAlong) || 0;
   const capC = Number.isFinite(limitShift) ? limitShift : 0;
+  // Owner 2026-12-16 ("it doesn't allow any truck court to go past the building wall") — `beyond` is the zone's own
+  // `alongPast` stamp: the user DRAGGED this length past the building's corner, so it is kept as dragged (unclamped,
+  // held from the end it was held from). Without the stamp nothing changes: a host that shrinks under a stored length
+  // still re-clamps it, and a bump-out still pulls a fitting court in to the clear face.
+  if (beyond) {
+    const v = Number(stored);
+    if (Number.isFinite(v) && v > 0) {
+      const a0 = normalizeAlongAnchor(anchor);
+      const o0 = Number.isFinite(Number(off)) ? Number(off) : 0;
+      const want0 = (Number(chainShift) || 0) + a0 * ((Number(chainAlong) || 0) / 2) + o0 - a0 * (v / 2);
+      return { along: v, shift: want0 };
+    }
+  }
   const along = zoneAlongSpan(stored, chainAlong, cap);
   const a = normalizeAlongAnchor(anchor);
   const o = Number.isFinite(Number(off)) ? Number(off) : 0;
@@ -351,11 +374,17 @@ export function layoutZoneByKind(b, side, i, depths, kinds = [], opts = {}) {
   // it, instead of being forced to the chain span — and keeps the END IT WAS ANCHORED FROM, instead
   // of re-centring on its wall (NEW-1). Absent anchor/offset ⇒ centred ⇒ the pre-NEW-1 behaviour to
   // the foot. The anchor COMPOSES with the bump-out trim (`chainShift`), it never replaces it.
-  const { along, shift: alongShift } = anchoredAlongSpan({
+  // Owner 2026-12-16 — a zone with no length of its own TRACKS the chain span exactly. Re-clamping it to the wall here
+  // re-centred a court dragged past the building's corner (its span is wider than the wall, so the clamp window
+  // collapsed to the wall's centre): "it expands it from the center out in both directions". A chain span that fits
+  // the wall is unchanged by this (the clamp was a no-op there).
+  const ownLen = Number(opts.alongs && opts.alongs[i]);
+  const tracks = !(Number.isFinite(ownLen) && ownLen > 0) && chainAlong > fullAlong;
+  const { along, shift: alongShift } = tracks ? { along: chainAlong, shift: chainShift } : anchoredAlongSpan({
     stored: opts.alongs && opts.alongs[i],
     anchor: opts.anchors && opts.anchors[i],
     off: opts.offs && opts.offs[i],
-    chainAlong, chainShift, fullAlong,
+    chainAlong, chainShift, fullAlong, beyond: !!(opts.pasts && opts.pasts[i]),   // owner 2026-12-16 — dragged past the corner stays there
   });
   const inner = depths.slice(0, i).reduce((s, d) => s + (d || 0), 0); // depth nearer the wall
   const d = depths[i];

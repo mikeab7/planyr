@@ -256,15 +256,15 @@ describe("applyAllStandards — every standard at once, counted in objects", () 
  * plan that never set them renders EXACTLY as it did before (the upgrade must be invisible).
  */
 describe("setback line standards", () => {
-  it("an untouched parcel resolves to the OLD hardcoded look, byte for byte", () => {
+  it("an untouched parcel resolves to the default look (theme colour, default weight, the long setback dash)", () => {
     const s = setbackLineStyle({ id: "p1" }, "#b45309");
     expect(s.stroke).toBe("#b45309");   // PAL.setback, exactly as before
-    expect(s.weight).toBe(1.25);
-    expect(s.dash).toBe("7 6");
+    expect(s.weight).toBe(SETBACK_LINE.weight);
+    expect(s.dash).toBe("12 6");
   });
   it("an empty / missing parcel is the same default (no crash on an unstyled ring)", () => {
-    expect(setbackLineStyle(null, "#b45309")).toEqual({ stroke: "#b45309", weight: 1.25, dash: "7 6", opacity: 1 });
-    expect(setbackLineStyle({}, "#b45309").dash).toBe("7 6");
+    expect(setbackLineStyle(null, "#b45309")).toEqual({ stroke: "#b45309", weight: SETBACK_LINE.weight, dash: "12 6", opacity: 1 });
+    expect(setbackLineStyle({}, "#b45309").dash).toBe("12 6");
   });
   it("a per-parcel override wins over the theme default, key by key", () => {
     expect(setbackLineStyle({ sbStroke: "#ff0000" }, "#b45309").stroke).toBe("#ff0000");
@@ -273,12 +273,25 @@ describe("setback line standards", () => {
     // a partial override leaves the other two at the default
     expect(setbackLineStyle({ sbStroke: "#ff0000" }, "#b45309").weight).toBe(SETBACK_LINE.weight);
   });
-  it("the dash pattern scales with the weight, so a heavier line keeps its rhythm", () => {
-    expect(setbackDashArray("dashed", 1.25)).toBe("7 6");
-    expect(setbackDashArray("dashed", 2.5)).toBe("14 12");
+  it("B2671417 (2026-12-17): the dash is LONG and THIN and does not shrink with the weight", () => {
+    // owner: "short and thick instead of long and thin … different size dashes with two parcels next to each other"
+    const base = setbackDashArray("dashed", 1.25);
+    expect(base).toBe("12 6");
+    // every ordinary weight — including the thinner ones the weight range now allows — dashes IDENTICALLY,
+    // so two neighbouring lots at different weights never dash differently
+    for (const w of [0.25, 0.5, 1, 1.25, 1.5, 2, 2.4]) expect(setbackDashArray("dashed", w)).toBe(base);
+    // a dash is always several times longer than the line is wide (never a "short thick" block)
+    for (const w of [0.25, 1, 2, 3, 4, 6]) {
+      const [d, g] = setbackDashArray("dashed", w).split(" ").map(Number);
+      expect(d / w).toBeGreaterThanOrEqual(5);
+      expect(g).toBeGreaterThan(0);
+    }
+    // a heavy line only GROWS its dash, never shrinks it
+    const [d6] = setbackDashArray("dashed", 6).split(" ").map(Number);
+    expect(d6).toBeGreaterThan(12);
     expect(setbackDashArray("dotted", 1.25)).toBe("1.25 3");
     expect(setbackDashArray("solid", 1.25)).toBeUndefined();
-    expect(setbackDashArray(undefined, undefined)).toBe("7 6"); // unset === today's ring
+    expect(setbackDashArray(undefined, undefined)).toBe(base); // unset === the default ring
   });
   it("is STAMPED onto a new parcel from the standards, exactly like the boundary style", () => {
     expect(parcelDefaultStyle({ parcelStyle: { sbStroke: "#123456", sbWeight: 2, sbDash: "dotted" } }))

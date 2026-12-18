@@ -71,7 +71,7 @@ await page.goto(BASE + "/", { waitUntil: "load" });
 const tab = page.getByTestId("module-tab-site-planner").filter({ visible: true });
 await tab.waitFor({ state: "visible", timeout: 20000 });
 await tab.click();
-await page.getByTestId("map-toolbar-draw").first().click();
+await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
 const canvas = page.getByTestId("planner-canvas");
 await canvas.waitFor({ state: "visible", timeout: 15000 });
 await page.waitForTimeout(600);

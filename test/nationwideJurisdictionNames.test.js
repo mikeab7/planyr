@@ -23,14 +23,14 @@ const run = (pt, routes) => identifyJurisdiction(pt[0], pt[1], {
   fetchJson: async (url) => { for (const [n, r] of Object.entries(routes)) if (url.includes(n)) return { features: r().map((attributes) => ({ attributes })) }; throw new Error("no route " + url); },
   roles: ["county", "city", "etj"],
 });
-const COUNTY = "State_County/MapServer/1", PLACE = "MapServer/4", SUB = "MapServer/1/";
+const COUNTY = "State_County/MapServer/1", PLACE = "MapServer/4", SUB = "MapServer/1/", CONS = "MapServer/3";
 const ORLANDO = [-81.3792, 28.5383], NAPERVILLE = [-88.1473, 41.7508], HANOVER = [-72.2896, 43.7022], RURAL_IL = [-89.2, 40.1], BATON_ROUGE = [-91.15, 30.45];
 
 describe("routing — Planyr's own state boundaries decide, and wired states never change", () => {
   it("an Illinois / Florida / New Hampshire point routes the Census county, place and township rows", () => {
     for (const p of [ORLANDO, NAPERVILLE, HANOVER]) {
       expect(countySourcesForPoint(p[1], p[0]), String(p)).toEqual([JURISDICTION_SOURCES.countyUs]);
-      expect(citySourcesForPoint(p[1], p[0]), String(p)).toEqual([JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]);
+      expect(citySourcesForPoint(p[1], p[0]), String(p)).toEqual([JURISDICTION_SOURCES.consUs, JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]);
       expect(etjSourcesForPoint(p[1], p[0])).toEqual([]);
     }
   });
@@ -53,8 +53,9 @@ describe("routing — Planyr's own state boundaries decide, and wired states nev
 
 describe("names print the way people say them", () => {
   it("a city is bare, a village / town / borough carries its type, a township suffixes it, a statistical code prints bare", () => {
-    expect(tigerPlaceName({ BASENAME: "Orlando", LSADC: "25" })).toBe("Orlando");
-    expect(tigerPlaceName({ BASENAME: "Salt Lake City", LSADC: "25" })).toBe("Salt Lake City");
+    expect(tigerPlaceName({ BASENAME: "Orlando", LSADC: "25" })).toBe("City of Orlando");
+    expect(tigerPlaceName({ BASENAME: "Salt Lake City", LSADC: "25" })).toBe("City of Salt Lake City");
+    expect(tigerPlaceName({ BASENAME: "Louisville/Jefferson County", NAME: "Louisville/Jefferson County metro government", LSADC: "MT" })).toBe("Louisville/Jefferson County metro government");
     expect(tigerPlaceName({ BASENAME: "Milford", LSADC: "47" })).toBe("Village of Milford");
     expect(tigerPlaceName({ BASENAME: "Hanover", LSADC: "43" })).toBe("Town of Hanover");
     expect(tigerPlaceName({ BASENAME: "Aldan", LSADC: "21" })).toBe("Borough of Aldan");
@@ -68,14 +69,15 @@ describe("names print the way people say them", () => {
     expect(tigerCountyName({ BASENAME: "East Baton Rouge", NAME: "East Baton Rouge Parish", LSADC: "15" })).toBe("East Baton Rouge Parish");
   });
   it("the label never says 'Parish County'", () => {
-    const l = formatJurisdictionLabel({ state: "LA", tiger: true, counties: ["East Baton Rouge Parish"], governingCities: ["Baton Rouge"], etjCities: [] });
-    expect(l.text).toBe("Baton Rouge · East Baton Rouge Parish");
+    const l = formatJurisdictionLabel({ state: "LA", tiger: true, counties: ["East Baton Rouge Parish"], governingCities: ["City of Baton Rouge"], etjCities: [] });
+    expect(l.text).toBe("City of Baton Rouge · East Baton Rouge Parish");
   });
 });
 
 describe("identify + badge — the same grammar in every state", () => {
-  const fl = (county, place, sub) => ({
+  const fl = (county, place, sub, cons) => ({
     [COUNTY]: () => (county ? [{ BASENAME: county, NAME: county + " County", LSADC: "06", GEOID: "12095" }] : []),
+    [CONS]: () => (cons ? [{ BASENAME: cons[0], NAME: cons[1], LSADC: cons[2], GEOID: "1836003" }] : []),
     [PLACE]: () => (place ? [{ BASENAME: place, LSADC: "25", GEOID: "1253000" }] : []),
     [SUB]: () => (sub ? [{ BASENAME: sub[0], LSADC: sub[1], GEOID: "1209592" }] : []),
   });
@@ -83,7 +85,7 @@ describe("identify + badge — the same grammar in every state", () => {
     const j = await run(ORLANDO, fl("Orange", "Orlando", null));
     expect(j.state).toBe("FL"); expect(j.tiger).toBe(true);
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("Orlando · Orange County");
+    expect(b.text).toBe("City of Orlando · Orange County");
     expect(b.text).not.toMatch(/ETJ|Texas/);
   });
   it("unincorporated land is REAL: no place → 'Unincorporated <County> County, FL', never a data-gap line", async () => {
@@ -96,13 +98,22 @@ describe("identify + badge — the same grammar in every state", () => {
     const j = await run(RURAL_IL, fl("Tazewell", null, ["Pekin", "44"]));
     expect(formatJurisdictionBadge(j).text).toBe("Pekin Township · Tazewell County");
   });
-  it("a city outranks the township that holds the whole site (#38): Naperville, not 'Naperville + Naperville Township'", async () => {
+  it("a city outranks the township that holds the whole site (#38): Naperville, not 'City of Naperville + Naperville Township'", async () => {
     const j = await run(NAPERVILLE, fl("DuPage", "Naperville", ["Naperville", "44"]));
-    expect(formatJurisdictionBadge(j).text).toBe("Naperville · DuPage County");
+    expect(formatJurisdictionBadge(j).text).toBe("City of Naperville · DuPage County");
   });
   it("a town in New Hampshire reads 'Town of Hanover · Grafton County'", async () => {
     const j = await run(HANOVER, fl("Grafton", null, ["Hanover", "43"]));
     expect(formatJurisdictionBadge(j).text).toBe("Town of Hanover · Grafton County");
+  });
+  it("a CONSOLIDATED city (Indianapolis) is named from the consolidated layer, and its township is withheld (#38)", async () => {
+    const j = await run([-86.1581, 39.7684], fl("Marion", null, ["Center", "44"], ["Indianapolis", "Indianapolis city", "25"]));
+    expect(j.state).toBe("IN");
+    expect(formatJurisdictionBadge(j).text).toBe("City of Indianapolis · Marion County");
+  });
+  it("Louisville/Jefferson County prints the Census's own legal name, not 'City of'", async () => {
+    const j = await run([-85.7585, 38.2527], fl("Jefferson", null, null, ["Louisville/Jefferson County", "Louisville/Jefferson County metro government", "MT"]));
+    expect(formatJurisdictionBadge(j).text).toBe("Louisville/Jefferson County metro government · Jefferson County");
   });
   it("a failed Census lookup is an outage, never a guess and never Texas", async () => {
     const boom = async () => { throw new Error("503"); };
@@ -114,6 +125,21 @@ describe("identify + badge — the same grammar in every state", () => {
   it("normalizeFeature builds the printed name from the Census attributes", () => {
     expect(normalizeFeature(JURISDICTION_SOURCES.townUs, { BASENAME: "Hanover", LSADC: "43", GEOID: "x" }).name).toBe("Town of Hanover");
     expect(normalizeFeature(JURISDICTION_SOURCES.countyUs, { BASENAME: "Orange", NAME: "Orange County", LSADC: "06" }).name).toBe("Orange");
+  });
+});
+
+describe("the live query asks for the columns the name needs", () => {
+  it("every Census row lists LSADC and NAME in its field map (the service returns only the columns requested — a unit stub that returns every column hid this)", () => {
+    for (const k of ["countyUs", "consUs", "cityUs", "townUs"]) {
+      expect(JURISDICTION_SOURCES[k].fields.type, k).toBe("LSADC");
+      expect(JURISDICTION_SOURCES[k].fields.fullName, k).toBe("NAME");
+    }
+  });
+  it("identify requests those columns in its outFields", async () => {
+    const urls = [];
+    await identifyJurisdiction(NAPERVILLE[0], NAPERVILLE[1], { cache: createGisCache({ store: store(), now: () => 1_000_000 }), fetchJson: async (u) => { urls.push(String(u)); return { features: [] }; }, roles: ["county", "city"] });
+    const q = decodeURIComponent(urls.join(" "));
+    expect(q).toMatch(/LSADC/); expect(q).toMatch(/BASENAME/);
   });
 });
 

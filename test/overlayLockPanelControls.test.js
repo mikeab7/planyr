@@ -1,7 +1,7 @@
 /* NEW-1 (owner decision 2026-10-12, supersedes B1154369's "do NOT undo" locked-rotation note):
  * Lock blocks ONLY a direct drag/resize/rotate on the map. Anything typed or clicked in a PANEL works on a
  * locked overlay. Red on the pre-change tree: the rotation field/buttons, the scale group and the ⋯ menu's
- * "Size to view" / "Align to parcel edge" were all `disabled` while locked. */
+ * "Align to parcel edge" were all `disabled` while locked. */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -36,12 +36,11 @@ describe("a LOCKED overlay's panel controls all work", () => {
 describe("the ⋯ menu and the writes no longer refuse a locked overlay", () => {
   const panel = readFileSync(new URL("../src/workspaces/site-planner/components/OverlaysPanel.jsx", import.meta.url), "utf8");
   const planner = plannerSource();
-  it("Size to view / Align to parcel edge menu rows are not gated on lock", () => {
-    const sz = panel.match(/it\("Size to view".*\n/)[0], al = panel.match(/it\("Align to parcel edge".*\n/)[0];
-    expect(sz).not.toMatch(/locked/); expect(al).not.toMatch(/locked/);
+  it("Align to parcel edge menu row is not gated on lock; there is no Size to view row (2026-12-16)", () => {
+    const al = panel.match(/it\("Align to parcel edge".*\n/)[0];
+    expect(al).not.toMatch(/locked/); expect(panel).not.toContain("Size to view");
   });
-  it("sizeOverlayToView and alignOverlayToParcelEdge do not refuse on o.locked", () => {
-    const a = planner.indexOf("const sizeOverlayToView"); expect(planner.slice(a, a + 400)).not.toMatch(/\.locked/);
+  it("alignOverlayToParcelEdge does not refuse on o.locked", () => {
     const b = planner.indexOf("const alignOverlayToParcelEdge"); expect(planner.slice(b, b + 500)).not.toMatch(/\.locked/);
   });
   it("the typed-rotation / ±90 / ±1 writes (patchOverlay) carry no lock check", () => {

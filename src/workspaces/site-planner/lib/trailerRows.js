@@ -29,10 +29,54 @@ export function trailerRowLabel({ depthFt, count, est = false, name = "Trailer P
   // Building panel v3 — a zone whose rows differ in depth names each ("60/55′ Trailer Parking"); equal rows read as before.
   const mixed = Array.isArray(rowDepths) && rowDepths.length > 1 && rowDepths.some((d) => Math.round(d) !== Math.round(rowDepths[0]));
   const depthText = mixed ? `${rowDepths.map((d) => f0(d)).join("/")}′` : `${f0(depthFt)}′`;
-  return {
-    lines: [`${depthText} ${name}`, `${f0(count)} trailers${est ? " (est)" : ""}`],
-    keepLine: 1,
-  };
+  const lines = [`${depthText} ${name}`, `${f0(count)} trailers${est ? " (est)" : ""}`];
+  // NEW-2 (2026-12-16) — the same two lines as ONE: what a thin, zoomed-out row shows when it has no room to stack them.
+  return { lines, keepLine: 1, oneLine: lines.join(" · ") };
+}
+
+/* NEW-1 (2026-12-16) — STACKED ROWS. Two trailer rows drawn back to back (a 45′ row against another 45′ row) have
+ * centres only one row-depth apart, and zoomed out that is closer than a label is tall, so the label engine kept
+ * one row's label and hid the other's: "two rows, one name". `trailerStackGroups` finds the rows that sit in one
+ * stack — same rotation, same orientation, facing edges within TOUCH_FT of each other or overlapping, and sharing
+ * most of their length — so the canvas can name the pair once, with the TOTAL, whenever it cannot name both.
+ * Pure: takes plain element rects, returns Map(id -> [ids of its whole stack, in input order]) for stacks of 2+. */
+const STACK_TOUCH_FT = 6;
+const STACK_ROT_TOL = 0.5;
+export function trailerStackGroups(els) {
+  const rows = (els || []).filter((e) => e && e.type === "trailer" && !e.points && [e.cx, e.cy, e.w, e.h].every(Number.isFinite) && e.w > 0 && e.h > 0);
+  const parent = new Map(rows.map((r) => [r.id, r.id]));
+  const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  const angDiff = (a, b) => { const d = Math.abs((((a || 0) - (b || 0)) % 180) + 180) % 180; return Math.min(d, 180 - d); };
+  for (let i = 0; i < rows.length; i++) {
+    for (let j = i + 1; j < rows.length; j++) {
+      const A = rows[i], B = rows[j];
+      if (angDiff(A.rot, B.rot) > STACK_ROT_TOL) continue;
+      const aWide = A.w >= A.h, bWide = B.w >= B.h;
+      if (aWide !== bWide) continue;
+      const rad = (-(A.rot || 0) * Math.PI) / 180, ca = Math.cos(rad), sa = Math.sin(rad);
+      const dx = B.cx - A.cx, dy = B.cy - A.cy;
+      const lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;      // B's centre in A's own frame
+      const [u, v, aLen, aSh, bLen, bSh] = aWide ? [lx, ly, A.w, A.h, B.w, B.h] : [ly, lx, A.h, A.w, B.h, B.w];
+      if (Math.abs(v) < Math.min(aSh, bSh) * 0.4) continue;       // same row, not a neighbour
+      if (Math.abs(v) - (aSh + bSh) / 2 > STACK_TOUCH_FT) continue; // a real gap: two separate fields
+      const overlap = Math.min(aLen / 2, u + bLen / 2) - Math.max(-aLen / 2, u - bLen / 2);
+      if (overlap < 0.5 * Math.min(aLen, bLen)) continue;         // side by side, not stacked
+      parent.set(find(A.id), find(B.id));
+    }
+  }
+  const byRoot = new Map();
+  for (const r of rows) { const k = find(r.id); if (!byRoot.has(k)) byRoot.set(k, []); byRoot.get(k).push(r.id); }
+  const out = new Map();
+  for (const ids of byRoot.values()) if (ids.length > 1) for (const id of ids) out.set(id, ids);
+  return out;
+}
+
+/* The ONE label that stands for a whole stack: the depth(s) and name, then the TOTAL and how many rows it is. */
+export function trailerStackLabel({ depths, count, est = false, name = "Trailer Parking", rows } = {}) {
+  const base = trailerRowLabel({ depthFt: (depths && depths[0]) || 0, count, est, name, rowDepths: depths && depths.length > 1 ? depths : null });
+  const countLine = `${f0(count)} trailers${est ? " (est)" : ""} · ${rows} rows`;
+  const lines = [base.lines[0], countLine];
+  return { lines, keepLine: 1, oneLine: lines.join(" · ") };
 }
 
 /* Is this element's label switched off — by the structural role tag or by the user's own choice? */

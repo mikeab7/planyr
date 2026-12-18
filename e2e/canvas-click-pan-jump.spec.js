@@ -45,7 +45,7 @@ const canvasLeft = (page) =>
 
 async function startBlank(page) {
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 

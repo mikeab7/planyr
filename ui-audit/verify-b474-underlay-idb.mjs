@@ -45,8 +45,8 @@ await page.waitForTimeout(3500);
 
 const startCaret = page.getByTestId("map-toolbar-draw").first();
 if (await startCaret.isVisible().catch(() => false)) {
-  await startCaret.click();
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await startCaret.click(); await page.getByTestId("map-draw-start-blank").click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await page.waitForTimeout(2500);
 }
 const siteId = await page.evaluate((k) => (globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))(k), CUR_KEY);

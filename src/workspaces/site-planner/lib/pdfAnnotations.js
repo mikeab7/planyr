@@ -576,7 +576,7 @@ function largestRing(ink) {
 /**
  * Build one annotation spec per descriptor.
  *
- * descriptor = { family: "markup"|"callout"|"measure"|"building"|"element"|"parcel-label", id, kind, tree, hints?, meta? }
+ * descriptor = { family: "markup"|"callout"|"measure"|"building"|"element"|"parcel-label"|"dock-doors", id, kind, tree, hints?, meta? }
  *              (a building's hints.verts is the ONE outline through its corner bump-outs — lib/buildingOutline.js)
  *              family "sheet-furniture" (the Buildings table, the scale bar, the north arrow): a Stamp, so each is its own
  *              object the recipient can select, move or delete; `d.M0` / `d.frame` override opts.M0 / opts.frame.
@@ -701,6 +701,11 @@ export function buildAnnotations(descriptors, opts) {
     } else if (d.family === "parcel-label") {
       // a parcel's acreage chip that a lifted site element would otherwise cover: its own small label, never a building's
       base.subj = base.subj || "Parcel label";
+      annots.push({ ...base, subtype: "Stamp" });
+    } else if (d.family === "dock-doors") {
+      // constraint #70 — one building's dock door wall marks and dock stairs: a Stamp carrying the drawn marks, no hover note
+      base.subj = base.subj || "Dock doors";
+      base.color = null; base.ic = null; base.bw = 0; base.dash = []; base.ca = 1;
       annots.push({ ...base, subtype: "Stamp" });
     } else if (d.family === "sheet-furniture") {
       /* NEW-1 (2026-10-27) — sheet furniture as its own annotation. Page content is painted UNDER every annotation, so a

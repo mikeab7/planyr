@@ -34,7 +34,7 @@ async function hoverAt(c) { await page.mouse.move(c.x - 40, c.y - 30); await pag
 try {
   await page.goto(BASE + "/#/site-planner", { waitUntil: "load" });
   await sleep(2500);
-  await T("map-toolbar-draw").click();
+  await T("map-toolbar-draw").click(); await T("map-draw-start-blank").click();
   await T("planner-canvas").waitFor({ timeout: 25000 });
   await sleep(1500);
   const b0 = await T("planner-canvas").boundingBox();

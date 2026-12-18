@@ -110,7 +110,7 @@ describe("routing — the outlines route, never overlap TX / CO / GA / CA, and t
   });
   it("Greenwich CT and Lockport IL never reach a NJ / NY SOURCE that names them (CT is only in the routing outline; IL is nowhere near) — the Census rows answer for them instead", () => {
     expect(countySourcesForPoint(LOCKPORT_IL[1], LOCKPORT_IL[0])).toEqual([JURISDICTION_SOURCES.countyUs]);
-    expect(citySourcesForPoint(LOCKPORT_IL[1], LOCKPORT_IL[0])).toEqual([JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]);
+    expect(citySourcesForPoint(LOCKPORT_IL[1], LOCKPORT_IL[0])).toEqual([JURISDICTION_SOURCES.consUs, JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]);
     expect(siteState({ lat: LOCKPORT_IL[1], lng: LOCKPORT_IL[0] })).toBe("IL"); // B2479568: named, and never NJ / NY
   });
   it("neither state has an ETJ source, and no NJ / NY city is 'ETJ not mapped'", () => {

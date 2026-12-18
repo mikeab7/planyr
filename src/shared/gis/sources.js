@@ -1156,6 +1156,23 @@ export const GIS_SOURCES = {
     fullPurposeOnly: true,
     lastVerified: "2026-12-16",
   },
+  /* Census CONSOLIDATED cities (layer 3) — Indianapolis, Louisville/Jefferson County, Honolulu-style governments whose city and county are one. Layer 4 carries only the
+   * "balance" (FUNCSTAT F) or a nonfunctioning city (N) for these, so without this row a site in Indianapolis read as county-only. Measured 2026-12-16 from a planyr.io origin. */
+  consUs: {
+    key: "consUs",
+    label: "Consolidated city-counties (U.S. Census, other states)",
+    provider: "U.S. Census Bureau — TIGERweb Consolidated Cities",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/3",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", funcStat: "FUNCSTAT" },
+    where: "FUNCSTAT IN ('A','B','C','E')",
+    coverage: "us-other-states",
+    states: ["AK", "AL", "AR", "AZ", "CT", "DC", "DE", "FL", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NM", "NV", "OK", "OR", "PA", "RI", "SC", "SD", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+    tier: "production",
+    fullPurposeOnly: true,
+    lastVerified: "2026-12-16",
+  },
   townUs: {
     key: "townUs",
     label: "Townships and towns (U.S. Census, other states)",
@@ -2759,6 +2776,7 @@ export const SOURCE_FIXTURE_REACH = {
   // (Dixie) crosses Georgia, so a "state" fixture set would have to assert a guaranteed zero. The
   // fixtures instead prove the SERVICE answers on the Gulf Coast lines it does carry; the FL/GA
   // empty answer is legitimate and is rendered as "not confirmed", never clear.
+  consUs: ["regional", "Census consolidated cities exist in only a handful of states (Indianapolis, Louisville/Jefferson County, a few more); the fixtures prove the service answers on two of them, measured 2026-12-16."],
   townshipOh: ["regional", "Ohio township boundaries: the only township points measured so far are the four Warren County points of 2026-11-29 (maps.ohio.gov is unreachable from the build environment); widen to a statewide set when a live pass measures more."],
   eiaCrude: ["regional", "EIA crude trunk lines: none in FL/GA (measured 2026-09-30); fixtures probe the Gulf/Midcontinent lines the layer carries to prove the service answers."],
   eiaHgl: ["regional", "EIA HGL lines: only Dixie crosses GA and none reach FL (measured 2026-09-30); fixtures probe Dixie in GA plus the Mont Belvieu hub to prove the service answers."],

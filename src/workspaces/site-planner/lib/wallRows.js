@@ -17,7 +17,7 @@
  * its own row — the two dock walls of a cross-dock building too (NEW-1: the old linked "N·S dock" row and
  * its same/split toggle are gone; a stored `dockStacksLinked` on an old plan is simply ignored).
  * No React, no DOM, no host state. */
-import { dockSidesFor, dockSideCompassLabel, compassLabelForBearing, anchoredAlongSpan, normalizeAlongAnchor } from "./dockZones.js";
+import { dockSidesFor, dockSideCompassLabel, compassLabelForBearing, anchoredAlongSpan, normalizeAlongAnchor, spanPastWall } from "./dockZones.js";
 import { WALLS, OPPOSITE_WALL } from "./loadingWalls.js";
 
 /* ------------------------------------------------------------------ rows */
@@ -83,6 +83,10 @@ export const STRIP = { FULL: 58, FLOOR: 32, MIN_PIECE: 18, GAP: 1, ICON_BASE: 16
 /** The add group at the end of a wall row (NEW-1, 2026-11-04): a plus glyph, then one icon button per offered layer. Widths in CSS px,
  *  layout guidance only; the component and the fit tests read these, so there is one number. */
 export const ADD_GROUP = { PLUS_W: 10, ICON: 22, GAP: 2, HEAD: 58, ROW_GAP: 6, PHONE_PANEL: 258 }; // the narrowest sheet: a 390-wide mouse window (see STRIP)
+/** A rear / end wall with no sidewalk, road or court yet offers SIX icons (a truck court joined the five). Six no longer fit on ONE line
+ *  beside a strip on the narrowest phone sheet, so the row WRAPS: the add group drops to its own line under the wall's head (it always fits
+ *  there). Five or fewer stay on one line, exactly as before. */
+export const ADD_ICONS_ONE_LINE = 5;
 export const addGroupWidth = (n) => (n > 0 ? ADD_GROUP.PLUS_W + n * ADD_GROUP.ICON + n * ADD_GROUP.GAP : 0);
 /** Legend / kind order. */
 export const KIND_ORDER = ["court", "trailer", "buffer", "sidewalk", "parking", "road"];
@@ -169,7 +173,10 @@ export function addOptions(isDock, layers) {
   // is inboard of everything, so even a wall ending in a road may add it. Trailer parking opens off a court, so it
   // is only offered once there is one.
   if (isDock && kinds.length && !kinds.includes("court")) return terminal ? [opt("court")] : [opt("court"), opt("buffer"), opt("sidewalk"), opt("road")];
-  if (terminal) return [];                                       // a Road is terminal
+  // A truck court on a rear / end wall: ONE per wall, at the HEAD (against the wall, ahead of trailer parking / buffer / road), so
+  // even a wall that already ends in a Road may take it — it goes inboard of everything flush.
+  const wantsCourt = !kinds.includes("court");
+  if (terminal) return wantsCourt ? [opt("court")] : [];        // a Road is terminal
   const out = [];
   if (isDock) {
     if (!kinds.length) return [opt("court")];                   // an empty dock wall starts with its court
@@ -184,6 +191,7 @@ export function addOptions(isDock, layers) {
   if (!kinds.includes("road")) out.push(opt("parking"));
   out.push(opt("trailer"));                                      // B2268801 — trailer rows on a rear / end wall too, repeating
   out.push(opt("buffer"), opt("road"));
+  if (wantsCourt) out.push(opt("court"));
   return out;
 }
 
@@ -223,6 +231,9 @@ export function orderedAddOptions(isDock, layers) {
       : !hasParking && (lastKind === "sidewalk" || lastKind === "buffer") ? "parking"
       : null;
     if (lead) { const i = sorted.findIndex((o) => o.key === lead); if (i > 0) { const [o] = sorted.splice(i, 1); sorted.unshift(o); } }
+    // The court is never the likely NEXT layer on a rear / end wall (it opens at the head, not the end): it always trails.
+    const ci = sorted.findIndex((o) => o.key === "court");
+    if (ci >= 0 && ci < sorted.length - 1) { const [o] = sorted.splice(ci, 1); sorted.push(o); }
   }
   return sorted;
 }
@@ -296,7 +307,7 @@ export function applyDockPieceRemoval(els, plan) {
 /** A layer's resolved { along, shift } — exactly what `layoutZoneByKind` will draw. The head (court) IS the chain span. */
 export function resolveLayerExtent(el, isHead, ctx) {
   if (isHead || !el) return { along: ctx.chainAlong, shift: ctx.chainShift || 0 };
-  return anchoredAlongSpan({ stored: el.alongLen, anchor: el.alongAnchor, off: el.alongOff, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong });
+  return anchoredAlongSpan({ stored: el.alongLen, anchor: el.alongAnchor, off: el.alongOff, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong, beyond: !!el.alongPast });
 }
 /** The extent fields a NEW layer takes from the layer immediately before it (the one it sits outside of): the same
  *  length AND position along the wall. A previous layer that simply tracks the court (or is the court) hands over
@@ -311,16 +322,18 @@ export function inheritExtentFields(prev, isHead, ctx) {
  *  (a layer pulled in from one end keeps that end), an align (-1 start · 0 centre · 1 end) pins that end of the court's
  *  span, and `full` hands the layer back to tracking the court. Only that layer's keys — never a neighbour's. */
 export function layerExtentPatch(el, { len, align, full } = {}, ctx) {
-  const clear = { alongLen: undefined, alongAnchor: undefined, alongOff: undefined };
+  const clear = { alongLen: undefined, alongAnchor: undefined, alongOff: undefined, alongPast: undefined };
   if (full) return clear;
   const cur = resolveLayerExtent(el, false, ctx);
   const cap = Math.max(1, Number(ctx.fullAlong) || Number(ctx.chainAlong) || 1);
-  const length = len == null ? cur.along : Math.max(1, Math.min(cap, Math.round(Number(len))));
+  const length = len == null ? cur.along : Math.max(1, Math.min(Math.max(cap, Math.round(cur.along)), Math.round(Number(len))));   // a run already dragged past the corner is not cut back by a re-type
   const anchor = align == null ? normalizeAlongAnchor(el && el.alongAnchor) : normalizeAlongAnchor(align);
   const off = align == null ? (Number(el && el.alongOff) || 0) : 0;
   if (align == null && Math.abs(length - ctx.chainAlong) < 0.01) return clear;                      // typed the court's own length ⇒ track the court again
   if (anchor === 0 && Math.abs(off) < 0.01 && Math.abs(length - ctx.chainAlong) < 0.01) return clear;
-  return { alongLen: length, alongAnchor: anchor, alongOff: off };
+  // Owner 2026-12-16 — a length still reaching past the building's corner keeps its `alongPast` stamp; one that fits drops it.
+  const past = !!(el && el.alongPast) && spanPastWall({ len: length, anchor, off, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong });
+  return { alongLen: length, alongAnchor: anchor, alongOff: off, alongPast: past || undefined };
 }
 
 /** Another trailer row on a dock wall, as the fields of a new chain element — or null when the wall can't take one

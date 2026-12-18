@@ -1,22 +1,13 @@
 # Owner product constraint #68
 
-68. **(2026-11-26; look B1 chosen 2026-11-30; restored 2026-12-16; look I chosen 2026-12-18) On the Site Planner right tool rail a tool and its current setting sit together on the left in the name's own type; every tool is the SAME filled button, and a tool with choices has its ▾ inside that button's right end.**
+68. **(2026-12-16) A truck court (dock wall or end wall) and an end wall's trailer parking / road may be DRAGGED PAST the building's corner and stay there; deleting an end-wall truck court leaves what was beyond it in place, untied.**
 
-Michael, 2026-11-26: "when it's road, it should be road like 26 foot, and that should be together, the road and the dimension, or the parking and the dimension … together on the left, and then the drop down should offer more options as opposed to the way that I've got it set up now." 2026-11-30: Measure keeps its symbol (not "Length/Polylength"); Building shows SL / CD, nothing for no docks; the rail stays today's width; B (divider between the halves) "makes the most sense" but must look refined, so the soft-divider-plus-thin-chevron version (B1) was built.
+Michael, 2026-12-16, on his Goose Creek Phase 2-3 Walmart plan: "If I delete the truck court and there's trailer parking after it, as in further from the building, that trailer parking should no longer be tied to the building, at least. And then also, it's not letting me drag the trailer parking up or down to like expand it past the building boundary." Then: "when I do drag it, it lets me drag it, but then it snaps back", and "now that I found it actually doesn't allow any truck court to go past the building wall. So let's fix that."
 
-History: the first rail work (B2142832, 2026-10-05) put the size INSIDE the ▾ pill on the right. The redesign was mocked up on 2026-11-26 and 2026-11-30 but its thread ended with the B1/B2/B3 pick open and the prototype uncommitted, so it never shipped. Michael noticed 2026-12-16 ("I thought we had already moved…"); restored that day (B2671400).
+- A user resize that carries a piece's along-wall span past the building's own corner stamps `alongPast: true` with its `alongLen`/`alongAnchor`/`alongOff` (dock zones: `refitChildrenIn` via `spanPastWall`; end-wall flush pieces: `extentFieldsFor(…, { beyond: true })`). `anchoredAlongSpan({ beyond })` then keeps that span unclamped.
+- Without the stamp nothing changed: a host that shrinks under a stored length still re-clamps it (B1123 / NEW-1 tests), and the court still sits on the clear bump-out face (B492). A later drag that ends inside the wall clears the stamp.
+- The load-time heal `normalizeHostRuns` treats a stamped run as intent, never as another host's copied number.
+- Deleting an end-wall court (`wallCourt`) from the panel bin, the canvas Delete key or a menu un-ties the flush pieces beyond it (`detachBeyondRemovedWallCourts`) and keeps their geometry; Undo restores the court and the ties.
+- **Streets (owner 2026-12-16, "a street adjacent to the building, like on the end wall, I can't extend it further than the end wall itself"):** a road bonded to a building (dock-chain road, rear / end wall road) has round END handles whose old drag (`roadEnd`) wrote the box straight into the plan, so the wall relayout pulled it back to the wall. `startRoadEnd` now hands a bonded road to the ordinary along-the-wall edge drag (`startEdgeResize`), so it stamps `alongPast` like every other wall layer. A free / centerline road keeps the angle+length drag.
 
-- Left button: icon + name + setting, arms the tool; accessible name stays the plain name ("Road") so selectors and screen readers are unchanged. Right button: only the chevron, fixed box so every ▾ shares one column; its aria-label and tooltip say the setting in words.
-- Not chosen: arrow in its own box (A), setting as an outlined dropdown chip (C), divider only on hover (B2), two pills on hover (B3).
-
-**2026-12-16, B1 rejected.** Built as PR 3245 (held draft). Michael: "it's literally a different font color. It's aligned differently … it's not even clear that … 24 foot is an option within road." The setting was smaller, greyer and sat lower than the name. Round 1 (A plain "Road 24′", B outlined tag, C second line, D dropdown box) was "funky": "if I see parking and then a box of 9x18 and then a drop-down caret, I see 3 items. When really, I think I should see 2 items." Round 2 (E filled button + bare ▾ outside, F outlined split button, G two outlined boxes, H corner mark) was rejected 2026-12-18: "now the detention pond button looks different from the easement button."
-
-**2026-12-18, look I chosen ("ship I").** Round 3 offered I (every tool the same filled button, ▾ inside), J (same thin outline), K (plain until pointed at), L (one card per section).
-- Every rail tool, with or without a ▾, rests on the same fill (`--rail-tool-fill`), same width and edges. A split row's wrapper carries the fill; both halves are transparent on it and each lights up on its own when pointed at. No divider.
-- The setting uses the name's own size, weight, colour and baseline (`.rail-main-val` sets none of its own).
-- Armed: the whole button is accent. Menu open: one ring round the whole button.
-- The menus print the same token at the row's right end: SL / CD on the Dock layout rows, the car stall in the Car parking header, the trailer stall on the Trailer parking row.
-- Rows sit a little apart so each reads as a button (rail gap 3 → 9; heading margins reduced by the same amount so headings keep their place).
-- Not chosen: J, K, L.
-
-Guards: `test/toolRailModel.test.js` (setting renders in the left button, never the ▾; the setting has no type of its own; plain and split tools share one fill; no divider), e2e `tool-rail-values` (Pond and Road same fill and edges, setting in the name's type, one ring, menu tokens), `measure-menu`.
+Guards: `test/wallCourt.test.js`, `test/zoneAlongAnchor.test.js`, e2e `truck-court-past-corner.spec.js`, `wall-court-end-wall.spec.js`.

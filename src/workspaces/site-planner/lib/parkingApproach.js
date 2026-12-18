@@ -124,6 +124,7 @@ function cellsIn(L, xr, yr) {
     if (b.y + b.depth < yr[0] || b.y > yr[1]) return;
     const k0 = Math.max(0, Math.floor(xr[0] / b.pitch)), k1 = Math.min(b.n - 1, Math.floor(xr[1] / b.pitch));
     for (let k = k0; k <= k1; k++) {
+      if (b.islands && b.islands.has(k)) continue;           // a planted island, not a stall (lib/parkingIslands.js)
       const x0 = k * b.pitch, x1 = (k + 1) * b.pitch, y0 = b.y, y1 = b.y + b.depth;
       out.push({ band: bi, k, ring: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] });
     }
