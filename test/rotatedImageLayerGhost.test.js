@@ -19,3 +19,12 @@ describe("rotatedImageLayer never paints an unplaced image", () => {
     expect(src.match(/writeTransform\(matrixFor/g)).toHaveLength(2);
   });
 });
+
+describe("rotatedImageLayer heals a plan parked off its place after a zoom (2026-12-18)", () => {
+  it("re-checks the drawn matrix once the map is still, snaps it un-eased and reports it", () => {
+    expect(src).toMatch(/map\.on\("zoomend moveend", armSettle\)/);
+    expect(src).toMatch(/getComputedStyle\(img\)\.transform/);
+    expect(src).toMatch(/overlay-stale-transform/);
+    expect(src).toMatch(/map\.off\("zoomend moveend", armSettle\)/);
+  });
+});
