@@ -17,7 +17,7 @@ import { pavingCarveOf } from "../lib/pavingCarve.js";
 import { rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "../lib/driveInRamp.js";
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
-import { elStyle, typeStyle } from "../lib/planStyle.js";
+import { elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
 import { curbStrokePx } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
@@ -25,6 +25,7 @@ import { rowSideLine } from "../lib/roadRowBand.js";
 import { offsetPolyline } from "../lib/metesAndBounds.js";
 import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
+import { islandBlocks } from "../lib/parkingIslands.js";
 import { ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim.js";
 import { roadTravelWidth } from "../lib/siteModel.js";
 import { roadRowLabelPlace } from "../lib/roadRowLabel.js";
@@ -737,7 +738,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   if (roadTrim) {
     const landStyle = elStyle({ type: "landscape" }, settings);
     parts.push(<path key="trimPave" data-testid="park-trim-paved" d={ringsPathD(roadTrim.paved, lpx)} fill={st.fill} fillOpacity={waterOp} fillRule="evenodd" stroke="none" />);
-    if (roadTrim.islands.length) parts.push(<path key="trimIsl" data-testid="park-trim-island" d={ringsPathD(roadTrim.islands, lpx)} fill={landStyle.fill} fillRule="evenodd" stroke={landStyle.stroke} strokeWidth={0.6} />);
+    if (roadTrim.islands.length) parts.push(<path key="trimIsl" data-testid="park-trim-island" d={ringsPathD(roadTrim.islands, lpx)} fill={landStyle.fill} fillRule="evenodd" stroke={ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} />);
     const mouthsT = roadNet.mouths && roadNet.mouths.get(el.id);
     if (outlineCut || (mouthsT && mouthsT.length)) {
       const f = (q) => { const r = (el.rot || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), dx = q.x - el.w / 2, dy = q.y - el.h / 2; return { x: el.cx + dx * cs - dy * sn, y: el.cy + dx * sn + dy * cs }; };
@@ -810,7 +811,44 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     /* NEW-1 (road → parking) — the stalls a DRIVE takes (lib/parkingApproach.js: a road crossing a row to reach the aisle, a road crossing the field) are not drawn:
      * each band is drawn as its KEPT runs, every run with its own outline and end walls, dividers only between two kept stalls. With nothing removed this is the
      * whole band as one run — the exact nodes it always drew. */
-    const clipSet = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;
+    const roadClip = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;
+    /* Parking islands (owner, 2026-12-16; lib/parkingIslands.js): the field's own manual islands are slots the stall rows skip, exactly like a road-clipped
+     * stall, so each row breaks into runs at them. Untrimmed, each joined island is painted here with a round nose, a grey curb and one lobed tree per stall row (constraint #72); a road-trimmed field's
+     * islands are already in the trim's planted rings (park-trim-island) above. */
+    let clipSet = roadClip, islandsNode = null;
+    if (cs.islands && cs.islands.size) {
+      clipSet = new Set(roadClip || []);
+      cs.bands.forEach((b, i) => cs.islands.forEach((k) => clipSet.add(`${i}:${k}`)));
+      if (!roadTrim) {
+        const landStyle = elStyle({ type: "landscape" }, settings);
+        const art = [];
+        const curbW = Math.max(1.5, ISLAND_CURB_FT * ppf);   // the grey curb at true scale, never thinner than a hairline
+        islandBlocks(cs).forEach((bk, bi) => {
+          const x = tl.x + bk.x0 * ppf, y = tl.y + bk.y0 * ppf, iw = (bk.x1 - bk.x0) * ppf, ih = (bk.y1 - bk.y0) * ppf;
+          const rowH = ih / bk.rows;
+          art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={iw / 2} ry={iw / 2} fill={landStyle.fill} stroke={ISLAND_CURB} strokeWidth={curbW} />);   // a full round nose at each aisle end
+          for (let r = 0; r < bk.rows; r++) {   // one tree per row of stalls; the canopy may overhang the curb, as a real tree does
+            const tr = Math.min(rowH * 0.4, iw * 1.15);
+            if (tr >= 1.5) art.push(...islandTree(x + iw / 2, y + rowH * (r + 0.5), tr, `ist${bi}_${r}`));
+          }
+        });
+        islandsNode = <g key="islands" data-testid="park-island" data-el-id={el.id} pointerEvents="none">{art}</g>;   // painted after the stall lines, so a tree reads on top
+      }
+    }
+    /* Stall striping as painted (owner, 2026-12-18): a stall has NO line across its aisle mouth ("that doesn't even actually exist"), and a run that ends at an
+     * island has no end stripe there (the island's curb is the edge, so no sliver of stripe shows past its round nose). A run is drawn as its back line(s) plus the
+     * end walls that do not touch an island; an edge counts as an aisle mouth when an aisle of this field starts or ends on it. */
+    const onAisle = (yy) => cs.aisles.some((a) => Math.abs(a.y0 - yy) < 1e-6 || Math.abs(a.y1 - yy) < 1e-6);
+    const runOutlineD = (b, i, k0, k1) => {
+      const X0 = tl.x + k0 * b.pitch * ppf, X1 = tl.x + (k1 + 1) * b.pitch * ppf, Y0 = tl.y + b.y * ppf, Y1 = tl.y + (b.y + b.depth) * ppf;
+      const isl = cs.islands || new Set();
+      const d = [];
+      if (!onAisle(b.y)) d.push(`M${X0},${Y0}H${X1}`);
+      if (!onAisle(b.y + b.depth)) d.push(`M${X0},${Y1}H${X1}`);
+      if (!isl.has(k0 - 1)) d.push(`M${X0},${Y0}V${Y1}`);
+      if (!isl.has(k1 + 1)) d.push(`M${X1},${Y0}V${Y1}`);
+      return d.join("") || "M0,0";
+    };
     cs.bands.forEach((b, i) => {
       const lean = b.dir * b.slantDx; // angled stalls lean toward their aisle
       const runs = clipSet && clipSet.size ? keptRuns(b.n, clipSet, i) : [{ k0: 0, k1: b.n - 1 }];
@@ -818,7 +856,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         const bandX = k0 * b.pitch, bandW = (k1 - k0 + 1) * b.pitch;
         const key = runs.length === 1 && k0 === 0 ? `b${i}` : `b${i}r${ri}`;
         parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth },
-          <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
+          <path key={key} d={runOutlineD(b, i, k0, k1)} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
         for (let k = k0 + 1; k <= k1; k++) {
           const x = tl.x + k * b.pitch * ppf;
           const seg = [x, tl.y + b.y * ppf, x + lean * ppf, tl.y + (b.y + b.depth) * ppf];
@@ -828,6 +866,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       });
     });
     if (segs.length) parts.push(<path key="bdiv" d={segmentsPath(segs)} fill="none" stroke={st.stroke} strokeWidth={0.5} />);
+    if (islandsNode) parts.push(islandsNode);
     if (roadTrim) roadTrim.lines.forEach(([a, b], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`a${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" />); });
     else cs.aisles.forEach((a, i) =>
       parts.push(<line key={`a${i}`} x1={tl.x} y1={tl.y + (a.y0 + a.y1) / 2 * ppf} x2={tl.x + w} y2={tl.y + (a.y0 + a.y1) / 2 * ppf} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" />));
@@ -1162,3 +1201,15 @@ export function renderDockMarks(el, f2p, settings, nb, lf = null) {
 export const DockMarksNode = memo(function DockMarksNode({ el, f2p, settings, nb, lf }) {
   return renderDockMarks(el, f2p, settings, nb, lf);
 });
+
+/* The plan-view island tree (owner, 2026-12-18: "make the trees look more like trees … I just want a different default tree"): ONE tree for everyone,
+ * a lobed canopy with a trunk dot, the classic landscape-plan symbol. Not an option and not a setting. */
+function islandTree(cx, cy, r, key) {
+  const k = TREE_INK, n = 9, lob = r * 0.34;
+  const pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86]; });
+  const d = `M${pts[0][0]},${pts[0][1]}` + pts.map((_, i) => { const q = pts[(i + 1) % n]; return `A${lob},${lob} 0 0 1 ${q[0]},${q[1]}`; }).join("") + "Z";
+  return [
+    <path key={`${key}c`} data-testid="park-island-tree" d={d} fill={k.canopy} fillOpacity={0.9} stroke={k.shade} strokeWidth={0.7} />,
+    <circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(0.7, r * 0.09)} fill={k.trunk} />,
+  ];
+}

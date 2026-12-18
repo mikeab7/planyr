@@ -15,6 +15,7 @@
  * A `dissolvedParcelSqft` GIS-layer coverage.js — unrelated GIS-layer coverage math — is a
  * pre-existing name collision in this codebase; do not confuse the two.
  */
+import { islandAreaOf } from "./parkingIslands.js";
 import { pavingCarveOf } from "./pavingCarve.js";
 import { dissolvedParcelSqft } from "./polyClip.js";
 import { detentionStorage } from "./pondGeom.js";
@@ -86,7 +87,7 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
     else if (e.type === "sidewalk" || e.type === "road") paving += a + curb;
     /* NEW-1 (2026-11-24) — a field a road trims (lib/parkingRoadTrim.js) is paved only where its pavement is drawn: its islands are landscape, the part under
      * the road is the road's. */
-    else if (e.type === "parking") { const tr = fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).trim; parkArea += (tr ? tr.pavedArea : a) + curb; stalls += e.points ? estStalls(a, settings) : (effectiveStallCount(fieldInside, e, settings) ?? carStalls(e.w, e.h, cfgOf(e)).count); }
+    else if (e.type === "parking") { const tr = fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).trim; parkArea += (tr ? tr.pavedArea : a - (e.points ? 0 : islandAreaOf(carStalls(e.w, e.h, cfgOf(e))))) + curb; stalls += e.points ? estStalls(a, settings) : (effectiveStallCount(fieldInside, e, settings) ?? carStalls(e.w, e.h, cfgOf(e)).count); }   // a field's own parking islands are planted, not paved (lib/parkingIslands.js)
     else if (e.type === "trailer") { const tr = fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).trim; trailArea += (tr ? tr.pavedArea : a) + curb; trailers += e.points ? estTrailers(a, cfgOf(e)) : (effectiveStallCount(fieldInside, e, settings) ?? trailerStalls(e.w, e.h, cfgOf(e)).count); }
     else if (e.type === "pond") {
       pondArea += a;
