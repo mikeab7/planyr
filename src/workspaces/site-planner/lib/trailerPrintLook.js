@@ -1,5 +1,6 @@
-/* B2671421 — trailer parking PRINTS in the truck court's paving colour (owner pick "A", then "L3 · barely there",
- * 2026-12-18: "ship barely there"). On an EXPORT pass only (the screen is unchanged):
+/* B2671421 — trailer parking takes the truck court's paving colour (owner pick "A", then "L3 · barely there",
+ * 2026-12-18: "ship barely there"). B2671422 (same day): "I actually want it to always be gray … how it shows on the map
+ * view" — no longer export-only; the canvas, the print and (through the planStyle default) the Map all draw it:
  *   - the row's fill is the touching truck court's fill (else the plan's default paving fill),
  *   - its stall lines, band outlines, aisles and outer outline are the court's edge grey,
  *   - the diagonal trailer hatch is not drawn,
@@ -7,10 +8,10 @@
  *     at DIVIDER_OPACITY): "I kind of like the line that differentiates the truck court from the trailer parking" but
  *     lighter; "by lighter i only meant the dividing line" (the stall lines keep A's weight and colour).
  * A trailer fill the person CHOSE (constraint #71, `fillIsChosen`) prints exactly as chosen: this look applies only to the
- * built-in trailer texture (`st.pattern === "trailer"`).
+ * built-in trailer colour (`fillIsChosen` false).
  * Pure: geometry in, answer out. The neighbour search runs once per model change in `resolveElNeighbors`, never per frame. */
 import { elCorners } from "./siteGeometry.js";
-import { elStyle } from "./planStyle.js";
+import { elStyle, fillIsChosen } from "./planStyle.js";
 
 export const DIVIDER_W_K = 0.25;
 export const DIVIDER_OPACITY = 0.3;
@@ -56,7 +57,7 @@ export function trailerCourtSides(trailer, els) {
  * touches no court, still takes the paving colours (from `courtEl`, else the plan's default paving style) with no hairline.
  * `st` is the row's resolved elStyle; `courtSides` / `courtEl` come from the neighbour record (`resolveElNeighbors`). */
 export function trailerPrintLook(st, courtSides, courtEl, settings) {
-  if (!st || st.pattern !== "trailer") return null;
+  if (!st || fillIsChosen("trailer", st.fill)) return null;
   const court = elStyle(courtEl || { type: "paving" }, settings);
   return {
     st: { ...st, fill: court.fill, fillOpacity: court.fillOpacity ?? 1, stroke: court.stroke, strokeOpacity: court.strokeOpacity ?? 1, pattern: null, hatch: false },

@@ -23,7 +23,9 @@ export const TYPE = {
   building: { fill: "#f3ece1", stroke: "#33302b", label: "Building", weight: 2, shadow: true },
   paving: { fill: "#d5d9de", stroke: "#8f99a3", label: "Paving / Drive", weight: 1.25 },
   parking: { fill: "#d6e5f2", stroke: "#7f9fbb", label: "Car Parking", weight: 1.25 },
-  trailer: { fill: "#e3d4b2", stroke: "#b09a6c", label: "Trailer Parking", weight: 1.25, pattern: "trailer" },
+  // B2671422 (owner 2026-12-18, constraint #73): trailer parking IS truck-court paving: the paving grey, no diagonal hatch,
+  // on screen, on the Map and in print ("I actually want it to always be gray"). Was tan #e3d4b2 / #b09a6c + pattern "trailer".
+  trailer: { fill: "#d5d9de", stroke: "#8f99a3", label: "Trailer Parking", weight: 1.25 },
   // B231 — cartographic water-body token (no wavy hatch). The fill is the EDGE tone of a
   // radial steel-teal gradient that deepens toward the center (`#2F6675`) in the renderer;
   // the outline is a constant-screen-pixel teal. `cartoWater` is the reusable style token so

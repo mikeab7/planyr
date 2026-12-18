@@ -54,7 +54,8 @@ describe("trailerPrintLook — the print colours", () => {
   const settings = {};
   it("takes the court's fill and edge grey and drops the trailer hatch", () => {
     const st = elStyle(rowN, settings);
-    expect(st.pattern).toBe("trailer");   // known arm: the built-in row is hatched tan
+    expect(st.pattern).toBeFalsy();   // B2671422: the built-in row has no diagonal hatch anywhere
+    expect(st.fill).toBe(elStyle({ type: "paving" }, settings).fill);   // and is the paving grey by default
     const pave = elStyle(court, settings);
     const t = trailerPrintLook(st, trailerCourtSides(rowN, [court]), court, settings);
     expect(t.st.fill).toBe(pave.fill); expect(t.st.stroke).toBe(pave.stroke);
@@ -71,6 +72,9 @@ describe("trailerPrintLook — the print colours", () => {
     expect(t.st.fill).toBe(elStyle({ type: "paving" }, settings).fill);
     expect(t.sides).toEqual([]);
   });
+  it("a plan default (Set as standard) of another colour is a chosen fill too", () => {
+    expect(trailerPrintLook(elStyle(rowN, { typeStyles: { trailer: { fill: "#e3d4b2" } } }), [], court, {})).toBeNull();
+  });
   it("a trailer fill the person CHOSE prints as chosen (constraint #71)", () => {
     expect(trailerPrintLook(elStyle({ ...rowN, fill: "#123456" }, settings), [], court, settings)).toBeNull();
   });
@@ -81,8 +85,9 @@ describe("trailerPrintLook — the print colours", () => {
 
 describe("wiring — export pass only", () => {
   const src = readFileSync(new URL("../src/workspaces/site-planner/components/elementRender.jsx", import.meta.url), "utf8");
-  it("the look is gated on the export label frame (lf.sheet), so the screen never changes", () => {
-    expect(src).toMatch(/const tpl = lf && lf\.sheet && el\.type === "trailer" \? trailerPrintLook\(/);
+  it("B2671422: the look applies on screen AND on the sheet (no export-only gate)", () => {
+    expect(src).toMatch(/const tpl = el\.type === "trailer" \? trailerPrintLook\(/);
+    expect(src).not.toMatch(/lf\.sheet && el\.type === "trailer"/);
     expect(src).toMatch(/const st = tpl \? tpl\.st : st0;/);
   });
   it("the neighbour record carries the court sides (once per model change, not per frame)", () => {

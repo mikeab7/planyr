@@ -16,8 +16,8 @@
  *   · the editable PDF (Flatten OFF) and the flattened PDF (ON) both PAINT the median: the pixel on the boulevard's centre
  *     line is green-tinted and differs from the same spot on the plain road (KNOWN-GOOD ARM: the plain road's centre is
  *     asphalt grey, so the probe can tell a painted median from none).
- *   · B2671421 (owner pick "A" + "L3 · barely there", 2026-12-18): on the SCREEN a trailer row keeps its tan hatch and has no
- *     divider; on the SHEET it carries no trailer hatch, T0 (behind the truck court) takes the court's own fill with ONE
+ *   · B2671421 (owner pick "A" + "L3 · barely there", 2026-12-18) + B2671422 (same day, "always be gray"): on the SCREEN and
+ *     on the SHEET a trailer row carries no trailer hatch, T0 (behind the truck court) takes the court's own fill with ONE
  *     faint divider on the court side, a row touching no court takes the plain paving fill with no divider; and NEITHER
  *     PDF has any trailer-tan pixel left (KNOWN-BAD ARM: before this change every trailer row printed tan).
  * Exit 1 on any failure. Shots + PDFs in --out. */
@@ -143,7 +143,9 @@ try {
       return { T0: info("T0"), T30: info("T30"), court: tcRect && tcRect.getAttribute("fill") };
     }, root);
     const scr = await look('[data-testid="planner-canvas"]');
-    check(scr && scr.T0 && scr.T0.hatch && scr.T0.dividers.length === 0, `[${scheme}] screen: trailer rows are unchanged (tan hatch kept, no print divider) ${JSON.stringify(scr)}`);
+    // B2671422 (owner 2026-12-18: "I actually want it to always be gray"): the SCREEN now matches the print.
+    check(scr && scr.T0 && !scr.T0.hatch && scr.T0.fill === scr.court && scr.T0.dividers.length === 1, `[${scheme}] screen: the row behind the truck court is court grey, no hatch, one faint divider ${JSON.stringify(scr)}`);
+    check(scr && scr.T30 && !scr.T30.hatch && scr.T30.dividers.length === 0 && /^#d5d9de$/i.test(scr.T30.fill || ""), `[${scheme}] screen: a row touching no court is plain paving grey, no divider`);
 
     // ---- the sheet clone
     const sheet = await page.evaluate(() => window.__plannerExportSvg && window.__plannerExportSvg());
