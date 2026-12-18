@@ -90,6 +90,13 @@ describe("composerBox / keyboardInset", () => {
   it("never collapses below a usable height", () => {
     expect(composerBox({ containerH: 300, kbInset: 280 }).maxHeight).toBe(160);
   });
+
+  it("on a phone-narrow map the card rises above the bottom-corner controls; a wide map is unchanged", () => {
+    expect(composerBox({ containerH: 700, containerW: 390, cornerH: 120 }).bottom).toBe(128);
+    expect(composerBox({ containerH: 700, containerW: 1440, cornerH: 120 }).bottom).toBe(44);
+    expect(composerBox({ containerH: 700, containerW: 390, cornerH: 0 }).bottom).toBe(44);   // nothing measured: old place
+    expect(composerBox({ containerH: 700, containerW: 390, cornerH: 120, kbInset: 300 }).bottom).toBe(308); // keyboard wins
+  });
   it("a collapsing browser toolbar is not a keyboard; a real overlap is", () => {
     expect(keyboardInset({ mapBottom: 800, vvTop: 0, vvHeight: 740, innerHeight: 800 })).toBe(0);
     expect(keyboardInset({ mapBottom: 800, vvTop: 0, vvHeight: 480, innerHeight: 800 })).toBe(320);

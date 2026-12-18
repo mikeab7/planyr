@@ -13,6 +13,9 @@ import { readFileSync } from "node:fs";
 import {
   rowToMapNote, mapNoteToRow, emptyMapNote, mapNoteHeadline, mapNoteHasText,
   validateMapNote, sortMapNotesByRecency, NOTE_TITLE_MAX, NOTE_BODY_MAX,
+  normalizeNoteFiles, safeStorageName, noteFileKey, noteFileTag, formatFileSize, noteFileProblem,
+  mapNoteTooltip, droppedNoteFileKeys, NOTE_FILES_MAX, NOTE_FILE_MAX_BYTES, noteFileContentType,
+  isNoteMap, noteMapEntry,
 } from "../src/shared/mapNotes/lib/mapNotes.js";
 
 const pinRow = {
@@ -79,7 +82,7 @@ describe("validateMapNote: refuses in sentences, never silently repairs", () => 
   });
 
   it("refuses a note with no text at all rather than writing a pin nobody can find", () => {
-    expect(validateMapNote(emptyMapNote(anchor))).toContain("Type a note before saving.");
+    expect(validateMapNote(emptyMapNote(anchor))).toContain("Type a note or attach a file or map before saving.");
   });
 
   it("refuses a note with no place", () => {
@@ -200,5 +203,131 @@ describe("map_notes.sql mirrors comps.sql's ownership, sharing and soft-delete s
   it("carries soft delete and the parcel-identity constraint", () => {
     expect(sql).toMatch(/deleted_at\s+timestamptz/);
     expect(sql).toMatch(/map_notes_parcel_anchor_has_identity/);
+  });
+});
+
+/* NEW-1 (2026-12-16) — files attached to a note (option A). The list lives on the note row; the
+ * bytes live under the uploader's own folder in the private bucket. */
+// The browser side (upload, Open, Remove + Undo, Cancel releases, drop on the card, phone corner) is
+// ui-audit/verify-map-note-files.mjs, run against a stub Supabase (B2671414).
+describe("attached files", () => {
+  const anchor = { kind: "pin", lat: 29.78, lon: -95.81 };
+  const f = (k, extra = {}) => ({ id: k, key: `u1/map-notes/${k}/a.pdf`, name: `${k}.pdf`, size: 2048, type: "application/pdf", addedAt: "2026-12-16T00:00:00Z", ...extra });
+
+  it("a row with no files column (old rows) reads as an empty list, and round-trips the list", () => {
+    expect(rowToMapNote(pinRow).files).toEqual([]);
+    const n = rowToMapNote({ ...pinRow, files: [f("a"), f("b")] });
+    expect(n.files.map((x) => x.name)).toEqual(["a.pdf", "b.pdf"]);
+    expect(mapNoteToRow(n).files).toEqual(n.files);
+    expect(emptyMapNote(anchor).files).toEqual([]);
+  });
+
+  it("drops entries that cannot be opened and fields it did not write", () => {
+    const list = normalizeNoteFiles([f("a", { evil: "<script>" }), { name: "no key" }, { key: "k" }, null, "x", { key: "k2", name: "  b.jpg ", size: -4 }]);
+    expect(list.map((x) => x.name)).toEqual(["a.pdf", "b.jpg"]);
+    expect(list[0]).not.toHaveProperty("evil");
+    expect(list[1].size).toBe(0);
+    expect(normalizeNoteFiles("nope")).toEqual([]);
+  });
+
+  it("a files-only note is saveable; a note with neither text nor files is not", () => {
+    expect(validateMapNote({ ...emptyMapNote(anchor), files: [f("a")] })).toEqual([]);
+    expect(validateMapNote(emptyMapNote(anchor)).join(" ")).toMatch(/attach a file/);
+  });
+
+  it("refuses more than the cap", () => {
+    const many = Array.from({ length: NOTE_FILES_MAX + 1 }, (_, i) => f(`f${i}`));
+    expect(validateMapNote({ ...emptyMapNote(anchor), body: "x", files: many }).join(" ")).toMatch(/up to/);
+  });
+
+  it("keys put the uploader's uid first and never let a name climb out of its folder", () => {
+    expect(noteFileKey("u1", "fid", "../../etc/passwd")).toBe("u1/map-notes/fid/passwd");
+    expect(noteFileKey("u1", "fid", "C:\\Users\\m\\Falcon (concept) #2.pdf")).toBe("u1/map-notes/fid/Falcon _concept_ _2.pdf");
+    expect(safeStorageName("")).toBe("file");
+    expect(safeStorageName("...hidden")).toBe("hidden");
+    expect(safeStorageName("x".repeat(300) + ".pdf").length).toBe(120);
+  });
+
+  it("tags and sizes read plainly", () => {
+    expect(noteFileTag("Falcon site plan.PDF")).toBe("PDF");
+    expect(noteFileTag("photo", "image/jpeg")).toBe("JPEG");
+    expect(noteFileTag("noext", "")).toBe("FILE");
+    expect(formatFileSize(500)).toBe("500 B");
+    expect(formatFileSize(2048)).toBe("2 KB");
+    expect(formatFileSize(2.4 * 1024 * 1024)).toBe("2.4 MB");
+    expect(formatFileSize(35 * 1024 * 1024)).toBe("35 MB");
+  });
+
+  it("refuses an empty, an over-size or one-too-many file in a sentence, before any upload", () => {
+    expect(noteFileProblem({ name: "a.pdf", size: 0 })).toMatch(/empty/);
+    expect(noteFileProblem({ name: "big.pdf", size: NOTE_FILE_MAX_BYTES + 1 })).toMatch(/up to 50 MB/);
+    expect(noteFileProblem({ name: "set.pdf", size: 35 * 1024 * 1024 })).toBeNull();
+    expect(noteFileProblem({ name: "a.pdf", size: 10 }, NOTE_FILES_MAX)).toMatch(/up to/);
+  });
+
+  it("only types the bucket accepts, typed by extension (a browser often reports nothing for a DWG)", () => {
+    expect(noteFileContentType({ name: "Site Plan.PDF", type: "" })).toBe("application/pdf");
+    expect(noteFileContentType({ name: "base.dwg", type: "application/octet-stream" })).toBe("image/vnd.dwg");
+    expect(noteFileContentType({ name: "IMG_0001", type: "image/jpeg" })).toBe("image/jpeg");
+    expect(noteFileContentType({ name: "memo.docx", type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })).toBeNull();
+    expect(noteFileProblem({ name: "memo.docx", size: 10 })).toMatch(/PDFs, photos/);
+  });
+
+  it("the marker tooltip counts files, and says nothing extra when there are none", () => {
+    expect(mapNoteTooltip({ title: "Falcon development", files: [f("a"), f("b")] })).toBe("Falcon development · 2 files");
+    expect(mapNoteTooltip({ title: "Falcon development", files: [f("a")] })).toBe("Falcon development · 1 file");
+    expect(mapNoteTooltip({ title: "Gate" })).toBe("Gate");
+  });
+
+  it("only keys the save stopped listing are released (added and kept ones are not)", () => {
+    expect(droppedNoteFileKeys([f("a"), f("b")], [f("b"), f("c")])).toEqual(["u1/map-notes/a/a.pdf"]);
+    expect(droppedNoteFileKeys([], [f("a")])).toEqual([]);
+  });
+});
+
+/* Owner pick 2026-12-18 ("ship a": one "+ Attach" menu, File / Map) — a MAP attachment is a site
+ * plan laid on the ground; the note only points at its site_plan_overlays row. */
+describe("attached maps", () => {
+  const anchor = { kind: "pin", lat: 29.78, lon: -95.81 };
+  const file = { id: "a", key: "u1/map-notes/a/a.pdf", name: "a.pdf", size: 10, type: "application/pdf", addedAt: null };
+  const map = { id: "map-o1", kind: "map", overlayId: "o1", name: "Falcon concept site plan", addedAt: "2026-12-18T00:00:00Z" };
+
+  it("a map entry survives normalize and the row round-trip next to a file", () => {
+    const out = normalizeNoteFiles([file, map]);
+    expect(out).toHaveLength(2);
+    expect(out[1]).toEqual(map);
+    expect(isNoteMap(out[1])).toBe(true);
+    expect(isNoteMap(out[0])).toBe(false);
+    const row = mapNoteToRow({ ...emptyMapNote(anchor), body: "x", files: [file, map] });
+    expect(rowToMapNote({ ...row, id: "n", user_id: "u", anchor_kind: "pin", lat: 29.78, lon: -95.81 }).files).toEqual([file, map]);
+  });
+
+  it("a map entry with no overlay id or name is dropped, and stray fields are never kept", () => {
+    expect(normalizeNoteFiles([{ kind: "map", name: "x" }, { kind: "map", overlayId: "o2" }])).toEqual([]);
+    expect(normalizeNoteFiles([{ kind: "map", overlayId: "o3", name: " Plan ", key: "evil", url: "https://x" }]))
+      .toEqual([{ id: "map-o3", kind: "map", overlayId: "o3", name: "Plan", addedAt: null }]);
+  });
+
+  it("noteMapEntry names the map after the plan's title, then its file, never blank", () => {
+    const now = new Date("2026-12-18T12:00:00Z");
+    expect(noteMapEntry({ id: "o1", docTitle: "Falcon concept", sourceFileName: "f.pdf" }, now))
+      .toEqual({ id: "map-o1", kind: "map", overlayId: "o1", name: "Falcon concept", addedAt: "2026-12-18T12:00:00.000Z" });
+    expect(noteMapEntry({ id: "o2", docTitle: "", sourceFileName: "plan.pdf" }, now).name).toBe("plan.pdf");
+    expect(noteMapEntry({ id: "o3" }, now).name).toBe("Site plan");
+  });
+
+  it("a note holding only a map can be saved", () => {
+    expect(validateMapNote({ ...emptyMapNote(anchor), files: [map] })).toEqual([]);
+  });
+
+  it("the tooltip counts maps and files apart", () => {
+    expect(mapNoteTooltip({ title: "Falcon", files: [map] })).toBe("Falcon · 1 map");
+    expect(mapNoteTooltip({ title: "Falcon", files: [map, file, { ...file, id: "b", key: "k2" }] })).toBe("Falcon · 1 map, 2 files");
+    expect(mapNoteTooltip({ title: "Falcon", files: [map, { ...map, id: "m2", overlayId: "o2" }] })).toBe("Falcon · 2 maps");
+  });
+
+  it("removing a map never releases any stored bytes (a map has none)", () => {
+    expect(droppedNoteFileKeys([file, map], [file])).toEqual([]);
+    expect(droppedNoteFileKeys([file, map], [map])).toEqual(["u1/map-notes/a/a.pdf"]);
   });
 });
