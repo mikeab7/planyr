@@ -373,8 +373,8 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // request). Falls back to the bump's own style if the host isn't in the list.
   const styleEl = (el.dogEar && nb && nb.styleEl) || el;
   const st0 = elStyle(styleEl, settings);
-  // B2671421 — on an EXPORT pass (lf.sheet; the screen frame has sheet:false) a trailer row prints in its truck court's paving colours, no hatch.
-  const tpl = lf && lf.sheet && el.type === "trailer" ? trailerPrintLook(st0, nb && nb.courtSides, nb && nb.courtEl, settings) : null;
+  // B2671421/B2671422 — a trailer row draws in its truck court's paving colours, no hatch, on screen AND on the sheet (constraint #73).
+  const tpl = el.type === "trailer" ? trailerPrintLook(st0, nb && nb.courtSides, nb && nb.courtEl, settings) : null;
   const st = tpl ? tpl.st : st0;
   const fillOp = st.fillOpacity ?? 1;
   const texFill = st.pattern ? `url(#pat-${st.pattern})` : st.hatch ? "url(#pat-landscape)" : null;
@@ -936,7 +936,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     if (roadTrim) roadTrim.lines.forEach(([a, b], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`ta${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="8 6" />); });
     else ts.aisles.forEach((a, i) =>
       parts.push(<line key={`ta${i}`} x1={tl.x} y1={tl.y + (a.y0 + a.y1) / 2 * ppf} x2={tl.x + w} y2={tl.y + (a.y0 + a.y1) / 2 * ppf} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="8 6" />));
-    // B2671421 — print only: where the row meets its truck court the dividing line is "barely there". A court-coloured strip
+    // B2671421/B2671422 — where the row meets its truck court the dividing line is "barely there". A court-coloured strip
     // first hides the two full-weight edges that meet there (the row's outline and the court's own), then one faint hairline.
     if (tpl && tpl.sides.length) tpl.sides.forEach((sd, i) => parts.push(trailerDividerPx(`tdv${i}`, sd, tl, ppf, w, h, Math.max(rectStrokeW, tpl.courtWeight) * 1.3, tpl.courtFill, st.stroke, rectStrokeW * DIVIDER_W_K, DIVIDER_OPACITY, rectStrokeW / 2)));
   }

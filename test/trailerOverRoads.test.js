@@ -91,11 +91,11 @@ describe("sortElsForPaint — flat consumers (thumbnail, KMZ)", () => {
 describe("every surface agrees with the canvas", () => {
   it("thumbnail: the trailer path is emitted AFTER the road path (red on main)", () => {
     const svg = planThumbnailSvg({ id: "s", parcels: [], els: [trailer, road] });
-    expect(svg.indexOf("#e3d4b2")).toBeGreaterThan(svg.indexOf("#9eabb7")); // TYPE.trailer.fill after TYPE.road.fill
+    expect(svg.indexOf("#d5d9de")).toBeGreaterThan(svg.indexOf("#9eabb7")); // TYPE.trailer.fill (court grey, B2671422) after TYPE.road.fill
   });
   it("thumbnail: with no road the trailer is unchanged", () => {
     const svg = planThumbnailSvg({ id: "s", parcels: [], els: [trailer, building] });
-    expect(svg).toContain("#e3d4b2");
+    expect(svg).toContain("#d5d9de");
   });
   it("KMZ: the trailer placemark is written after the road's", () => {
     const f = siteToFeatures({ parcels: [], els: [trailer, road], measures: [], settings: {} }, (p) => [p.x, p.y], {});

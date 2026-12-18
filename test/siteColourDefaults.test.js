@@ -9,7 +9,7 @@ const NEW = {
   parking: ["#d6e5f2", "#7f9fbb"],
   road: ["#9eabb7", "#66737f"],
   sidewalk: ["#f7f6f2", "#b4b1a6"],
-  trailer: ["#e3d4b2", "#b09a6c"],
+  trailer: ["#d5d9de", "#8f99a3"],   // B2671422: trailer parking is court paving grey (constraint #73)
   landscape: ["#bcd3a6", "#7f9a63"],
 };
 
@@ -25,7 +25,7 @@ describe("palette A defaults", () => {
   }
   it("none of the retired colours remain as a default", () => {
     const all = JSON.stringify([TYPE, ELEMENT_DEFAULT_PAINT]).toLowerCase();
-    for (const old of ["#d6d1c7", "#9a9384", "#cdd7dd", "#7d949e", "#b9b4a8", "#7c786d", "#eceae3"]) expect(all).not.toContain(old);
+    for (const old of ["#d6d1c7", "#9a9384", "#cdd7dd", "#7d949e", "#b9b4a8", "#7c786d", "#eceae3", "#e3d4b2", "#b09a6c"]) expect(all).not.toContain(old);
   });
 });
 
