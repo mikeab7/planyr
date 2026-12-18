@@ -342,12 +342,12 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
     for (const c of cells) { if (state.get(`${c.band}:${c.k}`) === "keep") run.push(c); else flush(); }
     flush();
   }
-  const removed = [], islandCells = [], keptCells = [], kept = [];
+  const removed = [], islandCells = [], keptCells = [], kept = [], manualKept = [];
   for (const c of lay.cells) {
     const st = state.get(`${c.band}:${c.k}`);
     if (st === "keep") { keptCells.push(cellPath(c)); kept.push(c); continue; }
     if (st === "manual") {                                         // the owner's island: the layout already left it out of the count, so it is never `removed`
-      if (!touched.has(`${c.band}:${c.k}`) && insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings)) { keptCells.push(cellPath(c)); islandCells.push(cellPath(c)); }
+      if (!touched.has(`${c.band}:${c.k}`) && insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings)) { keptCells.push(cellPath(c)); islandCells.push(cellPath(c)); manualKept.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }); }
       continue;
     }
     removed.push({ band: c.band, k: c.k });
@@ -386,6 +386,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
   return {
     roadIds: keepOuts.map((k) => k.roadId), removed, crosses: crosses.map(({ x0, x1, y0, y1 }) => ({ x0, x1, y0, y1 })),
     lot: lotP.map(fromPath), paved, islands: islandsP.map(fromPath), lines,
+    islandTrees: manualKept.filter((c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, islandsP.map(fromPath))),   // the owner's island cells that survive as planting (a connecting aisle or a cut-off piece can take one): the canvas plants one tree in each (constraint #72)
     bufferPaths, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
   };
 }
