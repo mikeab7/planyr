@@ -33,6 +33,8 @@
 /* The attributes the canvas render stamps so the export path can reason about a measurement without
  * re-deriving anything. Exported as constants so the renderer, the enforcement pass and the tests
  * can never drift onto three different spellings. */
+import { endSlashTicks } from "../../../shared/markup/dimensionTicks.js";
+
 export const MEASURE_GROUP_ATTR = "data-measure";        // on the measurement's outer <g> — carries its id
 export const MEASURE_MODE_ATTR = "data-measure-mode";    // line | polyline | area | count
 export const MEASURE_VERTEX_ATTR = "data-measure-vertex"; // an editing disc — must never reach a sheet
@@ -62,27 +64,9 @@ export const terminatedMode = (mode) => TERMINATED_MODES.includes(mode);
  * @returns [{x1,y1,x2,y2}, …] — 0, 1 or 2 ticks (a degenerate end contributes none)
  */
 export function terminatorTicks(pts, { halfPx = TERMINATOR_HALF_PX } = {}) {
-  if (!Array.isArray(pts) || pts.length < 2 || !(halfPx > 0)) return [];
-  const n = pts.length;
-  // Each end, paired with its inboard neighbour so the tick can be set against the run's direction.
-  const ends = [[pts[0], pts[1]], [pts[n - 1], pts[n - 2]]];
-  const out = [];
-  for (const [p, q] of ends) {
-    if (!p || !q) continue;
-    const dx = q.x - p.x, dy = q.y - p.y;
-    const len = Math.hypot(dx, dy);
-    if (!(len > 0)) continue; // coincident points — no direction to set a tick against
-    const ux = dx / len, uy = dy / len;
-    // Rotate the run direction by 45°: the classic drafting tick, which reads as a terminator at
-    // any orientation (a perpendicular bar can disappear into a parallel neighbour).
-    const c = Math.SQRT1_2;
-    const tx = ux * c - uy * c, ty = ux * c + uy * c;
-    out.push({
-      x1: p.x - tx * halfPx, y1: p.y - ty * halfPx,
-      x2: p.x + tx * halfPx, y2: p.y + ty * halfPx,
-    });
-  }
-  return out;
+  // Constraint #77 (2026-12-18): the 45° slash is now the ONE end mark for every measurement, on the
+  // canvas as well as the sheet — the geometry lives in src/shared/markup/dimensionTicks.js.
+  return endSlashTicks(pts, halfPx);
 }
 
 /**
