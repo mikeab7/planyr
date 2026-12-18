@@ -356,6 +356,9 @@
   --scroll-thumb-hover:  #b3bcc9;
   --rail-scroll-thumb:   #7A8494;
   --rail-scroll-track:   #E1E6ED;
+  /* Look I (2026-12-18): every right-rail tool rests as one filled button (text --chrome-text on it ≥ 12:1). */
+  --rail-tool-fill:       #DCE1E8;
+  --rail-tool-fill-hover: #CDD3DC;
   --scroll-track-border: #F3F5F8;
   --kbd-bg:   #e7ebf1;
   --kbd-text: #565E6E;
@@ -508,6 +511,8 @@
   --scroll-thumb-hover:  #4c5260;
   --rail-scroll-thumb:   #6B7384;
   --rail-scroll-track:   #1A1D25;
+  --rail-tool-fill:       #1F232C;
+  --rail-tool-fill-hover: #2A2F3A;
   --scroll-track-border: #14161B;
   --kbd-bg:   #262A33;
   --kbd-text: #CAD0DA;
@@ -768,7 +773,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
   .left-rail::-webkit-scrollbar-thumb, .left-rail::-webkit-scrollbar-thumb:hover { background: var(--rail-scroll-thumb); border: 0; border-radius: 4px; }
 }
 @supports (-moz-appearance: none) { .left-rail { scrollbar-width: thin; scrollbar-color: var(--rail-scroll-thumb) var(--rail-scroll-track); } }
-.rail-hdr { display: flex; align-items: center; gap: 8px; height: 12px; line-height: 1; margin: 22px 0 4px; padding: 0 0 0 var(--rail-hdr-inset, 7px);
+.rail-hdr { display: flex; align-items: center; gap: 8px; height: 12px; line-height: 1; margin: 19px 0 1px; padding: 0 0 0 var(--rail-hdr-inset, 7px);
   font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--chrome-muted); }
 .rail-hdr::after { content: ""; flex: 1; height: 1px; background: var(--chrome-divider); }
 .rail-scroll > .rail-hdr:first-child { margin-top: 4px; }
@@ -777,10 +782,24 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .rail-scroll .rbtn:hover .rbtn-hint, .rail-scroll .rbtn:focus-visible .rbtn-hint { opacity: 1; }
 /* The ▾ column: every caret is the same box, right-aligned inside its pill. */
 .rail-caret { display: inline-block; width: 12px; text-align: center; flex: none; }
-.rail-pill-val { font-size: 10.5px; letter-spacing: 0; white-space: nowrap; }
-.rail-split { border-radius: 8px; }
+/* The tool's current setting sits right after its name, inside the LEFT (arming) button — never in the ▾. */
+.rail-main-text { min-width: 0; white-space: nowrap; }
+.rail-main-val { display: inline-flex; align-items: center; vertical-align: baseline; margin-left: 0.3em; white-space: nowrap; }
+/* Measure's value is its mode SYMBOL: centre it on the text and keep it inside the line so the row stays every other row's height. */
+.rail-main-val:has(> svg) { vertical-align: middle; height: 1em; }
+/* LOOK I (owner, 2026-12-18, "ship I"): EVERY tool is the same filled button, with or without a ▾. A split row's
+   wrapper carries the fill and both halves sit transparent on it, with the ▾ INSIDE the button's right end and no
+   divider; each half still lights up on its own when pointed at. Armed = the whole button is accent; menu open =
+   ONE ring round the whole button (never a ring on one half). The setting above is the name's own type: it sets
+   no size, weight or colour of its own, so it can never come out smaller, greyer or lower than the name. */
+.rail-scroll .rbtn:hover:not(:disabled):not(.on) { background: var(--rail-tool-fill-hover) !important; }
+.rail-split-pill { position: relative; }
+.rail-split { border-radius: 8px; background: var(--rail-tool-fill); }
 .rail-split.on { background: var(--accent); }
 .rail-split.on > .rbtn { background: transparent !important; }
+.rail-split:not(.on) > .rbtn:not(:hover) { background: transparent !important; }
+.rail-split .rbtn[aria-expanded="true"] { border-color: transparent !important; }
+.rail-split:not(.on):has(> .rbtn[aria-expanded="true"]) { box-shadow: inset 0 0 0 1px var(--chrome-muted); }
 .rail-split .rbtn:focus-visible { position: relative; z-index: 1; }
 
 /* dropdown menus (floating panels) */

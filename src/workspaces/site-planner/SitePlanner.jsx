@@ -245,7 +245,7 @@ import { remapBondRefs, carryHostRoleTags } from "./lib/bondRemap.js";
 import { SETBACK_CHIP, setbackChipPlateW, setbackChipSpawn, numEditBox } from "./lib/numEditBox.js";
 import NumEditField from "./components/NumEditField.jsx";
 import { RailSplit, RailHeading } from "./components/RailSplit.jsx";
-import { roadPill, roadDrawSpec, roadDrawLabel, parkingPill, buildingPill, RAIL } from "./lib/toolRailModel.js";
+import { roadPill, roadDrawSpec, roadDrawLabel, parkingPill, buildingPill, fmtStall, RAIL } from "./lib/toolRailModel.js";
 import { usePalette } from "../../shared/theme/ThemeProvider.jsx";
 import { NUM_FONT, TABULAR_NUMS } from "../../shared/theme/typography.js";
 import { pickInMarquee, hasSelMod, nextSelection } from "../../shared/markup/selection.js";
@@ -17949,10 +17949,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // measured at 27px tall against Apple's 44px / Material's 48dp floor. `minHeight` (not just more
     // padding) is what actually guarantees the floor — a caret sibling overrides this padding to 0
     // (see the `▾` buttons below) and would otherwise stay tiny. Desktop is untouched.
-    padding: narrow ? "12px 10px" : `5px 4px 5px ${RAIL.rowPadL}px`, minHeight: narrow ? 44 : undefined,
+    // Look I: right padding 2 (was 4) so a plain row and a split row's name half are ONE shape (signature budget).
+    padding: narrow ? "12px 10px" : `5px 2px 5px ${RAIL.rowPadL}px`, minHeight: narrow ? 44 : undefined,
     fontSize: FONT_SIZE.control, borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap",
+    // Look I (owner, 2026-12-18, "ship I"): EVERY tool rests as the same filled button, whether or not
+    // it has a ▾, so Detention Pond and Easement read as the same kind of thing. A split row's two
+    // halves go transparent and the wrapper `.rail-split` carries this same fill (index.css).
     border: `1px solid ${open ? PAL.chromeMuted : "transparent"}`, fontFamily: "inherit",
-    background: active ? PAL.ember : (open ? "var(--hover-chrome)" : "transparent"),
+    background: active ? PAL.ember : (open ? "var(--hover-chrome)" : "var(--rail-tool-fill)"),
     color: active ? PAL.onAccent : PAL.chromeInk,
     fontWeight: active ? 650 : 500,
     boxShadow: "none", // NEW-1 (right rail): an armed row is one FLAT shape — no drop shadow
@@ -18111,6 +18115,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // the live app, not guessed): --font-md 11.5px text, a ~22-23px row (padding + line-height), the
   // panel-tier radius (RADIUS.lg — "a surface that CONTAINS other things"). Shared by every
   // right-click menu in the file (parcel/map/vertex/overlay/element), so the fix is one place.
+  // Look I (2026-12-18) — a menu row's setting token ("SL", "12′×53′"), pushed to the row's right end in
+  // the row's own type (same size, colour and weight as the row text; never a smaller grey tag).
+  const menuToken = { marginLeft: "auto", paddingLeft: 10, whiteSpace: "nowrap" };
   const menuItem = (on) => ({ display: "block", width: "100%", textAlign: "left", padding: "5px 10px", fontSize: FONT_SIZE.control, lineHeight: 1.15, borderRadius: RADIUS.sm, cursor: "pointer", border: "none", background: on ? PAL.accentSoft : "transparent", color: PAL.ink, fontFamily: "inherit", fontWeight: on ? 650 : 500 });
   // NEW-1 (B1239328) — the Land tab's empty-state "spelled out" add-method row: menuItem's shape
   // (used inside the ＋ Add dropdown) plus a border, since these render directly on the panel
@@ -23900,7 +23907,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         {/* right-side tool rail — dark chrome. On phones it overlays the canvas
             (slide-in from the right) instead of permanently eating 168px (B113). */}
         {narrow && mobileTools && <div onClick={() => setMobileTools(false)} style={{ position: "absolute", inset: 0, order: 2, zIndex: 1200, background: "rgba(20,18,15,0.35)" }} />}
-        <div className="dark-scroll rail-scroll" style={{ width: narrow ? 200 : 168, flex: "none", order: 3, background: PAL.chrome, borderLeft: `1px solid ${PAL.chromeLine}`, display: "flex", flexDirection: "column", gap: 3, padding: narrow ? "4px 11px 13px" : `4px ${RAIL.padR}px 13px ${RAIL.padL}px`, "--rail-hdr-inset": narrow ? "11px" : `${RAIL.rowPadL + 1}px`,
+        <div className="dark-scroll rail-scroll" style={{ width: narrow ? 200 : 168, flex: "none", order: 3, background: PAL.chrome, borderLeft: `1px solid ${PAL.chromeLine}`, display: "flex", flexDirection: "column", gap: RAIL.flexGap, padding: narrow ? "4px 11px 13px" : `4px ${RAIL.padR}px 13px ${RAIL.padL}px`, "--rail-hdr-inset": narrow ? "11px" : `${RAIL.rowPadL + 1}px`,
           overflowY: "auto", minHeight: 0,
           position: narrow ? "absolute" : "relative", right: 0, top: 0, bottom: narrow ? 0 : undefined,
           zIndex: narrow ? 1205 : 30,
@@ -23991,7 +23998,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               rowStyle={rbtn(tool === "measure", measureMenu)} onMain={() => selectTool("measure")} expanded={measureMenu}
               mainProps={{ "aria-pressed": tool === "measure", title: `Measure — starts ${measureModeLabel(measureMode)}, your last mode` }}
               onCaret={() => setMeasureMenu((o) => !o)} caretLabel={`Measure mode: ${measureModeLabel(measureMode)}`}
-              value={<MenuIcon id={measureMode} size={13} />} valueTitle={`Measure mode: ${measureModeLabel(measureMode)} · click to change`} pillTestid="rail-measure-mode-pill"
+              value={<MenuIcon id={measureMode} size={13} />} valueTitle={`Measure mode: ${measureModeLabel(measureMode)} · ▾ to change`} pillTestid="rail-measure-mode-pill"
               caretProps={{ "data-measure-mode-current": measureMode }} />
             {/* NEW-4 (B849587) — `below-right`, anchored on the WHOLE split control: the panel's
                 right edge lands under the caret's own right edge (the control actually pressed),
@@ -24018,13 +24025,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       <RailSplit icon={<ToolIcon id={{ cross: "buildingCross", single: "buildingSingle", none: "buildingNone" }[bp.kind]} />} label="Building" narrow={narrow} active={tool === "building"}
                         rowStyle={rbtn(tool === "building", buildingMenu)} onMain={() => selectTool("building")} expanded={buildingMenu}
                         mainProps={{ "aria-pressed": tool === "building" }}
-                        onCaret={() => setBuildingMenu((o) => !o)} caretLabel={bp.aria} valueTitle={bp.title} />
+                        onCaret={() => setBuildingMenu((o) => !o)} caretLabel={bp.aria} value={bp.text} valueTitle={bp.title} />
                     );
                   })()}
                   <AnchoredMenu open={buildingMenu} onClose={() => setBuildingMenu(false)} anchorRef={buildingAnchor} placement="below-right" width={200} panelStyle={menuPanel}>
                     <div style={{ fontSize: 10.5, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, padding: "4px 8px 6px" }}>Dock layout</div>
+                    {/* Look I (2026-12-18): each row carries the SAME token the rail shows after "Building"
+                        (SL / CD), so the rail's setting visibly comes from this list. */}
                     {[["single", "Single-load (1 side)"], ["cross", "Cross-dock (2 sides)"], ["none", "No docks"]].map(([k, label]) => (
-                      <button key={k} style={menuItem(buildingDock === k)} onClick={() => { setBuildingDock(k); selectTool("building"); setBuildingMenu(false); }}>{label}</button>
+                      <button key={k} style={{ ...menuItem(buildingDock === k), display: "flex", alignItems: "center" }} onClick={() => { setBuildingDock(k); selectTool("building"); setBuildingMenu(false); }}>
+                        {label}{buildingPill(k).text && <span data-menu-token="1" style={menuToken}>{buildingPill(k).text}</span>}
+                      </button>
                     ))}
                   </AnchoredMenu>
                 </div>
@@ -24053,11 +24064,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {/* Car's own row-preset rows, then Trailer's single entry — one flat list, no
                       divider between the two sub-options (see change 2 of the rail redesign). */}
                   <AnchoredMenu open={parkingMenu} onClose={() => setParkingMenu(false)} anchorRef={parkingAnchor} placement="below-right" width={248} panelStyle={menuPanel}>
-                    <div style={{ fontSize: 10.5, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, padding: "4px 8px 6px" }}>Car parking</div>
+                    {/* Look I (2026-12-18): the car stall and the trailer stall the rail can show after
+                        "Parking" are printed on their own rows here, so "Parking 9′×18′" reads as a
+                        choice from this list. */}
+                    <div style={{ fontSize: 10.5, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, padding: "4px 8px 6px", display: "flex", alignItems: "center" }}>Car parking{fmtStall(settings.stallW, sd) && <span data-menu-token="1" style={{ ...menuToken, textTransform: "none", letterSpacing: 0, fontWeight: 500, fontSize: FONT_SIZE.control }}>{fmtStall(settings.stallW, sd)}</span>}</div>
                     {[["free", "Free draw (any size)"], ["single", `Single row (${sd}′ + ${ai}′ = ${sd + ai}′ deep)`], ["double", `Double row (${sd}′ + ${ai}′ + ${sd}′ = ${sd * 2 + ai}′ deep)`]].map(([k, label]) => (
                       <button key={k} style={menuItem(tool === "parking" && parkingRows === k)} onClick={() => { setParkingKind("car"); setParkingRows(k); selectTool("parking"); setParkingMenu(false); }}>{label}</button>
                     ))}
-                    <button style={menuItem(tool === "trailer")} onClick={() => { setParkingKind("trailer"); selectTool("trailer"); setParkingMenu(false); }}>Trailer parking</button>
+                    <button style={{ ...menuItem(tool === "trailer"), display: "flex", alignItems: "center" }} onClick={() => { setParkingKind("trailer"); selectTool("trailer"); setParkingMenu(false); }}>Trailer parking{fmtStall(settings.trailerW, settings.trailerL) && <span data-menu-token="1" style={menuToken}>{fmtStall(settings.trailerW, settings.trailerL)}</span>}</button>
                   </AnchoredMenu>
                 </div>
               );
