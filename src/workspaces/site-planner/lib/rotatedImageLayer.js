@@ -10,6 +10,7 @@
  */
 import L from "leaflet";
 import { clipPathValueForCrop } from "../../../shared/overlay/overlayCrop.js";
+import { reportClientEvent } from "../../../shared/telemetry/clientErrors.js";
 
 const PANE = "sitePlanOverlayPane";
 
@@ -160,8 +161,40 @@ export function createRotatedImageLayer(map) {
   };
   let pendingCrop = null;
 
+  // STALE-AFTER-ZOOM SELF-CHECK (owner 2026-12-18, "zooming in and out when I've already placed the site plan … it looks like
+  // this": the plan drawn at several times its true size while its own selection frame sat at the true size). A zoom leaves the
+  // image on an eased CSS transition, and anything that stops that transition short of its end (a stalled frame, an interrupted
+  // gesture, a transition cancelled by a later write) leaves the picture parked on a stale matrix with nothing ever rewriting it.
+  // Once the map has been still for SETTLE_MS, compare what the browser is ACTUALLY drawing with where the corners say the plan
+  // belongs; if they disagree, snap it to the right place with no easing and report it once (client_errors `overlay-stale-transform`)
+  // so the cause can be read off a real occurrence (STANDING RULE #2: instrument it AND heal it, never close it on a null).
+  const SETTLE_MS = 450;
+  let settleTimer = null, reported = false;
+  const settleCheck = () => {
+    settleTimer = null;
+    if (!corners || !imgW || !imgH || img.style.display === "none" || !img.isConnected) return;
+    let want;
+    try { want = matrixFor((ll) => map.latLngToLayerPoint(ll)); } catch (_) { return; }
+    const nums = (m) => (String(m).match(/-?[\d.]+(?:e[-+]?\d+)?/gi) || []).map(Number);
+    const w = nums(want);
+    const g = nums(getComputedStyle(img).transform);
+    if (w.length !== 6 || w.some((v) => !Number.isFinite(v))) return;
+    const off = g.length !== 6 || g.some((v, i) => !Number.isFinite(v) || Math.abs(v - w[i]) > (i < 4 ? 1e-3 : 1.5));
+    if (!off) return;
+    img.style.transition = "none";
+    img.style.transform = want;
+    void img.offsetWidth;
+    img.style.transition = "";
+    if (!reported) {
+      reported = true;
+      try { reportClientEvent("overlay-stale-transform", "site plan overlay was parked off its place after a zoom", { want: want.slice(0, 120), got: String(getComputedStyle(img).transform).slice(0, 120), zoom: map.getZoom(), vw: window.innerWidth, vh: window.innerHeight }); } catch (_) { /* telemetry must never throw into the map */ }
+    }
+  };
+  const armSettle = () => { if (settleTimer) clearTimeout(settleTimer); settleTimer = setTimeout(settleCheck, SETTLE_MS); };
+
   map.on("move zoom viewreset", update);
   map.on("zoomanim", onZoomAnim);
+  map.on("zoomend moveend", armSettle);
 
   const onImgClick = (e) => {
     if (!clickHandler) return;
@@ -185,6 +218,8 @@ export function createRotatedImageLayer(map) {
     destroy() {
       map.off("move zoom viewreset", update);
       map.off("zoomanim", onZoomAnim);
+      map.off("zoomend moveend", armSettle);
+      if (settleTimer) clearTimeout(settleTimer);
       img.removeEventListener("load", update);
       img.removeEventListener("pointerdown", onImgPointerDown);
       img.removeEventListener("click", onImgClick);
