@@ -103,7 +103,7 @@ describe("toolRailModel — left inset: headings sit on the icon column; a thin 
   });
 });
 
-describe("tool rail: the setting sits LEFT with the tool name, the ▾ stands alone; look I — every tool the same button (owner constraint #73, 2026-11-26/30, 2026-12-18)", () => {
+describe("tool rail: the setting sits LEFT with the tool name, the ▾ stands alone; look I — every tool the same button (owner constraint #74, 2026-11-26/30, 2026-12-18)", () => {
   const root = new URL("../", import.meta.url);
   const split = readFileSync(new URL("src/workspaces/site-planner/components/RailSplit.jsx", root), "utf8");
   const css = readFileSync(new URL("src/index.css", root), "utf8");
