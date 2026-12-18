@@ -850,14 +850,30 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         islandsNode = <g key="islands" data-testid="park-island" data-el-id={el.id} pointerEvents="none">{art}</g>;   // painted after the stall lines, so a tree reads on top
       }
     }
+    /* Stall striping as painted (owner, 2026-12-18): a stall has NO line across its aisle mouth ("that doesn't even actually exist"), and a run that ends at an
+     * island has no end stripe there (the island's curb is the edge, so no sliver of stripe shows past its round nose). A run is drawn as its back line(s) plus the
+     * end walls that do not touch an island; an edge counts as an aisle mouth when an aisle of this field starts or ends on it. */
+    const stripeOld = typeof globalThis !== "undefined" && globalThis.__planyrStallStripe === "old";   // TEMP (mockup captures): today's closed boxes
+    const onAisle = (yy) => cs.aisles.some((a) => Math.abs(a.y0 - yy) < 1e-6 || Math.abs(a.y1 - yy) < 1e-6);
+    const runOutlineD = (b, i, k0, k1) => {
+      const X0 = tl.x + k0 * b.pitch * ppf, X1 = tl.x + (k1 + 1) * b.pitch * ppf, Y0 = tl.y + b.y * ppf, Y1 = tl.y + (b.y + b.depth) * ppf;
+      const isl = cs.islands || new Set();
+      const d = [];
+      if (!onAisle(b.y)) d.push(`M${X0},${Y0}H${X1}`);
+      if (!onAisle(b.y + b.depth)) d.push(`M${X0},${Y1}H${X1}`);
+      if (!isl.has(k0 - 1)) d.push(`M${X0},${Y0}V${Y1}`);
+      if (!isl.has(k1 + 1)) d.push(`M${X1},${Y0}V${Y1}`);
+      return d.join("") || "M0,0";
+    };
     cs.bands.forEach((b, i) => {
       const lean = b.dir * b.slantDx; // angled stalls lean toward their aisle
       const runs = clipSet && clipSet.size ? keptRuns(b.n, clipSet, i) : [{ k0: 0, k1: b.n - 1 }];
       runs.forEach(({ k0, k1 }, ri) => {
         const bandX = k0 * b.pitch, bandW = (k1 - k0 + 1) * b.pitch;
         const key = runs.length === 1 && k0 === 0 ? `b${i}` : `b${i}r${ri}`;
-        parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth },
-          <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
+        parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth }, stripeOld
+          ? <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />
+          : <path key={key} d={runOutlineD(b, i, k0, k1)} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
         for (let k = k0 + 1; k <= k1; k++) {
           const x = tl.x + k * b.pitch * ppf;
           const seg = [x, tl.y + b.y * ppf, x + lean * ppf, tl.y + (b.y + b.depth) * ppf];
@@ -883,8 +899,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         if (k1 < k0) return;
         const bandX = k0 * ts.tw, bandW = (k1 - k0 + 1) * ts.tw;
         const key = runs.length === 1 && k0 === 0 ? `tb${i}` : `tb${i}r${ri}`;
-        parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth },
-          <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
+        parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth }, stripeOld
+          ? <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />
+          : <path key={key} d={runOutlineD(b, i, k0, k1)} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
         for (let k = k0 + 1; k <= k1; k++) {
           const x = tl.x + k * ts.tw * ppf;
           const seg = [x, tl.y + b.y * ppf, x, tl.y + (b.y + b.depth) * ppf];
