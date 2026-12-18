@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 
+// source-scan: the casing is JSX inside a 20k-line component; no pure seam to call, so guard the attribute text.
 // A line at 0% opacity must vanish: its dark casing (halo) takes the same opacity as the line.
 const src = fs.readFileSync("src/workspaces/site-planner/SitePlanner.jsx", "utf8");
 const tag = (id) => src.split("\n").find((l) => l.includes(`data-testid="${id}"`)) || "";
