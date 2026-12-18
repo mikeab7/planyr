@@ -1209,7 +1209,10 @@ html[data-notes-typing="1"] [data-testid="help-report-fab"] { display: none !imp
  * wider halo would steal their edges). Visible size unchanged. */
 @media (pointer: coarse) {
   [data-header-zone] button { position: relative; }
-  [data-header-zone] button::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+  /* 2026-12-18 (B2671348): not on a `.tap-target` button, which already has its own CENTRED 44x44 box;
+     mixing the two kept `.tap-target`'s centring shift with this rule's left/right, so a crumb's hit
+     area slid half its width to the LEFT and stole taps from the module dropdown beside the logo. */
+  [data-header-zone] button:not(.tap-target)::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
 }
 
 

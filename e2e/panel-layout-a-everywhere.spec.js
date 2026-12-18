@@ -11,7 +11,7 @@
  * Run: npx playwright test e2e/panel-layout-a-everywhere.spec.js
  */
 import { test, expect } from "@playwright/test";
-import { armPlannerHooks } from "./helpers.js";
+import { armPlannerHooks, openModule } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
 const SITE_ID = "e2e-panel-layout-a-all";
@@ -57,9 +57,8 @@ async function boot(page, { theme = "dark", width = 320, viewport = { width: 150
     localStorage.setItem("planarfit:leftWidth", String(w));
   }, [SITE_ID, site, theme, width]);
   await page.goto("/");
-  const tab = page.getByTestId("module-tab-site-planner").filter({ visible: true });
-  await tab.waitFor({ state: "visible", timeout: 20_000 });
-  await expect(async () => { await tab.click({ timeout: 3_000 }); await expect(canvas(page)).toBeVisible({ timeout: 3_000 }); }).toPass({ timeout: 30_000 });
+  await openModule(page, "site-planner");
+  await expect(canvas(page)).toBeVisible({ timeout: 30_000 });
   await page.waitForFunction(() => !!window.__plannerView, null, { timeout: 20_000 });
   await page.waitForTimeout(1500);
 }

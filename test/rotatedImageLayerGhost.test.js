@@ -20,11 +20,14 @@ describe("rotatedImageLayer never paints an unplaced image", () => {
   });
 });
 
-describe("rotatedImageLayer heals a plan parked off its place after a zoom (2026-12-18)", () => {
-  it("re-checks the drawn matrix once the map is still, snaps it un-eased and reports it", () => {
-    expect(src).toMatch(/map\.on\("zoomend moveend", armSettle\)/);
-    expect(src).toMatch(/getComputedStyle\(img\)\.transform/);
-    expect(src).toMatch(/overlay-stale-transform/);
-    expect(src).toMatch(/map\.off\("zoomend moveend", armSettle\)/);
+describe("rotatedImageLayer stays with the ground through a zoom (2026-12-18)", () => {
+  it("ignores move/zoom rewrites while a zoom animation is in flight, so only the gesture's target drives the ease", () => {
+    expect(src).toMatch(/const onMove = \(\) => \{ if \(map\._animatingZoom\) return;/);
+    expect(src).toMatch(/map\.on\("move zoom viewreset", onMove\)/);
+    expect(src).toMatch(/map\.off\("move zoom viewreset", onMove\)/);
+  });
+  it("starts the ease explicitly from what is on screen (Web Animations), cancelled when the zoom ends", () => {
+    expect(src).toMatch(/img\.animate\(\[\{ transform: from \}/);
+    expect(src).toMatch(/zoomAnim\.cancel\(\)/);
   });
 });

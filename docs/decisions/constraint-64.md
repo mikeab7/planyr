@@ -36,3 +36,14 @@ The rule now:
 - Tall windows keep the row-2 module tabs; only the crumb spacing changes there. Phones are unchanged except the crumb spacing (whether phones get a switcher was left open).
 
 Guards: `test/shortChromeHeader.test.js` (switcher after the BrandMark and before the breadcrumb, exactly once), `test/crumbScope.test.js` (one `CRUMB_PAD` on all three segments, no flat floor on the Schedule crumb).
+
+
+## Amendment 2026-12-18 — phones get the dropdown too (B2671348)
+
+Owner, answering whether phones get the switcher: "Phones should have the switcher or like a drop down, but we don't need to list it left to right of all the tools. But our phones have a drop down, so we don't waste all that space."
+
+- On the narrow (phone) layout, `phoneSwitcher = narrow && showModuleTabs && !singleRow` renders the SAME `ModuleSwitcher` right after the logo in its `compact` form (module icon + ▾, `tap-target` 44x44 hit box, accessible name "<Module> — switch module"). The sideways-scrolling row of module tabs is not rendered on phones.
+- With the tabs gone, row 2 holds only the module's own actions; when there are none (`row2HasContent` false, watched by a MutationObserver) row 2 folds away and returns as soon as an action renders.
+- Food's own one-row mode and routes without module tabs are unchanged; desktop and tablet widths keep the tab row (or the short-window one-row header).
+- Fixed alongside: on a coarse pointer the header's row-height halo (`[data-header-zone] button::after`) no longer applies to `.tap-target` buttons, whose own centred box combined with it slid a crumb's hit area half its width to the left, over the dropdown.
+- Tests: `test/shortChromeHeader.test.js`; e2e helper `openModule` uses the dropdown where there are no tabs.

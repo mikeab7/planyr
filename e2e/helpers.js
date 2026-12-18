@@ -53,7 +53,7 @@ export async function signIn(page) {
   // so this works deploy-independently. (The auth-submit testid stays for explicit future use.)
   await pwField.press("Enter");
   // Signed-in: the email field is gone and the app chrome shows the module tabs.
-  await expect(moduleTab(page, "site-planner")).toBeVisible({ timeout: 15_000 });
+  await expect(moduleNav(page, "site-planner")).toBeVisible({ timeout: 15_000 });
 }
 
 /* The ACTIVE workspace's module tab. Keep-alive keeps every visited workspace mounted —
@@ -63,18 +63,40 @@ export function moduleTab(page, moduleId) {
   return page.getByTestId(`module-tab-${moduleId}`).filter({ visible: true });
 }
 
-/* Switch to a workspace module by its tab. moduleId is the internal id
+/* The one-row header (short mouse window) and phones (2026-12-18, B2671348) show ONE module
+ * dropdown beside the logo instead of the tab row. Its button names the module it is on. */
+export function moduleSwitcher(page) {
+  return page.getByTestId("module-switcher").filter({ visible: true });
+}
+
+/* Either the module's tab or the module dropdown, whichever this window size shows. */
+export function moduleNav(page, moduleId) {
+  return moduleTab(page, moduleId).or(moduleSwitcher(page)).first();
+}
+
+/* Switch to a workspace module. moduleId is the internal id
  * ("site-planner" | "doc-review" | …) — the user-facing label may differ ("Review").
+ * Uses the tab where the window shows tabs, the dropdown beside the logo where it does not
+ * (phones, short mouse windows).
  *
  * A transient overlay (a post-sign-in "cloud on"/sync toast, or a closing auth-panel backdrop)
  * can briefly sit over the header tabs and intercept the click. Retry the whole click→verify
  * until the tab actually becomes current, rather than failing on the first interception. */
 export async function openModule(page, moduleId) {
   const tab = moduleTab(page, moduleId);
-  await tab.waitFor({ state: "visible", timeout: 20_000 });
+  const sw = moduleSwitcher(page);
+  await moduleNav(page, moduleId).waitFor({ state: "visible", timeout: 20_000 });
   await expect(async () => {
-    await tab.click({ timeout: 3_000 });
-    await expect(tab).toHaveAttribute("aria-current", "page", { timeout: 3_000 });
+    if (await tab.count()) {
+      await tab.click({ timeout: 3_000 });
+      await expect(tab).toHaveAttribute("aria-current", "page", { timeout: 3_000 });
+      return;
+    }
+    if ((await sw.getAttribute("data-active-module", { timeout: 3_000 })) !== moduleId) {
+      await sw.click({ timeout: 3_000 });
+      await page.getByTestId(`module-switch-${moduleId}`).filter({ visible: true }).click({ timeout: 3_000 });
+    }
+    await expect(sw).toHaveAttribute("data-active-module", moduleId, { timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
 }
 
