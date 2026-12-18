@@ -169,7 +169,7 @@ import { BinBackRow } from "../../shared/ui/menuBin.jsx";
 import { mapNoteMarkerSvg, mapNoteMarkerSize, NOTE_MARKER_COLOR } from "../../shared/mapNotes/lib/mapNoteMarkerIcon.js";
 import { noteTargetLabel, selectionLabel, composerBox, panToFitRect, keyboardInset } from "../../shared/mapNotes/lib/noteTarget.js";
 import { sitePinSvg, pinHitBox, pinHtml, PIN_KEYLINE_R } from "../../shared/mapNotes/lib/mapPinSymbol.js";
-import { emptyMapNote, mapNoteTooltip } from "../../shared/mapNotes/lib/mapNotes.js";
+import { emptyMapNote, mapNoteTooltip, notesByOverlayId } from "../../shared/mapNotes/lib/mapNotes.js";
 import { fetchAllMapNotes, insertMapNote, updateMapNote, deleteMapNote } from "../../shared/mapNotes/lib/mapNotesStore.js";
 // B834580 — the SAME time-sliced-paint primitive B802400 round 5 built for the contour layer
 // (terrainLayers.js). REUSED, not reimplemented: this module owns only the pure "where to split a
@@ -961,9 +961,40 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // and a card only exists when a plan does, so the reachability question answers itself.
   // Meaningless zoomed all the way out — a site plan is building-scale detail.
   const SITE_PLAN_MIN_ZOOM = 15;
+  // True once SitePlansSection (the Records tab) has reported its list this session.
+  const [sitePlansLoaded, setSitePlansLoaded] = useState(false);
+  /* A map attached to a note draws WITH the note (owner, 2026-12-18: "i placed the site plan after clicking
+   * attach map on the falcon note but it doesnt seem to pair to the note"). Every other plan has always
+   * reached the map through SitePlansSection, which mounts only with the Records tab, so after a reload a
+   * note's plan stayed off the map until someone opened Records. Read the plan list ONCE (the same
+   * read-only fetch SitePlansSection does) as soon as any note carries a map, and until the Records tab
+   * takes over draw just the plans the notes point at. Nothing is written here. */
+  const noteMapIds = useMemo(() => {
+    const ids = new Set();
+    for (const n of editingNote ? [...mapNotes, editingNote] : mapNotes) {
+      for (const f of (n && n.files) || []) if (f && f.kind === "map" && f.overlayId) ids.add(f.overlayId);
+    }
+    return ids;
+  }, [mapNotes, editingNote]);
+  const [notePlanPool, setNotePlanPool] = useState(null); // every plan, read once; null = not read yet
+  const anyNoteMap = noteMapIds.size > 0; // a boolean, so typing in the open note never restarts the read
+  useEffect(() => {
+    if (sitePlansLoaded || notePlanPool || !anyNoteMap) return undefined;
+    let live = true;
+    import("../../shared/sitePlans/lib/sitePlanOverlayStore.js").then(({ fetchAllOverlays }) => fetchAllOverlays()).then(({ data, error }) => {
+      if (!live) return;
+      if (error) { console.warn("[mapNotes] plan list read failed:", error.message || error); return; }
+      setNotePlanPool(data || []);
+    }).catch((e) => console.warn("[mapNotes] plan list read failed:", e));
+    return () => { live = false; };
+  }, [sitePlansLoaded, notePlanPool, anyNoteMap]);
+  const drawnSitePlanOverlays = useMemo(
+    () => (sitePlansLoaded ? sitePlanOverlays : (notePlanPool || []).filter((o) => noteMapIds.has(o.id))),
+    [sitePlansLoaded, sitePlanOverlays, notePlanPool, noteMapIds]
+  );
   const visibleSitePlanOverlays = useMemo(
-    () => (zoom != null && zoom < SITE_PLAN_MIN_ZOOM ? [] : sitePlanOverlays),
-    [sitePlanOverlays, zoom]
+    () => (zoom != null && zoom < SITE_PLAN_MIN_ZOOM ? [] : drawnSitePlanOverlays),
+    [drawnSitePlanOverlays, zoom]
   );
   // B1167712-B1167714 (NEW-1/2/3) — the site plan panel no longer renders as a standalone list;
   // it shows the ONE plan the currently-open comp's site owns, right where that comp is (see
@@ -979,7 +1010,6 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
   // Map notes "+ Attach ▾ → Map" (owner pick 2026-12-18): SitePlansSection's note API (start the
   // ordinary site-plan upload for a note, show/hide a plan, read the list). Null until it mounts.
   const noteMapApiRef = useRef(null);
-  const [sitePlansLoaded, setSitePlansLoaded] = useState(false);
   // NEW-6 (bug fix, 2026-09-27) — "+ Site plan" → "Place on map" with no project chosen used to
   // mint a tracked ("market record") site asynchronously with nothing here ever learning its id,
   // so the Records rail never focused the just-placed plan's own card (its "Adjust" reachable
@@ -4287,31 +4317,34 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       () => { onAbandon && onAbandon(); onError && onError("Couldn't open the site plan upload — open the Records tab on the left and try again."); },
     );
   };
+  // The note a plan is attached to, for the plan's Records row ("On note …"), and opening it from there.
+  const noteByOverlayId = useMemo(() => notesByOverlayId(mapNotes), [mapNotes]);
+  const noteForOverlay = (overlayId) => noteByOverlayId.get(overlayId) || null;
+  const openNoteById = (noteId) => {
+    const n = mapNotes.find((x) => x.id === noteId);
+    if (!n) return;
+    const cur = editingNoteRef.current;
+    if (cur && cur.id !== noteId) return; // never silently swap or drop the open composer (NEW-1, 2026-10-08)
+    if (!cur) setEditingNote(n);
+    const a = anchorDisplayLatLon(n.anchor);
+    const map = mapRef.current;
+    if (a && map) map.panTo([a.lat, a.lon]);
+  };
   const cancelNoteMap = () => { if (noteMapApiRef.current) noteMapApiRef.current.cancelUpload(); };
   // What the note card shows for a map row: unknown until the plan list has been read once.
+  // The plan a note's map row points at, from whichever list has been read: the Records tab's, else the note read.
+  const noteMapPlan = (entry) => (sitePlansLoaded
+    ? overlaysById[entry.overlayId] || null
+    : (notePlanPool || []).find((o) => o.id === entry.overlayId) || null);
   const noteMapState = (entry) => {
-    if (!sitePlansLoaded) return { known: false, visible: false, exists: true };
-    const o = overlaysById[entry.overlayId];
+    if (!sitePlansLoaded && !notePlanPool) return { known: false, visible: false, exists: true };
+    const o = noteMapPlan(entry);
     return { known: true, exists: !!o, visible: !!(o && o.visible) };
   };
-  // A note that carries maps opens with their real state on its eyes: if the plan list has not been
-  // read yet this session (the Records tab never opened), read it once — the SAME read
-  // SitePlansSection does, into the same mirror it reports into; nothing is written here.
-  const noteHasMaps = !!(editingNote?.files || []).some((f) => f && f.kind === "map");
-  useEffect(() => {
-    if (!noteHasMaps || sitePlansLoaded) return undefined;
-    let live = true;
-    import("../../shared/sitePlans/lib/sitePlanOverlayStore.js").then(({ fetchAllOverlays }) => fetchAllOverlays()).then(({ data, error }) => {
-      if (!live || error) return;
-      setSitePlanOverlays((prev) => (prev && prev.length ? prev : data));
-      setSitePlansLoaded(true);
-    }).catch((e) => console.warn("[mapNotes] plan list read failed:", e));
-    return () => { live = false; };
-  }, [noteHasMaps, sitePlansLoaded]);
   const MAP_GONE = "This map was deleted, or it isn't shared with you.";
   // Show it: make it visible if it was hidden, then fly there. Answers an error sentence or null.
   const showNoteMap = (entry) => new Promise((resolve) => {
-    const known = sitePlansLoaded ? overlaysById[entry.overlayId] : null;
+    const known = noteMapPlan(entry);
     if (known && known.visible) { zoomToOverlay(known); resolve(null); return; }
     runWithSitePlans(async (api) => {
       const list = await api.ensureLoaded();
@@ -4332,6 +4365,19 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
       const { error } = await api.setVisible(entry.overlayId, false);
       resolve(error ? `Couldn't hide ${entry.name} — try again.` : null);
     }, () => resolve("Couldn't reach the site plans — open the Records tab on the left and try again."));
+  });
+
+  // Save renamed a map on a note: rename the site plan itself, so Records and the note agree.
+  const renameNoteMaps = (list) => new Promise((resolve) => {
+    runWithSitePlans(async (api) => {
+      const plans = await api.ensureLoaded();
+      for (const { overlayId, name } of list) {
+        if (!(plans || []).some((x) => x.id === overlayId)) continue; // a deleted plan keeps only the note's name
+        const { error } = await api.rename(overlayId, name);
+        if (error) { resolve(`The note is saved, but the site plan couldn't be renamed to ${name} — try again.`); return; }
+      }
+      resolve(null);
+    }, () => resolve("The note is saved, but the site plans couldn't be reached to rename — open the Records tab and try again."));
   });
 
   /* NEW-1 — THE THREE VERBS. One table, read by the decide bar's buttons AND by the Enter key, so
@@ -4979,6 +5025,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                 mapState={noteMapState}
                 onShowMap={showNoteMap}
                 onHideMap={hideNoteMap}
+                onRenameMaps={renameNoteMaps}
               />
             </Suspense>
           </div>
@@ -5723,6 +5770,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                     active={sitesPanelOpen && panelTab === "comp"}
                     projects={sites}
                     onOverlaysChange={(list) => { setSitePlanOverlays(list); setSitePlansLoaded(true); }}
+                    noteForOverlay={noteForOverlay}
+                    onOpenNote={openNoteById}
                     suggestPlacement={suggestPlacement}
                     activeOverlayId={activeOverlayId}
                     onActivateOverlay={selectOverlay}

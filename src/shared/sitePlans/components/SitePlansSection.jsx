@@ -261,7 +261,7 @@ function emptyFlow() {
  * Module scope (MODULE-SCOPE-COMPONENTS). */
 function OverlayRow({
   o, last, adjustOpen, onOpenAdjust, onRename, rasterFailed, duplicateCount, onZoomToOverlay,
-  pinning, onStartPin, onStopPin, onConfirmChangePage, onDelete,
+  pinning, onStartPin, onStopPin, onConfirmChangePage, onDelete, onNote, onOpenNote,
 }) {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(o.docTitle || "");
@@ -321,6 +321,15 @@ function OverlayRow({
             <RecordLink onClick={() => onZoomToOverlay(o)} disabled={!placed} testId="comp-record-zoom-to"
               title={placed ? "Zoom the map to this plan" : "Not placed on the map yet — open ⋮ → Adjust to place it"}>Zoom to</RecordLink>
           </div>
+          {/* Owner, 2026-12-18: a map attached from a note "doesnt seem to pair to the note" — the plan's row says
+              which note it is on, and opens that note. */}
+          {onNote && (
+            <div data-testid="comp-record-document-note" style={{ ...RECORD_BODY, color: "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              On note{" "}
+              <RecordLink onClick={() => onOpenNote && onOpenNote(onNote.id)} testId="comp-record-document-open-note"
+                title="Open the note this plan is attached to">{onNote.title}</RecordLink>
+            </div>
+          )}
         </div>
         <div style={{ position: "relative", flex: "none" }}>
           <button ref={menuAnchorRef} onClick={() => setMenuOpen((v) => !v)} aria-label="More actions" title="More actions" style={{
@@ -489,7 +498,7 @@ function OverlayScaleSection({ o, calib, scaleMsg, onSetScale, onPick, onCancel,
 function SitePlanAdjustPanel({
   o, isActive, onActivate, onDeactivate,
   onSetOpacity, onOpacityCommit, onSetRotation, onToggleVisible, onToggleLocked, onStartCrop,
-  teams, onShareTeam, isOwner, onClose, scale,
+  teams, onShareTeam, isOwner, onClose, scale, onNote, onOpenNote,
 }) {
   // B1134753 NEW-20 — "rotation needs a way to type an exact value." `null` = not editing (show
   // the live stored value); a string while the field has focus, so a half-typed "12." isn't
@@ -517,6 +526,12 @@ function SitePlanAdjustPanel({
     }}>
       <div style={{ flex: "none", padding: "7px 10px 5px", fontSize: FONT_SIZE.control, fontWeight: 700, color: "var(--text-primary)", borderBottom: "1px solid var(--border-default)" }}>
         Adjust site plan
+        {/* 2026-12-18 owner: a plan placed from a Map note "doesnt seem to pair to the note" — say which note it is on. */}
+        {onNote && (
+          <div data-testid="site-plan-adjust-note" style={{ ...metaText, fontWeight: 400, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            On note{" "}<RecordLink onClick={() => onOpenNote && onOpenNote(onNote.id)} testId="site-plan-adjust-open-note" title="Open the note this plan is attached to">{onNote.title}</RecordLink>
+          </div>
+        )}
       </div>
       <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "8px 10px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
@@ -633,6 +648,9 @@ export default function SitePlansSection({
   onStopPinOnOverlay, pinningOverlayId,
   commitPlacementRef, dropIntakeRef, onRejectFile, onCompPositionsChanged, rasterFailedIds,
   onZoomToOverlay,
+  // Map notes "+ Attach ▾ → Map": `noteForOverlay(id)` → { id, title } of the note a plan is attached to (or
+  // null); `onOpenNote(noteId)` opens that note on the map. Both owned by MapFinder, which holds the notes.
+  noteForOverlay, onOpenNote,
   // NEW-1 — the node inside the comps panel's scroll area the Documents section is portaled into, so the
   // record reads (and scrolls) as ONE panel; null before it mounts, in which case it renders inline.
   docsSlot = null,
@@ -978,6 +996,15 @@ export default function SitePlansSection({
       const after = latestOverlay(id);
       return { error: after && after.visible === visible ? null : new Error("not saved") };
     },
+    // Rename a plan from the note that lists it: the plan's own name (docTitle), one home.
+    rename: async (id, docTitle) => {
+      const o = latestOverlay(id);
+      if (!o) return { error: new Error("missing") };
+      if ((o.docTitle || "") === docTitle) return { error: null };
+      try { await patchAndReload(o, { docTitle }); } catch (e) { return { error: e }; }
+      const after = latestOverlay(id);
+      return { error: after && after.docTitle === docTitle ? null : new Error("not saved") };
+    },
     ensureLoaded: async () => (overlaysLoadedRef.current ? overlaysRef.current : (await reload()) || []),
   };
   useEffect(() => {
@@ -986,6 +1013,7 @@ export default function SitePlansSection({
       startUpload: (o) => latestApiRef.current.startUpload(o),
       cancelUpload: () => latestApiRef.current.cancelUpload(),
       setVisible: (id, v) => latestApiRef.current.setVisible(id, v),
+      rename: (id, name) => latestApiRef.current.rename(id, name),
       ensureLoaded: () => latestApiRef.current.ensureLoaded(),
     };
     return () => {
@@ -1487,6 +1515,8 @@ export default function SitePlansSection({
                 onStopPin={() => onStopPinOnOverlay?.()}
                 onConfirmChangePage={() => startChangePage(o)}
                 onDelete={() => { closeAdjust(); remove(o); }}
+                onNote={noteForOverlay ? noteForOverlay(o.id) : null}
+                onOpenNote={onOpenNote}
               />
             ))}
             {/* B1167712 (NEW-1, owner correction) — the way back for a plan nobody has attached anywhere,
@@ -1636,6 +1666,8 @@ export default function SitePlansSection({
         comes back exactly as it was after Done or Cancel). */}
     {adjustOpen && !cropTarget && focusedOverlay && mapHostRef?.current && createPortal(
       <SitePlanAdjustPanel o={focusedOverlay}
+        onNote={noteForOverlay ? noteForOverlay(focusedOverlay.id) : null}
+        onOpenNote={onOpenNote}
         isActive={activeOverlayId === focusedOverlay.id && overlayPlaced(focusedOverlay)}
         onActivate={async () => {
           if (!overlayPlaced(focusedOverlay)) {

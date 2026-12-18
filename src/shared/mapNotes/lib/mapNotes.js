@@ -79,6 +79,19 @@ export function mapNoteHeadline(note) {
   return "Untitled note";
 }
 
+/** Which note each site plan is attached to: overlayId → { id, title }. A plan placed from a note's
+ * "+ Attach → Map" names that note on its own Adjust panel and Records row (owner 2026-12-18: "it doesnt
+ * seem to pair to the note"). First note wins when two point at the same plan. */
+export function notesByOverlayId(notes) {
+  const m = new Map();
+  for (const n of notes || []) {
+    for (const f of (n && n.files) || []) {
+      if (isNoteMap(f) && f.overlayId && !m.has(f.overlayId)) m.set(f.overlayId, { id: n.id, title: mapNoteHeadline(n) });
+    }
+  }
+  return m;
+}
+
 /** Whether this note carries any text at all. An anchor with no text is a pin with nothing on it —
  * the editor refuses to SAVE one rather than writing an empty row nobody can find later. */
 export function mapNoteHasText(note) {
@@ -140,6 +153,44 @@ export function isNoteMap(entry) { return !!entry && entry.kind === "map"; }
 export function noteMapEntry(overlay, now = new Date()) {
   const name = String(overlay?.docTitle || overlay?.sourceFileName || "Site plan").trim() || "Site plan";
   return { id: `map-${overlay.id}`, kind: "map", overlayId: overlay.id, name, addedAt: now.toISOString() };
+}
+
+/** Longest name a note's file or map row keeps. */
+export const NOTE_FILE_NAME_MAX = 200;
+
+/** Rename one attached file or map in a note's draft list (owner 2026-12-18: "let me rename the file
+ * from the note … on right click, I should also be able to rename"). Only the DISPLAY name changes: a
+ * file's storage key stays put, so Open and Download still find the bytes. A blank name is refused
+ * (the old one stays); a file renamed without an extension keeps its old one, so it still opens.
+ * Answers { files, changed, name }. */
+export function renameNoteEntry(files, id, typed) {
+  const list = files || [];
+  const i = list.findIndex((f) => f && f.id === id);
+  if (i < 0) return { files: list, changed: false, name: null };
+  const cur = list[i];
+  let name = String(typed ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!name) return { files: list, changed: false, name: cur.name };
+  if (!isNoteMap(cur)) {
+    const ext = /\.[A-Za-z0-9]{1,8}$/.exec(cur.name || "");
+    if (ext && !/\.[A-Za-z0-9]{1,8}$/.test(name)) name += ext[0];
+  }
+  if (name.length > NOTE_FILE_NAME_MAX) name = name.slice(0, NOTE_FILE_NAME_MAX);
+  if (name === cur.name) return { files: list, changed: false, name };
+  const next = [...list];
+  next[i] = { ...cur, name };
+  return { files: next, changed: true, name };
+}
+
+/** The maps whose name changed between the saved list and the draft: [{ overlayId, name }]. A map's
+ * name is its site plan's own name (one home), so Save renames the plan too. */
+export function renamedNoteMaps(before, after) {
+  const was = new Map();
+  for (const f of before || []) if (isNoteMap(f) && f.overlayId) was.set(f.overlayId, f.name);
+  const out = [];
+  for (const f of after || []) {
+    if (isNoteMap(f) && f.overlayId && was.has(f.overlayId) && was.get(f.overlayId) !== f.name) out.push({ overlayId: f.overlayId, name: f.name });
+  }
+  return out;
 }
 
 /** A file name made safe for a storage key: no folders, no control or reserved characters, not
