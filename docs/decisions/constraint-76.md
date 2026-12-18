@@ -7,7 +7,7 @@ Michael, 2026-12-18 (thread "Use diagonal ticks on measurement ends"), with a sc
 As built:
 - One geometry, `src/shared/markup/dimensionTicks.js`: `endSlashTicks(pts, half)` puts a slash at 45° to the run, centred on each END point; both ends lean the same way, as drafted. An interior corner of a multi-segment length is not an end and gets none.
 - Site Planner Measure tool: a Length / Path length wears the slashes on the canvas as well as on an exported sheet (before, only the sheet had them; the canvas showed nothing at the ends unless selected). Area and Count are not lengths and get none.
-- Site Planner element dimensions (the red number on a building, paving, truck court, road): both ends are slashes (`DIM_SLASH_HALF`, sized by the same zoom→font scale as the number).
+- Site Planner element dimensions (the red number on a building, paving, truck court, road): both ends are slashes (`DIM_SLASH_HALF` = 6 label px, a touch longer than the old ±4 bar so the slash reads as clearly; sized by the same zoom→font scale as the number).
 - Review: distance and path-length markups end in slashes (interior corners keep their dot); the Dimension markup's witness ticks are slashes; the Stitcher's distance measure too.
 - Editable PDF: a length measurement is written with `/LE [/Slash /Slash]`, so a viewer that rebuilds the line from its dictionary (Bluebeam, Acrobat after an edit) keeps slashed ends; the appearance already carries the drawn 45° ticks.
 

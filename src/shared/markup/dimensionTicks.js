@@ -17,7 +17,7 @@
 
 /** Half-length of an element dimension's end slash (building / paving / truck court / road width), in
  *  LABEL px — multiply by the dimension's zoom→font scale `k`, exactly as its number is sized. */
-export const DIM_SLASH_HALF = 5;
+export const DIM_SLASH_HALF = 6;
 
 /** The slash at end point `p`, set against the run direction toward its inboard neighbour `q`.
  *  Returns {x1,y1,x2,y2} or null when the two points coincide (no direction to set it against). */
