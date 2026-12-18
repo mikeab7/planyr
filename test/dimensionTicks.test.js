@@ -1,9 +1,11 @@
+// source-scan: which renderer draws a measurement's end marks is JSX wiring across five surfaces with no lightweight mount path here; the geometry itself is tested directly above them.
 /* Constraint #76 (2026-12-18): every measurement END is the 45° architectural slash — the Measure
  * tool's lengths (canvas and sheet), the red element dimensions (building / paving / truck court /
  * road width) and Review's distance / dimension markups. A perpendicular bar across the line is gone. */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { plannerSource } from "./helpers/plannerSource.js";
 import { slashTickAt, endSlashTicks, DIM_SLASH_HALF } from "../src/shared/markup/dimensionTicks.js";
 
 const read = (p) => readFileSync(resolve(__dirname, p), "utf8");
@@ -63,7 +65,7 @@ describe("the end slash geometry", () => {
 describe("every measurement surface uses the ONE slash (no perpendicular bar left)", () => {
   const ER = read("../src/workspaces/site-planner/components/elementRender.jsx");
   const MR = read("../src/shared/markup/MarkupRenderer.jsx");
-  const SP = read("../src/workspaces/site-planner/SitePlanner.jsx");
+  const SP = plannerSource();
   const ST = read("../src/workspaces/doc-review/Stitcher.jsx");
   const PA = read("../src/workspaces/site-planner/lib/pdfAnnotations.js");
 
