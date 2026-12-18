@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "dark": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "light--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-17",
-        "approvedCommit": "5cc8b097e",
-        "note": "B2671417: setback ring is now the long 12/6 dash on every lot (re-authored after merging main, which re-baselined the same surfaces for dock stairs) [CI-authored by run 50184611175 on 5cc8b097edea20941f3246c0ebebec8269b4f69a]"
+        "approvedCommit": "184dcb870",
+        "note": "Parcel boundary/setback lines are thinner by default (2->1.5, 1.25->1) and their casing shrinks with the line (owner 2026-12-17, PR 3283); re-authored after merging #3282 [CI-authored by run 50187103298 on 184dcb87044ed15fb303d28d71ad1a1ae02d25c9]"
       }
     }
   }

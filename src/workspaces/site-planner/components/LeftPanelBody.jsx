@@ -11,6 +11,7 @@ import ParcelRequestLink from "./ParcelRequestLink.jsx";
 import { feetToLatLng } from "../lib/arcgis.js";
 import { apprRows, apprVal } from "../lib/appraisal.js";
 import { TYPE, typeStyle, toHex6, SETBACK_LINE } from "../lib/planStyle.js";
+import { LOOK_BUILTIN, LOOK_LIMITS } from "../lib/parcelLook.js";
 import ActionLink from "./ActionLink.jsx";
 import WatchOutChip from "./WatchOutChip.jsx";
 import YieldFooterDisclaimer from "./YieldFooterDisclaimer.jsx";
@@ -813,8 +814,8 @@ export const LeftPanelBody = memo(function LeftPanelBody({
               left={<ColorField value={toHex6(parcelStdValue("stroke") ?? PAL.parcel)} title="Outline color" seed={COLOR_SEED} {...colorCtl((v) => draftParcelStd({ stroke: v }), false)} />}
               right={parcelStdValue("fill") ? <ColorField value={toHex6(parcelStdValue("fill"))} title="Fill color" seed={COLOR_SEED} {...colorCtl((v) => draftParcelStd({ fill: v }), false)} /> : undefined}
             />
-            <PairedField label="Width"
-              left={<NumInput style={{ ...numInput, width: "100%" }} value={parcelStdValue("weight") ?? 2} min={0.5} step={0.5} coarse={2} onCommit={(n) => draftParcelStd({ weight: n })} />}
+            <PairedField label="Weight"
+              left={<NumInput style={{ ...numInput, width: "100%" }} value={parcelStdValue("weight") ?? LOOK_BUILTIN.boundary.weightPx} min={LOOK_LIMITS.weightPx.min} step={0.25} coarse={2} onCommit={(n) => draftParcelStd({ weight: n })} />}
             />
             <PairedField label="Pattern"
               left={<select value={parcelStdValue("dash") ?? "solid"} onChange={(e) => draftParcelStd({ dash: e.target.value })} style={{ ...numInput, width: "100%", cursor: "pointer" }}>{DASH_OPTIONS}</select>}
@@ -836,7 +837,7 @@ export const LeftPanelBody = memo(function LeftPanelBody({
                 {...colorCtl((v) => draftParcelStd({ sbStroke: v }), false)} />
             </Field>
             <Field label="Line weight">
-              <NumInput style={numInput} value={parcelStdValue("sbWeight") ?? SETBACK_LINE.weight} min={0.25} step={0.25} coarse={2} onCommit={(n) => draftParcelStd({ sbWeight: n })} />
+              <NumInput style={numInput} value={parcelStdValue("sbWeight") ?? SETBACK_LINE.weight} min={LOOK_LIMITS.weightPx.min} max={LOOK_LIMITS.weightPx.max} step={0.25} coarse={2} onCommit={(n) => draftParcelStd({ sbWeight: n })} />
             </Field>
             <Field label="Line style">
               <select value={parcelStdValue("sbDash") ?? SETBACK_LINE.dash} onChange={(e) => draftParcelStd({ sbDash: e.target.value })}

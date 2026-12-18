@@ -184,7 +184,8 @@ export const parcelDefaultStyle = (settings) => {
  *
  * `dashed` is a fixed long dash in screen pixels (see `setbackDashArray`), the same at every ordinary weight.
  */
-export const SETBACK_LINE = { weight: 1.25, dash: "dashed" };
+// 2026-12-17 thinner default (owner): 1.25 → 1, kept equal to LOOK_BUILTIN.setback.weightPx in parcelLook.js.
+export const SETBACK_LINE = { weight: 1, dash: "dashed" };
 
 const round3 = (n) => +n.toFixed(3);
 /**
