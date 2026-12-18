@@ -542,11 +542,14 @@ function roadSurfaceRingUncached(clean, width) {
  *
  * `cutters` are the dissolved pavement rings of the drive; with none, the full (uninterrupted) outline
  * comes back. Pure: world feet in, world feet out. */
-export function rectOutlineCutSegments(el, cutters, mouths) {
+export function rectOutlineCutSegments(el, cutters, mouths, edges) {   // `edges` [top, right, bottom, left] as rectBandOutlineCutPolylines; omitted = all four
   if (!el || el.points || !(el.w > 0) || !(el.h > 0) || typeof el.cx !== "number" || typeof el.cy !== "number") return [];
   const cs = rectCornersWorld(el, 0, 0, el.w, el.h);
   const out = [];
-  for (let e = 0; e < 4; e++) for (const seg of edgeInkPieces([cs[e], cs[(e + 1) % 4]], cutters, mouths)) if (seg.length >= 2) out.push(seg);
+  for (let e = 0; e < 4; e++) {
+    if (edges && !edges[e]) continue;
+    for (const seg of edgeInkPieces([cs[e], cs[(e + 1) % 4]], cutters, mouths)) if (seg.length >= 2) out.push(seg);
+  }
   return out;
 }
 /* NEW-1 (B1783376 ×3) — THE INK OF ONE EDGE of a field a drive tees into, with the drive's mouth taken out of it.
