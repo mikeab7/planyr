@@ -359,6 +359,7 @@ import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
 import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
 import { labelHaloStyle } from "./lib/labelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
+import { islandSpec, islandAreaOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
 import { DOGEAR_W, DOGEAR_D, dogEarGeom, dogEarSize, sidewalkSpanForBumps, isDogEarSide, isFlushWallLayer, wallKidPerp, wallKidAlong, hostAxisExtents, bumpsOfHost, extentFieldsFor, sideParkStack, repackFlushLayers } from "./lib/dogEar.js";
@@ -24763,6 +24764,48 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         </div>
                         {explodePiecesOf(selEl).length >= 2 &&
                           <button data-testid="split-parking" title="Explode this field into its individual stall rows + drive aisles" style={{ ...chip, width: "100%", marginTop: 2, marginBottom: 6 }} onClick={() => splitParkingRows(selEl)}>Split rows/aisles</button>}
+                        {/* Parking islands (owner pick 2026-12-16, layout B "Pick the kind"; constraint #72): MANUAL ONLY. None by default on every field; nothing
+                            reads a city rule. One box whose label and unit follow the kind, an ends checkbox, and a readout so the owner checks a code himself. */}
+                        {(() => {
+                          const isl = islandSpec(pc);
+                          const kind = isl ? isl.kind : "none";
+                          const writeIslands = (next) => { pushHistory(); setEls((a) => a.map((x) => x.id === selEl.id ? { ...x, cfg: { ...(x.cfg || {}), islands: next || undefined } } : x)); };
+                          const onKind = (k) => {
+                            if (k === "none") return writeIslands(null);
+                            const prev = (selEl.cfg && selEl.cfg.islands) || {};
+                            writeIslands({ ...prev, kind: k, value: prev.kind === k ? prev.value : ISLAND_KIND_DEFAULT[k], ends: prev.ends !== false });
+                          };
+                          const lab = { spacing: ["Most stalls in a run", ""], perRow: ["Islands per row", ""], percent: ["Islands as % of lot", "%"] }[kind];
+                          const nIsl = stallsInfo.islands ? stallsInfo.islands.size * stallsInfo.bands.length : 0;
+                          const islSf = islandAreaOf(stallsInfo);
+                          return (
+                            <>
+                              <div data-field-group="1" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+                                <span style={{ fontSize: 11.5, color: PAL.muted, flex: 1, minWidth: 0 }}>Islands</span>
+                                <select data-testid="park-islands-kind" aria-label="Parking islands" style={{ ...ROAD_SELECT_STYLE, width: "auto", flex: "0 1 190px" }} value={kind} onChange={(e) => onKind(e.target.value)}>
+                                  <option value="none">None</option>
+                                  <option value="spacing">Stalls between islands</option>
+                                  <option value="perRow">Islands per row</option>
+                                  <option value="percent">% of lot as islands</option>
+                                </select>
+                                <span style={{ width: UNIT_W, flex: "0 0 auto" }} />
+                              </div>
+                              {isl && specRow(lab[0], <NumInput testid="park-islands-value" ariaLabel="Island setting" style={specNum} value={isl.value} min={kind === "percent" ? 0.1 : 1} max={kind === "percent" ? 50 : 500} step={kind === "percent" ? 0.5 : 1}
+                                onCommit={(n) => { if (Number.isFinite(n) && n > 0) writeIslands({ ...selEl.cfg.islands, value: n }); }} />, lab[1])}
+                              {isl && (
+                                <label style={{ display: "flex", gap: 6, fontSize: 11.5, color: PAL.ink, cursor: "pointer", marginBottom: 6 }}>
+                                  <input type="checkbox" data-testid="park-islands-ends" checked={isl.ends} onChange={(ev) => writeIslands({ ...selEl.cfg.islands, ends: ev.target.checked })} /> Island at each row end
+                                </label>
+                              )}
+                              {isl && (
+                                <div data-testid="park-islands-readout" style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11, color: PAL.ink, marginBottom: 8, fontVariantNumeric: TABULAR_NUMS }}>
+                                  <span><b>{f0(nIsl)}</b> island{nIsl === 1 ? "" : "s"} · <b>{f0(islSf)}</b> SF</span>
+                                  <span><b>{area > 0 ? ((islSf / area) * 100).toFixed(1) : "0.0"}%</b> of lot</span>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                         <div style={{ marginTop: 4, marginBottom: 2 }}>
                           <div style={{ fontSize: 11.5, color: PAL.ink, marginBottom: 2 }}>Aisle side</div>
                           <div style={{ fontSize: 10.5, color: PAL.muted, marginBottom: 6 }}>{refCaption}</div>
