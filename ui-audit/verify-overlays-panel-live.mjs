@@ -82,11 +82,11 @@ try {
   const imgId = (await order())[0];
   check("a PDF and an image were added", !!pdfId && !!imgId && pdfId !== imgId, `${pdfId} / ${imgId}`);
   const pdfSub0 = await sub(pdfId), imgSub0 = await sub(imgId);
-  check("the PDF row reads 'PDF' (no scale on the row, 2026-12-16) or amber 'not scaled' (it depends on whether the sheet carried a scale note)", /^$|^not scaled/.test(pdfSub0), pdfSub0);
-  check("the IMAGE row shows NO ratio and says 'not scaled'", imgSub0 === "not scaled", imgSub0);
+  check("the PDF row carries no scale line and never 'not scaled' (constraint #78)", pdfSub0 === "", pdfSub0);
+  check("the IMAGE row shows NO ratio and never says 'not scaled' (constraint #78)", imgSub0 === "Image", imgSub0);
   await page.screenshot({ path: OUT + "overlays-live-1-added.png" });
 
-  // ---- 2. image: Trace a length clears the amber ----------------------------------------------------------------
+  // ---- 2. image: Trace a length (no amber, ever) ----------------------------------------------------------------
   await openRow(imgId);
   check("the image's Placement offers exactly Trace + Match (no Set scale, no ratio)", (await page.locator('[data-testid="overlay-scale-trace"]').count()) === 1 && (await page.locator('[data-testid="overlay-scale-set"]').count()) === 0 && (await page.locator('[data-testid="overlay-scale-ratio"]').count()) === 0);
   await page.locator('[data-testid="overlay-scale-trace"]').click(); await page.waitForTimeout(400);
@@ -96,7 +96,7 @@ try {
   const ne = page.locator("input.num-edit-field");
   if (await ne.count()) { await ne.fill("100"); await ne.press("Enter"); }
   await page.waitForTimeout(800);
-  check("Trace a length clears the amber (row and box)", (await sub(imgId)) !== "not scaled" && (await page.locator('[data-testid="overlay-not-scaled"]').count()) === 0, await sub(imgId));
+  check("after Trace a length nothing says 'not scaled' (row and panel, constraint #78)", (await sub(imgId)) === "Image" && (await page.locator('[data-testid="overlay-not-scaled"]').count()) === 0, await sub(imgId));
 
   // ---- 3. PDF: Set scale preset changes the ratio; reload keeps it ------------------------------------------------
   await openRow(pdfId);

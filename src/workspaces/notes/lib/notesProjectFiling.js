@@ -111,7 +111,7 @@ export function binProjectNotes(tree, projectId, { at = Date.now() } = {}) {
 /** Undo `binProjectNotes`: every bin entry tagged `withProject` = this project goes back to the top
  *  level, filed under the project again, in its old slot where that still exists. Entries a person
  *  binned by hand (no tag) stay in the bin. */
-export function restoreProjectNotes(tree, projectId) {
+export function restoreProjectNotes(tree, projectId, { at = Date.now() } = {}) {
   const pid = projectId == null ? null : String(projectId);
   const next = clone(tree && typeof tree === "object" ? tree : { v: 3, pages: [], trash: [] });
   if (!Array.isArray(next.pages)) next.pages = [];
@@ -128,8 +128,9 @@ export function restoreProjectNotes(tree, projectId) {
     const node = e.node;
     node.projectId = pid;
     delete node.orgScope;
-    const at = Number.isFinite(e.index) ? Math.max(0, Math.min(e.index, next.pages.length)) : next.pages.length;
-    next.pages.splice(at, 0, node);
+    node.restoredAt = at;   // rule 1b in mergeTrees: a restore newer than the bin entry wins the sync merge
+    const slot = Number.isFinite(e.index) ? Math.max(0, Math.min(e.index, next.pages.length)) : next.pages.length;
+    next.pages.splice(slot, 0, node);
   }
   return { tree: next, restored: back.length };
 }

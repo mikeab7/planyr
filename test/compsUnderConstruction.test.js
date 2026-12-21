@@ -119,9 +119,10 @@ describe("under-construction in the sheet, filters and map", () => {
     // search finds it by its status words
     expect(applyFilters([uc, lease], normalizeFilters({ q: "under construction" })).map((c) => c.id)).toContain("u1");
   });
-  it("has its own orange, dashed marker so it reads apart from every deal", () => {
-    expect(compMarkerColor("under_construction")).not.toBe(compMarkerColor("lease"));
-    expect(compMarkerSvg("under_construction")).toContain("stroke-dasharray");
+  it("shares the one building teal and reads apart by its barricade rim (constraint #79)", () => {
+    // Constraint #79: every building record is the ONE teal; a building going up reads apart by its barricade rim.
+    expect(compMarkerColor("under_construction")).toBe(compMarkerColor("lease"));
+    expect(compMarkerSvg("under_construction")).toContain("data-pin-barricade");
     expect(compMarkerSvg("lease")).not.toContain("stroke-dasharray");
   });
   it("the migration allows the type and adds the five columns, with RLS left to comps.sql", () => {

@@ -63,3 +63,56 @@ describe("restoreProjectNotes — and come back with it", () => {
     expect(restoreProjectNotes(fixture(), "gp").restored).toBe(0);
   });
 });
+
+// Measured live 2026-12-21: the tag was dropped by `migrate` (every read of the tree), so once any Notes
+// window re-saved the tree, restoring the project found nothing to bring back. Round-trip through the
+// real read path and the real sync merge, not in-memory trees.
+import { migrate } from "../src/workspaces/notes/lib/notesModel.js";
+import { mergeTrees } from "../src/workspaces/notes/lib/notesCloud.js";
+describe("the withProject tag survives the real read path and the sync merge", () => {
+  it("bin → stored JSON → migrate → restore brings the notes back", () => {
+    const { tree } = binProjectNotes(fixture(), "gp", { at: 1000 });
+    const reread = migrate(JSON.parse(JSON.stringify(tree)));
+    expect(reread.trash.filter((e) => e.withProject === "gp")).toHaveLength(2);
+    const { tree: back, restored } = restoreProjectNotes(reread, "gp");
+    expect(restored).toBe(2);
+    expect(back.pages.filter((p) => p.projectId === "gp").map((p) => p.id).sort()).toEqual(["a", "b"]);
+  });
+  it("a sync merge keeps the tag, so the other computer can restore them too", () => {
+    const { tree } = binProjectNotes(fixture(), "gp", { at: 1000 });
+    const merged = mergeTrees(migrate(fixture()), migrate(JSON.parse(JSON.stringify(tree))));
+    expect(restoreProjectNotes(migrate(merged), "gp").restored).toBe(2);
+  });
+});
+
+// Rule 1b, measured live 2026-12-21: restoring a deleted project put its note back, but the next sync
+// merged against the account's copy (which still held the bin entry) and "delete wins" binned it again.
+import { restoreNode } from "../src/workspaces/notes/lib/notesModel.js";
+describe("a restore newer than the bin entry survives the sync merge (rule 1b)", () => {
+  const binned = () => migrate(JSON.parse(JSON.stringify(binProjectNotes(fixture(), "gp", { at: 1000 }).tree)));
+  const live = (t) => t.pages.map((p) => p.id);
+  it("project restore: local restored, server still binned → stays restored, entry gone", () => {
+    const server = binned();
+    const local = migrate(JSON.parse(JSON.stringify(restoreProjectNotes(binned(), "gp", { at: 2000 }).tree)));
+    for (const [a, b] of [[local, server], [server, local]]) {
+      const m = migrate(mergeTrees(a, b));
+      expect(live(m)).toEqual(expect.arrayContaining(["a", "b"]));
+      expect(m.trash.some((e) => e.withProject === "gp")).toBe(false);
+      expect(m.trash.some((e) => e.id === "tr_hand")).toBe(true);   // an unrelated bin entry is untouched
+    }
+  });
+  it("a delete made AFTER the restore still wins", () => {
+    const restored = restoreProjectNotes(binned(), "gp", { at: 2000 }).tree;
+    const reDeleted = binProjectNotes(restored, "gp", { at: 3000 }).tree;
+    const m = migrate(mergeTrees(migrate(restored), migrate(reDeleted)));
+    expect(live(m)).not.toContain("a");
+    expect(live(m)).not.toContain("b");
+  });
+  it("the Notes bin's own Restore gets the same protection", () => {
+    const server = migrate(fixture());   // tr_hand is binned on the server
+    const local = migrate(JSON.parse(JSON.stringify(restoreNode(migrate(fixture()), "tr_hand", { at: 9 }).tree)));
+    const m = migrate(mergeTrees(local, server));
+    expect(live(m)).toContain("h");
+    expect(m.trash.some((e) => e.id === "tr_hand")).toBe(false);
+  });
+});

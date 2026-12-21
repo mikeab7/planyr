@@ -30,7 +30,7 @@ import {
   resolveCapTriangle, sortCompsByRecency, compDateLabel, anchorTeamConflict, compRecordSections, compBadgeLabel,
   UC_STATUSES, UC_DELIVERY_KINDS, AV_KINDS, convertDeliveredComp, convertTargetsFor, isSupplyType,
 } from "../lib/comps.js";
-import { compMarkerColor } from "../lib/compMarkerIcon.js";
+import CompPinGlyph from "./CompPinGlyph.jsx";
 import { resolveCompFocus, COMP_FOCUS_MISSING_NOTICE } from "../lib/compFocus.js";
 import { collectPartyNames } from "../lib/partySuggest.js";
 import PartyNameField from "./PartyNameField.jsx";
@@ -236,13 +236,13 @@ function MapPinIcon() {
  *  never a greyed-out one — owner: disabled buttons are not welcome). */
 export const compHasMapPoint = (comp) => !!(comp && comp.anchor && Number.isFinite(comp.anchor.lat) && Number.isFinite(comp.anchor.lon));
 
-function TypeChip({ type }) {
+function TypeChip({ type, comp = null }) {
   return (
     <span style={{
       display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10.5, fontWeight: 700,
       textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-secondary)",
     }}>
-      <span style={{ width: 8, height: 8, borderRadius: 2, background: compMarkerColor(type), transform: "rotate(45deg)" }} />
+      <CompPinGlyph comp={comp} type={type} />
       {TYPE_LABEL[type] || type}
     </span>
   );
@@ -282,7 +282,7 @@ export function CompRow({ comp, onOpen, overlaysById, compsRatePeriod, enabled =
         </span>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 3 }}>
-        <TypeChip type={comp.compType} />
+        <TypeChip type={comp.compType} comp={comp} />
         {primary && <span style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>{compHeadline(comp, compsRatePeriod)}</span>}
       </div>
     </button>
@@ -308,13 +308,15 @@ function TrashRow({ comp, overlaysById, onRestore, onPurge, compsRatePeriod, ena
 
 /* NEW-1 (site-record panel V1, owner-approved 2026-10-19) — the badge in the record's top row: a
  * small filled diamond and the deal-type word, in the brand green (the list rows keep TypeChip). */
-function RecordBadge({ type }) {
+function RecordBadge({ type, comp = null }) {
   return (
     <span data-testid="comp-record-badge" style={{
       display: "inline-flex", alignItems: "center", gap: 6, fontSize: FONT_SIZE.control, fontWeight: 700,
       textTransform: "uppercase", letterSpacing: "0.1em", color: isSupplyType(type) ? "var(--text-primary)" : "var(--accent-site-text)",
     }}>
-      <span aria-hidden="true" style={{ width: 8, height: 8, background: isSupplyType(type) ? compMarkerColor(type) : "var(--accent-site)", transform: "rotate(45deg)" }} />
+      {isSupplyType(type)
+        ? <CompPinGlyph comp={comp} type={type} />
+        : <span aria-hidden="true" style={{ width: 8, height: 8, background: "var(--accent-site)", transform: "rotate(45deg)" }} />}
       {compBadgeLabel(type)}
     </span>
   );
@@ -372,7 +374,7 @@ export function CompDetail({ comp, canEdit, onEdit, onConvert, onDelete, onBack,
       {/* Top row — the way back, and the deal-type badge. */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
         <RecordLink onClick={onBack} testId="comp-record-back">&larr; All comps</RecordLink>
-        <RecordBadge type={comp.compType} />
+        <RecordBadge type={comp.compType} comp={comp} />
       </div>
       {/* Title block — name, the location under it, the menu on the right; capped by a 2px dark rule. */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, paddingBottom: 10, borderBottom: "2px solid var(--text-primary)" }}>

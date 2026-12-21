@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "ba29ffc4e",
-        "note": "Map state lines and city names now share one canvas (PR 3315): same picture, but where a city name overlaps a state line the two are blended in one canvas instead of two, a rounding-level difference (worst channel 3 of 255) on 0.17% of map-landing pixels [CI-authored by run 50917366591 on ba29ffc4e4209dc4c4e5c5d4d0ef62f24d16fd10]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "ba29ffc4e",
-        "note": "Map state lines and city names now share one canvas (PR 3315): same picture, but where a city name overlaps a state line the two are blended in one canvas instead of two, a rounding-level difference (worst channel 3 of 255) on 0.17% of map-landing pixels [CI-authored by run 50917366591 on ba29ffc4e4209dc4c4e5c5d4d0ef62f24d16fd10]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "ba29ffc4e",
-        "note": "Map state lines and city names now share one canvas (PR 3315): same picture, but where a city name overlaps a state line the two are blended in one canvas instead of two, a rounding-level difference (worst channel 3 of 255) on 0.17% of map-landing pixels [CI-authored by run 50917366591 on ba29ffc4e4209dc4c4e5c5d4d0ef62f24d16fd10]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "ba29ffc4e",
-        "note": "Map state lines and city names now share one canvas (PR 3315): same picture, but where a city name overlaps a state line the two are blended in one canvas instead of two, a rounding-level difference (worst channel 3 of 255) on 0.17% of map-landing pixels [CI-authored by run 50917366591 on ba29ffc4e4209dc4c4e5c5d4d0ef62f24d16fd10]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "441d00f0c",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
       }
     }
   }
