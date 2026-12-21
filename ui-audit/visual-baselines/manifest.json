@@ -6,90 +6,90 @@
   "surfaces": {
     "map-landing": {
       "light": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "78f8719bc",
-        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "78f8719bc",
-        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       }
     },
     "site-planner-header": {
       "light": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "78f8719bc",
-        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "78f8719bc",
-        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       }
     },
     "site-planner-left-rail": {
       "light": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "78f8719bc",
-        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "78f8719bc",
-        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       }
     },
     "library": {
       "light": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "78f8719bc",
-        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "78f8719bc",
-        "note": "B2671424 constraint #76: element dimension ends are now 45° slashes (the building's red depth dimension on the Site Planner surfaces) [CI-authored by run 50393772866 on 78f8719bc2e39169e6d2085ff17aa5b5bc147fbf]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-18",
-        "approvedCommit": "7c4eae18d",
-        "note": "Look I tool rail (constraint #73), re-render after unifying row padding and Measure row height [CI-authored by run 50340424561 on 7c4eae18d35c854c6a759ffbbe1e22b62531f0de]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       }
     }
   }
