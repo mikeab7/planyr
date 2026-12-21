@@ -35,3 +35,5 @@ Colour directions A, C, D. A striped or hatched construction FILL. The little fl
 ## Code and guards
 
 `src/shared/comps/lib/compMarkerIcon.js` (`compPinState`, `compMarkerSvg`, `PIN`, `PIN_LEGEND`), `src/shared/comps/components/CompPinGlyph.jsx`, the pin key in `LayerPanel.jsx` (`SimpleCheckRow` `pinKey`). Tests: `test/compMarkerIcon.test.js`.
+
+**Pin key button (2026-12-21):** the ⓘ on the Comps row takes the row caret's box (`ROW_END_BTN` in `LayerPanel.jsx`) so the Map landing surface stays inside its control-signature budget; do not give it its own padding or height.
