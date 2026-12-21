@@ -226,3 +226,27 @@ function spreadOf(edges, signedTurn, edgeCount) {
   return hi - lo;
 }
 
+
+/* B2671429 — a chip never sits on an element's NAME (owner's Goose Creek PII-III, 2026-12-21: the "25′" chip on the top
+ * frontage landed on "50′ Trailer Parking · 146 trailers" and cut it off). The chip is selection chrome that paints ABOVE
+ * the site (NEW-4), so when its spot at the middle of its edge would cover a placed label it SLIDES ALONG ITS OWN EDGE to
+ * the nearest clear spot (middle first, then alternating outward), and only if no spot along the edge is clear does it stay
+ * at the middle. It never leaves its edge, so the run it edits is never ambiguous.
+ *
+ * @param anchorAt   (t) => {x,y} — the chip's screen centre at fraction t ∈ [0,1] along its anchor edge
+ * @param w, h       the chip plate's screen size
+ * @param obstacles  [{x,y,w,h}] top-left screen boxes of the placed labels
+ * @param pad        clearance between the plate and a label, px
+ * @returns {x,y} — the chosen centre
+ */
+export const CHIP_SLIDE_TS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88];
+export function clearChipAnchor(anchorAt, w, h, obstacles, pad = 3) {
+  const mid = anchorAt(0.5);
+  if (!Array.isArray(obstacles) || !obstacles.length) return mid;
+  const hits = (p) => obstacles.some((b) => b && p.x - w / 2 - pad < b.x + b.w && p.x + w / 2 + pad > b.x && p.y - h / 2 - pad < b.y + b.h && p.y + h / 2 + pad > b.y);
+  for (const t of CHIP_SLIDE_TS) {
+    const p = t === 0.5 ? mid : anchorAt(t);
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y) && !hits(p)) return p;
+  }
+  return mid;
+}

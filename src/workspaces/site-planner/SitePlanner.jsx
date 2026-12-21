@@ -302,7 +302,7 @@ import { edgeRuns, runSetbackValue, resizeRunLength } from "./lib/edgeRuns.js";
 // `cornerTurns` are the shared screen-space thinning used by BOTH the setback chips and the vertex
 // handles; `polylabel` puts the acreage badge at the parcel's visual centre instead of its
 // vertex average. All three are pure + unit-tested; see their module headers for the why.
-import { setbackChipRuns, setbackChipsVisible, CHIP_MIN_EDGE_PX, CHIP_MIN_SEP_PX, CHIP_MIN_GAP_PX } from "./lib/setbackChips.js";
+import { setbackChipRuns, setbackChipsVisible, clearChipAnchor, CHIP_MIN_EDGE_PX, CHIP_MIN_SEP_PX, CHIP_MIN_GAP_PX } from "./lib/setbackChips.js";
 // NEW-1 — the setback ring's inward offset (and the line-intersection primitive it is built on)
 // moved out of this file unchanged, so the buildable envelope a parcel's setbacks produce can be
 // proven in a unit test against real production geometry instead of only by rendering.
@@ -547,7 +547,7 @@ import { DeedInspector } from "./components/DeedInspector.jsx";
 import { courseLabelLayout, nameAnchor, nameShown } from "./lib/deedCourses.js";
 import { CURB_STROKE_MIN_PX, INLINE_LABEL_SPACING, centroid, dist, inlineLabelEls, labelPlaceOf, ringMinSpanFt, ringSpanFt } from "./lib/planRenderHelpers.jsx";
 import { NumInput } from "./components/NumInput.jsx";
-import { ElNode, DockMarksNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
+import { ElNode, ElDimNode, DockMarksNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
 import { bandSetter } from "./lib/bandSetter.js";
 import { FM_FILL_TYPES, ringHash, mitigationForFootprint, pondFloodFacts } from "./lib/floodFootprintMemo.js";
 import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, SEL_OUTLINE_GAP_PX, SEL_OUTLINE_W, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
@@ -19557,14 +19557,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
        B216 — correct on concave / L-shaped / flag lots, where "toward the centroid" threw a chip
        outside the lot). B1184: the step clears the PLATE, not a fixed distance, so a wide chip
        can't straddle the boundary and land on the OUTBOARD side-length dimension. */
-    const anchorForEdge = (ei, w = 22) => {
+    const anchorForEdgeAt = (ei, w, t) => {
       const a = selParcel.points[ei], b = selParcel.points[(ei + 1) % n];
       const am = f2p(a), bm = f2p(b);
-      const m = { x: (am.x + bm.x) / 2, y: (am.y + bm.y) / 2 };
-      const { sx, sy } = inwardScreenNormal(selParcel, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, b.x - a.x, b.y - a.y);
+      const m = { x: am.x + (bm.x - am.x) * t, y: am.y + (bm.y - am.y) * t };
+      const { sx, sy } = inwardScreenNormal(selParcel, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, b.x - a.x, b.y - a.y);
       const step = 6 + (Math.abs(sx) * w + Math.abs(sy) * CHIP_H) / 2;
       return { x: m.x + sx * step, y: m.y + sy * step };
     };
+    // B2671429 — slide along the edge off any placed element NAME (the chip paints above the site; it must not cut a label off).
+    const chipLabelBoxes = [...labelShow.values()].map((p) => p && p.box).filter(Boolean);
+    const anchorForEdge = (ei, w = 22) => clearChipAnchor((t) => anchorForEdgeAt(ei, w, t), w, CHIP_H, chipLabelBoxes);
     const edgeLenFt = (ei) => dist(selParcel.points[ei], selParcel.points[(ei + 1) % n]);
     // The candidate set differs by mode; the guards below are identical for both, so per-segment
     // mode is decluttered too (it was the worst case of all).
@@ -22272,6 +22275,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   dock stairs on each building's dock wall. Drawn AFTER the whole paint stack so a
                   truck court created after the building never covers them. Never clickable. */}
               {drawEls.map((el) => (el.type === "building" ? <DockMarksNode key={`dm-${el.id}`} el={el} f2p={f2p} settings={settings} nb={elNeighbors.get(el.id)} lf={labelFrame} /> : null))}
+              {/* B2671424 ×2 — the red depth / width dimensions, in paint order, AFTER the whole stack: an end slash is
+                  centred on the edge it measures, so drawn inside its own element half of it sat under whichever
+                  neighbour was created later and read as a hook. Same feature key as the element (renderElDim). */}
+              {[...elPaintItems.normal, ...elPaintItems.lifted].flatMap((it) => (it.kind === "el" ? [it.el] : it.members)).map((el) => (
+                <ElDimNode key={`dim-${el.id}`} el={el} f2p={f2p} isSel={sel?.kind === "el" && sel.id === el.id} tool={tool} settings={settings} H={elHandlers} nb={elNeighbors.get(el.id)} dimHidden={dimSuppressed?.has(el.id) || false} lf={labelFrame} />
+              ))}
               {/* NEW-4 — civil radius conflict flags. A corner the leg is too short to carry gets marked
                   ON THE PLAN, so a non-compliant turn can't hide until someone selects the road. Review
                   chrome: data-export="skip" keeps it out of the PDF a consultant receives. */}
