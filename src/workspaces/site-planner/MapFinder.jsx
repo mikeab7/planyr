@@ -159,7 +159,8 @@ import { cityNamesEffective, countiesCitiesOn } from "./lib/placeNamesSuppress.j
 import { setStateLineEmphasis } from "./lib/adminBoundaryGate.js";
 import { compHeadline } from "../../shared/comps/lib/comps.js";
 import { loadCompsRatePeriod } from "../../shared/comps/lib/compsRatePeriodPrefs.js";
-import { compMarkerSvg, compMarkerSize, compMarkerColor, compSelectedRingHtml } from "../../shared/comps/lib/compMarkerIcon.js";
+import { compMarkerSvg, compMarkerSize, compMarkerColor, compSelectedRingHtml, PIN_LEGEND } from "../../shared/comps/lib/compMarkerIcon.js";
+import CompPinGlyph from "../../shared/comps/components/CompPinGlyph.jsx";
 import { drawnCompsFor, compJumpNote, compJumpZoom, COMP_JUMP_NOTE_TEXT } from "../../shared/comps/lib/compMapJump.js";
 import { BinBackRow } from "../../shared/ui/menuBin.jsx";
 // B1372144 (map notes) — a note is a comp's ANCHOR with a note's payload. It reuses this file's
@@ -563,6 +564,9 @@ function RailTab({ label, count, active, onClick, title }) {
     </button>
   );
 }
+
+/* The Comps row's pin key (Imagery & Layers › Your Data, constraint #78): the legend rows from the ONE pin drawing. */
+const COMP_PIN_KEY = PIN_LEGEND.map((r) => ({ label: r.label, svg: compMarkerSvg(null, { size: 14, state: r.state }) }));
 
 /* The "Log supply" choice (Record info menu, owner-approved 2026-11-24): each is a comps-table type. */
 const SUPPLY_CHOICES = [
@@ -2681,7 +2685,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         const at = anchorDisplayLatLon(c.anchor); // inside its parcel, as centred as the margin allows (shapeCenter.js)
         if (showRecordOutlines) addRecordOutline(group, c.anchor, compMarkerColor(c.compType), sel, `comp:${c.id}`);
         const { size, anchor } = compMarkerSize(sel);
-        const icon = L.divIcon({ className: "map-comp-feature", html: compMarkerSvg(c.compType, { selected: sel }) + (sel ? compSelectedRingHtml(size[0]) : "") + pinStackHtml(pl, anchor, anchor[0]), iconSize: size, iconAnchor: placedAnchor(anchor, pl) });
+        const icon = L.divIcon({ className: "map-comp-feature", html: compMarkerSvg(c, { selected: sel }) + (sel ? compSelectedRingHtml(size[0]) : "") + pinStackHtml(pl, anchor, anchor[0]), iconSize: size, iconAnchor: placedAnchor(anchor, pl) });
         // On a site's own spot the comp draws ABOVE the site pin (it is the smaller mark, and the
         // site stays clickable around it); a fanned stack rises above everything near it.
         const marker = L.marker([at.lat, at.lon], { icon, interactive: !selectMode && !drawMode && !placingCompPin, keyboard: false, riseOnHover: true, zIndexOffset: sel ? 4000 : pl.fanned ? 3000 : pl.aboveSite ? 2000 : 0 });
@@ -5407,7 +5411,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                               data-testid={`map-decide-supply-${c.type}`}
                               style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px" }}
                             >
-                              <span aria-hidden="true" style={{ flex: "none", width: 10, height: 10, transform: "rotate(45deg)", background: compMarkerColor(c.type) }} />
+                              <CompPinGlyph type={c.type} size={14} />
                               <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                                 <span style={{ fontSize: FONT_SIZE.control, color: PAL.chromeInk, fontWeight: 500 }}>{c.label}</span>
                                 <span style={{ fontSize: FONT_SIZE.label, color: PAL.chromeMuted, fontWeight: 500 }}>{c.subtitle}</span>
@@ -5930,7 +5934,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
                  Same three state hooks and handlers, same test ids; Hide Layers never touches them. */
               yourData={[
                 { id: "sites", label: "Sites", count: pursuitSites.length, value: showSitesLayer, onChange: toggleShowSitesLayer, testId: "map-show-sites" },
-                { id: "comps", label: "Comps", count: comps.length, value: showCompsLayer, onChange: toggleShowCompsLayer, testId: "map-show-comps" },
+                { id: "comps", label: "Comps", count: comps.length, value: showCompsLayer, onChange: toggleShowCompsLayer, testId: "map-show-comps", pinKey: COMP_PIN_KEY },
                 { id: "notes", label: "Notes", count: mapNotes.length, value: showNotesLayer, onChange: toggleShowNotesLayer, testId: "map-show-notes" },
               ]}
               /* NEW-1 — the live zoom every row's gate is reported against, and the fix. On this
