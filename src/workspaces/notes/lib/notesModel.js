@@ -1185,6 +1185,10 @@ function migrateTrashEntry(e) {
     projectId: e.projectId == null ? null : String(e.projectId),
     // ORG SCOPE (NEW-1) — read tolerantly like every other field here; absent stays absent.
     ...(e.orgScope === true ? { orgScope: true } : {}),
+    // DELETED WITH ITS PROJECT (owner pick "B", 2026-12-21): the tag `restoreProjectNotes` looks
+    // for. Dropping it here (every read of the tree comes through this function) meant restoring
+    // the project could never find its notes once any Notes window had re-saved the tree.
+    ...(typeof e.withProject === "string" && e.withProject ? { withProject: e.withProject } : {}),
     title: typeof e.title === "string" ? e.title : "",
     deletedAt: Number.isFinite(e.deletedAt) ? e.deletedAt : 0,
     pageIds,

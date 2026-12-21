@@ -63,3 +63,24 @@ describe("restoreProjectNotes — and come back with it", () => {
     expect(restoreProjectNotes(fixture(), "gp").restored).toBe(0);
   });
 });
+
+// Measured live 2026-12-21: the tag was dropped by `migrate` (every read of the tree), so once any Notes
+// window re-saved the tree, restoring the project found nothing to bring back. Round-trip through the
+// real read path and the real sync merge, not in-memory trees.
+import { migrate } from "../src/workspaces/notes/lib/notesModel.js";
+import { mergeTrees } from "../src/workspaces/notes/lib/notesCloud.js";
+describe("the withProject tag survives the real read path and the sync merge", () => {
+  it("bin → stored JSON → migrate → restore brings the notes back", () => {
+    const { tree } = binProjectNotes(fixture(), "gp", { at: 1000 });
+    const reread = migrate(JSON.parse(JSON.stringify(tree)));
+    expect(reread.trash.filter((e) => e.withProject === "gp")).toHaveLength(2);
+    const { tree: back, restored } = restoreProjectNotes(reread, "gp");
+    expect(restored).toBe(2);
+    expect(back.pages.filter((p) => p.projectId === "gp").map((p) => p.id).sort()).toEqual(["a", "b"]);
+  });
+  it("a sync merge keeps the tag, so the other computer can restore them too", () => {
+    const { tree } = binProjectNotes(fixture(), "gp", { at: 1000 });
+    const merged = mergeTrees(migrate(fixture()), migrate(JSON.parse(JSON.stringify(tree))));
+    expect(restoreProjectNotes(migrate(merged), "gp").restored).toBe(2);
+  });
+});
