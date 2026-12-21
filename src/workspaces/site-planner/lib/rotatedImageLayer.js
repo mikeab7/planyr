@@ -149,6 +149,11 @@ export function createRotatedImageLayer(map) {
     writeTransform(matrixFor((ll) => map._latLngToNewLayerPoint(ll, e.zoom, e.center)));
     img.style.transition = "none";
     zoomAnim = null;
+    // B2671395 ×2 — on a map running the lockstep zoom (shared/map/lockstepZoom.js: the Map), that rAF loop moves EVERY zoom-animated
+    // element frame by frame, this one included (it tweens our `matrix()` since this fix), so writing the TARGET is all this layer does,
+    // the same as Leaflet's own layers. A second animation of our own here raced the loop: it started a frame or two later than the tiles
+    // (measured 30–60 px behind them) and, when it ended before Leaflet's end timer, the loop's own write showed through.
+    if (map.__lockstepZoom) return;
     if (from && from !== "none" && img.style.transform && typeof img.animate === "function") {
       zoomAnim = img.animate([{ transform: from }, { transform: img.style.transform }], { duration: 250, easing: "cubic-bezier(0,0,0.25,1)" });
     }

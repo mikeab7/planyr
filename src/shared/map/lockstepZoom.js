@@ -39,20 +39,38 @@ export function cubicBezier(x1, y1, x2, y2) {
 }
 export const LEAFLET_ZOOM_EASE = cubicBezier(0, 0, 0.25, 1);
 
-/** Parse Leaflet's `translate3d(xpx, ypx, 0) scale(s)` (either part optional). Pure. */
+/** Parse Leaflet's `translate3d(xpx, ypx, 0) scale(s)` (either part optional). Pure.
+ * B2671395 ×2 — a layer that places itself with a full 2-D `matrix(a, b, c, d, e, f)` (the Map's site-plan overlay, rotatedImageLayer.js:
+ * a rotated, scaled picture) parses to `{ m: [a, b, c, d, e, f] }`. Before this, a matrix parsed as "no translate, scale 1", so every
+ * frame of every zoom wrote `translate3d(0px, 0px, 0) scale(1)` onto the plan: the picture at its own pixel size, unrotated, at the
+ * pane's corner. That was the owner's "flash when zooming in or out" on the Falcon plan. */
+const NUM = "(-?[\\d.]+(?:e[-+]?\\d+)?)";
+const MATRIX_RE = new RegExp(`^\\s*matrix\\(\\s*${NUM}\\s*,\\s*${NUM}\\s*,\\s*${NUM}\\s*,\\s*${NUM}\\s*,\\s*${NUM}(?:px)?\\s*,\\s*${NUM}(?:px)?\\s*\\)\\s*$`, "i");
 export function parseTransform(str) {
   const s = String(str || "");
+  const mm = MATRIX_RE.exec(s);
+  if (mm) return { m: mm.slice(1, 7).map(Number) };
   const t = /translate(?:3d)?\(\s*(-?[\d.eE+-]+)px\s*,\s*(-?[\d.eE+-]+)px/.exec(s);
   const k = /scale\(\s*(-?[\d.eE+-]+)\s*\)/.exec(s);
   return { x: t ? Number(t[1]) : 0, y: t ? Number(t[2]) : 0, s: k ? Number(k[1]) : 1 };
 }
 
-/** The transform a frame at eased time `e` shows between `a` and `b` (both parsed). Pure. */
+/** Whether two parsed transforms can be tweened into each other (both matrices, or both translate/scale). Pure. */
+export function sameKind(a, b) {
+  return !!a && !!b && !!a.m === !!b.m;
+}
+
+/** The transform a frame at eased time `e` shows between `a` and `b` (both parsed, same kind). Pure.
+ * A matrix tweens all six numbers linearly: a zoom maps every layer point p to k·p + o, so the plan's corners on screen then move along
+ * the same straight lines, at the same eased pace, as a tile level's translate/scale tween — the two stay locked together. */
 export function tween(a, b, e) {
+  if (a.m && b.m) return { m: a.m.map((v, i) => v + (b.m[i] - v) * e) };
   return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, s: a.s + (b.s - a.s) * e };
 }
 
-export function formatTransform({ x, y, s }) {
+export function formatTransform(t) {
+  if (t.m) return `matrix(${t.m.join(",")})`;
+  const { x, y, s } = t;
   return `translate3d(${x}px,${y}px,0) scale(${s})`;
 }
 
@@ -110,6 +128,7 @@ export function lockstepZoomAnimation(map) {
     const items = [];
     const add = (el, from, target) => {
       const it = { el, a: parseTransform(from), b: parseTransform(target), target, last: from };
+      if (!sameKind(it.a, it.b)) return; // never tween across kinds (a matrix to a translate): leave it at its target
       el.style.transform = from; // the frame before the animation: where it is (or, for a new level, would be) now
       it.last = el.style.transform;
       items.push(it);
