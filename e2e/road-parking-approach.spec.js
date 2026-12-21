@@ -4,7 +4,7 @@
  *
  *   1  a drive crossing a stall ROW to reach the aisle  → the stalls under it are gone from the picture AND the count; the Properties "Stalls" number agrees
  *   2  a drive landing a few feet off an aisle's centre → the endpoint is centred on the aisle (the connect snap)
- *   3  a drive running ALONG the aisle-mouth face     → one outline opening per aisle
+ *   3  a road running ALONG the aisle-mouth face      → one outline opening per aisle; a drive along it the full depth
  *   4  right-click the field's edge → "Add a road from here" → the new road is welded there
  *   5  Delete the road → the field is whole again; Ctrl+Z brings the junction back exactly; Ctrl+Y removes it again
  *   6  the export clone (the flattened PDF's source) carries the same stall rows as the canvas
@@ -113,11 +113,12 @@ test.describe("road → parking field, the real tools", () => {
     expect((await roadNetwork(page)).drives.length).toBe(0);          // no endpoint junction — it runs along
     // PR #3096 (B2671336, constraint 63) made the parking keep-back ONE plan-wide default of 5 ft for EVERY road ("parking should never really be
     // like right against the roads"), so a road running alongside now trims the field like a designed lot (lib/parkingRoadTrim.js): the near
-    // column of every row (inside the 5 ft keep-back of a curb 1 ft off the face) goes, and the connecting aisle that rejoins the cut aisles
-    // crosses the two inner rows. It used to leave the field untouched (no clip at all). Nothing else may go: the far side stays whole.
+    // column of every row (inside the 5 ft keep-back of a curb 1 ft off the face) goes. AMENDED 2026-12-21 (owner: "It should be B"): the
+    // road cuts the aisles, so a DRIVE one aisle wide runs along the road for the field's FULL depth and every row ends at it: the first
+    // four stalls of all four rows go (the old square connecting aisle crossed only the two inner rows). Nothing else may go: the far side stays whole.
     const clip = await clipOf(page, field.id);
     expect(clip).toBeTruthy();
-    expect(clip.removed).toEqual(["0:0", "1:0", "1:1", "1:2", "1:3", "2:0", "2:1", "2:2", "2:3", "3:0"]);
+    expect(clip.removed).toEqual(["0:0", "0:1", "0:2", "0:3", "1:0", "1:1", "1:2", "1:3", "2:0", "2:1", "2:2", "2:3", "3:0", "3:1", "3:2", "3:3"]);
     expect(clip.count).toBe(clip.base - clip.removed.length);
   });
 
