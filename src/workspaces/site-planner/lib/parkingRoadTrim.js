@@ -490,8 +490,11 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   const islandsP = clean(meet(openP, planted));
   const paved = pavedP.map(fromPath), islands = islandsP.map(fromPath);
   const lotP = keepPiecesWith(clean(union(pavedP, islandsP)), kept);
+  /* An aisle's centre line STOPS at the drive's centre line (owner 2026-12-21: the dashed lines "intersect each other and go too far"): it is clipped to the
+   * pavement minus the keep-out grown by half an aisle, i.e. minus the road-side half of the drive, so the two dashed lines meet in a T and never cross. */
+  const aisleLineRings = clean(minus(pavedP, grow(bufferPaths, A / 2))).map(fromPath);
   const lines = [];
-  for (const a of lay.aisles) { const yc = (a.y0 + a.y1) / 2; lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, paved)); }
+  for (const a of lay.aisles) { const yc = (a.y0 + a.y1) / 2; lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, aisleLineRings)); }
   // the drive's centre line: the keep-out grown by half an aisle, kept only where it runs over the paved drive
   const driveRings = driveP.map(fromPath);
   for (const r of grow(bufferPaths, A / 2).map(fromPath)) {
