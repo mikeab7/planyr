@@ -202,3 +202,32 @@ export function cornerClearanceFromBottom({ right, width, base = right } = {}) {
 
   return clearance;
 }
+
+/* B-help-rail (owner, 2026-12-21: "the question mark can just go to the left a little bit") — a control fixed in the
+ * bottom-right corner sat ON TOP of Review's right tool rail (its "Page" fit button) on short windows. A full-height
+ * rail docked to the RIGHT edge is an occupant of the corner's ROW, not its column: lifting the control above it (what
+ * `cornerClearanceFromBottom` does) would mean floating it over the rail's tools. So the control steps LEFT instead,
+ * just clear of the rail's own left edge. Opt-in marker `data-corner-right` on the rail (ToolRail `cornerRight`);
+ * only a rail that genuinely reaches into the control's column AND covers its row counts. Returns the `right` offset. */
+export function cornerClearanceFromRight({ right, size, bottom } = {}) {
+  if (typeof document === "undefined" || typeof window === "undefined") return right;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const rowTop = vh - bottom - size;
+  const rowBottom = vh - bottom;
+  let out = right;
+  let candidates;
+  try { candidates = document.querySelectorAll("[data-corner-right]"); } catch (_) { return right; }
+  for (const el of candidates) {
+    if (!isRendered(el)) continue;
+    const r = el.getBoundingClientRect();
+    const reachesColumn = r.right > vw - right - size;
+    const coversRow = r.top < rowBottom && r.bottom > rowTop;
+    if (!reachesColumn || !coversRow) continue;
+    const needed = (vw - r.left) + RAIL_GAP_PX;
+    if (needed > out) out = needed;
+  }
+  return out;
+}
+const RAIL_GAP_PX = 8;
+
