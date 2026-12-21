@@ -41,20 +41,28 @@ describe("hover prefetch waits for a quiet page", () => {
 });
 
 describe("own canvases give their pixels back", () => {
-  it("the city-limits canvas is sized only while it has ink, and watches its container for display:none", () => {
-    const s = src("workspaces/site-planner/lib/adminBoundaryLayer.js");
-    expect(s).toMatch(/const hasInk = !hiddenMap/);
-    expect(s).toMatch(/canvas\.width = 1; canvas\.height = 1/);
-    expect(s).toMatch(/new ResizeObserver/);
-    // the allocation must come AFTER the no-ink early return — the old shape allocated at the top of every frame
-    expect(s.indexOf("if (!hasInk)")).toBeLessThan(s.indexOf("canvas.width = Math.round(size.x * dpr)"));
+  it("the state lines and the city names share ONE canvas, owned by the host, that is sized only while some layer has ink", () => {
+    const h = src("shared/basemaps/mapCanvasHost.js");
+    expect(h).toMatch(/const ink = !hiddenMap && preps\.some/);
+    expect(h).toMatch(/canvas\.width = 1; canvas\.height = 1/);
+    // the allocation must come AFTER the no-ink branch — the old shape allocated at the top of every frame
+    expect(h.indexOf("if (!ink)")).toBeLessThan(h.indexOf("canvas.width = w; canvas.height = h"));
+    // …and neither layer makes a canvas of its own any more (two redrawn full-window canvases cost ~120 MB each, 2026-12-21)
+    for (const f of ["workspaces/site-planner/lib/adminBoundaryLayer.js", "shared/basemaps/placeNamesLayer.js"]) {
+      const s = src(f);
+      expect(s, f).toMatch(/joinCanvasHost\(map,/);
+      expect(s, f).not.toMatch(/DomUtil\.create\("canvas"/);
+      expect(s, f).not.toMatch(/getContext\(/);
+    }
   });
-  it("the city-names canvas likewise", () => {
-    const s = src("shared/basemaps/placeNamesLayer.js");
-    expect(s).toMatch(/const inking = !hiddenMap && \(layerA > 0 \|\| busy\)/);
-    expect(s).toMatch(/canvas\.width = 1; canvas\.height = 1/);
-    expect(s).toMatch(/new ResizeObserver/);
-    expect(s.indexOf("if (!inking)")).toBeLessThan(s.indexOf("canvas.width = Math.round(size.x * dpr)"));
+  it("each layer still reports no ink for a hidden map or a gated-off zoom, and watches its container for display:none", () => {
+    const a = src("workspaces/site-planner/lib/adminBoundaryLayer.js");
+    expect(a).toMatch(/const hasInk = !hiddenMap/);
+    expect(a).toMatch(/new ResizeObserver/);
+    const n = src("shared/basemaps/placeNamesLayer.js");
+    expect(n).toMatch(/const inking = layerA > 0 \|\| busy/);
+    expect(n).toMatch(/if \(!map\.getContainer\(\)\.clientWidth\) return \{ \.\.\.r, ink: false \}/);
+    expect(n).toMatch(/new ResizeObserver/);
   });
   it("a parcel tile canvas parked in the pool holds no pixels", () => {
     const s = src("workspaces/site-planner/lib/parcelDisplay.js");

@@ -23,6 +23,7 @@ import { reportClientEvent } from "../telemetry/clientErrors.js";
 import { PLACE_NAMES_MAX_ZOOM, setPlaceNamesShown, placeNameKey } from "./placeNamesGate.js";
 import { decodePlaces, placesForZoom, placeNamesOpacity, layoutLabels, labelFont, placeKey, stepScalar, stepFade, TOWNS_MIN_ZOOM } from "./placeNamesData.js";
 import { createZoomTracker } from "./zoomTracker.js";
+import { joinCanvasHost } from "./mapCanvasHost.js";
 
 const BACKBONE = "geo/place-names.json";
 const TOWNS = "geo/place-names-towns.json";
@@ -58,12 +59,8 @@ export function attachPlaceNames(map) {
     pane.style.pointerEvents = "none";
   }
   const pane = map.getPane(PANE);
-  const canvas = L.DomUtil.create("canvas", "", pane);
-  canvas.style.pointerEvents = "none";
-  canvas.setAttribute("aria-hidden", "true");
-  const ctx = canvas.getContext("2d");
   const widths = new Map();
-  let backbone = [], towns = [], townsRequested = false, destroyed = false, raf = 0, tone = "imagery", enabled = true;
+  let backbone = [], towns = [], townsRequested = false, destroyed = false, tone = "imagery", enabled = true;
 
   const measure = (name, font) => {
     const k = `${font.px}${font.weight}${name}`;
@@ -116,16 +113,16 @@ export function attachPlaceNames(map) {
     return laid;
   };
 
-  const draw = (ts) => {
-    raf = 0;
-    if (destroyed) return;
+  /* The frame is split in two so the state lines and the names can share ONE canvas (mapCanvasHost.js): `prepare` does
+   * everything that needs no pixels (layout, fades, the pane's data stamps) and says whether there is ink; the host
+   * sizes and clears the shared canvas and calls `paint`; `finish` publishes what was drawn. */
+  const prepare = (ts) => {
     // The map was torn down under a queued frame (Food Map → List → Map): Leaflet has dropped its panes.
-    if (!map._mapPane) { controller.destroy(); return; }
+    if (destroyed || !map._mapPane) return { ink: false, busy: false };
     const now = typeof ts === "number" ? ts : performance.now();
     const dt = lastTs ? Math.min(100, now - lastTs) : 0;
     lastTs = now;
     const size = map.getSize();
-    const dpr = window.devicePixelRatio || 1;
     const f = tracker.frame(now);
     const at = f.at;
 
@@ -134,28 +131,13 @@ export function attachPlaceNames(map) {
     layerA = stepScalar(layerA, targetA, dt);
     const busy = stepFade(tracked, wanted, dt) || layerA !== targetA || f.animating;
 
-    /* NEW-1 (2026-10-22, work-laptop report) — A CANVAS THAT HAS NOTHING TO DRAW HOLDS NO PIXELS. One map-sized backing store
-     * (5122×1499 = 29 MB at the laptop's 2.6775 pixel ratio) was allocated at attach and kept while the layer was gated off (zoom
-     * 14 and up — every parcel zoom) or its map was HIDDEN behind the planner (css 0×0, still 29 MB): with the city-limits
-     * boundary canvas that was 58.6 MB of GPU-side backing on a blank screen. Sized only while there are names to ink; handed back
-     * (1×1) otherwise. Nothing is drawn in either state, so the picture is unchanged. */
-    const hiddenMap = !map.getContainer().clientWidth;
-    const inking = !hiddenMap && (layerA > 0 || busy);
-    if (!inking) {
-      if (canvas.width !== 1 || canvas.height !== 1) { canvas.width = 1; canvas.height = 1; canvas.style.width = "0px"; canvas.style.height = "0px"; }
-    } else {
-      if (canvas.width !== Math.round(size.x * dpr) || canvas.height !== Math.round(size.y * dpr)) {
-        canvas.width = Math.round(size.x * dpr); canvas.height = Math.round(size.y * dpr);
-        canvas.style.width = `${size.x}px`; canvas.style.height = `${size.y}px`;
-        dirty = true; schedule();   // a freshly (re)allocated canvas is blank: lay out and ink it again next frame
-      }
-      L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size.x, size.y);
-    }
-
+    /* NEW-1 (2026-10-22, work-laptop report) — A LAYER THAT HAS NOTHING TO DRAW HOLDS NO PIXELS. The shared canvas is sized only
+     * while some layer has ink and handed back (1×1) otherwise (gated off at zoom 14 and up, or the map HIDDEN behind the planner).
+     * Nothing is drawn in either state, so the picture is unchanged. */
+    const inking = layerA > 0 || busy;
     const shownNow = [];
-    if (inking && layerA > 0) {
+    const paint = (ctx) => {
+      if (!(layerA > 0)) return;
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
       const onImagery = tone === "imagery";
       for (const [key, e] of tracked) {
@@ -171,25 +153,33 @@ export function attachPlaceNames(map) {
         ctx.fillText(e.p.name, pt.x, pt.y);
         shownNow.push({ key, name: e.p.name, lat: e.p.lat, lng: e.p.lng, x: pt.x, y: pt.y, px: font.px, a: layerA * e.a });
       }
-    }
-    ctx.globalAlpha = 1;
-    /* Mirror of what was drawn, for headless checks (the adminBoundaryLayer `data-levels` trick).
-     * `count`/`names` describe the CHOSEN set; `pane.__drawn` is the per-label screen position and
-     * type size of this very frame. */
-    pane.dataset.count = String(wanted.size);
-    pane.dataset.names = [...wanted].map((k) => (tracked.get(k) ? tracked.get(k).p.name : "")).join("|");
-    pane.dataset.zoom = String(map.getZoom());
-    pane.__drawn = shownNow;
-    /* Publish which names are actually on screen (visible enough to read), so the city-limits overlay does not
-     * draw a second copy. Only fires on a CHANGE — the set is tiny and settles between frames. */
-    const shownKey = shownNow.filter((l) => l.a > 0.05).map((l) => placeNameKey(l.name)).sort().join("|");
-    if (shownKey !== lastShownKey) {
-      lastShownKey = shownKey;
-      setPlaceNamesShown(map, shownNow.filter((l) => l.a > 0.05).map((l) => placeNameKey(l.name)));
-    }
-    if (busy) schedule();
+    };
+    const finish = () => {
+      /* Mirror of what was drawn, for headless checks (the adminBoundaryLayer `data-levels` trick).
+       * `count`/`names` describe the CHOSEN set; `pane.__drawn` is the per-label screen position and
+       * type size of this very frame. */
+      pane.dataset.count = String(wanted.size);
+      pane.dataset.names = [...wanted].map((k) => (tracked.get(k) ? tracked.get(k).p.name : "")).join("|");
+      pane.dataset.zoom = String(map.getZoom());
+      pane.__drawn = shownNow;
+      /* Publish which names are actually on screen (visible enough to read), so the city-limits overlay does not
+       * draw a second copy. Only fires on a CHANGE — the set is tiny and settles between frames. */
+      const shownKey = shownNow.filter((l) => l.a > 0.05).map((l) => placeNameKey(l.name)).sort().join("|");
+      if (shownKey !== lastShownKey) {
+        lastShownKey = shownKey;
+        setPlaceNamesShown(map, shownNow.filter((l) => l.a > 0.05).map((l) => placeNameKey(l.name)));
+      }
+    };
+    return { ink: inking, busy, paint, finish };
   };
-  const schedule = () => { if (!raf && !destroyed) raf = requestAnimationFrame(draw); };
+  const hostHandle = joinCanvasHost(map, "placenames", 1, (ts) => {
+    // A hidden map (css 0×0) draws nothing: its names are not "shown" either, exactly as the old per-layer canvas behaved.
+    const r = prepare(ts);
+    if (!map.getContainer().clientWidth) return { ...r, ink: false };
+    return r;
+  });
+  const ctx = hostHandle.ctx;
+  const schedule = () => hostHandle.schedule();
 
   const ensureTowns = () => {
     if (townsRequested || map.getZoom() < TOWNS_MIN_ZOOM || map.getZoom() > PLACE_NAMES_MAX_ZOOM) return;
@@ -204,16 +194,15 @@ export function attachPlaceNames(map) {
 
   const controller = {
     redraw: schedule,
-    drawSync(ts) { if (raf) { cancelAnimationFrame(raf); raf = 0; } draw(ts); }, // headless checks: draw NOW, on the caller's frame
+    drawSync(ts) { hostHandle.drawSync(ts); }, // headless checks: draw NOW, on the caller's frame (the shared canvas: every layer on it redraws)
     setTone(t) { tone = t === "light" ? "light" : "imagery"; schedule(); },
     setEnabled(on) { enabled = !!on; dirty = true; schedule(); },
     destroy() {
       destroyed = true;
-      if (raf) cancelAnimationFrame(raf);
       map.off("move zoom moveend zoomend resize", onMove); tracker.destroy();
       try { ro && ro.disconnect(); } catch (_) { /* ignore */ }
       setPlaceNamesShown(map, []);   // the city-limits labels take their names back
-      try { canvas.remove(); } catch (_) { /* map already torn down */ }
+      try { hostHandle.leave(); } catch (_) { /* map already torn down */ }
       attached.delete(map);
     },
   };
