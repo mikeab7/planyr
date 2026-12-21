@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "bdd0b4d94",
+        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
       }
     }
   }

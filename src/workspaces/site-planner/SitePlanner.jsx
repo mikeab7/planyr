@@ -482,7 +482,7 @@ import { isNjNyState } from "./lib/njnyJurisdiction.js"; // NEW-1 (New Jersey + 
 import { planCombine, planSplit, planRestoreCombined, planRestoreSplit, includedAcres, buildParcelRows } from "./lib/parcelOps.js";
 import { planParcelDelete } from "./lib/parcelDelete.js";
 import { overlappingParcelPairs, polyIntersectArea, mergeParcelRings } from "./lib/polyClip.js";
-import { screenFurniturePlates, calibBadgePlacement, canvasPillBottom, mapChromeCardStyle } from "./lib/sheetFurniture.js";
+import { screenFurniturePlates, canvasPillBottom } from "./lib/sheetFurniture.js";
 import { MAP_CORNER_PX, MAP_CORNER_GAP_PX, paneInsetFor, cornerGroupWidth, cursorChipFit } from "./lib/mapCorners.js";
 import { ROTATE_CURSOR, gripCursor, dragCursorFor, canvasRootCursor, parcelBodyCursor, pinDragCursor, unpinDragCursor, installPlannerCursorStyle, deferTask } from "./lib/plannerCursors.js";
 // B765985 — pure, dependency-free (safe on the boot path): the explicit engineering-scale math
@@ -1045,12 +1045,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * (a page that loaded backgrounded), and the old 320-px width floor (removed — lib/canvasBox.js) turned that degenerate box into a
    * plausible-looking 320×360 that must not be trusted as "the real canvas". */
   const sizeMeasuredRef = useRef(false);
-  // NEW-1 (B881): the calibration badge is text-width (not viewport-capped like the scale
-  // bar), so it's the one bottom item that can run into the right-anchored scale bar when
-  // the pane narrows. We measure its natural width and, when it WOULD collide, reflow it up
-  // to its own row above the bar (see the badge block below).
-  const calibBadgeRef = useRef(null);
-  const [calibBadgeW, setCalibBadgeW] = useState(0);
 
   /* ── tile + render budget (NEW-4/NEW-5/NEW-7) ──────────────────────────────────────
      How much basemap we hold off-screen, how many tiles we retain, whether we ask for
@@ -21817,10 +21811,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 </g>;
               })}
   </>);
-  // Would the calibration badge (anchored at left:56, bottom:FURNITURE_ROW) run into the
-  // right-anchored scale bar on the same row? Pure decision in sheetFurniture.js: when they'd
-  // meet the badge is lifted to its own row above the bar (and its width capped). `calibBadgeW`
-  // is measured below; 0 until then → never raised.
   // NEW-1 (B2206704–B2206706) — THE LEFT-ANCHORED FURNITURE (north arrow, calibration badge, coordinate chip, the Standards toast)
   // IS POSITIONED AGAINST THE VISIBLE MAP PANE, NOT THE CANVAS BOX. A docked left panel PAINTS `leftOverlap` px wider than
   // the room it reserves (lib/panelWidth.js), so the canvas box reaches left under its right edge; `paneInset` is exactly that
@@ -21833,25 +21823,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const cornerBtn = coarsePointer ? 35 : CONTROL_H.lg;
   const cornerGroupW = narrow ? 0 : cornerGroupWidth({ scaleBarW: furnPlates.scaleBar.plateW, helpW: cornerBtn, zoomW: cornerBtn });
   const cursorFit = narrow ? { show: false, maxWidth: 0 } : cursorChipFit({ visW: visPaneW, groupW: cornerGroupW });
-  const calibPlace = calibBadgePlacement({
-    paneW: visPaneW, badgeW: calibBadgeW,
-    // Desktop: the thing to clear on the right is the whole corner group (scale bar + help + zoom) — which stands
-    // MAP_CORNER_PX off the right edge and, being taller than the badge's band, is clear only horizontally.
-    scaleBarW: narrow ? furnPlates.scaleBar.plateW : cornerGroupW, scaleBarH: furnPlates.scaleBar.plateH,
-    sbRight: narrow ? 14 : MAP_CORNER_PX, zoomRight: narrow ? 14 : MAP_CORNER_PX, zoomW: narrow ? 30 : cornerBtn * 2 + MAP_CORNER_GAP_PX,
-    row: FURNITURE_ROW,
-  });
-  // Measure the badge's natural width. The ref sits on the LABEL span, whose `scrollWidth`
-  // reports the FULL text width even after the pill caps + ellipsis-truncates it — so raising
-  // the badge (which applies the cap) can never feed back and shrink this measurement into an
-  // oscillation. Add a fixed chrome allowance (dot + gaps + horizontal padding ≈ 40px) to get
-  // the whole pill's natural width. Re-measures only when the label text changes.
-  useLayoutEffect(() => {
-    const el = calibBadgeRef.current;
-    if (!el) return;
-    const w = el.scrollWidth + 40;
-    setCalibBadgeW((prev) => (Math.abs(prev - w) > 1 ? w : prev));
-  }, [calibrationState, mapRef]);
+  // ⛔ constraint #78 (2026-12-21) — the bottom-left "● Scaled · county GIS" / "Not calibrated" badge is GONE, in every state
+  // ("just get rid of any notes on whether it's scaled or not … Nothing."), so there is no badge to place or measure.
 
   return (
     <div data-planner-ui="1" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: "var(--planner-panel)",
@@ -23207,7 +23180,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           {stdToast && (
             <div data-testid="standards-apply-toast" style={{
               position: "absolute", left: paneInset + 14, zIndex: 8, maxWidth: `min(340px, calc(100% - ${paneInset + 28}px))`,
-              bottom: canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, calibBottom: calibrationState ? calibPlace.bottom : null, row: FURNITURE_ROW }),
+              bottom: canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, row: FURNITURE_ROW }),
               background: PAL.accent, color: "var(--on-accent)", padding: "8px 14px", borderRadius: 99,
               fontSize: 12.5, fontWeight: 600, boxShadow: "0 8px 28px rgba(0,0,0,0.3)",
               display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -23282,7 +23255,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             return (
               <div data-testid="live-draft-readout" style={{
                 position: "absolute", left: "50%", transform: "translateX(-50%)", zIndex: 2600, pointerEvents: "none",
-                bottom: canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, calibBottom: calibrationState ? calibPlace.bottom : null, row: FURNITURE_ROW }),
+                bottom: canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, row: FURNITURE_ROW }),
                 background: "rgba(25,22,19,0.85)", color: "rgba(255,255,255,0.92)",
                 padding: "5px 13px", borderRadius: 99, fontSize: 11.5, fontWeight: 700,
                 fontFamily: NUM_FONT, fontVariantNumeric: TABULAR_NUMS,
@@ -23319,7 +23292,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 // never reached finishRoad. This is the one real click target in the draw surface
                 // and must never lose a hit-test to a passive message.
                 position: "absolute", left: "50%", transform: "translateX(-50%)", zIndex: 2600,
-                bottom: canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, calibBottom: calibrationState ? calibPlace.bottom : null, row: FURNITURE_ROW }),
+                bottom: canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, row: FURNITURE_ROW }),
                 background: "rgba(25,22,19,0.85)", color: "rgba(255,255,255,0.92)",
                 padding: "5px 7px 5px 13px", borderRadius: 99, fontSize: 11.5, fontWeight: 500,
                 boxShadow: "0 4px 14px rgba(0,0,0,0.22)", display: "flex", gap: 9, alignItems: "center",
@@ -23522,67 +23495,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             </div>
           )}
 
-          {/* calibration / accuracy badge (bottom-left; B609 removed the status bar so the badge now floats 40px above the canvas edge) */}
-          {(() => {
-            // NEW-1 (B1795456, owner-reviewed mockup "option B") — SUPERSEDES B1610641 below. The
-            // badge used to paint the whole container in a solid state colour (green/amber/dark)
-            // and prefix the text with a "●"/"▲" glyph — a second, purely decorative dot echoing
-            // the colour-coded dot span right beside it, not a second piece of state (the same
-            // colour + the `warn` pulse already carries that distinction; nothing is dropped by
-            // removing it). That made this the one map-overlay control that didn't match the
-            // scale bar / compass / help / zoom chrome, and its label read heavier and larger than
-            // every other control on the map. The container now reads the SAME chrome surface the
-            // scale-bar card itself renders (`mapChromeCardStyle` — extracted off scaleBarPlate's
-            // own fill/line/radius so a DOM badge can't drift from the SVG plate beside it) in
-            // every state; state is carried entirely by the dot (untouched: size, colour, pulse)
-            // plus a two-tone label — primary in `PAL.ink`, a secondary clause a step lighter in
-            // `PAL.muted` across a hairline `PAL.panelLine` divider — never a raw hex.
-            const cfg = {
-              georef: { dot: "#4ade80", label: "Scaled", detail: "county GIS" },
-              calibrated: { dot: "#4ade80", label: "Scaled", detail: "calibrated", sub: mapRef ? `1 px = ${f2(mapRef.ftPerPx)} ft` : null },
-              drawn: { dot: "#cbd5e1", label: "True scale", detail: "drawn in feet" },
-              uncalibrated: { dot: "#fbbf24", label: "Not calibrated", detail: "click to calibrate" },
-            }[calibrationState];
-            const warn = calibrationState === "uncalibrated";
-            // NEW-1 (B881): when a docked left panel narrows the map pane, the badge (left:56)
-            // would run into the right-anchored scale bar on the same bottom:40 row. Reflow it up
-            // to its own row just above the bar (clearing the bar below AND the bottom-right zoom
-            // controls above, which start at bottom:100), and cap its width so it truncates with
-            // an ellipsis instead of overflowing the pane. Wide panes keep the original layout.
-            const badgeMaxW = calibPlace.maxWidth ?? undefined;
-            // ⛔ B1610641 — SUPERSEDED by B1795456 above; RADIUS.pill (a fully-rounded capsule) was
-            // itself the thing the owner flagged as wrong ("much tighter rounded-rectangle radius,
-            // this is the specific thing … get it exactly right"). `chrome.borderRadius` below is
-            // the scale-bar card's own rendered corner radius (`furnitureMetrics` at the SAME
-            // reference size the on-screen furniture already uses), not a second guess at a number.
-            const chrome = mapChromeCardStyle(PAL);
-            const dividerH = Math.round(chrome.fontSize + 2);
-            return (
-              <div onClick={warn && mapRef ? () => { setShowAerial(true); setLeftPanel("references"); setSelOverlay(mapRef.id); setOvCalib({ id: mapRef.id, kind: "trace", pts: [] }); } : undefined}
-                data-testid="calibration-badge" data-map-furniture="calibration"
-                style={{
-                  position: "absolute", left: calibPlace.left + paneInset, bottom: calibPlace.bottom, maxWidth: badgeMaxW,
-                  display: "flex", alignItems: "center", gap: 8,
-                  background: chrome.background, border: `${chrome.borderWidth}px solid ${chrome.borderColor}`, borderRadius: chrome.borderRadius,
-                  padding: "5px 11px", fontSize: chrome.fontSize,
-                  cursor: warn ? "pointer" : "default", zIndex: MAP_CHROME_Z.furniture, overflow: "hidden",
-                }}>
-                <span style={{ width: 7, height: 7, borderRadius: 99, background: cfg.dot, flex: "none", animation: warn ? "pf-pulse 1.1s ease-in-out infinite" : "none" }} />
-                <span ref={calibBadgeRef} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  <span style={{ color: PAL.ink, fontWeight: 600 }}>{cfg.label}</span>
-                  {cfg.detail && (
-                    <>
-                      <span aria-hidden="true" style={{ display: "inline-block", width: 1, height: dividerH, verticalAlign: "middle", margin: "0 7px", background: PAL.panelLine }} />
-                      <span style={{ color: PAL.muted, fontWeight: 500 }}>
-                        {cfg.detail}
-                        {cfg.sub && <span style={{ fontFamily: NUM_FONT, fontVariantNumeric: TABULAR_NUMS }}> · {cfg.sub}</span>}
-                      </span>
-                    </>
-                  )}
-                </span>
-              </div>
-            );
-          })()}
+          {/* ⛔ constraint #78 (2026-12-21, owner): NO scale-status badge on the map ("● Scaled · county GIS", "True scale ·
+              drawn in feet", "Not calibrated · click to calibrate" were all removed: "just get rid of any notes on whether it's
+              scaled or not … Nothing."). Scale is still set from the Overlays panel (Set scale · Trace a length · Match 2 points). */}
 
           {/* ⛔ SUPERSEDED (NEW-1, phone-chrome-parity pass) — the standalone "✎ Properties" quick-
               access pill (B656) is GONE. Properties is reached the same way on every width: the
@@ -23714,7 +23629,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               top-center bar's Cancel sat partly under the View pill. */}
           {printMode && !composeMode && (
             <div style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", display: "flex", alignItems: "center", gap: 10,
-              bottom: canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, calibBottom: calibrationState ? calibPlace.bottom : null, row: FURNITURE_ROW }),
+              bottom: canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, row: FURNITURE_ROW }),
               background: SURF_RAISED, border: `1px solid ${PAL.panelLine}`, borderRadius: 11, boxShadow: "0 8px 26px rgba(0,0,0,0.22)", padding: "8px 12px", zIndex: 9 }}>
               <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: PAL.muted }}>Print frame</span>
               {printScale ? (
@@ -25860,9 +25775,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         /* ⛔ NEW-1/B754752 — `toastPill` is built HERE, inside this IIFE, not as a top-level
          * `const` above. `hiddenContentReads.js`'s sweep treats "the last top-level `const`
          * before the JSX `return`" as owning the ENTIRE render body underneath it (a line-span
-         * heuristic, not a real AST) — that binding is `calibPlace` today, which is why its
+         * heuristic, not a real AST) — that binding is `cursorFit` today (was `calibPlace` until constraint #78), which is why its
          * DECLARATIONS entry says it "reads the model" despite never touching one directly. A
-         * new top-level const inserted after it steals that attribution and reports `calibPlace`
+         * new top-level const inserted after it steals that attribution and reports `cursorFit`
          * stale / the new name undeclared — both false alarms, but the sweep can't tell the
          * difference, so the fix is to never add one there. Nesting these three consts inside a
          * function body (indent > 2) keeps them invisible to that sweep entirely.
@@ -25875,7 +25790,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
          * above); this is the matching vertical half. Both are proven by
          * `ui-audit/verify-canvas-furniture.mjs`, which treats this toast as one more piece of the
          * same furniture set rather than trusting its position in isolation. */
-        const TOAST_BOTTOM = canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, calibBottom: calibrationState ? calibPlace.bottom : null, row: FURNITURE_ROW });
+        const TOAST_BOTTOM = canvasPillBottom({ northH: furnPlates.north.plateH, scaleBarH: furnPlates.scaleBar.plateH, row: FURNITURE_ROW });
         const toastPill = { position: "fixed", left: toastCenterX == null ? "50%" : toastCenterX, bottom: TOAST_BOTTOM, transform: "translateX(-50%)", zIndex: 2500, maxWidth: "80vw", color: "#fff", padding: "9px 16px", borderRadius: 99, fontSize: 12.5, fontWeight: 600, boxShadow: "0 8px 28px rgba(0,0,0,0.3)", display: "flex", gap: 12, alignItems: "center" };
         return (<>
           {(pobMode || overlapWarn || deedAlignHint) && (

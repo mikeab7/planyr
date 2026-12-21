@@ -27,15 +27,16 @@ describe("rows", () => {
     expect(h).not.toMatch(/&quot; = /);
     expect(h).not.toContain("not scaled");
   });
-  it("unscaled PDF and image say 'not scaled' (amber) and never a ratio", () => {
+  it("constraint #78: unscaled PDF and image rows say NOTHING about scale (no 'not scaled', no amber) and never a ratio", () => {
     const h = render([pdf({ id: "p2", unscaled: true }), img({ unscaled: true })], null);
-    expect((h.match(/not scaled/g) || []).length).toBe(2);
+    expect(h).not.toMatch(/not scaled|calibrat/i);
+    expect(h).not.toContain("var(--warn-text)");
     expect(h).not.toMatch(/&quot; = /);
   });
-  it("image row shows no ratio; dxf shows drawing units; assumed dxf reads not scaled", () => {
+  it("image row shows no ratio; dxf shows drawing units; assumed dxf says nothing about scale", () => {
     expect(text(render([img()], null))).not.toMatch(/=/);
     expect(render([dxf()], null)).toContain("Drawing units · feet");
-    expect(render([dxf({ unitsAssumed: true })], null)).toContain("not scaled");
+    expect(render([dxf({ unitsAssumed: true })], null)).not.toMatch(/not scaled|Drawing units/);
   });
   it("the bottom row reads exactly 'Add overlay' and the panel carries no helper paragraphs or '?'", () => {
     const h = render([pdf()], null);
@@ -79,11 +80,11 @@ describe("the open row's sections", () => {
     expect(btns.length).toBe(3);
     expect(new Set(btns).size).toBe(1);
   });
-  it("image: only Trace + Match (two buttons), no ratio, no knockout; amber box when unscaled", () => {
+  it("image: only Trace + Match (two buttons), no ratio, no knockout; NO amber box when unscaled (constraint #78)", () => {
     const h = render([img({ unscaled: true })], "img1");
     expect(h).not.toContain('data-testid="overlay-scale-set"');
     expect(h).toContain('data-testid="overlay-scale-trace"'); expect(h).toContain('data-testid="overlay-scale-match"');
-    expect(h).toContain("This overlay is not scaled");
+    expect(h).not.toContain("This overlay is not scaled"); expect(h).not.toContain("overlay-not-scaled");
     expect(h).not.toContain("overlay-scale-ratio"); expect(h).not.toContain("Knock out white paper");
   });
   it("unscaled does NOT dim or disable Crop or Appearance", () => {
@@ -98,9 +99,10 @@ describe("the open row's sections", () => {
     const h = render([img()], "img1");
     expect(h).not.toContain("This overlay is not scaled"); expect(h).not.toContain("overlay-scale-ratio");
   });
-  it("dxf with assumed units: amber box re-points the warning at Trace a length", () => {
+  it("dxf with assumed units: NO amber box and no 'Units assumed' line (constraint #78), just Trace + Match", () => {
     const h = render([dxf({ unitsAssumed: true })], "dxf1");
-    expect(h).toContain("This overlay is not scaled"); expect(h).toContain("use Trace a length to confirm");
+    expect(h).not.toContain("This overlay is not scaled"); expect(h).not.toContain("Units assumed");
+    expect(h).toContain('data-testid="overlay-scale-trace"'); expect(h).toContain('data-testid="overlay-scale-match"');
   });
   it("map capture: no placement, no crop, no scale/amber/calibrate; opacity only; own load-error banner", () => {
     const h = render([map()], "map1", { loadErr: { map1: "remote" } });

@@ -531,32 +531,14 @@ describe("mapChromeCardStyle — the badge's chrome literally equals the scale-b
   });
 });
 
-describe("the calibration badge — one dot, chrome container, no stray literals (source guard)", () => {
-  it("the badge's JSX block uses mapChromeCardStyle for its container, not a hardcoded fill/RADIUS.pill", async () => {
-    const fs = await import("node:fs");
+describe("constraint #78 — NO scale-status badge on the map (owner 2026-12-21)", () => {
+  // "just get rid of any notes on whether it's scaled or not … Nothing." The badge that read "● Scaled · county GIS",
+  // "True scale · drawn in feet" or "Not calibrated · click to calibrate" is gone in every state; it must not come back.
+  it("the planner renders no calibration badge and none of its labels", () => {
     const src = plannerSource();
-    const commentStart = src.indexOf("calibration / accuracy badge");
-    expect(commentStart).toBeGreaterThan(-1);
-    // Scope the CODE checks below to the `cfg`/JSX body only — the preceding explanatory
-    // comment legitimately names the retired "●"/"▲" glyph and "RADIUS.pill" in prose.
-    const start = src.indexOf("const cfg = {", commentStart);
-    expect(start).toBeGreaterThan(commentStart);
-    // The badge's own IIFE ends at the first "})()}" after its opening comment.
-    const end = src.indexOf("})()}", start);
-    expect(end).toBeGreaterThan(start);
-    const block = src.slice(start, end);
-    expect(block).toContain("mapChromeCardStyle(PAL)");
-    expect(block).not.toMatch(/borderRadius:\s*RADIUS\.pill/); // the old fully-rounded capsule
-    expect(block).not.toMatch(/rgba\(22,\s*101,\s*52/); // the old solid-green fill
-    expect(block).not.toMatch(/rgba\(180,\s*83,\s*9/); // the old solid-amber fill
-    // exactly one literal circular "dot" (width/height + borderRadius: 99) — the coloured
-    // status dot — never a second one reintroduced alongside it.
-    const dotMatches = block.match(/width:\s*7,\s*height:\s*7,\s*borderRadius:\s*99/g) || [];
-    expect(dotMatches.length).toBe(1);
-    // the decorative "●"/"▲" glyph that used to double the dot is gone from the badge's own
-    // cfg/JSX (it may still be named in the explanatory comment above `start`, which this
-    // slice deliberately excludes).
-    expect(block).not.toContain("●");
-    expect(block).not.toContain("▲");
+    expect(src).not.toContain('data-testid="calibration-badge"');
+    expect(src).not.toContain('data-map-furniture="calibration"');
+    expect(src).not.toMatch(/label: "Scaled"|label: "Not calibrated"|label: "True scale"/);
+    expect(src).not.toMatch(/detail: "county GIS"|detail: "click to calibrate"/);
   });
 });

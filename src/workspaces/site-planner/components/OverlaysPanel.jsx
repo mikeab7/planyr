@@ -385,27 +385,21 @@ function PlacementSection({ o, plan, calib, calibMsg, locked, h, pageFocusTick }
   return (
     <section data-testid="overlay-placement" aria-label="Placement" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <SectionLabel>Placement</SectionLabel>
-      {plan.notScaledBox ? (
-        <div data-testid="overlay-not-scaled" style={{ border: `1px solid ${WARN}`, borderRadius: RADIUS.sm, padding: SPACE.md, display: "flex", flexDirection: "column", gap: SPACE.sm, background: "var(--surface-page)" }}>
-          <div style={{ ...valueStyle, color: WARN }}>This overlay is not scaled</div>
-          {plan.kind === OV_KIND.DXF && <div style={{ ...subStyle, color: WARN }}>Units assumed: feet — use Trace a length to confirm.</div>}
-          {group}
+      {/* ⛔ constraint #78 (2026-12-21, owner: "get rid of any notes on whether it's scaled or not … Nothing."): no amber
+          "This overlay is not scaled" box and no "Units assumed" line. An unscaled sheet just shows its scale buttons. */}
+      {plan.showRatio && (
+        <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.md }}>
+          <span style={{ ...valueStyle, color: "var(--text-secondary)" }}>Scale</span>
+          <span data-testid="overlay-scale-ratio" style={{ ...valueStyle, fontFamily: NUM_FONT, fontVariantNumeric: TABULAR_NUMS }}>{formatScaleRatio(scaleForFtPerPoint(o.ftPerPx))}</span>
         </div>
-      ) : (<>
-        {plan.showRatio && (
-          <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.md }}>
-            <span style={{ ...valueStyle, color: "var(--text-secondary)" }}>Scale</span>
-            <span data-testid="overlay-scale-ratio" style={{ ...valueStyle, fontFamily: NUM_FONT, fontVariantNumeric: TABULAR_NUMS }}>{formatScaleRatio(scaleForFtPerPoint(o.ftPerPx))}</span>
-          </div>
-        )}
-        {plan.showUnits && (
-          <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.md }}>
-            <span style={{ ...valueStyle, color: "var(--text-secondary)" }}>Drawing units</span>
-            <span style={valueStyle}>{o.unitsLabel || "feet"}</span>
-          </div>
-        )}
-        {group}
-      </>)}
+      )}
+      {plan.showUnits && (
+        <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.md }}>
+          <span style={{ ...valueStyle, color: "var(--text-secondary)" }}>Drawing units</span>
+          <span style={valueStyle}>{o.unitsLabel || "feet"}</span>
+        </div>
+      )}
+      {group}
       {tool === "set" && plan.scaleButtons.includes("set") && <ScaleTools key={o.id} o={o} onApply={(fpi) => h.onApplyScale(o.id, fpi)} />}
       {mine && (
         <div role="status" data-testid="overlay-calib-status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
@@ -636,7 +630,7 @@ function OverlayRow({ o, on, hidden, flags, menuOpen, renaming, drag, h, isMap, 
             title={`${o.name}${isMap ? " — the map capture; always draws beneath everything" : ""}`}
             style={{ flex: 1, minWidth: 0, textAlign: "left", border: "none", background: "transparent", padding: 0, cursor: "pointer", fontFamily: "inherit", color: "inherit", display: "flex", flexDirection: "column", gap: 1 }}>
             <span data-testid="overlay-row-name" style={{ ...valueStyle, fontWeight: 500, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.25 }}>{o.name}</span>
-            {sub.text && <span data-testid="overlay-row-sub" style={{ ...subStyle, color: sub.warn ? WARN : "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub.text}</span>}
+            {sub.text && <span data-testid="overlay-row-sub" style={{ ...subStyle, color: "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub.text}</span>}
           </button>
         )}
         </span>
