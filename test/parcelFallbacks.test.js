@@ -289,7 +289,7 @@ describe("Waller: the City of Houston copy is the fallback when TxGIO does not a
       const h = res.hits[0];
       expect(h.county).toBe("waller");
       expect(h.feature.attributes).toMatchObject({ prop_id: f.id, owner_name: f.owner, ACREAGE: f.acres });
-      expect(h.fallback).toMatchObject({ kind: "town", label: "City of Houston Unified Parcels (copy)", failed: "waller", copy: { publisher: "the City of Houston", asOf: null } });
+      expect(h.fallback).toMatchObject({ kind: "town", label: "City of Houston Unified Parcels (copy)", failed: "waller", copy: { publisher: "the City of Houston", asOf: "2022-04" } });
       expect(res.silent).toEqual(["waller"]); // the failed county stays silent
     }
   });
@@ -333,11 +333,11 @@ describe("Waller: the City of Houston copy is the fallback when TxGIO does not a
     expect(res.fallbackEmpty).toEqual([]);
     expect(fallbackUncoveredText(res, "x")).toBeNull();
   });
-  it("the notice says it is a copy, names the publisher, and says 'date not published' — never a guessed date; a known date is formatted", () => {
+  it("the notice says it is a copy, names the publisher, and gives the date the layer itself states (April 2022), 'date not published' when none is known — never a guessed date", () => {
     const label = "City of Houston Unified Parcels (copy)";
-    const t = fallbackNoticeText({ failedKey: "waller", label, copy: { publisher: "the City of Houston", asOf: null } });
-    expect(t).toMatch(/^Waller County’s own parcel server didn’t answer, so this lot came from the City of Houston Unified Parcels \(copy\), published by the City of Houston \(date not published\) — not the county’s own/);
-    expect(fallbackNoticeText({ failedKey: "waller", label, copy: { publisher: "the City of Houston", asOf: "2026-11" } })).toMatch(/as of November 2026 — not the county’s own/);
+    const t = fallbackNoticeText({ failedKey: "waller", label, copy: COUNTY_EXTRA_FALLBACKS.waller[0].copy });
+    expect(t).toMatch(/^Waller County’s own parcel server didn’t answer, so this lot came from the City of Houston Unified Parcels \(copy\), published by the City of Houston, as of April 2022 — not the county’s own/);
+    expect(fallbackNoticeText({ failedKey: "waller", label, copy: { publisher: "the City of Houston", asOf: null } })).toMatch(/\(date not published\) — not the county’s own/);
     expect(fallbackNoticeText({ failedKey: "chambers", label: "all-Texas TxGIO layer" })).not.toMatch(/not the county’s own/); // a state layer is not a copy
   });
 });

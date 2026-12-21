@@ -29,7 +29,7 @@ import { COUNTIES, COUNTIES_MAP, statewideKeysForState, statewideExcludesCounty,
  * Houston's "Unified Parcels" layer carries 7,866 Waller rows (TAX_ID = the TxGIO prop_id; measured 2026-12-20), but only on the EAST side of the county and patchily even there, so:
  *   - `accept` keeps a row only when its COUNTY column says Waller (the field holds "WALLE"): a Harris row on the county line is never shown as a Waller lot;
  *   - `normalize` renames the copy's columns to the names the card already reads (prop_id, owner_name, situs_addr); a blank ADDRESS stays absent, never a placeholder;
- *   - `copy` is the publisher (constraint #40: a copy says so, with publisher and date); the layer publishes no edit date we could read, so `asOf` is null → "date not published", never a guess;
+ *   - `copy` is the publisher (constraint #40: a copy says so, with publisher and date); the layer publishes no editingInfo, but its own description reads "April 2022", so that is the date shown (read 2026-12-21; never a guessed one);
  *   - an empty answer is "not covered by the backup copy", NEVER "No lot here" (constraint #39, LOUD-FAILURE; `fallbackUncoveredText`). */
 const wallerCountyOk = (attrs) => /^WALL/i.test(String((attrs && (attrs.COUNTY ?? attrs.County ?? attrs.county)) ?? "").trim());
 const nonBlank = (v) => v != null && String(v).trim() !== "";
@@ -49,7 +49,7 @@ export const COUNTY_EXTRA_FALLBACKS = {
       label: "City of Houston Unified Parcels (copy)",
       layerUrl: "https://geogimsms.houstontx.gov/arcgis/rest/services/CIP/RealEstate_gx/MapServer/6",
       cover: [29.76, -96.0, 30.18, -95.8],
-      copy: { publisher: "the City of Houston", asOf: null },
+      copy: { publisher: "the City of Houston", asOf: "2022-04" }, // the layer's own description reads "Unified County Parcels · April 2022" (no editingInfo is published; read 2026-12-21)
       accept: (feature) => wallerCountyOk(feature && feature.attributes),
       normalize: normalizeHoustonCopyAttrs,
     },
