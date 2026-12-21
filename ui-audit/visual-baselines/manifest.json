@@ -7,23 +7,23 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "ba29ffc4e",
+        "note": "Map state lines and city names now share one canvas (PR 3315): same picture, but where a city name overlaps a state line the two are blended in one canvas instead of two, a rounding-level difference (worst channel 3 of 255) on 0.17% of map-landing pixels [CI-authored by run 50917366591 on ba29ffc4e4209dc4c4e5c5d4d0ef62f24d16fd10]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "ba29ffc4e",
+        "note": "Map state lines and city names now share one canvas (PR 3315): same picture, but where a city name overlaps a state line the two are blended in one canvas instead of two, a rounding-level difference (worst channel 3 of 255) on 0.17% of map-landing pixels [CI-authored by run 50917366591 on ba29ffc4e4209dc4c4e5c5d4d0ef62f24d16fd10]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "ba29ffc4e",
+        "note": "Map state lines and city names now share one canvas (PR 3315): same picture, but where a city name overlaps a state line the two are blended in one canvas instead of two, a rounding-level difference (worst channel 3 of 255) on 0.17% of map-landing pixels [CI-authored by run 50917366591 on ba29ffc4e4209dc4c4e5c5d4d0ef62f24d16fd10]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "d5a995528",
-        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
+        "approvedCommit": "ba29ffc4e",
+        "note": "Map state lines and city names now share one canvas (PR 3315): same picture, but where a city name overlaps a state line the two are blended in one canvas instead of two, a rounding-level difference (worst channel 3 of 255) on 0.17% of map-landing pixels [CI-authored by run 50917366591 on ba29ffc4e4209dc4c4e5c5d4d0ef62f24d16fd10]"
       }
     },
     "site-planner-header": {
