@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "bdd0b4d94",
-        "note": "Constraint #78: the bottom-left map scale badge (True scale / drawn in feet) is removed, so only its 150x24 strip changes on the Site Planner surfaces [CI-authored by run 50897821849 on bdd0b4d948331a29d340197f2d23705409178a61]"
+        "approvedCommit": "1dc36bf39",
+        "note": "B2671432: the Comps row in Imagery & Layers gains an info toggle that opens the pin key (new comp pins, constraint 79) [CI-authored by run 50906550911 on 1dc36bf3951d5b3971389c100c5edbb1e7507b61]"
       }
     }
   }
