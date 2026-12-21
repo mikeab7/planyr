@@ -43,6 +43,7 @@ import { loadAuthPanel } from "./authPanelChunk.js";
 import { retryQueuedReports } from "../shared/reports/reportsStore.js";
 import { isTextControl } from "../shared/keyboard/keyScope.js";
 import { openShortcutsPage, closeShortcutsPage, subscribeShortcutsPage } from "../shared/keyboard/shortcutsPageBus.js";
+import { restoreProjectNotesWith } from "../shared/projects/projectNotesMove.js"; // static: a dynamic import here split it into its own Site-route chunk (siteRouteAllowlist)
 import { checkProjectDeletionStatus, listDeletedProjects, restoreDeletedProject, projectGateStatus, wasProjectFreshlyMinted } from "../shared/projects/projects.js";
 
 // NEW-2 (B848833) — lazy, same reasoning as AdminGate/DesignGallery below: a soft-deleted-project
@@ -754,7 +755,6 @@ export default function Shell() {
     // The notes deleted WITH the project come back with it (owner pick "B", 2026-12-21). Failure is
     // said by the gate notice's own result path below; the notes stay findable in the Notes bin.
     if (res && res.restored > 0) {
-      const { restoreProjectNotesWith } = await import("../shared/projects/projectNotesMove.js");
       await restoreProjectNotesWith(entry ? entry.id : projectId, () => {});
     }
     if (res && res.ok !== false) setGateRecheck((n) => n + 1); // re-run the gate check, drops the notice on success
