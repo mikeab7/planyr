@@ -279,7 +279,7 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
   for (const T of els || []) {
     if (isHidden && isHidden(T)) continue;
     /* NEW-1 (2026-11-24) — a road that CUTS a car or trailer field trims it to the road (lib/parkingRoadTrim.js): whole stalls only, the edge traces the road,
-     * a connecting aisle where an aisle is cut off. Its dropped stalls join the clip below, so the count, the drawing and the Yield read one answer. */
+     * a drive along the road where the road cuts the aisles (2026-12-21, option B). Its dropped stalls join the clip below, so the count, the drawing and the Yield read one answer. */
     const trim = isRectStallField(T) ? roadTrimOf(T, settings, roads, stripOf, rowOf) : null;
     if (T.type === "trailer") {
       if (!trim) continue;

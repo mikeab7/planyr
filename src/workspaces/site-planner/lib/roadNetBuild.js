@@ -340,7 +340,7 @@ export function* roadNetSteps(inp) {
   const stallClips = new Map(), parkTrims = new Map();
   for (const [fid, r] of inside) {
     if (r.clip) stallClips.set(fid, r.clip);
-    if (r.trim) parkTrims.set(fid, r.trim);   // NEW-1 (2026-11-24) — the field's road-traced edge, islands and connecting aisle (lib/parkingRoadTrim.js)
+    if (r.trim) parkTrims.set(fid, r.trim);   // NEW-1 (2026-11-24) — the field's road-traced edge, islands and the drive along the road (lib/parkingRoadTrim.js)
     if (r.through.length) {
       const cutters = fullRegions.filter((reg) => r.through.some((t) => reg.ids.includes(t.roadId))).map((reg) => reg.region.outer).filter(Boolean);
       outlineCuts.set(fid, [...(outlineCuts.get(fid) || []), ...cutters]);

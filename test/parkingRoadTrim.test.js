@@ -35,6 +35,18 @@ function overlapArea(cellRing, rings) {
 }
 const keptCells = (f, trim) => { const gone = new Set(trim.removed.map((r) => `${r.band}:${r.k}`)); return stallFieldLayout(f, SETTINGS).cells.filter((c) => !gone.has(`${c.band}:${c.k}`)); };
 const cellRing = (c) => [{ x: c.x0, y: c.y0 }, { x: c.x1, y: c.y0 }, { x: c.x1, y: c.y1 }, { x: c.x0, y: c.y1 }];
+const outers = (rings) => (rings || []).filter((r) => ClipperLib.Clipper.Orientation(toPath(r)));
+function clip(type, a, b) {
+  const c = new ClipperLib.Clipper();
+  c.AddPaths(a.map(toPath), ClipperLib.PolyType.ptSubject, true);
+  if (b.length) c.AddPaths(b.map(toPath), ClipperLib.PolyType.ptClip, true);
+  const out = new ClipperLib.Paths();
+  c.Execute(type, out, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+  return out.map((p) => p.map((q) => ({ x: q.X / SC, y: q.Y / SC })));
+}
+const union = (rings) => clip(ClipperLib.ClipType.ctUnion, rings, []);
+const difference = (a, b) => clip(ClipperLib.ClipType.ctDifference, a, b);
+const areaOf = (rings) => rings.reduce((s, r) => s + ClipperLib.Clipper.Area(toPath(r)), 0) / (SC * SC);
 const inRings = (p, rings) => { let i = false; for (const r of rings) for (let a = 0, b = r.length - 1; a < r.length; b = a++) if ((r[a].y > p.y) !== (r[b].y > p.y) && p.x < ((r[b].x - r[a].x) * (p.y - r[a].y)) / (r[b].y - r[a].y) + r[a].x) i = !i; return i; };
 
 describe("a road that only SKIMS a field", () => {
@@ -54,13 +66,14 @@ describe("a road that only SKIMS a field", () => {
 
 describe("a curve that cuts one end — every rotation", () => {
   for (const rot of [0, 90, 23, 200]) {
-    it(`rot ${rot}: whole stalls only, all reachable, one connecting aisle, and the drawing, the count and the Yield agree`, async () => {
+    it(`rot ${rot}: whole stalls only, all reachable, one drive along the road, and the drawing, the count and the Yield agree`, async () => {
       const f = makeField({ ...FIELD, rot }), r = roadThrough(f, sample(bend, -80, 560));
       const { net } = await netOf([f, r]);
       const trim = net.parkTrims.get("F"), clip = net.stallClips.get("F");
       expect(trim).toBeTruthy();
       expect(clip.count).toBe(clip.base - clip.removed.length);
-      expect(trim.crosses.length).toBe(1);
+      expect(trim.crosses).toEqual([]);                                      // the square connecting aisle is retired (owner 2026-12-21, option B)
+      expect(outers(trim.drives).length).toBe(1);
       // no kept stall sits under the road's pavement by more than the touch tolerance (field-local frame)
       const F = fieldWorld(f), c = Math.cos((rot * Math.PI) / 180), s = Math.sin((rot * Math.PI) / 180);
       const toLocal = (p) => { const dx = p.x - f.cx, dy = p.y - f.cy; return { x: c * dx + s * dy + f.w / 2, y: -s * dx + c * dy + f.h / 2 }; };
@@ -106,28 +119,69 @@ describe("no orphan stalls: a row the trim breaks keeps only runs of a few stall
   });
 });
 
-describe("the connecting aisle", () => {
-  it("a road straight through the middle keeps both halves, each with its own connecting aisle", async () => {
+describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () => {
+  const A = SETTINGS.aisle;
+  it("every drive aisle runs into the drive, no kept stall sits on it, and there is no bare pavement (only stalls, aisles and the drive are paved)", async () => {
+    for (const fn of [bend, (x) => -30 + (x - 300) * 0.6]) {
+      const f = makeField(FIELD), { net } = await netOf([f, roadThrough(f, sample(fn, -80, 560))]);
+      const trim = net.parkTrims.get("F"), lay = stallFieldLayout(f, SETTINGS), kept = keptCells(f, trim);
+      expect(outers(trim.drives).length).toBe(1);
+      for (const k of kept) expect(overlapArea(cellRing(k), trim.drives) / ((k.x1 - k.x0) * (k.y1 - k.y0)), `stall ${k.band}:${k.k} on the drive`).toBeLessThanOrEqual(TRIM_TOUCH_FRACTION + 1e-9);
+      // each aisle's paved centre line reaches the drive from the open (left) end
+      for (const a of lay.aisles) {
+        const yc = (a.y0 + a.y1) / 2;
+        let x = 1;
+        while (x < f.w && inRings({ x, y: yc }, trim.paved) && !inRings({ x, y: yc }, trim.drives)) x += 1;
+        expect(inRings({ x, y: yc }, trim.drives), `aisle at ${yc} reaches the drive`).toBe(true);
+      }
+      // no empty pavement wedge: the paved area is the stalls + aisles + drive, give or take the rounded island noses
+      const used = union([...kept.map(cellRing), ...lay.aisles.map((a) => [{ x: 0, y: a.y0 }, { x: f.w, y: a.y0 }, { x: f.w, y: a.y1 }, { x: 0, y: a.y1 }]), ...trim.drives]);
+      const bare = areaOf(difference(trim.paved, used));
+      expect(bare, "bare pavement").toBeLessThan(0.01 * trim.pavedArea);
+      // the leftover corners are planted islands
+      expect(trim.islands.length).toBeGreaterThan(0);
+    }
+  });
+  it("the drive spans the whole depth of the field, so the outer rows stop at the same curb as the rest (no stair-step beyond it)", async () => {
+    const steep = (x) => -30 + (x - 300) * 1.2;                           // crosses the field from its top face to its bottom face
+    const f = makeField(FIELD), { net } = await netOf([f, roadThrough(f, sample(steep, 150, 560))]);
+    const ys = net.parkTrims.get("F").drives.flat().map((p) => p.y);
+    expect(Math.min(...ys)).toBeLessThan(0.5);
+    expect(Math.max(...ys)).toBeGreaterThan(FIELD.h - 0.5);
+  });
+  it("its width is one drive aisle", async () => {
+    const f = makeField(FIELD), r = roadThrough(f, [{ x: 300, y: -120 }, { x: 300, y: 240 }]), { net } = await netOf([f, r]);
+    const d = outers(net.parkTrims.get("F").drives);
+    const xs = d[0].map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(A, 0);
+  });
+  it("a road straight through the middle keeps both halves, each with its own drive alongside the road", async () => {
     const f = makeField(FIELD), { net } = await netOf([f, roadThrough(f, [{ x: 240, y: -120 }, { x: 240, y: 240 }])]);
-    const trim = net.parkTrims.get("F");
-    expect(trim.crosses.length).toBe(2);
-    expect(trim.crosses[0].x1 < 240 && trim.crosses[1].x0 > 240).toBe(true);
+    const trim = net.parkTrims.get("F"), d = outers(trim.drives);
+    expect(d.length).toBe(2);
+    const mid = d.map((r) => r.reduce((s, p) => s + p.x, 0) / r.length).sort((a, b) => a - b);
+    expect(mid[0] < 240 && mid[1] > 240).toBe(true);
     const kept = keptCells(f, trim);
     expect(kept.some((c) => c.x1 < 200) && kept.some((c) => c.x0 > 280)).toBe(true);
   });
-  it("spans only from the first aisle to the last — never a stub over the outer rows", async () => {
-    const f = makeField(FIELD), { net } = await netOf([f, roadThrough(f, sample(bend, -80, 560))]);
-    const [x] = net.parkTrims.get("F").crosses;
-    expect(x.y0).toBe(18); expect(x.y1).toBe(102);
+  it("the road at the other end gives the mirror image: the same count", async () => {
+    const n = stallFieldLayout(makeField(FIELD), SETTINGS).cells.filter((c) => c.band === 0).length * SETTINGS.stallW;   // mirror about the stall grid, not the rect
+    const fn = (x) => -30 + (x - 300) * 0.6, mirror = (x) => fn(n - x);
+    const f1 = makeField(FIELD), f2 = makeField(FIELD);
+    const a = await netOf([f1, roadThrough(f1, sample(fn, -80, 560))]), b = await netOf([f2, roadThrough(f2, sample(mirror, -90, 550))]);
+    expect(b.net.stallClips.get("F").count).toBe(a.net.stallClips.get("F").count);
+    expect(outers(b.net.parkTrims.get("F").drives).length).toBe(1);
   });
-  it("a single-aisle field gets none (there is nothing to connect)", async () => {
+  it("a single-aisle field gets no drive (there is nothing to connect)", async () => {
     const f = makeField({ w: 200, h: 60, cx: 100, cy: 30 }), { net } = await netOf([f, roadThrough(f, sample((x) => -30 + (x - 120) * 0.8, -80, 300))]);
-    expect(net.parkTrims.get("F").crosses).toEqual([]);
+    const trim = net.parkTrims.get("F");
+    expect(trim.crosses).toEqual([]);
+    expect(trim.drives || []).toEqual([]);
   });
-  it("a scrap of stalls stranded across the road is dropped, not given an aisle of its own", async () => {
+  it("a scrap of stalls stranded across the road is dropped, not given a drive of its own", async () => {
     const f = makeField(FIELD), { net } = await netOf([f, roadThrough(f, sample((x) => -30 + (x - 300) * 0.6, -80, 560))]);
     const trim = net.parkTrims.get("F");
-    expect(trim.crosses.length).toBe(1);
+    expect(outers(trim.drives).length).toBe(1);
     expect(trim.lot.filter((r) => ClipperLib.Clipper.Orientation(toPath(r))).length).toBe(1);   // one piece of lot
   });
 });
