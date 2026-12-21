@@ -84,3 +84,35 @@ describe("the withProject tag survives the real read path and the sync merge", (
     expect(restoreProjectNotes(migrate(merged), "gp").restored).toBe(2);
   });
 });
+
+// Rule 1b, measured live 2026-12-21: restoring a deleted project put its note back, but the next sync
+// merged against the account's copy (which still held the bin entry) and "delete wins" binned it again.
+import { restoreNode } from "../src/workspaces/notes/lib/notesModel.js";
+describe("a restore newer than the bin entry survives the sync merge (rule 1b)", () => {
+  const binned = () => migrate(JSON.parse(JSON.stringify(binProjectNotes(fixture(), "gp", { at: 1000 }).tree)));
+  const live = (t) => t.pages.map((p) => p.id);
+  it("project restore: local restored, server still binned → stays restored, entry gone", () => {
+    const server = binned();
+    const local = migrate(JSON.parse(JSON.stringify(restoreProjectNotes(binned(), "gp", { at: 2000 }).tree)));
+    for (const [a, b] of [[local, server], [server, local]]) {
+      const m = migrate(mergeTrees(a, b));
+      expect(live(m)).toEqual(expect.arrayContaining(["a", "b"]));
+      expect(m.trash.some((e) => e.withProject === "gp")).toBe(false);
+      expect(m.trash.some((e) => e.id === "tr_hand")).toBe(true);   // an unrelated bin entry is untouched
+    }
+  });
+  it("a delete made AFTER the restore still wins", () => {
+    const restored = restoreProjectNotes(binned(), "gp", { at: 2000 }).tree;
+    const reDeleted = binProjectNotes(restored, "gp", { at: 3000 }).tree;
+    const m = migrate(mergeTrees(migrate(restored), migrate(reDeleted)));
+    expect(live(m)).not.toContain("a");
+    expect(live(m)).not.toContain("b");
+  });
+  it("the Notes bin's own Restore gets the same protection", () => {
+    const server = migrate(fixture());   // tr_hand is binned on the server
+    const local = migrate(JSON.parse(JSON.stringify(restoreNode(migrate(fixture()), "tr_hand", { at: 9 }).tree)));
+    const m = migrate(mergeTrees(local, server));
+    expect(live(m)).toContain("h");
+    expect(m.trash.some((e) => e.id === "tr_hand")).toBe(false);
+  });
+});
