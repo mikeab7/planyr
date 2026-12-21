@@ -11,20 +11,49 @@
  *   2. then any town/city layer the county row declares for ground it covers (`COUNTY_EXTRA_FALLBACKS`), each with a measured cover box.
  *
  * Which counties gain a state fallback today (the list is pinned by test/parcelFallbacks.test.js): Texas (harris, fortbend, chambers,
- * montgomery, brazoria, galveston, liberty, austintx — waller IS the state layer) and Colorado (the county rows not parked on the
- * composite). Nobody else yet: FL parks every county row on the state layer; NY and TN county rows are the counties the state layer
+ * montgomery, brazoria, galveston, liberty, austintx — waller IS the state layer, so it has no STATE fallback; it has the City of Houston copy below) and Colorado (the county rows not parked on the
+ * composite). Waller also has a town-level COPY (City of Houston Unified Parcels, east side of the county only). Nobody else yet: FL parks every county row on the state layer; NY and TN county rows are the counties the state layer
  * lacks; every other state is statewide-only or county-only. Niagara County NY has no state polygon layer, so its fallback is the
  * Town of Cambria's layer for Cambria and, elsewhere, the honest "county server didn't answer" with Try again.
  *
  * Pure: no network, no React. The click flows (MapFinder, SitePlanner) feed `lib/identifyWithFallback.js` a `fallbacks` callback built
  * from `fallbackCandidates`; a hit comes back carrying `fallback: { kind, label, failed }` so the surface can SAY it came from the
  * fallback (never silently, per LOUD-FAILURE). */
+import { formatCopyAsOf } from "./parcelCopies.js";
 import { COUNTIES, COUNTIES_MAP, statewideKeysForState, statewideExcludesCounty, countyIdentity, trimLayerUrl } from "./counties.js";
 
 /* Town / city layers a county row falls back to for the ground they cover. `cover` is [south, west, north, east] (a box around the layer's
  * measured footprint — a point in the box but outside the town simply gets an empty answer, which is not a hit and costs one request).
  * Each is public, polygon, and carries the county's own column schema. Measured: docs/STATEWIDE-PARCELS.md "Niagara's fallbacks". */
+/* WALLER (2026-12-21, sweep NEW-1) — Waller's only full-county source is TxGIO, and when TxGIO did not answer a Waller click had nothing to fall back to. The City of
+ * Houston's "Unified Parcels" layer carries 7,866 Waller rows (TAX_ID = the TxGIO prop_id; measured 2026-12-20), but only on the EAST side of the county and patchily even there, so:
+ *   - `accept` keeps a row only when its COUNTY column says Waller (the field holds "WALLE"): a Harris row on the county line is never shown as a Waller lot;
+ *   - `normalize` renames the copy's columns to the names the card already reads (prop_id, owner_name, situs_addr); a blank ADDRESS stays absent, never a placeholder;
+ *   - `copy` is the publisher (constraint #40: a copy says so, with publisher and date); the layer publishes no edit date we could read, so `asOf` is null → "date not published", never a guess;
+ *   - an empty answer is "not covered by the backup copy", NEVER "No lot here" (constraint #39, LOUD-FAILURE; `fallbackUncoveredText`). */
+const wallerCountyOk = (attrs) => /^WALL/i.test(String((attrs && (attrs.COUNTY ?? attrs.County ?? attrs.county)) ?? "").trim());
+const nonBlank = (v) => v != null && String(v).trim() !== "";
+export function normalizeHoustonCopyAttrs(attrs) {
+  const a = attrs || {};
+  const out = { ...a };
+  if (nonBlank(a.TAX_ID)) out.prop_id = String(a.TAX_ID).trim();
+  if (nonBlank(a.OWNER)) out.owner_name = a.OWNER;
+  if (nonBlank(a.ADDRESS)) out.situs_addr = a.ADDRESS;
+  return out;
+}
+
 export const COUNTY_EXTRA_FALLBACKS = {
+  waller: [
+    {
+      key: "waller_coh_unified",
+      label: "City of Houston Unified Parcels (copy)",
+      layerUrl: "https://geogimsms.houstontx.gov/arcgis/rest/services/CIP/RealEstate_gx/MapServer/6",
+      cover: [29.76, -96.0, 30.18, -95.8],
+      copy: { publisher: "the City of Houston", asOf: null },
+      accept: (feature) => wallerCountyOk(feature && feature.attributes),
+      normalize: normalizeHoustonCopyAttrs,
+    },
+  ],
   /* NEW-1 (B2507056, 2026-10-29) — DeSoto County MS: the county's own server is the primary; when it does not answer the click goes to Mississippi's statewide MARIS parcels
    * (the same layer every other MS county rides; it holds DeSoto — 82,365 rows, measured B2298495), then to the 2024 Esri-hosted copy of the county roll this row used to point at.
    * `cover` is the county's box (MARIS layer 1 = the West half of the state, where DeSoto sits). */
@@ -105,7 +134,7 @@ export function fallbackSpecsFor({ failed = [], lat, lng } = {}) {
   }
   for (const k of real) {
     for (const x of COUNTY_EXTRA_FALLBACKS[k] || []) {
-      if (inBox(x.cover, lat, lng)) push({ key: x.key, asCounty: k, kind: "town", label: x.label, failed: k, statewide: false, directUrl: x.layerUrl });
+      if (inBox(x.cover, lat, lng)) push({ key: x.key, asCounty: k, kind: "town", label: x.label, failed: k, statewide: false, directUrl: x.layerUrl, ...(x.copy ? { copy: x.copy } : {}), ...(x.accept ? { accept: x.accept } : {}), ...(x.normalize ? { normalize: x.normalize } : {}) });
     }
   }
   return out;
@@ -117,13 +146,27 @@ export function fallbackSpecsFor({ failed = [], lat, lng } = {}) {
  * keeps the failed county's silence for the "couldn't reach" verdict) — and `asCounty` is what a hit is relabelled to afterwards. */
 export async function fallbackCandidates(specs, urlFor) {
   const urls = await Promise.all((specs || []).map((s) => (s.directUrl ? s.directUrl : Promise.resolve(urlFor ? urlFor(s.key) : null))));
-  return (specs || []).map((s, i) => ({ county: s.key, url: urls[i], statewide: !!s.statewide, fallback: true, asCounty: s.asCounty, kind: s.kind, label: s.label, failedKey: s.failed })).filter((c) => c.url);
+  return (specs || []).map((s, i) => ({ county: s.key, url: urls[i], statewide: !!s.statewide, fallback: true, asCounty: s.asCounty, kind: s.kind, label: s.label, failedKey: s.failed, ...(s.copy ? { copy: s.copy } : {}), ...(s.accept ? { accept: s.accept } : {}), ...(s.normalize ? { normalize: s.normalize } : {}) })).filter((c) => c.url);
 }
 
-/* The words for a lot that came from a fallback. `failedKey` names the county whose server did not answer. Pure. */
-export function fallbackNoticeText({ failedKey, label } = {}) {
+/* The words for a lot that came from a fallback. `failedKey` names the county whose server did not answer. `copy` ({publisher, asOf}) marks a COPY someone else
+ * published (constraint #40): the sentence then says so, with the publisher and the data date, "date not published" when none is known. Pure. */
+export function fallbackNoticeText({ failedKey, label, copy } = {}) {
   const who = countyPhrase(failedKey);
-  return `${who ? `${who}’s` : "The county’s"} own parcel server didn’t answer, so this lot came from the ${label || "state layer"} — accurate for selecting the lot, but it may lag the county’s latest changes.`;
+  const head = `${who ? `${who}’s` : "The county’s"} own parcel server didn’t answer, so this lot came from the ${label || "state layer"}`;
+  if (copy) {
+    const when = formatCopyAsOf(copy.asOf);
+    return `${head}, published by ${copy.publisher || "a third party"}${when ? `, as of ${when}` : " (date not published)"} — not the county’s own, and it may lag the county’s latest changes.`;
+  }
+  return `${head} — accurate for selecting the lot, but it may lag the county’s latest changes.`;
+}
+
+/* When the county did not answer and the backup copy answered EMPTY, the click is "not covered", never "No lot here" (constraint #39). Returns the plain sentence, or null
+ * when no copy was asked/answered empty. `res` is identifyWithLineFallback's result (`fallbackEmpty`: labels of copies that answered with no usable row). Pure. */
+export function fallbackUncoveredText(res, silentPhrase) {
+  const e = res && res.fallbackEmpty;
+  if (!e || !e.length) return null;
+  return `${silentPhrase || "The county’s parcel server"} didn’t answer, and the backup copy (${e.join("; ")}) doesn’t cover this point, so this point couldn’t be checked. Try again, or start the plan here and draw the boundary yourself.`;
 }
 
 /* Every county that has a usable fallback today, as { county, state, fallbacks: [labels] } — the pinned list in the test and the doc. Pure. */
