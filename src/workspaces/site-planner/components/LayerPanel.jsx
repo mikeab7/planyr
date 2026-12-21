@@ -175,6 +175,13 @@ function RampBar({ gradient }) {
   );
 }
 
+/* ONE ⓘ shape for every row in this panel (a layer's About text and the Comps row's pin key). */
+const INFO_BTN = { border: "none", background: "transparent", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: TEXT,
+  color: "var(--text-secondary)", fontWeight: 600, display: "inline-flex", alignItems: "center" };
+
+/* A button at the END of a row takes the row caret's box ("Options for …"), so the panel keeps one small-button shape. */
+const ROW_END_BTN = { padding: "0 2px", height: 15, lineHeight: "15px", justifyContent: "center" };
+
 function InfoReveal({ label, sections }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -183,8 +190,7 @@ function InfoReveal({ label, sections }) {
   return (
     <div data-part="info">
       <button type="button" aria-expanded={open} aria-controls={id} aria-label={`About ${label}`} onClick={() => setOpen((o) => !o)}
-        style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: TEXT,
-          color: "var(--text-secondary)", fontWeight: 600, display: "inline-flex", alignItems: "center" }}>
+        style={INFO_BTN}>
         <span aria-hidden="true">ⓘ</span>
       </button>
       {open && (
@@ -303,14 +309,39 @@ function LayerRow({ spec, open, onToggleOpen }) {
   );
 }
 
-function SimpleCheckRow({ id, label, checked, onChange, testId }) {
+/* `pinKey` (optional, [{ label, svg }]): what this row's pins mean, behind the row's own ⓘ like every other layer's
+ * extra text. The svg is the caller's own fixed drawing (never user text). */
+function SimpleCheckRow({ id, label, checked, onChange, testId, pinKey = null }) {
+  const [keyOpen, setKeyOpen] = useState(false);
+  const keyId = useId();
+  const hasKey = !!(pinKey && pinKey.length);
   return (
-    <div data-testid={`layer-row-${id}`} style={{ marginBottom: 4, minHeight: 24, display: "flex", alignItems: "center" }}>
-      <label style={{ display: "flex", gap: CHECK_GAP, alignItems: "center", cursor: "pointer", flex: 1, minWidth: 0 }}>
-        <input type="checkbox" data-testid={testId} checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} style={CHECKBOX_RESET} />
-        <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
-      </label>
-    </div>
+    <>
+      <div data-testid={`layer-row-${id}`} style={{ marginBottom: 4, minHeight: 24, display: "flex", alignItems: "center" }}>
+        <label style={{ display: "flex", gap: CHECK_GAP, alignItems: "center", cursor: "pointer", flex: 1, minWidth: 0 }}>
+          <input type="checkbox" data-testid={testId} checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} style={CHECKBOX_RESET} />
+          <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+        </label>
+        {hasKey && (
+          <button type="button" data-testid={`layer-row-${id}-key`} aria-expanded={keyOpen} aria-controls={keyId} aria-label={`What the ${label} pins mean`} title="Pin key"
+            onClick={() => setKeyOpen((o) => !o)}
+            style={{ ...INFO_BTN, ...ROW_END_BTN, flex: "none" }}>
+            <span aria-hidden="true">ⓘ</span>
+          </button>
+        )}
+      </div>
+      {hasKey && keyOpen && (
+        <div id={keyId} role="note" data-testid={`layer-row-${id}-key-list`}
+          style={{ margin: "2px 0 6px 20px", padding: "8px 10px", display: "flex", flexDirection: "column", gap: 6, border: `1px solid ${LINE}`, borderRadius: RADIUS.md, background: "var(--surface-raised)" }}>
+          {pinKey.map((k) => (
+            <span key={k.label} style={{ display: "flex", alignItems: "center", gap: 8, color: INK }}>
+              <span aria-hidden="true" style={{ display: "inline-flex", flex: "none" }} dangerouslySetInnerHTML={{ __html: k.svg }} />
+              {k.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -675,7 +706,7 @@ export default function LayerPanel({
       {yourData && yourData.length > 0 && (
         <>
           <SectionHeading>Your Data</SectionHeading>
-          {yourData.map((d) => <SimpleCheckRow key={d.id} id={`data_${d.id}`} testId={d.testId} label={`${d.label}${d.count ? ` (${d.count})` : ""}`} checked={!!d.value} onChange={d.onChange} />)}
+          {yourData.map((d) => <SimpleCheckRow key={d.id} id={`data_${d.id}`} testId={d.testId} label={`${d.label}${d.count ? ` (${d.count})` : ""}`} checked={!!d.value} onChange={d.onChange} pinKey={d.pinKey} />)}
         </>
       )}
       {unlocated && (

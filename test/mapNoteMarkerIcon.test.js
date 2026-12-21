@@ -20,8 +20,9 @@ describe("the note marker is distinct from a comp marker", () => {
 
   it("uses a different SHAPE — a circle, never the comp's rotated tag", () => {
     const note = mapNoteMarkerSvg();
-    expect(note).not.toMatch(/rotate\(45/);      // the comp tag's signature
-    expect(compMarkerSvg("lease")).toMatch(/rotate\(45/);
+    expect(note).not.toContain("data-pin-kind");      // the comp pin's signature
+    expect(compMarkerSvg("lease")).toContain('data-pin-kind="leased"'); // the comp pin is a diamond path, never a circle
+    expect(compMarkerSvg("lease")).not.toMatch(/<circle /);
     expect(note).toMatch(/<circle /);
   });
 

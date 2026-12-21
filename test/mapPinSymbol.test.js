@@ -48,8 +48,9 @@ describe("glyphs", () => {
     expect(n).toContain(`r="${PIN_DISC_R}" fill="#`);
   });
   it("a note is not a comp diamond and not a bubble", () => {
-    expect(compMarkerSvg("lease")).toMatch(/rotate\(45/);
-    expect(notePinSvg()).not.toMatch(/rotate\(45/);
+    expect(compMarkerSvg("lease")).toContain('data-pin-kind="leased"'); // the comp pin is a diamond path, never a circle
+    expect(compMarkerSvg("lease")).not.toMatch(/<circle /);
+    expect(notePinSvg()).not.toContain("data-pin-kind");
   });
 });
 
