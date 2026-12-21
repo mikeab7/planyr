@@ -121,6 +121,12 @@ function commitTree(userId, change, { verb, what }) {
     // re-take the server's tree — reported, never swallowed (LOUD-FAILURE).
     return { ok: false, count, error: `${what} were ${verb} here but the change may not reach your other computers` };
   }
+  // Announce the LEDGER first, then the tree, the way a real second window's writes arrive: an open
+  // Notes window keeps its sync ledger in memory, and without the ledger event its next pass reads
+  // "nothing owed" and re-adopts the account's tree right over this change (measured live
+  // 2026-12-21: a restored project's note went back into the bin).
+  try { window.dispatchEvent(new StorageEvent("storage", { key: syncKey(s) })); }
+  catch (_) { /* a browser without the constructor simply re-reads on its next load */ }
   try { window.dispatchEvent(new StorageEvent("storage", { key: treeKey(s) })); }
   catch (_) { /* a browser without the constructor simply re-reads on its next load */ }
   return { ok: true, count };
