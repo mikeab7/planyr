@@ -261,7 +261,7 @@ function emptyFlow() {
  * Module scope (MODULE-SCOPE-COMPONENTS). */
 function OverlayRow({
   o, last, adjustOpen, onOpenAdjust, onRename, rasterFailed, duplicateCount, onZoomToOverlay,
-  pinning, onStartPin, onStopPin, onConfirmChangePage, onDelete,
+  pinning, onStartPin, onStopPin, onConfirmChangePage, onDelete, onNote, onOpenNote,
 }) {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(o.docTitle || "");
@@ -321,6 +321,15 @@ function OverlayRow({
             <RecordLink onClick={() => onZoomToOverlay(o)} disabled={!placed} testId="comp-record-zoom-to"
               title={placed ? "Zoom the map to this plan" : "Not placed on the map yet — open ⋮ → Adjust to place it"}>Zoom to</RecordLink>
           </div>
+          {/* Owner, 2026-12-18: a map attached from a note "doesnt seem to pair to the note" — the plan's row says
+              which note it is on, and opens that note. */}
+          {onNote && (
+            <div data-testid="comp-record-document-note" style={{ ...RECORD_BODY, color: "var(--text-secondary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              On note{" "}
+              <RecordLink onClick={() => onOpenNote && onOpenNote(onNote.id)} testId="comp-record-document-open-note"
+                title="Open the note this plan is attached to">{onNote.title}</RecordLink>
+            </div>
+          )}
         </div>
         <div style={{ position: "relative", flex: "none" }}>
           <button ref={menuAnchorRef} onClick={() => setMenuOpen((v) => !v)} aria-label="More actions" title="More actions" style={{
@@ -489,7 +498,7 @@ function OverlayScaleSection({ o, calib, scaleMsg, onSetScale, onPick, onCancel,
 function SitePlanAdjustPanel({
   o, isActive, onActivate, onDeactivate,
   onSetOpacity, onOpacityCommit, onSetRotation, onToggleVisible, onToggleLocked, onStartCrop,
-  teams, onShareTeam, isOwner, onClose, scale,
+  teams, onShareTeam, isOwner, onClose, scale, onNote, onOpenNote,
 }) {
   // B1134753 NEW-20 — "rotation needs a way to type an exact value." `null` = not editing (show
   // the live stored value); a string while the field has focus, so a half-typed "12." isn't
@@ -517,6 +526,12 @@ function SitePlanAdjustPanel({
     }}>
       <div style={{ flex: "none", padding: "7px 10px 5px", fontSize: FONT_SIZE.control, fontWeight: 700, color: "var(--text-primary)", borderBottom: "1px solid var(--border-default)" }}>
         Adjust site plan
+        {/* 2026-12-18 owner: a plan placed from a Map note "doesnt seem to pair to the note" — say which note it is on. */}
+        {onNote && (
+          <div data-testid="site-plan-adjust-note" style={{ ...metaText, fontWeight: 400, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            On note{" "}<RecordLink onClick={() => onOpenNote && onOpenNote(onNote.id)} testId="site-plan-adjust-open-note" title="Open the note this plan is attached to">{onNote.title}</RecordLink>
+          </div>
+        )}
       </div>
       <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "8px 10px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
@@ -633,6 +648,9 @@ export default function SitePlansSection({
   onStopPinOnOverlay, pinningOverlayId,
   commitPlacementRef, dropIntakeRef, onRejectFile, onCompPositionsChanged, rasterFailedIds,
   onZoomToOverlay,
+  // Map notes "+ Attach ▾ → Map": `noteForOverlay(id)` → { id, title } of the note a plan is attached to (or
+  // null); `onOpenNote(noteId)` opens that note on the map. Both owned by MapFinder, which holds the notes.
+  noteForOverlay, onOpenNote,
   // NEW-1 — the node inside the comps panel's scroll area the Documents section is portaled into, so the
   // record reads (and scrolls) as ONE panel; null before it mounts, in which case it renders inline.
   docsSlot = null,
@@ -664,6 +682,10 @@ export default function SitePlansSection({
   // so it can collapse the Imagery & layers panel (same bottom-right column on a short viewport)
   // rather than let the two overlap. See the effect below.
   onAdjustOpenChange,
+  // Owner pick 2026-12-18 (map notes, "+ Attach ▾ → Map") — the map note card attaches a site plan
+  // through THIS flow, never a second upload path. MapFinder reaches it through this ref:
+  // { startUpload({ dropPlacement, onCreated, onAbandon }), cancelUpload(), setVisible(id, v), ensureLoaded() }.
+  noteMapApiRef,
 }) {
   const [overlays, setOverlays] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -717,6 +739,7 @@ export default function SitePlansSection({
   const notifiedRef = useRef(onOverlaysChange);
   notifiedRef.current = onOverlaysChange;
   const overlaysRef = useRef(overlays);
+  const overlaysLoadedRef = useRef(false); // a list has been read at least once (ensureLoaded)
   const activeIdRef = useRef(activeOverlayId); // NEW-6: read by commitPlacement (stable ref, current at commit time)
   activeIdRef.current = activeOverlayId;
   overlaysRef.current = overlays;
@@ -791,6 +814,7 @@ export default function SitePlansSection({
     const { data, error } = await fetchAllOverlays();
     setLoading(false);
     if (!error) {
+      overlaysLoadedRef.current = true;
       commitOverlays(data);
       for (const o of data) noteVersion(o.id, o.version);
       notifiedRef.current?.(data);
@@ -945,6 +969,67 @@ export default function SitePlansSection({
     return () => { if (startUploadRef) startUploadRef.current = null; };
   }, [startUploadRef]);  
 
+  // The map note's "Attach map" (owner pick 2026-12-18). One pending request at a time: the flow
+  // that `startUpload` opens is the ordinary one (pick, page, place), and the note is told exactly
+  // once — `onCreated(overlay)` when a NEW plan row exists, or `onAbandon()` when the flow closes
+  // (Cancel, an error the person backs out of, this panel unmounting) without one. A plan made this
+  // way is an ordinary site plan; the note only lists it.
+  const noteAttachRef = useRef(null);
+  const latestApiRef = useRef(null);
+  latestApiRef.current = {
+    startUpload: ({ dropPlacement = null, onCreated, onAbandon } = {}) => {
+      const prior = noteAttachRef.current;
+      noteAttachRef.current = { onCreated, onAbandon };
+      if (prior && prior.onAbandon) prior.onAbandon();
+      setAdjustOpen(false);
+      setPanelError(null);
+      setFlow({ ...emptyFlow(), projectId: null, dropPlacement });
+    },
+    cancelUpload: () => setFlow(null),
+    setVisible: async (id, visible) => {
+      const o = latestOverlay(id);
+      if (!o) return { error: new Error("missing") };
+      if (o.visible === visible) return { error: null };
+      // patchAndReload is declared below the `if (!open) return null` early return, so it only
+      // exists on a render where this section is open; a closed section answers with an error.
+      try { await patchAndReload(o, { visible }); } catch (e) { return { error: e }; }
+      const after = latestOverlay(id);
+      return { error: after && after.visible === visible ? null : new Error("not saved") };
+    },
+    // Rename a plan from the note that lists it: the plan's own name (docTitle), one home.
+    rename: async (id, docTitle) => {
+      const o = latestOverlay(id);
+      if (!o) return { error: new Error("missing") };
+      if ((o.docTitle || "") === docTitle) return { error: null };
+      try { await patchAndReload(o, { docTitle }); } catch (e) { return { error: e }; }
+      const after = latestOverlay(id);
+      return { error: after && after.docTitle === docTitle ? null : new Error("not saved") };
+    },
+    ensureLoaded: async () => (overlaysLoadedRef.current ? overlaysRef.current : (await reload()) || []),
+  };
+  useEffect(() => {
+    if (!noteMapApiRef) return undefined;
+    noteMapApiRef.current = {
+      startUpload: (o) => latestApiRef.current.startUpload(o),
+      cancelUpload: () => latestApiRef.current.cancelUpload(),
+      setVisible: (id, v) => latestApiRef.current.setVisible(id, v),
+      rename: (id, name) => latestApiRef.current.rename(id, name),
+      ensureLoaded: () => latestApiRef.current.ensureLoaded(),
+    };
+    return () => {
+      if (noteMapApiRef) noteMapApiRef.current = null;
+      const pending = noteAttachRef.current;
+      noteAttachRef.current = null;
+      if (pending && pending.onAbandon) pending.onAbandon();
+    };
+  }, [noteMapApiRef]);
+  useEffect(() => {
+    if (flow || !noteAttachRef.current) return;
+    const pending = noteAttachRef.current;
+    noteAttachRef.current = null;
+    if (pending.onAbandon) pending.onAbandon();
+  }, [flow]);
+
   // `extra` carries what a DROP already knows that a file-picker pick doesn't: where on the
   // map it landed (dropPlacement) and any sibling files still waiting their turn (queue) —
   // a multi-file drop places one plan at a time, through this same simple flow, advancing to
@@ -954,7 +1039,9 @@ export default function SitePlansSection({
     // drag-and-drop pick calls this directly while `flow` is still null — `setF`'s null-guard
     // (below) would silently drop this very first patch, so this one write goes straight to
     // setFlow, unconditionally starting the flow rather than patching an already-open one.
-    setFlow({ ...emptyFlow(), ...extra, file, error: null });
+    // A centre the flow was OPENED with (a map note's "Attach map" places the plan on the note's
+    // spot) survives the file pick; a drop's own point (in `extra`) still wins.
+    setFlow((prev) => ({ ...emptyFlow(), dropPlacement: (prev && prev.dropPlacement) || null, ...extra, file, error: null }));
     // The file-picker's own `accept` attribute doesn't reliably block an unsupported image type
     // (the OS/browser file dialog can still offer "All files", and a HEIC photo's own MIME type
     // passes a broad "image/*" filter) — checked here too, not just in the drop-intake gate below,
@@ -1134,6 +1221,14 @@ export default function SitePlansSection({
         }
       }
       if (!resolvedInline) await reload();
+      // Map notes: a NEW plan started from a note's "Attach map" is handed back to that note now
+      // that its row exists (picture attached, site resolved) — before the flow closes, so the
+      // flow-closed effect below never reads it as abandoned.
+      if (isNewUpload && noteAttachRef.current) {
+        const pending = noteAttachRef.current;
+        noteAttachRef.current = null;
+        try { pending.onCreated && pending.onCreated(latestOverlay(overlay.id) || overlay); } catch (e) { console.error("[sitePlanOverlays] note attach callback failed:", e); }
+      }
       setAdjustOpen(true);
       // NEW-17 — only arm "Editing on map" when the overlay actually has a full, drawable
       // placement (overlayPlaced requires center + a non-null scale); arming it on anything less
@@ -1420,6 +1515,8 @@ export default function SitePlansSection({
                 onStopPin={() => onStopPinOnOverlay?.()}
                 onConfirmChangePage={() => startChangePage(o)}
                 onDelete={() => { closeAdjust(); remove(o); }}
+                onNote={noteForOverlay ? noteForOverlay(o.id) : null}
+                onOpenNote={onOpenNote}
               />
             ))}
             {/* B1167712 (NEW-1, owner correction) — the way back for a plan nobody has attached anywhere,
@@ -1569,6 +1666,8 @@ export default function SitePlansSection({
         comes back exactly as it was after Done or Cancel). */}
     {adjustOpen && !cropTarget && focusedOverlay && mapHostRef?.current && createPortal(
       <SitePlanAdjustPanel o={focusedOverlay}
+        onNote={noteForOverlay ? noteForOverlay(focusedOverlay.id) : null}
+        onOpenNote={onOpenNote}
         isActive={activeOverlayId === focusedOverlay.id && overlayPlaced(focusedOverlay)}
         onActivate={async () => {
           if (!overlayPlaced(focusedOverlay)) {

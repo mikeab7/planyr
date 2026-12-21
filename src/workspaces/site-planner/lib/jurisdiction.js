@@ -55,6 +55,7 @@ import {
   inNewJerseyEnvelope, inNewYorkEnvelope, inNjNyEnvelope, municipalName, municipalType, NY_COUNTY_DISPLAY,
   NJ_MUNICIPAL_NOTE, NY_MUNICIPAL_NOTE,
 } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
+import { tigerStateFor, isTigerState, tigerPlaceName, tigerCountyName, TIGER_JURISDICTION_SOURCE_NAME, TIGER_GOVERNS_NOTE } from "./tigerJurisdiction.js"; // every state with no state layer of its own (U.S. Census)
 import { inOhioEnvelope, withholdCoveredTownships, OH_GOVERNS_NOTE } from "./ohioJurisdiction.js"; // NEW-1 (Ohio — county, municipality, township)
 /* NEW-1 (DFW ETJ) — the one reader of a publisher's ETJ name column (overlap splits, prefix strips). */
 import { limitLineFlags, limitLineNote } from "./limitLineFlags.js";
@@ -69,6 +70,7 @@ import {
 import { yieldToMain } from "./yieldToMain.js";
 /* ⛔ NEW-1 — "city limits" is three jurisdiction classes, not a boolean. */
 import { classifyCityLimit, CITY_LIMIT_CLASSES, dominantClass } from "./cityLimitClass.js";
+import { siteState } from "./siteRegion.js";
 
 // ---------------------------------------------------------------------------
 // Source registry — one row per layer. `kind` picks the query: "polygon" = a
@@ -76,6 +78,10 @@ import { classifyCityLimit, CITY_LIMIT_CLASSES, dominantClass } from "./cityLimi
 // tolerance (roads). `fields` maps the source's column names to our internal keys.
 // A row with `unavailable:true` (no public endpoint yet) degrades gracefully.
 // ---------------------------------------------------------------------------
+/* Census rows (countyUs, consUs, cityUs, townUs) answered WITHOUT the LSADC / NAME columns for about an hour on 2026-12-16 (build b8ac2d7 to 3a9e832) and that was cached for up to 30 days;
+ * their keys carry a revision so those incomplete copies are never read again. */
+const censusCacheRev = (id) => (/^(countyUs|consUs|cityUs|townUs)$/.test(id) ? ":f2" : "");
+
 export const JURISDICTION_SOURCES = {
   county: {
     id: "county", role: "county", label: "County", kind: "polygon",
@@ -310,6 +316,60 @@ export const JURISDICTION_SOURCES = {
     ttl: 14 * 24 * 3600 * 1000,
     sourceName: "State of Ohio township boundaries",
     note: "Ohio township boundary (State of Ohio). Land outside every municipality is governed by its township (zoning) and the county. Screening only — verify with the township.",
+  },
+  /* Every state with no state layer wired (+ Mississippi outside DeSoto): the U.S. Census Bureau's TIGERweb, CORS-open, no relay. Routed by Planyr's own state
+   * boundaries (tigerJurisdiction.js `tigerStateFor`). The city role is TWO tiers like Ohio's: an incorporated place, then the township / town that holds it. */
+  countyUs: {
+    id: "countyUs", role: "county", label: "County", kind: "polygon",
+    url: GIS_SOURCES.countyUs.serviceUrl,
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
+    buildName: tigerCountyName,
+    ttl: 30 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "County boundary (U.S. Census Bureau). Screening only — verify with the jurisdiction.",
+  },
+  consUs: {
+    id: "consUs", role: "city", label: "Consolidated city-county limits", kind: "polygon",
+    url: GIS_SOURCES.consUs.serviceUrl,
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
+    where: GIS_SOURCES.consUs.where,
+    buildName: tigerPlaceName,
+    municipalTier: "municipality",
+    fullPurposeOnly: GIS_SOURCES.consUs.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "Consolidated city-county limits (U.S. Census Bureau): the city and the county are one government. Screening only — verify with the jurisdiction.",
+  },
+  cityUs: {
+    id: "cityUs", role: "city", label: "City limits", kind: "polygon",
+    url: GIS_SOURCES.cityUs.serviceUrl,
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
+    where: GIS_SOURCES.cityUs.where,
+    buildName: tigerPlaceName,
+    municipalTier: "municipality",
+    fullPurposeOnly: GIS_SOURCES.cityUs.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "Incorporated city, village, town and borough limits (U.S. Census Bureau). Census-designated places are not governments and are not shown. Screening only — verify with the municipality.",
+  },
+  townUs: {
+    id: "townUs", role: "city", label: "Township / town limits", kind: "polygon",
+    url: GIS_SOURCES.townUs.serviceUrl,
+    // The query asks ONLY the columns named here, so the legal-type code (LSADC) and the full name (NAME) must be listed for buildName to see them.
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", fullName: "NAME" },
+    where: GIS_SOURCES.townUs.where,
+    buildName: tigerPlaceName,
+    municipalTier: "township",
+    fullPurposeOnly: GIS_SOURCES.townUs.fullPurposeOnly,
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: TIGER_JURISDICTION_SOURCE_NAME,
+    note: "Active township, town and borough limits (U.S. Census Bureau); statistical divisions are not shown. Screening only — verify with the township or town.",
   },
   city: {
     id: "city", role: "city", label: "City limits", kind: "polygon",
@@ -784,6 +844,9 @@ const TX_ENVELOPE = { latMin: 25.7, latMax: 36.6, lonMin: -106.7, lonMax: -93.4 
 const inEnvelope = (env, lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) &&
   lat >= env.latMin && lat <= env.latMax && lng >= env.lonMin && lng <= env.lonMax;
 export function countySourcesForPoint(lat, lng) {
+  /* Every state with no state layer of its own wired (and Mississippi outside DeSoto): the Census counties. Decided by Planyr's own state boundaries, FIRST, so a
+   * border point inside a wired state's routing box (Louisiana inside Texas's, Alabama inside Georgia's) answers for the state it is really in. */
+  if (tigerStateFor(lat, lng)) return [JURISDICTION_SOURCES.countyUs];
   if (inEnvelope(CO_ENVELOPE, lat, lng)) return [JURISDICTION_SOURCES.countyCo];
   if (inEnvelope(TX_ENVELOPE, lat, lng)) return [JURISDICTION_SOURCES.county];
   /* NEW-1 (Georgia) — the envelope only ROUTES. It also holds SC / AL / FL / NC / TN ground, so a hit
@@ -882,7 +945,36 @@ CITY_SOURCES.push({
   coverage: "Waller County — city limits (7 cities)",
   note: "Waller County GIS's city-limits table (edited 2025-11-06). Screening only — verify with the city.",
 });
+/* ⛔ TEXAS CITY-LIMITS BACKUP (2026-12-21). ASKED ONLY WHEN THE TxGIO `city` ROW FAILED — never alongside it, never outside Texas. Census TIGERweb Incorporated
+ * Places, bare BASENAME so "Houston" matches TxGIO's naming. It declares `mayIncludeLimitedPurpose`, NOT `fullPurposeOnly` (in Texas the Census carries Baytown's
+ * limited-purpose ground at Grand Port as "Baytown city"), and a city's OWN layer outranks it (`dropShadowedBackup`). `cityBackup` on the identify result names it. */
+export const CITY_FALLBACK_SOURCES = [
+  {
+    id: "cityTxFallback", role: "city", label: "City limits — U.S. Census backup", kind: "polygon", fallbackFor: "city", backup: true,
+    url: GIS_SOURCES.cityTxFallback.serviceUrl,
+    fields: { name: "BASENAME", fips: "GEOID" },
+    where: GIS_SOURCES.cityTxFallback.where,
+    mayIncludeLimitedPurpose: GIS_SOURCES.cityTxFallback.mayIncludeLimitedPurpose,
+    municipalTier: "municipality",
+    needGeometry: true,
+    ttl: 14 * 24 * 3600 * 1000,
+    sourceName: "U.S. Census Bureau (TIGERweb Incorporated Places) — backup while the Texas state server is not answering",
+    note: "Texas city limits from the U.S. Census Bureau, used because the TxGIO city-limits server did not answer. The Census can lag a recent annexation and may count limited-purpose annexation as the city. Screening only — verify with the city.",
+  },
+];
+export const CITY_BACKUP_CAVEAT = "City limits are the U.S. Census Bureau's backup, used because the Texas state server (TxGIO) did not answer. The Census can lag a recent annexation and may draw a city's limited-purpose annexation as the city itself — verify with the city.";
+export function cityFallbackSourcesForPoint(lat, lng, primaryId) {
+  if (siteState({ lat: Number(lat), lng: Number(lng) }) !== "TX") return [];   // Texas only: never a Colorado or Oklahoma point (their own rows answer those)
+  return CITY_FALLBACK_SOURCES.filter((s) => !primaryId || s.fallbackFor === primaryId);
+}
+/* A city's OWN layer (one that classes its polygons: Baytown) outranks the backup for any city it names, in ANY class — so Grand Port, which Baytown's own layer
+ * draws as limited-purpose, never reads as full-purpose "Baytown" off the Census's single polygon. `rawNames` = every name a source answered, whatever its class. */
+export function dropShadowedBackup(backupNames, ownAnswers) {
+  const own = new Set((ownAnswers || []).flat().filter(Boolean).map((n) => placeKey(n)));
+  return (backupNames || []).filter((n) => !own.has(placeKey(n)));
+}
 export function citySourcesForPoint(lat, lng) {
+  if (tigerStateFor(lat, lng)) return [JURISDICTION_SOURCES.consUs, JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]; // Census fallback: the place first, then the township / town that holds it
   if (inEnvelope(CO_ENVELOPE, lat, lng)) return [JURISDICTION_SOURCES.cityCo]; // Colorado — mirrors countySourcesForPoint (envelopes are disjoint from TX)
   /* NEW-1 (Georgia) — inside the Georgia envelope the city role is DCA's municipal layer and nothing
    * else (none of the Texas rows can answer here, and TX_ENVELOPE does not reach it). */
@@ -1165,6 +1257,8 @@ export function normalizeFeature(source, attrs) {
    * suffix ("Hempstead Village", "Hempstead Town"): the Village of Hempstead and the Town of Hempstead are different
    * governments with one bare name, and `placeKey` would merge them if the type were not part of the name. */
   if (source.municipal) { const mn = municipalName(source.municipal, attrs); if (mn) out.name = mn; }
+  // Census fallback (every state with no state layer) — the printed name is built from BASENAME + the legal type code; see tigerJurisdiction.js.
+  if (typeof source.buildName === "function") { const bn = source.buildName(attrs); if (bn) out.name = bn; }
   /* ⛔ NEW-1 — THE JURISDICTION CLASS TRAVELS WITH THE FEATURE, from here on. Baytown's one
    * city-limits table mixes full-purpose limits with limited-purpose and strip annexation, and a
    * consumer that reads only `name` cannot tell them apart — which is how 24 of 38 polygons came to
@@ -1227,7 +1321,7 @@ export function identifySource(source, geom, opts = {}) {
   const where = geom.points ? "mpt:" + ringKey(geom.points)
     : geom.ring ? "poly:" + ringKey(geom.ring)
     : Number(geom.lng).toFixed(4) + "," + Number(geom.lat).toFixed(4);
-  const key = "juris:" + source.id + ":" + where;
+  const key = "juris:" + source.id + censusCacheRev(source.id) + ":" + where;
   const fetcher = async () => {
     // NEW-4 — fit the request to the URL ceiling before anything is sent. A ring that overflows it
     // comes back as an HTML 404 that parses as "this layer has nothing here".
@@ -1582,7 +1676,7 @@ export function identifyCityShares(src, rings, ref, opts = {}) {
   if (!ring) return Promise.resolve(null);
   // NEW-1 — an ETJ answer netted against city limits is a different quantity from the raw one cached before; its own key.
   const net = src.role === "etj" && typeof opts.clipOutFn === "function";
-  const key = "jurshare:" + src.id + (net ? ":net1" : "") + ":" + ringKey(rings.flat());
+  const key = "jurshare:" + src.id + censusCacheRev(src.id) + (net ? ":net1" : "") + ":" + ringKey(rings.flat());
   /* ⛔ ONE COMPUTE PER (cache, key) AT A TIME. The header badge and the drainage authority both ask for the same share the
    * moment a plan opens, and `cache.swr` only dedupes a FETCH (via the shared request coalescer), not the clipper work that
    * follows it — so a cold open measured the same city boundary being dissolved twice, back to back. A second caller now
@@ -1698,7 +1792,7 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
       /* NEW-1 (Georgia) — Georgia has NO ETJ, so "no ETJ layer for this area yet" would be a false
        * promise of a coming feature (and would put ETJ wording on a Georgia site). The role is simply
        * not applicable there: silent, like every other role with nothing to ask. */
-      out.sources.push({ id: role, state: "unavailable", ageMs: null, msg: role === "etj" && !inEnvelope(GA_ENVELOPE, lat, lng) && !inTennesseeEnvelope(lat, lng) && !inDeSotoEnvelope(lat, lng) && !inCaliforniaEnvelope(lat, lng) && !inNjNyEnvelope(lat, lng) && !inOhioEnvelope(lat, lng) ? "No ETJ layer for this area yet." : null });
+      out.sources.push({ id: role, state: "unavailable", ageMs: null, msg: role === "etj" && !inEnvelope(GA_ENVELOPE, lat, lng) && !inTennesseeEnvelope(lat, lng) && !inDeSotoEnvelope(lat, lng) && !inCaliforniaEnvelope(lat, lng) && !inNjNyEnvelope(lat, lng) && !inOhioEnvelope(lat, lng) && !tigerStateFor(lat, lng) ? "No ETJ layer for this area yet." : null });
       return;
     }
     opts.onStatus && opts.onStatus(role, "loading");
@@ -1725,7 +1819,8 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
       const undetermined = kept.filter((f) => f.undetermined).map((f) => ({ source: src.id, claimants: f.claimants || [] }));
       const released = src.release ? uniq(kept.map((f) => f.name).filter(Boolean).map(String)) : [];
       const names = src.release ? [] : uniq(kept.flatMap((f) => (f.names && f.names.length ? f.names : [f.name])).filter((v) => v != null && v !== "").map(String));
-      return { names, undetermined, released, error: r.error || null, ageMs: r.ageMs, ts: r.ts, stale: q.stale };
+      const rawNames = uniq(feats.map((f) => f.name).filter((v) => v != null && v !== "").map(String));
+      return { names, rawNames, undetermined, released, error: r.error || null, ageMs: r.ageMs, ts: r.ts, stale: q.stale };
     }));
     if (supCountyP) {
       const drop = supersededSourceIds(srcs, parts, await supCountyP);
@@ -1734,6 +1829,31 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
         parts = parts.filter((_, i) => keep[i]);
         srcs = srcs.filter((_, i) => keep[i]);
         out.superseded = uniq([...(out.superseded || []), ...drop]);   // said, not silent: which regional layers a county layer stood in for
+      }
+    }
+    /* ⛔ TEXAS CITY BACKUP — asked ONLY when the TxGIO `city` row was routed and ERRORED (a city's own layer having answered does not excuse a dead statewide row:
+     * its bbox covers one county). Appended to `srcs` / `parts` so the area pass, errors and states see it like any routed source; `backupShadow` records which cities a
+     * classed own layer already spoke for, so the area pass can drop the Census row for them. */
+    let backupShadow = null;
+    if (role === "city") {
+      const pi = srcs.findIndex((sx) => sx.id === JURISDICTION_SOURCES.city.id);
+      if (pi >= 0 && parts[pi] && parts[pi].error) {
+        const fbs = cityFallbackSourcesForPoint(lat, lng, JURISDICTION_SOURCES.city.id).filter((fb) => fb.url && !fb.unavailable && !srcs.includes(fb));
+        if (fbs.length) {
+          const ownAnswers = srcs.map((sx, i) => (sx.limitClassField && parts[i] && !parts[i].error ? parts[i].rawNames : null)).filter(Boolean);
+          backupShadow = ownAnswers;
+          const more = await Promise.all(fbs.map(async (src) => {
+            const q = identifySource(src, geom, opts);
+            const r = await q.fresh;
+            const feats = r.items.map((it) => normalizeFeature(src, it.attrs));
+            const rawNames = uniq(feats.map((f) => f.name).filter((v) => v != null && v !== "").map(String));
+            const names = dropShadowedBackup(rawNames, ownAnswers);
+            return { names, rawNames, undetermined: [], released: [], error: r.error || null, ageMs: r.ageMs, ts: r.ts, stale: q.stale };
+          }));
+          srcs = [...srcs, ...fbs];
+          parts = [...parts, ...more];
+          out.cityBackup = { ids: fbs.map((fb) => fb.id), names: uniq(more.flatMap((m) => m.names)), failed: more.every((m) => m.error), caveat: CITY_BACKUP_CAVEAT, mayIncludeLimitedPurpose: true };
+        }
       }
     }
     /* ⛔ NEW-2 (Harris) — THE COUNTY-PUBLISHED FALLBACK, ASKED ONLY WHEN ITS PRIMARY HAS NOTHING TO SAY: the primary named no ETJ, or failed.
@@ -1821,6 +1941,11 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
       if (shareRings.length) {
         const areaParts = await Promise.all(srcs.map((s) =>
           identifyCityShares(s, shareRings, [lng, lat], { ...opts, parcelIds: opts.parcelIds })));
+        if (backupShadow) {
+          /* the Census backup's rows for a city a classed own layer already measured are dropped (own layer outranks it), whatever class that layer put them in */
+          const own = new Set(areaParts.filter((a, i) => a && srcs[i] && srcs[i].limitClassField).flatMap((a) => a.rows.map((r) => placeKey(r.name))));
+          srcs.forEach((s2, i) => { if (s2.backup && areaParts[i]) areaParts[i] = { ...areaParts[i], rows: areaParts[i].rows.filter((r) => !own.has(placeKey(r.name))) }; });
+        }
         const merged = mergeCityAreas(areaParts);
         if (merged && merged.rows.length >= 0 && areaParts.some(Boolean)) {
           out.cityAreas = merged;
@@ -1878,7 +2003,8 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
           const askNames = async (g) => {
             const rs = await Promise.all(probeSrcs.map((ps) => identifySource(ps, g, opts).fresh));
             if (rs.some((r) => r.error)) return null;
-            return uniq(rs.flatMap((r, i) => r.items.map((it) => normalizeFeature(probeSrcs[i], it.attrs).name)).filter((v) => v != null && v !== "").map(String));
+            const nm = uniq(rs.flatMap((r, i) => r.items.map((it) => normalizeFeature(probeSrcs[i], it.attrs).name)).filter((v) => v != null && v !== "").map(String));
+            return backupShadow ? dropShadowedBackup(nm, backupShadow) : nm;   // the Census backup never overrules a city's own layer
           };
           // One parcel: the multipoint IS the point query, so ask it the cheap way and share the
           // cache entry the per-parcel pass below is about to want.
@@ -2007,6 +2133,11 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
     if (out.county.length) { out.state = "OH"; Object.assign(out, withholdCoveredTownships(out)); }
     else if (cs && cs.state === "empty") { out.notInOhio = true; out.city = []; out.cityAll = []; out.citySome = []; out.cityCentroid = []; }
   }
+  /* Census fallback (every state with no state layer of its own, + Mississippi outside DeSoto): the STATE comes from Planyr's own boundaries, so it is known even
+   * when the county lookup fails. Unincorporated land is REAL here (the county governs), so there is no `noMunicipality` data-gap flag. A city outranks the
+   * township / town that holds the whole site (#38), exactly as in Ohio. */
+  const tigerSt = tigerStateFor(lat, lng);
+  if (tigerSt) { out.state = tigerSt; out.tiger = true; Object.assign(out, withholdCoveredTownships(out)); }
   /* ⛔ B209506 — ONE DEFINITION OF "WHAT CITY IS THIS IN", AND IT IS CONTAINMENT.
    *
    * `unincorporated` was `out.city.length === 0` — the RING union, i.e. every city that so much as
@@ -2342,12 +2473,13 @@ export function formatJurisdictionBadge(j, opts = {}) {
   const splitShare = partCities.length ? shareOfCity(partCities[0]) : null;
   /* NEW-1 (Georgia, California) — "GA" | "CA" on a point-in-polygon-confirmed site, else null. The field names
    * (`gaState`, `gaNote`) predate California and are kept: they are consumed by the badge component and tests. */
-  const gaState = ["GA", "CA", "TN", "MS", "NJ", "NY", "OH"].includes(j.state) ? j.state : null; // NEW-1 — NJ / NY / TN ride the same state-aware label model
+  const gaState = (["GA", "CA", "TN", "MS", "NJ", "NY", "OH"].includes(j.state) || (j.tiger && isTigerState(j.state))) ? j.state : null; // NEW-1 — NJ / NY / TN ride the same state-aware label model
   const gaConsolidated = gaState === "GA" ? georgiaConsolidatedFor(counties, coreCities)
     : gaState === "CA" ? californiaConsolidatedFor(counties, coreCities)
     : gaState === "TN" ? tennesseeConsolidatedFor(counties) : null; // NJ / NY: no consolidated city-county
   const label = formatJurisdictionLabel({
     state: gaState,
+    tiger: !!j.tiger,
     consolidated: gaConsolidated,
     governingCities: coreCities,
     partialCities: partCities,
@@ -2398,8 +2530,8 @@ export function formatJurisdictionBadge(j, opts = {}) {
     tail, shape,
     // NEW-1 (Georgia) — "GA" on a confirmed Georgia site, plus the consolidated city-county it sits in
     // (or null) and the one tooltip note that says the county governs (no ETJ exists there).
-    state: gaState, consolidated: gaConsolidated,
-    gaNote: gaState === "NJ" ? NJ_MUNICIPAL_NOTE : gaState === "NY" ? NY_MUNICIPAL_NOTE : gaState === "OH" ? OH_GOVERNS_NOTE
+    state: gaState, tiger: !!j.tiger, consolidated: gaConsolidated,
+    gaNote: j.tiger && gaState ? TIGER_GOVERNS_NOTE : gaState === "NJ" ? NJ_MUNICIPAL_NOTE : gaState === "NY" ? NY_MUNICIPAL_NOTE : gaState === "OH" ? OH_GOVERNS_NOTE
       : gaState === "TN" ? [!coreCities.length && !partCities.length && !gaConsolidated ? TN_COUNTY_GOVERNS_NOTE : "", // only where the county IS the local government — on a city site it is noise
         gaConsolidated ? TN_CONSOLIDATED_NOTE : "", shelbyUdcApplies(counties, coreCities) ? SHELBY_UDC_NOTE : "",
         `City limits are the State of Tennessee's layer, last edited ${GIS_SOURCES.cityTn.dataLastEdited}; annexations since then are not shown — verify with the city.`].filter(Boolean).join(" ")
@@ -2432,6 +2564,9 @@ export function formatJurisdictionBadge(j, opts = {}) {
     etjUnmappedCities: j.etjUnmappedCities || [],
     /* NEW-1 — ETJ the publishers' layers claim over ground the city limits hold. Never governing; carried so the tooltip can disclose it. */
     etjOverlap: etjOverlapNames,
+    /* TEXAS CITY BACKUP — when the Census answered because TxGIO did not, the model says so (data + one plain sentence for the badge tooltip). */
+    cityBackup: j.cityBackup && !j.cityBackup.failed ? j.cityBackup : null,
+    cityBackupNote: j.cityBackup && !j.cityBackup.failed ? j.cityBackup.caveat : null,
     etjOverlapNote: etjOverlapNames.length
       ? `${etjOverlapNames.map((n) => `${n}'s ETJ layer`).join(" and ")} also covers part of this ground, but it lies inside ${coreCities.map((c) => `City of ${c}`).join(" + ")}'s limits. An ETJ is outside city limits by definition, so the limits govern.`
       : null,
@@ -2495,6 +2630,14 @@ export async function countyAtPoint(lng, lat, opts = {}) {
   const isCa = src === JURISDICTION_SOURCES.countyCa; // NEW-1 (California)
   /* NEW-1 (New Jersey + New York) — the two outlines overlap on the Hudson, so a point there has TWO candidate sources; ask
    * them in turn and let the one that names a county decide the state. */
+  /* Census fallback — the Census county answers for every state with no state layer; never the Texas branch at the bottom. */
+  if (src === JURISDICTION_SOURCES.countyUs) {
+    const ust = tigerStateFor(lat, lng);
+    const ur = await identifySource(src, { lng, lat }, opts).fresh;
+    const uf = ur.items.map((it) => normalizeFeature(src, it.attrs)).find((x) => x.name);
+    if (uf) return { name: String(uf.name), key: null, fips: uf.fips ? String(uf.fips) : null, state: ust, ageMs: ur.ageMs, ts: ur.ts };
+    return { name: null, key: null, fips: null, state: ust, ageMs: ur.ageMs, error: ur.error ? humanize(ur.error) : null };
+  }
   /* NEW-1 (Ohio) — the State of Ohio's county layer answers, else the offline floor; never the Texas branch at the bottom. */
   if (src === JURISDICTION_SOURCES.countyOh) {
     const orr = await identifySource(src, { lng, lat }, opts).fresh;

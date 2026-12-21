@@ -219,3 +219,27 @@ describe("primitives", () => {
     expect(roadTrimOf(makeField({ ...FIELD, shape: "poly" }), SETTINGS, [], () => null)).toBeNull();
   });
 });
+
+describe("a road-trimmed field still plants a tree in each of the owner's islands (constraint #72)", () => {
+  it("islandTrees lists every kept manual island cell and none of the removed ones", async () => {
+    const f = { ...makeField(FIELD), cfg: { islands: { kind: "spacing", value: 8 } } };
+    const road = roadThrough(f, sample(bend, -30, 500));
+    const { net } = await netOf([f, road]);
+    const trim = net.parkTrims.get("F");
+    expect(trim).toBeTruthy();
+    const lay = stallFieldLayout(f, SETTINGS);
+    const manual = lay.cells.filter((c) => c.island);
+    expect(manual.length).toBeGreaterThan(0);
+    expect(trim.islandTrees.length).toBeGreaterThan(0);
+    expect(trim.islandTrees.length).toBeLessThanOrEqual(manual.length);
+    for (const t of trim.islandTrees) {
+      expect(manual.some((c) => c.x0 === t.x0 && c.y0 === t.y0 && c.x1 === t.x1 && c.y1 === t.y1)).toBe(true);
+      expect(inRings({ x: (t.x0 + t.x1) / 2, y: (t.y0 + t.y1) / 2 }, trim.islands)).toBe(true);
+    }
+  });
+  it("a trimmed field with no islands plants no trees", async () => {
+    const f = makeField(FIELD);
+    const { net } = await netOf([f, roadThrough(f, sample(bend, -30, 500))]);
+    expect(net.parkTrims.get("F").islandTrees).toEqual([]);
+  });
+});

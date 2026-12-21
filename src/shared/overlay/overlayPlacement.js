@@ -43,7 +43,7 @@
 // stays off the Site route's boot path; see statePlaneCore.js).
 import { zoneForPoint, projectToZone, zoneToProject, gridConvergenceDegIn, localFrameZone, unitInUsFt } from "../coordinates/statePlaneCore.js";
 import { solveSimilarityLSQ, similarityFromTwoPoints } from "../geometry/similarityTransform.js";
-import { effectiveCropRect } from "./overlayCrop.js";
+import { effectiveCropRect, activeCrop, cropKind } from "./overlayCrop.js";
 
 /** Degrees folded into [0, 360) — the ONE rotation normaliser (a drag, an align and a re-anchor all
  * land on the same stored range). */
@@ -313,6 +313,26 @@ export function visibleCenterPx(o) { const f = visibleFrame(o); return { x: f.x 
 export function visibleCornersPx(o) {
   const f = visibleFrame(o);
   return [{ x: f.x, y: f.y }, { x: f.x + f.w, y: f.y }, { x: f.x + f.w, y: f.y + f.h }, { x: f.x, y: f.y + f.h }];
+}
+
+/** The selection chrome's geometry in IMAGE PIXELS, following the crop's REAL edges (owner 2026-12-16:
+ * "aligned with the edges of the overlay, as opposed to some reduced square"). A polygon crop traced at a slant to
+ * the image axes has a loose axis-aligned bounding box, so the dashed outline AND the click area are the polygon
+ * itself; the four scale grips sit on the polygon's own vertices nearest each corner of its box (scale/rotate still
+ * pivot about the box centre, so the maths is unchanged); the rotate knob hangs off the topmost vertex. A rect crop
+ * (or no crop) answers exactly what it always did: its four corners, and a knob above the top-edge midpoint.
+ * `ring` = outline + hit area, `grips` = [tl,tr,br,bl], `top` = rotate stem start. */
+export function visibleChromePx(o) {
+  const crop = activeCrop(o);
+  const corners = visibleCornersPx(o);
+  if (crop && cropKind(crop) === "poly" && Array.isArray(crop.pts) && crop.pts.length >= 3) {
+    const ring = crop.pts.map(([x, y]) => ({ x, y }));
+    const nearest = (c) => ring.reduce((b, p) => (Math.hypot(p.x - c.x, p.y - c.y) < Math.hypot(b.x - c.x, b.y - c.y) ? p : b), ring[0]);
+    const ctr = visibleCenterPx(o);
+    const top = ring.reduce((b, p) => (p.y < b.y - 1e-6 || (Math.abs(p.y - b.y) <= 1e-6 && Math.abs(p.x - ctr.x) < Math.abs(b.x - ctr.x)) ? p : b), ring[0]);
+    return { ring, grips: corners.map(nearest), top };
+  }
+  return { ring: corners, grips: corners, top: { x: (corners[0].x + corners[1].x) / 2, y: corners[0].y } };
 }
 
 /** CANVAS half — the visible centre in world feet under the overlay's current placement. */

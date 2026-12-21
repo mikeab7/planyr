@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Planyr — Privacy</title>
-<meta name="description" content="What Planyr collects, where it lives, who can see it, and how to have it removed." />
+<meta name="description" content="What Planyr stores, where it lives, who can see it, and how to have it removed." />
 <link rel="canonical" href="https://planyr.io/privacy/" />
 <meta name="theme-color" content="#0D1116" />
 <meta name="color-scheme" content="dark" />
@@ -98,7 +98,8 @@ h2 {
   margin: 40px 0 12px;
   letter-spacing: -0.005em;
 }
-h1 + h2, p.intro + h2 { margin-top: 0; }
+.callout { border: 1px solid var(--rule); border-left: 3px solid var(--coral); border-radius: 6px; padding: 16px 20px 0; margin: 0 0 40px; }
+h1 + h2, p.intro + h2, .callout + h2 { margin-top: 0; }
 p, li {
   color: var(--ink-2);
   font-size: 0.98rem;
@@ -147,97 +148,64 @@ footer .wrap { display: flex; align-items: center; justify-content: space-betwee
 
 <main>
   <div class="wrap">
-    <p class="eyebrow">Effective September 9, 2026</p>
+    <p class="eyebrow">Last updated December 16, 2026</p>
     <h1>Privacy</h1>
-    <p class="intro">Planyr is built by Michael, an industrial real-estate developer in Texas, for people doing site
-      work — developers, civil engineers, general contractors, architects and brokers. This describes what the
-      software collects, where it lives, who can see it, and how you can have it removed. It's written to match
-      what the code actually does, not a template — if that changes, this page changes with it.</p>
+    <p class="intro">Planyr is built by Michael, a Texas industrial real estate developer, for the people who do
+      site work: developers, civil engineers, general contractors, architects and brokers.</p>
 
-    <h2>What Planyr collects</h2>
-    <ul>
-      <li><strong>Account details.</strong> Your email address and password, handled by Planyr's authentication
-        provider (Supabase). If you add a name or organization to your profile, that's stored too. Nothing else is
-        required to create an account.</li>
-      <li><strong>Your content.</strong> The sites, layouts, drawings, comps, notes and schedules you build inside
-        Planyr — the working records the software exists to hold — stored as structured data in Planyr's database.</li>
-      <li><strong>Files you upload.</strong> Drawings and surveys you add to Review or the Library — PDF, DWG, DXF
-        and image files — are stored as files in a private Google Drive account that Planyr itself controls,
-        organized into a folder for your account. This is <strong>not your personal Drive</strong>: the connection
-        is limited to a narrow permission (Google calls it "drive.file") that only reaches files Planyr itself
-        created, so Planyr can never see or touch anything else in your own Google account.</li>
-      <li><strong>Diagnostic notes.</strong> If the software hits an error, or you use the "that felt slow just
-        now" report control, a short technical note is recorded — which part of the app, a build identifier, your
-        browser type, the page address, and an error message. It never includes your drawings, your files, or your
-        account details.</li>
-      <li><strong>Problem reports.</strong> If you use the report-a-problem control, Planyr records the page you
-        were on, a build identifier, your screen size and browser, a de-identified project reference, and which map
-        layers were turned on — never your drawing geometry or file names, and never your email address if you were
-        signed out when you sent it.</li>
-    </ul>
+    <div class="callout">
+      <p><strong>Your work is private to your account.</strong> Planyr doesn't access it, and it's never sold or
+        shared. Want it gone? Email <a href="mailto:support@planyr.io">support@planyr.io</a>.</p>
+    </div>
+
+    <h2>What's stored</h2>
+    <p>Signing up just takes an email and password. Add your name or company if you want, nothing else is
+      required.</p>
+    <p>Everything you build, your sites, layouts, drawings, comps, notes and schedules, saves automatically so
+      it's there when you come back.</p>
+    <p>Drawings and surveys you upload (PDF, DWG, DXF, images) are kept in Planyr's own Google Drive, in a folder
+      made for your account.</p>
+    <p>If something breaks, or you report a problem, a short technical note gets saved so it can be fixed: what
+      happened, what page you were on, what browser. If you're signed in, your email comes along too, so you'll
+      hear back.</p>
 
     <h2>Where it lives</h2>
-    <ul>
-      <li>The database and sign-in system: <strong>Supabase</strong>, a hosted Postgres database (Postgres is the
-        database engine — think of it as the filing cabinet everything else reads from), running on Amazon Web
-        Services in the United States.</li>
-      <li>Uploaded files: a private <strong>Google Drive</strong> account Planyr controls, described above.</li>
-      <li>Hosting: <strong>Cloudflare Pages</strong> serves the web pages you load, and a small number of
-        Planyr-written server functions running on Cloudflare relay your uploads and downloads between your
-        browser and Drive — they pass the bytes through without keeping their own copy.</li>
-    </ul>
+    <p>Your sites, layouts and schedules live in a database on Amazon's servers. Your files live in Google Drive.
+      The app itself runs on Cloudflare.</p>
 
     <h2>Who can see it</h2>
-    <ul>
-      <li><strong>Nobody but you, by default.</strong> Every record in the database carries a rule (Postgres calls
-        this row-level security) that only lets your own signed-in account read or write it. There's no shared or
-        team view today, and if one is ever added, turning it on will always be something you choose, never
-        something that happens on its own.</li>
-      <li>Michael, who runs Planyr, has an internal operations view over things like the diagnostic notes above and
-        feature requests people submit — never a view into another account's sites, drawings or files.</li>
-      <li>Nobody else. Planyr does not sell, rent, or share your content with advertisers or data brokers.</li>
-    </ul>
+    <p>Nobody but you can open your sites, layouts, drawings, comps, notes or schedules. The database enforces
+      that, automatically, for every account.</p>
+    <p>Your uploaded files live in Planyr's own Google Drive. Planyr doesn't access them.</p>
+    <p>The only things Planyr looks at are the technical notes above and the feature requests people send in.
+      Nothing is sold, rented or shared with advertisers.</p>
 
-    <h2>What leaves your browser</h2>
-    <p>When you search for or open a site, Planyr looks up public records from government mapping services — county
-      and city GIS (Geographic Information System — a mapping server that answers "what's at this location")
-      servers, FEMA flood data, USGS elevation and terrain data, NOAA rainfall records, USDA soil surveys, and
-      Esri's and OpenStreetMap's address-lookup services — to pull in things like parcel boundaries, flood zones
-      and terrain for the location you're working in. Only the location you're looking at is sent to these services
-      — never your name, email or account details. If you add your own Mapillary API key, Planyr can also request
-      street-level imagery from Mapillary using that same location.</p>
-    <p>When you create an account, Cloudflare's Turnstile check runs to confirm you're not an automated script
-      signing up — the same company that hosts the app, and it doesn't track you across other sites.</p>
-    <p>Planyr does not use advertising networks, analytics trackers, or tracking pixels of any kind, and nothing
-      here uses third-party cookies.</p>
+    <h2>Looking up a site</h2>
+    <p>When you search for or open a site, Planyr pulls in public records: parcel lines, flood zones, elevation,
+      soil data, from government mapping sources. Only the location you're looking at gets sent. Never your name,
+      email or account details.</p>
 
-    <h2>Cookies and local storage</h2>
-    <p>Planyr does not use cookies. It uses your browser's own local storage to remember things like your sign-in
-      session and your display preferences — that stays on your device and is never sent anywhere else.</p>
+    <h2>Cookies</h2>
+    <p>None. Planyr uses your browser's own storage to keep you signed in and remember your preferences, nothing
+      more.</p>
 
     <h2>Security</h2>
-    <p>Every connection to Planyr runs over HTTPS. The database enforces the same per-account access rule described
-      above at the database level, not just in the app's own code, and every third-party key or secret that could
-      act on your behalf stays on Planyr's servers — none of them are ever shipped to your browser.</p>
+    <p>Every connection to Planyr runs over HTTPS.</p>
 
     <h2>How long things are kept</h2>
-    <p>Crash and error notes (the diagnostic notes above) are deleted automatically ninety days after they're
-      written, except for a note you send yourself through the "that felt slow just now" control, which is kept for
-      a year since it's the rarest and most useful kind. Problem reports you submit are kept until reviewed; there's
-      no separate automatic-deletion schedule for those today. Your own content — your sites, drawings, comps,
-      notes and uploaded files — is kept for as long as your account exists, or until you ask Planyr to remove it.</p>
+    <p>Technical notes are deleted after 90 days. The slower-performance reports you send in last a year, since
+      they're rare and useful. Problem reports are kept until they're reviewed. Your own work stays as long as
+      your account does, or until you ask Planyr to remove it.</p>
 
-    <h2>Deleting your account and your data</h2>
-    <p>There's no self-serve delete-my-account control yet. Email <a href="mailto:support@planyr.io">support@planyr.io</a>
-      and your account, your saved sites and drawings, your uploaded files, and your profile will be removed.</p>
+    <h2>Deleting your account</h2>
+    <p>There's no self-serve delete button yet. Email <a href="mailto:support@planyr.io">support@planyr.io</a>
+      and your account, your work, your files and your profile all come down.</p>
 
-    <h2>Children</h2>
-    <p>Planyr is a professional tool for real-estate and construction work. It isn't directed at children, and
-      Planyr doesn't knowingly collect information from anyone under 13.</p>
+    <h2>Kids</h2>
+    <p>Planyr is built for real estate and construction work, not for children.</p>
 
     <h2>Changes</h2>
-    <p>If what Planyr collects or how it's handled changes, this page changes with it — the date at the top will
-      move.</p>
+    <p>If this page changes, the date at the top moves with it.</p>
 
     <h2>Contact</h2>
     <p>Questions about any of this: <a href="mailto:support@planyr.io">support@planyr.io</a>.

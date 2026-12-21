@@ -6,10 +6,12 @@
     "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. armed tool from rail, clicked points, Enter finished the shape"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-site-elements.building.create": {
-    "status": "pass",
     "date": "2026-12-14",
     "by": "Test Site Planner canvas and tools",
-    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. shape drawn and selected"
+    "status": "pass",
+    "evidence": "planyr.io build e5e8d4a (includes PR 3176), 1600x465 desktop dark, scratch plan (deleted). finished by double-click, Enter and clicking the first point: Properties shows the right point count (4 for a 4-corner shape, 3 for a triangle), no duplicated end point",
+    "note": "double-click finish tested",
+    "ref": "B2671374 / PR 3176"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-site-elements.parking.works": {
     "status": "pass",
@@ -18,10 +20,12 @@
     "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. armed tool from rail, clicked points, Enter finished the shape"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-site-elements.parking.create": {
-    "status": "pass",
     "date": "2026-12-14",
     "by": "Test Site Planner canvas and tools",
-    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. shape drawn and selected"
+    "status": "pass",
+    "evidence": "planyr.io build e5e8d4a (includes PR 3176), 1600x465 desktop dark, scratch plan (deleted). finished by double-click, Enter and clicking the first point: Properties shows the right point count (4 for a 4-corner shape, 3 for a triangle), no duplicated end point",
+    "note": "double-click finish tested",
+    "ref": "B2671374 / PR 3176"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-site-elements.road.works": {
     "status": "pass",
@@ -42,10 +46,12 @@
     "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. armed tool from rail, clicked points, Enter finished the shape"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-site-elements.paving.create": {
-    "status": "pass",
     "date": "2026-12-14",
     "by": "Test Site Planner canvas and tools",
-    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. shape drawn and selected"
+    "status": "pass",
+    "evidence": "planyr.io build e5e8d4a (includes PR 3176), 1600x465 desktop dark, scratch plan (deleted). finished by double-click, Enter and clicking the first point: Properties shows the right point count (4 for a 4-corner shape, 3 for a triangle), no duplicated end point",
+    "note": "all three finishes tested",
+    "ref": "B2671374 / PR 3176"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-site-elements.detention-pond.works": {
     "status": "pass",
@@ -102,11 +108,11 @@
     "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. click selects element and opens handles"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-tools.select-multiple-m.works": {
-    "status": "broken",
     "date": "2026-12-14",
     "by": "Test Site Planner canvas and tools",
-    "evidence": "planyr.io build 8d05cf3, 1600x465 desktop dark, scratch plan. tool arms (orange) but a driver drag marquee selected nothing and tool reverted to Select; hidden-tab frame pause and single-step drag make this unmeasurable here, not shown broken. Needs a manual or foreground check.",
-    "note": "Superseded: see select / multi-select rows. Cause found in code; fix in PR 3176.",
+    "status": "pass",
+    "evidence": "planyr.io build e5e8d4a (includes PR 3176), 1600x465 desktop dark, scratch plan (deleted). Select multiple + drag box selects both shapes left-to-right and right-to-left, one shape for a box over one, nothing for a tiny box on empty ground; Delete removes both and Ctrl+Z restores",
+    "note": "was broken before the fix",
     "ref": "B2671367 / PR 3176"
   },
   "site-planner-canvas-tools-objects.drawn-objects.building-el-building-rect-drag-or-polygon-clicks-resize-corn.delete": {
@@ -128,19 +134,73 @@
     "evidence": "planyr.io build 8d05cf3; reopened the plan from the Sites list, shape still drawn"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-tools.select-multiple-m.select": {
-    "status": "broken",
     "date": "2026-12-14",
     "by": "Test Site Planner canvas and tools",
-    "evidence": "planyr.io build 8d05cf3; Select multiple + drag box around two shapes, then Delete says nothing selected (twice, two plans)",
-    "note": "cause found in code: box endpoint read from lagging React state on release",
+    "status": "pass",
+    "evidence": "planyr.io build e5e8d4a (includes PR 3176), 1600x465 desktop dark, scratch plan (deleted). Select multiple + drag box selects both shapes left-to-right and right-to-left, one shape for a box over one, nothing for a tiny box on empty ground; Delete removes both and Ctrl+Z restores",
+    "note": "was broken before the fix",
     "ref": "B2671367 / PR 3176"
   },
   "site-planner-canvas-tools-objects.right-tool-rail-tools.select-multiple-m.multi-select": {
-    "status": "broken",
     "date": "2026-12-14",
     "by": "Test Site Planner canvas and tools",
-    "evidence": "planyr.io build 8d05cf3; Select multiple + drag box around two shapes, then Delete says nothing selected (twice, two plans)",
-    "note": "cause found in code: box endpoint read from lagging React state on release",
+    "status": "pass",
+    "evidence": "planyr.io build e5e8d4a (includes PR 3176), 1600x465 desktop dark, scratch plan (deleted). Select multiple + drag box selects both shapes left-to-right and right-to-left, one shape for a box over one, nothing for a tiny box on empty ground; Delete removes both and Ctrl+Z restores",
+    "note": "was broken before the fix",
     "ref": "B2671367 / PR 3176"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-parcel-tools.draw-a-parcel-click-its-corners-on-the-map.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-parcel-tools.draw-a-parcel-click-its-corners-on-the-map.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.easement.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.easement.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-site-elements.easement.persists": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-markup.polyline-n.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-markup.polyline-n.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-markup.polygon-p.works": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
+  },
+  "site-planner-canvas-tools-objects.right-tool-rail-markup.polygon-p.create": {
+    "status": "pass",
+    "date": "2026-12-14",
+    "by": "Continue testing Site Planner canvas",
+    "evidence": "planyr.io build 57a80a2, 1600x465, scratch plan. Tool armed from rail, points clicked, double-click finished with no duplicate end point (stored point counts checked: road 3, easement centerline 3, markup polygon 3, polyline 3, parcel 3)"
   }
 }

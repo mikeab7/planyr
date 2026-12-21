@@ -23,7 +23,9 @@ export const TYPE = {
   building: { fill: "#f3ece1", stroke: "#33302b", label: "Building", weight: 2, shadow: true },
   paving: { fill: "#d5d9de", stroke: "#8f99a3", label: "Paving / Drive", weight: 1.25 },
   parking: { fill: "#d6e5f2", stroke: "#7f9fbb", label: "Car Parking", weight: 1.25 },
-  trailer: { fill: "#e3d4b2", stroke: "#b09a6c", label: "Trailer Parking", weight: 1.25, pattern: "trailer" },
+  // B2671422 (owner 2026-12-18, constraint #73): trailer parking IS truck-court paving: the paving grey, no diagonal hatch,
+  // on screen, on the Map and in print ("I actually want it to always be gray"). Was tan #e3d4b2 / #b09a6c + pattern "trailer".
+  trailer: { fill: "#d5d9de", stroke: "#8f99a3", label: "Trailer Parking", weight: 1.25 },
   // B231 — cartographic water-body token (no wavy hatch). The fill is the EDGE tone of a
   // radial steel-teal gradient that deepens toward the center (`#2F6675`) in the renderer;
   // the outline is a constant-screen-pixel teal. `cartoWater` is the reusable style token so
@@ -48,6 +50,12 @@ export const TYPE = {
  * fills in BOTH themes (the fills are pale in light and dark alike, so the text is always dark). Declared once here
  * (this file is on the design-drift audit's drawing-surface list) so no component carries a raw hex. */
 export const WALL_KIND_INK = { court: "#4f5964", trailer: "#76643c", buffer: "#4f6b38", sidewalk: "#77746b", parking: "#3f6a8c", road: "#2f3a45" };
+/* Parking islands (owner, 2026-12-18: "edge of the island should be a grey curb") — the island's edge is a concrete curb, drawn in this
+ * grey at true scale (a 6-inch curb), never in the landscape green. */
+export const ISLAND_CURB = "#8e949a";
+export const ISLAND_CURB_FT = 0.5;
+/* Island trees (owner, 2026-12-18: "make the trees look more like trees") — the plan-view tree inks: canopy, its shade, its sunlit side, trunk. */
+export const TREE_INK = { canopy: "#6e9a4c", shade: "#3f6229", trunk: "#5e4b32" };
 export const WALL_PIECE_TEXT = "#1B1E26";
 export const WALL_PIECE_EDGE = "#d9d7cf";      // the 1-px inset edge a near-white sidewalk piece needs to read as a piece
 
@@ -111,8 +119,19 @@ export const typeStyle = (type, settings) => {
   return { ...TYPE[type], ...over };
 };
 
+/* A fill the person CHOSE (on the element, a project/account default, or an eyedropper match) must paint as exactly
+ * that colour. The built-in textures (landscape hatch lines, trailer diagonals, sidewalk dots, the pond's radial
+ * water gradient) are inked over / instead of the fill in fixed colours, so over a chosen fill they darken or replace
+ * it and a colour matched to something else visibly stops matching (Michael, 2026-12-17, Goose Creek overlay match).
+ * So a chosen fill is flat; the textures stay on the unchanged built-in colour. */
+export const fillIsChosen = (type, fill) => {
+  const d = TYPE[type] && TYPE[type].fill;
+  return !!fill && !!d && String(fill).trim().toLowerCase() !== d.toLowerCase();
+};
+
 export const elStyle = (el, settings) => {
   const base = typeStyle(el.type, settings);
+  const flat = fillIsChosen(el.type, el.fill ?? base.fill);
   return {
     label: base.label,
     fill: el.fill ?? base.fill,
@@ -129,9 +148,9 @@ export const elStyle = (el, settings) => {
     strokeWidthSet: el.strokeWidth ?? base.strokeWidth ?? null,
     weight: el.strokeWidth ?? base.strokeWidth ?? base.weight ?? 1,
     shadow: !!base.shadow,
-    hatch: !!base.hatch,
-    cartoWater: !!base.cartoWater,
-    pattern: base.pattern || null,
+    hatch: !!base.hatch && !flat,
+    cartoWater: !!base.cartoWater && !flat,
+    pattern: flat ? null : (base.pattern || null),
   };
 };
 
@@ -171,19 +190,31 @@ export const parcelDefaultStyle = (settings) => {
  * can never drift, and it is pure so the "existing plan renders byte-identically" guard is a
  * unit test rather than a screenshot.
  *
- * The defaults ARE today's look: weight 1.25, and `dashed` at that weight is exactly "7 6".
+ * `dashed` is a fixed long dash in screen pixels (see `setbackDashArray`), the same at every ordinary weight.
  */
-export const SETBACK_LINE = { weight: 1.25, dash: "dashed" };
+// 2026-12-17 thinner default (owner): 1.25 → 1, kept equal to LOOK_BUILTIN.setback.weightPx in parcelLook.js.
+export const SETBACK_LINE = { weight: 1, dash: "dashed" };
 
 const round3 = (n) => +n.toFixed(3);
-/** Line style name → SVG dash pattern, scaled off the line weight (so "7 6" holds at 1.25). */
+/**
+ * Line style name → SVG dash pattern, in SCREEN PIXELS.
+ *
+ * B2671417 (owner, 2026-12-17: "it ends up being short and thick instead of long and thin … different size
+ * dashes with two parcels that are next to each other"): the dash LENGTH no longer shrinks with the line
+ * weight. It used to be weight × 5.6, so a thinner line got shorter dashes and two neighbouring lots at
+ * different weights dashed differently. Now a dash is a fixed long-and-thin length that only GROWS for a
+ * heavy line (so a thick line never turns into a row of squares); every weight up to 2.4 px
+ * draws the identical pattern.
+ */
+export const SETBACK_DASH = { dash: 12, gap: 6 };
+const grow = (min, w, k) => round3(Math.max(min, w * k));
 export const setbackDashArray = (dash, weight) => {
   const w = weight != null ? weight : SETBACK_LINE.weight;
   if (dash === "solid") return undefined;
-  if (dash === "dotted") return `${round3(w)} ${round3(w * 2.4)}`;
-  if (dash === "dashdot") return [5.6, 3.2, 1, 3.2].map((m) => round3(w * m)).join(" ");
-  if (dash === "longdash") return `${round3(w * 11)} ${round3(w * 5)}`;
-  return `${round3(w * 5.6)} ${round3(w * 4.8)}`; // "dashed" — the historic ring
+  if (dash === "dotted") return `${round3(w)} ${grow(3, w, 2.4)}`;
+  if (dash === "dashdot") return `${grow(10, w, 5.6)} ${grow(4, w, 3.2)} ${grow(1.5, w, 1)} ${grow(4, w, 3.2)}`;
+  if (dash === "longdash") return `${grow(20, w, 11)} ${grow(7, w, 5)}`;
+  return `${grow(SETBACK_DASH.dash, w, 5)} ${grow(SETBACK_DASH.gap, w, 2.5)}`; // "dashed" — the setback ring
 };
 
 /**

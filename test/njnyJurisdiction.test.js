@@ -108,9 +108,9 @@ describe("routing — the outlines route, never overlap TX / CO / GA / CA, and t
     expect(siteState({ lat: 33.749, lng: -84.388 })).toBe("GA");
     expect(siteState({ lat: 34.0522, lng: -118.2437 })).toBe("CA");
   });
-  it("Greenwich CT and Lockport IL never reach a NJ / NY SOURCE that names them (CT is only in the routing outline; IL is nowhere near)", () => {
-    expect(countySourcesForPoint(LOCKPORT_IL[1], LOCKPORT_IL[0])).toEqual([]);
-    expect(citySourcesForPoint(LOCKPORT_IL[1], LOCKPORT_IL[0])).toEqual([]);
+  it("Greenwich CT and Lockport IL never reach a NJ / NY SOURCE that names them (CT is only in the routing outline; IL is nowhere near) — the Census rows answer for them instead", () => {
+    expect(countySourcesForPoint(LOCKPORT_IL[1], LOCKPORT_IL[0])).toEqual([JURISDICTION_SOURCES.countyUs]);
+    expect(citySourcesForPoint(LOCKPORT_IL[1], LOCKPORT_IL[0])).toEqual([JURISDICTION_SOURCES.consUs, JURISDICTION_SOURCES.cityUs, JURISDICTION_SOURCES.townUs]);
     expect(siteState({ lat: LOCKPORT_IL[1], lng: LOCKPORT_IL[0] })).toBe("IL"); // B2479568: named, and never NJ / NY
   });
   it("neither state has an ETJ source, and no NJ / NY city is 'ETJ not mapped'", () => {
@@ -197,11 +197,11 @@ describe("identify + badge — the New Jersey acceptance points", () => {
     expect((await badge(PHILLIPSBURG, nj("WARREN", { NAME: "Phillipsburg", MUN_TYPE: "Town" }))).text).toBe("Town of Phillipsburg · Warren County");
     expect((await badge(EDISON, nj("MIDDLESEX", { NAME: "Edison Township", MUN_TYPE: "Township" }))).text).toBe("Township of Edison · Middlesex County");
   });
-  it("Easton PA (across the Delaware from Phillipsburg) is inside the routing outline but NOT New Jersey — nothing is named", async () => {
+  it("Easton PA (across the Delaware from Phillipsburg) is inside the routing outline but NOT New Jersey — it is Pennsylvania, answered by the Census rows", async () => {
     const j = await run(EASTON_PA, NONE_NJ);
-    expect(j.notInNjNy).toBe(true);
-    expect(j.city).toEqual([]);
-    expect(formatJurisdictionBadge(j)).toBeNull();
+    expect(j.notInNjNy).toBeFalsy();
+    expect(j.state).toBe("PA");
+    expect(j.tiger).toBe(true);
   });
   it("NEVER 'Unincorporated' and NEVER ETJ wording on a NJ site — every string the badge carries", async () => {
     const j = await run(NEWARK, nj("ESSEX", { NAME: "Newark", MUN_TYPE: "City" }));
@@ -267,10 +267,11 @@ describe("identify + badge — the New York acceptance points", () => {
   it("St Lawrence is printed 'St. Lawrence County'", async () => {
     expect((await badge([-75.5, 44.6], ny({ county: "St Lawrence", town: "Potsdam" }))).text).toBe("Town of Potsdam · St. Lawrence County");
   });
-  it("Greenwich CT (inside the NY routing outline) is NOT New York — nothing is named", async () => {
+  it("Greenwich CT (inside the NY routing outline) is NOT New York — it is Connecticut, answered by the Census rows", async () => {
     const j = await run(GREENWICH_CT, NONE_NY);
-    expect(j.notInNjNy).toBe(true);
-    expect(formatJurisdictionBadge(j)).toBeNull();
+    expect(j.notInNjNy).toBeFalsy();
+    expect(j.state).toBe("CT");
+    expect(j.tiger).toBe(true);
   });
   it("NEVER 'Unincorporated' and NEVER ETJ wording on a NY site", async () => {
     const j = await run(PLEASANTVILLE, ny({ county: "Westchester", town: "Mount Pleasant", village: "Pleasantville" }));

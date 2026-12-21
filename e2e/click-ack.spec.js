@@ -26,6 +26,11 @@ async function arm(page, mode) {
     const json = (body) => route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(body) });
     if (/\/MapServer\/0\/query/.test(url)) {
       if (!/esriGeometryPoint/.test(url)) return json({ features: [] });
+      // The Harris County city/ETJ jurisdiction lookup (`/Boundaries/HC_Cities_ETJ/`, same host) is a
+      // point query the plan makes ON ITS OWN when it opens — PR #2945 (B2671261/B2671262, 2026-11-12) added
+      // it as a jurisdiction source. It is not a LOT query and no click sends it, so it is answered empty and
+      // never counted: `pointQueries` stays "lot queries a press sent", which is what every assertion here means.
+      if (/\/Boundaries\//.test(url)) return json({ features: [] });
       pointQueries += 1;
       if (mode !== "instant") await gate; // the slow county server, held open until released
       if (mode === "none") return json({ geometryType: "esriGeometryPolygon", features: [] });

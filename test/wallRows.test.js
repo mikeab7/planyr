@@ -3,11 +3,12 @@
  * canvas are driven for real by e2e/building-panel-v2.spec.js. */
 import { describe, it, expect } from "vitest";
 import {
-  wallRowPlan, chipLabel, bumpSummary, addOptions, orderedAddOptions, ADD_GROUP, addGroupWidth, KIND_ORDER, removalCount, trailerTotalDepth, trailerRowDepth, trailerSpec, trailerCfg,
+  wallRowPlan, chipLabel, bumpSummary, addOptions, orderedAddOptions, ADD_GROUP, ADD_ICONS_ONE_LINE, addGroupWidth, KIND_ORDER, removalCount, trailerTotalDepth, trailerRowDepth, trailerSpec, trailerCfg,
   zdAfterRowChange, zdAfterRowDepth, zdAfterAisle, clampTrailerRows, bumpEndLabel, bumpEnds, areaWithBumps, TRAILER_MAX_ROWS,
 } from "../src/workspaces/site-planner/lib/wallRows.js";
 import { wallPickerLayout } from "../src/workspaces/site-planner/lib/loadingWalls.js";
 import { trailerStalls } from "../src/workspaces/site-planner/lib/siteGeometry.js";
+import { LEFT_RAIL_W, TOOLS_TAB_WIDTH_PX } from "../src/workspaces/site-planner/lib/mapChromeStack.js";
 
 const bldg = (o = {}) => ({ type: "building", cx: 0, cy: 0, w: 400, h: 150, rot: 0, dock: "single", dockAxis: "x", dockSide: "bottom", ...o });
 
@@ -67,14 +68,17 @@ describe("chips and the + catalog", () => {
     expect(keys(true, ["court", "trailer", "road"])).toEqual([]);
   });
   it("any other wall offers a sidewalk only when it has none, PARKING WHILE NOTHING IS A ROAD (one more row when it already has some — NEW-1 2026-11-04), trailer parking always (B2268801), plus buffer and road; nothing after a road", () => {
-    expect(keys(false, [])).toEqual(["sidewalk", "parking", "trailer", "buffer", "road"]);
-    expect(keys(false, ["sidewalk"])).toEqual(["parking", "trailer", "buffer", "road"]);
-    expect(keys(false, ["sidewalk", "parking"])).toEqual(["parking", "trailer", "buffer", "road"]);                 // more rows
-    expect(keys(false, ["sidewalk", "parking", "buffer"])).toEqual(["parking", "trailer", "buffer", "road"]);       // parking stays on offer behind a buffer
-    expect(keys(false, ["sidewalk", "trailer"])).toEqual(["parking", "trailer", "buffer", "road"]);   // trailer rows repeat on a rear / end wall too
-    expect(keys(false, ["sidewalk", "buffer"])).toEqual(["parking", "trailer", "buffer", "road"]);   // a strip between walk and lot: parking is on offer
-    expect(keys(false, ["buffer"])).toEqual(["sidewalk", "parking", "trailer", "buffer", "road"]);
-    expect(keys(false, ["sidewalk", "road"])).toEqual([]);
+    // The truck court (2026-12-16) is offered once per wall, last in the list, and — being inboard of everything flush — even after a road.
+    expect(keys(false, [])).toEqual(["sidewalk", "parking", "trailer", "buffer", "road", "court"]);
+    expect(keys(false, ["sidewalk"])).toEqual(["parking", "trailer", "buffer", "road", "court"]);
+    expect(keys(false, ["sidewalk", "parking"])).toEqual(["parking", "trailer", "buffer", "road", "court"]);                 // more rows
+    expect(keys(false, ["sidewalk", "parking", "buffer"])).toEqual(["parking", "trailer", "buffer", "road", "court"]);       // parking stays on offer behind a buffer
+    expect(keys(false, ["sidewalk", "trailer"])).toEqual(["parking", "trailer", "buffer", "road", "court"]);   // trailer rows repeat on a rear / end wall too
+    expect(keys(false, ["sidewalk", "buffer"])).toEqual(["parking", "trailer", "buffer", "road", "court"]);   // a strip between walk and lot: parking is on offer
+    expect(keys(false, ["buffer"])).toEqual(["sidewalk", "parking", "trailer", "buffer", "road", "court"]);
+    expect(keys(false, ["sidewalk", "road"])).toEqual(["court"]);
+    expect(keys(false, ["sidewalk", "court"])).toEqual(["parking", "trailer", "buffer", "road"]);   // one court per wall
+    expect(keys(false, ["court", "trailer", "road"])).toEqual([]);
   });
   const next = (isDock, kinds) => orderedAddOptions(isDock, kinds.map((kind) => ({ kind }))).map((o) => o.key);
   it("NEW-1: the lead button is the NEXT layer — dock wall court → trailer → buffer → sidewalk; any other wall: empty → sidewalk · sidewalk → parking · parking (or sidewalk > parking) → parking · sidewalk > parking > buffer → road · sidewalk > buffer → parking", () => {
@@ -89,7 +93,8 @@ describe("chips and the + catalog", () => {
     expect(next(false, ["sidewalk", "parking", "buffer"])[0]).toBe("road");
     expect(next(false, ["sidewalk", "parking", "buffer"])).toContain("parking");                 // parking waits further along the icons
     expect(next(false, ["sidewalk", "buffer"])[0]).toBe("parking");
-    expect(next(false, ["sidewalk"])).toEqual(["parking", "buffer", "road", "trailer"]);
+    expect(next(false, ["sidewalk"])).toEqual(["parking", "buffer", "road", "trailer", "court"]);
+    expect(next(false, ["sidewalk", "trailer"]).slice(-1)).toEqual(["court"]);   // the court never leads on a rear / end wall
   });
   it("NEW-1: a second trailer piece, Road, Sidewalk etc. are each their own icon on the row, under their own full names; a binned court leads", () => {
     expect(next(true, ["court"])).toEqual(["trailer", "buffer", "sidewalk", "road"]);
@@ -107,23 +112,29 @@ describe("chips and the + catalog", () => {
     };
     walk(true, dockKinds, [], 5); walk(false, otherKinds, [], 5);
     expect(next(true, ["court", "trailer", "road"])).toEqual([]);                   // a wall ending in a Road offers nothing
-    expect(next(false, ["sidewalk", "road"])).toEqual([]);
+    expect(next(false, ["sidewalk", "road"])).toEqual(["court"]);                // …except the court, which goes inboard of the road
+    expect(next(false, ["court", "road"])).toEqual([]);
   });
-  it("NEW-1 (2026-11-04): every add option is its own icon on the row — the row (head + strip + plus + icons) fits the 266-wide phone sheet for EVERY stack up to three layers, at the deepest-wall strip width", () => {
+  it("NEW-1 (2026-11-04): every add option is its own icon on the row — the row (head + strip + plus + icons) fits the narrowest phone sheet (258 since #2903 widened the mouse rail; was 266) for EVERY stack up to three layers, at the deepest-wall strip width", () => {
     const dockKinds = ["court", "trailer", "buffer", "sidewalk", "road"], otherKinds = ["sidewalk", "parking", "trailer", "buffer", "road"];
-    const widths = []; let widest = 0, most = 0;
+    const widths = []; let widest = 0, most = 0, wrapped = 0;
     const walk = (isDock, kinds, prefix, depth) => {
       const layers = prefix.map((kind) => ({ kind, depth: 20, rows: 1 }));
       const n = orderedAddOptions(isDock, layers).length;
       const bar = layers.length ? stripPlan([{ key: "w", layers }]).rows.w.barW : 0;
       const row = ADD_GROUP.HEAD + (bar ? ADD_GROUP.ROW_GAP + bar : 0) + (n ? ADD_GROUP.ROW_GAP + addGroupWidth(n) : 0);
-      widths.push(row); widest = Math.max(widest, row); most = Math.max(most, n);
-      expect(row, `${isDock ? "dock" : "wall"} ${prefix.join(">") || "empty"}: ${n} icons`).toBeLessThanOrEqual(ADD_GROUP.PHONE_PANEL);
+      widths.push(row); if (n <= ADD_ICONS_ONE_LINE) widest = Math.max(widest, row); most = Math.max(most, n);
+      if (n <= ADD_ICONS_ONE_LINE) expect(row, `${isDock ? "dock" : "wall"} ${prefix.join(">") || "empty"}: ${n} icons`).toBeLessThanOrEqual(ADD_GROUP.PHONE_PANEL);
+      else { widest = Math.max(widest, 0); wrapped = Math.max(wrapped, ADD_GROUP.HEAD + ADD_GROUP.ROW_GAP + addGroupWidth(n)); }   // six icons WRAP: the group alone, under the head, must fit
       if (depth) kinds.forEach((k) => walk(isDock, kinds, [...prefix, k], depth - 1));
     };
     walk(true, dockKinds, [], 3); walk(false, otherKinds, [], 3);
-    expect(most).toBe(5);                                                            // the worst case really is five icons
-    expect(widest).toBeLessThanOrEqual(266);
+    expect(most).toBe(6);                                                            // the worst case is six icons (a truck court joined the five on rear / end walls)
+    expect(wrapped).toBeLessThanOrEqual(ADD_GROUP.PHONE_PANEL);                      // …and those WRAP onto their own line, where they fit
+    expect(widest).toBeLessThanOrEqual(258);
+    // the sheet is what a 390-wide MOUSE window leaves beside the left module rail and the Tools tab (the panel's own 15px sides
+    // taken off): widen the rail again and this budget, and STRIP.FULL with it, must move in the same commit.
+    expect(ADD_GROUP.PHONE_PANEL).toBe(390 - LEFT_RAIL_W - TOOLS_TAB_WIDTH_PX - 30);
     expect(addGroupWidth(5)).toBe(130); expect(addGroupWidth(0)).toBe(0);
     expect(STRIP.FULL + ADD_GROUP.HEAD + 2 * ADD_GROUP.ROW_GAP + addGroupWidth(5)).toBeLessThanOrEqual(ADD_GROUP.PHONE_PANEL);   // the budget STRIP.FULL was set from
     expect(KIND_ORDER.length).toBe(6);
@@ -373,7 +384,7 @@ describe("v3 · the strip — labels, scale, legend", () => {
   it("one scale for the whole building: the deepest wall is full width, a shallow one never under the floor, pieces never under the minimum", () => {
     const rows = [
       { key: "dock", layers: [L("court", 135), L("trailer", 123, 2), L("buffer", 15)] },   // 273
-      { key: "rear", layers: [L("sidewalk", 5), L("parking", 195, 4)] },                                                   // 200 (proportional share stays above the FLOOR at STRIP.FULL 66)
+      { key: "rear", layers: [L("sidewalk", 5), L("parking", 195, 4)] },                                                   // 200 (proportional share stays above the FLOOR at STRIP.FULL 58)
       { key: "endA", layers: [L("buffer", 15)] },                                                                            // 15
       { key: "endB", layers: [] },
     ];

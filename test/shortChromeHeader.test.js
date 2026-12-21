@@ -28,16 +28,31 @@ describe("short-window chrome (owner pick C)", () => {
   });
 
   it("renders the module switcher right after the logo (owner pick A, 2026-12-14) and hides row 2 in both row-2 branches", () => {
-    expect(header).toMatch(/\{shortMerge && <ModuleSwitcher modules=\{visibleModules\} activeId=\{module\} onSwitch=\{onSwitch\} \/>\}/);
+    expect(header).toMatch(/\{\(shortMerge \|\| phoneSwitcher\) && <ModuleSwitcher modules=\{visibleModules\} activeId=\{module\} onSwitch=\{onSwitch\} compact=\{phoneSwitcher && !shortMerge\} \/>\}/);
     // exactly one switcher, placed after the logo's BrandMark and BEFORE the crumb trail
-    const sw = header.indexOf("{shortMerge && <ModuleSwitcher");
-    expect(header.indexOf("{shortMerge && <ModuleSwitcher", sw + 1)).toBe(-1);
+    const sw = header.indexOf("<ModuleSwitcher ");
+    expect(header.indexOf("<ModuleSwitcher ", sw + 1)).toBe(-1);
     expect(sw).toBeGreaterThan(header.indexOf("<BrandMark size={19}"));
     expect(sw).toBeLessThan(header.indexOf("<ProjectBreadcrumb"));
-    const hides = header.match(/data-header-row2="1" style=\{\{ position: "relative", \.\.\.\(merged \? \{ display: "none" \} : null\) \}\}/g) || [];
+    const hides = header.match(/data-header-row2="1" data-row2-empty=\{row2Bare \? "1" : undefined\} style=\{\{ position: "relative", \.\.\.\(merged \|\| row2Bare \? \{ display: "none" \} : null\) \}\}/g) || [];
     expect(hides.length).toBe(2);
     // the module's actions render exactly once: inline when merged, in row 2 otherwise
     expect((header.match(/\{merged \? null : toolbarContent\}/g) || []).length).toBe(2);
+  });
+
+  it("phones get the same dropdown, icon + ▾ only, INSTEAD of the row of module tabs (owner, 2026-12-18)", () => {
+    expect(header).toMatch(/const phoneSwitcher = narrow && showModuleTabs && !singleRow;/);
+    // both row-2 branches drop the tab zone on a phone; the tabs render nowhere else
+    expect((header.match(/\{showModuleTabs && !phoneSwitcher && \(/g) || []).length).toBe(2);
+    expect((header.match(/\{tabStrip\}/g) || []).length).toBe(2);
+    const sw = header.slice(header.indexOf("function ModuleSwitcher("), header.indexOf("function ModuleTabStrip("));
+    expect(sw).toMatch(/compact \? null : <span>\{active\.label\}<\/span>/); // name hidden, glyph + ▾ kept
+    expect(sw).toMatch(/aria-label=\{`\$\{active\.label\} — switch module`\}/); // still named for screen readers
+    expect(sw).toMatch(/className=\{compact \? "tap-target" : undefined\}/); // finger-sized tap area
+    expect(sw).toMatch(/data-active-module=\{active\.id\}/);
+    // with no tabs, an action-less phone row 2 folds away instead of showing an empty band
+    expect(header).toMatch(/const row2Bare = phoneSwitcher && row2Empty;/);
+    expect(header).toMatch(/new MutationObserver\(check\)/);
   });
 
   it("the switcher lists every visible module and is a real menu", () => {
@@ -74,5 +89,16 @@ describe("short-window chrome (owner pick C)", () => {
     expect(crumb).toMatch(/\{homeHidden \? null : \(<>/);
     expect(header).toMatch(/display: squeeze >= 5 \? "none" : "flex"/); // hidden whole, never sliced
     expect(srcRead("src/index.css")).toMatch(/\[data-short-crumb-clip="3"\] button \{ min-width: 0 !important; max-width: 100% !important; \}/);
+  });
+});
+
+describe("row2HasContent (phone row-2 fold)", async () => {
+  const { row2HasContent } = await import("../src/shared/ui/AppHeader.jsx");
+  const fake = (text, hit) => ({ textContent: text, querySelector: () => (hit ? {} : null) });
+  it("an empty toolbar slot is empty; text or any control is content", () => {
+    expect(row2HasContent(null)).toBe(false);
+    expect(row2HasContent(fake("  \n ", false))).toBe(false);
+    expect(row2HasContent(fake("Automation", false))).toBe(true);
+    expect(row2HasContent(fake("", true))).toBe(true); // an icon-only button
   });
 });

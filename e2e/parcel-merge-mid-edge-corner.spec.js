@@ -39,7 +39,8 @@ const area = (pts) => Math.abs(pts.reduce((s, p, i, arr) => { const q = arr[(i +
 
 async function pickBoth(page) {
   await page.getByTestId("rail-parcel-tools").click();
-  await page.getByRole("button", { name: /^Combine parcels/ }).click();
+  // B2243168 (PR #2268) relabelled the Parcel tools row "Combine parcels" → "Combine"; address it by its stable id.
+  await page.locator('[data-parcel-action="combine"]').click();
   await page.getByTestId("parcel-row-pA").click();
   await page.getByTestId("parcel-row-pB").click();
   await expect(page.getByTestId("parcel-row-pB")).toHaveAttribute("aria-pressed", "true"); // the redesigned row marks a pick with aria-pressed, no tick glyph

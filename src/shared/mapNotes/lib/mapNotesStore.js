@@ -18,7 +18,7 @@ export { supabase };
 
 const TABLE = "map_notes";
 const SELECT_COLS =
-  "id,user_id,team_id,project_id,title,body,anchor_kind,lat,lon,county,parcel_apn,parcel_geom,created_at,updated_at";
+  "id,user_id,team_id,project_id,title,body,anchor_kind,lat,lon,county,parcel_apn,parcel_geom,files,created_at,updated_at";
 
 /** Every LIVE note the signed-in user can see (their own + their team's). Small personal/team
  * table — no pagination at any realistic scale, same call shape as fetchAllComps. */
@@ -74,8 +74,9 @@ export async function restoreMapNote(id) {
   return { error: null };
 }
 
-/** The real DELETE, for a future trash view's explicit purge only. A note owns no Storage/Drive
- * file, so there is nothing else to clean up. */
+/** The real DELETE, for a future trash view's explicit purge only. Since NEW-1 (2026-12-16) a note
+ * can carry attached files (`files`, bytes in Storage — see mapNoteFiles.js): a future purge must
+ * call `removeNoteFileBytes` for the note's keys too. Not wired to any control today. */
 export async function permanentlyDeleteMapNote(id) {
   if (!supabase) return { error: new Error("Supabase not configured") };
   const { error, count } = await supabase.from(TABLE).delete({ count: "exact" }).eq("id", id);

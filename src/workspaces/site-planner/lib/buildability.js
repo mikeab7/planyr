@@ -335,6 +335,9 @@ export function requiredFfe(rule, inputs = {}, ctx = {}) {
  * Pure. */
 export const OUTSIDE_FLOODPLAIN_FFE_NOTE =
   "No county FFE rule applies outside the mapped floodplain — drainage-criteria / pond-WSE checks may still govern; verify locally.";
+/* Outside Texas Planyr models no floodplain rule at all, so "no county FFE rule applies" would be a claim; say what is true. */
+export const NON_TX_FFE_NOTE = "No floodplain FFE rule is modeled for this state yet — check the local floodplain administrator.";
+export function outsideFloodplainFfeNote(state) { return !state || state === "TX" ? OUTSIDE_FLOODPLAIN_FFE_NOTE : NON_TX_FFE_NOTE; }
 // NEW-4 — the site-based screening pad is EXPLICITLY not a rule. Its provenance copy must never
 // read as an ordinance minimum (the reviewing agency still sets the binding FFE).
 export const SITE_BASED_FFE_NOTE =

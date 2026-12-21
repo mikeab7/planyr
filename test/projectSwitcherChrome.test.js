@@ -52,8 +52,11 @@ describe("NEW-2 — one rename entry point, and it is reachable without a mouse"
 
   it("the per-row kebab still exists, and Rename/Delete still live in its menu", () => {
     expect(crumb).toMatch(/data-testid=\{`project-kebab-\$\{p\.id\}`\}/);
-    expect(crumb).toContain('data-testid="project-rename"');
-    expect(crumb).toContain('data-testid="project-delete"');
+    // The menu itself is the ONE shared ProjectMenu.jsx (owner 2026-12-14) — both rows live there.
+    const menu = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/shared/ui/ProjectMenu.jsx"), "utf8");
+    expect(menu).toContain('data-testid="project-rename"');
+    expect(menu).toContain('data-testid="project-delete"');
+    expect(crumb).toMatch(/<ProjectMenu\b/);
   });
 
   it("⛔ MUTATION CHECK: the kebab is NOT gated on hover — `canManage && active ?` is gone", () => {
@@ -96,7 +99,7 @@ describe("NEW-3 — real SVG icons, inheriting their row's colour", () => {
   });
 
   it("both are drawn components in this file's existing stroke idiom", () => {
-    for (const name of ["PencilIcon", "TrashIcon", "KebabIcon", "CalendarIcon", "WarnIcon"]) {
+    for (const name of ["KebabIcon", "CalendarIcon", "WarnIcon"]) {
       expect(crumb).toMatch(new RegExp(`const ${name} = \\(\\{ size`));
       expect(crumb).toContain(`<${name} `.trim().replace(" ", "")); // used, not just defined
     }
@@ -106,7 +109,8 @@ describe("NEW-3 — real SVG icons, inheriting their row's colour", () => {
   });
 
   it("Delete's row is still the danger token, so its icon inherits that red", () => {
-    expect(crumb).toMatch(/menuItem\(\{ color: "var\(--danger, #dc2626\)" \}\)/);
+    const menu = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/shared/ui/ProjectMenu.jsx"), "utf8");
+    expect(menu).toMatch(/rowStyle\(\{ color: "var\(--danger-text\)" \}\)/);
   });
 
   it("the ⋯ text ellipsis and the 📅 / ⚠ emoji are gone from this file too", () => {
@@ -126,7 +130,8 @@ describe("NEW-3 — real SVG icons, inheriting their row's colour", () => {
 
 describe("B1303825 — the delete confirmation always names its target, never a blank 'Delete ?'", () => {
   it("the confirm text falls back to a real word if the project's name is ever falsy", () => {
-    expect(crumb).toMatch(/\{menuFor\.name \|\| "this project"\}/);
+    const menu = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/shared/ui/ProjectMenu.jsx"), "utf8");
+    expect(menu).toMatch(/project\.name \|\| "this project"/);
   });
 });
 

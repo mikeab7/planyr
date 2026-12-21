@@ -12,8 +12,12 @@ const canvas = (p) => p.getByTestId("planner-canvas");
 
 async function startBlank(page) {
   await armPlannerHooks(page);
+  // PR #1900 (B1989504) docked the "Start your site" card to the canvas's top-left on a blank plan; it is
+  // intended product behaviour and sits over the (20,20) focus click below, so dismiss it the way a user
+  // would have once (its own ✕ persists this key), as e2e/drive-follows-parking.spec.js does.
+  await page.addInitScript(() => localStorage.setItem("planarfit:startHintDismissed", "1"));
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 async function pickRoadPreset(page) {
@@ -48,7 +52,9 @@ test.describe("B953 — clean tee intersection", () => {
 
     // The two roads dissolve into ONE pavement region with ONE outline, and the tee contributes two
     // real curb-return wedges. A sliver hole would stroke as the faint seam this render exists to kill.
-    await expect(page.locator('[data-testid="road-network-layer"]')).toBeAttached();
+    // PR #1784 (B1788912) retired the fixed `road-network-layer` group: the dissolved network paints one `[data-road-cluster]`
+    // group per connected cluster in the creation-order stack, so the tee's two roads are ONE cluster.
+    await expect(page.locator("[data-road-cluster]")).toHaveCount(1);
     await expect.poll(async () => (await roadNetwork(page))?.tees.length ?? 0).toBe(1);
     await expect(netSurfaces(page)).toHaveCount(1);
     const net = await roadNetwork(page);
@@ -99,6 +105,10 @@ test.describe("B953 — clean tee intersection", () => {
     await page.mouse.dblclick(box.x + 490, box.y + 205);
     await expect(page.getByTestId("property-panel")).toBeVisible();
     const panel = page.getByTestId("property-panel");
+    // PR #2344 (B2291792) rebuilt the road Properties panel: the junction params now live in an "Intersection" section that
+    // starts COLLAPSED (it remembers the person's choice). Open it the way a person would, then edit the same field.
+    const isec = panel.getByRole("button", { name: "Intersection", exact: true });
+    if ((await isec.getAttribute("aria-expanded")) !== "true") await isec.click();
     // Find the "Curb return (ft)" numeric input by its Field label.
     const curbReturn = panel.locator('xpath=.//*[contains(text(),"Curb return")]/following::input[1]');
     await curbReturn.fill("60");

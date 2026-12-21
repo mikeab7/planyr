@@ -34,7 +34,7 @@ function readModel(page) {
 async function boot(page) {
   await page.goto("/");
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible({ timeout: 15_000 });
 }
 

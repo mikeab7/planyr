@@ -141,9 +141,22 @@ export function createRotatedImageLayer(map) {
   // only for elements that are told the TARGET view during the `zoomanim` event Leaflet fires at
   // the start of the gesture (once per discrete zoom step, once per frame for a continuous pinch)
   // — hence this second, explicit handler rather than relying on `update()` alone.
+  let zoomAnim = null;
   const onZoomAnim = (e) => {
     if (!corners || !imgW || !imgH) return;
+    const from = placedOnce ? getComputedStyle(img).transform : "none";
+    if (zoomAnim) zoomAnim.cancel();
     writeTransform(matrixFor((ll) => map._latLngToNewLayerPoint(ll, e.zoom, e.center)));
+    img.style.transition = "none";
+    zoomAnim = null;
+    // B2671395 ×2 — on a map running the lockstep zoom (shared/map/lockstepZoom.js: the Map), that rAF loop moves EVERY zoom-animated
+    // element frame by frame, this one included (it tweens our `matrix()` since this fix), so writing the TARGET is all this layer does,
+    // the same as Leaflet's own layers. A second animation of our own here raced the loop: it started a frame or two later than the tiles
+    // (measured 30–60 px behind them) and, when it ended before Leaflet's end timer, the loop's own write showed through.
+    if (map.__lockstepZoom) return;
+    if (from && from !== "none" && img.style.transform && typeof img.animate === "function") {
+      zoomAnim = img.animate([{ transform: from }, { transform: img.style.transform }], { duration: 250, easing: "cubic-bezier(0,0,0.25,1)" });
+    }
   };
 
   // B1134754 NEW-21, extended NEW-1 (polygon crop) — non-destructive crop. `clip-path` is
@@ -160,7 +173,16 @@ export function createRotatedImageLayer(map) {
   };
   let pendingCrop = null;
 
-  map.on("move zoom viewreset", update);
+  // SPLIT-SECOND MISPLACEMENT (owner 2026-12-18: "it happens for a split second" — the plan drawn at the wrong size/place next to
+  // its own frame while zooming in and out). Measured frame by frame on a Leaflet map running THIS layer (marker pinned to the
+  // plan's corner as the ground truth): a pan still gliding (drag inertia) or a second zoom starting mid-glide fires `move`, and
+  // `update()` rewrote the RESTING transform on every one of those frames while Leaflet's zoom-ease class was on, so the image
+  // chased a moving target through the 250 ms ease and trailed the ground by up to ~100 px. While a zoom animation is in flight
+  // `onZoomAnim` alone owns the transform (it is the gesture's TARGET) and starts the ease itself (Web Animations, from what is on
+  // screen right now) instead of leaning on Leaflet's CSS class; the resting write happens when the animation ends. Against the map's own
+  // tiles, over random wheel/drag sequences: 87 trailing frames before, 39 after (Leaflet's own markers: 38, so now on par with them).
+  const onMove = () => { if (map._animatingZoom) return; if (zoomAnim) { zoomAnim.cancel(); zoomAnim = null; } if (placedOnce) img.style.transition = ""; update(); };
+  map.on("move zoom viewreset", onMove);
   map.on("zoomanim", onZoomAnim);
 
   const onImgClick = (e) => {
@@ -183,7 +205,7 @@ export function createRotatedImageLayer(map) {
     // `kind`: "pin" = an armed pin-drop / pick (crosshair); anything else is a plain select-click (pointer — the press SELECTS, it does not place)
     setClickable(fn, kind) { clickHandler = fn || null; img.style.pointerEvents = fn ? "auto" : "none"; img.style.cursor = !fn ? "" : kind === "pin" ? "crosshair" : "pointer"; },
     destroy() {
-      map.off("move zoom viewreset", update);
+      map.off("move zoom viewreset", onMove);
       map.off("zoomanim", onZoomAnim);
       img.removeEventListener("load", update);
       img.removeEventListener("pointerdown", onImgPointerDown);

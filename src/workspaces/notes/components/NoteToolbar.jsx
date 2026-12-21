@@ -72,6 +72,7 @@ import { HEADING_LEVELS } from "../lib/notesExtensions.js";
 import {
   SPACE_AFTER_DEFAULT, SPACE_BEFORE_DEFAULT, SPACING_LINE_OPTIONS, SPACING_PRESETS, fontSizePx,
 } from "../lib/notesSpacing.js";
+import { NOTE_LINK_EVENT } from "../lib/notesQuickOpen.js";
 import { CALLOUT_TONES } from "../lib/notesCalloutNode.js";
 import { DEFAULT_SIZE, FILL_MIXED_SWATCH, FONTS, HIGHLIGHT_COLORS, SIZE_MAX, SIZE_MIN, SIZES, TEXT_COLORS } from "../lib/notesFormatPalette.js";
 import {
@@ -243,7 +244,7 @@ function usePopoverAnchor(open, wrapRef) {
   const anchorStyle = anchor
     ? { position: "fixed", top: anchor.top, left: anchor.left, zIndex: 300 }
     : { position: "fixed", top: 0, left: 0, zIndex: 300, visibility: "hidden" };
-  return { popRef, anchorStyle };
+  return { popRef, anchorStyle, placed: !!anchor };
 }
 
 /* `big` (B849633): every control on a narrow (phone-width) bar asks for this — a 44px tap
@@ -715,9 +716,23 @@ function LinkControl({ editor, big }) {
   const inputRef = useRef(null);
   const active = editor.isActive("link");
   const wrapRef = useRef(null);
-  const { popRef, anchorStyle } = usePopoverAnchor(open, wrapRef);
+  const { popRef, anchorStyle, placed } = usePopoverAnchor(open, wrapRef);
 
-  useEffect(() => { if (open && inputRef.current) inputRef.current.focus(); }, [open]);
+  /* Focus only once the popover is PLACED: until the first measurement it is visibility:hidden,
+     and a hidden input silently refuses focus (typing then landed in the note, B2671393). */
+  useEffect(() => { if (open && placed && inputRef.current) inputRef.current.focus(); }, [open, placed]);
+
+  /* Ctrl/⌘+K with text selected asks for this field (Notes.jsx → requestNoteLink). On a link it edits the address. */
+  useEffect(() => {
+    const onAsk = (e) => {
+      if (!editor || editor.isDestroyed || editor.state.selection.empty) return;
+      if (e.detail) e.detail.handled = true;
+      setHref(editor.getAttributes("link")?.href || "");
+      setOpen(true);
+    };
+    window.addEventListener(NOTE_LINK_EVENT, onAsk);
+    return () => window.removeEventListener(NOTE_LINK_EVENT, onAsk);
+  }, [editor]);
 
   const begin = () => {
     if (active) { editor.chain().focus().unsetLink().run(); return; }
@@ -751,6 +766,7 @@ function LinkControl({ editor, big }) {
             data-testid="nt-link-input"
             value={href}
             placeholder="Paste or type a link"
+            autoComplete="off" data-1p-ignore="true" data-lpignore="true"
             onChange={(e) => setHref(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") { e.preventDefault(); commit(); }
@@ -773,7 +789,7 @@ function LinkControl({ editor, big }) {
  *  Important / Warning / Caution — because the Markdown export writes them as `> [!NOTE]` and
  *  friends. Pressing it with the caret already inside a callout CHANGES that callout's tone
  *  rather than nesting a second one inside it. */
-function CalloutControl({ editor, big }) {
+function CalloutControl({ editor, big, onPicked }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const { popRef, anchorStyle } = usePopoverAnchor(open, wrapRef);
@@ -794,6 +810,7 @@ function CalloutControl({ editor, big }) {
     const chain = editor.chain().focus();
     if (inside) chain.setNoteCalloutTone(id).run();
     else chain.setNoteCallout(id).run();
+    onPicked?.();   // inside the Insert menu: close it too, like every other row there
   };
 
   return (
@@ -837,7 +854,7 @@ function CalloutControl({ editor, big }) {
               type="button"
               data-testid="nt-callout-off"
               onMouseDown={stop}
-              onClick={() => { setOpen(false); editor.chain().focus().unsetNoteCallout().run(); }}
+              onClick={() => { setOpen(false); editor.chain().focus().unsetNoteCallout().run(); onPicked?.(); }}
               style={{
                 width: "100%", padding: big ? "10px 8px" : "4px 8px", minHeight: big ? 44 : undefined,
                 marginTop: 2, borderRadius: RADIUS.control, cursor: "pointer",
@@ -1981,7 +1998,7 @@ function InsertMenu({ editor, big, compact, fileRef, onAttach, onInsertTable }) 
             </button>
           ))}
           <div style={{ padding: "2px 2px" }}>
-            <CalloutControl editor={editor} big={big} />
+            <CalloutControl editor={editor} big={big} onPicked={() => setOpen(false)} />
           </div>
         </div>
       )}

@@ -82,7 +82,7 @@ describe("routing — the envelope routes, and never overlaps TX / CO / GA", () 
       ["Pahrump NV", 36.21, -115.98], ["Laughlin NV", 35.17, -114.57], ["North Las Vegas NV", 36.2, -115.12]]) {
       expect(lat >= CA_ENVELOPE.latMin && lat <= CA_ENVELOPE.latMax && lng >= CA_ENVELOPE.lonMin && lng <= CA_ENVELOPE.lonMax, `${name} is inside the box`).toBe(true);
       expect(inCaliforniaEnvelope(lat, lng), name).toBe(false);
-      expect(countySourcesForPoint(lat, lng), name).toEqual([]);
+      expect(countySourcesForPoint(lat, lng), name).toEqual([JURISDICTION_SOURCES.countyUs]); // the Census row answers for Nevada / Arizona; never California's
       // B2479568 amendment: Nevada answers by name now and is never CA. Laughlin sits on the Colorado River line, inside the ~1 km a
       // 1:10m state boundary can be off (it reads AZ) — the assertion that matters here is "not California".
       expect(siteState({ lat, lng }), name).not.toBe("CA");
@@ -111,17 +111,17 @@ describe("identify + badge — the California acceptance points", () => {
     expect(j.city).toEqual(["Los Angeles"]);
     expect(j.state).toBe("CA");
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("City of Los Angeles, CA · Los Angeles County");
+    expect(b.text).toBe("City of Los Angeles · Los Angeles County");
     expect(b.governingCities).toEqual(["Los Angeles"]);
     expect(b.state).toBe("CA");
   });
   it("Ontario CA industrial → City of Ontario, CA · San Bernardino County", async () => {
     const j = await run(ONTARIO, ca("San Bernardino", "Ontario"));
-    expect(formatJurisdictionBadge(j).text).toBe("City of Ontario, CA · San Bernardino County");
+    expect(formatJurisdictionBadge(j).text).toBe("City of Ontario · San Bernardino County");
   });
   it("Stockton and Tracy → their own city + San Joaquin County", async () => {
-    expect(formatJurisdictionBadge(await run(STOCKTON, ca("San Joaquin", "Stockton"))).text).toBe("City of Stockton, CA · San Joaquin County");
-    expect(formatJurisdictionBadge(await run(TRACY, ca("San Joaquin", "Tracy"))).text).toBe("City of Tracy, CA · San Joaquin County");
+    expect(formatJurisdictionBadge(await run(STOCKTON, ca("San Joaquin", "Stockton"))).text).toBe("City of Stockton · San Joaquin County");
+    expect(formatJurisdictionBadge(await run(TRACY, ca("San Joaquin", "Tracy"))).text).toBe("City of Tracy · San Joaquin County");
   });
   it("unincorporated Bloomington → the county governs, with NO ETJ wording anywhere", async () => {
     const j = await run(BLOOMINGTON, ca("San Bernardino", null));
@@ -139,7 +139,7 @@ describe("identify + badge — the California acceptance points", () => {
   it("San Francisco reads as ONE government, not 'city + unincorporated' and not 'City of San Francisco … San Francisco County'", async () => {
     const j = await run(SF, ca("San Francisco", "San Francisco"));
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("City and County of San Francisco, CA (consolidated)");
+    expect(b.text).toBe("City and County of San Francisco (consolidated)");
     expect(b.text).not.toMatch(/unincorporated|City of /);
     expect(b.consolidated.county).toBe("San Francisco");
     expect(b.gaNote).toMatch(/Consolidated city-county government/);
@@ -158,11 +158,12 @@ describe("identify + badge — the California acceptance points", () => {
   });
   it("Reno NV and Yuma AZ are never even routed to the California service (no wasted request, no 'California' anything)", async () => {
     for (const pt of [RENO_NV, YUMA_AZ]) {
-      expect(countySourcesForPoint(pt[1], pt[0])).toEqual([]);
+      expect(countySourcesForPoint(pt[1], pt[0])).toEqual([JURISDICTION_SOURCES.countyUs]);
       expect(citySourcesForPoint(pt[1], pt[0])).not.toContain(JURISDICTION_SOURCES.cityCa);
       expect(siteState({ lat: pt[1], lng: pt[0] })).not.toBe("CA"); // NV / AZ by name since B2479568
       const j = await run(pt, {}); // any California fetch would throw "no route"
-      expect(j.state).toBeUndefined();
+      expect(j.state).not.toBe("CA"); // NV / AZ, answered (or failing loudly) as the Census fallback
+      expect(j.tiger).toBe(true);
       expect(j.notInCalifornia).toBeUndefined();
     }
   });

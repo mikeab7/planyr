@@ -118,7 +118,8 @@ test.describe("NEW-1 (B1253248) — placement mode owns the cursor and the press
     const T = Math.round(box.y + box.height * 0.72), B = Math.round(box.y + box.height * 0.90);
     // Opens the docked "Land" panel (id "parcel" — see the NEW-1 note at its definition).
     await page.locator('[data-rail-tab="parcel"]').click();
-    await page.getByTitle(/Add land to this plan/i).click();
+    const addLandBtn = page.getByTitle(/Add land to this plan/i);
+    if (await addLandBtn.count()) await addLandBtn.click(); // NEW-1 (B1239328): zero parcels renders the empty state directly, no ＋ Add icon to open first
     await page.getByRole("button", { name: /Draw a new boundary/i }).click();
     await expect(page.getByText(/drop boundary points/i)).toBeVisible();
     for (const [x, y] of [[L, T], [R, T], [R, B], [L, B]]) { await page.mouse.click(x, y); await page.waitForTimeout(90); }
@@ -228,6 +229,9 @@ test.describe("NEW-1 (B1253248) — placement mode owns the cursor and the press
     await page.addInitScript(([id, rec]) => {
       localStorage.setItem("planarfit:sites:v1", JSON.stringify({ [id]: rec }));
       localStorage.setItem("planarfit:currentSite:v1", id);
+      // road-panel redesign NEW-3 (lib/roadRadiusFeature.js, owner 2026-10-16) hid the min-radius review flags behind ONE
+      // flag, default OFF; this case is about that flag's affordance, so it opts in exactly as road-corner-selffix does.
+      localStorage.setItem("planyr:flag:roadRadiusReview", "1");
     }, [SITE_ID, {
       id: SITE_ID, groupId: SITE_ID, site: "Tsakiris", name: "Concept A", origin: null, county: "waller",
       parcels: [], els: FIXTURE.els, measures: [], callouts: [], markups: [], settings: {},

@@ -12,7 +12,7 @@ const src = readFileSync(new URL("../src/workspaces/site-planner/SitePlannerApp.
 describe("goPlan renders the new plan as a transition", () => {
   it("imports startTransition and wraps all three state writes of goPlan in ONE transition", () => {
     expect(src).toMatch(/import \{[^}]*\bstartTransition\b[^}]*\} from "react"/);
-    expect(src).toMatch(/const goPlan = \(id\) => \{ startTransition\(\(\) => \{ setCurrentSiteId\(id\); setActiveSiteId\(id\); setMode\("plan"\); \}\); \};/);
+    expect(src).toMatch(/const goPlan = \(id\) => \{ (?:openedPlanDuringPullRef\.current = true; )?startTransition\(\(\) => \{ setCurrentSiteId\(id\); setActiveSiteId\(id\); setMode\("plan"\); \}\); \};/);
   });
   it("does not split the three writes across urgent and transition updates (the planner would mount against a half-switched state)", () => {
     const body = src.match(/const goPlan = [^\n]*/)[0];

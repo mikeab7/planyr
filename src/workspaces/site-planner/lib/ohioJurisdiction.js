@@ -38,8 +38,10 @@ export const OH_DETENTION_DETAIL =
   "rather than something wrong. Size detention with your engineer against the reviewing jurisdiction's requirements.";
 
 import { isNjNyState, municipalDisplayName, sortMunicipalNames } from "./njnyJurisdiction.js";
+import { stateDetentionAuthorities } from "./usStateJurisdiction.js";
+import { isTigerState, isTigerForm } from "./tigerJurisdiction.js";
 
-const TWP_RE = /\s+Township$/i;
+const TWP_RE = /(\s+Township$)|(^Town of\s)/i; // a township ("Turtle Creek Township") or a New England / Wisconsin town ("Town of Hanover") — the tier a city outranks
 /* A name this module's township row built ("Turtle Creek Township"). */
 export const isOhioTownshipName = (name) => TWP_RE.test(String(name == null ? "" : name).trim());
 export const isOhioState = (state) => String(state || "").toUpperCase() === "OH";
@@ -65,7 +67,10 @@ export function withholdCoveredTownships(res) {
 }
 
 /* ── The state-aware municipal helpers every display site shares (NJ / NY / OH are the "municipal-form" states: no ETJ, a government is always named). ── */
-export const isMunicipalFormState = (state) => isNjNyState(state) || isOhioState(state);
+export const isMunicipalFormState = (state, tiger) => isNjNyState(state) || isOhioState(state) || isTigerForm(state, tiger);
 /* How a municipal name PRINTS: NJ / NY carry their type ("Village of Pleasantville"); Ohio's names are already the printed form. */
-export const municipalDisplayFor = (state, name) => (isOhioState(state) ? ohioPlaceDisplay(name) : municipalDisplayName(name));
-export const sortMunicipalFor = (state, names) => (isOhioState(state) ? sortOhioPlaces(names) : sortMunicipalNames(names));
+export const municipalDisplayFor = (state, name) => (isOhioState(state) || isTigerState(state) ? ohioPlaceDisplay(name) : municipalDisplayName(name)); // Ohio + the Census states: the names are already the printed form
+export const sortMunicipalFor = (state, names) => (isOhioState(state) || isTigerState(state) ? sortOhioPlaces(names) : sortMunicipalNames(names));
+
+/* Who sets detention on an Ohio site: the generic per-authority list (usStateJurisdiction.js), keyed "oh:<slug>". */
+export const ohioDetentionAuthorities = (badge) => stateDetentionAuthorities(badge, "OH");

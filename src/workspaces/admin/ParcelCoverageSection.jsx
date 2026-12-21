@@ -21,6 +21,7 @@ import { isTap, mapHeightCap, placeNear, wheelIntent, wheelZoomFactor, zoomKeyWo
 import { RADIUS } from "../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../shared/ui/designTokens.js";
 import { Button, IconButton } from "../../shared/ui/controls.jsx";
+import { HintPill } from "../../shared/ui/NoticeCard.jsx";
 import AdminPanel, { Chip } from "./AdminPanel.jsx";
 import { useAdminData } from "./AdminData.jsx";
 
@@ -485,9 +486,9 @@ export default function ParcelCoverageSection({ loadPayload = fetchPayload }) {
               <IconButton aria-label="Reset map view" onClick={() => setView({ k: 1, x: 0, y: 0 })}>⟲</IconButton>
             </div>
             {hint && (
-              <div role="status" data-testid="parcel-coverage-hint" style={{ position: "absolute", left: "50%", top: 12, transform: "translateX(-50%)", zIndex: 4, pointerEvents: "none", padding: "6px 12px", borderRadius: RADIUS.pill, background: "var(--chrome-bg)", color: "var(--chrome-text)", fontSize: FONT_SIZE.control, fontWeight: 600, whiteSpace: "nowrap" }}>
+              <HintPill role="status" data-testid="parcel-coverage-hint" style={{ position: "absolute", left: "50%", top: 12, transform: "translateX(-50%)", zIndex: 4, pointerEvents: "none", padding: "6px 12px", borderRadius: RADIUS.pill, background: "var(--chrome-bg)", color: "var(--chrome-text)", fontWeight: 600, whiteSpace: "nowrap" }}>
                 Use {keyWord} + scroll to zoom
-              </div>
+              </HintPill>
             )}
             {hoverRow && !(picked && picked.idx === hover) && (
               <div ref={tipRef} role="tooltip" data-testid="parcel-coverage-tooltip" style={{ position: "absolute", left: 0, top: 0, zIndex: 2, pointerEvents: "none", maxWidth: 260, padding: "5px 9px", borderRadius: RADIUS.md, background: "var(--chrome-bg)", color: "var(--chrome-text)", fontSize: FONT_SIZE.control, boxShadow: "var(--shadow-popover, 0 4px 14px var(--border-strong))" }}>

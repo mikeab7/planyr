@@ -81,7 +81,7 @@ describe("identify + badge — the Georgia acceptance points", () => {
     expect(j.city).toEqual(["Atlanta"]);
     expect(j.state).toBe("GA");
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("City of Atlanta, GA · Fulton County");
+    expect(b.text).toBe("City of Atlanta · Fulton County");
     expect(b.governingCities).toEqual(["Atlanta"]);
   });
   it("unincorporated Gwinnett → the county governs, with NO ETJ wording anywhere", async () => {
@@ -99,18 +99,18 @@ describe("identify + badge — the Georgia acceptance points", () => {
   it("a consolidated city-county reads as ONE government, not 'city + unincorporated'", async () => {
     const j = await run(ATHENS, ga("Clarke", "Athens-Clarke County"));
     const b = formatJurisdictionBadge(j);
-    expect(b.text).toBe("Athens-Clarke County, GA (consolidated)");
+    expect(b.text).toBe("Athens-Clarke County (consolidated)");
     expect(b.text).not.toMatch(/unincorporated|City of/);
     expect(b.consolidated.county).toBe("Clarke");
     expect(georgiaConsolidatedFor(["Bibb"]).label).toBe("Macon-Bibb County");
     expect(georgiaConsolidatedFor(["Fulton"])).toBeNull();
     expect(Object.keys(GA_CONSOLIDATED)).toEqual(expect.arrayContaining(["Clarke", "Richmond", "Muscogee", "Bibb"]));
   });
-  it("a point in the GA envelope but in NO Georgia county (SC bank of Augusta) is not Georgia: no badge, no guess", async () => {
+  it("a point in the GA envelope but in NO Georgia county (SC bank of Augusta) is not Georgia: it is South Carolina, answered by the Census rows", async () => {
     const j = await run(NORTH_AUGUSTA_SC, ga(null, null));
-    expect(j.notInGeorgia).toBe(true);
-    expect(j.state).toBeUndefined();
-    expect(formatJurisdictionBadge(j)).toBeNull();
+    expect(j.notInGeorgia).toBeFalsy();
+    expect(j.state).toBe("SC");
+    expect(j.tiger).toBe(true);
   });
   it("a FAILED county lookup is an outage, not 'not Georgia'", async () => {
     const boom = async () => { throw new Error("Failed to fetch"); };

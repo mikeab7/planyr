@@ -497,6 +497,10 @@ const pdfDate = (iso) => {
 
 /* ---------------------------------------------------------------- descriptors → annotation specs */
 const SUBJECT = { line: "Line", polyline: "Polyline", rect: "Rectangle", ellipse: "Ellipse", polygon: "Polygon", cloud: "Cloud" };
+/* Constraint #77 (2026-12-18) — a length measurement ENDS in a slash, on screen and on paper. The appearance stream
+   already carries the drawn 45° ticks; /LE /Slash makes a viewer that REBUILDS the line from its dictionary (Bluebeam,
+   Acrobat after an edit) draw slashed ends too, instead of bare ends. */
+export const MEASURE_LINE_ENDS = ["Slash", "Slash"];
 const MEASURE_SUBJECT = { line: "Length measurement", path: "Length measurement", polyline: "Length measurement", area: "Area measurement", count: "Count" };
 
 /* A viewer that REGENERATES a cloud draws its own scallops from /BE /I; the AP stream's are Planyr's. The
@@ -576,7 +580,7 @@ function largestRing(ink) {
 /**
  * Build one annotation spec per descriptor.
  *
- * descriptor = { family: "markup"|"callout"|"measure"|"building"|"element"|"parcel-label", id, kind, tree, hints?, meta? }
+ * descriptor = { family: "markup"|"callout"|"measure"|"building"|"element"|"parcel-label"|"dock-doors", id, kind, tree, hints?, meta? }
  *              (a building's hints.verts is the ONE outline through its corner bump-outs — lib/buildingOutline.js)
  *              family "sheet-furniture" (the Buildings table, the scale bar, the north arrow): a Stamp, so each is its own
  *              object the recipient can select, move or delete; `d.M0` / `d.frame` override opts.M0 / opts.frame.
@@ -702,6 +706,11 @@ export function buildAnnotations(descriptors, opts) {
       // a parcel's acreage chip that a lifted site element would otherwise cover: its own small label, never a building's
       base.subj = base.subj || "Parcel label";
       annots.push({ ...base, subtype: "Stamp" });
+    } else if (d.family === "dock-doors") {
+      // constraint #70 — one building's dock door wall marks and dock stairs: a Stamp carrying the drawn marks, no hover note
+      base.subj = base.subj || "Dock doors";
+      base.color = null; base.ic = null; base.bw = 0; base.dash = []; base.ca = 1;
+      annots.push({ ...base, subtype: "Stamp" });
     } else if (d.family === "sheet-furniture") {
       /* NEW-1 (2026-10-27) — sheet furniture as its own annotation. Page content is painted UNDER every annotation, so a
          table / scale bar / north arrow left in the page can be covered by the site's annotations (the owner's Buildings
@@ -767,8 +776,8 @@ export function buildAnnotations(descriptors, opts) {
           // and fold a typed note in after the number rather than losing either.
           const cap = keepValue;
           const contents = cap ? winAnsi([chipLines.join(" "), meta.comment].filter(Boolean).join(" — ")).text : base.contents;
-          annots.push({ ...base, contents, subtype: "Line", L: [v[0][0], v[0][1], v[1][0], v[1][1]], LE: ["None", "None"], cap, IT: measureDict ? "LineDimension" : null, measure: measureDict });
-        } else annots.push({ ...base, subtype: "PolyLine", vertices: v.flat(), LE: ["None", "None"], IT: measureDict ? "PolyLineDimension" : null, measure: measureDict });
+          annots.push({ ...base, contents, subtype: "Line", L: [v[0][0], v[0][1], v[1][0], v[1][1]], LE: MEASURE_LINE_ENDS, cap, IT: measureDict ? "LineDimension" : null, measure: measureDict });
+        } else annots.push({ ...base, subtype: "PolyLine", vertices: v.flat(), LE: MEASURE_LINE_ENDS, IT: measureDict ? "PolyLineDimension" : null, measure: measureDict });
       } else { annots.push({ ...base, subtype: "Stamp" }); degraded.push(`measure ${d.id}: no line geometry — written as a Stamp`); }
     }
   }

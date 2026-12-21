@@ -356,6 +356,9 @@
   --scroll-thumb-hover:  #b3bcc9;
   --rail-scroll-thumb:   #7A8494;
   --rail-scroll-track:   #E1E6ED;
+  /* Look I (2026-12-18): every right-rail tool rests as one filled button (text --chrome-text on it ≥ 12:1). */
+  --rail-tool-fill:       #DCE1E8;
+  --rail-tool-fill-hover: #CDD3DC;
   --scroll-track-border: #F3F5F8;
   --kbd-bg:   #e7ebf1;
   --kbd-text: #565E6E;
@@ -508,6 +511,8 @@
   --scroll-thumb-hover:  #4c5260;
   --rail-scroll-thumb:   #6B7384;
   --rail-scroll-track:   #1A1D25;
+  --rail-tool-fill:       #1F232C;
+  --rail-tool-fill-hover: #2A2F3A;
   --scroll-track-border: #14161B;
   --kbd-bg:   #262A33;
   --kbd-text: #CAD0DA;
@@ -768,7 +773,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
   .left-rail::-webkit-scrollbar-thumb, .left-rail::-webkit-scrollbar-thumb:hover { background: var(--rail-scroll-thumb); border: 0; border-radius: 4px; }
 }
 @supports (-moz-appearance: none) { .left-rail { scrollbar-width: thin; scrollbar-color: var(--rail-scroll-thumb) var(--rail-scroll-track); } }
-.rail-hdr { display: flex; align-items: center; gap: 8px; height: 12px; line-height: 1; margin: 22px 0 4px; padding: 0 0 0 var(--rail-hdr-inset, 7px);
+.rail-hdr { display: flex; align-items: center; gap: 8px; height: 12px; line-height: 1; margin: 19px 0 1px; padding: 0 0 0 var(--rail-hdr-inset, 7px);
   font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--chrome-muted); }
 .rail-hdr::after { content: ""; flex: 1; height: 1px; background: var(--chrome-divider); }
 .rail-scroll > .rail-hdr:first-child { margin-top: 4px; }
@@ -777,10 +782,24 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .rail-scroll .rbtn:hover .rbtn-hint, .rail-scroll .rbtn:focus-visible .rbtn-hint { opacity: 1; }
 /* The ▾ column: every caret is the same box, right-aligned inside its pill. */
 .rail-caret { display: inline-block; width: 12px; text-align: center; flex: none; }
-.rail-pill-val { font-size: 10.5px; letter-spacing: 0; white-space: nowrap; }
-.rail-split { border-radius: 8px; }
+/* The tool's current setting sits right after its name, inside the LEFT (arming) button — never in the ▾. */
+.rail-main-text { min-width: 0; white-space: nowrap; }
+.rail-main-val { display: inline-flex; align-items: center; vertical-align: baseline; margin-left: 0.3em; white-space: nowrap; }
+/* Measure's value is its mode SYMBOL: centre it on the text and keep it inside the line so the row stays every other row's height. */
+.rail-main-val:has(> svg) { vertical-align: middle; height: 1em; }
+/* LOOK I (owner, 2026-12-18, "ship I"): EVERY tool is the same filled button, with or without a ▾. A split row's
+   wrapper carries the fill and both halves sit transparent on it, with the ▾ INSIDE the button's right end and no
+   divider; each half still lights up on its own when pointed at. Armed = the whole button is accent; menu open =
+   ONE ring round the whole button (never a ring on one half). The setting above is the name's own type: it sets
+   no size, weight or colour of its own, so it can never come out smaller, greyer or lower than the name. */
+.rail-scroll .rbtn:hover:not(:disabled):not(.on) { background: var(--rail-tool-fill-hover) !important; }
+.rail-split-pill { position: relative; }
+.rail-split { border-radius: 8px; background: var(--rail-tool-fill); }
 .rail-split.on { background: var(--accent); }
 .rail-split.on > .rbtn { background: transparent !important; }
+.rail-split:not(.on) > .rbtn:not(:hover) { background: transparent !important; }
+.rail-split .rbtn[aria-expanded="true"] { border-color: transparent !important; }
+.rail-split:not(.on):has(> .rbtn[aria-expanded="true"]) { box-shadow: inset 0 0 0 1px var(--chrome-muted); }
 .rail-split .rbtn:focus-visible { position: relative; z-index: 1; }
 
 /* dropdown menus (floating panels) */
@@ -911,6 +930,11 @@ path.pf-county-line { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9)) dr
 }
 .planyr-flash { animation: planyr-flash 0.9s ease; }
 @media (prefers-reduced-motion: reduce) { .planyr-flash { animation: none; } }
+/* NEW-1 (owner pick S1, 2026-12-14) — the soft pulse round a selected comp pin (compSelectedRingHtml): three beats, then still. */
+@keyframes map-comp-ring-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+.map-comp-ring-pulse { animation: map-comp-ring-pulse 1.4s ease-out 3 both; }
+@media (prefers-reduced-motion: reduce) { .map-comp-ring-pulse { animation: none; opacity: 0; } }
+.comp-show-on-map:hover, .comp-show-on-map:focus-visible { background: var(--hover-chrome) !important; }
 
 /* Project Files upload tray (B260): a filed row demotes into the "Recently filed"
    trail with a subtle slide/fade — never an abrupt removal. */
@@ -1185,7 +1209,10 @@ html[data-notes-typing="1"] [data-testid="help-report-fab"] { display: none !imp
  * wider halo would steal their edges). Visible size unchanged. */
 @media (pointer: coarse) {
   [data-header-zone] button { position: relative; }
-  [data-header-zone] button::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+  /* 2026-12-18 (B2671348): not on a `.tap-target` button, which already has its own CENTRED 44x44 box;
+     mixing the two kept `.tap-target`'s centring shift with this rule's left/right, so a crumb's hit
+     area slid half its width to the LEFT and stole taps from the module dropdown beside the logo. */
+  [data-header-zone] button:not(.tap-target)::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
 }
 
 
@@ -1261,3 +1288,21 @@ html[data-notes-typing="1"] [data-testid="help-report-fab"] { display: none !imp
    SLICING a crumb, every crumb button inside it may ellipsise below the shared crumb floor (still a "…" + ▾,
    never cut). Set only by AppHeader's ShortCrumbClip at squeeze level 3; nothing else carries the attribute. */
 [data-short-crumb-clip="3"] button { min-width: 0 !important; max-width: 100% !important; }
+
+/* Compact map credits (shared/map/compactAttribution.js): one clipped line + an "ⓘ Sources" toggle; the full list opens upward, scrolls, never covers the map. */
+:root .leaflet-container .leaflet-control-attribution.planyr-attr {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  max-width: min(460px, 60vw); border-radius: var(--radius-md); text-shadow: none;
+}
+.planyr-attr-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.planyr-attr-btn {
+  flex: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 600;
+  color: var(--chrome-text); cursor: pointer; white-space: nowrap;
+}
+.planyr-attr-btn:hover { text-decoration: underline; }
+.planyr-attr-list {
+  position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; width: min(420px, 80vw);
+  max-height: 40vh; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--surface-overlay); color: var(--chrome-text); border: 1px solid var(--border-default);
+  border-radius: var(--radius-md); white-space: normal;
+}

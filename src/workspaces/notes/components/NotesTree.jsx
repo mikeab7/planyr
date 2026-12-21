@@ -208,8 +208,20 @@ function ConfirmDelete({ onYes, onNo, testid, count }) {
  *  somewhere else"). Every destination is a PAGE now (or the top level), which is what
  *  collapsing the hierarchy bought: one list instead of one per level. */
 function MovePanel({ depth, destinations, onReorder, onMoveTo, onClose, testid }) {
+  const panelRef = useRef(null);
+  /* ⛔ B2671381 — OPENING MOVE MUST SHOW THE PANEL. It opens inline under its row; on a short window that is below the
+   * fold of the tree's own scroll box, so "Move…" looked like it did nothing (measured on a 465 px-tall window: panel
+   * 355–613, tree viewport ends ~395). Bring it into view on mount. And Escape closes it, like every other panel. */
+  useEffect(() => {
+    panelRef.current?.scrollIntoView?.({ block: "nearest" });
+    const onKey = (e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); onClose(); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div
+      ref={panelRef}
       data-testid={testid}
       onClick={(e) => e.stopPropagation()}
       style={{

@@ -50,6 +50,7 @@ import { Field, PairedField, PairedFieldHead } from "./PropFields.jsx";
 
 export const PondInspector = memo(function PondInspector({
   PAL,
+  siteStateId,
   acresActive,
   applyBermMove,
   assessPondBuildable,
@@ -1544,7 +1545,7 @@ export const PondInspector = memo(function PondInspector({
                         {g_facts.floodEstimated && <Chip tone="neutral" text="Flood level estimated" popover={POND_FLOOD_NOTES.estimate} />}
                         {g_facts.inFloodway && <Chip tone="amber" text={POND_CHIP_DEFS.find((c) => c.id === "floodway").text} popover={POND_CHIP_DEFS.find((c) => c.id === "floodway").popover} />}
                         {g_facts.zoneA && <Chip tone="amber" text={POND_CHIP_DEFS.find((c) => c.id === "zonea").text} popover={POND_CHIP_DEFS.find((c) => c.id === "zonea").popover} />}
-                        <Chip tone="neutral" text="Elevations: NAVD88" popover={POND_FLOOD_NOTES.datum} />
+                        <Chip tone="neutral" text="Elevations: NAVD88" popover={siteStateId && siteStateId !== "TX" ? POND_FLOOD_NOTES.datumGeneric : POND_FLOOD_NOTES.datum} />
                       </div>
                     </Collapse>
                     {/* PR-N (FOLD IN) — surface the drainage-district data the server already resolves:

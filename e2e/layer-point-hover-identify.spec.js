@@ -67,13 +67,21 @@ const metadata = (geometryType, name) => ({
 const SUB_B_DLAT = -0.0018; // ≈ 650 ft south of the origin — clear of the top-edge panel overlay
 const SUB_B_DLON = 0.0030;  // ≈ 950 ft east, and ~140 px clear of the transmission line
 const TX_DLON = 0.0012;     // ≈ 380 ft east — its own longitude, so it never overlaps a substation
+/* Substation A used to sit AT the origin — which is the seeded parcel's north-west CORNER (0,0). That was
+ * fine while this spec HOVERED (a hover never presses anything), but #2651 (075824ec, B2507061, owner
+ * constraint #43: click-only identify) turned every hover into a CLICK at the same point, and a press on a
+ * parcel's boundary is the parcel's own grab band (B420 "boundary OR setback"; startMoveParcel selects the
+ * lot) — so the click selected the parcel and no card could ever open. The point moves into the parcel's
+ * interior, clear of the boundary, the setback ring, the transmission line and substation B. */
+const SUB_A_DLAT = -0.0010; // ≈ 360 ft south of the origin
+const SUB_A_DLON = 0.0005;  // ≈ 160 ft east — still WEST of the transmission line (≈ 220 ft clear), so the card it opens stays clear of the Layers card at the right
 const TX_LON = LON + TX_DLON;
 
 const SUBSTATION_FC = {
   type: "FeatureCollection",
   features: [{
     type: "Feature", id: 1,
-    geometry: { type: "Point", coordinates: [LON, LAT] },
+    geometry: { type: "Point", coordinates: [LON + SUB_A_DLON, LAT + SUB_A_DLAT] },
     // NAME real, MAX_VOLTAG real — plus a second point whose attributes are REDACTED the way
     // HIFLD actually redacts them, to prove a withheld record still names its KIND.
     properties: { OBJECTID: 1, NAME: "Addicks", MAX_VOLTAG: 138, CITY: "Houston" },
@@ -84,14 +92,14 @@ const SUBSTATION_FC = {
   }],
 };
 
-/* Only a REDACTED record, placed at the origin. Its own collection rather than a second point in
- * SUBSTATION_FC, so the hover target is the coordinate already proven to be open canvas — which
+/* Only a REDACTED record, placed where substation A sits. Its own collection rather than a second point in
+ * SUBSTATION_FC, so the click target is the coordinate already proven to be open canvas — which
  * keeps this test about the WORDING of a withheld record, not about panel geometry. */
 const REDACTED_ONLY_FC = {
   type: "FeatureCollection",
   features: [{
     type: "Feature", id: 1,
-    geometry: { type: "Point", coordinates: [LON, LAT] },
+    geometry: { type: "Point", coordinates: [LON + SUB_A_DLON, LAT + SUB_A_DLAT] },
     properties: { OBJECTID: 1, NAME: "UNKNOWN30271", MAX_VOLTAG: 0, CITY: "NOT AVAILABLE" },
   }],
 };
@@ -309,13 +317,36 @@ test.describe("electric layer point symbols + hover identify (NEW-1/NEW-2)", () 
     expect(errors, errors.join(" | ")).toHaveLength(0);
   });
 
+  test("the identify card stacks ABOVE the open Layers card, so its (i) is pressable", async ({ page }) => {
+    await stubElectric(page);
+    await openPlanner(page);
+    await toggleLayer(page, /^Electric/); // leaves the Layers card open at the right
+    await page.waitForTimeout(2500);
+    const at = await lngLatToScreen(page, LAT + SUB_A_DLAT, LON + SUB_A_DLON);
+    expect(at, "could not project the substation to screen").not.toBeNull();
+    await page.mouse.click(at.x, at.y);
+    const card = page.getByTestId("gis-identify");
+    await expect(card).toBeVisible({ timeout: 6000 });
+    const about = card.getByTestId("gis-identify-about");
+    const box = await about.boundingBox();
+    expect(box, "the (i) has no box").not.toBeNull();
+    const hit = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el && !!el.closest('[data-testid="gis-identify-about"]');
+    }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    expect(hit, "the (i) is covered by another card").toBe(true);
+    // the card's band is above the open-panel band (shared stacking constants)
+    const z = await card.evaluate((el) => Number(getComputedStyle(el).zIndex));
+    expect(z).toBeGreaterThan(1060);
+  });
+
   test("hovering a SUBSTATION shows NOTHING; clicking it opens the clean card, with the source behind the (i)", async ({ page }) => {
     await stubElectric(page);
     await openPlanner(page);
     await toggleLayer(page, /^Electric/);
     await page.waitForTimeout(2500);
 
-    const at = await lngLatToScreen(page, LAT, LON);
+    const at = await lngLatToScreen(page, LAT + SUB_A_DLAT, LON + SUB_A_DLON);
     expect(at, "could not project the substation to screen").not.toBeNull();
     await page.mouse.move(at.x, at.y);
     await page.waitForTimeout(1500); // longer than the old rest delay: nothing may ever appear on hover
@@ -342,7 +373,7 @@ test.describe("electric layer point symbols + hover identify (NEW-1/NEW-2)", () 
     await toggleLayer(page, /^Electric/);
     await page.waitForTimeout(2500);
 
-    const at = await lngLatToScreen(page, LAT, LON);
+    const at = await lngLatToScreen(page, LAT + SUB_A_DLAT, LON + SUB_A_DLON);
     await clickAt(page, at.x, at.y);
     const readout = page.getByTestId("gis-identify");
     await expect(readout).toBeVisible({ timeout: 6000 });
@@ -550,7 +581,7 @@ test.describe("electric layer point symbols + hover identify (NEW-1/NEW-2)", () 
       await toggleLayer(page, /^Electric/);
       await page.waitForTimeout(2500);
 
-      const at = await lngLatToScreen(page, LAT, LON);
+      const at = await lngLatToScreen(page, LAT + SUB_A_DLAT, LON + SUB_A_DLON);
       await clickAt(page, at.x, at.y);
       const readout = page.getByTestId("gis-identify");
       await expect(readout).toBeVisible({ timeout: 6000 });

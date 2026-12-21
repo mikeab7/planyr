@@ -391,7 +391,7 @@ ${listMarkerCssRules(".planyr-note .ProseMirror")}
 .planyr-note .planyr-note-file.ProseMirror-selectednode { outline: 2px solid var(--accent-notes); outline-offset: 1px; }
 .planyr-note .planyr-note-file[data-missing] { border: 1px dashed var(--danger-text); }
 .planyr-note .planyr-note-file-badge { flex: 0 0 auto; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; padding: 2px 6px; border-radius: ${RADIUS.pill}px; border: 1px solid var(--border-strong); color: var(--text-secondary); }
-.planyr-note .planyr-note-file-name { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 650; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planyr-note .planyr-note-file-name { flex: 1 1 auto; min-width: 9em; font-size: 13px; font-weight: 650; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .planyr-note .planyr-note-file-size { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--text-tertiary); }
 .planyr-note .planyr-note-file-get { flex: 0 0 auto; height: 22px; padding: 0 10px; border-radius: ${RADIUS.pill}px; border: 1px solid var(--accent-notes); background: transparent; color: var(--accent-notes-text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .planyr-note .planyr-note-file-get:disabled { border-color: var(--danger-text); color: var(--danger-text); cursor: default; }

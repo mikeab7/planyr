@@ -1121,6 +1121,73 @@ export const GIS_SOURCES = {
     fullPurposeOnly: true,
     lastVerified: "2026-11-29",
   },
+  /* NEW-1 (every other state, 2026-12-16) — U.S. Census Bureau TIGERweb, the national fallback for every state with no state layer of its own wired (all but
+   * TX, CO, GA, TN, CA, NJ, NY, OH; Mississippi outside DeSoto County). Measured live from a planyr.io origin (CORS-open, no relay, ~70 ms). Counties: `BASENAME`
+   * is the bare name ("Orange"); `LSADC` is the legal type (06 county, 15 parish …). Places layer 4 = INCORPORATED places only (a census-designated place is not a
+   * government). County subdivisions layer 1 = townships / towns / boroughs where they GOVERN: `FUNCSTAT` A/B/C/E are active governments; F (fictitious: sits
+   * under a place), S (statistical: Florida's "Orlando CCD"), N (nonfunctioning: MO / NC townships) are withheld so a statistical area never prints as a
+   * government. */
+  countyUs: {
+    key: "countyUs",
+    label: "County boundaries (U.S. Census, other states)",
+    provider: "U.S. Census Bureau — TIGERweb State and County",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID" },
+    coverage: "us-other-states",
+    states: ["AK", "AL", "AR", "AZ", "CT", "DC", "DE", "FL", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NM", "NV", "OK", "OR", "PA", "RI", "SC", "SD", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+    tier: "production",
+    lastVerified: "2026-12-16",
+  },
+  cityUs: {
+    key: "cityUs",
+    label: "Incorporated places (U.S. Census, other states)",
+    provider: "U.S. Census Bureau — TIGERweb Incorporated Places",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", funcStat: "FUNCSTAT" },
+    where: "FUNCSTAT IN ('A','B','C','E')",
+    coverage: "us-other-states",
+    states: ["AK", "AL", "AR", "AZ", "CT", "DC", "DE", "FL", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NM", "NV", "OK", "OR", "PA", "RI", "SC", "SD", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+    tier: "production",
+    // The Census publishes one polygon per incorporated place and has no limited-purpose class: one polygon, one government.
+    fullPurposeOnly: true,
+    lastVerified: "2026-12-16",
+  },
+  /* Census CONSOLIDATED cities (layer 3) — Indianapolis, Louisville/Jefferson County, Honolulu-style governments whose city and county are one. Layer 4 carries only the
+   * "balance" (FUNCSTAT F) or a nonfunctioning city (N) for these, so without this row a site in Indianapolis read as county-only. Measured 2026-12-16 from a planyr.io origin. */
+  consUs: {
+    key: "consUs",
+    label: "Consolidated city-counties (U.S. Census, other states)",
+    provider: "U.S. Census Bureau — TIGERweb Consolidated Cities",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/3",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", funcStat: "FUNCSTAT" },
+    where: "FUNCSTAT IN ('A','B','C','E')",
+    coverage: "us-other-states",
+    states: ["AK", "AL", "AR", "AZ", "CT", "DC", "DE", "FL", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NM", "NV", "OK", "OR", "PA", "RI", "SC", "SD", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+    tier: "production",
+    fullPurposeOnly: true,
+    lastVerified: "2026-12-16",
+  },
+  townUs: {
+    key: "townUs",
+    label: "Townships and towns (U.S. Census, other states)",
+    provider: "U.S. Census Bureau — TIGERweb County Subdivisions",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/1",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", funcStat: "FUNCSTAT" },
+    where: "FUNCSTAT IN ('A','B','C','E')",
+    coverage: "us-other-states",
+    states: ["AK", "AL", "AR", "AZ", "CT", "DC", "DE", "FL", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NM", "NV", "OK", "OR", "PA", "RI", "SC", "SD", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+    tier: "production",
+    fullPurposeOnly: true,
+    lastVerified: "2026-12-16",
+  },
   city: {
     key: "city",
     label: "City limits",
@@ -1142,6 +1209,28 @@ export const GIS_SOURCES = {
      * any city row that declares neither.) */
     fullPurposeOnly: true,
     lastVerified: "2026-08-12",
+  },
+  /* Texas city limits BACKUP (2026-12-21, sweep). Asked ONLY when the TxGIO `city` row above fails (TxGIO was unreachable from planyr.io on 2026-12-20/21 and
+   * every Texas site outside Fort Bend / Waller read "Couldn't check city limits"). The Census's Incorporated Places layer, CORS-open from planyr.io
+   * (measured 2026-12-20: 29.76,-95.37 Houston city · 29.70,-95.20 Pasadena city · 29.786,-95.952 Brookshire city · 29.78,-95.98 none).
+   * ⛔ It does NOT claim `fullPurposeOnly`: in Texas TIGERweb CARRIES limited-purpose annexation — at Grand Port (29.807276,-94.877079, 99% inside Baytown
+   * limited-purpose polygon OID 1344) it answers "Baytown city", FUNCSTAT A, where TxGIO answers no city. It declares `mayIncludeLimitedPurpose` instead
+   * (`cityLimitClass.declaredLimitClassing`), and a city's OWN layer (Baytown, Fort Bend, Waller) always outranks it. The Census can lag a recent annexation. */
+  cityTxFallback: {
+    key: "cityTxFallback",
+    label: "City limits (U.S. Census backup, Texas)",
+    provider: "U.S. Census Bureau — TIGERweb Incorporated Places",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", funcStat: "FUNCSTAT" },
+    where: "FUNCSTAT IN ('A','B','C','E')",
+    coverage: "statewide",
+    states: ["TX"],
+    fallbackFor: "city",
+    tier: "production",
+    mayIncludeLimitedPurpose: true,
+    lastVerified: "2026-12-21",
   },
   road: {
     key: "road",
@@ -2709,6 +2798,7 @@ export const SOURCE_FIXTURE_REACH = {
   // (Dixie) crosses Georgia, so a "state" fixture set would have to assert a guaranteed zero. The
   // fixtures instead prove the SERVICE answers on the Gulf Coast lines it does carry; the FL/GA
   // empty answer is legitimate and is rendered as "not confirmed", never clear.
+  consUs: ["regional", "Census consolidated cities exist in only a handful of states (Indianapolis, Louisville/Jefferson County, a few more); the fixtures prove the service answers on two of them, measured 2026-12-16."],
   townshipOh: ["regional", "Ohio township boundaries: the only township points measured so far are the four Warren County points of 2026-11-29 (maps.ohio.gov is unreachable from the build environment); widen to a statewide set when a live pass measures more."],
   eiaCrude: ["regional", "EIA crude trunk lines: none in FL/GA (measured 2026-09-30); fixtures probe the Gulf/Midcontinent lines the layer carries to prove the service answers."],
   eiaHgl: ["regional", "EIA HGL lines: only Dixie crosses GA and none reach FL (measured 2026-09-30); fixtures probe Dixie in GA plus the Mont Belvieu hub to prove the service answers."],

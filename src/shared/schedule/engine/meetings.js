@@ -134,16 +134,17 @@ export const agendaDeadline = (body, meetingDate) => {
   return lead.unit === "calendar" ? addD(meetingDate, -n) : subBD(meetingDate, n);
 };
 
-// nextEligibleMeeting: earliest meeting m of `body` on/after readyDate whose agenda deadline
-// >= readyDate (the first meeting this item can actually be filed for), strictly after
-// `afterDate` when given. Returns {meetingDate, deadline} or null within a ~3-year horizon.
+// nextEligibleMeeting: earliest meeting m of `body` on/after readyDate, strictly after `afterDate` when given.
+// Returns {meetingDate, deadline} or null within a ~3-year horizon.
+// ⛔ Michael 2026-12-15: a predecessor finishing is NOT the agenda being filed, so the agenda deadline no longer
+// DECIDES which meeting a row lands on (it used to skip every meeting whose filing deadline had passed, so a
+// shortened predecessor could not pull the meeting back). `deadline` is returned for DISPLAY only.
 export const nextEligibleMeeting = (body, readyDate, afterDate) => {
   if (!body || !readyDate) return null;
   const dates = meetingDatesInRange(body, readyDate, addD(readyDate, 366 * 3));
   for (const m of dates) {
     if (afterDate && m <= afterDate) continue;
-    const dl = agendaDeadline(body, m);
-    if (dl >= readyDate) return { meetingDate: m, deadline: dl };
+    return { meetingDate: m, deadline: agendaDeadline(body, m) };
   }
   return null;
 };
@@ -464,7 +465,7 @@ export const pinConflictNotice = (conflicts, typedId, fmt) => {
   const p = c.predName ? `"${c.predName}"` : (c.predId != null ? `task ${c.predId}` : "its predecessor");
   let msg;
   if (c.kind === "finish") msg = `${n}'s locked finish ${fmt(c.date)} can't be met — ${p} needs more time. The locked date holds; edit ${p}, or unlock the finish.`;
-  else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but that agenda closed ${fmt(c.deadline)} and ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
+  else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
   else if (c.id === typedId) msg = `${n} is set to ${fmt(c.date)}, earlier than ${p} allows (${fmt(c.allowedFrom)}). Your date holds; edit ${p} to move it, or unpin the date.`;
   else msg = `${p} now runs past ${n}'s typed date ${fmt(c.date)} (it can't start before ${fmt(c.allowedFrom)}). The typed date holds; edit ${p}, or unpin the date.`;
   return conflicts.length > 1 ? `${msg} (+${conflicts.length - 1} more row${conflicts.length > 2 ? "s" : ""} in conflict.)` : msg;

@@ -542,11 +542,14 @@ function roadSurfaceRingUncached(clean, width) {
  *
  * `cutters` are the dissolved pavement rings of the drive; with none, the full (uninterrupted) outline
  * comes back. Pure: world feet in, world feet out. */
-export function rectOutlineCutSegments(el, cutters, mouths) {
+export function rectOutlineCutSegments(el, cutters, mouths, edges) {   // `edges` [top, right, bottom, left] as rectBandOutlineCutPolylines; omitted = all four
   if (!el || el.points || !(el.w > 0) || !(el.h > 0) || typeof el.cx !== "number" || typeof el.cy !== "number") return [];
   const cs = rectCornersWorld(el, 0, 0, el.w, el.h);
   const out = [];
-  for (let e = 0; e < 4; e++) for (const seg of edgeInkPieces([cs[e], cs[(e + 1) % 4]], cutters, mouths)) if (seg.length >= 2) out.push(seg);
+  for (let e = 0; e < 4; e++) {
+    if (edges && !edges[e]) continue;
+    for (const seg of edgeInkPieces([cs[e], cs[(e + 1) % 4]], cutters, mouths)) if (seg.length >= 2) out.push(seg);
+  }
   return out;
 }
 /* NEW-1 (B1783376 ×3) — THE INK OF ONE EDGE of a field a drive tees into, with the drive's mouth taken out of it.
@@ -631,11 +634,16 @@ function dropCoincident(segs, cutters, tol = COINCIDENT_FT) {
  * the field's face, so the row nearest the entrance drew its top edge straight across the drive's mouth — the faint line "where the drive meets the pad". Same
  * frame and contract as `rectOutlineCutSegments` (WORLD feet, rotation baked in — counter-rotate by `-el.rot` to draw), with `band` = `{ x, y, w, h }` in feet from
  * the field's top-left corner, and the pieces that meet end to end CHAINED into one polyline so the corners join instead of notching. */
-export function rectBandOutlineCutPolylines(el, band, cutters, mouths) {
+/* `edges` (optional, [top, right, bottom, left] in the band's local frame) leaves an edge out entirely: a car stall run has no line across its aisle mouth and no
+ * end stripe against an island (owner, 2026-12-18, constraint #72), and that must hold on a field a road touches too. Omitted = all four, as before. */
+export function rectBandOutlineCutPolylines(el, band, cutters, mouths, edges) {
   if (!el || el.points || !(el.w > 0) || !(el.h > 0) || typeof el.cx !== "number" || typeof el.cy !== "number" || !band || !(band.w > 0) || !(band.h > 0)) return [];
   const cs = rectCornersWorld(el, band.x, band.y, band.w, band.h);
   const pieces = [];
-  for (let e = 0; e < 4; e++) for (const seg of edgeInkPieces([cs[e], cs[(e + 1) % 4]], cutters, mouths)) if (seg.length >= 2) pieces.push(seg);
+  for (let e = 0; e < 4; e++) {
+    if (edges && !edges[e]) continue;
+    for (const seg of edgeInkPieces([cs[e], cs[(e + 1) % 4]], cutters, mouths)) if (seg.length >= 2) pieces.push(seg);
+  }
   const same = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.02;
   const chains = [];
   for (const seg of pieces) {

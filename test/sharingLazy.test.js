@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const finder = readFileSync(resolve(here, "../src/workspaces/site-planner/MapFinder.jsx"), "utf8");
+// 2026-12-14: the share call moved into shareResultText.js's `runShare` (shared by the Map door and the header door).
+const words = readFileSync(resolve(here, "../src/workspaces/site-planner/lib/shareResultText.js"), "utf8");
 
 describe("NEW-1 · the deferred sharing import", () => {
   it("still resolves, and still exports both names the map finder destructures", async () => {
@@ -23,13 +25,13 @@ describe("NEW-1 · the deferred sharing import", () => {
   });
 
   it("is reached lazily, not statically — the whole point of the change", () => {
-    expect(finder).not.toMatch(/^import\s.*from\s+"\.\/lib\/sharing\.js"/m);
-    expect(finder).toMatch(/import\("\.\/lib\/sharing\.js"\)/);
+    for (const body of [finder, words]) expect(body).not.toMatch(/^import\s.*from\s+"\.\/(lib\/)?sharing\.js"/m);
+    expect(words).toMatch(/import\("\.\/sharing\.js"\)/);
   });
 
   it("turns a failed chunk load into a visible error rather than a silent no-op", () => {
     // LOUD-FAILURE: doShare renders `r.error` when `r.ok` is false, so the rejection
     // handler must produce that shape rather than swallowing the failure.
-    expect(finder).toMatch(/Couldn't load the sharing tools/);
+    expect(words).toMatch(/Couldn't load the sharing tools/);
   });
 });

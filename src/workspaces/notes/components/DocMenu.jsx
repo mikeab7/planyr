@@ -69,7 +69,7 @@ function MenuRow({ item, onClose }) {
       aria-pressed={item.active ? "true" : undefined}
       /* ⛔ THE SELECTION SURVIVES THE PRESS, or every command here acts on nothing. */
       onMouseDown={(e) => e.preventDefault()}
-      onClick={() => { item.run(); onClose(); }}
+      onClick={() => { item.run(); if (!item.keepOpen) onClose(); }}
       style={{
         display: "flex", alignItems: "center", gap: 9,
         width: "100%", padding: "5px 12px", border: "none", background: "transparent",
@@ -132,6 +132,11 @@ function tableMenuItems(editor) {
 export function DocMenu({ at, editor, onPlainPaste, onClose, onDeleteBox, onClipboardNote, onConvertTable, pressGuardRef }) {
   const ref = useRef(null);
   const [box, setBox] = useState(null);
+  /* B2671392 — the right-click "Link…" row used to run `extendMarkRange("link")` and nothing else: no field ever
+   * opened, so the row was dead (and its "Ctrl+K" label named a key that opens Go-to-a-note). The row now opens an
+   * inline field in the menu itself (never window.prompt), Enter applies, Esc closes. */
+  const [linkDraft, setLinkDraft] = useState(null);
+  useEffect(() => { setLinkDraft(null); }, [at]);
   /* ⛔ GATED ON `at`. Registered unconditionally, this effect put a CAPTURE-phase Escape
    * listener on the document that called preventDefault — while the menu was CLOSED. That
    * silently ate every Escape in the note, which killed the Escape-then-Tab keyboard escape
@@ -200,10 +205,10 @@ export function DocMenu({ at, editor, onPlainPaste, onClose, onDeleteBox, onClip
       })),
     },
     SEP,
-    { id: "link", label: editor.isActive("link") ? "Remove link" : "Link…", accel: "Ctrl+K",
+    { id: "link", label: editor.isActive("link") ? "Remove link" : "Link…", keepOpen: !editor.isActive("link"),
       run: () => (editor.isActive("link")
         ? editor.chain().focus().unsetLink().run()
-        : editor.chain().focus().extendMarkRange("link").run()) },
+        : setLinkDraft("")) },
     /* NEW-2 — pulls a table's rows out as plain lines (a sibling list item apiece, when the
        table is the only thing in its list item). Its own row, not lumped with `link`, because
        it restructures the document rather than formatting a selection. */
@@ -253,7 +258,30 @@ export function DocMenu({ at, editor, onPlainPaste, onClose, onDeleteBox, onClip
           borderRadius: RADIUS.control, boxShadow: "0 14px 36px rgba(0,0,0,0.22)",
         }}
       >
-        {items.map((item, i) => <MenuRow key={item.sep ? `sep${i}` : item.id} item={item} onClose={onClose} />)}
+        {linkDraft !== null ? (
+          <form
+            data-testid="note-menu-link-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const v = linkDraft.trim();
+              if (v) editor.chain().focus().extendMarkRange("link").setLink({ href: /^[a-z][\w+.-]*:/i.test(v) ? v : `https://${v}` }).run();
+              onClose();
+            }}
+            style={{ display: "flex", gap: 6, padding: "6px 10px", alignItems: "center" }}
+          >
+            <input
+              autoFocus
+              data-testid="note-menu-link-input"
+              aria-label="Link address"
+              placeholder="Paste or type a link"
+              autoComplete="off" data-1p-ignore="true" data-lpignore="true"
+              value={linkDraft}
+              onChange={(e) => setLinkDraft(e.target.value)}
+              style={{ flex: 1, minWidth: 160, height: 24, padding: "0 6px", border: "1px solid var(--border-default)", borderRadius: RADIUS.control, background: "var(--surface-base)", color: "var(--text-primary)", font: "inherit", fontSize: 13 }}
+            />
+            <button type="submit" data-testid="note-menu-link-apply" style={{ height: 24, padding: "0 10px", border: "1px solid var(--border-default)", borderRadius: RADIUS.control, background: "var(--surface-raised)", color: "var(--text-primary)", font: "inherit", fontSize: 12, fontWeight: 650, cursor: "pointer" }}>Apply</button>
+          </form>
+        ) : items.map((item, i) => <MenuRow key={item.sep ? `sep${i}` : item.id} item={item} onClose={onClose} />)}
       </div>
     </div>
   );

@@ -39,7 +39,7 @@ function readEls(page) {
 
 async function startBlank(page) {
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 
@@ -65,7 +65,11 @@ test.describe("element delete — never a silent no-op (logged out)", () => {
     // The road is still selected after drawRoad, so open the docked Properties inspector from the rail
     // (renders via `propsTab && companionSel`) to reach its "Delete element" button.
     await page.locator('button[title="Properties"]').click();
-    await page.getByRole("button", { name: /Delete element/i }).click();
+    // The road panel's delete lives in its header ⋯ menu as "Delete road" (Road Properties panel redesign,
+    // B2291792, PR #2344, 2026-10-16: "the bottom Pin / Delete-element chips were dropped for roads (the header
+    // carries Pin and Delete road)"). Same handler as the old chip: deleteSel with entry "panel:element".
+    await page.getByTestId("road-more").click();
+    await page.getByTestId("road-delete").click();
     await expect.poll(() => readEls(page).then((r) => r.clRoads)).toBe(0);
 
     await page.reload();

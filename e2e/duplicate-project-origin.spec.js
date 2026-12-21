@@ -56,13 +56,25 @@ test.describe("B1399568 · FINDING B — the decide bar / 'Draw' button guards a
     await openMap(page);
     expect(Object.keys(await sitesInStore(page))).toHaveLength(0);
 
-    const draw = page.getByTestId("map-toolbar-draw");
+    // 2026-12-16 — Draw now arms drawing ON THE MAP; the blank-plan door (startBlankHere, the guarded function) is the
+    // Drawing tip's "Start blank instead". Arm drawing, then double-press THAT door.
+    await page.getByTestId("map-toolbar-draw").click();
+    const draw = page.getByTestId("map-draw-start-blank");
     // Fired back-to-back with no wait for the first press's own async work (county lookup, then
     // newBlankSite's team resolution) to finish — the button is still visible/enabled through all
     // of it, which is exactly the reported hole. If the in-flight guard is missing, the second
     // click re-enters startBlankHere before the first one's saveSite has run.
-    await draw.click();
-    await draw.click();
+    // Two raw presses on the button's own spot, back to back. Two `locator.click()`s used to do
+    // this, but each one waits for the button to be actionable first, and the window it relied on
+    // ("multi-second", above) was this sandbox's blocked county host timing out. Where the county
+    // lookup answers at once (the CI runner: first press returns after ~260 ms and the button is
+    // gone by ~310 ms) the second `click()` waited for a button that had already left, and never
+    // pressed anything. Raw mouse presses land both inside the first press's in-flight work on any
+    // machine, which is the window the guard exists for.
+    const box = await draw.boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.click(x, y);
+    await page.mouse.click(x, y);
 
     await expect(page.locator('[data-testid="planner-canvas"]')).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => Object.keys(await sitesInStore(page)).length, { timeout: 20_000 }).toBe(1);

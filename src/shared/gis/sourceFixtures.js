@@ -840,6 +840,48 @@ export const SOURCE_FIXTURES = {
     { label: "Village of Lake Placid", point: [-73.9798, 44.2795], expectMinCount: 1 }, // live: Lake Placid (Town of North Elba)
   ],
   },
+  consUs: {
+  fixtures: [
+    // NEW-1 (every other state) · Census consolidated cities, measured 2026-12-16: Indianapolis city (A), Louisville/Jefferson County metro government (A).
+    { label: "Indianapolis, IN", point: [-86.1581, 39.7684], expectMinCount: 1 },
+    { label: "Louisville/Jefferson County, KY", point: [-85.7585, 38.2527], expectMinCount: 1 },
+  ],
+  },
+  countyUs: {
+  fixtures: [
+    // NEW-1 (every other state) · U.S. Census TIGERweb counties; three real county-seat points ≥1000 km apart.
+    { label: "Orange County, FL (Orlando)", point: [-81.3792, 28.5383], expectMinCount: 1 },
+    { label: "DuPage County, IL (Naperville)", point: [-88.1473, 41.7508], expectMinCount: 1 },
+    { label: "Suffolk County, MA (Boston)", point: [-71.0589, 42.3601], expectMinCount: 1 },
+  ],
+  },
+  cityUs: {
+  fixtures: [
+    // NEW-1 (every other state) · incorporated places only (FUNCSTAT A/B/C/E): Orlando city, Naperville city, Boston city — measured 2026-12-16.
+    { label: "Orlando, FL", point: [-81.3792, 28.5383], expectMinCount: 1 },
+    { label: "Naperville, IL", point: [-88.1473, 41.7508], expectMinCount: 1 },
+    { label: "Boston, MA", point: [-71.0589, 42.3601], expectMinCount: 1 },
+  ],
+  },
+  cityTxFallback: {
+  fixtures: [
+    // Texas city-limits BACKUP (Census) · measured 2026-12-20 from a planyr.io page: Houston city, Pasadena city, Brookshire city; Grand Port is Baytown's limited-purpose ground (the Census calls it "Baytown city").
+    { label: "Houston, TX", point: [-95.37, 29.76], expectMinCount: 1 },
+    { label: "Pasadena, TX", point: [-95.2, 29.7], expectMinCount: 1 },
+    { label: "Brookshire, TX", point: [-95.952, 29.786], expectMinCount: 1 },
+    { label: "Dallas, TX", point: [-96.797, 32.7767], expectMinCount: 1 },
+    { label: "San Antonio, TX", point: [-98.4936, 29.4241], expectMinCount: 1 },
+    { label: "El Paso, TX", point: [-106.485, 31.7619], expectMinCount: 1 },
+  ],
+  },
+  townUs: {
+  fixtures: [
+    // NEW-1 (every other state) · ACTIVE county subdivisions only: Naperville township (IL), Hanover town (NH), Greenwich town (CT) — measured 2026-12-16.
+    { label: "Naperville Township, IL", point: [-88.1473, 41.7508], expectMinCount: 1 },
+    { label: "Hanover, NH", point: [-72.2896, 43.7022], expectMinCount: 1 },
+    { label: "Greenwich, CT", point: [-73.6287, 41.0262], expectMinCount: 1 },
+  ],
+  },
   countyOh: {
   fixtures: [
     // NEW-1 (Ohio) · measured 2026-11-29 from a planyr.io origin: all four Warren County points answer "Warren" (fips 39165).
@@ -2271,6 +2313,31 @@ export const SOURCE_DOCS = {
   villageNy: {
   notes:
     "NYS Civil Boundaries Villages (532). A village's own board approves zoning and site plans for land inside it, over the town that holds it.",
+  },
+  consUs: {
+  notes:
+    "U.S. Census TIGERweb CONSOLIDATED cities (a city and its county governed as one: Indianapolis, Louisville/Jefferson County). Layer 4 holds only the 'balance' (fictitious) or " +
+    "a nonfunctioning city for these, so this row is what names them. Active governments only (FUNCSTAT A/B/C/E).",
+  },
+  countyUs: {
+  notes:
+    "The national fallback county layer (U.S. Census TIGERweb) for every state with no state layer of its own wired. The state is decided by Planyr's own state boundaries, " +
+    "never by this layer's box. Names are the bare BASENAME ('Orange'); a parish or borough still reads as the Census names it.",
+  },
+  cityUs: {
+  notes:
+    "U.S. Census TIGERweb INCORPORATED places for states with no state layer wired. Census-designated places (unincorporated communities) are not in this layer, and a " +
+    "place whose FUNCSTAT is not an active government (A/B/C/E) is withheld. Names carry their legal type so a village and a town of one name stay distinct.",
+  },
+  cityTxFallback: {
+  notes:
+    "Asked ONLY when the TxGIO `city` row fails. U.S. Census TIGERweb Incorporated Places for Texas. It does NOT declare fullPurposeOnly: in Texas it carries Baytown's limited-purpose " +
+    "annexation as 'Baytown city', so it declares mayIncludeLimitedPurpose and a city's own layer (Baytown, Fort Bend, Waller) always outranks it. The Census can lag a recent annexation.",
+  },
+  townUs: {
+  notes:
+    "U.S. Census TIGERweb county subdivisions that GOVERN (townships, towns, boroughs): FUNCSTAT A/B/C/E only. Statistical divisions (S, e.g. Florida's CCDs), " +
+    "fictitious ones that sit under a place (F) and nonfunctioning ones (N) are withheld. A city outranks the township that holds the whole site (#38).",
   },
   countyOh: {
   notes:

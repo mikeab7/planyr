@@ -22,8 +22,11 @@ import { readFileSync } from "node:fs";
 import { armPlannerHooks } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
-const undoBtn = (p) => p.getByRole("button", { name: "Undo" });
-const redoBtn = (p) => p.getByRole("button", { name: "Redo" });
+// `exact: true` — the Undo/Redo buttons each have a caret beside them ("Recent actions to undo" / "…to redo",
+// the Excel-style history dropdown, NEW-2 B648353), whose accessible names CONTAIN "undo"/"redo", so a
+// substring match now resolves to two buttons. The control under test is still the button named exactly "Undo".
+const undoBtn = (p) => p.getByRole("button", { name: "Undo", exact: true });
+const redoBtn = (p) => p.getByRole("button", { name: "Redo", exact: true });
 
 /* The owner's own Bain plan — the plan the defect was reported on. Seeded rather than drawn,
  * because DRAWING is itself an undoable action and would arm the very button under test; the state
@@ -134,7 +137,13 @@ test("a selection click leaves Undo disabled; a 1 ft move enables it", async ({ 
      tried first and is the wrong instrument for a guard: it depends on where the press landed
      relative to the element's own grips, which is exactly the CHROME-NEVER-EATS-A-PRESS family.) */
   const count = () => page.locator(`[data-el-id="${c.id}"]`).count();
-  expect(await count()).toBe(1);
+  /* `own` = the element's OWN root group, the one that carries its `data-feature`. Since PR #2610 (B2498960,
+     2026-10-29: "one target predicate" — a road now junctions with a field/court BONDED to a building too) the
+     fixture's attached truck court that this press resolves to is a drive target, so its outline is drawn as an
+     interrupted `rect-outline-cut` sub-group that carries the same `data-el-id` (B1017's marker). One element, two
+     nodes: "it is there" is the root group being there; "it is gone" is EVERY node of it gone (`count`, below). */
+  const own = () => page.locator(`[data-el-id="${c.id}"][data-feature]`).count();
+  expect(await own()).toBe(1);
   await page.keyboard.press("Delete");
   await expect.poll(count).toBe(0);
   await expect(undoBtn(page)).toBeEnabled();
@@ -142,6 +151,6 @@ test("a selection click leaves Undo disabled; a 1 ft move enables it", async ({ 
 
   // …and undoing it puts the drawing back, which is what "enabled" promised.
   await undoBtn(page).click();
-  await expect.poll(count).toBe(1);
+  await expect.poll(own).toBe(1);
   await expect(redoBtn(page)).toBeEnabled();
 });

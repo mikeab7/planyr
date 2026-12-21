@@ -1,362 +1,593 @@
 {
-  "schedule.schedule-header-shell.grid-split-gantt-view-group.works": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.gantt-view.gantt-canvas-drag-to-pan-grab-cursor.drag": {
     "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Grid/Split/Gantt switch both ways; aria-pressed follows"
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 8d05cf3, 1568x456 light",
+    "note": "Drag right moved content right",
+    "status": "pass"
   },
-  "schedule.schedule-header-shell.grid-split-gantt-view-group.toggle": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.gantt-view.gantt-canvas-drag-to-pan-grab-cursor.reverse-drag": {
     "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Grid/Split/Gantt switch both ways; aria-pressed follows"
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 8d05cf3, 1568x456 light",
+    "note": "Drag back left restored position; Undo stayed disabled (view-only)",
+    "status": "pass"
   },
-  "schedule.schedule-header-shell.grid-split-gantt-view-group.select": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.gantt-view.gantt-canvas-drag-to-pan-grab-cursor.works": {
     "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Grid/Split/Gantt switch both ways; aria-pressed follows"
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 8d05cf3, 1568x456 light",
+    "note": "Drag pans the time axis; bars do not move (no bar-drag by design)",
+    "status": "pass"
   },
-  "schedule.schedule-header-shell.grid-split-gantt-view-group.reverse-toggle": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.gantt-view.gantt-row-click-to-select-task.select": {
     "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Grid/Split/Gantt switch both ways; aria-pressed follows"
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 8d05cf3, 1568x456 light",
+    "note": "Row highlighted on click",
+    "status": "pass"
   },
-  "schedule.schedule-header-shell.grid.works": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.gantt-view.gantt-row-click-to-select-task.works": {
     "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "view changes and returns"
-  },
-  "schedule.schedule-header-shell.grid.select": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "view changes and returns"
-  },
-  "schedule.schedule-header-shell.split.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "view changes and returns"
-  },
-  "schedule.schedule-header-shell.split.select": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "view changes and returns"
-  },
-  "schedule.schedule-header-shell.gantt.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "view changes and returns"
-  },
-  "schedule.schedule-header-shell.gantt.select": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "view changes and returns"
-  },
-  "schedule.schedule-header-shell.zoom-in.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "33 to 50 to 83 percent on +, back to 17 on three minus clicks"
-  },
-  "schedule.schedule-header-shell.zoom-in.zoom": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "33 to 50 to 83 percent on +, back to 17 on three minus clicks"
-  },
-  "schedule.schedule-header-shell.zoom-out.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "33 to 50 to 83 percent on +, back to 17 on three minus clicks"
-  },
-  "schedule.schedule-header-shell.zoom-out.zoom": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "33 to 50 to 83 percent on +, back to 17 on three minus clicks"
-  },
-  "schedule.schedule-header-shell.zoom-percent-readout.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "readout matches each step"
-  },
-  "schedule.schedule-header-shell.export.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Escape and outside click close it"
-  },
-  "schedule.schedule-header-shell.export.open": {
-    "status": "inconsistent",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "menu opens with aria-haspopup=menu and aria-expanded, but the panel and rows have no role=menu / menuitem (same family as F2); Escape and outside click both close it"
-  },
-  "schedule.schedule-header-shell.export.close": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Escape and outside click close it"
-  },
-  "schedule.schedule-header-shell.export.reverse-open": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Escape and outside click close it"
-  },
-  "schedule.schedule-header-shell.pdf-print-exhibit.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "exhibit dialog opens with the current schedule ticked"
-  },
-  "schedule.schedule-header-shell.pdf-print-exhibit.open": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "exhibit dialog opens with the current schedule ticked"
-  },
-  "schedule.schedule-header-shell.pdf-print-exhibit.reverse-open": {
-    "status": "inconsistent",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Cancel closes it, but Escape does nothing (the Export dropdown and other dialogs close on Escape)"
-  },
-  "schedule.schedule-header-shell.pdf-print-exhibit.export": {
-    "status": "blocked",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Print / Save as PDF opens the browser print dialog, which cannot be driven here"
-  },
-  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.open": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "panel opens and Close/refresh work"
-  },
-  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.close": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "panel opens and Close/refresh work"
-  },
-  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.reverse-open": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "panel opens and Close/refresh work"
-  },
-  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.toggle": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "panel opens and Close/refresh work"
-  },
-  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.reverse-toggle": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "panel opens and Close/refresh work"
-  },
-  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.works": {
-    "status": "broken",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "list shows only legacy whole-account snapshots, newest 83 days old; per-schedule snapshots (planar_history key schedule:<id>) are written every ~30 s but never listed",
-    "ref": "B2671371 / PR 3173"
-  },
-  "schedule.schedule-header-shell.__surface.theme-dark": {
-    "status": "inconsistent",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "Version History banner was a near-white strip with grey text in dark",
-    "ref": "B2671369 / PR 3181"
-  },
-  "schedule.grid-view.task-cell-double-click-edit.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows"
-  },
-  "schedule.grid-view.task-cell-double-click-edit.edit": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows"
-  },
-  "schedule.grid-view.task-cell-double-click-edit.redo": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows"
-  },
-  "schedule.grid-view.task-cell-double-click-edit.persists": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows"
-  },
-  "schedule.grid-view.new-task-row.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "new row appears directly under the last task, on screen at the bottom of the scroll (PR 3160 holds)"
-  },
-  "schedule.grid-view.new-task-row.create": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "new row appears directly under the last task, on screen at the bottom of the scroll (PR 3160 holds)"
-  },
-  "schedule.grid-view.predecessor-editor-e-g-2-3ss-4ff-2d-12fs-6mo.works": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "29FS+6mo accepted and kept; 29FS+banana refused with a named message and the old value kept (PR 3158 holds)"
-  },
-  "schedule.grid-view.predecessor-editor-e-g-2-3ss-4ff-2d-12fs-6mo.edit": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "29FS+6mo accepted and kept; 29FS+banana refused with a named message and the old value kept (PR 3158 holds)"
-  },
-  "schedule.grid-view.predecessor-editor-e-g-2-3ss-4ff-2d-12fs-6mo.persists": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "server row kept the 6mo lag"
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 8d05cf3, 1568x456 light",
+    "note": "Click on a row highlights it",
+    "status": "pass"
   },
   "schedule.grid-view.__surface.theme-dark": {
-    "status": "broken",
-    "date": "2026-12-14",
     "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "text typed in the predecessor (and other .ei) cell editors is invisible in dark: color rgb(31,35,40) on rgb(29,32,39)",
-    "ref": "B2671362 / PR 3174"
-  },
-  "schedule.grid-view.focus-chip-focus-group-toggle.works": {
-    "status": "pass",
     "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "chip appears, group narrows, clears again; a row inserted under a focused group stays visible (PR 3161 holds)"
-  },
-  "schedule.grid-view.focus-chip-focus-group-toggle.toggle": {
-    "status": "pass",
-    "date": "2026-12-14",
-    "by": "Test every Schedule workflow",
-    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "chip appears, group narrows, clears again; a row inserted under a focused group stays visible (PR 3161 holds)"
+    "evidence": "live planyr.io build e5e8d4a, light as served, dark by flipping data-theme in the page; computed colours read",
+    "note": "fixed: cell editors now read --txt (232,235,240 on dark); .ei rule live as var(--txt)",
+    "ref": "B2671362 / PR 3174",
+    "status": "pass"
   },
   "schedule.grid-view.focus-chip-focus-group-toggle.reverse-toggle": {
-    "status": "pass",
-    "date": "2026-12-14",
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "chip appears, group narrows, clears again; a row inserted under a focused group stays visible (PR 3161 holds)"
+    "note": "chip appears, group narrows, clears again; a row inserted under a focused group stays visible (PR 3161 holds)",
+    "status": "pass"
   },
-  "schedule.task-context-menu.insert-row-below.works": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.grid-view.focus-chip-focus-group-toggle.toggle": {
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "row added, Ctrl+Z removes it"
+    "note": "chip appears, group narrows, clears again; a row inserted under a focused group stays visible (PR 3161 holds)",
+    "status": "pass"
   },
-  "schedule.task-context-menu.insert-row-below.create": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.grid-view.focus-chip-focus-group-toggle.works": {
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "row added, Ctrl+Z removes it"
+    "note": "chip appears, group narrows, clears again; a row inserted under a focused group stays visible (PR 3161 holds)",
+    "status": "pass"
   },
-  "schedule.task-context-menu.insert-row-below.undo": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.grid-view.new-task-row.create": {
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "row added, Ctrl+Z removes it"
+    "note": "new row appears directly under the last task, on screen at the bottom of the scroll (PR 3160 holds)",
+    "status": "pass"
   },
-  "schedule.task-context-menu.delete-row-delete-n-rows.works": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.grid-view.new-task-row.works": {
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "deletes at once with a Ctrl+Z toast (constraint 31 style), Ctrl+Z restores; also with a 5 s gap and with an immediate undo"
+    "note": "new row appears directly under the last task, on screen at the bottom of the scroll (PR 3160 holds)",
+    "status": "pass"
   },
-  "schedule.task-context-menu.delete-row-delete-n-rows.delete": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.grid-view.predecessor-editor-e-g-2-3ss-4ff-2d-12fs-6mo.edit": {
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "deletes at once with a Ctrl+Z toast (constraint 31 style), Ctrl+Z restores; also with a 5 s gap and with an immediate undo"
+    "note": "29FS+6mo accepted and kept; 29FS+banana refused with a named message and the old value kept (PR 3158 holds)",
+    "status": "pass"
   },
-  "schedule.task-context-menu.delete-row-delete-n-rows.undo": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.grid-view.predecessor-editor-e-g-2-3ss-4ff-2d-12fs-6mo.persists": {
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "deletes at once with a Ctrl+Z toast (constraint 31 style), Ctrl+Z restores; also with a 5 s gap and with an immediate undo"
+    "note": "server row kept the 6mo lag",
+    "status": "pass"
   },
-  "schedule.task-context-menu.delete-row-delete-n-rows.persists": {
-    "status": "pass",
-    "date": "2026-12-14",
+  "schedule.grid-view.predecessor-editor-e-g-2-3ss-4ff-2d-12fs-6mo.works": {
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "server task count follows delete and undo (30 then 31)"
+    "note": "29FS+6mo accepted and kept; 29FS+banana refused with a named message and the old value kept (PR 3158 holds)",
+    "status": "pass"
+  },
+  "schedule.grid-view.task-cell-double-click-edit.edit": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows",
+    "status": "pass"
+  },
+  "schedule.grid-view.task-cell-double-click-edit.persists": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows",
+    "status": "pass"
+  },
+  "schedule.grid-view.task-cell-double-click-edit.redo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows",
+    "status": "pass"
+  },
+  "schedule.grid-view.task-cell-double-click-edit.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "rename, Ctrl+Z restores, Ctrl+Y re-applies; successor column text follows",
+    "status": "pass"
+  },
+  "schedule.keyboard-shortcuts-grid.indent-make-a-subtask-of-the-row-above-alt-shift-right.keyboard-nav": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Alt+Shift+Right indented the selected row",
+    "status": "pass"
+  },
+  "schedule.keyboard-shortcuts-grid.indent-make-a-subtask-of-the-row-above-alt-shift-right.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Alt+Shift+Right indented the selected row, Ctrl+Z undid",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.__surface.theme-dark": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build e5e8d4a, light as served, dark by flipping data-theme in the page; computed colours read",
+    "note": "fixed: Version History banner uses --surf; Task Report names, project link and headers verified dark and light",
+    "ref": "B2671369 / PR 3181",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.export.close": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Escape and outside click close it",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.export.open": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "menu opens with aria-haspopup=menu and aria-expanded, but the panel and rows have no role=menu / menuitem (same family as F2); Escape and outside click both close it",
+    "status": "inconsistent"
+  },
+  "schedule.schedule-header-shell.export.reverse-open": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Escape and outside click close it",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.export.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Escape and outside click close it",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.gantt.select": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "view changes and returns",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.gantt.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "view changes and returns",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.grid-split-gantt-view-group.reverse-toggle": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Grid/Split/Gantt switch both ways; aria-pressed follows",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.grid-split-gantt-view-group.select": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Grid/Split/Gantt switch both ways; aria-pressed follows",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.grid-split-gantt-view-group.toggle": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Grid/Split/Gantt switch both ways; aria-pressed follows",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.grid-split-gantt-view-group.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Grid/Split/Gantt switch both ways; aria-pressed follows",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.grid.select": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "view changes and returns",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.grid.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "view changes and returns",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.pdf-print-exhibit.export": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Print / Save as PDF opens the browser print dialog, which cannot be driven here",
+    "status": "blocked"
+  },
+  "schedule.schedule-header-shell.pdf-print-exhibit.open": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "exhibit dialog opens with the current schedule ticked",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.pdf-print-exhibit.reverse-open": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "Cancel closes it, but Escape does nothing (the Export dropdown and other dialogs close on Escape)",
+    "status": "inconsistent"
+  },
+  "schedule.schedule-header-shell.pdf-print-exhibit.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "exhibit dialog opens with the current schedule ticked",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.split.select": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "view changes and returns",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.split.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "view changes and returns",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.close": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "panel opens and Close/refresh work",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.open": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "panel opens and Close/refresh work",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.reverse-open": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "panel opens and Close/refresh work",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.reverse-toggle": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "panel opens and Close/refresh work",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.toggle": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "panel opens and Close/refresh work",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.version-history-browse-restore-snapshots.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "list shows only legacy whole-account snapshots, newest 83 days old; per-schedule snapshots (planar_history key schedule:<id>) are written every ~30 s but never listed",
+    "ref": "B2671371 / PR 3173",
+    "status": "broken"
+  },
+  "schedule.schedule-header-shell.zoom-in.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "33 to 50 to 83 percent on +, back to 17 on three minus clicks",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.zoom-in.zoom": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "33 to 50 to 83 percent on +, back to 17 on three minus clicks",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.zoom-out.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "33 to 50 to 83 percent on +, back to 17 on three minus clicks",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.zoom-out.zoom": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "33 to 50 to 83 percent on +, back to 17 on three minus clicks",
+    "status": "pass"
+  },
+  "schedule.schedule-header-shell.zoom-percent-readout.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "readout matches each step",
+    "status": "pass"
   },
   "schedule.task-context-menu.__surface.theme-dark": {
-    "status": "pass",
-    "date": "2026-12-14",
     "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
     "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
-    "note": "menu readable in dark"
+    "note": "menu readable in dark",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.add-subtask.create": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Count 29 to 30",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.add-subtask.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z back to 29",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.add-subtask.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "New task row appears under parent",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.cut.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Cut then Paste Below moved the row",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.delete-row-delete-n-rows.delete": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "deletes at once with a Ctrl+Z toast (constraint 31 style), Ctrl+Z restores; also with a 5 s gap and with an immediate undo",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.delete-row-delete-n-rows.persists": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "server task count follows delete and undo (30 then 31)",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.delete-row-delete-n-rows.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "deletes at once with a Ctrl+Z toast (constraint 31 style), Ctrl+Z restores; also with a 5 s gap and with an immediate undo",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.delete-row-delete-n-rows.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "deletes at once with a Ctrl+Z toast (constraint 31 style), Ctrl+Z restores; also with a 5 s gap and with an immediate undo",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.duplicate-row.duplicate": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Count 29 to 30",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.duplicate-row.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z back to 29",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.duplicate-row.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Adds \"(Copy)\" row",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.indent.indent": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Nested under Permit Review #3",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.indent.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z restored level",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.indent.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Row became a subtask of the row above",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.insert-row-below.create": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "row added, Ctrl+Z removes it",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.insert-row-below.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "row added, Ctrl+Z removes it",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.insert-row-below.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-14",
+    "evidence": "live planyr.io build 8d05cf3/3bb216a, scratch copy of Grand Port Groundbreaking Path, 1600x465 dark",
+    "note": "row added, Ctrl+Z removes it",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.outdent.outdent": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Moved out of its parent",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.outdent.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z restored position",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.outdent.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Row promoted one level",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.paste-below.paste": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Moved below ETJ Permit Approval",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.paste-below.undo": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Ctrl+Z restored the order",
+    "status": "pass"
+  },
+  "schedule.task-context-menu.paste-below.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, throwaway copy of Groundbreaking Path, 1568x456 light",
+    "note": "Cut row landed below the target, count unchanged",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.columns-show-hide-columns-project-id-parent-task-task-start-.reverse-toggle": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "ID unticked: column gone",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.columns-show-hide-columns-project-id-parent-task-task-start-.toggle": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "ID ticked: column added",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.columns-show-hide-columns-project-id-parent-task-task-start-.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "ID column appears when ticked",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.filter-status-not-started-in-progress-needs-attention-paused.reverse-toggle": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "Paused unticked: back to 169",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.filter-status-not-started-in-progress-needs-attention-paused.toggle": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "Paused ticked: 180",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.filter-status-not-started-in-progress-needs-attention-paused.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "Ticking Paused took the count 169 to 180",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.group-by-none-project.select": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "Both options select and restore",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.group-by-none-project.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "Group by Project shows project headers and hides the Project column; None restores it",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.show-action-items-only-hide-phases-and-section-headers.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "Menu opens with Action items only ticked and outline levels disabled; not toggled (changes saved view)",
+    "status": "pass"
+  },
+  "schedule.task-report-reports-section.task-report.works": {
+    "by": "Test every Schedule workflow",
+    "date": "2026-12-16",
+    "evidence": "live planyr.io build 5b89eea, 1568x456 light",
+    "note": "Opens from Reports breadcrumb, 169 rows",
+    "status": "pass"
   }
 }

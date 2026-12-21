@@ -316,7 +316,7 @@ const backMerge = await page.evaluate(() => {
   const bar = document.querySelector('[data-testid="note-toolbar"]');
   const pinned = document.querySelector('[data-testid="notes-toolbar-back-pinned"]');
   const back = document.querySelector('[data-testid="notes-mobile-back"]');
-  const tab = document.querySelector('[data-testid="module-tab-notes"]');
+  const tab = document.querySelector('[data-header-row="1"]') || document.querySelector('[data-testid="module-switcher"]'); // phones: no tab row since 2026-12-18 (B2671348); the header bottom is the reference
   const title = document.querySelector('[data-testid="note-title"]');
   if (!bar || !pinned || !back) return null;
   const cs = getComputedStyle(pinned);

@@ -54,9 +54,9 @@ function renderItem(it, i, accent) {
  * no scrollbar affordance. The owner's report was exact: "there is no visible zoom control anywhere
  * in that mode." Footer items live OUTSIDE the scrolling area, so they are on screen by
  * construction rather than by luck. */
-export default function ToolRail({ items = [], footer = [], accent = "var(--accent-review)", width = 64, style, "data-testid": testId }) {
+export default function ToolRail({ items = [], footer = [], accent = "var(--accent-review)", width = 64, style, cornerRight = false, "data-testid": testId }) {
   return (
-    <div data-testid={testId} style={{ flex: "none", width, background: CHROME, borderLeft: "1px solid var(--border-default)", display: "flex", flexDirection: "column", minHeight: 0, ...style }}>
+    <div data-testid={testId} data-corner-right={cornerRight ? "" : undefined} style={{ flex: "none", width, background: CHROME, borderLeft: "1px solid var(--border-default)", display: "flex", flexDirection: "column", minHeight: 0, ...style }}>
       <div data-testid={testId ? `${testId}-scroll` : undefined}
         style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "stretch", gap: 2, padding: "6px 5px" }}>
         {items.map((it, i) => renderItem(it, i, accent))}

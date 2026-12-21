@@ -6,90 +6,90 @@
   "surfaces": {
     "map-landing": {
       "light": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       }
     },
     "site-planner-header": {
       "light": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       }
     },
     "site-planner-left-rail": {
       "light": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       }
     },
     "library": {
       "light": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-14",
-        "approvedCommit": "816f707cd",
-        "note": "B2671348 amended (owner pick A, 2026-12-14): breadcrumb crumbs trimmed (CRUMB_PAD) so each caret sits close to its slash; header crumb row shifts left [CI-authored by run 49389189755 on 816f707cd41f4d34c7a039304676c6249b885b5d]"
+        "approvedAt": "2026-12-21",
+        "approvedCommit": "d5a995528",
+        "note": "B2671424 x2: the building's red depth dimension now paints in its own pass above every element, so it no longer inherits the building's drop shadow (changed region is the dimension line only, x470 strip) [CI-authored by run 50844445252 on d5a99552864dbfc7edae8a243245a49b11984d8b]"
       }
     }
   }

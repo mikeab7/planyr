@@ -1169,6 +1169,10 @@ export function floodGeoBbox(lonLatRings, padDeg = 0.001) {
 /* Standing copy (single source so panel/print never drift). */
 export const NAVD88_NOTE =
   "All elevations are feet NAVD88. Older documents may cite NGVD29 — Houston-area subsidence makes mixed datums a multi-foot silent error; convert before entering.";
+/* A site outside Texas never reads a Houston warning: the subsidence clause is Gulf-coast Texas only. */
+export const NAVD88_NOTE_GENERIC =
+  "All elevations are feet NAVD88. Older documents may cite NGVD29, so mixed datums are a multi-foot silent error; convert before entering.";
+export function navd88Note(state) { return !state || state === "TX" ? NAVD88_NOTE : NAVD88_NOTE_GENERIC; }
 // B861 (chat NEW-2) — the BKDD datum trap: the district's forms label elevations "1988
 // NGVD, 2001 Adj.", an internally contradictory string (NGVD is the 1929 datum, NAVD is
 // the 1988 one). Appended to the standing datum warning only when a site is inside BKDD.

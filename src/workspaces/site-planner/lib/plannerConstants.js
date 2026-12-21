@@ -194,11 +194,16 @@ export const SEL_HANDLE_FILL = "#ffffff";
 // the feature's own stroke, never traced exactly over it: a thin blue line drawn on the SAME
 // path as the user's own coloured outline reads as "a blue line painted on my shape", not as a
 // selection cue (owner report — an orange-outlined markup rect read as a blue line drawn on an
-// orange shape). Both elSelOutline and markupHandles' box-kind branch grow the outline outward
+// orange shape). markupHandles' box-kind branch grows the outline outward (B2671407, constraint #69: a
+// selected SITE ELEMENT is outlined on its own boundary instead, elSelOutline no longer uses this gap)
 // by this many screen px (constant regardless of zoom, matching every other handle in this
 // file) via outsetPolygon / a local half-extent expansion, so the outline can never repaint a
 // feature's own colour however the user set it.
 export const SEL_OUTLINE_GAP_PX = 4;
+// B2671407 / constraint #69 — the weight of the selection outline drawn ON a selected element's / callout's own edge.
+// Owner 2026-12-16 on the as-built mockup: "make it like 30% heavier" (1.5 → 2), then after seeing it live:
+// "do another 30% heavier" (2 → 2.6).
+export const SEL_OUTLINE_W = 2.6;
 // B617 — hold a line's on-screen weight CONSTANT RELATIVE TO THE DRAWING across zoom. A stroke drawn
 // in fixed screen px balloons on zoom-out (the geometry shrinks but the stroke doesn't) and hairlines
 // on zoom-in. Multiplying the base weight by the SAME zoom factor the callouts use (zk = view.ppf /
@@ -572,6 +577,8 @@ export const DEFAULT_SETTINGS = {
   showRowLines: true,
   speedBay: 60, bayLengthTarget: 56, bayDepthTarget: 50, bayMin: 50, bayMax: 58,
   doorWidth: 9, doorOC: 12,
+  // Dock stairs (constraint #70): one exit stair on each dock wall per this many feet; each takes a door slot. 0 = none.
+  dockStairEvery: 100,
   typeStyles: {}, // user-set default colors per element type (Bluebeam-style defaults)
   // B750 — drainage overrides + remembered last check. drainsToHcfcdChannel / authorityId:
   // null = auto (use GIS detection); true/false or an authority id = the user's own answer,

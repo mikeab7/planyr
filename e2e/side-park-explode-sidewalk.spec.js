@@ -42,7 +42,7 @@ const countOn = (els, host, pred) => els.filter((e) => e.attachedTo === host && 
 async function planWithBuilding(page) {
   await page.goto("/");
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   const svg = page.getByTestId("planner-canvas");
   await expect(svg).toBeVisible({ timeout: 45000 });
   await page.getByRole("button", { name: /^Building$/ }).first().click();
@@ -71,11 +71,16 @@ async function plantAndReload(page, els) {
          on each reload and "does re-opening change anything?" can never be asked. Plant ONCE, and
          leave the marker in the STORE (not on `window`, which a reload wipes). */
       if (localStorage.getItem(key + ":planted")) { window.__planted = true; return; }
-      const map = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))(key) || "{}");
-      const id = Object.keys(map)[0];
-      if (!map[id]) return;
-      map[id] = { ...map[id], els: rows };
-      localStorage.setItem(key, JSON.stringify(map));
+      /* #2821 (B2200384) retired the whole-library entry: each plan is its own `<key>:p:<planId>`
+         entry, and `__planyrSitesRaw` is not installed yet this early in the boot, so plant straight
+         into the plan's own entry (the record the next boot actually reads). */
+      const pfx = key + ":p:";
+      let entry = null;
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(pfx)) { entry = k; break; } }
+      if (!entry) return;
+      const rec = JSON.parse(localStorage.getItem(entry) || "null");
+      if (!rec) return;
+      localStorage.setItem(entry, JSON.stringify({ ...rec, els: rows }));
       localStorage.setItem(key + ":planted", "1");
       window.__planted = true;
     } catch (_) { /* the assertions below fail loudly if this did not take */ }

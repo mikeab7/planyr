@@ -29,7 +29,7 @@ async function startBlank(page) {
   // Incidental fix, found while verifying B1239328/B1239329 live: the app now boots into a
   // Dashboard landing page (unrelated to this spec) rather than straight into a workspace.
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 
@@ -61,7 +61,10 @@ test.describe("B911 — parcel edge dimension labels declutter on zoom-out", () 
     const addLandBtn = page.getByTitle(/Add land to this plan/i);
     if (await addLandBtn.count()) await addLandBtn.click(); // NEW-1 (B1239328): zero parcels renders the empty state directly, no ＋ Add icon to open first
     await page.getByRole("button", { name: /Draw a new boundary/i }).click();
-    await expect(page.getByRole("button", { name: /Draw/, pressed: true })).toBeVisible();
+    // The parcel tool's armed state is its banner. It used to show a pressed "Draw" half of a Draw / Remove switch;
+    // that switch was retired when click-to-delete went away (owner constraint #31, 2026-10-22, B2416672 — the
+    // SitePlanner.jsx parcel-tool banner comment says so), so the tool only draws and the banner is the proof.
+    await expect(page.getByText(/drop boundary points/i)).toBeVisible();
     const box = await canvas(page).boundingBox();
 
     // Draw a 4-corner parcel: drop the four corners, then click the FIRST dot again to close it
@@ -185,9 +188,17 @@ test.describe("B912 — editable dimension length", () => {
       `the dimension number must sit clear of the footprint's left edge (${Math.round(x1)})`).toBeLessThanOrEqual(x1);
 
     // Double-tap the number in clear space → the inline numeric editor opens (an <input type=number>).
+    // ⛔ Slid to the end of the footprint, the number sits exactly where NEW-5 (2026-10-30) puts the selected building's
+    // "+ / −" pair — outside the wall, at its middle — and press 1 mounts that pair under the cursor. Press 2 must still
+    // reach the NUMBER: the green "+" used to take it and ADD a sidewalk to that wall, so the double-click edited the plan. Pinned by
+    // counting the plan's elements across the gesture (CHROME-NEVER-EATS-A-PRESS clause 6: a double-click never edits).
+    const elCount = () => firstSite(page).then((s) => (s.els || []).length);
+    const elsBefore = await elCount();
     await doubleTap(page, db.x + db.width / 2, db.y + db.height / 2);
     const editor = page.locator('input[type="number"]');
     await expect(editor.first()).toBeVisible({ timeout: 6000 });
+    await page.waitForTimeout(600); // the plan is persisted on a debounce — let any write land before claiming none happened
+    expect(await elCount(), "press 2 of the double-click was taken by the building's add button and added an element").toBe(elsBefore);
 
     // Type a new depth and commit → the building's depth axis resizes to ~200 ft.
     await editor.first().fill("200");

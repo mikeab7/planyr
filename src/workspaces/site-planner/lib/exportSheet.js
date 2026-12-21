@@ -44,12 +44,13 @@ import { buildingSfRows } from "./buildingSfTable.js";
 import { buildSheetFurnitureSvg } from "./sheetFurnitureLayout.js";
 import { printSheetLayout, buildPrintSheetSvg, sheetFileName, formatDateStamp, pageSizeForFit } from "./printSheet.js";
 export { pageSizeForFit };
-import { printStrokeWidth, sheetFitScale, overlayStrokeWidth, overlayPointRadius, overlayKeylineWidth, overlayPrintOpacity, overlayLabelFontSize, overlayLabelHalo } from "./exportStyle.js";
+import { printStrokeWidth, printDashScale, sheetFitScale, overlayStrokeWidth, overlayPointRadius, overlayKeylineWidth, overlayPrintOpacity, overlayLabelFontSize, overlayLabelHalo } from "./exportStyle.js";
 import { sheetLabelPpf } from "./exportLabelScale.js";
 import { ROAD_NAMES_TILES } from "../../../shared/basemaps/basemaps.js";
 import { roadNamesSnapshotPlan, renderRoadNamesSnapshot } from "../../../shared/basemaps/roadNamesSnapshot.js";
 import { enforceMeasureValueOnSheet, droppedMeasureWarning } from "./measureSheet.js";
 import { jpegToPdf } from "./imagePdf.js";
+import { resolveCssVarsInTree, documentVarLookup } from "./cssVarResolve.js";
 import { buildOverlayVectorFragment, esriPrintFeatures, esriLineLabels, esriZoneLabels, esriLineFeatures, esriPolygonFeatures, contourFeatures, arrowGlyphFeatures, swapLatLng } from "./overlayVectorSvg.js";
 import { declutterBoxes, titleCaseName } from "./boundaryLabels.js";
 import { VECTOR_SOURCES, styleFor, isCountyLinesId, isCityLimitsId } from "./vectorLayers.js";
@@ -218,6 +219,11 @@ export function createExportSheet(ctx) {
     const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
     const clone = svgRef.current.cloneNode(true);
     clone.querySelectorAll('[data-export="skip"]').forEach((n) => n.remove());
+    /* B2671412 — theme tokens (`var(--…)`) in colour attributes only resolve inside the live page; the sheet is rasterised or
+       turned into annotations OUTSIDE it, so a road's median (and every other token-coloured band) printed as nothing.
+       Inline the colours the screen is painting right now, once, before anything else reads the clone (PDF-PARITY). */
+    const varFix = resolveCssVarsInTree(clone, documentVarLookup());
+    if (varFix.unresolved.length) console.warn(`[export] ${varFix.unresolved.length} colour token(s) could not be resolved for the sheet: ${varFix.unresolved.slice(0, 5).join(", ")}`);
     /* NEW-1 — PARCELS IN FRONT is a SCREEN state (mapStack.parcelsOnTop): with the Parcels tool open the plan's own parcel +
        setback group is rendered after the annotations. The sheet shows the NORMAL order, so the group goes back into the slot
        the canvas left for it (PDF-PARITY: printing with the tool open prints what printing without it prints). */
@@ -573,9 +579,12 @@ export function createExportSheet(ctx) {
         }
         // Keep dashes proportional to the now-thinner strokes. Filter out any token
         // that doesn't parse (a stray/trailing separator) so we never emit "NaN".
+        // B2671417 (2026-12-17): ONE sheet-wide factor (`printDashScale`), never each stroke's own CLAMPED width
+        // ratio — a line and its casing (or two neighbouring setback rings at different weights) must keep the
+        // same dash on paper; a thin line clamped up to the print minimum used to get longer dashes than its casing.
         const da = node.getAttribute && node.getAttribute("stroke-dasharray");
         if (da && /[\d.]/.test(da) && cur != null && cur !== "") {
-          const f = parseFloat(cur) > 0 ? printStrokeWidth(parseFloat(cur), sheetScale) / parseFloat(cur) : 1;
+          const f = printDashScale(sheetScale);
           if (Number.isFinite(f) && f > 0) {
             const scaled = da.trim().split(/[\s,]+/).map((n) => parseFloat(n) * f).filter((v) => Number.isFinite(v)).map((v) => Number(Number(v).toPrecision(6)));
             if (scaled.length) node.setAttribute("stroke-dasharray", scaled.join(" "));

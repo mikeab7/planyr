@@ -7,7 +7,7 @@ import {
   RAMP_DEFAULTS, RAMP_FLAG, newRampRecord, rampLengthFt, rampRiseFt, rampSpan, rampBox, rampRing, rampParts, rampLabel, moduleStops, snapToModule, displacedDoors,
   doorsAfterRamps, rampFlags, refitRamps, rampGeometry, rampPlane, rampZAt, fitAlongTheWall, dockHeightInOf, wallFrame, rampBeltSpans,
 } from "../src/workspaces/site-planner/lib/driveInRamp.js";
-import { ElNode, dockDoorRun, rampSpansOnSide, resolveElNeighbors } from "../src/workspaces/site-planner/components/elementRender.jsx";
+import { ElNode, DockMarksNode, dockDoorRun, rampSpansOnSide, resolveElNeighbors } from "../src/workspaces/site-planner/components/elementRender.jsx";
 import { dockSidesFor } from "../src/workspaces/site-planner/lib/dockZones.js";
 import { resolveGridSettings, computeBuildingGrid } from "../src/workspaces/site-planner/lib/buildingGrid.js";
 import { footprintDepth, footprintLength } from "../src/workspaces/site-planner/lib/dockZones.js";
@@ -388,10 +388,12 @@ describe("the real renderer → the real editable-PDF walker", () => {
     expect(tiny(0.45)).not.toContain("data-ramp-label");
   });
   it("the building's door belt loses the doors under the ramp on the canvas", () => {
-    const withRamp = renderToStaticMarkup(createElement("svg", null, createElement(ElNode, { el: HOST, f2p, isSel: false, tool: "select", settings, H, nb: nb.get("b1"), dimHidden: false, roadNet: null, lf: null, editingCorners: false })));
+    // constraint #70 — the doors draw as wall marks in their own pass (DockMarksNode); one door bracket per door (A · Fine lines, 2026-12-17)
+    const marks = (n) => renderToStaticMarkup(createElement("svg", null, createElement(DockMarksNode, { el: HOST, f2p, settings, nb: n, lf: null })));
+    const withRamp = marks(nb.get("b1"));
     const without = resolveElNeighbors([HOST], settings);
-    const bare = renderToStaticMarkup(createElement("svg", null, createElement(ElNode, { el: HOST, f2p, isSel: false, tool: "select", settings, H, nb: without.get("b1"), dimHidden: false, roadNet: null, lf: null, editingCorners: false })));
-    const count = (s) => (s.match(/fill="#c2c9d2"/g) || []).length;
+    const bare = marks(without.get("b1"));
+    const count = (s) => { const m = s.match(/data-dock-doors="[^"]*" d="([^"]*)"|d="([^"]*)" data-dock-doors/g) || []; return m.reduce((n, x) => n + (x.match(/M/g) || []).length, 0); };
     expect(count(bare) - count(withRamp)).toBe(1);
   });
   it("it becomes ONE Bluebeam annotation with the Subject 'Drive-in ramp', footprint + label inside it", () => {

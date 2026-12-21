@@ -41,10 +41,33 @@ export function fmtStall(w, d) {
  */
 export function roadPill({ roadWidth, xsectionWidth } = {}) {
   const xs = fmtFeet(xsectionWidth);
-  if (xs) return { text: xs, title: `Road width: ${xs} (cross-section) · click to change`, aria: `Road presets, current width ${bare(xs)} feet, cross-section` };
+  if (xs) return { text: xs, title: `Road width: ${xs} (cross-section) · ▾ to change`, aria: `Road presets, current width ${bare(xs)} feet, cross-section` };
   const w = fmtFeet(roadWidth);
   if (!w) return null;
-  return { text: w, title: `Road width: ${w} · click to change`, aria: `Road presets, current width ${bare(w)} feet` };
+  return { text: w, title: `Road width: ${w} · ▾ to change`, aria: `Road presets, current width ${bare(w)} feet` };
+}
+
+/**
+ * What the Road tool will draw, from the tool's own settings: ONE answer shared by the live preview and
+ * finishRoad, so the "N′ wide" text can never disagree with the road that gets placed. A designed
+ * cross-section wins over the plain width (its curb-to-curb pavement), exactly as roadPill does.
+ *   → { travelW, rowFt|null, fromSection } — `rowFt` is the DESIGNATED right-of-way only (never a guess).
+ */
+export function roadDrawSpec({ roadWidth, xsection, seed, curbToCurb, designatedRow } = {}) {
+  if (seed && seed.xsection) xsection = seed.xsection;
+  if (xsection) {
+    const w = Math.max(1, +curbToCurb(xsection) || 0);
+    const row = designatedRow ? designatedRow(xsection) : null;
+    return { travelW: w, rowFt: row, fromSection: true };
+  }
+  const w = seed && +seed.travelW > 0 ? +seed.travelW : (roadWidth !== "free" && +roadWidth > 0 ? +roadWidth : 24);
+  return { travelW: w, rowFt: null, fromSection: false };
+}
+
+/** "60′ wide · 100′ ROW · 125′ long" — says which width it means (pavement) and shows the ROW when designated. */
+export function roadDrawLabel({ travelW, rowFt, lengthFt }) {
+  const f = (n) => `${Math.round(n)}′`;
+  return `${f(travelW)} wide${rowFt ? ` · ${f(rowFt)} ROW` : ""} · ${f(lengthFt)} long`;
 }
 
 /**
@@ -56,12 +79,12 @@ export function parkingPill({ kind, stallW, stallDepth, trailerW, trailerL } = {
     const t = fmtStall(trailerW, trailerL);
     if (!t) return null;
     const [a, b] = [fmtFeet(trailerW), fmtFeet(trailerL)];
-    return { text: t, title: `Trailer stall: ${a} × ${b} · click to change`, aria: `Parking type, trailer stall ${bare(a)} by ${bare(b)} feet` };
+    return { text: t, title: `Trailer stall: ${a} × ${b} · ▾ to change`, aria: `Parking type, trailer stall ${bare(a)} by ${bare(b)} feet` };
   }
   const s = fmtStall(stallW, stallDepth);
   if (!s) return null;
   const [a, b] = [fmtFeet(stallW), fmtFeet(stallDepth)];
-  return { text: s, title: `Parking stall: ${a} × ${b} · click to change`, aria: `Parking type, stall ${bare(a)} by ${bare(b)} feet` };
+  return { text: s, title: `Parking stall: ${a} × ${b} · ▾ to change`, aria: `Parking type, stall ${bare(a)} by ${bare(b)} feet` };
 }
 
 /** Dock layout → the glyph the Building icon draws. Anything unknown draws the plain rectangle. */
@@ -69,9 +92,13 @@ export function dockGlyphKind(dock) {
   return dock === "cross" ? "cross" : dock === "single" ? "single" : "none";
 }
 export const DOCK_WORDS = { cross: "cross-dock, two sides", single: "single-load, one side", none: "no docks" };
+/** The words after "Building": SL (single-load) / CD (cross-dock); no docks shows nothing (owner, 2026-11-30).
+ *  The Dock layout menu rows carry the SAME token at their right end, so the rail's "Building SL"
+ *  visibly comes from the "Single-load … SL" row (look I, 2026-12-18). */
+export const DOCK_ABBR = { cross: "CD", single: "SL", none: null };
 export function buildingPill(dock) {
   const k = dockGlyphKind(dock);
-  return { kind: k, title: `Dock layout: ${DOCK_WORDS[k]} · click to change`, aria: `Dock layout, current ${DOCK_WORDS[k]}` };
+  return { kind: k, text: DOCK_ABBR[k], title: `Dock layout: ${DOCK_WORDS[k]} · ▾ to change`, aria: `Dock layout, current ${DOCK_WORDS[k]}` };
 }
 
 /* ── Heading spacing ───────────────────────────────────────────────────────────────────────────────
@@ -82,12 +109,16 @@ export function buildingPill(dock) {
  */
 export const RAIL = Object.freeze({
   rowH: 27,          // a tool row's height — unchanged from before this item
-  flexGap: 3,        // the rail's column gap between any two siblings — unchanged
+  // Look I (owner, 2026-12-18, "ship I"): every tool is its own filled button, so the buttons need a
+  // visible gap between them. The rail's column gap grew 3 → 9 and the heading margins shrank by the
+  // same 6 (22 → 19 above minus the gap growth, 4 → 1 below) so a heading still sits where it did
+  // relative to the tools around it.
+  flexGap: 9,        // the rail's column gap between any two siblings
   rowCapH: 8.7,      // Inter 12px cap-height, rounded; the ink inside a row
   hdrH: 12,          // heading line box
   hdrCapH: 7.6,      // Inter 10.5px cap-height
-  hdrMarginTop: 22,  // visible white space ABOVE a heading is this + flexGap (+ ink insets)
-  hdrMarginBottom: 4,
+  hdrMarginTop: 19,  // visible white space ABOVE a heading is this + flexGap (+ ink insets)
+  hdrMarginBottom: 1,
   hdrFirstMarginTop: 4,
   padL: 5,           // rail padding, left of every row (pill edge sits padL + 1px border from the rail's outer edge)
   padR: 6,           // rail padding, right of every row (before the scrollbar strip)

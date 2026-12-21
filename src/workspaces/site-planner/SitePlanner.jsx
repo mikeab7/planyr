@@ -1,4 +1,5 @@
 import { withPlaceholderFallback } from "../../shared/basemaps/placeholderFallback.js";
+import { isPlausibleSiteLocation, OFF_MAP_PLAN_MESSAGE } from "./lib/placementSanity.js";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment, lazy, Suspense, useSyncExternalStore } from "react";
 import { useFileDragActive } from "../../shared/files/fileDrag.js";
 import { flushSync, createPortal } from "react-dom";
@@ -37,7 +38,7 @@ function noteJournalWrite(ok, entries) {
 import { ToastHost, useToasts } from "../../shared/ui/Toast.jsx";
 import { useNoticeAnchor } from "../../shared/ui/FloatingNotice.jsx";
 import { createNameResolver, describeElement, SELF_ACTOR } from "./lib/editorNames.js";
-import { toastForSyncEvent, describeCoalescedLabel } from "./lib/conflictToasts.js";
+import { toastForSyncEvent, describeCoalescedLabel, SYNC_NOTICE_TTL_MS } from "./lib/conflictToasts.js";
 import { listMembers, currentIdentity } from "./lib/teams.js";
 import { multiwriterEnabled } from "./lib/multiwriter.js";
 import { applyLeafPatches, headerSlice, mergeHeader, sameHeader } from "./lib/headerMerge.js";
@@ -63,13 +64,13 @@ import { createViewChangeRecorder } from "./lib/viewChangeRecorder.js";
 import { createViewFramingGate } from "./lib/viewFramingGate.js";
 import { resolveDoubleClickTarget, gestureAnchorTarget, stackEntries, pressIsOverElementBody, stackHoldsFeature, parseFeatureKey, stackAtPoint, nextPickIndex, ACTION_ATTR, CHROME_ATTR, gestureAnchorKey, chromePressFacts } from "./lib/featureTarget.js";
 import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, explodeParkingBands, freeParkStack } from "./lib/parking.js";
-import { trailerRowLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
+import { trailerRowLabel, trailerStackGroups, trailerStackLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
 import { openOverlayFile, rasterizePage, rasterizePageHiRes, isPdfFile, isDxfFile, rasterizeStoredPdf, rasterizeStoredDxf, baseRasterScale, chooseOverlayRasterScale, overlayRasterKey, HIRES_CACHE_PER_OVERLAY } from "./lib/overlayPdf.js";
 import { isDwgFile, convertDwgToDxf } from "./lib/convertClient.js";
 import { uploadOverlayFile, downloadOverlayBytes, fetchOverlayBytes, fetchOverlayDataUrl, deleteOverlayObject, probeOverlayObject, MAX_BYTES as OVERLAY_MAX_BYTES } from "./lib/overlayStorage.js";
 import { fetchSiblingPlans, foreignOverlaysFor, planForeignCopy, siblingPlansAsRefs, siblingsStillHolding, identityKey as overlayIdentityKey } from "./lib/siblingOverlays.js";
 import { ftPerPointForScale, chooseOverlayScale } from "../../shared/overlay/overlayScale.js";
-import { solveSimilarityLSQ, applySimilarityToOverlay, scaleOverlayAbout, imagePointToWorld, visibleFrame, visibleCenterWorld, anchorVisibleCentre } from "../../shared/overlay/overlayPlacement.js";
+import { solveSimilarityLSQ, applySimilarityToOverlay, scaleOverlayAbout, imagePointToWorld, visibleChromePx, visibleCenterWorld, anchorVisibleCentre } from "../../shared/overlay/overlayPlacement.js";
 import { hasPrintableOverlay } from "./lib/overlayPrint.js";
 import { syncOverlayLayers, withTileRetry, ALL_LAYERS, probeService, layerVintage, identifyOverlaysAt, rasterIdentifyLayers } from "./lib/layers.js";
 // NEW-3 — the per-building floodplain answer, off the SAME geometry the mitigation ledger uses.
@@ -244,7 +245,7 @@ import { remapBondRefs, carryHostRoleTags } from "./lib/bondRemap.js";
 import { SETBACK_CHIP, setbackChipPlateW, setbackChipSpawn, numEditBox } from "./lib/numEditBox.js";
 import NumEditField from "./components/NumEditField.jsx";
 import { RailSplit, RailHeading } from "./components/RailSplit.jsx";
-import { roadPill, parkingPill, buildingPill, RAIL } from "./lib/toolRailModel.js";
+import { roadPill, roadDrawSpec, roadDrawLabel, parkingPill, buildingPill, fmtStall, RAIL } from "./lib/toolRailModel.js";
 import { usePalette } from "../../shared/theme/ThemeProvider.jsx";
 import { NUM_FONT, TABULAR_NUMS } from "../../shared/theme/typography.js";
 import { pickInMarquee, hasSelMod, nextSelection } from "../../shared/markup/selection.js";
@@ -275,7 +276,7 @@ import { wideViewReady } from "./lib/parcelAreaFieldsLazy.js"; // NEW-1 (Add par
 import { geocodeAddress } from "./lib/geocode.js";
 import { TYPE, typeStyle, elStyle, parcelDefaultStyle, toHex6, byZ, zOrder, setPreviewStyleDefaults, setbackDashArray, setbackChipStyle } from "./lib/planStyle.js";
 // NEW-2 — parcel boundary / setback line / dimension-label look: resolution (parcel override → workspace default → built-in), validation, the debounced writer.
-import { resolveParcelLook, parcelPatchFor, parcelResetPatch, validateLook, ptToPx } from "./lib/parcelLook.js";
+import { resolveParcelLook, parcelPatchFor, parcelResetPatch, validateLook, ptToPx, casingWidth } from "./lib/parcelLook.js";
 import { createTrailingWriter } from "./lib/trailingWrite.js";
 import { persistLookBatch } from "./lib/parcelLookPersist.js";
 import ParcelStylePanel from "./components/ParcelStylePanel.jsx";
@@ -301,11 +302,11 @@ import { edgeRuns, runSetbackValue, resizeRunLength } from "./lib/edgeRuns.js";
 // `cornerTurns` are the shared screen-space thinning used by BOTH the setback chips and the vertex
 // handles; `polylabel` puts the acreage badge at the parcel's visual centre instead of its
 // vertex average. All three are pure + unit-tested; see their module headers for the why.
-import { setbackChipRuns, setbackChipsVisible, CHIP_MIN_EDGE_PX, CHIP_MIN_SEP_PX, CHIP_MIN_GAP_PX } from "./lib/setbackChips.js";
+import { setbackChipRuns, setbackChipsVisible, clearChipAnchor, CHIP_MIN_EDGE_PX, CHIP_MIN_SEP_PX, CHIP_MIN_GAP_PX } from "./lib/setbackChips.js";
 // NEW-1 — the setback ring's inward offset (and the line-intersection primitive it is built on)
 // moved out of this file unchanged, so the buildable envelope a parcel's setbacks produce can be
 // proven in a unit test against real production geometry instead of only by rendering.
-import { offsetPolygon, outsetPolygon, setbackEnvelope } from "./lib/parcelOffset.js";
+import { offsetPolygon, setbackEnvelope } from "./lib/parcelOffset.js";
 // NEW-1 — the REGULATORY tier above the two geometric ones: a zoning ordinance names four
 // setbacks (Front / Side / Street side / Rear), not fifteen digitized sides. Pure + unit-tested;
 // roles are labels over edges and never an input to a measurement, so the canonical per-edge
@@ -330,6 +331,7 @@ import { identifyJurisdiction, identifyRoadAuthority, formatJurisdictionBadge, c
  * badge label: that coupling silently downgraded the floodplain rule on 16 of the owner's 28 sites
  * the moment the wording changed. See jurisdictionLabel.js's header. */
 import { governingCityOf } from "./lib/jurisdictionLabel.js";
+import { stateDetentionAuthorities, isOtherState } from "./lib/usStateJurisdiction.js";
 import { representativeRing, ringCentroid, ringsSignature } from "./lib/siteAnalysis.js";
 import JurisdictionBadge from "./components/JurisdictionBadge.jsx";
 import SourceTag from "./components/SourceTag.jsx";
@@ -357,6 +359,7 @@ import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
 import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
 import { labelHaloStyle } from "./lib/labelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
+import { islandSpec, islandAreaOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
 import { DOGEAR_W, DOGEAR_D, dogEarGeom, dogEarSize, sidewalkSpanForBumps, isDogEarSide, isFlushWallLayer, wallKidPerp, wallKidAlong, hostAxisExtents, bumpsOfHost, extentFieldsFor, sideParkStack, repackFlushLayers } from "./lib/dogEar.js";
@@ -375,11 +378,12 @@ import { scaledPatch } from "./lib/overlayPanelModel.js";
 import { cropClipShapeScreen, cropEditBlock, normalizeCropShape, recropForRaster, withCropOff } from "../../shared/overlay/overlayCrop.js";
 import { isAerialVisible, withAerialVisible, wantBasemapSrc } from "./lib/aerialVisibility.js";
 import { DOCK_ZONES, MAX_DOCK_ZONES, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, dockSidesFor, footprintDepth, footprintLength, footprintAxes, strandedZoneIds, pruneStrandedZones, healDockAxes, dockSideCompassLabel } from "./lib/dockZones.js";
-import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
+import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, detachBeyondRemovedWallCourts, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
 import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
 import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull } from "./lib/dockLayerPanel.js";
+import { pavingCarveOf } from "./lib/pavingCarve.js";
 import { wallRowPlan, KIND_LABEL, clampTrailerRows, trailerSpec, applyZonePatch, trailerPatchRows, trailerPatchRowDepth, trailerPatchAisle, zdAfterRowDepth, bumpEnds, areaWithBumps, planDockPieceRemoval, applyDockPieceRemoval, planTrailerRowAdd, inheritExtentFields } from "./lib/wallRows.js";
 import { computeBuildingGrid, resolveGridSettings } from "./lib/buildingGrid.js";
 import { convertBuildingToPolygon, dockLineAt, dockEdgeLine, projectOntoLine, frameBBox, translateDockLines } from "./lib/footprintEdit.js";
@@ -530,9 +534,12 @@ import { CalloutInspector, DockLayerInspector, DriveInRampInspector, MeasureInsp
 import { MultiPropsInspector } from "./components/MultiPropsInspector.jsx";
 import { selectionKinds, fieldsFor, applyBulk, stallTotals } from "./lib/multiProps.js";
 import { BuildingInspectorHeader, RoadInspectorHeader } from "./components/InspectorHeaders.jsx";
+import { TrailerPanel } from "./components/TrailerPanel.jsx";
+import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trailerStallDepthOf } from "./lib/trailerPanel.js";
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
 import { useDrainageCheck } from "./lib/useDrainageCheck.js";
 import { useParcelIdentifyState, useParcelIdentify } from "./lib/useParcelIdentify.js";
+import { countLiveAdded } from "./lib/identifyAddedCount.js";
 import { usePrintState, usePrintHandlers } from "./lib/usePrintCompose.js";
 import { BuildingNumberConflict, BuildingFootprintSection, BuildingLoadingSection, BuildingStructureSection, BuildingAppearanceSection } from "./components/BuildingInspectorSections.jsx";
 import { EasementInspector, NeutralMarkupInspector } from "./components/MarkupInspector.jsx";
@@ -540,14 +547,16 @@ import { DeedInspector } from "./components/DeedInspector.jsx";
 import { courseLabelLayout, nameAnchor, nameShown } from "./lib/deedCourses.js";
 import { CURB_STROKE_MIN_PX, INLINE_LABEL_SPACING, centroid, dist, inlineLabelEls, labelPlaceOf, ringMinSpanFt, ringSpanFt } from "./lib/planRenderHelpers.jsx";
 import { NumInput } from "./components/NumInput.jsx";
-import { ElNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
+import { ElNode, ElDimNode, DockMarksNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
 import { bandSetter } from "./lib/bandSetter.js";
 import { FM_FILL_TYPES, ringHash, mitigationForFootprint, pondFloodFacts } from "./lib/floodFootprintMemo.js";
-import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, SEL_OUTLINE_GAP_PX, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
+import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, SEL_OUTLINE_GAP_PX, SEL_OUTLINE_W, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
 import { Section, ROAD_GUTTER_W, ROAD_SELECT_STYLE, Field, PairedField, PairedFieldHead, DockLayerPanel, PercentField, AisleSideCard, StdSubLabel, RotationField, withoutStyleOverrides, LoadingWallPicker, InspectorMoreMenu, LineSample } from "./components/PropFields.jsx";
 import { WallRows, PadElevRow } from "./components/WallRows.jsx";
 import { HatchPatternDef, ToolIcon, RailIcon } from "./components/PlannerIcons.jsx";
 import { NO_AUTOFILL } from "../../shared/ui/noAutofill.js";
+import { setScreenColorSource } from "../../shared/ui/screenColor.js";
+import { warmOverlayPalettes, plannerScreenColors } from "./lib/overlayPalette.js";
 // B2671375 — a closed Leaflet popup must not keep eating Escape (see leafletPopupRelease.js).
 installLeafletPopupRelease(L);
 
@@ -839,7 +848,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // default exactly like roadWidth beside it; drawing itself is unchanged). null = the plain
   // single-width road every road has always been. Sticky across sessions, same key family as
   // roadWidth (persisted in the effect below).
-  const [roadXSection, setRoadXSectionTool] = useState(() => { try { const v = JSON.parse(lsGet("roadXSection", "null")); return v && Array.isArray(v.bands) && v.bands.length ? makeXSection(v.bands) : null; } catch (_) { return null; } });
+  const [roadXSection, setRoadXSectionTool] = useState(() => { try { const v = JSON.parse(lsGet("roadXSection", "null")); return v && Array.isArray(v.bands) && v.bands.length ? makeXSection(v.bands, v.rowDesignFt, v.rowShiftFt) : null; } catch (_) { return null; } });
   const [xsDialog, setXsDialog] = useState(null); // { mode:"new"|"edit", elId? } — the cross-section designer
   // Easement tool (NEW-1/2/3): a first-class easement object on the editable layer.
   // `easeMode` is the input mode; easeType/easeWidth are sticky tool defaults.
@@ -1728,6 +1737,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const ensureBasemapOn = useCallback(() => setBasemapSrc((s) => (s === "off" ? "esri" : s)), []);
   const [layersOpen, setLayersOpen] = useState(false); // planner Layers control expanded
   const [viewMenuOpen, setViewMenuOpen] = useState(false); // on-canvas View (eye) menu expanded (B653)
+  const viewMenuOpenRef = useRef(false); viewMenuOpenRef.current = viewMenuOpen;
+  const layersOpenRef = useRef(false); layersOpenRef.current = layersOpen;
   /* NEW-2 — the sub-pixel shift that welds the DRAWING onto wherever Leaflet actually
    * seated the basemap. Measured (never assumed) after every basemap commit and every
    * gesture transform, and applied as a CSS translate on the SVG canvas only: `view` stays
@@ -3635,8 +3646,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // Put one applyRemoteRow instruction onto the canvas. The engine already updated its shadow, so
   // the autosave-effect diff that this setState triggers sees the element as unchanged (no echo
   // commit). Insertion respects the collection's z (byZ reads z, not array position).
+  const lastRemoteElAtRef = useRef(0); // B2671410 — when a remote row last landed on the canvas (read by the overlay-edit instrument below)
   const applyRemoteInstr = (instr) => {
     if (!instr || instr.action === "ignore") return;
+    lastRemoteElAtRef.current = Date.now();
     const setter = { el: setElsRaw, markup: setMarkups, measure: setMeasures, callout: setCallouts, parcel: setParcels }[instr.kind];
     if (!setter) return;
     setter((a) => applyInstrToList(a, instr));
@@ -3659,6 +3672,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * Deferred while a gesture is in flight (`busyRef`): the drag owns the canvas until pointer-up and
    * its own refit keeps the assembly together; `flushElems` re-runs the check at that boundary, and
    * the write-side guard in `reconcileElems` re-runs it before anything reaches the wire. */
+  /* B2671410 (owner 2026-12-16, "the paving corners flash a second or two after I move the overlay") — INSTRUMENT. Moving an overlay edits no element, so
+   * nothing drawn should change for the next several seconds; an `els` change inside that window is the flash. Read-only: remembers when the overlays last
+   * changed, and when `els` then changes inside the window reports WHICH elements and WHICH keys moved and whether a remote row / the heal caused it. */
+  const lastOverlayEditAtRef = useRef(0), prevElsForOverlayRef = useRef(els), overlayEditSeenRef = useRef(sheetOverlays);
+  useEffect(() => { if (overlayEditSeenRef.current !== sheetOverlays) { overlayEditSeenRef.current = sheetOverlays; lastOverlayEditAtRef.current = Date.now(); } }, [sheetOverlays]);
+  useEffect(() => {
+    const prev = prevElsForOverlayRef.current; prevElsForOverlayRef.current = els;
+    const since = Date.now() - lastOverlayEditAtRef.current;
+    if (!lastOverlayEditAtRef.current || since > 8000 || prev === els || busyRef.current) return;
+    try {
+      const byId = new Map(prev.map((x) => [x.id, x])), changed = [];
+      for (const x of els) { const o = byId.get(x.id); if (o === x) continue; if (!o) { changed.push({ id: x.id, type: x.type, added: true }); continue; }
+        const keys = Object.keys(x).filter((k) => JSON.stringify(x[k]) !== JSON.stringify(o[k])).slice(0, 6); if (keys.length) changed.push({ id: x.id, type: x.type, keys }); }
+      if (changed.length) reportClientEvent("els-changed-after-overlay-edit", "drawn elements changed shortly after an overlay edit (the paving flash)", { id: siteId, afterMs: since, remoteMsAgo: lastRemoteElAtRef.current ? Date.now() - lastRemoteElAtRef.current : null, count: changed.length, changed: changed.slice(0, 12) });
+    } catch (_) { /* instrument only */ }
+  }, [els]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (busyRef.current) return;
     const guarded = assemblyGuard(els, "canvas");
@@ -5013,7 +5042,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setOrigin, setLocalSaveFailed, setSaveStatus, setCloudSaveFailed,
       setCollections: (n) => replacePlanContents(n, { withDeleted: false }),
       addParcel: (pc) => setParcels((a) => [...a, pc]),
-      selectParcel: (id) => { setSel({ kind: "parcel", id }); setLeftPanel("parcel"); },
+      /* Opens the parcel's PAGE, not just the list: promoting a deed lands on the lot it made, where its closure
+       * ("closes to 0.3′" / "⚠ 40′") and "Select the deed" live. Since the Parcels rework (B2179968) a bare select
+       * leaves the Land panel on the list, so a promoted lot's closure and its way back to the deed went unseen.
+       * `openParcelPage` can't be reused: its existence check reads this render's parcels, and the lot was added a
+       * line earlier (the page-sync effect drops the id if the lot really is gone). */
+      selectParcel: (id) => { setCombineSel([]); setSel({ kind: "parcel", id }); setSelSectionKey(null); setParcelPageId(id); setLeftPanel("parcel"); },
       parcelDefaultStyle: () => parcelDefaultStyle(settings),
       deedLib: () => deedLib(), deedGroupMembers, deedMainOf, // NOT `deed:` — that name is B570's guard subject (the flyout handler)
     };
@@ -5906,8 +5940,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * the native path was unreachable (see lib/featureTarget.js). So both routes now call THIS, and
    * there is one decision per family to keep true.
    *
-   *   element  — grouped: drill in. locked: select only. pond: reveal + flash. else: Properties.
-   *   markup   — locked: select only. else: Properties.
+   *   element  — grouped: drill in. pond: reveal + flash. else: Properties.
+   *   markup   — Properties (locked included; lock blocks moving only).
    *   callout  — locked: select only. else the B948 LOCATION split (interior text edits in place,
    *              the border band opens Properties) — which needs the event, hence `e`.
    *   measure  — Properties, locked included (a locked measurement's panel is how you unlock it).
@@ -5923,7 +5957,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       if (!el) return false;
       if (el.groupId) { setMulti([]); setDrillId(t.id); setSel({ kind: "el", id: t.id }); return true; } // B261 drill-in
       setSel({ kind: "el", id: t.id });
-      if (el.locked) return true;                                   // locked features stay select-only
+      /* 2026-12-16 — a LOCKED element opens Properties too: lock only blocks moving/editing on the canvas, and the panel is where Unlock lives
+         (owner: a double-click on any building shows its Properties). Before, it stayed select-only, so the dock kept showing the last lot. */
       if (el.type === "pond") revealPondInspector(t.id); else openInspector(); // B875 keeps its scroll+flash
       return true;
     }
@@ -5931,7 +5966,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const m = markups.find((x) => x.id === t.id);
       if (!m) return false;
       setSel({ kind: "markup", id: t.id });
-      if (m.locked && m.kind !== "encumbrance") return true;   // a locked DEED still opens its panel: Unlock lives there (like a locked measurement)
+      // 2026-12-16 — a locked markup opens Properties like any other: lock blocks moving/editing, and Unlock lives in the panel.
       openInspector();
       return true;
     }
@@ -5951,6 +5986,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (t.kind === "parcel") {
       // NEW-5: lock only guards Edit parcels — a locked parcel still selects / opens its page.
       return openParcelPage(t.id);
+    }
+    if (t.kind === "reference") {
+      // A placed overlay: select it and dock the Overlays panel (its inspector). Without this the root resolver skipped the overlay
+      // and the double-click fell through to the lot underneath, leaving the Parcel panel up.
+      if (!sheetOverlays.some((x) => x.id === t.id)) return false;
+      setMulti([]); setSelVtx(null); setSel(null); setSelOverlay(t.id);
+      setParcelPageId(null); setSelSectionKey(null);
+      setToolMenu(false); setDockMemo(null);
+      setLeftPanel("references");
+      if (narrow) setMobileTools(false);
+      return true;
     }
     return false;
   };
@@ -6005,6 +6051,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // after closing could still pair with the double-click that just opened this panel (the fast-3-
     // click re-arm in isDoubleTap is deliberately generous) and misfire as another double-tap.
     lastTapRef.current = { ...EMPTY_TAP };
+    // NEW-2 (amends B1768384) — closing the inspector abandons a pending building-number
+    // Swap/Shift/Cancel choice, exactly like Cancel. The field's own Escape handler used to be the
+    // only thing that dropped it, but since Enter commits AND leaves the box (B2671335, #3085) the
+    // field no longer has focus while the choice is showing, so the Escape that closes the panel
+    // never reached it — the stale prompt then came back on the next double-click of that building.
+    setBldgNumConflict(null);
   };
   // B653 cross-links: after a "default ↗" jump lands on Standards, scroll the focused
   // section into view (it opens via its remount key); drop the focus when the panel closes
@@ -6539,6 +6591,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // the ✕ does). It runs BEFORE the catch-all below and consumes the key, so the panel can never
       // be a place you get stuck; a second Escape then falls through and deselects as always.
       if (e.key === "Escape" && inspectorShowingRef.current) { e.preventDefault(); closeInspector(); return; }
+      // QA 2026-12-14 — Escape closes the on-canvas View menu and the Imagery & Layers panel (they stayed
+      // open while Escape only disarmed the tool). Consumes the key like the inspector above, so a
+      // second Escape falls through and deselects as always.
+      if (e.key === "Escape" && (viewMenuOpenRef.current || layersOpenRef.current)) { e.preventDefault(); setViewMenuOpen(false); setLayersOpen(false); return; }
       if (e.key === "Escape") { setDraftPoly(null); setDraftRect(null); setDraftElPoly(null); setDraftRoadPts(null); branchSeedRef.current = null; setRoadVtxSel(null); setMeasDraft([]); setSplitPath([]); setCombineSel([]); setCalloutDraft(null); setAddLeaderFor(null); cancelEditCallout(); setMkRect(null); setMkPoly(null); setMkFreehand(null); setEaseDraft(null); setEaseEdges(null); setEaseMenu(false); setMarquee(null); setMulti([]); setDrillId(null); setPrintMode(false); setPrintFrame(null); setIdentifyMode(false); setIdentifyRes(null); setAttachFor(null); setAlignFor(null); setPobMode(null); setOvCalib(null); setOverlapWarn(""); setSel(null); setTypeMenu(null); setParcelMenu(null); setSelVtx(null); setVtxMenu(null); setInsHint(null); setToolMenu(false); setMeasureMenu(false); setOvMenu(null); setOvAlignBase(null); setBoundaryEdit(false); setMergePick(false); setGisHit(null); spaceRef.current = false; setSpacePan(false); abortGesture(); setTool("select"); lastTapRef.current = { ...EMPTY_TAP }; }
       if (e.key.startsWith("Arrow") && (multi.length > 1 || sel?.kind === "el")) { e.preventDefault(); nudgeSel(e.key, e.shiftKey ? 10 : 1); return; }
       if ((e.key === "Backspace" || e.key === "Delete") && removeLastVertex()) { e.preventDefault(); return; } // undo the last placed vertex mid-draw
@@ -6602,7 +6658,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     pushHistory("delete");
     // B556/TOMBSTONE-DELETES — tombstone exactly what the filters remove, bonded children included,
     // so a cloud / cross-tab union merge can't resurrect half an assembly.
-    if (elIds.length) { const s = new Set(elIds); setEls((a) => a.filter((e) => !s.has(e.id))); }
+    if (elIds.length) { const s = new Set(elIds); setEls((a) => detachBeyondRemovedWallCourts(a, elIds).filter((e) => !s.has(e.id))); }   // an end-wall court's outer trailer / buffer / road stay put, untied
     if (mkIds.length) { const s = new Set(mkIds); setMarkups((a) => a.filter((m) => !s.has(m.id))); }
     if (measIds.length || measureIdx.length) {
       const s = new Set(measIds), ix = new Set(measureIdx);
@@ -7181,7 +7237,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const bn = buildingNumbers(els).get(el.id);
         return bn ? `Building ${bn}` : (TYPE.building?.label || "Building");
       }
-      if (el.type === "trailer") return trailerRowLabel({ depthFt: cfgOf(el).trailerL, count: 0, rowDepths: el.points ? null : cfgOf(el).trailerRowDepths }).lines[0];
+      if (el.type === "trailer") return trailerRowLabel({ depthFt: trailerStallDepthOf(el, cfgOf(el)), count: 0, rowDepths: el.points ? null : cfgOf(el).trailerRowDepths }).lines[0];
       if (el.type === "pond") {
         const areaSf = el.points ? polyArea(el.points) : Math.abs(el.w * el.h);
         return `${pondDisplayNameFor(detWithAuto(el.det), pondSplitOf(el))} ${pondAreaLabelLine(areaSf)}`;
@@ -7837,8 +7893,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // B750/B935 — double-click an UNLOCKED markup ALWAYS opens its Properties (never an on-canvas text
     // editor — the inline label is edited only in the Properties panel's "Inline label" field, per the
     // owner rule). Pointer capture eats the DOM dblclick, so we reconstruct the double-tap here. Locked
-    // features stay select-only.
-    if (m && (!m.locked || m.kind === "encumbrance") && isDoubleTap(e, id, sel?.kind === "markup" && sel.id === id)) {
+    // markups open it too (2026-12-16).
+    if (m && isDoubleTap(e, id, sel?.kind === "markup" && sel.id === id)) {
       featureDoubleAction({ kind: "markup", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -8041,7 +8097,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const selected = sel?.kind === "markup" && sel.id === id && multi.length <= 1;
     if (!selected) { startMoveMarkup(e, id); return; }
     e.stopPropagation();
-    if (!m.locked && isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "markup", id }, e); return; }
+    if (isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "markup", id }, e); return; }
     setEaseLabelSel(id);
     if (m.locked) return;
     const L = easeLabelOf(m)?.lab;
@@ -9106,7 +9162,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             },
           };
         })() : null;
-      pushToast({ text, action });
+      pushToast({ text, action, kind: "warn", ttlMs: SYNC_NOTICE_TTL_MS });   // an overwritten / out-of-date edit must stay readable (hover pauses it), not flash for a few seconds
     }).catch(() => {});
   };
   // NEW-1 (round 2) — how long to hold a batch open waiting for sibling rows from the SAME commit.
@@ -9172,7 +9228,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      * nothing for it to share a commit-batch key with. */
     if (!kind || !id) {
       const wide = toastForSyncEvent(ev, { name: "", label: "", self: true });
-      if (wide) pushToast({ text: wide.text, action: wideNoticeAction(wide), dedupeKey: wide.dedupeKey });
+      if (wide) pushToast({ text: wide.text, action: wideNoticeAction(wide), dedupeKey: wide.dedupeKey, kind: "warn", ttlMs: SYNC_NOTICE_TTL_MS });
       return;
     }
     const field = KIND_TO_FIELD[kind];
@@ -9499,8 +9555,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // ACTIVE section (set via "Design cross-section..." in the width flyout) applies to every road
     // drawn until cleared. Neither present → the plain single-width road exactly as before.
     const xsection = (seed && seed.xsection) || roadXSection || null;
-    const travelW = xsection ? Math.max(1, curbToCurbWidth(xsection))
-      : seed && +seed.travelW > 0 ? +seed.travelW : (roadWidth !== "free" && +roadWidth > 0 ? +roadWidth : 24);
+    const { travelW } = roadDrawSpec({ roadWidth, xsection, seed, curbToCurb: curbToCurbWidth });
     const roadClass = seed && seed.roadClass ? seed.roadClass : DEFAULT_ROAD_CLASS;
     const defR = classDefaultRadius(roadClassOf(settings, roadClass));
     const vtx = raw.map((_, i) => (i === 0 || i === raw.length - 1) ? {} : { treatment: "arc", radius: defR });
@@ -9920,6 +9975,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const o = sheetOverlays.find((x) => x.id === id);
     if (!o || o.locked) return;
     e.stopPropagation();
+    // A double-click (reconstructed from two presses — pointer capture eats the native dblclick) opens the Overlays panel.
+    if (isDoubleTap(e, `reference:${id}`, selOverlay === id)) { featureDoubleAction({ kind: "reference", id }, e); return; }
     const fp = p2f(e.clientX, e.clientY);
     setSel(null); setSelOverlay(id);
     drag.current = { mode: "moveSheetOverlay", id, fx: fp.x, fy: fp.y, ox: o.x, oy: o.y, ...startGate(e) };
@@ -10357,10 +10414,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // placeholder even though its bytes sit in IndexedDB. The patch is safe across re-runs (it only fills an
     // overlay that's still present and still src-less), so no `cancelled` flag is needed.
     (async () => {
-      for (const o of missing) {
+      // Read every local IndexedDB copy at once (not one after another) so several overlays on a plan
+      // fill in together instead of queueing; a failed read just means "no local copy" for that one.
+      const localCopies = await Promise.all(missing.map((o) => (o.idbKey && idbAvailable() ? Promise.resolve(idbGet(o.idbKey)).catch(() => null) : null)));
+      for (const [mi, o] of missing.entries()) {
         try {
-          let cached = null;
-          if (o.idbKey && idbAvailable()) cached = await idbGet(o.idbKey); // B474 — local IndexedDB cache first (fast, offline)
+          let cached = localCopies[mi] || null; // B474 — local IndexedDB cache first (fast, offline)
           if (cached) { setSheetOverlays((arr) => arr.map((x) => (x.id === o.id && !x.src ? { ...x, src: cached } : x))); continue; }
           const key = o.storageKey || "";
           let res = { data: null, missing: false }; // B785 — discriminated: { data, missing } so we know WHY a fetch failed
@@ -10462,6 +10521,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * forth costs none. What is retained is the encoded PNG blob (~3.5 MB), never the decoded
    * texture; the cache is LRU-bounded per overlay and every eviction revokes its URL. */
   const [hiresById, setHiresById] = useState({});     // id → hi-res object URL (render override only; never persisted)
+  /* A colour picked off the screen snaps to the colour really drawn there (B2671419, Michael's overlay match): the
+   * eyedropper copies the screen's raw pixel, which drifts on any screen that is not plain sRGB. The planner tells the
+   * one native colour input what is on screen (`shared/ui/screenColor.js`); overlay palettes decode once per source. */
+  const screenColorRef = useRef(null);
+  screenColorRef.current = { overlays: sheetOverlays, els, parcels, markups };
+  useEffect(() => { warmOverlayPalettes(sheetOverlays); }, [sheetOverlays]);
+  useEffect(() => setScreenColorSource(() => plannerScreenColors(screenColorRef.current)), []);
   const hiresRef = useRef({});                         // id → { key, url, scale, page, knockout } — what is DISPLAYED
   const hiresCache = useRef(new Map());                // `${id}|${key}` → { url, revoke, at } — every rung still held (LRU)
   const hiresBusy = useRef(new Set());
@@ -10648,7 +10714,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const killed = killSetWithChildren(stateRef.current.els, [id]); // B556/NEW-1 — tombstone the WHOLE cascade (court → its trailer → its buffer), not just `id`
     setEls((a) => {
       const el = a.find((x) => x.id === id);
-      let next = removeWithChildren(a, [id]);
+      let next = removeWithChildren(detachBeyondRemovedWallCourts(a, [id]), [id]);   // an end-wall court's trailer / buffer / road stay put, untied
       const b = el && a.find((x) => x.id === el.attachedTo);
       // NEW-3 — deleting the sidewalk pulls the side parking back FLUSH against the wall (its
       // clearance is derived from whatever strip is actually there, so removing one closes the gap).
@@ -10808,7 +10874,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const c = ZONE_CATALOG[key]; if (!c) return;
     const { dockSides } = dockSidesOf(b);
     const isDock = dockSides.includes(side);
-    if (c.sides === "dock" && !isDock && key !== "trailer") return;   // B2268801 — trailer parking is offered on rear / end walls too
+    if (c.sides === "dock" && !isDock && key !== "trailer" && key !== "court") return;   // B2268801 — trailer parking is offered on rear / end walls too; a truck court too (wallCourt)
     if (c.sides === "nondock" && isDock) return;
     if (key === "sidewalk") { addSidewalkSide(b, side); return; }
     // NEW-1 (2026-11-04) — parking on a non-dock wall: the first field, else ONE MORE ROW through the same ladder as the
@@ -10831,12 +10897,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const depth = key === "road" ? (catalogDepthDefault("road", settings) + 2 * (+settings.roadCurb || CURB)) : catalogDepthDefault(key, settings);
       const [nx, ny] = SIDE_N[side]; const isH = ny !== 0;
       const outer = sideOuterPerp(a, b, side);
-      const off = rot2(nx * (outer + depth / 2), ny * (outer + depth / 2), b.rot);
+      // A court is dropped AT the wall face so it sorts ahead of every other flush layer; the repack below packs it against what is inboard and moves the rest out.
+      const startPerp = key === "court" ? (isH ? b.h : b.w) / 2 - depth / 2 : outer;
+      const off = rot2(nx * (startPerp + depth / 2), ny * (startPerp + depth / 2), b.rot);
       // B2268801 — the new layer runs the LENGTH and POSITION of the layer just inboard of it (the outermost layer already
       // on this wall); the first layer against the wall, or one after a full-length layer, runs the whole wall. Depth
       // is the layer's own default, never copied. Only the layer's own box and its three extent keys are written.
       const span = sidewalkSpanForBumps(b, side, bumpsOfHost(a, b));
-      const prev = wallOutermostExtent(a, b, side);
+      // A truck court opens at the HEAD of the wall's flush layers (ahead of trailer parking / buffer / road) and runs the whole wall.
+      const prev = key === "court" ? null : wallOutermostExtent(a, b, side);
       const ext = prev || { run: span.run, alongShift: span.alongShift };
       const along = ext.run;
       const shiftOff = rot2(isH ? ext.alongShift : 0, isH ? 0 : ext.alongShift, b.rot);
@@ -10844,11 +10913,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         ? { id: uid(), type: "trailer", wallTrailer: true, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: along, h: depth,
             rot: ((b.rot + (isH ? 0 : 90)) % 360 + 360) % 360, attachedTo: b.id, stackSide: side,
             cfg: { trailerW: settings.trailerW || OPP_TRAILER_W, trailerL: depth, trailerAisle: 0, single: true } }
-        : { id: uid(), type: c.elType, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: isH ? along : depth, h: isH ? depth : along, rot: ((b.rot % 360) + 360) % 360, attachedTo: b.id, stackSide: side, ...(c.tag || {}) };
+        : { id: uid(), type: c.elType, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: isH ? along : depth, h: isH ? depth : along, rot: ((b.rot % 360) + 360) % 360, attachedTo: b.id, stackSide: side, ...(c.tag || {}), ...(key === "court" ? { wallCourt: true } : {}) };
       if (key === "road") { z.travelW = catalogDepthDefault("road", settings); z.curb = (+settings.roadCurb || CURB); }
       const keys = extentFieldsFor(ext, span);
       Object.keys(keys).forEach((k) => { if (keys[k] !== undefined) z[k] = keys[k]; });
-      return [...a, z];
+      return key === "court" ? repackFlushBeyond([...a, z], b, side) : [...a, z];
     });
     setSel({ kind: "el", id: b.id });
   };
@@ -11064,7 +11133,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // on-canvas text editor — a road's inline label is edited only in the Properties panel's "Inline
     // label" field, per the owner rule). Pointer capture eats the DOM dblclick, so we reconstruct the
     // double-tap here. Groups keep single-click = select-whole-group (drill-in stays in onElDouble).
-    if (!el.groupId && !el.locked && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
+    if (!el.groupId && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
       featureDoubleAction({ kind: "el", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -11425,7 +11494,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
        Routing it through the shared gesture is the general rule this file now enforces: chrome that
        paints above content and stops propagation either gates on its own object being selected, or
        forwards the press to `isDoubleTap` on the underlying feature. */
-    if (!el.groupId && !el.locked && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
+    if (!el.groupId && isDoubleTap(e, id, sel?.kind === "el" && sel.id === id)) {
       featureDoubleAction({ kind: "el", id }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
@@ -11564,6 +11633,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     e.stopPropagation();
     const el = els.find((x) => x.id === id);
     if (!el) return;
+    // Owner 2026-12-16 ("a street adjacent to the building, like on the end wall, I can't extend it further than the end wall itself"):
+    // a road BONDED to a building (a dock-chain road, or a rear / end wall road) is a wall layer, not a free two-point line. Its end
+    // circle is the SAME along-the-wall edge drag every other wall layer uses (`edgeResize` → refitChildren stamps the dragged run,
+    // `alongPast` when it passes the corner), so only the grabbed end moves and the run survives the relayout. The free angle+length
+    // drag below wrote the box straight into the plan, which the wall relayout then pulled back to the wall ("snaps back").
+    if (!isCenterlineRoad(el) && !el.points && (el.attachedTo || el.prevZone)) { startEdgeResize(e, id, which === "a" ? -1 : 1, 0); return; }
     const ends = roadEndsF(el);
     const fixed = which === "a" ? ends[1] : ends[0]; // pivot on the opposite end
     drag.current = { mode: "roadEnd", id, fixed, ...startGate(e, { rebase: false }) };
@@ -11783,6 +11858,39 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (cfg[key] === (el.cfg ? el.cfg[key] : undefined)) return;
     pushHistory();
     setEls((a) => a.map((x) => (x.id === id ? { ...x, cfg } : x)));
+  };
+  /* Trailer parking panel (option A, owner 2026-12-16) — ONE writer for Rows / Stall depth / Drive lane on any rectangular
+   * trailer row. The overall depth is rebuilt from the three (lib/trailerPanel.js), so it can never disagree with them.
+   * A dock-chain row edits its zone fields and the wall is relaid (same path as the building panel's Rows); a free row or a
+   * rear / end wall row grows on its OUTWARD edge (away from its building, like car parking) and a wall row repacks what is
+   * beyond it. One undo frame each. A value under the sanity floor is refused out loud. */
+  const setTrailerShape = (el, change) => {
+    if (!el || el.points || el.type !== "trailer") return;
+    const dflt = Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60;
+    const refuse = () => flashWarn(`⚠ Stall depth needs a number of at least ${TRAILER_FIELD_MIN.trailerL}′ — left as it was`);
+    if (isChainTrailer(el)) {
+      const patch = chainTrailerPatch(el, change, dflt);
+      if (!patch) { refuse(); return; }
+      const b = els.find((x) => x.id === el.attachedTo && !x.points);
+      const side = b && zoneSideOf(els, el);
+      if (!b || !side) { flashWarn("⚠ Couldn't find the dock wall this trailer parking belongs to — left as it was"); return; }
+      pushHistory();
+      setEls((a) => relayoutSide(a.map((x) => (x.id === el.id ? applyZonePatch(x, patch) : x)), b, side));
+      return;
+    }
+    const p = freeTrailerPatch(el, cfgOf(el), change, dflt);
+    if (!p) { refuse(); return; }
+    if (Math.abs(p.h - el.h) < 1e-9 && JSON.stringify(p.cfg) === JSON.stringify(el.cfg || {})) return;
+    const host = el.attachedTo ? els.find((x) => x.id === el.attachedTo && !x.points) : null;
+    let outSign = 1;
+    if (host) { const yAxis = rot2(0, 1, el.rot); outSign = (yAxis.x * (el.cx - host.cx) + yAxis.y * (el.cy - host.cy)) >= 0 ? 1 : -1; }
+    const off = rot2(0, outSign * (p.h - el.h) / 2, el.rot);
+    const side = host && host.type === "building" && isWallTrailer(el) ? (el.stackSide || sideOfKid(host, el)) : null;
+    pushHistory();
+    setEls((a) => {
+      const next = a.map((x) => (x.id === el.id ? { ...x, cfg: p.cfg, h: p.h, cx: x.cx + off.x, cy: x.cy + off.y } : x));
+      return side ? repackFlushBeyond(next, host, side) : next;
+    });
   };
   const toggleParcelLock = (id) => {
     pushHistory();
@@ -12138,7 +12246,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     ? computeRequiredDetention({ ...detReqInputsCo, authorityId: null })
     // NEW-1 (Georgia) — no modeled Georgia criteria: the guard's named "not available in Georgia yet"
     // carrier, regardless of whatever the (Texas-shaped) drainage context resolved.
-    : siteStateId === "GA" || siteStateId === "TN" || siteStateId === "CA" || siteStateId === "OH" || isNjNyState(siteStateId) // NEW-1 (Ohio) — NEW-1 (California; New Jersey + New York) — same carrier, "not available in <State> yet"
+    : isOtherState(siteStateId) // NEW-1 (Ohio) — NEW-1 (California; New Jersey + New York) — same carrier, "not available in <State> yet"
     ? computeRequiredDetention({ ...detReqInputs, authorityId: null })
     : drainCtxData && siteSqft > 0 && drainAuthorityId
       ? computeRequiredDetention({ ...detReqInputs, authorityId: drainAuthorityId })
@@ -12146,7 +12254,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         ? { ...computeRequiredDetention({ ...detReqInputs, authorityId: null }), governingCounty: drainCountyUnmodeled }
         : null;
   // A boundary straddle leaves primary null — compute EVERY candidate, labeled (never default).
-  const detReqCandidates = siteStateId !== "CO" && siteStateId !== "GA" && siteStateId !== "TN" && siteStateId !== "CA" && siteStateId !== "OH" && !isNjNyState(siteStateId) && drainCtxData && siteSqft > 0 && !drainAuthorityId && drainCtxData.authority?.ambiguous?.length
+  const detReqCandidates = siteStateId !== "CO" && !isOtherState(siteStateId) && drainCtxData && siteSqft > 0 && !drainAuthorityId && drainCtxData.authority?.ambiguous?.length
     ? drainCtxData.authority.ambiguous[0].candidates.filter(Boolean).map((aid) => ({ aid, r: computeRequiredDetention({ ...detReqInputs, authorityId: aid }) }))
     : null;
   // Tier + regime need flood facts — a FAILED flood query is an unknown, never "clean".
@@ -13823,7 +13931,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const ring = ringOf(b);
       if (!ring || ring.length < 3) return null;
       const areaSf = b.points ? polyArea(b.points) : (b.w || 0) * (b.h || 0);
-      const courtSf = els.reduce((s, x) => s + (x.attachedTo === b.id && (x.truckCourt || x.forCourt) ? (x.points ? polyArea(x.points) : (x.w || 0) * (x.h || 0)) : 0), 0);
+      const courtSf = els.reduce((s, x) => s + (x.attachedTo === b.id && (x.truckCourt || x.forCourt || x.wallCourt) ? (x.points ? polyArea(x.points) : (x.w || 0) * (x.h || 0)) : 0), 0);
       return { id: b.id, name: (b.name && String(b.name).trim()) || `Building ${bNums.get(b.id) ?? ""}`.trim(), areaSf, courtSf, ring };
     }).filter(Boolean);
     const parcelsIn = parcels
@@ -14692,6 +14800,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return holds - counts > 0.05 * CF_PER_ACFT && !p.inTrigger;
     }),
     req: detReq, reqCandidates: detReqCandidates,
+    stateAuthorities: isOtherState(siteStateId) ? stateDetentionAuthorities(jurBadge, siteStateId) : null, // one row per authority, "criteria not yet in Planyr" (every state but TX / CO)
     // NEW-8 — the Colorado regime rides the bag like every other fact the panel renders, so the
     // detail chain reads it from `d` rather than closing over the component body.
     coRegime, siteStateId,
@@ -15122,7 +15231,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           ? `ETJ boundaries: ${layerVintage("jur_etj") || "vintage unknown"}. ETJs shrink as landowners opt out (SB 2038) — screening only, verify before relying on an ETJ answer.`
           : null;
         // B689905 — carried through so the tooltip never claims a parcel that isn't there.
-        const badge = { ...b, ageMs: j.ages?.county ?? j.ages?.city ?? j.ages?.etj ?? null, sourceName: jurisdictionSourceName(b.state), etjNote, parcelBased: hasParcel };
+        const badge = { ...b, ageMs: j.ages?.county ?? j.ages?.city ?? j.ages?.etj ?? null, sourceName: jurisdictionSourceName(b.state, b.tiger), etjNote, parcelBased: hasParcel };
         /* NEW-2 — CACHE ONLY A RESOLVED ANSWER. This cache is keyed on parcel geometry and lives for
          * the session, so caching a badge whose ETJ lookup failed pinned that site to "couldn't
          * check" until a reload, on a source measured flaky at exactly this. An unresolved badge is
@@ -15825,6 +15934,23 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (a > 90) a -= 180;            // normalize to [-90,90] for readability
     return a;
   };
+  /* B2671413 — a rectangular trailer row's label always runs ALONG the row (kept upright), whatever its rotation: a label
+     left level on an angled row crossed its edges even when it was short enough to fit along it. A polygon zone stays level. */
+  const trailerLabelRot = (el) => {
+    if (!el || el.points) return 0;
+    let a = (el.rot || 0) + (el.w >= el.h ? 0 : 90);
+    a = ((a % 180) + 180) % 180;
+    if (a > 90) a -= 180;
+    return a;
+  };
+  // B2671413 — a trailer candidate's font (sized for the ONE line it will show: the full message when there is one, not a
+  // two-line stack), its along-the-row rotation, and, for a rectangular row, its OWN frame (length along, depth across) so
+  // fit is judged at any rotation. A polygon zone keeps the axis-aligned test (strip null).
+  const trailerCandSetup = (el, flat, oneLine, poly, rppf) => ({
+    ...trailerLabelFont(el, oneLine ? [oneLine] : flat, poly),
+    rot: trailerLabelRot(el),
+    strip: poly ? null : { long: Math.max(el.w, el.h) * rppf, short: Math.min(el.w, el.h) * rppf },
+  });
   // B195: a trailer-parking label is sized as a FRACTION of the strip's real-world extent (feet)
   // → screen px via view.ppf, so it scales WITH the area on zoom and stays inside the strip by
   // construction. (The screen-space `fs` below is floored at ls≥0.34, so it stayed ~constant while
@@ -15875,7 +16001,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const dupKey = `${el.type}@${Math.round(fc.x / 12)},${Math.round(fc.y / 12)}`;
     if (seenLabels.has(dupKey)) continue; // same type stacked at (nearly) the same spot
     seenLabels.add(dupKey);
-    let lines, pondAdd = null, keepLine = null;
+    let lines, pondAdd = null, keepLine = null, oneLine = null, trailerInfo = null;
     if (el.type === "sidewalk" || el.type === "landscape") {
       // e.g. "5′ Sidewalk" / "15′ Buffer" / "5′ Landscape" — width only, no sf / length
       const name = el.buffer ? "Buffer" : el.type === "landscape" ? "Landscape" : "Sidewalk";
@@ -15972,7 +16098,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const count = poly ? estTrailers(area, tc) : (metrics.trimmedCounts && metrics.trimmedCounts.get(el.id)) ?? trailerStalls(el.w, el.h, tc).count;   // NEW-1 (2026-11-24) — a road-trimmed row counts only the trailers it keeps
         // NEW-1 — the COUNT is the line a too-shallow row keeps (keepLine): a 50′ row used to lose its count
         // first and read as unlabelled beside the deeper row under it.
-        ({ lines, keepLine } = trailerRowLabel({ depthFt: tc.trailerL, count, est: poly, name, rowDepths: poly ? null : tc.trailerRowDepths }));
+        // 2026-12-16 — a single row IS its own depth (trailerStallDepthOf): a row dragged to 45′ reads 45′, never a stale 50′.
+        ({ lines, keepLine, oneLine } = trailerRowLabel({ depthFt: trailerStallDepthOf(el, tc), count, est: poly, name, rowDepths: poly ? null : tc.trailerRowDepths }));
+        /* B2671413 (owner, 2026-12-16: "the 45 foot trailer parking label … is getting out into the truck court … we can just
+           put this all in one line") — a trailer label is ONE line: the whole message, else the count alone; never the two-line
+           stack, which was taller than a row is deep and hung off it. */
+        lines = [lines[1]]; keepLine = 0;
+        trailerInfo = { count, est: poly, depth: trailerStallDepthOf(el, tc), name };
       } else {
         lines = [name];
         if (showAreas) lines.push(`${f0(area)} SF`);        // sf is an AREA line — drop with areas off
@@ -16000,13 +16132,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // in place rather than floating outside). stripLabelRot reads the candidate's own char width.
     let cfs = fs, clh = lh, ccharW = charW, noLeader = false;
     const flat = inlineLines(lines); // plain strings for the two consumers that measure text directly
-    if (el.type === "trailer") { ({ fs: cfs, lh: clh, charW: ccharW } = trailerLabelFont(el, flat, poly)); noLeader = true; }
+    // B2671413 — every trailer-only decision lives in trailerCandSetup (its own function) so this loop body gains no new
+    // branches: react-hooks/rules-of-hooks walks every code path of the component, and each fork here multiplies them.
+    let stripFit = null, crot;
+    if (el.type === "trailer") {
+      ({ fs: cfs, lh: clh, charW: ccharW, strip: stripFit, rot: crot } = trailerCandSetup(el, flat, oneLine, poly, rppf)); noLeader = true;
+    } else crot = stripLabelRot(el, flat, ccharW, rppf);
     // NEW-1 — a POLYGON element hands the shared fit ladder its real ring, so "does the label fit"
     // is answered against the interior that exists rather than a bounding box that overstates it,
     // and the label may slide within that interior to clear an obstacle. A pond is additionally
     // `mustLabel`: it may never end a frame unnamed (see lib/labelFitLadder's header).
     const ringOpts = poly ? { ring: el.points, ringOrigin: fc, ringPpf: rppf } : null;
-    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: stripLabelRot(el, flat, ccharW, rppf), fs: cfs, lh: clh, charW: ccharW, textW: textWidths(lines, cfs), noLeader, keepLine, carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
+    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: crot, fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, noLeader, keepLine, strip: stripFit, noSpill: el.type === "trailer", hideOverflow: el.type === "trailer", carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
     if (pondAdd) {
       // B157: the added-detention label, seated on the thickest part of the NEW ground.
       // Rides the SAME LOD/collision pool (its own label id) — not a parallel renderer.
@@ -16171,7 +16308,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   });
 
   const labelShow = layoutLabels(
-    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel })),
+    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, oneLine: d.oneLine, strip: d.strip, noSpill: d.noSpill, hideOverflow: d.hideOverflow, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel })),
     // A measurement's summary chip joins the parcel badges as an immovable obstacle, so an element
     // label yields around it. B1147's fit ladder still guarantees a `mustLabel` element (a pond) an
     // outside placement, so seeding these can shorten or relocate a label but never blank one.
@@ -16213,8 +16350,32 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // Is there aerial imagery under the labels (live tiles, or a pinned map-captured picture)? Picks
   // the label halo: reverse/dark over imagery, white on plain paper (lib/labelHalo.js).
   const labelsOnAerial = showAerial && (basemapOn || !!mapRef);
+  /* NEW-1 (2026-12-16) — STACKED TRAILER ROWS. When back-to-back rows cannot both be named (their centres are closer
+     * than a label is tall), the engine hid one and the pair read as one row with one name. Name the pair ONCE
+     * instead, seated on the seam between them, with the TOTAL and "2 rows" — never a silently missing label. */
+  const stackGroups = trailerStackGroups(labelCands.filter((c) => c.trailerInfo && c.el).map((c) => c.el));
+  const candById = new Map(labelCands.map((c) => [c.lid, c]));
+  const foldStack = (d, place) => {
+    const ids = stackGroups.get(d.lid);
+    if (!ids || !d.trailerInfo) return place;
+    const members = ids.map((id) => candById.get(id));
+    if (members.some((m) => !m || !m.trailerInfo)) return place;            // a member is off screen / unlabelled: leave it be
+    if (members.every((m) => labelShow.get(m.lid))) return place;            // every row got its own label: nothing to fold
+    const rep = members.find((m) => labelShow.get(m.lid));
+    if (rep !== d) return null;                                              // one label stands for the stack
+    const total = members.reduce((n, m) => n + m.trailerInfo.count, 0);
+    const depths = [...new Set(members.map((m) => Math.round(m.trailerInfo.depth)))];
+    const st = trailerStackLabel({ depths, count: total, est: members.some((m) => m.trailerInfo.est), name: d.trailerInfo.name, rows: members.length });
+    let lns = place.lines.length >= 2 ? st.lines : (place.rung === "oneline" ? [st.oneLine] : [st.lines[1]]);
+    // B2671413 — the stack's one line is longer than the row's own; if it would run past the row's ends, say the total alone.
+    if (lns.length === 1 && d.strip && String(lns[0]).length * d.charW > d.strip.long) lns = [st.lines[1]];
+    if (lns.length === 1 && d.strip && String(lns[0]).length * d.charW > d.strip.long) return null;
+    const cx = members.reduce((n, m) => n + m.c.x, 0) / members.length, cy = members.reduce((n, m) => n + m.c.y, 0) / members.length;
+    return { ...place, lines: lns, x: cx, y: cy };
+  };
   const labelEls = labelCands.map((d) => {
-    const place = labelShow.get(d.lid);
+    const rawPlace = labelShow.get(d.lid);
+    const place = d.trailerInfo ? (rawPlace ? foldStack(d, rawPlace) : null) : rawPlace;
     if (!place) return null; // hidden this frame to avoid overprinting a higher-priority label
     const { lines, x, y, leader, rot } = place;
     // Per-candidate metrics (B195: a trailer label is world-scaled, so it has its own fs/lh);
@@ -16278,7 +16439,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           // A GROUPED or LOCKED element is the one case startMoveEl does not pair a double-tap for,
           // so the label keeps pairing it here; every other element pairs inside startMoveEl itself
           // (same key, same wasSel) — asking twice would eat the pair.
-          if ((d.el.groupId || d.el.locked) && isDoubleTap(e, d.el.id, wasSel)) { featureDoubleAction({ kind: "el", id: d.el.id }, e); return; }
+          if (d.el.groupId && isDoubleTap(e, d.el.id, wasSel)) { featureDoubleAction({ kind: "el", id: d.el.id }, e); return; }
           // NEW-2 (2026-10-11) — A PRESS ON A LABEL IS A PRESS ON ITS ELEMENT. This handler used to
           // select and stop there, so a press that began on the sf label and dragged moved nothing
           // (the label stops the event, and nothing else armed the move). It now hands the press to
@@ -16396,6 +16557,33 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // decides whether this control may exist is DERIVED from its outer width (the placed feature is
   // never smaller on screen than the control that places it). Hardcoding them here again is what
   // would let the threshold and the real control drift apart.
+  /* ⛔ B912 × NEW-5 — AN ACTION CONTROL THAT PRESS 1 MOUNTED MUST NOT EAT PRESS 2 (CHROME-NEVER-EATS-A-PRESS, clauses 4 and 6).
+   * Since NEW-5 (2026-10-30, lib/buildingButtons.js) a selected building's "+ / −" pair sits OUTSIDE each wall at its middle — exactly where
+   * the building's own dimension number sits once it is slid to the end of the footprint (B592's clamp). Press 1 on that number selects the
+   * building, which mounts the pair right under the still cursor; press 2 then landed on the green "+" and ADDED a sidewalk to that wall
+   * (`growEmployeeSide`), so a double-click on the number edited the plan instead of opening its length editor. The rule: when THIS press
+   * is the second half of a double-click whose first half landed on a FEATURE (the shared `lastTapRef`, same point, inside the native
+   * budget) — and NOT on an action control (`gestureActionRef` empty: two presses of the same "+" stay two presses of it, B1342704) — the
+   * control does nothing and the press goes to what lies beneath it: a dimension number gets its own double-tap (`onDimNumberDown`),
+   * anything else the root's own double-click resolution (`onBgDouble`). A single press on the control is untouched. */
+  const actionPressEndsFeatureDouble = (e) => {
+    if (gestureActionRef.current) return false;
+    const prev = lastTapRef.current;
+    if (!prev || prev.id == null) return false;
+    return pairsWithLastTap(prev, { id: prev.id, t: tapTime(e), x: e.clientX, y: e.clientY });
+  };
+  const forwardFeatureDouble = (e) => {
+    const stack = hitStackAt(e.clientX, e.clientY);
+    const under = stack.find((en) => !en.handle && en.feature);
+    if (under && under.dim && under.feature.startsWith("el:")) { onDimNumberDown(e, under.feature.slice(3)); return; }
+    onBgDouble(e);   // the ONE root resolution (same anchor/options as the native dblclick and the E2E hook)
+  };
+  const actionPress = (e, act) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    if (actionPressEndsFeatureDouble(e)) { forwardFeatureDouble(e); return; }
+    act();
+  };
   /* NEW-1 (B1342704) — THESE THREE GLYPHS ARE ACTION BUTTONS, NOT DRAG GRIPS, so the handle-layer
    * transparency rule (CHROME-NEVER-EATS-A-PRESS / featureTarget.js's B233153 rule) is the WRONG
    * rule for them. A resize/rotate/vertex grip does nothing on its own — it only carries a drag —
@@ -16419,7 +16607,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * header in featureTarget.js for the measured trace. */
   const featNode = (key, pos, exists, color, addTitle, onAdd, onRemove, r = FEAT_CTRL_R) => (
     <g key={key} data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); exists ? onRemove() : onAdd(); }}
+      onPointerDown={(e) => actionPress(e, () => (exists ? onRemove() : onAdd()))}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{exists ? "Remove this — click to subtract" : addTitle}</title>
       <circle cx={pos.x} cy={pos.y} r={r} fill={exists ? "#b91c1c" : color} stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16433,7 +16621,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // the building, not a single toggle that hides the "+" once something's there.
   const glyphPlus = (cx, cy, color, r, title, onClick) => (
     <g data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
+      onPointerDown={(e) => actionPress(e, onClick)}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{title}</title>
       <circle cx={cx} cy={cy} r={r} fill={color} stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16443,7 +16631,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   );
   const glyphMinus = (cx, cy, r, title, onClick) => (
     <g data-el-action="1" style={{ cursor: "pointer" }}
-      onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
+      onPointerDown={(e) => actionPress(e, onClick)}
       onDoubleClick={(e) => e.stopPropagation()}>
       <title>{title}</title>
       <circle cx={cx} cy={cy} r={r} fill="#b91c1c" stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16485,7 +16673,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const r = RAMP_BTN_R;
     return (
       <g key={key} data-el-action="1" data-ramp-add="1" style={{ cursor: "pointer" }}
-        onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onClick(); }}
+        onPointerDown={(e) => actionPress(e, onClick)}
         onDoubleClick={(e) => e.stopPropagation()}>
         <title>{title}</title>
         <circle cx={cx} cy={cy} r={r} fill="#475569" stroke="#ffffff" strokeWidth={FEAT_CTRL_STROKE} />
@@ -16877,10 +17065,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // ACTIVE parcel is selected (an inactive parcel's anchored chrome is hidden — B213).
   const SETBACK_RUN_TOL_DEG = 7; // an edge within ±7° of the run's first edge stays in the run
   const PARCEL_DIM_MIN_SEP_PX = 44; // NEW-2: min on-screen spacing between two side-length numbers
-  /* NEW-2 — how much wider the dark CASING is than the line it sits under, in the same weight
-     units as pc.weight (so it scales with zoom exactly like the line does). Just enough to read
-     as a halo on a busy aerial; any more and the boundary starts reading as a double line. */
-  const PARCEL_CASING_W = 1.4;
+  /* NEW-2 — the dark CASING under a parcel line is `casingWidth(weight)` (lib/parcelLook.js): a halo that shrinks with a
+     thin line and never exceeds the old +1.4, so it reads on a busy aerial without making a thin line look heavy. */
   const selParcel = sel?.kind === "parcel" && !selHiddenNow ? parcels.find((p) => p.id === sel.id) : null;
   const selRuns = (selParcel && selParcel.active !== false) ? edgeRuns(selParcel.points, SETBACK_RUN_TOL_DEG) : null;
   // Screen anchors for a run's fanned labels (B215): the boundary/run-length dimension sits
@@ -17064,13 +17250,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     return <g>{decimatedHandles(el.points, on).map((h) => vtxRect(`epv${h.i}`, { x: h.x, y: h.y }, on(h.i), "move", (e) => startElVertex(e, el.id, h.i)))}</g>;
   })();
 
-  // B848720 — grow a SCREEN-SPACE ring outward by SEL_OUTLINE_GAP_PX before drawing the
-  // selection outline over it, so the outline can never trace the exact same path as the
-  // element's own (possibly user-recoloured, via elStyle's el.stroke override) boundary
-  // stroke. Falls back to the un-grown ring when there aren't enough vertices to offset
-  // (n<3) or the construction degenerates — an outline one step late beats none at all.
-  const outlineRing = (screenPts) => (screenPts.length >= 3 ? (outsetPolygon(screenPts, SEL_OUTLINE_GAP_PX) || screenPts) : screenPts);
-
   // B619 — the ONE thin blue selection outline for a selected element (never recolors the element
   // itself). Covers rect (rotated corners), polygon (its ring), AND locked elements — the single
   // place the outline lives, so it can't double up with handleNodes/elPolyHandles. Roads are linear
@@ -17090,12 +17269,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         if (pts.length < 2) return null;
         return <polyline data-export="skip" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={2} strokeOpacity={0.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />;
       }
-      const rc = outlineRing(elCorners(el).map(f2p));
-      return <polygon data-export="skip" points={rc.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1.25} pointerEvents="none" />;
+      const rc = elCorners(el).map(f2p);
+      return <polygon data-export="skip" data-sel-outline="el" points={rc.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
     }
+    /* B2671407 (owner, 2026-12-16: "we can just use the boundary of the truck court … as opposed to creating a
+       new outer rectangle") — a selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, through the very corners its
+       grips sit on, so the outline and the grips read as one shape. The B848720 outward gap made a second rectangle
+       a few pixels outside the element with the grips hanging inside it; it stays for MARKUPS only (markupHandles),
+       whose user-coloured outline it was made for. A multi-selection already hugs the footprint (selectionRingFeet). */
     const pts = el.points ? el.points.map(f2p) : elCorners(el).map(f2p);
     if (!pts || pts.length < 2) return null;
-    return <polygon data-export="skip" points={outlineRing(pts).map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1} pointerEvents="none" />;
+    return <polygon data-export="skip" data-sel-outline="el" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
   })();
 
   // Bluebeam-style editing chrome on a selected markup (select tool):
@@ -17297,6 +17481,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           // docs/incidents/INCIDENT-2026-08-13-shared-asset-delete.md) was the References panel's own ✕ —
           // the canvas placeholder gave no hint that existed, so an unrecoverable reference read as a
           // permanently-stuck error with no way out except re-adding a file the owner may not have.
+          // Michael 2026-12-16 — while the raster is genuinely in flight draw NOTHING loud: no white
+          // fill, no dashed selection-style outline, no text. Just a hairline outline and a small
+          // spinner in the corner, never interactive (a terminal failure below still offers re-add).
+          if (ovLoading) {
+            const sx = tl.x + 14, sy2 = tl.y + 14;
+            return (<g data-export="skip" data-overlay-loading={o.id} pointerEvents="none">
+              <rect x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke={PAL.muted} strokeOpacity={0.35} strokeWidth={1} />
+              <path d={`M ${sx + 7} ${sy2} A 7 7 0 0 1 ${sx} ${sy2 + 7}`} fill="none" stroke={PAL.muted} strokeOpacity={0.6} strokeWidth={2} strokeLinecap="round">
+                <animateTransform attributeName="transform" type="rotate" from={`0 ${sx} ${sy2}`} to={`360 ${sx} ${sy2}`} dur="0.9s" repeatCount="indefinite" />
+              </path>
+            </g>);
+          }
           return (<g data-export="skip"
             /* NEW-1 (B1253248) — this broken-reference placeholder is standalone chrome, unrelated
                to any element, and was interactive regardless of tool: a placement click that landed
@@ -17354,24 +17550,24 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const H = o.imgH * sy * rppf;
     const cx = tl.x + W / 2, cy = tl.y + H / 2; // the overlay's own rotation pivot (the full image centre) — the group transform below
     // NEW-2 — the chrome fits the VISIBLE region: the crop rect (poly crop → its bounding box), the whole image when uncropped.
-    const vf = visibleFrame(o);
-    const w = vf.w * o.ftPerPx * rppf, h = vf.h * sy * rppf;
-    tl.x += vf.x * o.ftPerPx * rppf; tl.y += vf.y * sy * rppf;
-    const vcx = tl.x + w / 2; // visible-region centre x (the rotate handle's anchor)
+    // 2026-12-16 — a polygon crop's outline IS the polygon; scale grips sit on its own vertices; the knob hangs off its top vertex.
+    const ch = visibleChromePx(o);
+    const toS = (q) => ({ x: tl.x + q.x * o.ftPerPx * rppf, y: tl.y + q.y * sy * rppf });
+    const ringS = ch.ring.map(toS), gripS = ch.grips.map(toS), topS = toS(ch.top);
     return (
       <g data-export="skip">
         <g transform={o.rotation ? `rotate(${o.rotation} ${cx} ${cy})` : undefined}>
-          <rect x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke={PAL.accent} strokeWidth={1.5} strokeDasharray="6 4" pointerEvents="none" />
+          <polygon points={ringS.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke={PAL.accent} strokeWidth={1.5} strokeDasharray="6 4" pointerEvents="none" />
           {/* B848736 — the pinned map reference never offers resize/rotate handles: it's placed
               true-to-scale and axis-aligned from the map capture (same reason its panel row hides
               Width/Rotate/"Size to view" — see renderPanelBody's isAerialRow). */}
           {!o.locked && !ovCalib && !o.fromMap && (<>
-            {[[tl.x, tl.y], [tl.x + w, tl.y], [tl.x + w, tl.y + h], [tl.x, tl.y + h]].map(([hx, hy], hi) => (
+            {gripS.map(({ x: hx, y: hy }, hi) => (
               <rect key={`hsc${hi}`} data-handle="overlay-scale" x={hx - 5} y={hy - 5} width={10} height={10} rx={2} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
                 style={{ cursor: gripCursor(hi === 0 || hi === 3 ? -1 : 1, hi < 2 ? -1 : 1, o.rotation || 0) }} onPointerDown={(e) => startScaleOverlay(e, o.id)} />
             ))}
-            <line x1={vcx} y1={tl.y} x2={vcx} y2={tl.y - 22} stroke={PAL.accent} strokeWidth={1.5} pointerEvents="none" />
-            <circle data-handle="overlay-rotate" cx={vcx} cy={tl.y - 22} r={5.5} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
+            <line x1={topS.x} y1={topS.y} x2={topS.x} y2={topS.y - 22} stroke={PAL.accent} strokeWidth={1.5} pointerEvents="none" />
+            <circle data-handle="overlay-rotate" cx={topS.x} cy={topS.y - 22} r={5.5} fill="#fff" stroke={PAL.accent} strokeWidth={1.5}
               style={{ cursor: ROTATE_CURSOR }} onPointerDown={(e) => startRotateOverlay(e, o.id)} />
           </>)}
         </g>
@@ -17418,7 +17614,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     return (
       <g data-export="skip">
         <g transform={rot ? `rotate(${rot} ${bp.x} ${bp.y})` : undefined}>
-          <rect x={bp.x - w / 2 - 2} y={bp.y - h / 2 - 2} width={w + 4} height={h + 4} rx={cr + 2} ry={cr + 2} fill="none" stroke={SEL_BLUE} strokeWidth={1.25} pointerEvents="none" />
+          {/* B2671407 — the outline is the box's OWN edge (through its corner grips), not a ring grown around it. */}
+          <rect data-sel-outline="callout" x={bp.x - w / 2} y={bp.y - h / 2} width={w} height={h} rx={cr} ry={cr} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />
         </g>
         {!c.locked && (<>
           <line x1={topMid.x} y1={topMid.y} x2={rotPos.x} y2={rotPos.y} stroke={SEL_BLUE} strokeWidth={1.25} />
@@ -17752,10 +17949,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // measured at 27px tall against Apple's 44px / Material's 48dp floor. `minHeight` (not just more
     // padding) is what actually guarantees the floor — a caret sibling overrides this padding to 0
     // (see the `▾` buttons below) and would otherwise stay tiny. Desktop is untouched.
-    padding: narrow ? "12px 10px" : `5px 4px 5px ${RAIL.rowPadL}px`, minHeight: narrow ? 44 : undefined,
+    // Look I: right padding 2 (was 4) so a plain row and a split row's name half are ONE shape (signature budget).
+    padding: narrow ? "12px 10px" : `5px 2px 5px ${RAIL.rowPadL}px`, minHeight: narrow ? 44 : undefined,
     fontSize: FONT_SIZE.control, borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap",
+    // Look I (owner, 2026-12-18, "ship I"): EVERY tool rests as the same filled button, whether or not
+    // it has a ▾, so Detention Pond and Easement read as the same kind of thing. A split row's two
+    // halves go transparent and the wrapper `.rail-split` carries this same fill (index.css).
     border: `1px solid ${open ? PAL.chromeMuted : "transparent"}`, fontFamily: "inherit",
-    background: active ? PAL.ember : (open ? "var(--hover-chrome)" : "transparent"),
+    background: active ? PAL.ember : (open ? "var(--hover-chrome)" : "var(--rail-tool-fill)"),
     color: active ? PAL.onAccent : PAL.chromeInk,
     fontWeight: active ? 650 : 500,
     boxShadow: "none", // NEW-1 (right rail): an armed row is one FLAT shape — no drop shadow
@@ -17914,6 +18115,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // the live app, not guessed): --font-md 11.5px text, a ~22-23px row (padding + line-height), the
   // panel-tier radius (RADIUS.lg — "a surface that CONTAINS other things"). Shared by every
   // right-click menu in the file (parcel/map/vertex/overlay/element), so the fix is one place.
+  // Look I (2026-12-18) — a menu row's setting token ("SL", "12′×53′"), pushed to the row's right end in
+  // the row's own type (same size, colour and weight as the row text; never a smaller grey tag).
+  const menuToken = { marginLeft: "auto", paddingLeft: 10, whiteSpace: "nowrap" };
   const menuItem = (on) => ({ display: "block", width: "100%", textAlign: "left", padding: "5px 10px", fontSize: FONT_SIZE.control, lineHeight: 1.15, borderRadius: RADIUS.sm, cursor: "pointer", border: "none", background: on ? PAL.accentSoft : "transparent", color: PAL.ink, fontFamily: "inherit", fontWeight: on ? 650 : 500 });
   // NEW-1 (B1239328) — the Land tab's empty-state "spelled out" add-method row: menuItem's shape
   // (used inside the ＋ Add dropdown) plus a border, since these render directly on the panel
@@ -18569,7 +18773,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const padIds = new Set(pads.map((p) => p.id));
     const out = [];
     els.filter((x) => x.attachedTo === b.id && !x.points && !x.dogEar && x.type !== "driveInRamp" && !padIds.has(x.id) && sideOfKid(b, x) === side).forEach((x) => {
-      const kind = x.type === "sidewalk" ? "sidewalk" : x.type === "landscape" ? "buffer" : x.type === "road" ? "road" : isWallTrailer(x) ? "trailer" : null;
+      const kind = x.type === "sidewalk" ? "sidewalk" : x.type === "landscape" ? "buffer" : x.type === "road" ? "road" : isWallTrailer(x) ? "trailer" : isWallCourt(x) ? "court" : null;
       if (!kind) return;
       const depth = kind === "road" ? (x.travelW ?? Math.max(1, depthOfKid(x) - 2 * (+x.curb || CURB))) : depthOfKid(x);
       out.push({ id: x.id, ids: [x.id], kind, wallKid: kind === "trailer" || undefined, fill: elStyle(x, settings).fill, depth: Math.round(depth), perp: perpOf(x) });
@@ -18616,6 +18820,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // layers outside it close in / move out through the shared flush repack.
       pushHistory();
       setEls((a) => repackFlushBeyond(a.map((x) => (x.id === el.id ? { ...x, h: nd, cfg: { ...(x.cfg || {}), trailerL: nd } } : x)), b, sides[0]));
+      return;
+    }
+    if (isWallCourt(el)) {
+      // A rear / end wall's truck court: its depth is its extent across the wall (h on a top / bottom wall, w on a left / right one);
+      // everything outside it closes in / moves out through the shared flush repack.
+      const horiz = sides[0] === "top" || sides[0] === "bottom";
+      pushHistory();
+      setEls((a) => repackFlushBeyond(a.map((x) => (x.id === el.id ? { ...x, [horiz ? "h" : "w"]: nd } : x)), b, sides[0]));
       return;
     }
     if (layer.kind === "road") {
@@ -18700,7 +18912,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const src = stateRef.current.els;
     const killed = killSetWithChildren(src, layer.ids);
     pushHistory();
-    setEls((a) => repackFlushBeyond(relayoutWallKids(relayoutAllSides(removeWithChildren(a, layer.ids), b), b), b, side));
+    setEls((a) => repackFlushBeyond(relayoutWallKids(relayoutAllSides(removeWithChildren(detachBeyondRemovedWallCourts(a, layer.ids), layer.ids), b), b), b, side));
     tombstone([...killed]);
     setSel({ kind: "el", id: b.id });
   };
@@ -19345,14 +19557,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
        B216 — correct on concave / L-shaped / flag lots, where "toward the centroid" threw a chip
        outside the lot). B1184: the step clears the PLATE, not a fixed distance, so a wide chip
        can't straddle the boundary and land on the OUTBOARD side-length dimension. */
-    const anchorForEdge = (ei, w = 22) => {
+    const anchorForEdgeAt = (ei, w, t) => {
       const a = selParcel.points[ei], b = selParcel.points[(ei + 1) % n];
       const am = f2p(a), bm = f2p(b);
-      const m = { x: (am.x + bm.x) / 2, y: (am.y + bm.y) / 2 };
-      const { sx, sy } = inwardScreenNormal(selParcel, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, b.x - a.x, b.y - a.y);
+      const m = { x: am.x + (bm.x - am.x) * t, y: am.y + (bm.y - am.y) * t };
+      const { sx, sy } = inwardScreenNormal(selParcel, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, b.x - a.x, b.y - a.y);
       const step = 6 + (Math.abs(sx) * w + Math.abs(sy) * CHIP_H) / 2;
       return { x: m.x + sx * step, y: m.y + sy * step };
     };
+    // B2671429 — slide along the edge off any placed element NAME (the chip paints above the site; it must not cut a label off).
+    const chipLabelBoxes = [...labelShow.values()].map((p) => p && p.box).filter(Boolean);
+    const anchorForEdge = (ei, w = 22) => clearChipAnchor((t) => anchorForEdgeAt(ei, w, t), w, CHIP_H, chipLabelBoxes);
     const edgeLenFt = (ei) => dist(selParcel.points[ei], selParcel.points[(ei + 1) % n]);
     // The candidate set differs by mode; the guards below are identical for both, so per-segment
     // mode is decluttered too (it was the worst case of all).
@@ -19453,7 +19668,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     />
   ) : null;
   // NEW-3 — the generic element "Appearance" section's one body and its one condition (see the two call sites in the inspector).
-  const elAppearanceOn = !multiStyleable && !!selEl && !!curStyle && selEl.type !== "pond" && !bldgPanel && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit));
+  // 2026-12-16 — a rectangular trailer row draws its Appearance INSIDE TrailerPanel (at the bottom), not above it.
+  const trailerPanelOn = !multiStyleable && !!selEl && selEl.type === "trailer" && !selEl.points;
+  const elAppearanceOn = !multiStyleable && !!selEl && !!curStyle && selEl.type !== "pond" && !bldgPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit));
   const renderElAppearance = () => (
     <Section title={null}>
               <StdSubLabel section="appearance">Appearance</StdSubLabel>
@@ -19525,9 +19742,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     setRoadTravel: (el, v) => setRoadTravel(el, v),
     setParkCfg: (el, patch) => setParkCfg(el, patch),
     setTrailerSpec: (id, key, v) => setTrailerSpec(id, key, v),
+    setTrailerShape: (el, change) => setTrailerShape(el, change),
     toggleLabel: (id) => toggleElLabel(id),
   };
-  const multiPropCtx = { cfgOf, roadTravel };
+  const multiPropCtx = { cfgOf, roadTravel, trailerShape: (el) => trailerShape(el, cfgOf(el), Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60) };
   const writeMultiProp = (field, value) => {
     if (!multiKinds) return;
     bulkHistRef.current = { pushed: false };
@@ -20314,16 +20532,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const ppf = Math.max(0.02, Math.min(8, Math.min((size.w - pad * 2) / (ex * 2), (size.h - pad * 2) / (ey * 2))));
     setView({ ppf, offX: size.w / 2 - c.x * ppf, offY: size.h / 2 - c.y * ppf });
   };
-  // Resize this overlay to ~60% of the view and recentre it — and mark it NOT SCALED again, because the size
-  // is a guess again until it is traced / matched / typed.
-  const sizeOverlayToView = (id) => {
-    const o = sheetOverlays.find((x) => x.id === id);
-    if (!o || o.fromMap) return;
-    // Lock only blocks a direct drag on the map; "Size to view" is a panel action and works on a locked overlay.
-    const f = Math.max(0.01, ((size.w / view.ppf) * 0.6) / Math.max(1, o.imgW));
-    const vc = p2fStatic(size.w / 2, size.h / 2);
-    patchOverlay(id, { ftPerPx: f, x: vc.x - (o.imgW * f) / 2, y: vc.y - (o.imgH * f) / 2, unscaled: true });
-  };
   const overlayPanelHandlers = {
     onSelect: (id) => { setSelOverlay(id); },
     onToggleHide: (o) => { if (o.fromMap) setShowAerial((v) => !v); else patchOverlay(o.id, { visible: o.visible === false }); },
@@ -20341,7 +20549,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     onCrop: (id) => { setSelOverlay(id); setOvCropId(id); },
     onCropSwitch: setOverlayCropOn,
     onZoomTo: zoomToOverlay,
-    onSizeToView: sizeOverlayToView,
     onCopy: copyOverlay,
     onDuplicate: duplicateOverlay,
     onAlignEdge: (id) => { setSelOverlay(id); setOvAlignBase(id); flashWarn("Click a parcel boundary to align this drawing parallel to it.", 6000); },
@@ -20426,7 +20633,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         gsSettings={gsSettings}
         gsShrinkPct={gsShrinkPct}
         gsTarget={gsTarget}
-        identAdded={identAdded}
+        identAdded={countLiveAdded(identifyAddedRef.current, parcels)}
         identifyMode={identifyMode}
         identifyRes={identifyRes}
         impPct={impPct}
@@ -21102,9 +21309,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                  * distance, whose one segment IS the headline (printing it twice is noise). */
                 const segs = fpts.length > 2 || isArea ? measureSegments(fpts, isArea) : [];
                 const segFs = 9.5 * ls * labelK;
-                // NEW-1 — the drafting terminators an open run wears ON PAPER, in place of the
-                // vertex discs. `labelK` puts the tick at a constant physical size on the sheet.
-                const termTicks = labelFrame.sheet && terminatedMode(mode)
+                // NEW-1 — the drafting terminators an open run wears, in place of the vertex discs.
+                // Constraint #77 (2026-12-18): the 45° slash marks a length's two ENDS on the canvas
+                // too, not only on paper ("so you can clearly see what the boundary is"). `labelK`
+                // puts it at a constant physical size on the sheet (1 on screen).
+                const termTicks = terminatedMode(mode)
                   ? terminatorTicks(pts, { halfPx: TERMINATOR_HALF_PX * labelK })
                   : [];
                 return (
@@ -21442,6 +21651,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const FURNITURE_ROW = narrow ? 8 + narrowSafeBottom : 40;
   /* NEW-1 — the plan's own setback rings + parcels (boundary, casing, fill, hit-strokes, boundary sections), as one
    * node tree so it can render in either place: the normal slot, or the Parcels-in-front slot. The JSX is unchanged. */
+  /* Owner 2026-12-16: "I just filled a parcel and I tried putting some of my building elements above it … the parcel seems to take
+   * precedent in terms of order." A parcel's user FILL (the colour wash) is NOT part of the Parcels-in-front group: it always paints in
+   * the normal slot, under the setback ring and every site element, so an element drawn over a filled lot is never buried while the Land
+   * panel is open. Only the lot's lines (outline, casing, setback ring, grab strokes) and the pick tint jump to the top (constraint #27,
+   * amended). Pointer-inert; no data-feature key (the lot's own group owns it). */
+  const parcelFillNodes = (
+    <g data-testid="parcel-fills" pointerEvents="none">
+      {drawParcels.map((pc) => {
+        if (supersededParcelIds.has(pc.id)) return null;
+        const fillOp = pc.fillOpacity ?? (pc.fill ? 0.12 : 0);
+        if (!(fillOp > 0) || combineSel.includes(pc.id)) return null;
+        const ring = pc.points.map((p) => `${f2p(p).x},${f2p(p).y}`).join(" ");
+        return <polygon key={pc.id} data-testid="parcel-fill" data-parcel-fill-id={pc.id} points={ring} fill={pc.fill || PARCEL_FILL_DEFAULT} fillOpacity={fillOp} stroke="none" opacity={pc.active === false ? 0.4 : 1} pointerEvents="none" />;
+      })}
+    </g>
+  );
   const parcelTierNodes = (<>
               {/* setback outlines (per-edge) — anchored to the parcel, so an INACTIVE
                   parcel draws none (B213: inherits active state, like the yield math).
@@ -21477,16 +21702,19 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 // one someone actually set. A sparser dash + a lighter stroke is the same idiom this
                 // repo already uses for "not yet confirmed" (the uncalibrated-measurement amber), and
                 // it costs no panel copy (PANEL-BREVITY: this is the canvas, not a panel sentence).
+                // B2671417 (2026-12-17) — the defaulted ring used to ALSO swap to a short "2 5" dash, so a split child
+                // sat next to its sibling with a different dash, and a 2 px dash under its casing read as a short thick
+                // blob. Every ring now dashes the same; the group's 0.65 opacity alone marks a defaulted ring.
                 const explicit = parcelSetbacksExplicit(pc);
-                const dash = explicit || lkP.from.setback.dashed !== "builtin" ? sbs.dash : "2 5"; // a dash someone CHOSE (parcel or workspace default) is honoured on a defaulted ring too; the 0.65 opacity still marks it defaulted
+                const dash = sbs.dash;
                 // NEW-2 — CASING under the ring, on the same dash so the halo dashes with it.
-                const sbCase = sbs.weight + PARCEL_CASING_W;
+                const sbCase = casingWidth(sbs.weight);
                 const goneAt = gone ? polylabel(pc.points) : null;
                 return <g key={`sb${pc.id}`} opacity={explicit ? 1 : 0.65}>
                   {goneAt && (() => { const c = f2p(goneAt); return (
                     <text data-testid="setback-collapsed-badge" x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" pointerEvents="none"
                       style={{ fontSize: 12, fontWeight: 700, fill: "var(--danger-text)", paintOrder: "stroke", stroke: "var(--surface-raised)", strokeWidth: 3, strokeLinejoin: "round" }}>Setbacks exceed parcel — no buildable area</text>); })()}
-                  <polygon data-testid="setback-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={sbCase} strokeDasharray={dash} strokeLinejoin="round" pointerEvents="none" />
+                  <polygon data-testid="setback-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={sbCase} strokeDasharray={dash} strokeOpacity={sbs.opacity} strokeLinejoin="round" pointerEvents="none" />
                   <polygon data-testid="setback-ring" data-setback-explicit={explicit ? "1" : "0"} points={ring} fill="none" stroke={sbs.stroke} strokeWidth={sbs.weight} strokeDasharray={dash} strokeOpacity={sbs.opacity} pointerEvents="none" />
                   {/* NEW-4 — the SELECTED lot's grab band is not drawn here: it moves up into the
                       selection-chrome layer with the chips, so it isn't buried under a building
@@ -21514,7 +21742,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 const w = lookOf(pc).setback.weightPx;
                 const dots = `0.1 ${Math.max(3.5, w * 2.5)}`;
                 return <g key={`pv${pc.id}`} data-testid="paving-ring-group" data-paving-edges={pv.join(",")}>
-                  <polygon data-testid="paving-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={w + PARCEL_CASING_W} strokeDasharray={dots} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                  <polygon data-testid="paving-casing" points={ring} fill="none" stroke={PAL.lineCasing} strokeWidth={casingWidth(w)} strokeDasharray={dots} strokeOpacity={pc.sbOpacity ?? 1} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
                   <polygon data-testid="paving-ring" points={ring} fill="none" stroke={PAL.paving} strokeWidth={w + 0.5} strokeDasharray={dots} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={pc.sbOpacity ?? 1} pointerEvents="none" />
                 </g>;
               })}
@@ -21536,7 +21764,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 const lkB = lookOf(pc).boundary; // NEW-2: parcel override → workspace default → built-in
                 const baseW = lkB.weightPx; // screen pixels, constant across zoom (owner-locked)
                 // B619: no accent recolor on select — the property line keeps its own color; the square
-                // vertex handles carry the selection. B617: the boundary weight holds constant relative
+                // vertex handles carry the selection.
+                // 2026-12-17 (owner: "it's already kind of thick … I can't reduce it any"): a SELECTED lot used to draw at
+                // max(3, weight), so while its page was open every weight at or under 3 looked identical and the weight
+                // control appeared dead. The selected lot now draws at its TRUE weight; the handles carry the selection. B617: the boundary weight holds constant relative
                 // to the drawing across zoom (dominant property outline → scaled, not fixed pixels).
                 // NEW-2 — CASING: a dark under-stroke a touch wider than the line itself. The
                 // default boundary colour is a very saturated green and many of these sites are
@@ -21557,12 +21788,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 return <g key={pc.id} data-feature={`parcel:${pc.id}`}>
                   {cased && (
                     <polygon data-testid="parcel-casing" points={ring} fill="none" stroke={PAL.lineCasing}
-                      strokeWidth={((isSel) ? Math.max(3, baseW) : baseW) + PARCEL_CASING_W}
+                      strokeWidth={casingWidth(baseW)} strokeOpacity={pc.strokeOpacity ?? 1}
                       strokeDasharray={dashArray(lkB.dash, baseW)} strokeLinejoin="round" pointerEvents="none" />
                   )}
                   <polygon data-testid="parcel-outline" points={ring}
-                    fill={picked ? "#2563eb" : (pcFillOp > 0 ? (pc.fill || PARCEL_FILL_DEFAULT) : "none")} fillOpacity={picked ? 0.16 : (pcFillOp > 0 ? pcFillOp : 1)} strokeOpacity={pc.strokeOpacity ?? 1}
-                    stroke={picked ? "#2563eb" : lkB.color} strokeWidth={(picked || isSel) ? Math.max(3, baseW) : (inactive ? offLine.width : baseW)}
+                    fill={picked ? "#2563eb" : "none"} fillOpacity={picked ? 0.16 : 1} strokeOpacity={pc.strokeOpacity ?? 1}
+                    stroke={picked ? "#2563eb" : lkB.color} strokeWidth={picked ? Math.max(3, baseW) : (inactive ? offLine.width : baseW)}
                     strokeDasharray={inactive ? offLine.dash : dashArray(lkB.dash, baseW)} opacity={inactive ? 0.4 : 1}
                     pointerEvents="none" />
                   <polygon points={ring} fill="none" stroke="rgba(0,0,0,0.001)" strokeWidth={12} strokeLinejoin="round" pointerEvents="stroke"
@@ -21669,6 +21900,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           NOT clear it while the other tab is open (the lock is still held), which is the trap the owner
           hit — so we say so and offer "Take over editing here" (steal the lock + push the pent-up work)
           instead. Closes automatically (lock hand-off) when the other tab is closed. */}
+      {/* A plan anchored where there is no map data (open water / outside the US) used to open as a blank
+          dark canvas with no hint why. Say so and offer the one-click fix (Set location). */}
+      {origin && !isPlausibleSiteLocation(origin) && !setLocOpen && (
+        <div role="alert" data-testid="off-map-banner" style={{ ...topBanner, top: 118 }}>
+          <span style={bannerText}>📍 {OFF_MAP_PLAN_MESSAGE}</span>
+          <button onClick={() => setSetLocOpen(true)} data-testid="off-map-set-location" style={{ flex: "none", cursor: "pointer", background: "#d6b24a", color: "#2a2410", border: "none", borderRadius: 7, padding: "5px 11px", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}>Set location</button>
+        </div>
+      )}
       {readOnly && !localSaveFailed && (
         <div role="alert" data-testid="readonly-banner" style={topBanner}>
           <span style={bannerText}>👁 <b>Read-only</b> — this plan is open in another tab, which is the active editor. Your changes here are saved on <b>this device</b> but <b>aren't syncing to the cloud</b> yet. <b>Reloading won't help</b> while the other tab is open — take over here, or close the other tab.</span>
@@ -21985,6 +22224,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   after the annotations (see the `data-parcel-tier="top"` group further down), leaving only this empty
                   slot behind. The slot is the export clone's marker: the sheet puts the group back here, so a PDF taken
                   with the tool open prints the normal order (PDF-PARITY). */}
+              {parcelFillNodes}
               {parcelsFront ? <g {...{ [PARCEL_TIER_SLOT_ATTR]: "1" }} /> : parcelTierNodes}
               {/* elements (drawn in PIXELS; coords pre-transformed by f2p).
                   Painted in ground→structure order so paving never covers a
@@ -22031,6 +22271,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   something, and this is keyed on `sel`/`multi` only (VIEW-INDEPENDENT-ONCE: it must
                   never recompute on a pan or a zoom). */}
               {elPaintItems.lifted.map(renderPaintItem)}
+              {/* Dock door wall marks (option A, constraint #70): seals, bumpers, overhead doors and
+                  dock stairs on each building's dock wall. Drawn AFTER the whole paint stack so a
+                  truck court created after the building never covers them. Never clickable. */}
+              {drawEls.map((el) => (el.type === "building" ? <DockMarksNode key={`dm-${el.id}`} el={el} f2p={f2p} settings={settings} nb={elNeighbors.get(el.id)} lf={labelFrame} /> : null))}
+              {/* B2671424 ×2 — the red depth / width dimensions, in paint order, AFTER the whole stack: an end slash is
+                  centred on the edge it measures, so drawn inside its own element half of it sat under whichever
+                  neighbour was created later and read as a hook. Same feature key as the element (renderElDim). */}
+              {[...elPaintItems.normal, ...elPaintItems.lifted].flatMap((it) => (it.kind === "el" ? [it.el] : it.members)).map((el) => (
+                <ElDimNode key={`dim-${el.id}`} el={el} f2p={f2p} isSel={sel?.kind === "el" && sel.id === el.id} tool={tool} settings={settings} H={elHandlers} nb={elNeighbors.get(el.id)} dimHidden={dimSuppressed?.has(el.id) || false} lf={labelFrame} />
+              ))}
               {/* NEW-4 — civil radius conflict flags. A corner the leg is too short to carry gets marked
                   ON THE PLAN, so a non-compliant turn can't hide until someone selects the road. Review
                   chrome: data-export="skip" keeps it out of the PDF a consultant receives. */}
@@ -22247,7 +22497,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     // NEW-6 — measures, callouts and parcels have no styleable footprint ring, so
                     // they show the AABB selection box. (Callouts + parcels can now join a
                     // multi-selection because a pasted mixed set selects itself.)
-                    if (m.kind === "measure" || m.kind === "callout" || m.kind === "parcel") {
+                    // B2671407 — a parcel or a length / area measurement hugs its own geometry (selectionRingFeet below);
+                    // only a callout and a Count (loose dots) keep the box.
+                    const ownRing = (m.kind === "measure" || m.kind === "parcel")
+                      ? selectionRingFeet(m.kind === "measure" ? measures.find((x) => x.id === m.id) : parcels.find((x) => x.id === m.id), m.kind) : null;
+                    if (!ownRing && (m.kind === "measure" || m.kind === "callout" || m.kind === "parcel")) {
                       const o = m.kind === "measure" ? measures.find((x) => x.id === m.id)
                         : m.kind === "callout" ? callouts.find((x) => x.id === m.id)
                           : parcels.find((x) => x.id === m.id);
@@ -22256,8 +22510,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       const p0 = f2p({ x: bb.x0, y: bb.y0 }), p1 = f2p({ x: bb.x1, y: bb.y1 });
                       return <SelectionChrome key={`ms${m.kind}${m.id}`} x={Math.min(p0.x, p1.x) - 2} y={Math.min(p0.y, p1.y) - 2} w={Math.abs(p1.x - p0.x) + 4} h={Math.abs(p1.y - p0.y) + 4} casing={PAL.selCasing} line={PAL.selLine} grips />;
                     }
-                    const o = m.kind === "el" ? els.find((x) => x.id === m.id) : markups.find((x) => x.id === m.id);
-                    const ring = o && selectionRingFeet(o, m.kind); if (!ring || !ring.pts.length) return null;
+                    const o = m.kind === "el" ? els.find((x) => x.id === m.id) : m.kind === "markup" ? markups.find((x) => x.id === m.id) : null;
+                    const ring = ownRing || (o && selectionRingFeet(o, m.kind)); if (!ring || !ring.pts.length) return null;
                     const pts = ring.pts.map((p) => { const s = f2p(p); return `${s.x},${s.y}`; }).join(" ");
                     const Tag = ring.closed ? "polygon" : "polyline";
                     return (
@@ -22692,24 +22946,27 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   );
                 }
                 const curb = +settings.roadCurb || CURB;
-                const travelW = roadWidth !== "free" && +roadWidth > 0 ? +roadWidth : 24;
+                const drawSpec = roadDrawSpec({ roadWidth, xsection: roadXSection, curbToCurb: curbToCurbWidth, designatedRow: designatedRowFt });
+                const travelW = drawSpec.travelW;
                 const defR = classDefaultRadius(roadClassOf(settings, DEFAULT_ROAD_CLASS));
                 const vtx = all.map((_, i) => (i === 0 || i === all.length - 1) ? {} : { treatment: "arc", radius: defR });
                 const dense = roadCenterline(all, vtx, { defaultRadius: defR });
                 const ring = bufferPolyline(dense, travelW + 2 * curb);
+                const rowRing = drawSpec.rowFt && drawSpec.rowFt > travelW + 2 * curb ? bufferPolyline(dense, drawSpec.rowFt) : null;
                 const centerStr = dense.map((p) => { const c = f2p(p); return `${c.x},${c.y}`; }).join(" ");
                 let total = 0; for (let i = 1; i < dense.length; i++) total += Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y);
                 const lp = f2p(all[all.length - 1]);
                 return (
                   <g pointerEvents="none">
                     {ring && ring.length >= 3 && <polygon points={ring.map((p) => { const c = f2p(p); return `${c.x},${c.y}`; }).join(" ")} fill={typeStyle("road", settings).fill} fillOpacity={0.4} stroke={PAL.accent} strokeWidth={1.25} strokeDasharray="5 4" />}
+                    {rowRing && rowRing.length >= 3 && <polygon points={rowRing.map((p) => { const c = f2p(p); return `${c.x},${c.y}`; }).join(" ")} fill="none" stroke={PAL.accent} strokeWidth={1} strokeDasharray="2 5" opacity={0.7} />}
                     <polyline points={centerStr} fill="none" stroke={PAL.accent} strokeWidth={1} strokeDasharray="4 4" />
                     {draftRoadPts.map((p, i) => { const c = f2p(p); return <circle key={i} cx={c.x} cy={c.y} r={i === 0 ? 5 : 3.5} fill={i === 0 ? PAL.paper : PAL.accent} stroke={PAL.accent} strokeWidth={1.5} />; })}
                     {/* B750096 — the live dims readout is genuinely useful mid-draw (CAD/Bluebeam both
                         do this), so it stays near the cursor — but offset up-and-right of the point,
                         never centered ON it, and pointerEvents:none (inherited from the wrapping <g>
                         above) so it can never be a click target. */}
-                    {total > 1 && <text x={lp.x + 14} y={lp.y - 12} textAnchor="start" fontSize="11.5" fontFamily={NUM_FONT} fontVariantNumeric={TABULAR_NUMS} fill={PAL.accent} stroke={PAL.paper} strokeWidth={3} paintOrder="stroke" fontWeight="700">{f0(travelW)}′ wide · {f0(total)}′ long</text>}
+                    {total > 1 && <text x={lp.x + 14} y={lp.y - 12} textAnchor="start" fontSize="11.5" fontFamily={NUM_FONT} fontVariantNumeric={TABULAR_NUMS} fill={PAL.accent} stroke={PAL.paper} strokeWidth={3} paintOrder="stroke" fontWeight="700">{roadDrawLabel({ travelW, rowFt: drawSpec.rowFt, lengthFt: total })}</text>}
                     {magnet && (() => { const c = f2p(magnet); return <g><circle cx={c.x} cy={c.y} r={9} fill="none" stroke={SEL_BLUE} strokeWidth={2.5} /><circle cx={c.x} cy={c.y} r={3.5} fill={SEL_BLUE} /></g>; })()}
                     {/* B750096 — the ✓ Done control used to live HERE, glued to the last placed vertex
                         with pointerEvents:all, which put a real click target exactly where the next
@@ -22809,6 +23066,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {setbackChipNodes}
                 {parcelEdgeHighlight}
                 {parcelEdgeLabels}
+                {/* B2671407 — the outline now runs THROUGH the corner/edge grips (it sits on the element's own
+                    boundary), so it paints BEFORE them: each grip stays a clean white square on top of the line. */}
+                {elSelOutline}
                 {handleNodes}
                 {/* B945/NEW-1 — the engaged road-connect magnet: a glowing ring on the target the
                     dragged endpoint will weld to on release (mirrors the road-vertex handle styling). */}
@@ -22846,7 +23106,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {parkingAddNodes}
                 {parcelHandles}
                 {grLimitHandles}
-                {elSelOutline}
                 {elPolyHandles}
                 {markupHandles}
                 {easeLabelHandles}
@@ -23227,10 +23486,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               (`lib/parcelActions.js`): "Click a lot on the map" = a county-recorded lot. */}
           {parcels.length === 0 && els.length === 0 && !sheetOverlays.length && !startHintDismissed
             && tool === "select" && !identifyMode && !addParcelMenu && !draftPoly && !ovCalib && (
-            <div data-testid="start-hint" style={{ position: "absolute", top: narrow ? 66 : 12, left: narrow ? TOOLS_TAB_WIDTH_PX + 8 : 12, right: narrow ? TOOLS_TAB_WIDTH_PX + 8 : "auto", maxWidth: narrow ? undefined : 420, zIndex: 5, boxSizing: "border-box", background: "var(--surface-overlay)", padding: hintRow ? "4px 6px 4px 8px" : narrow ? "6px 8px 8px 8px" : "9px 40px 10px 12px", ...(hintRow ? { display: "flex", alignItems: "center", gap: 6 } : null), borderRadius: RADIUS.md, border: `1px solid ${PAL.panelLine}`, boxShadow: "0 4px 16px rgba(28,25,20,0.10)" }}>
-              <div style={{ fontSize: FONT_SIZE.display, fontWeight: 700, color: PAL.ink, marginBottom: hintRow ? 0 : narrow ? 6 : 7, lineHeight: 1.2, whiteSpace: "nowrap", flex: "none" }}>Start your site</div>
+            /* Phone portrait: the card starts BELOW the stacked View chip + "Imagery & Layers" chip
+               (B2391216 stacks them from top 10; measured bottom 84 on a 390-wide phone, +4 gap = 88). At 66 the card's
+               top-right corner — its ✕ — sat under the Imagery & Layers chip, so tapping ✕ opened the
+               layers card instead of dismissing (e2e/start-hint-placement "dismiss is one tap").
+               To stay clear of the middle half of an 844-tall phone the narrow card is a little
+               tighter (options 30 tall, as the sideways-phone row already uses). */
+            <div data-testid="start-hint" style={{ position: "absolute", top: hintRow ? 66 : narrow ? 88 : 12, left: narrow ? TOOLS_TAB_WIDTH_PX + 8 : 12, right: narrow ? TOOLS_TAB_WIDTH_PX + 8 : "auto", maxWidth: narrow ? undefined : 420, zIndex: 5, boxSizing: "border-box", background: "var(--surface-overlay)", padding: hintRow ? "4px 6px 4px 8px" : narrow ? "6px 8px 6px 8px" : "9px 40px 10px 12px", ...(hintRow ? { display: "flex", alignItems: "center", gap: 6 } : null), borderRadius: RADIUS.md, border: `1px solid ${PAL.panelLine}`, boxShadow: "0 4px 16px rgba(28,25,20,0.10)" }}>
+              <div style={{ fontSize: FONT_SIZE.display, fontWeight: 700, color: PAL.ink, marginBottom: hintRow ? 0 : narrow ? 4 : 7, lineHeight: 1.2, whiteSpace: "nowrap", flex: "none" }}>Start your site</div>
               <button data-testid="start-hint-dismiss" onClick={dismissStartHint} aria-label="Dismiss" title="Dismiss"
-                style={{ ...(hintRow ? { order: 3, flex: "none", width: 28, height: 30 } : { position: "absolute", top: 0, right: 0, width: 36, height: narrow ? 30 : 36 }), border: "none", background: "transparent", color: PAL.muted, fontSize: FONT_SIZE.emphasis, cursor: "pointer", fontFamily: "inherit" }}>✕</button>
+                style={{ ...(hintRow ? { order: 3, flex: "none", width: 28, height: 30 } : { position: "absolute", top: 0, right: 0, width: 36, height: narrow ? 28 : 36 }), border: "none", background: "transparent", color: PAL.muted, fontSize: FONT_SIZE.emphasis, cursor: "pointer", fontFamily: "inherit" }}>✕</button>
               <div style={{ display: "grid", gridTemplateColumns: hintRow ? "repeat(4, auto)" : "1fr 1fr", gap: narrow ? 4 : 6, ...(hintRow ? { flex: 1, minWidth: 0 } : null) }}>
                 {/* [testid, full label, short label, tiny label (phone held sideways: one row), action] (narrow: a 320-wide phone wrapped every option to three lines and the strip reached the middle of the map), action] */}
                 {[
@@ -23240,7 +23505,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   ["start-hint-screenshot", "Use a screenshot", "Screenshot", "Screenshot", () => startHintFileRef.current?.click()],
                 ].map(([tid, label, short, tiny, act]) => (
                   <button key={tid} data-testid={tid} onClick={act} title={label}
-                    style={{ minHeight: hintRow ? 30 : narrow ? 34 : 36, padding: narrow ? "4px 3px 4px 5px" : "4px 7px", borderRadius: RADIUS.sm, border: `1px solid ${PAL.panelLine}`, background: "var(--planner-raised)", color: PAL.ink, fontSize: FONT_SIZE.control, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", textAlign: "left", lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{hintRow ? tiny : narrow ? short : label}</button>
+                    style={{ minHeight: hintRow || narrow ? 30 : 36, padding: narrow ? "4px 3px 4px 5px" : "4px 7px", borderRadius: RADIUS.sm, border: `1px solid ${PAL.panelLine}`, background: "var(--planner-raised)", color: PAL.ink, fontSize: FONT_SIZE.control, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", textAlign: "left", lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{hintRow ? tiny : narrow ? short : label}</button>
                 ))}
               </div>
               <input ref={startHintFileRef} type="file" accept="application/pdf,image/*,.dxf,.dwg" style={{ display: "none" }} onChange={(e) => { addOverlayFile(e.target.files?.[0]); e.target.value = ""; }} />
@@ -23504,13 +23769,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               same position/zIndex/stopPropagation guard as the Merge banner below, a live point
               count, Finish once the cut is a real line, and Done always exits the tool cleanly —
               the same clear-and-return-to-select Escape already does, reachable with the mouse. */}
+          {/* Sits at top:56, below the View / Layers buttons like the Edit-corners banner: at top:14 its right end
+              (Finish / Done) ran under those buttons on a laptop-width canvas with the Land panel open, so a press on
+              Done opened the View menu instead. Only its buttons take presses (pointerEvents) — the rest of the pill
+              lets a cut point land on the map under it, since at this height it can sit over the lot's top. */}
           {tool === "split" && (
             <div onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
-              style={{ position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
+              style={{ position: "absolute", top: 56, pointerEvents: "none", left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
               <span data-testid="split-banner-text">{splitPath.length >= 2 ? `${splitPath.length} points on the cut — double-click or Finish to split` : splitTarget ? "Draw a line across it, double-click to finish" : "Click a cut line across a parcel, double-click to finish"}</span>
-              <button className="dbtn" style={{ ...btn(splitPath.length >= 2), padding: "5px 12px", opacity: splitPath.length >= 2 ? 1 : 0.5, cursor: splitPath.length >= 2 ? "pointer" : "default" }}
+              <button className="dbtn" style={{ ...btn(splitPath.length >= 2), pointerEvents: "auto", padding: "5px 12px", opacity: splitPath.length >= 2 ? 1 : 0.5, cursor: splitPath.length >= 2 ? "pointer" : "default" }}
                 disabled={splitPath.length < 2} onClick={finishSplit}>Finish ⏎</button>
-              <button className="dbtn" style={{ ...chip, padding: "5px 10px" }} onClick={() => { setSplitTarget(null); setSplitPath([]); setTool("select"); }}>{splitTarget ? "Cancel" : "Done"}</button>
+              <button className="dbtn" style={{ ...chip, pointerEvents: "auto", padding: "5px 10px" }} onClick={() => { setSplitTarget(null); setSplitPath([]); setTool("select"); }}>{splitTarget ? "Cancel" : "Done"}</button>
             </div>
           )}
 
@@ -23578,16 +23847,19 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             return (
             <div data-testid="boundary-edit-banner" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
               style={{ position: "absolute", top: 56, // below the View / Layers buttons (the banner grew a Split button and would otherwise sit under them)
+              // …which puts it over a just-fitted lot's TOP edge, the very edge this mode asks you to Shift-click. Only
+              // the buttons take presses; a press on the words reaches the map (and the edge) under them.
+              pointerEvents: "none",
               left: "50%", transform: "translateX(-50%)", zIndex: 6, whiteSpace: "nowrap", background: "rgba(25,22,19,0.94)", color: "#fff", padding: "6px 8px 6px 15px", borderRadius: 99, fontSize: 12.5, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 22px rgba(0,0,0,0.28)" }}>
               <span style={{ color: "rgba(255,255,255,0.92)" }}>{boundaryEditHint({ hasSelection: !!bp, locked: !!(bp && bp.locked) })}</span>
               {/* A drawn parcel arrives LOCKED, and a locked boundary has no editable path — so the
                   mode would teach three gestures and then swallow all of them. Say so, and put the
                   one control that fixes it right here (never unlock behind the user's back). */}
               {bp && bp.locked && (
-                <button className="dbtn" data-testid="boundary-edit-unlock" style={{ ...btn(true), padding: "5px 12px" }} onClick={() => toggleParcelLock(bp.id)}><span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}><LockGlyph locked size={13} />Unlock</span></button>
+                <button className="dbtn" data-testid="boundary-edit-unlock" style={{ ...btn(true), pointerEvents: "auto", padding: "5px 12px" }} onClick={() => toggleParcelLock(bp.id)}><span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}><LockGlyph locked size={13} />Unlock</span></button>
               )}
-              {bp && <button className="dbtn" data-testid="boundary-edit-split" style={{ ...chip, padding: "5px 13px" }} title="Draw a line across this parcel to split it in two" onClick={() => { exitBoundaryEdit(); startPanelSplit(bp.id); }}>Split</button>}
-              <button className="dbtn" style={{ ...chip, padding: "5px 13px" }} title="Finish reshaping (Esc)" onClick={exitBoundaryEdit}>Done</button>
+              {bp && <button className="dbtn" data-testid="boundary-edit-split" style={{ ...chip, pointerEvents: "auto", padding: "5px 13px" }} title="Draw a line across this parcel to split it in two" onClick={() => { exitBoundaryEdit(); startPanelSplit(bp.id); }}>Split</button>}
+              <button className="dbtn" style={{ ...chip, pointerEvents: "auto", padding: "5px 13px" }} title="Finish reshaping (Esc)" onClick={exitBoundaryEdit}>Done</button>
             </div>
             );
           })()}
@@ -23646,7 +23918,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         {/* right-side tool rail — dark chrome. On phones it overlays the canvas
             (slide-in from the right) instead of permanently eating 168px (B113). */}
         {narrow && mobileTools && <div onClick={() => setMobileTools(false)} style={{ position: "absolute", inset: 0, order: 2, zIndex: 1200, background: "rgba(20,18,15,0.35)" }} />}
-        <div className="dark-scroll rail-scroll" style={{ width: narrow ? 200 : 168, flex: "none", order: 3, background: PAL.chrome, borderLeft: `1px solid ${PAL.chromeLine}`, display: "flex", flexDirection: "column", gap: 3, padding: narrow ? "4px 11px 13px" : `4px ${RAIL.padR}px 13px ${RAIL.padL}px`, "--rail-hdr-inset": narrow ? "11px" : `${RAIL.rowPadL + 1}px`,
+        <div className="dark-scroll rail-scroll" style={{ width: narrow ? 200 : 168, flex: "none", order: 3, background: PAL.chrome, borderLeft: `1px solid ${PAL.chromeLine}`, display: "flex", flexDirection: "column", gap: RAIL.flexGap, padding: narrow ? "4px 11px 13px" : `4px ${RAIL.padR}px 13px ${RAIL.padL}px`, "--rail-hdr-inset": narrow ? "11px" : `${RAIL.rowPadL + 1}px`,
           overflowY: "auto", minHeight: 0,
           position: narrow ? "absolute" : "relative", right: 0, top: 0, bottom: narrow ? 0 : undefined,
           zIndex: narrow ? 1205 : 30,
@@ -23737,7 +24009,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               rowStyle={rbtn(tool === "measure", measureMenu)} onMain={() => selectTool("measure")} expanded={measureMenu}
               mainProps={{ "aria-pressed": tool === "measure", title: `Measure — starts ${measureModeLabel(measureMode)}, your last mode` }}
               onCaret={() => setMeasureMenu((o) => !o)} caretLabel={`Measure mode: ${measureModeLabel(measureMode)}`}
-              value={<MenuIcon id={measureMode} size={13} />} valueTitle={`Measure mode: ${measureModeLabel(measureMode)} · click to change`} pillTestid="rail-measure-mode-pill"
+              value={<MenuIcon id={measureMode} size={13} />} valueTitle={`Measure mode: ${measureModeLabel(measureMode)} · ▾ to change`} pillTestid="rail-measure-mode-pill"
               caretProps={{ "data-measure-mode-current": measureMode }} />
             {/* NEW-4 (B849587) — `below-right`, anchored on the WHOLE split control: the panel's
                 right edge lands under the caret's own right edge (the control actually pressed),
@@ -23764,13 +24036,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       <RailSplit icon={<ToolIcon id={{ cross: "buildingCross", single: "buildingSingle", none: "buildingNone" }[bp.kind]} />} label="Building" narrow={narrow} active={tool === "building"}
                         rowStyle={rbtn(tool === "building", buildingMenu)} onMain={() => selectTool("building")} expanded={buildingMenu}
                         mainProps={{ "aria-pressed": tool === "building" }}
-                        onCaret={() => setBuildingMenu((o) => !o)} caretLabel={bp.aria} valueTitle={bp.title} />
+                        onCaret={() => setBuildingMenu((o) => !o)} caretLabel={bp.aria} value={bp.text} valueTitle={bp.title} />
                     );
                   })()}
                   <AnchoredMenu open={buildingMenu} onClose={() => setBuildingMenu(false)} anchorRef={buildingAnchor} placement="below-right" width={200} panelStyle={menuPanel}>
                     <div style={{ fontSize: 10.5, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, padding: "4px 8px 6px" }}>Dock layout</div>
+                    {/* Look I (2026-12-18): each row carries the SAME token the rail shows after "Building"
+                        (SL / CD), so the rail's setting visibly comes from this list. */}
                     {[["single", "Single-load (1 side)"], ["cross", "Cross-dock (2 sides)"], ["none", "No docks"]].map(([k, label]) => (
-                      <button key={k} style={menuItem(buildingDock === k)} onClick={() => { setBuildingDock(k); selectTool("building"); setBuildingMenu(false); }}>{label}</button>
+                      <button key={k} style={{ ...menuItem(buildingDock === k), display: "flex", alignItems: "center" }} onClick={() => { setBuildingDock(k); selectTool("building"); setBuildingMenu(false); }}>
+                        {label}{buildingPill(k).text && <span data-menu-token="1" style={menuToken}>{buildingPill(k).text}</span>}
+                      </button>
                     ))}
                   </AnchoredMenu>
                 </div>
@@ -23799,11 +24075,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {/* Car's own row-preset rows, then Trailer's single entry — one flat list, no
                       divider between the two sub-options (see change 2 of the rail redesign). */}
                   <AnchoredMenu open={parkingMenu} onClose={() => setParkingMenu(false)} anchorRef={parkingAnchor} placement="below-right" width={248} panelStyle={menuPanel}>
-                    <div style={{ fontSize: 10.5, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, padding: "4px 8px 6px" }}>Car parking</div>
+                    {/* Look I (2026-12-18): the car stall and the trailer stall the rail can show after
+                        "Parking" are printed on their own rows here, so "Parking 9′×18′" reads as a
+                        choice from this list. */}
+                    <div style={{ fontSize: 10.5, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, padding: "4px 8px 6px", display: "flex", alignItems: "center" }}>Car parking{fmtStall(settings.stallW, sd) && <span data-menu-token="1" style={{ ...menuToken, textTransform: "none", letterSpacing: 0, fontWeight: 500, fontSize: FONT_SIZE.control }}>{fmtStall(settings.stallW, sd)}</span>}</div>
                     {[["free", "Free draw (any size)"], ["single", `Single row (${sd}′ + ${ai}′ = ${sd + ai}′ deep)`], ["double", `Double row (${sd}′ + ${ai}′ + ${sd}′ = ${sd * 2 + ai}′ deep)`]].map(([k, label]) => (
                       <button key={k} style={menuItem(tool === "parking" && parkingRows === k)} onClick={() => { setParkingKind("car"); setParkingRows(k); selectTool("parking"); setParkingMenu(false); }}>{label}</button>
                     ))}
-                    <button style={menuItem(tool === "trailer")} onClick={() => { setParkingKind("trailer"); selectTool("trailer"); setParkingMenu(false); }}>Trailer parking</button>
+                    <button style={{ ...menuItem(tool === "trailer"), display: "flex", alignItems: "center" }} onClick={() => { setParkingKind("trailer"); selectTool("trailer"); setParkingMenu(false); }}>Trailer parking{fmtStall(settings.trailerW, settings.trailerL) && <span data-menu-token="1" style={menuToken}>{fmtStall(settings.trailerW, settings.trailerL)}</span>}</button>
                   </AnchoredMenu>
                 </div>
               );
@@ -23832,7 +24111,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     {roadPresets.map((w) => {
                       const cur = !roadXSection && roadWidth === w; // NEW-1 — the width the tool will draw
                       return (
-                        <button key={w} data-current={cur || undefined} aria-current={cur || undefined} style={{ ...menuItem(tool === "road" && roadWidth === w), display: "flex", justifyContent: "space-between", alignItems: "center" }} onClick={() => { setRoadWidth(w); setRoadCustom(false); selectTool("road"); setRoadMenu(false); }}>{w}′{cur && <span aria-hidden="true">✓</span>}</button>
+                        <button key={w} data-current={cur || undefined} aria-current={cur || undefined} style={{ ...menuItem(tool === "road" && roadWidth === w), display: "flex", justifyContent: "space-between", alignItems: "center" }} onClick={() => { setRoadWidth(w); setRoadXSectionTool(null); /* last pick wins: a preset replaces any designed section */ setRoadCustom(false); selectTool("road"); setRoadMenu(false); }}>{w}′{cur && <span aria-hidden="true">✓</span>}</button>
                       );
                     })}
                     <button data-current={(!roadXSection && roadIsCustom) || undefined} aria-current={(!roadXSection && roadIsCustom) || undefined} style={{ ...menuItem(tool === "road" && roadIsCustom), display: "flex", justifyContent: "space-between", alignItems: "center" }} onClick={() => setRoadCustom((o) => !o)} aria-expanded={roadCustom || roadIsCustom} aria-haspopup="true">
@@ -23841,7 +24120,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     {(roadCustom || roadIsCustom) && (
                       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 10px 6px" }}>
                         <NumInput style={{ ...numInput, width: 64 }} ariaLabel="Custom road width (ft)" value={Math.round(+roadWidth) || +DEFAULT_ROAD_WIDTH} min={1} max={MAX_DIM}
-                          onCommit={(n) => { if (n > 0) { setRoadWidth(String(n)); selectTool("road"); setRoadMenu(false); setRoadCustom(false); } }} />
+                          onCommit={(n) => { if (n > 0) { setRoadWidth(String(n)); setRoadXSectionTool(null); selectTool("road"); setRoadMenu(false); setRoadCustom(false); } }} />
                         <span style={{ fontSize: 12, color: PAL.muted }}>ft</span>
                       </div>
                     )}
@@ -24226,6 +24505,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 history: without this, a plain single click on the same feature shortly after closing
                 could still pair with the double-click that just opened this panel (the fast-3-click
                 re-arm in isDoubleTap is deliberately generous) and misfire as another double-tap. */}
+            {/* 2026-12-16 — the trailer parking panel's ONE way to its Standards (it replaces the "Standards ↗" links that used to
+                sit through the panel), beside ✕ as in the approved car-parking direction. */}
+            {trailerPanelOn && <button type="button" data-testid="trailer-standards" style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: FONT_SIZE.display, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }}
+              title="Standards for new trailer parking (stall size, drive lane, colours)" aria-label="Trailer parking standards" onClick={(e) => { e.stopPropagation(); jumpToStandards("trailers"); }}>⚙</button>}
             {(!narrow || !propsTab) && <button style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: 13, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }} title="Close (the element stays selected; double-click it to reopen) — Esc" aria-label="Close properties" onClick={(e) => { e.stopPropagation(); closeInspector(); }}>✕</button>}
             <span style={{ fontSize: 10.5, color: PAL.muted, transform: propsCollapsed ? "none" : "rotate(90deg)", transition: "transform .18s ease", width: 9 }}>▶</span>
           </div>
@@ -24506,6 +24789,48 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         </div>
                         {explodePiecesOf(selEl).length >= 2 &&
                           <button data-testid="split-parking" title="Explode this field into its individual stall rows + drive aisles" style={{ ...chip, width: "100%", marginTop: 2, marginBottom: 6 }} onClick={() => splitParkingRows(selEl)}>Split rows/aisles</button>}
+                        {/* Parking islands (owner pick 2026-12-16, layout B "Pick the kind"; constraint #72): MANUAL ONLY. None by default on every field; nothing
+                            reads a city rule. One box whose label and unit follow the kind, an ends checkbox, and a readout so the owner checks a code himself. */}
+                        {(() => {
+                          const isl = islandSpec(pc);
+                          const kind = isl ? isl.kind : "none";
+                          const writeIslands = (next) => { pushHistory(); setEls((a) => a.map((x) => x.id === selEl.id ? { ...x, cfg: { ...(x.cfg || {}), islands: next || undefined } } : x)); };
+                          const onKind = (k) => {
+                            if (k === "none") return writeIslands(null);
+                            const prev = (selEl.cfg && selEl.cfg.islands) || {};
+                            writeIslands({ ...prev, kind: k, value: prev.kind === k ? prev.value : ISLAND_KIND_DEFAULT[k], ends: prev.ends !== false });
+                          };
+                          const lab = { spacing: ["Most stalls in a run", ""], perRow: ["Islands per row", ""], percent: ["Islands as % of lot", "%"] }[kind];
+                          const nIsl = stallsInfo.islands ? stallsInfo.islands.size * stallsInfo.bands.length : 0;
+                          const islSf = islandAreaOf(stallsInfo);
+                          return (
+                            <>
+                              <div data-field-group="1" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+                                <span style={{ fontSize: 11.5, color: PAL.muted, flex: 1, minWidth: 0 }}>Islands</span>
+                                <select data-testid="park-islands-kind" aria-label="Parking islands" style={{ ...ROAD_SELECT_STYLE, width: "auto", flex: "0 1 190px" }} value={kind} onChange={(e) => onKind(e.target.value)}>
+                                  <option value="none">None</option>
+                                  <option value="spacing">Stalls between islands</option>
+                                  <option value="perRow">Islands per row</option>
+                                  <option value="percent">% of lot as islands</option>
+                                </select>
+                                <span style={{ width: UNIT_W, flex: "0 0 auto" }} />
+                              </div>
+                              {isl && specRow(lab[0], <NumInput testid="park-islands-value" ariaLabel="Island setting" style={specNum} value={isl.value} min={kind === "percent" ? 0.1 : 1} max={kind === "percent" ? 50 : 500} step={kind === "percent" ? 0.5 : 1}
+                                onCommit={(n) => { if (Number.isFinite(n) && n > 0) writeIslands({ ...selEl.cfg.islands, value: n }); }} />, lab[1])}
+                              {isl && (
+                                <label style={{ display: "flex", gap: 6, fontSize: 11.5, color: PAL.ink, cursor: "pointer", marginBottom: 6 }}>
+                                  <input type="checkbox" data-testid="park-islands-ends" checked={isl.ends} onChange={(ev) => writeIslands({ ...selEl.cfg.islands, ends: ev.target.checked })} /> Island at each row end
+                                </label>
+                              )}
+                              {isl && (
+                                <div data-testid="park-islands-readout" style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11, color: PAL.ink, marginBottom: 8, fontVariantNumeric: TABULAR_NUMS }}>
+                                  <span><b>{f0(nIsl)}</b> island{nIsl === 1 ? "" : "s"} · <b>{f0(islSf)}</b> SF</span>
+                                  <span><b>{area > 0 ? ((islSf / area) * 100).toFixed(1) : "0.0"}%</b> of lot</span>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                         <div style={{ marginTop: 4, marginBottom: 2 }}>
                           <div style={{ fontSize: 11.5, color: PAL.ink, marginBottom: 2 }}>Aisle side</div>
                           <div style={{ fontSize: 10.5, color: PAL.muted, marginBottom: 6 }}>{refCaption}</div>
@@ -24625,6 +24950,100 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       {radiusReviewOn && cl && <RoadCurveAtVertex PAL={PAL} chip={chip} numInput={numInput} selEl={selEl} setRoadVtx={setRoadVtx} settings={settings} subHead={subHead} vsel={vsel} vtreat={vtreat} />}
                     </>
                     );
+                  })() : selEl.type === "trailer" ? (() => {
+                    // Trailer parking panel, option A "Rows counter" (owner pick 2026-12-16, artifact "Trailer parking panel: four
+                    // directions"): ONE panel for a free row, a rear / end wall row, a truck court's trailer parking and a repeat row
+                    // on a dock wall. Stall depth + Rows decide the depth; the overall depth is deliberately not listed ("we should
+                    // probably just not even list the depth"). Every write goes through the planner's own writers below.
+                    const tc = cfgOf(selEl);
+                    const dfltLane = Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60;
+                    const shape = trailerShape(selEl, tc, dfltLane);
+                    const count = (metrics.trimmedCounts && metrics.trimmedCounts.get(selEl.id)) ?? trailerStalls(selEl.w, selEl.h, tc).count;
+                    const chain = isChainTrailer(selEl);
+                    const b = chain ? els.find((x) => x.id === selEl.attachedTo && !x.points) : null;
+                    const side = b ? zoneSideOf(els, selEl) : null;
+                    const along = side === "top" || side === "bottom";
+                    // A trailer zone is laid out with w = length along the wall on EVERY side (dockZones.layoutZoneByKind turns it
+                    // +90° on a side wall), so its length is always w; reading h on a side wall showed the stall depth (live 2026-12-16).
+                    const curLen = Math.round(selEl.w);
+                    const faceLen = chain && b && side ? Math.round(courtBumpOpts(els, b, side).faceAlong) : curLen;
+                    const courtLen = (() => { const c = chain && b && side ? findCourtIn(els, b, side) : null; return c ? Math.round(along ? c.w : c.h) : faceLen; })();
+                    const i = chain ? zoneIndexOf(selEl) : -1;
+                    const chainEls = chain && b && side ? dockChainOnSide(els, b, side) : [];
+                    const chainOrSelf = chainEls.some((z) => z.id === selEl.id) ? chainEls : [selEl];
+                    const removal = chain ? dockRemovalPlan({
+                      chain: chainOrSelf, idx: chainOrSelf.findIndex((z) => z.id === selEl.id),
+                      wallLabel: b && side ? dockSideCompassLabel(side, b.rot || 0) : "",
+                      nameOf: (z) => dockLayerName(z, TYPE[z.type]?.label),
+                    }) : null;
+                    const fmS = settings.floodMitigation || {};
+                    const g = selEl.grading || {};
+                    const dockish = !!(selEl.forCourt || chain);
+                    const clsId = classifyGradeElement({ type: "trailer", dockStack: dockish ? {} : null, accessible: false });
+                    const rule = clsId ? GRADING_RULES[clsId] : null;
+                    const band = clsId ? slopeBand(clsId, rule) : null;
+                    const padAuto = effectivePadElev({ ...selEl, padElevFt: null }, { padFfeFt: Number.isFinite(fmS.padFfeFt) ? fmS.padFfeFt : null, dockDropFt: Number.isFinite(fmS.dockDropFt) ? fmS.dockDropFt : 4 });
+                    const stroke1 = (v) => { pushHistory(); setSelEl(v); };
+                    return (
+                      <TrailerPanel
+                        key={selEl.id}
+                        stats={{ count, footprintSf: selEl.w * selEl.h }}
+                        shape={shape}
+                        stalls={{
+                          onStallDepth: (n) => setTrailerShape(selEl, { stallDepth: n }),
+                          onStallW: (n) => setTrailerSpec(selEl.id, "trailerW", n),
+                          onLane: (n) => setTrailerShape(selEl, { lane: n }),
+                          onRows: (n) => setTrailerShape(selEl, { rows: n }),
+                        }}
+                        overall={{
+                          length: curLen,
+                          maxLength: chain ? (i === 1 && !selEl.alongPast ? faceLen : undefined) : undefined,
+                          onLength: (n) => (chain ? (b && side ? setDockLayerLength(selEl, b, side, n) : null) : resizeSelEl({ w: n })),
+                          isFull: chain && b && side ? lengthIsFull(curLen, faceLen) : null,
+                          onFullWall: () => { if (chain && b && side) setDockLayerLength(selEl, b, side, Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
+                          rotation: selEl.attachedTo ? null : {
+                            value: selEl.rot || 0, disabled: !!selEl.locked,
+                            onCommit: (deg) => rotateSelTo(deg), onStep: (d) => rotateSelTo(normalizeDeg((selEl.rot || 0) + d)),
+                          },
+                        }}
+                        details={{
+                          curb: curbWidthOf(selEl) === CURB_12 ? "12" : "6",
+                          onCurb: (k) => setCurbW(selEl, k === "12" ? CURB_12 : CURB_6),
+                          labelShown: !selEl.labelHidden,
+                          onLabel: () => toggleElLabel(selEl.id),
+                        }}
+                        grade={{
+                          elevation: selEl.padElevFt ?? null, elevationAuto: padAuto != null ? f1(padAuto) : null,
+                          onElevation: (v) => { pushHistory(); setSelEl({ padElevFt: v }); },
+                          slope: g.slopePct ?? null, slopeAuto: band ? band.min : null,
+                          onSlope: (v) => { pushHistory(); setSelEl({ grading: { ...g, slopePct: v } }); },
+                          notice: slopeBandNotice({ slopePct: g.slopePct, band, label: "trailer parking" }),
+                        }}
+                        appearance={{
+                          onSetDefault: setStyleDefault, onReset: clearElStyle,
+                          body: curStyle ? (<>
+                            <PairedFieldHead left="Outline" right="Fill" />
+                            <PairedField label="Colour"
+                              left={<span style={ROW6}><ColorField value={toHex6(curStyle.stroke)} {...colorCtl((v) => setSelEl({ stroke: v }))} seed={COLOR_SEED} title="Outline color" /></span>}
+                              right={<span style={ROW6}><ColorField value={toHex6(curStyle.fill)} {...colorCtl((v) => setSelEl({ fill: v }))} seed={COLOR_SEED} title="Fill color" /></span>}
+                            />
+                            <PairedField label="Opacity" left={strokeOpacityCell} right={fillOpacityCell} />
+                            {strokeWidthRow}
+                          </>) : null,
+                        }}
+                        footer={{
+                          pinned: !!selEl.locked, onPin: () => toggleLock(selEl.id),
+                          deleteLabel: chain ? "Remove trailer parking" : "Delete",
+                          removal,
+                          onDelete: chain ? () => {
+                            const hostId = b ? b.id : null;
+                            removeFeature(selEl.id);
+                            if (hostId) { setSel({ kind: "el", id: hostId }); setDockRemoved({ hostId, text: removal.note, tick: histTick + 1 }); }
+                            else setSel(null);
+                          } : () => deleteSel(null, { entry: "panel:element" }),
+                        }}
+                      />
+                    );
                   })() : isDockLayerEl(selEl) ? (() => {
                     // NEW-1 (owner-approved mockup 2026-10-19) — ONE layer-properties panel for the truck court,
                     // trailer parking and buffer (DockLayerPanel; lib/dockLayerPanel.js owns the words and rules).
@@ -24663,11 +25082,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         size={{
                           depth: b && side ? Math.round(zoneDepthOf(selEl, b, side, i)) : zoneDepthShown(selEl, i),
                           onDepth: (n2) => (b && side ? setDockLayerDepth(selEl, b, side, n2) : null),
-                          length: curLen, maxLength: i === 0 ? faceLen : wallLen,
+                          length: curLen, maxLength: selEl.alongPast ? undefined : (i === 0 ? faceLen : wallLen),   // a length DRAGGED past the corner (alongPast) is kept as dragged: no "Largest allowed" warning
                           isFull: lengthIsFull(curLen, faceLen),
                           onLength: (n2) => (b && side ? setDockLayerLength(selEl, b, side, n2) : null),
                           onFullWall: () => { if (b && side) setDockLayerLength(selEl, b, side, i === 0 || Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
-                          area: selEl.w * selEl.h,
+                          area: selEl.w * selEl.h - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area,   // paving stops at a bump-out it reaches over
                           extra: trailerStallsNode,
                         }}
                         grade={hasGrade ? {
@@ -24754,7 +25173,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {/* B1790016 NEW-1 — car parking ("parking") now carries its own Rotation row inside
                       the spec sheet's GEOMETRY section above; excluded here so it isn't rendered twice
                       (was rendering as an orphaned second "Rotation (°)" row below Pin/Delete). */}
-                  {!isDockLayerEl(selEl) && !isBuilding(selEl) && !isCenterlineRoad(selEl) && selEl.type !== "parking" && (
+                  {!isDockLayerEl(selEl) && !isBuilding(selEl) && !isCenterlineRoad(selEl) && selEl.type !== "parking" && !trailerPanelOn && (
                   <Field label="Rotation (°)">
                     <RotationField value={selEl.rot || 0} locked={!!selEl.locked} lockedReason="Unlock this element to rotate it"
                       onCommit={(deg) => rotateSelTo(deg)}
@@ -24781,16 +25200,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       SY / LF readout · its explanation · the Yield link) is GONE from the road panel: cost will be its
                       own module. The DATA and the MATH are untouched — curbType / curbedSides / panWidth stay stored with
                       their defaults, and roadQuantities / the Yield cost rows compute exactly as before. */}
-                  {selEl.type === "trailer" && !selEl.points && (
-                    <div style={{ marginTop: 4 }}>
-                      <div style={subHead}>Terminal curb</div>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button style={{ ...chip, flex: 1, ...(curbWidthOf(selEl) === CURB_6 ? { borderColor: PAL.accent, color: PAL.accent, fontWeight: 600 } : {}) }} onClick={() => setCurbW(selEl, CURB_6)}>6″ mono</button>
-                        <button style={{ ...chip, flex: 1, ...(curbWidthOf(selEl) === CURB_12 ? { borderColor: PAL.accent, color: PAL.accent, fontWeight: 600 } : {}) }} onClick={() => setCurbW(selEl, CURB_12)}>12″ heavy</button>
-                      </div>
-                      <div style={{ fontSize: 10.5, color: PAL.muted, marginTop: 5, lineHeight: 1.45 }}>12″ takes trailer-tire/dolly abuse (1.0′ plan width). Drawn + counted in the SF math; the dimension still reads to the face of curb.</div>
-                    </div>
-                  )}
+                  {/* 2026-12-16 — the trailer row's End curb lives in TrailerPanel's Details section now (it used to render here, and under a
+                      dock row's Pin / Remove buttons too). */}
                 </>
               ) : selEl.type === "pond" ? null : (
                 <div style={{ fontSize: 11.5, color: PAL.muted, marginBottom: 4, lineHeight: 1.5 }}>Polygon · {selEl.points.length} points.</div>
@@ -24838,12 +25249,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   overrides in `cfg` (they beat Standards, which stays the default for new rows); a dock-zone
                   member (`noFit`) takes its depth from the stack's own Depth control, so only its label switch
                   and width show. Hiding the label changes the picture only — never the count or the yield. */}
-              {selEl.type === "trailer" && !isDockLayerEl(selEl) && trailerStallsNode}
+              {selEl.type === "trailer" && !!selEl.points && trailerStallsNode}
               {/* Car parking's own Footprint/Stalls readout is now the spec-sheet's stat strip
                   (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
-              {selEl.type !== "pond" && !bldgPanel && !roadPanel && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
+              {selEl.type !== "pond" && !bldgPanel && !roadPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const poly = !!selEl.points;
-                const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : poly ? polyArea(selEl.points) : selEl.w * selEl.h;
+                const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : (poly ? polyArea(selEl.points) : selEl.w * selEl.h) - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area;
                 return (
                   <div style={{ fontSize: 12, color: PAL.muted, marginTop: 6, lineHeight: 1.6 }}>
                     {poly ? "Area" : "Footprint"}: <b style={{ color: PAL.ink }}>{f0(area)} SF</b>{poly ? ` · ${f2(area / SQFT_PER_ACRE)} AC` : ""}<br />
@@ -24882,7 +25293,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   dock drop; everything else at slab FF). Inline editor + Auto chip.
                   Car parking renders its own copy inside the Grading and elevation spec-sheet
                   section above (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
-              {FM_FILL_TYPES.has(selEl.type) && !bldgPanel && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
+              {FM_FILL_TYPES.has(selEl.type) && !bldgPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const fmS = settings.floodMitigation || {};
                 const drop = Number.isFinite(fmS.dockDropFt) ? fmS.dockDropFt : 4;
                 const auto = effectivePadElev({ ...selEl, padElevFt: null }, { padFfeFt: Number.isFinite(fmS.padFfeFt) ? fmS.padFfeFt : null, dockDropFt: drop });
@@ -24908,7 +25319,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   Buildings are pinned flat at FFE — no slope control there. Car parking renders
                   its own copy (incl. the ADA checkbox) inside the Grading and elevation spec-sheet
                   section above (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
-              {FM_FILL_TYPES.has(selEl.type) && selEl.type !== "building" && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
+              {FM_FILL_TYPES.has(selEl.type) && selEl.type !== "building" && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const g = selEl.grading || {};
                 const clsId = classifyGradeElement({ type: selEl.type, dockStack: (selEl.truckCourt || selEl.forCourt) ? {} : null, accessible: !!g.accessible });
                 const rule = clsId ? GRADING_RULES[clsId] : null;
@@ -24942,7 +25353,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   chords — see arrangeSel/arrangePeers and /CLAUDE.md's owner-constraints entry 10. */}
               {/* Car parking carries its own Pin/Delete footer at the bottom of the spec sheet
                   above (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
-              {selEl.type !== "pond" && !bldgPanel && !roadPanel && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (
+              {selEl.type !== "pond" && !bldgPanel && !roadPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (
               <div style={{ display: "flex", gap: 6, marginTop: 9 }}>
                 <button style={chip} onClick={() => toggleLock(selEl.id)} title="Pin in place: prevents accidental moves/edits">{selEl.locked ? "📌 Unpin" : "📌 Pin"}</button>
                 <button style={{ ...chip, color: PAL.danger }} onClick={() => deleteSel(null, { entry: "panel:element" })}>Delete element</button>
@@ -24950,6 +25361,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               )}
               {selEl.type === "pond" && (
                 <PondInspector
+                  siteStateId={siteStateId}
                   PAL={PAL}
                   acresActive={acresActive}
                   applyBermMove={applyBermMove}
@@ -25117,7 +25529,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               onSavePreset={(next) => commitUserPrefs((p) => ({ ...p, roadCrossSectionPresets: next }))}
               onCancel={() => setXsDialog(null)}
               onApply={(xsection) => {
-                if (xsDialog.mode === "edit" && editEl) setRoadXSection(editEl, xsection);
+                if (xsDialog.mode === "edit" && editEl) { setRoadXSection(editEl, xsection); setRoadXSectionTool(xsection); } // last-designed section also becomes the Road tool's active one
                 else { setRoadXSectionTool(xsection); selectTool("road"); }
                 setXsDialog(null);
               }}
@@ -25804,7 +26216,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {/* ── 3. Common actions — separated by ONE rule. ── */}
                   <div style={{ height: 1, background: PAL.panelLine, margin: "4px 0" }} />
                   {miRow({ icon: <PropertiesIcon />, text: "Properties…", onClick: () => { setSel({ kind: "el", id: typeMenu.id }); openInspector(); setTypeMenu(null); } })}
-                  {miRow({ icon: <CopyIcon />, text: "Copy", onClick: () => { copyRef({ kind: "el", id: typeMenu.id }); setTypeMenu(null); } })}
+                  {miRow({ icon: <CopyIcon />, text: "Copy", hint: `${MOD_LABEL}C`, onClick: () => { copyRef({ kind: "el", id: typeMenu.id }); setTypeMenu(null); } })}
                   {miRow({ icon: <MenuDuplicateIcon />, text: "Duplicate", hint: `${MOD_LABEL}D`, onClick: () => { duplicateEl(typeMenu.id); setTypeMenu(null); } })}
                   {miRow({ icon: <LockGlyph locked={!!t.locked} size={14} />, text: t.locked ? "Unlock" : "Lock", onClick: () => { toggleLock(typeMenu.id); setTypeMenu(null); } })}
                   {t.type === "trailer" && miRow({ icon: <LabelIcon />, text: t.labelHidden ? "Show label" : "Hide label", testId: "el-menu-label-toggle", onClick: () => { toggleElLabel(typeMenu.id); setTypeMenu(null); } })}
@@ -25812,7 +26224,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {t.attachedTo
                     ? miRow({ icon: <DetachIcon />, text: "Detach", onClick: () => { detach(typeMenu.id); setTypeMenu(null); } })
                     : miRow({ icon: <AttachIcon />, text: "Attach to…", onClick: () => { setAttachFor(typeMenu.id); setTypeMenu(null); } })}
-                  {miRow({ icon: <MenuDeleteIcon />, text: "Delete", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {miRow({ icon: <MenuDeleteIcon />, text: "Delete", hint: "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
                 </>
               );
             })()}
@@ -25902,7 +26314,10 @@ function framingPoints(hiddenGroups, parcels, els, sheetOverlays) {
   return pts;
 }
 function framedViewFor(box, pts) {
-  if (!pts.length) return { ppf: 0.35, offX: 60, offY: 60 };
+  /* An empty plan CENTRES its origin (2026-12-16, Map Draw thread): a blank plan started from the Map is born at the spot the
+   * map was centred on (its origin is feet 0,0), so showing that spot mid-canvas is what keeps the view where he was looking.
+   * The old fixed corner offset put it at the top-left, which read as the map "bumping" him somewhere else. */
+  if (!pts.length) return box && box.w > 0 && box.h > 0 ? { ppf: 0.35, offX: box.w / 2, offY: box.h / 2 } : { ppf: 0.35, offX: 60, offY: 60 };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   pts.forEach((p) => { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); });
   const bw = Math.max(maxX - minX, 10), bh = Math.max(maxY - minY, 10);

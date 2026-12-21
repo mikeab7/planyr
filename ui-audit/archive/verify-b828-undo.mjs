@@ -54,7 +54,7 @@ const canvas = () => page.getByTestId("planner-canvas");
 try {
   await page.goto(BASE, { waitUntil: "load" });
   await settle(page, 700);
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await page.waitForSelector('[data-testid="planner-canvas"]', { timeout: 10000 });
   await settle(page, 500);
   const box = await canvas().boundingBox();

@@ -1,4 +1,5 @@
 import { NJ_JURISDICTION_SOURCE_NAME, NY_JURISDICTION_SOURCE_NAME } from "./njnyJurisdiction.js"; // NEW-1 (New Jersey + New York)
+import { isTigerState, TIGER_JURISDICTION_SOURCE_NAME } from "./tigerJurisdiction.js";
 import { OH_JURISDICTION_SOURCE_NAME } from "./ohioJurisdiction.js"; // NEW-1 (Ohio)
 import { TN_JURISDICTION_SOURCE_NAME } from "./tennesseeJurisdiction.js"; // NEW-1 (Tennessee)
 
@@ -73,6 +74,6 @@ export const GA_DETENTION_DETAIL =
  * "TxDOT / TxGIO / county & city ETJ publishers" — Texas publishers, and the word ETJ, on a state that has neither). */
 export const GA_JURISDICTION_SOURCE_NAME = "Georgia DCA (county + municipal boundaries)";
 export const TX_JURISDICTION_SOURCE_NAME = "TxDOT / TxGIO / county & city ETJ publishers";
-export const jurisdictionSourceName = (state) => (state === "GA" ? GA_JURISDICTION_SOURCE_NAME
+export const jurisdictionSourceName = (state, tiger = false) => (tiger || isTigerState(state) && state !== "MS" ? TIGER_JURISDICTION_SOURCE_NAME : state === "GA" ? GA_JURISDICTION_SOURCE_NAME
   : state === "TN" ? TN_JURISDICTION_SOURCE_NAME
   : state === "NJ" ? NJ_JURISDICTION_SOURCE_NAME : state === "NY" ? NY_JURISDICTION_SOURCE_NAME : state === "OH" ? OH_JURISDICTION_SOURCE_NAME : TX_JURISDICTION_SOURCE_NAME); // NEW-1 — NJ / NY name their own publishers

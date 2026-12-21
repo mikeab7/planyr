@@ -41,7 +41,7 @@ const telemetry = (page) => page.evaluate(() => {
 async function drawAssembly(page, { parking = 1 } = {}) {
   await page.goto("/");
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").first().click();
+  await page.getByTestId("map-toolbar-draw").first().click(); await page.getByTestId("map-draw-start-blank").click();
   const svg = page.getByTestId("planner-canvas");
   await expect(svg).toBeVisible({ timeout: 45000 });
   await page.getByRole("button", { name: /^Building$/ }).first().click();
@@ -136,13 +136,20 @@ test.describe("bonded assembly: measured before any reload, and healed loudly af
      * a clean record. Measured, not assumed — the first version of this test failed exactly that
      * way. An init script runs after the old page has gone and before any of the new page's scripts,
      * which is the only window where the stored bytes are ours. */
+    /* B2200384 (#2821, eb00f865) retired the whole-library entry: each plan is now its own entry
+     * `<key>:p:<planId>` (lib/planStore.js), and a per-plan entry wins over anything left in the old
+     * key. So the tear is planted into THAT entry — writing the old key would plant nothing. (The
+     * `__planyrSitesRaw` reader does not exist yet at init-script time, before the app's scripts.) */
     await page.addInitScript(({ key, ids }) => {
       try {
-        const map = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))(key) || "{}");
-        const id = Object.keys(map)[0];
-        if (!map[id] || !Array.isArray(map[id].els)) return;
-        map[id].els = map[id].els.map((e) => (ids.includes(e.id) ? { ...e, cx: e.cx + 267.03, cy: e.cy - 4 } : e));
-        localStorage.setItem(key, JSON.stringify(map));
+        const pfx = key + ":p:";
+        let entry = null;
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(pfx)) { entry = k; break; } }
+        if (!entry) return;
+        const rec = JSON.parse(localStorage.getItem(entry) || "null");
+        if (!rec || !Array.isArray(rec.els)) return;
+        rec.els = rec.els.map((e) => (ids.includes(e.id) ? { ...e, cx: e.cx + 267.03, cy: e.cy - 4 } : e));
+        localStorage.setItem(entry, JSON.stringify(rec));
         window.__plantedTear = true;
       } catch (_) { /* the assertions below fail loudly if this didn't take */ }
     }, { key: SITE_KEY, ids: kidIds });

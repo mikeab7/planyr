@@ -103,4 +103,27 @@ describe("map placement handles — visible extent", () => {
       expect(v1.lat).toBeCloseTo(v0.lat, 9); expect(v1.lon).toBeCloseTo(v0.lon, 9);
     });
   }
+
+  // 2026-12-16 — a polygon crop traced at a slant: the outline and the click area ARE the polygon, not its loose box.
+  const POLY = { kind: "poly", pts: [[300, 100], [700, 160], [650, 500], [400, 700], [250, 450]] };
+  for (const rot of [0, 90, 37]) {
+    it(`polygon crop: outline + hit area trace the crop's own edges; grips sit on its vertices (rotation ${rot})`, () => {
+      const o = overlay(POLY, rot);
+      const { svg } = arm(o);
+      const polys = svg.querySelectorAll("polygon");
+      const hit = polyPts(polys[0]), edge = polyPts(polys[1]);
+      expect(hit).toHaveLength(5); expect(edge).toHaveLength(5);
+      POLY.pts.forEach(([x, y], i) => {
+        const ll = imagePointToLatLon(o, 1000, 800, x, y);
+        const q = proj(L.latLng(ll.lat, ll.lon));
+        expect(edge[i][0]).toBeCloseTo(q.x, 3); expect(edge[i][1]).toBeCloseTo(q.y, 3);
+        expect(hit[i][0]).toBeCloseTo(q.x, 3);
+      });
+      // every scale grip is centred on one of the polygon's vertices
+      for (const r of svg.querySelectorAll("rect").slice(0, 4)) {
+        const gx = Number(r.getAttribute("x")) + 5.5, gy = Number(r.getAttribute("y")) + 5.5;
+        expect(edge.some(([x, y]) => Math.hypot(x - gx, y - gy) < 1e-3)).toBe(true);
+      }
+    });
+  }
 });

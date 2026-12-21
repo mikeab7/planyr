@@ -15,6 +15,8 @@ import { test, expect } from "@playwright/test";
 import { armPlannerHooks } from "./helpers.js";
 
 const canvas = (p) => p.getByTestId("planner-canvas");
+// The mode icon now sits in the LEFT (arming) button right after "Measure"; the ▾ is only the chevron.
+const modeIcon = (p) => p.locator(".rail-split-main").filter({ hasText: /^\s*Measure/ }).locator("svg[data-menu-icon]");
 const pill = (p) => p.getByRole("button", { name: /^Measure mode:/ });
 
 function readMeasures(page) {
@@ -28,7 +30,7 @@ function readMeasures(page) {
 async function start(page) {
   await armPlannerHooks(page);
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 async function pickMode(page, label) {
@@ -63,14 +65,15 @@ test.describe("NEW-2 — Measure ▾ is an explained list; Measure remembers its
     await pickMode(page, "Area");
     await expect(pill(page)).toHaveAttribute("aria-label", "Measure mode: Area");
     await expect(pill(page)).toHaveAttribute("data-rail-pill", "value");
-    await expect(pill(page).locator("svg[data-menu-icon]")).toHaveCount(1);
-    const areaD = await pill(page).locator("svg[data-menu-icon]").innerHTML();
+    await expect(modeIcon(page)).toHaveCount(1);
+    await expect(pill(page).locator("svg[data-menu-icon]")).toHaveCount(0);
+    const areaD = await modeIcon(page).innerHTML();
     await page.getByRole("button", { name: /^Select V$/ }).click();
     await expect(page.getByRole("button", { name: /^Measure$/ })).toHaveAttribute("aria-pressed", "false");
     await page.getByRole("button", { name: /^Measure$/ }).click();
     await expect(page.getByRole("button", { name: /^Measure$/ })).toHaveAttribute("aria-pressed", "true");
     await expect(pill(page)).toHaveAttribute("aria-label", "Measure mode: Area");
-    expect(await pill(page).locator("svg[data-menu-icon]").innerHTML()).toBe(areaD);
+    expect(await modeIcon(page).innerHTML()).toBe(areaD);
     // …and it survives a reload (persisted), arming Area without opening the menu.
     await page.reload();
     await expect(pill(page)).toHaveAttribute("aria-label", "Measure mode: Area");

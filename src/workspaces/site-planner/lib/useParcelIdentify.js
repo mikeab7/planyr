@@ -4,6 +4,7 @@
  *    neighbours, breaker-skipped, statewide fallback), parcelGisKey / parcelsFromRings, the lot flash, quickAddAt, addByAddress and the outline-set effect.
  * The GIS routing itself still lives in lib/identifyWithFallback.js and the shared gisFetch (audit M3 routes those fetches); this file only hosts the React wiring.
  * No import back from SitePlanner.jsx. */
+import { countLiveAdded } from "./identifyAddedCount.js";
 import { useState, useRef, useEffect } from "react";
 import { feetToLatLng, humanizeError, largestRingLngLat, lngLatRingToFeet, outerRingsLngLat, resolveLayerUrl } from "./arcgis.js";
 import { COUNTIES_MAP, STATEWIDE_KEYS, candidateCountiesForPoint, countyIdentity, displaySourcesForView, ensureCountyGeometryAt, isStatewideLayerUrl, lineNeighbourKeysForPoint, loadCountyPolygons, onParcelTablesLoaded, silentServerPhrase, stackRuleForCounty, statewideBackupScope, statewideKeysForState } from "./counties.js";
@@ -14,7 +15,7 @@ import { PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL } from "./mapStack.js";
 import { wideViewReady } from "./parcelAreaFieldsLazy.js";
 import { parcelAtPoint } from "./parcelAtPoint.js";
 import { makeParcelDisplayLayer } from "./parcelDisplay.js";
-import { fallbackCandidates, fallbackNoticeText, fallbackSpecsFor, stateLayerCoversCounty } from "./parcelFallbacks.js";
+import { fallbackCandidates, fallbackNoticeText, fallbackUncoveredText, fallbackSpecsFor, stateLayerCoversCounty } from "./parcelFallbacks.js";
 import { parcelGapNotice } from "./parcelGaps.js";
 import { parcelKey as parcelKeyOf, storedParcelKey } from "./parcelIdentity.js";
 import { createOutlineSet } from "./parcelOutlineSet.js";
@@ -178,7 +179,7 @@ export function useParcelIdentify({ PAL, ackRef, addrBusy, addrQuery, ensureBase
         // source that could have answered this point was unreachable this click.
         const gap = parcelGapNotice(countyIdentity(lat, lng), { lat, lng });
         // NEW-1 (Memphis line band) — a county with no source only asked a NEIGHBOUR; its silence is not this county's outage.
-        if (res.responded === 0 && !(gap && !candidates.length)) { setRes({ error: `${silentServerPhrase(res.silent)} isn't responding right now — try again in a moment.` }); return; }
+        if (res.responded === 0 && !(gap && !candidates.length)) { setRes({ error: fallbackUncoveredText(res, silentServerPhrase(res.silent)) || `${silentServerPhrase(res.silent)} isn't responding right now — try again in a moment.` }); return; }
         setRes({ error: gap ? `${gap.message} You can still trace the lot from the aerial.` : "No parcel right there — click directly on a lot (zoom in if the outlines aren't showing).", noLot: true, ...(gap ? { request: gap.href } : {}) });
         return;
       }
@@ -190,13 +191,13 @@ export function useParcelIdentify({ PAL, ackRef, addrBusy, addrQuery, ensureBase
       const addr = situsFor(hit.county, attrs); // NEW-2 — the SITUS, never the owner's mailing address (shared ladder); a county that declares split situs columns is composed (addrParts)
       const key = parcelGisKey(attrs, rings, hit.county);
       // Re-click a lot added THIS session → toggle it back off.
-      if (identifyAddedRef.current.has(key)) {
+      if (identifyAddedRef.current.has(key) && countLiveAdded(new Map([[key, identifyAddedRef.current.get(key)]]), stateRef.current.parcels)) {
         const ids = identifyAddedRef.current.get(key);
         identifyAddedRef.current.delete(key);
         pushHistory();
         setParcels((a) => a.filter((p) => !ids.includes(p.id)));
         tombstone(ids); // NEW-1 — the toggled-off identify lot(s) stay gone across a merge + a multipart lot's ≥2 drop doesn't trip the thin-clobber guard
-        setSel(null); setIdentAdded(identifyAddedRef.current.size);
+        setSel(null); setIdentAdded(identifyAddedRef.current.size); // value unused by the banner (derived); kept as a re-render nudge
         setRes({ removed: true, addr });
         return;
       }
@@ -215,7 +216,7 @@ export function useParcelIdentify({ PAL, ackRef, addrBusy, addrQuery, ensureBase
       setIdentAdded(identifyAddedRef.current.size);
       setSel({ kind: "parcel", id: pcs[pcs.length - 1].id });
       // `ring` (largest part) drives the jurisdiction/road tests; keep attrs for the card.
-      setRes({ added: true, attrs, rings, ring: largestRingLngLat(feat), lng, lat, addr, county: hit.county, stackNote: stackNote(feat), ...(hit.fallback ? { fromFallback: fallbackNoticeText({ failedKey: hit.fallback.failed, label: hit.fallback.label }) } : {}) });
+      setRes({ added: true, attrs, rings, ring: largestRingLngLat(feat), lng, lat, addr, county: hit.county, stackNote: stackNote(feat), ...(hit.fallback ? { fromFallback: fallbackNoticeText({ failedKey: hit.fallback.failed, label: hit.fallback.label, copy: hit.fallback.copy }) } : {}) });
     } catch (e) { if (tok === identifyTok.current) setRes({ error: humanizeError(e) }); }
   };
   // B384 — "Add by address": geocode a typed address (biased to the plan's origin), project the

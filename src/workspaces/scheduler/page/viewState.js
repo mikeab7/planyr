@@ -36,26 +36,48 @@ function saveViewPrefs(obj) { try { localStorage.setItem(VIEW_PREFS_STORAGE_KEY,
 const TASK_FOCUS_STORAGE_KEY = "planar:taskFocus:v1";
 function loadTaskFocus()    { try { const v = JSON.parse(localStorage.getItem(TASK_FOCUS_STORAGE_KEY) || "{}"); return (v && typeof v === "object" && !Array.isArray(v)) ? v : {}; } catch { return {}; } }
 function saveTaskFocus(obj) { try { localStorage.setItem(TASK_FOCUS_STORAGE_KEY, JSON.stringify(obj)); } catch (_) {} }
+// 2026-12-15 — the store is keyed by the task's permanent `_sid`, NOT its `id`. `id` is the row number and is
+// reassigned on every structural edit (indent, insert, delete, drag), so an id-keyed store drifted: after a row was
+// added above, the old number stayed in the store and a DIFFERENT row came back Focused on the next load/merge,
+// hiding its not-started and done children (the stray "○1" and the missing row numbers on a Plan B). A task with no
+// `_sid` (tests, very old docs) falls back to its id. Legacy numeric entries are converted once, on first apply.
+const focusKeyOf = t => (t && t._sid) || (t && t.id);
+// Entries of one schedule resolved against ITS tasks: numbers (legacy ids) become the task's key, strings are kept
+// only while a live task carries them, everything else is dropped.
+function resolveFocusEntries(tasks, entries) {
+  const byId = new Map(), liveKeys = new Set();
+  tasks.forEach(t => { if (!t) return; byId.set(t.id, t); liveKeys.add(focusKeyOf(t)); });
+  const out = [];
+  (entries || []).forEach(e => {
+    const k = typeof e === "number" ? (byId.has(e) ? focusKeyOf(byId.get(e)) : null) : (liveKeys.has(e) ? e : null);
+    if (k !== null && k !== undefined && !out.includes(k)) out.push(k);
+  });
+  return out;
+}
+const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 export function applyTaskFocus(d) {
   if (!d || typeof d !== "object" || !d.projects || typeof d.projects !== "object") return d;
   const store = loadTaskFocus();
-  let projects = null;
+  let projects = null, dirty = false;
   Object.keys(store).forEach(pid => {
     const proj = d.projects[pid], ids = store[pid];
     if (!proj || !Array.isArray(proj.tasks) || !Array.isArray(ids) || !ids.length) return;
-    const want = new Set(ids);
+    const keys = resolveFocusEntries(proj.tasks, ids);
+    if (!sameList(keys, ids)) { dirty = true; if (keys.length) store[pid] = keys; else delete store[pid]; }   // convert legacy ids / prune dead ones now, before any edit renumbers
+    const want = new Set(keys);
     let changed = false;
     const tasks = proj.tasks.map(t => {
-      if (t && want.has(t.id) && t.focused === undefined) { changed = true; return { ...t, focused: true }; }
+      if (t && want.has(focusKeyOf(t)) && t.focused === undefined) { changed = true; return { ...t, focused: true }; }
       return t;
     });
     if (!changed) return;
     if (!projects) projects = { ...d.projects };
     projects[pid] = { ...proj, tasks };
   });
+  if (dirty) saveTaskFocus(store);
   return projects ? { ...d, projects } : d;
 }
-// Fold every explicit `focused` true/false in `next` into the stored map; prune ids that no longer
+// Fold every explicit `focused` true/false in `next` into the stored map; prune keys that no longer
 // exist in a project that is present. A no-op unless the projects tree actually changed.
 function persistTaskFocus(prev, next) {
   if (!next || !next.projects || (prev && prev.projects === next.projects)) return;
@@ -64,15 +86,14 @@ function persistTaskFocus(prev, next) {
   Object.entries(next.projects).forEach(([pid, proj]) => {
     if (!proj || !Array.isArray(proj.tasks) || !proj.tasks.length) return;
     const before = Array.isArray(store[pid]) ? store[pid] : [];
-    const live = new Set(proj.tasks.map(t => t && t.id));
-    const set = new Set(before.filter(id => live.has(id)));
+    const set = new Set(resolveFocusEntries(proj.tasks, before));
     proj.tasks.forEach(t => {
       if (!t) return;
-      if (t.focused === true) set.add(t.id);
-      else if (t.focused === false) set.delete(t.id);
+      if (t.focused === true) set.add(focusKeyOf(t));
+      else if (t.focused === false) set.delete(focusKeyOf(t));
     });
     const after = [...set];
-    if (after.length === before.length && after.every((id, i) => id === before[i])) return;
+    if (sameList(after, before)) return;
     dirty = true;
     if (after.length) store[pid] = after; else delete store[pid];
   });

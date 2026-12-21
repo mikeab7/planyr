@@ -93,7 +93,7 @@ export const ELEMENT_DEFAULT_PAINT = {
   building:  ["#f3ece1", "#33302b"],
   paving:    ["#d5d9de", "#8f99a3"],
   parking:   ["#d6e5f2", "#7f9fbb"],
-  trailer:   ["#e3d4b2", "#b09a6c"],
+  trailer:   ["#d5d9de", "#8f99a3"],
   pond:      ["#5B97A5", "#2C5D6B"],
   sidewalk:  ["#f7f6f2", "#b4b1a6"],
   landscape: ["#bcd3a6", "#7f9a63"],

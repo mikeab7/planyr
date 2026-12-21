@@ -98,8 +98,14 @@ test.describe("panel open must not squish the drawing (B962)", () => {
     };
 
     await closeAllPanels();
-    // Panel really closed (canvas hard against the 54px rail).
-    expect(await page.evaluate(() => Math.round(document.querySelector('[data-testid="planner-canvas"]').getBoundingClientRect().left))).toBeLessThan(60);
+    // Panel really closed (canvas hard against the rail). #2903 (B2671209) widened the desktop rail 54 → 62px
+    // (LEFT_RAIL_W), so the canvas edge is measured against the rail's own right edge rather than the old constant.
+    const edges = await page.evaluate(() => ({
+      canvas: Math.round(document.querySelector('[data-testid="planner-canvas"]').getBoundingClientRect().left),
+      rail: Math.round(document.querySelector('[data-testid="left-module-rail"]').getBoundingClientRect().right),
+    }));
+    expect(edges.rail).toBeLessThanOrEqual(62);
+    expect(edges.canvas).toBeLessThan(edges.rail + 6);
 
     // Every left panel, opened from closed with the element selected (the owner's flow), must stay
     // welded frame-by-frame — Yield was the reported case, but the squish was shared by all of them.

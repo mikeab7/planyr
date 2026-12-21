@@ -36,7 +36,7 @@ async function startBlank(page) {
   // Incidental fix, found while verifying B1239328/B1239329 live: the app now boots into a
   // Dashboard landing page (unrelated to this spec) rather than straight into a workspace.
   await openModule(page, "site-planner");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 
@@ -54,6 +54,11 @@ async function drawParcel(page) {
 }
 
 async function openStandardsParcels(page) {
+  // Below the 760px phone breakpoint the left rail is a drawer summoned by the "Panels" edge tab
+  // (B917072 / NEW-1 phone-chrome-parity pass, `mobile-panels-tab`; docs/PHONE-TESTING.md "single
+  // 760px width breakpoint"), so at the narrow width the rail must be opened before Standards is reachable.
+  const panelsTab = page.getByTestId("mobile-panels-tab");
+  if (await panelsTab.isVisible().catch(() => false)) await panelsTab.click();
   await page.getByRole("button", { name: "Standards", exact: true }).click();
   await expect(page.getByTestId("standards-bar")).toHaveCount(1);
   // The Parcels section remembers its state, so only expand it when it is actually collapsed.
@@ -63,15 +68,6 @@ async function openStandardsParcels(page) {
 }
 
 const bar = (p) => p.getByTestId("standards-bar");
-/* The ring's weight and dash are both multiplied by the live zoom factor, so what is stable —
- * and what "renders byte-identically to before" actually means — is the dash pattern's ratio to
- * the stroke weight (5.6 / 4.8 at any zoom = the historic "7 6" at weight 1.25). */
-const ringShape = async (ring) => {
-  const [dash, w, stroke] = await Promise.all([
-    ring.getAttribute("stroke-dasharray"), ring.getAttribute("stroke-width"), ring.getAttribute("stroke"),
-  ]);
-  return { dashRatio: dash.split(/[\s,]+/).map((n) => +(+n / +w).toFixed(2)), stroke: (stroke || "").toLowerCase() };
-};
 const dirtyMark = (p) => p.getByTestId("standards-dirty");
 const lineStyleSelect = (p, nth) => p.locator('select').filter({ has: p.locator('option[value="dotted"]') }).nth(nth);
 
@@ -96,7 +92,11 @@ test.describe("the setback line has the same tools as the parcel line", () => {
     // The colour is the palette's `canvasSetback` — B1192 moved that default indigo → the owner's
     // property-line green, so read the token rather than restating a hex that has already drifted once.
     const ring = page.getByTestId("setback-ring").first();
-    expect(await ringShape(ring)).toEqual({ dashRatio: [5.6, 4.8], stroke: SETBACK_DEFAULT });
+    // B966627: a freshly drawn parcel has no explicit setbacks, so its ring is the DEFAULTED one. B2671417
+    // (2026-12-17): it dashes exactly like an explicit ring (the fixed long dash "12 6"); only its opacity differs.
+    await expect(ring).toHaveAttribute("data-setback-explicit", "0");
+    expect(await ring.getAttribute("stroke-dasharray")).toBe("12 6");
+    expect((await ring.getAttribute("stroke") || "").toLowerCase()).toBe(SETBACK_DEFAULT);
 
     // Pick a new setback colour: it is a DRAFT — the ring on the canvas has not moved yet,
     // because a parcel is STAMPED at creation and only Apply rewrites what is already drawn.
@@ -125,9 +125,11 @@ test.describe("the setback line has the same tools as the parcel line", () => {
     await startBlank(page);
     await drawParcel(page);
     const ring = page.getByTestId("setback-ring").first();
-    // The unchanged look: the theme setback colour and a 1.25-weight "7 6" dash, both scaled by the
-    // same zoom factor they always were — so the ratios are the fixed point.
-    expect(await ringShape(ring)).toEqual({ dashRatio: [5.6, 4.8], stroke: SETBACK_DEFAULT });
+    // The default look: the theme setback colour and the fixed long setback dash (B2671417, 2026-12-17: a
+    // DEFAULTED ring — no explicit setbacks, as here — dashes exactly like an explicitly set one).
+    await expect(ring).toHaveAttribute("data-setback-explicit", "0");
+    expect(await ring.getAttribute("stroke-dasharray")).toBe("12 6");
+    expect((await ring.getAttribute("stroke") || "").toLowerCase()).toBe(SETBACK_DEFAULT);
     const stored = (await site(page)).parcels[0];
     expect("sbStroke" in stored).toBe(false);
     expect("sbWeight" in stored).toBe(false);
@@ -142,17 +144,20 @@ test.describe("the setback line has the same tools as the parcel line", () => {
     // row's own comment). So select it from the Land tab list row instead of the canvas ring.
     const pid = (await site(page)).parcels[0].id;
     await page.getByTestId(`parcel-row-${pid}`).click();
-    await expect(page.getByText("Boundary", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Setback line color$/i }).first()).toBeVisible();
-    await page.getByRole("button", { name: /^Reset setback line$/i }).first().click();  // reachable, no-op on a clean parcel
-    await page.getByRole("button", { name: /^Setback line color$/i }).first().click();
-    const palette = page.getByRole("group", { name: "Palette colors" }).first();
-    const swatch = palette.getByRole("button").nth(4);
-    const wanted = (await swatch.getAttribute("title")).toLowerCase();
-    await swatch.click();
+    // NEW-2 parcel & setback styling (owner-locked, test/bugHuntGuards.test.js "OWNER-LOCKED (NEW-2, parcel &
+    // setback styling)"; e2e/parcel-look.spec.js) replaced the parcel page's old Style section and its
+    // "Setback line color" / "Reset setback line" buttons with ParcelStylePanel: a "This parcel only" scope,
+    // a native colour input per line (`look-setback-color`) and ONE "Reset to workspace default".
+    const panel = page.getByTestId("parcel-style-panel");
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute("data-scope", "parcel");
+    await expect(page.getByTestId("parcel-look-reset")).toBeDisabled();  // reachable, nothing to reset on a clean parcel
+    const wanted = "#0000ff";
+    await page.getByTestId("look-setback-color").fill(wanted);
     await expect.poll(async () => ((await site(page)).parcels[0].sbStroke || "").toLowerCase()).toBe(wanted);
+    await expect(page.getByTestId("setback-ring").first()).toHaveAttribute("stroke", wanted);
     // …and the per-parcel reset puts it back.
-    await page.getByRole("button", { name: /^Reset setback line$/i }).first().click();
+    await page.getByTestId("parcel-look-reset").click();
     await expect.poll(async () => (await site(page)).parcels[0].sbStroke).toBeFalsy();
   });
 });

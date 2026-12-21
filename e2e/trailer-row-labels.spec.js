@@ -26,7 +26,7 @@ const readTrailers = async (page) => (await readEls(page)).filter((e) => e.type 
 async function startBlank(page) {
   await armPlannerHooks(page);
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 
@@ -117,7 +117,7 @@ test.describe("Trailer parking rows — count on every row, label switch, editab
     await openProperties(page, upper.id);
     const toggle = page.getByTestId("trailer-label-toggle");
     await expect(toggle).not.toBeChecked();
-    await expect(page.getByText(/Trailer stalls:/).first()).toBeVisible();
+    await expect(page.getByTestId("trailer-stat-count")).toBeVisible();
 
     // 3. tick it → the label returns, the flag clears (an untouched row stays byte-identical: key removed)
     await toggle.check();
@@ -152,7 +152,7 @@ test.describe("Trailer parking rows — count on every row, label switch, editab
 
     // The Properties field exists (a row drawn under the standard adopts the drawn depth as its stall depth).
     await openProperties(page, row.id);
-    const depth = page.locator('input[aria-label="Trailer Stall depth (ft)"]');
+    const depth = page.getByTestId("trailer-stall-depth");
     await expect(depth).toBeVisible();
     await depth.fill("50");
     await depth.press("Enter");
@@ -162,7 +162,7 @@ test.describe("Trailer parking rows — count on every row, label switch, editab
     expect(after.cfg?.trailerL).toBe(50);
     const perRow = Math.floor(after.w / (after.cfg?.trailerW ?? 12));
     expect(perRow).toBeGreaterThan(10);
-    await expect(page.getByText(new RegExp(`Trailer stalls:\\s*${perRow.toLocaleString()}\\b`)).first()).toBeVisible();
+    await expect(page.getByTestId("trailer-stat-count")).toHaveText(perRow.toLocaleString());
     expect(await labelText(page, after.id)).toContain("50′ Trailer Parking");
     expect(await labelText(page, after.id)).toContain(`${perRow.toLocaleString()} trailers`);
 

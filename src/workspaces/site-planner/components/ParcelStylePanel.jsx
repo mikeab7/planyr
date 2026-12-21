@@ -8,11 +8,12 @@
  * to the workspace default. "Reset to workspace default" clears the parcel's override.
  *
  * Presentational only (MODULE-SCOPE-COMPONENTS): it owns the scope toggle and the gesture latch, nothing else.
- * Colours are a full native colour input (any hex, no swatch palette); weight is a 1–6 slider (screen pixels,
- * constant across zoom); dashed is an on/off switch (one sensible pattern); label size is points.
+ * Colours are a full native colour input (any hex, no swatch palette); weight is a 0.25–6 slider with NO unit shown
+ * (owner 2026-12-17: "we don't use pixel"; it is still screen pixels internally, constant across zoom); dashed is an on/off switch (one sensible pattern); label size is points.
  */
 import { useRef, useState } from "react";
 import { RADIUS } from "../../../shared/ui/radius.js";
+import NativeColorInput from "../../../shared/ui/NativeColorInput.jsx";
 import { FONT_SIZE, SPACE } from "../../../shared/ui/designTokens.js";
 import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { SegmentedControl, Switch } from "../../../shared/ui/controls.jsx";
@@ -39,7 +40,7 @@ function Slider({ value, min, max, step, onChange, ariaLabel, testid, unit, show
 }
 
 function Swatch({ value, fallback, onChange, ariaLabel, testid, inherited }) {
-  return <input type="color" value={normalizeHex(value) || normalizeHex(fallback) || value} aria-label={ariaLabel} data-testid={testid} data-inherited={inherited ? "1" : "0"} onChange={(e) => onChange(e.target.value)} style={swatch} />;
+  return <NativeColorInput value={normalizeHex(value) || normalizeHex(fallback) || value} aria-label={ariaLabel} data-testid={testid} data-inherited={inherited ? "1" : "0"} onChange={(e) => onChange(e.target.value)} style={swatch} />;
 }
 
 function Dashed({ checked, onChange, ariaLabel, testid }) {
@@ -77,12 +78,12 @@ export default function ParcelStylePanel({ parcel, workspace, themeHex, onEditDe
 
       <div style={{ ...eyebrow, marginTop: SPACE.xl, marginBottom: SPACE.xs }}>Boundary</div>
       <Row label="Colour"><Swatch fallback={themeHex.ink} value={look.boundary.color} onChange={(v) => edit("boundary", "color", v)} ariaLabel="Boundary colour" testid="look-boundary-color" inherited={inh("boundary", "color")} /></Row>
-      <Row label="Weight"><Slider min={LOOK_LIMITS.weightPx.min} max={LOOK_LIMITS.weightPx.max} step={0.25} value={Math.min(LOOK_LIMITS.weightPx.max, Math.max(LOOK_LIMITS.weightPx.min, look.boundary.weightPx))} onChange={(v) => edit("boundary", "weightPx", v)} ariaLabel="Boundary weight" testid="look-boundary-weight" unit=" px" /></Row>
+      <Row label="Weight"><Slider min={LOOK_LIMITS.weightPx.min} max={LOOK_LIMITS.weightPx.max} step={0.25} value={Math.min(LOOK_LIMITS.weightPx.max, Math.max(LOOK_LIMITS.weightPx.min, look.boundary.weightPx))} onChange={(v) => edit("boundary", "weightPx", v)} ariaLabel="Boundary weight" testid="look-boundary-weight" /></Row>
       <Row label="Line"><Dashed checked={look.boundary.dashed} onChange={(v) => edit("boundary", "dashed", v)} ariaLabel="Boundary dashed" testid="look-boundary-dashed" /></Row>
 
       <div style={{ ...eyebrow, marginTop: SPACE.xl, marginBottom: SPACE.xs }}>Setback line</div>
       <Row label="Colour"><Swatch fallback={themeHex.ink} value={look.setback.color} onChange={(v) => edit("setback", "color", v)} ariaLabel="Setback line colour" testid="look-setback-color" inherited={inh("setback", "color")} /></Row>
-      <Row label="Weight"><Slider min={LOOK_LIMITS.weightPx.min} max={LOOK_LIMITS.weightPx.max} step={0.25} value={Math.min(LOOK_LIMITS.weightPx.max, Math.max(LOOK_LIMITS.weightPx.min, look.setback.weightPx))} onChange={(v) => edit("setback", "weightPx", v)} ariaLabel="Setback line weight" testid="look-setback-weight" unit=" px" /></Row>
+      <Row label="Weight"><Slider min={LOOK_LIMITS.weightPx.min} max={LOOK_LIMITS.weightPx.max} step={0.25} value={Math.min(LOOK_LIMITS.weightPx.max, Math.max(LOOK_LIMITS.weightPx.min, look.setback.weightPx))} onChange={(v) => edit("setback", "weightPx", v)} ariaLabel="Setback line weight" testid="look-setback-weight" /></Row>
       <Row label="Line"><Dashed checked={look.setback.dashed} onChange={(v) => edit("setback", "dashed", v)} ariaLabel="Setback line dashed" testid="look-setback-dashed" /></Row>
 
       <div style={{ ...eyebrow, marginTop: SPACE.xl, marginBottom: SPACE.xs }}>Dimension labels</div>

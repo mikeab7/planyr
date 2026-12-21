@@ -40,6 +40,11 @@ export async function signIn(page) {
   }
   await expect(emailField.first()).toBeVisible();
   await emailField.first().fill(E2E_EMAIL);
+  // B2671344 (#3103): an automated browser is shown the emailed-code layout first, and the password form waits
+  // behind "Use my password instead" (data-testid agent-use-password). Open it when it is showing; on a build or
+  // a browser without that layout the button is absent and this is a no-op.
+  const usePassword = page.getByTestId("agent-use-password");
+  if (await usePassword.waitFor({ state: "visible", timeout: 3_000 }).then(() => true, () => false)) await usePassword.click();
   const pwField = page.locator('input[type="password"]').first();
   await pwField.fill(E2E_PASSWORD);
   // Submit via Enter on the password field. The form renders TWO "Sign in" buttons (a mode tab
@@ -48,7 +53,7 @@ export async function signIn(page) {
   // so this works deploy-independently. (The auth-submit testid stays for explicit future use.)
   await pwField.press("Enter");
   // Signed-in: the email field is gone and the app chrome shows the module tabs.
-  await expect(moduleTab(page, "site-planner")).toBeVisible({ timeout: 15_000 });
+  await expect(moduleNav(page, "site-planner")).toBeVisible({ timeout: 15_000 });
 }
 
 /* The ACTIVE workspace's module tab. Keep-alive keeps every visited workspace mounted —
@@ -58,18 +63,40 @@ export function moduleTab(page, moduleId) {
   return page.getByTestId(`module-tab-${moduleId}`).filter({ visible: true });
 }
 
-/* Switch to a workspace module by its tab. moduleId is the internal id
+/* The one-row header (short mouse window) and phones (2026-12-18, B2671348) show ONE module
+ * dropdown beside the logo instead of the tab row. Its button names the module it is on. */
+export function moduleSwitcher(page) {
+  return page.getByTestId("module-switcher").filter({ visible: true });
+}
+
+/* Either the module's tab or the module dropdown, whichever this window size shows. */
+export function moduleNav(page, moduleId) {
+  return moduleTab(page, moduleId).or(moduleSwitcher(page)).first();
+}
+
+/* Switch to a workspace module. moduleId is the internal id
  * ("site-planner" | "doc-review" | …) — the user-facing label may differ ("Review").
+ * Uses the tab where the window shows tabs, the dropdown beside the logo where it does not
+ * (phones, short mouse windows).
  *
  * A transient overlay (a post-sign-in "cloud on"/sync toast, or a closing auth-panel backdrop)
  * can briefly sit over the header tabs and intercept the click. Retry the whole click→verify
  * until the tab actually becomes current, rather than failing on the first interception. */
 export async function openModule(page, moduleId) {
   const tab = moduleTab(page, moduleId);
-  await tab.waitFor({ state: "visible", timeout: 20_000 });
+  const sw = moduleSwitcher(page);
+  await moduleNav(page, moduleId).waitFor({ state: "visible", timeout: 20_000 });
   await expect(async () => {
-    await tab.click({ timeout: 3_000 });
-    await expect(tab).toHaveAttribute("aria-current", "page", { timeout: 3_000 });
+    if (await tab.count()) {
+      await tab.click({ timeout: 3_000 });
+      await expect(tab).toHaveAttribute("aria-current", "page", { timeout: 3_000 });
+      return;
+    }
+    if ((await sw.getAttribute("data-active-module", { timeout: 3_000 })) !== moduleId) {
+      await sw.click({ timeout: 3_000 });
+      await page.getByTestId(`module-switch-${moduleId}`).filter({ visible: true }).click({ timeout: 3_000 });
+    }
+    await expect(sw).toHaveAttribute("data-active-module", moduleId, { timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
 }
 
@@ -254,7 +281,9 @@ export const rowFit = (row) => row.evaluate((r) => {
   const line = r.firstElementChild, lr = line.getBoundingClientRect(), g = r.querySelector('[data-testid="wall-add-group"]'), strip = r.querySelector('[data-testid="wall-strip"]');
   const out = [];
   if (line.scrollWidth > line.clientWidth + 1) out.push(`row overflows (${line.scrollWidth} > ${line.clientWidth})`);
-  if (lr.height > 30) out.push(`row wrapped (height ${Math.round(lr.height)})`);
+  // SIX icons (a rear / end wall with no sidewalk, road or court yet) deliberately WRAP: the add group drops to its own line under the head.
+  const nIcons = g ? g.querySelectorAll("button").length : 0, wrapsByDesign = nIcons > 5;
+  if (lr.height > (wrapsByDesign ? 64 : 30)) out.push(`row wrapped (height ${Math.round(lr.height)})`);
   if (g) {
     const gr = g.getBoundingClientRect(), bs = [...g.querySelectorAll("button")].map((b) => b.getBoundingClientRect());
     if (gr.right > lr.right + 0.5) out.push(`add group ends at ${Math.round(gr.right)}, past the row's ${Math.round(lr.right)}`);
@@ -264,10 +293,11 @@ export const rowFit = (row) => row.evaluate((r) => {
       if (i && b.left < bs[i - 1].right - 0.5) out.push(`icon ${i} overlaps icon ${i - 1}`);
       if (Math.abs(b.top - bs[0].top) > 1) out.push(`icon ${i} is on another line`);
     });
-    if (strip && strip.getBoundingClientRect().right > gr.left + 0.5) out.push("the strip runs into the add group");
+    if (strip && !wrapsByDesign && strip.getBoundingClientRect().right > gr.left + 0.5) out.push("the strip runs into the add group");
+    if (strip && wrapsByDesign && gr.top < strip.getBoundingClientRect().bottom - 0.5 && strip.getBoundingClientRect().right > gr.left + 0.5) out.push("the strip runs into the wrapped add group");
     const sw = strip ? strip.getBoundingClientRect().width : 0, planned = strip ? Number(strip.dataset.barW) : 0;
     if (strip && sw < planned - 0.5 && !strip.dataset.grown) out.push(`strip squeezed from its planned ${Math.round(planned)} to ${Math.round(sw)}`);
-    if (strip && Math.abs(strip.getBoundingClientRect().top + strip.getBoundingClientRect().height / 2 - (gr.top + gr.height / 2)) > 6) out.push("strip and icons are not on one line");
+    if (strip && !wrapsByDesign && Math.abs(strip.getBoundingClientRect().top + strip.getBoundingClientRect().height / 2 - (gr.top + gr.height / 2)) > 6) out.push("strip and icons are not on one line");
   }
   return out;
 });

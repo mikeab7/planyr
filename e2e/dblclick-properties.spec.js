@@ -38,7 +38,7 @@ const panel = (p) => p.getByTestId("property-panel");
 
 async function startBlank(page) {
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 
@@ -123,14 +123,19 @@ test.describe("a double-click opens Properties", () => {
     // nothing in the app can intercept it first.
     await page.evaluate(() => {
       window.__dblTrace = [];
-      for (const type of ["pointerdown", "click", "dblclick"]) {
+      // `pressedGone` (on pointerup) = the node THIS press's pointerdown landed on has left the document by the time the
+      // button comes up — the render boundary itself, read directly rather than inferred from where a click ended up.
+      let pressed = null;
+      for (const type of ["pointerdown", "pointerup", "click", "dblclick"]) {
         document.addEventListener(type, (e) => {
           const t = e.target;
+          if (type === "pointerdown") pressed = t;
           window.__dblTrace.push({
             type,
             tag: t && t.tagName ? String(t.tagName).toLowerCase() : String(t),
             feature: t && t.closest ? ((t.closest("[data-feature]") || {}).getAttribute ? t.closest("[data-feature]").getAttribute("data-feature") : null) : null,
             detail: e.detail,
+            ...(type === "pointerup" ? { pressedGone: !!pressed && !pressed.isConnected } : {}),
           });
         }, true);
       }
@@ -162,9 +167,19 @@ test.describe("a double-click opens Properties", () => {
     const downOnFeature = trace.filter((r) => r.type === "pointerdown" && r.feature);
     expect(downOnFeature.length, `the presses did not land on the feature at all: ${shown}`).toBeGreaterThanOrEqual(2);
 
+    /* The render boundary MOVED, and this is the re-measure the note above asks for. Since B1788912 (2026-09-19, owner:
+     * "Selection should lift") a selected element paints in its own LIFTED tier, so press 1's selection REMOUNTS the
+     * feature's node inside press 1's own pointerdown — the node is already detached before its own pointerup. Chromium
+     * then has no node to send click #1 to and drops it outright (measured: pointerdown(rect) → pointerup(svg), no
+     * click, then click#2 + dblclick both on the fresh rect), where before the lift it retargeted click #1 to the root.
+     * Either way a <g>-level onDoubleClick never sees the pair. So the invariant is now asserted at its source: press 1
+     * replaced the node the browser was holding, and the native single click never reached the feature. */
+    const firstUp = trace.find((r) => r.type === "pointerup");
+    expect(firstUp && firstUp.pressedGone, `press 1 did not replace the node it landed on — the render boundary moved again: ${shown}`).toBe(true);
+    const clickOneOnFeature = trace.filter((r) => r.type === "click" && r.detail === 1 && r.feature);
+    expect(clickOneOnFeature, `click #1 reached the feature's own node — a <g>-level handler could have seen it: ${shown}`).toEqual([]);
     const retargeted = trace.filter((r) => (r.type === "click" || r.type === "dblclick") && r.tag === "svg");
-    expect(retargeted.length, `no click in the gesture retargeted to the bare root — the render boundary moved: ${shown}`).toBeGreaterThan(0);
-    expect(retargeted[0].feature, "a click on the bare root cannot carry the feature's identity").toBeNull();
+    for (const r of retargeted) expect(r.feature, "a click on the bare root cannot carry the feature's identity").toBeNull();
 
     // …and the double-click still did its job.
     await expect(panel(page)).toBeVisible();

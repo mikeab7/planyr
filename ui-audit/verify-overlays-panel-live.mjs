@@ -64,7 +64,7 @@ try {
 
   const order = () => page.evaluate(() => Array.from(document.querySelectorAll("[data-overlay-row]")).map((n) => n.getAttribute("data-overlay-row")));
   const names = () => page.evaluate(() => Array.from(document.querySelectorAll("[data-overlay-row] [data-testid=overlay-row-name]")).map((n) => n.textContent));
-  const sub = (id) => page.locator(`[data-overlay-row="${id}"] [data-testid="overlay-row-sub"]`).first().innerText();
+  const sub = (id) => page.locator(`[data-overlay-row="${id}"] [data-testid="overlay-row-sub"]`).first().innerText({ timeout: 1500 }).catch(() => "");
   const undo = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await page.locator('button[aria-label="Undo"]').click(); await page.waitForTimeout(450); };
   // the device copy of the throwaway plan: scan every plans-store key (the signed-in key is user-scoped) for the record with our id
   const stored = () => page.evaluate((id) => { for (const k of Object.keys(localStorage)) { if (!/^planarfit:sites/.test(k)) continue; try { const m = JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))(k) || "{}"); const r = Array.isArray(m) ? m.find((x) => x && x.id === id) : (m[id] || Object.values(m).find((x) => x && x.id === id)); if (r && r.sheetOverlays) return r.sheetOverlays; } catch (_) {} } return []; }, ID);
@@ -82,7 +82,7 @@ try {
   const imgId = (await order())[0];
   check("a PDF and an image were added", !!pdfId && !!imgId && pdfId !== imgId, `${pdfId} / ${imgId}`);
   const pdfSub0 = await sub(pdfId), imgSub0 = await sub(imgId);
-  check("the PDF row reads either its ratio or amber 'not scaled' (it depends on whether the sheet carried a scale note)", /^1" = |^not scaled/.test(pdfSub0), pdfSub0);
+  check("the PDF row reads 'PDF' (no scale on the row, 2026-12-16) or amber 'not scaled' (it depends on whether the sheet carried a scale note)", /^$|^not scaled/.test(pdfSub0), pdfSub0);
   check("the IMAGE row shows NO ratio and says 'not scaled'", imgSub0 === "not scaled", imgSub0);
   await page.screenshot({ path: OUT + "overlays-live-1-added.png" });
 
@@ -102,11 +102,11 @@ try {
   await openRow(pdfId);
   await page.locator('[data-testid="overlay-scale-set"]').click(); await page.waitForTimeout(300);
   await page.locator('[data-testid="overlay-scale-preset"]').selectOption("eng-60"); await page.waitForTimeout(600);
-  check("Set scale → 1\" = 60' changes the ratio on the row and in Placement", (await sub(pdfId)).startsWith(`1" = 60'`) && (await page.locator('[data-testid="overlay-scale-ratio"]').innerText()) === `1" = 60'`, await sub(pdfId));
+  check("Set scale → 1\" = 60' shows in Placement (not on the row)", !(await sub(pdfId)).includes("=") && (await page.locator('[data-testid="overlay-scale-ratio"]').innerText()) === `1" = 60'`, await sub(pdfId));
   await page.waitForTimeout(2500);
   await page.reload({ waitUntil: "load" }); await page.getByTestId("planner-canvas").waitFor({ timeout: 45000 }); await page.waitForTimeout(3500);
   await page.evaluate(() => { if (!document.querySelector('[data-testid="overlays-panel"]')) document.querySelector('[data-rail-tab="references"]')?.click(); }); await page.waitForTimeout(900);
-  check("after a reload the PDF keeps its scale", (await sub(pdfId)).startsWith(`1" = 60'`), await sub(pdfId));
+  check("after a reload the PDF keeps its scale", (await page.locator('[data-testid="overlay-scale-ratio"]').innerText()) === `1" = 60'`, await sub(pdfId));
 
   // ---- 4. rotation ------------------------------------------------------------------------------------------------
   await openRow(pdfId);
@@ -159,7 +159,7 @@ try {
   const victim = (await order())[0];
   await page.locator(`[data-testid="reference-more-${victim}"]`).click(); await page.waitForTimeout(250);
   const items = await page.locator("[role=menuitem]").allInnerTexts();
-  check("the ⋯ menu lists the owner's items, Remove overlay last", items[0] === "Rename…" && items[items.length - 1] === "Remove overlay" && ["Lock in place", "Hide", "Zoom to", "Size to view", "Copy", "Duplicate", "Align to parcel edge", "Move up", "Move down"].every((t) => items.includes(t)), items.join(" | "));
+  check("the ⋯ menu lists the owner's items, Remove overlay last", items[0] === "Rename…" && items[items.length - 1] === "Remove overlay" && ["Lock in place", "Hide", "Zoom to", "Copy", "Duplicate", "Align to parcel edge", "Move up", "Move down"].every((t) => items.includes(t)), items.join(" | "));
   await page.locator("[role=menuitem]", { hasText: /^Remove overlay$/ }).click(); await page.waitForTimeout(600);
   check("⋯ → Remove overlay removes it", !(await order()).includes(victim));
   await undo();

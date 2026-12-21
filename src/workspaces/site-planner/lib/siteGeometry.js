@@ -20,6 +20,7 @@ import { roadSurfaceRing } from "./roadNetwork.js";
 import { roadTapersOf, taperedStripRing, taperedOffset } from "./roadTaper.js";
 import { imperviousCorrectionWidths } from "./roadCrossSection.js";
 import { ringArea } from "./ringMath.js";
+import { islandSpec, islandSlotSet } from "./parkingIslands.js";
 import { SQFT_PER_ACRE } from "../../../shared/units/areaUnits.js";
 export { SQFT_PER_ACRE };
 
@@ -43,6 +44,24 @@ export const ringOf = (e) => (e.points ? e.points : elCorners(e));
 // Double-loaded modules (two stall rows + a drive aisle) filling a rectangle.
 // Supports 90/60/45° stalls: angling narrows the row depth and the aisle the
 // user sets, and spaces stalls farther apart along the row.
+/* Which edge of each car stall row is its OPEN FRONT (the side a car drives in from), "top" (b.y) or "bottom" (b.y + depth), in the field's local frame.
+ * Owner 2026-12-18 (constraint #72): a stall has no painted line across its front. A row facing one of the field's own aisles fronts on that aisle; a row with no
+ * aisle of its own (a single-row field, or the leftover row past the last double-loaded module) fronts AWAY from the row it backs onto, and a lone row fronts on the
+ * side its drive aisle would be (bottom, or top when the layout is flipped to hug a building). One answer for the stall striping and the field outline. */
+export function carBandFronts(cs, flipDepth) {
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const bands = (cs && cs.bands) || [], aisles = (cs && cs.aisles) || [];
+  return bands.map((b, i) => {
+    const top = b.y, bot = b.y + b.depth;
+    if (aisles.some((a) => near(a.y0, bot) || near(a.y1, bot))) return "bottom";
+    if (aisles.some((a) => near(a.y0, top) || near(a.y1, top))) return "top";
+    const backAtTop = bands.some((o, j) => j !== i && near(o.y + o.depth, top));
+    const backAtBot = bands.some((o, j) => j !== i && near(o.y, bot));
+    if (backAtTop && !backAtBot) return "bottom";
+    if (backAtBot && !backAtTop) return "top";
+    return flipDepth ? "top" : "bottom";
+  });
+}
 export function carStalls(w, h, s) {
   const ang = [45, 60, 90].includes(+s.parkAngle) ? +s.parkAngle : 90;
   const rad = (ang * Math.PI) / 180, sinA = Math.sin(rad);
@@ -75,6 +94,18 @@ export function carStalls(w, h, s) {
   if (s.flipDepth) {
     bands.forEach((b) => { b.y = h - b.y - b.depth; });
     aisles.forEach((a) => { const y0 = h - a.y1, y1 = h - a.y0; a.y0 = y0; a.y1 = y1; });
+  }
+  // Parking islands (manual, `s.islands`; lib/parkingIslands.js): the SAME slots in every row become planted islands.
+  // A band keeps its full `n` (slot k still sits at k·pitch) and carries `islands` (a Set of slots); `count` drops them.
+  const spec = islandSpec(s);
+  if (spec && perRow > 0 && bands.length) {
+    const colArea = spec.width * pitch * rowDepth * bands.length;
+    const islands = islandSlotSet(perRow, spec, colArea, w * h);
+    if (islands.size) {
+      bands.forEach((b) => { b.islands = islands; });
+      count -= islands.size * bands.length;
+      return { count, bands, aisles, pitch, rowDepth, angle: ang, islands, islandSpec: spec };
+    }
   }
   return { count, bands, aisles, pitch, rowDepth, angle: ang };
 }

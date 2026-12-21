@@ -70,3 +70,23 @@ describe("elToRingFeet — B834581: a road's TRUE pavement+curb strip, not its b
     expect(elToRingFeet(parcel)).toEqual(elRingFeet(parcel));
   });
 });
+
+// 2026-12-17 — a CHOSEN fill (eyedropper match to an overlay) must paint flat, not under the built-in texture.
+import { elStyle, TYPE, fillIsChosen } from "../src/workspaces/site-planner/lib/planStyle.js";
+describe("elStyle — a chosen fill paints exactly that colour", () => {
+  it("keeps the landscape hatch / pond gradient on the built-in fill (trailer parking has no hatch since B2671422, #73)", () => {
+    expect(elStyle({ type: "landscape" }, {}).hatch).toBe(true);
+    expect(elStyle({ type: "trailer" }, {}).pattern).toBeFalsy();
+    expect(elStyle({ type: "pond" }, {}).cartoWater).toBe(true);
+  });
+  it("drops them when the element's own fill is a chosen colour", () => {
+    expect(elStyle({ type: "landscape", fill: "#7a9a55" }, {}).hatch).toBe(false);
+    expect(elStyle({ type: "trailer", fill: "#7a9a55" }, {}).pattern).toBeFalsy();
+    const pond = elStyle({ type: "pond", fill: "#7a9a55" }, {});
+    expect(pond.cartoWater).toBe(false); expect(pond.fill).toBe("#7a9a55");
+  });
+  it("drops them when a project default carries the chosen colour; same colour in other case is not 'chosen'", () => {
+    expect(elStyle({ type: "landscape" }, { typeStyles: { landscape: { fill: "#123456" } } }).hatch).toBe(false);
+    expect(fillIsChosen("landscape", TYPE.landscape.fill.toUpperCase())).toBe(false);
+  });
+});

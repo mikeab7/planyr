@@ -87,7 +87,18 @@ for (const [label, roads] of [["a lone road", LONE], ["a road-network cluster", 
     test("hit test: the visible trailer is what a click picks; road-only ground still picks the road", async ({ page }) => {
       await open(page, roads);
       const p = await points(page);
-      expect(await featureAt(page, p.overlap.x, p.overlap.y)).toBe("el:trl");
+      if (roads === LONE) {
+        // Updated for #3083 + #3096 (B2671336, constraint 63, lib/parkingRoadTrim.js): a trailer field that a road
+        // runs straight THROUGH now traces the road (the road's width + the 5 ft keep-back is road, not
+        // stalls), so there is no visible trailer left over the road for a click to find — the overlap is
+        // road ground and must pick the road. The trace itself must be drawn, so this is not a vacuous pass.
+        await expect(page.locator('[data-el-id="trl"] [data-testid="park-trim-outline"]')).toHaveCount(1);
+        expect(await featureAt(page, p.overlap.x, p.overlap.y)).toBe("el:rd");
+      } else {
+        // A cluster's road ENDS inside the field (a junction), which does not trim — the trailer still
+        // covers the road there and, painting above it (constraint 10's exception), is what a click picks.
+        expect(await featureAt(page, p.overlap.x, p.overlap.y)).toBe("el:trl");
+      }
       expect(await featureAt(page, p.roadOnly.x, p.roadOnly.y)).toMatch(/^el:rd/);
     });
 

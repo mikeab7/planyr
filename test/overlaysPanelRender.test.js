@@ -21,9 +21,10 @@ function render(overlays, selId, extra = {}) {
 const text = (html) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 
 describe("rows", () => {
-  it("PDF row shows the ratio; multi-page appends p. N; legacy overlays show NO amber", () => {
+  it("PDF row shows NO ratio (2026-12-16); multi-page appends p. N; legacy overlays show NO amber", () => {
     const h = render([pdf({ pageCount: 5, page: 3 })], null);
-    expect(h).toContain(`1&quot; = 200&#x27; · p. 3`);
+    expect(h).toContain("p. 3");
+    expect(h).not.toMatch(/&quot; = /);
     expect(h).not.toContain("not scaled");
   });
   it("unscaled PDF and image say 'not scaled' (amber) and never a ratio", () => {
@@ -130,7 +131,7 @@ describe("the ⋯ menu (source order — it is a portal)", () => {
   const src = readFileSync("src/workspaces/site-planner/components/OverlaysPanel.jsx", "utf8");
   const menu = src.slice(src.indexOf("function RowMenu"), src.indexOf("function OverlayRow"));
   it("lists the owner's items in the owner's order, Remove overlay last and red", () => {
-    const order = ['"Rename…"', '"Change page…"', 'Lock in place', '"Hide"', '"Zoom to"', '"Size to view"', '"Copy"', '"Duplicate"', '"Align to parcel edge"', '"Move up"', '"Move down"', '"Remove overlay"'];
+    const order = ['"Rename…"', '"Change page…"', 'Lock in place', '"Hide"', '"Zoom to"', '"Copy"', '"Duplicate"', '"Align to parcel edge"', '"Move up"', '"Move down"', '"Remove overlay"'];
     let at = -1;
     for (const t of order) { const i = menu.indexOf(t); expect(i, t).toBeGreaterThan(at); at = i; }
     expect(menu).toMatch(/danger: true/);
@@ -158,13 +159,13 @@ describe("the look spec (owner, 2026-10-08) — source guards; the measured proo
   });
 });
 
-describe("NEW-1 · the 90° turns: one compact row, never stacked", () => {
+describe("NEW-1 · the 90° turns: icon-only, on the rotation line", () => {
   const src = readFileSync(new URL("../src/workspaces/site-planner/components/OverlaysPanel.jsx", import.meta.url), "utf8");
   it("both buttons render with their ids, full labels in aria-label/title, no row-or-stack machinery on the group", () => {
     const h = render([pdf()], "pdf1");
     expect(h).toContain('data-testid="overlay-rot-ccw90"'); expect(h).toContain('data-testid="overlay-rot-cw90"');
-    expect(h).toContain('aria-label="Turn 90° counterclockwise"'); expect(h).toContain('title="Turn 90° clockwise"');
-    expect(h).toMatch(/data-testid="overlay-quarter-group"[^>]*data-label="full"/);
+    expect(h).toContain('aria-label="Rotate 90° counterclockwise"'); expect(h).toContain('title="Rotate 90° clockwise"');
+    expect(h).toMatch(/data-testid="overlay-quarter-group"[^>]*data-label="icons"/);
     const group = src.slice(src.indexOf("const QUARTERS"), src.indexOf("/* Rotation, as one block"));
     expect(group).not.toMatch(/useRowOrStack|stacked|gridTemplateColumns|width: "100%"/);
     expect(group).toContain("90° counterclockwise"); expect(group).toContain("90° clockwise");

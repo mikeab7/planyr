@@ -11,8 +11,12 @@ const canvas = (p) => p.getByTestId("planner-canvas");
 
 async function startBlank(page) {
   await armPlannerHooks(page);
+  // PR #1900 (B1989504) docked the "Start your site" card to the canvas's top-left on a blank plan; it is
+  // intended product behaviour and sits over the (20,20) focus click below, so dismiss it the way a user
+  // would have once (its own ✕ persists this key), as e2e/drive-follows-parking.spec.js does.
+  await page.addInitScript(() => localStorage.setItem("planarfit:startHintDismissed", "1"));
   await page.goto("/");
-  await page.getByTestId("map-toolbar-draw").click();
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
   await expect(canvas(page)).toBeVisible();
 }
 async function pickRoadPreset(page) {
@@ -78,6 +82,10 @@ test.describe("B955 — road → parking-drive connect", () => {
     // Drive curb return, and confirm the return polyline changes.
     await page.mouse.dblclick(box.x + 560, box.y + 300);
     await expect(page.getByTestId("property-panel")).toBeVisible();
+    // PR #2344 (B2291792) rebuilt the road Properties panel: the junction params now live in an "Intersection" section that
+    // starts COLLAPSED (it remembers the person's choice). Open it the way a person would, then edit the same field.
+    const isec = page.getByTestId("property-panel").getByRole("button", { name: "Intersection", exact: true });
+    if ((await isec.getAttribute("aria-expanded")) !== "true") await isec.click();
     const curbReturn = page.getByTestId("property-panel").locator('xpath=.//*[contains(text(),"Curb return")]/following::input[1]');
     await curbReturn.fill("45");
     await curbReturn.press("Enter");

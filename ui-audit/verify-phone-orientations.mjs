@@ -292,7 +292,7 @@ async function driveOpenPropertiesSheet(page, issues) {
  *
  * LEG = fresh context + fresh load of #/site (the hint shows ONCE per page visit, so reusing a page
  * reads as a false pass) → Select parcels → assert the hint is visible → switch through the phone
- * header (wordmark for Dashboard, module-tab-* for the rest) → assert the hint is gone.
+ * header (wordmark for Dashboard, the module dropdown beside the logo for the rest) → assert the hint is gone.
  *
  * THREE INSTRUMENT TRAPS, each guarded rather than remembered:
  *  1. KNOWN-GOOD ARM — the hint must be VISIBLE immediately before the switch, else the leg is VOID
@@ -308,12 +308,17 @@ async function driveOpenPropertiesSheet(page, issues) {
 const LEAK_DEVICES = ["iPhone SE", "iPhone SE landscape", "iPhone 15", "iPhone 15 landscape"];
 const LEAK_DESTINATIONS = [
   { id: "dashboard", label: "Dashboard (wordmark)", go: (page) => page.getByRole("button", { name: "Planyr", exact: true }).first().click({ timeout: 5000 }), landed: (h) => /^#?\/?$/.test(h) || /^#\/(dashboard|home)/.test(h) },
-  { id: "schedule", label: "Schedule", go: (page) => page.getByTestId("module-tab-scheduler").click({ timeout: 5000 }), landed: (h) => /schedule/.test(h) },
-  { id: "review", label: "Review", go: (page) => page.getByTestId("module-tab-doc-review").click({ timeout: 5000 }), landed: (h) => /markup|review/.test(h) },
-  { id: "library", label: "Library", go: (page) => page.getByTestId("module-tab-library").click({ timeout: 5000 }), landed: (h) => /library/.test(h) },
-  { id: "notes", label: "Notes", go: (page) => page.getByTestId("module-tab-notes").click({ timeout: 5000 }), landed: (h) => /notes/.test(h) },
-  { id: "spreadsheet", label: "Spreadsheet", go: (page) => page.getByTestId("module-tab-model").click({ timeout: 5000 }), landed: (h) => /spreadsheet|model/.test(h) },
+  { id: "schedule", label: "Schedule", go: (page) => phoneSwitch(page, "scheduler"), landed: (h) => /schedule/.test(h) },
+  { id: "review", label: "Review", go: (page) => phoneSwitch(page, "doc-review"), landed: (h) => /markup|review/.test(h) },
+  { id: "library", label: "Library", go: (page) => phoneSwitch(page, "library"), landed: (h) => /library/.test(h) },
+  { id: "notes", label: "Notes", go: (page) => phoneSwitch(page, "notes"), landed: (h) => /notes/.test(h) },
+  { id: "spreadsheet", label: "Spreadsheet", go: (page) => phoneSwitch(page, "model"), landed: (h) => /spreadsheet|model/.test(h) },
 ];
+/* Phones switch modules through the dropdown beside the logo (2026-12-18, B2671348), not a tab row. */
+async function phoneSwitch(page, id) {
+  await page.getByTestId("module-switcher").filter({ visible: true }).click({ timeout: 5000 });
+  await page.getByTestId(`module-switch-${id}`).filter({ visible: true }).click({ timeout: 5000 });
+}
 const HINT_WINDOW_MS = 4000;
 const TRANSPARENT_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const HINT_SEL = '[data-floating-notice="1"]';
@@ -350,13 +355,17 @@ async function runNoticeLeak(engine, browser) {
         if (!shown) { legs.push({ device: devName, dest: dest.id, verdict: "VOID", why: "hint never appeared after Select parcels (known-good arm failed)", chunk }); console.log(`VOID  ${label} — hint never appeared (known-good arm) — chunk ${chunk}`); continue; }
         await dest.go(page);
         await page.waitForFunction(() => document.visibilityState === "visible");
-        await page.getByTestId("map-toolbar-draw").waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
+        // "Left Site" = the Site map itself is no longer shown. NOT the Draw button: on the narrowest
+        // phone Draw hides while Select parcels is armed, so it read "left" while Site was still on
+        // screen waiting for the destination module's chunk (2026-12-15, WebKit iPhone SE: 4 false
+        // FAILs, the hint correctly still painted over the still-visible Site map).
+        await page.waitForFunction(() => { const m = document.querySelector(".leaflet-container"); return !m || m.getBoundingClientRect().width === 0; }, null, { timeout: 8000 }).catch(() => {});
         const hash = await page.evaluate(() => window.location.hash);
-        const left = await page.getByTestId("map-toolbar-draw").isVisible().then((v) => !v).catch(() => true);
+        const left = await page.evaluate(() => { const m = document.querySelector(".leaflet-container"); return !m || m.getBoundingClientRect().width === 0; });
         const remaining = await hintCount(page);
         const elapsed = Date.now() - armedAt;
         let verdict, why = "";
-        if (!dest.landed(hash) || !left) { verdict = "VOID"; why = `did not actually leave Site (hash ${hash}, map toolbar ${left ? "gone" : "still visible"})`; }
+        if (!dest.landed(hash) || !left) { verdict = "VOID"; why = `did not actually leave Site (hash ${hash}, Site map ${left ? "hidden" : "still shown"})`; }
         else if (elapsed > HINT_WINDOW_MS) { verdict = "VOID"; why = `read landed ${elapsed}ms after arming — past the hint's own expiry window, a "gone" reading proves nothing`; }
         else if (remaining > 0) { verdict = "FAIL"; why = `hint still painted over ${dest.label} (${remaining} node(s))`; }
         else verdict = "PASS";

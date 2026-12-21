@@ -1167,8 +1167,7 @@
     const dates = meetingDatesInRange(body, readyDate, addD(readyDate, 366 * 3));
     for (const m of dates) {
       if (afterDate && m <= afterDate) continue;
-      const dl = agendaDeadline(body, m);
-      if (dl >= readyDate) return { meetingDate: m, deadline: dl };
+      return { meetingDate: m, deadline: agendaDeadline(body, m) };
     }
     return null;
   };
@@ -1363,7 +1362,7 @@
     const p = c.predName ? `"${c.predName}"` : c.predId != null ? `task ${c.predId}` : "its predecessor";
     let msg;
     if (c.kind === "finish") msg = `${n}'s locked finish ${fmt(c.date)} can't be met — ${p} needs more time. The locked date holds; edit ${p}, or unlock the finish.`;
-    else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but that agenda closed ${fmt(c.deadline)} and ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
+    else if (c.kind === "meeting") msg = `${n} is on ${fmt(c.date)}, but ${p} isn't ready until ${fmt(c.allowedFrom)}. The meeting date holds; edit ${p}, or move the task to a later meeting.`;
     else if (c.id === typedId) msg = `${n} is set to ${fmt(c.date)}, earlier than ${p} allows (${fmt(c.allowedFrom)}). Your date holds; edit ${p} to move it, or unpin the date.`;
     else msg = `${p} now runs past ${n}'s typed date ${fmt(c.date)} (it can't start before ${fmt(c.allowedFrom)}). The typed date holds; edit ${p}, or unpin the date.`;
     return conflicts.length > 1 ? `${msg} (+${conflicts.length - 1} more row${conflicts.length > 2 ? "s" : ""} in conflict.)` : msg;
@@ -1444,7 +1443,7 @@
       t.start = t.end = pinnedDate;
       t.meetingDeadline = agendaDeadline(body, pinnedDate) || "";
       t.meetingDateOffCalendar = !meetingDatesInRange(body, pinnedDate, pinnedDate).length;
-      t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && t.meetingDeadline && packetReady > t.meetingDeadline);
+      t.meetingInfeasible = t.meetingDateOffCalendar || !!(packetReady && packetReady > pinnedDate);
       return;
     }
     if (!packetReady) {
@@ -12210,9 +12209,9 @@ ${resizeScript}
               const typeWord = { FS: "finish-to-start", SS: "start-to-start", FF: "finish-to-finish", SF: "start-to-finish" }[(dep.type || "FS").toUpperCase()] || "finish-to-start";
               const lagPhrase = dep.lag ? `, plus a lag of ${lagWords(dep)} (${typeWord}),` : ` (${typeWord}, no lag)`;
               traceLines.push(`Driven by "${predTask.name || "task " + predTask.id}", finishing ${fmtD(predTask.end || predTask.start)}${lagPhrase} ready no earlier than ${fmtD(trace.earliestDate)}.`);
-              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (agenda closed ${fmtD(sk.deadline)}, before the packet was ready)`).join("; ")}.`);
+              if (trace.skipped.length) traceLines.push(`Skipped ${trace.skipped.length === 1 ? "meeting" : "meetings"}: ${trace.skipped.map((sk) => `${fmtD(sk.meetingDate)} (too early for this row)`).join("; ")}.`);
             }
-            const dupFlag = meetingDoubleLagFlag(task, b);
+            const dupFlag = null;
             const title = [
               `${b.name || "Meeting body"}${b.jurisdiction ? " · " + b.jurisdiction : ""}`,
               `Meets ${cadenceSummary(b)}; ${agendaLeadSummary(b)}.`,
@@ -13918,6 +13917,43 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     GridView: [() => GridView]
   });
 
+  // src/workspaces/scheduler/page/undoTrail.js
+  var TRAIL_DAYS = 7;
+  var TRAIL_LIMIT = 200;
+  var SKIP_LABELS = /* @__PURE__ */ new Set(["stale-block", "safety-block"]);
+  function canon(v) {
+    if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+    if (v && typeof v === "object") {
+      return "{" + Object.keys(v).filter((k) => v[k] !== void 0).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+    }
+    return JSON.stringify(v);
+  }
+  function trailRows(rows, now = Date.now()) {
+    if (!Array.isArray(rows)) return [];
+    const cutoff = now - TRAIL_DAYS * 864e5;
+    return rows.filter((r) => r && !SKIP_LABELS.has(r.label) && new Date(r.created_at).getTime() >= cutoff).sort((a, b) => a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0);
+  }
+  async function nextDifferent(rows, idx, currentCanon, fetchValue) {
+    let i = idx;
+    while (i < rows.length) {
+      const row = rows[i];
+      const text = await fetchValue(row);
+      if (text == null) return { idx: i, failed: true };
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        i++;
+        continue;
+      }
+      i++;
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.tasks)) continue;
+      if (canon(parsed) === currentCanon) continue;
+      return { idx: i, parsed, row };
+    }
+    return { idx: i, none: true };
+  }
+
   // src/workspaces/scheduler/page/viewState.js
   var VIEW_TAB_KEYS = ["aPid", "view", "section"];
   var VIEW_PREF_KEYS = [
@@ -13977,17 +14013,39 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     } catch (_) {
     }
   }
+  var focusKeyOf = (t) => t && t._sid || t && t.id;
+  function resolveFocusEntries(tasks, entries) {
+    const byId = /* @__PURE__ */ new Map(), liveKeys = /* @__PURE__ */ new Set();
+    tasks.forEach((t) => {
+      if (!t) return;
+      byId.set(t.id, t);
+      liveKeys.add(focusKeyOf(t));
+    });
+    const out = [];
+    (entries || []).forEach((e) => {
+      const k = typeof e === "number" ? byId.has(e) ? focusKeyOf(byId.get(e)) : null : liveKeys.has(e) ? e : null;
+      if (k !== null && k !== void 0 && !out.includes(k)) out.push(k);
+    });
+    return out;
+  }
+  var sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   function applyTaskFocus(d) {
     if (!d || typeof d !== "object" || !d.projects || typeof d.projects !== "object") return d;
     const store = loadTaskFocus();
-    let projects = null;
+    let projects = null, dirty = false;
     Object.keys(store).forEach((pid) => {
       const proj = d.projects[pid], ids = store[pid];
       if (!proj || !Array.isArray(proj.tasks) || !Array.isArray(ids) || !ids.length) return;
-      const want = new Set(ids);
+      const keys = resolveFocusEntries(proj.tasks, ids);
+      if (!sameList(keys, ids)) {
+        dirty = true;
+        if (keys.length) store[pid] = keys;
+        else delete store[pid];
+      }
+      const want = new Set(keys);
       let changed = false;
       const tasks = proj.tasks.map((t) => {
-        if (t && want.has(t.id) && t.focused === void 0) {
+        if (t && want.has(focusKeyOf(t)) && t.focused === void 0) {
           changed = true;
           return { ...t, focused: true };
         }
@@ -13997,6 +14055,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (!projects) projects = { ...d.projects };
       projects[pid] = { ...proj, tasks };
     });
+    if (dirty) saveTaskFocus(store);
     return projects ? { ...d, projects } : d;
   }
   function persistTaskFocus(prev, next) {
@@ -14006,15 +14065,14 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     Object.entries(next.projects).forEach(([pid, proj]) => {
       if (!proj || !Array.isArray(proj.tasks) || !proj.tasks.length) return;
       const before = Array.isArray(store[pid]) ? store[pid] : [];
-      const live = new Set(proj.tasks.map((t) => t && t.id));
-      const set = new Set(before.filter((id) => live.has(id)));
+      const set = new Set(resolveFocusEntries(proj.tasks, before));
       proj.tasks.forEach((t) => {
         if (!t) return;
-        if (t.focused === true) set.add(t.id);
-        else if (t.focused === false) set.delete(t.id);
+        if (t.focused === true) set.add(focusKeyOf(t));
+        else if (t.focused === false) set.delete(focusKeyOf(t));
       });
       const after = [...set];
-      if (after.length === before.length && after.every((id, i) => id === before[i])) return;
+      if (sameList(after, before)) return;
       dirty = true;
       if (after.length) store[pid] = after;
       else delete store[pid];
@@ -19573,8 +19631,69 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     const prevHolKey = useRef14(null);
     const skipHolRecasc = useRef14(false);
     const prevHealthKey = useRef14(null);
+    const trailRef = useRef14({ pid: null, rows: null, idx: 0, busy: false });
+    const [trailTick, setTrailTick] = useState15(0);
+    const trailAvailable = () => {
+      const t = trailRef.current;
+      return !!(t.rows && t.idx < t.rows.length);
+    };
+    const undoFromTrail = async () => {
+      const t = trailRef.current, d0 = dataRef.current;
+      const pid = d0 && d0.aPid;
+      if (t.busy || pid == null || t.pid !== pid || !t.rows || !d0.projects || !d0.projects[pid]) return;
+      t.busy = true;
+      try {
+        const startProj = d0.projects[pid];
+        const cur = canon(stripViewState({ ...d0, projects: { [pid]: startProj } }).projects[pid]);
+        const found = await nextDifferent(t.rows, t.idx, cur, (row) => window.storage.getHistoryValue(row.id));
+        t.idx = found.idx;
+        if (found.failed) {
+          showToast("Couldn't load an earlier saved version. Try again in a moment.", { type: "error" });
+          return;
+        }
+        if (found.none) {
+          showToast("No earlier saved version in the last 7 days.", { type: "info" });
+          return;
+        }
+        const d1 = dataRef.current;
+        if (!d1 || !d1.projects || d1.projects[pid] !== startProj) return;
+        if (future.current.length === 0) {
+          const ok = await window.storage.snapshotNow(d1, "pre-undo", [pid]);
+          if (!ok) {
+            showToast("Couldn't save your current version first, so Undo was not applied.", { type: "error" });
+            t.idx = Math.max(0, found.idx - 1);
+            return;
+          }
+        }
+        const next = applyTaskFocus({ ...d1, projects: { ...d1.projects, [pid]: { ...found.parsed, id: startProj.id } } });
+        future.current = [...future.current, d1];
+        isUndoing.current = true;
+        setData(next);
+      } finally {
+        t.busy = false;
+        setTrailTick((n) => n + 1);
+      }
+    };
+    useEffect14(() => {
+      const pid = data && data.aPid;
+      if (pid == null || !window.storage || !window.storage.scheduleRowsAuthoritative || !window.storage.getHistory) return;
+      if (trailRef.current.pid === pid) return;
+      trailRef.current = { pid, rows: null, idx: 0, busy: false };
+      let alive = true;
+      window.storage.getHistory("schedule:" + pid, TRAIL_LIMIT).then((rows) => {
+        if (!alive || trailRef.current.pid !== pid) return;
+        trailRef.current.rows = rows ? trailRows(rows) : [];
+        setTrailTick((n) => n + 1);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [data && data.aPid, !!data]);
     const undoNow = () => {
-      if (history.current.length === 0) return;
+      if (history.current.length === 0) {
+        undoFromTrail();
+        return;
+      }
       const prev = history.current[history.current.length - 1];
       history.current = history.current.slice(0, -1);
       future.current = [...future.current, dataRef.current];
@@ -19598,6 +19717,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       if (isDerivedUpdate.current) {
         isDerivedUpdate.current = false;
+        prevData.current = data;
+        return;
+      }
+      if (prevData.current !== null && !coreChanged(prevData.current, data)) {
         prevData.current = data;
         return;
       }
@@ -20381,13 +20504,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
             if (t.id === taskId && ("start" in updates2 || "end" in updates2 || boundEdit.rebinding)) continue;
             if (!rollToastRef.current && t.meetingBound && prev && t.start && t.start !== prev) {
               const body = MEETING_BODY_INDEX[t.meetingBodyId];
-              if (body && !body.agendaLead) rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body.name || "meeting"} meeting.`;
-              else rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)} — the ${fmtD(prev)} agenda closed ${fmtD(body ? agendaDeadline(body, prev) : "")}.`;
+              rollToastRef.current = `${t.name || "Task"} moved to ${fmtD(t.start)}, the next ${body && body.name || "meeting"} meeting.`;
             }
           }
           if (!rollToastRef.current && boundEdit.rebinding && editedT && editedT.meetingBound && _origStart && editedT.start && editedT.start !== _origStart) {
             const body = MEETING_BODY_INDEX[editedT.meetingBodyId];
-            rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${body && body.name || "meeting"} meeting${body && body.agendaLead ? " whose agenda is still open" : ""}.`;
+            rollToastRef.current = `${editedT.name || "Task"} moved to ${fmtD(editedT.start)}, the next ${body && body.name || "meeting"} meeting.`;
           }
           const _typedDate = !!("start" in updates2 && updates2.start || "end" in updates2 && updates2.end);
           const _pcMsg = pinConflictNotice(newPinConflicts(_beforeTasks, tasks, _typedDate ? [taskId] : []), _typedDate ? taskId : null, fmtD);
@@ -21400,7 +21522,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         fileLinked: !!fileLinked,
         // Undo / Redo buttons in the shell header: enabled only when a step exists. Read from the history refs,
         // which the capture effect above has already updated in this same commit (it is declared earlier).
-        canUndo: history.current.length > 0,
+        canUndo: history.current.length > 0 || trailAvailable(),
         canRedo: future.current.length > 0,
         // B566 — bridge the offline/cloud-unreachable condition up too, so the unified header
         // cloud badge can show the honest amber "offline" state instead of a false-green "synced":
@@ -21434,7 +21556,8 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       automationOpen,
       contactsOpen,
       formatOpen,
-      historyOpen
+      historyOpen,
+      trailTick
     ]);
     useEffect14(() => {
       if (!inShell) return;

@@ -214,7 +214,7 @@ function drawnOutline(node, root) {
 export function elementSubject(el) {
   if (!el) return "Site element";
   if (el.type === "building") return "Building";
-  if (el.type === "paving") return el.truckCourt ? "Truck court" : "Paving";
+  if (el.type === "paving") return el.truckCourt || el.wallCourt ? "Truck court" : "Paving";
   const W = { pond: "Detention pond", road: "Road", parking: "Car parking", trailer: "Trailer parking", sidewalk: "Sidewalk", landscape: "Landscape", driveInRamp: "Drive-in ramp" };
   return W[el.type] || String(el.type || "Site element").replace(/^./, (c) => c.toUpperCase());
 }
@@ -261,7 +261,7 @@ export function extractMarkupAnnotations(clone, ctx) {
   const groupOfEl = new Map(); // element id → group key
   for (const e of els) if (isBuilding(e)) { const bumps = bumpOutsOf(els, e); if (bumps.length) { groupOfEl.set(String(e.id), `b:${e.id}`); for (const b of bumps) groupOfEl.set(String(b.id), `b:${e.id}`); } }
 
-  const all = Array.from(clone.querySelectorAll("[data-feature],[data-overlay-id],[data-gis-front-band],[data-label-for],[data-road-cluster]"));
+  const all = Array.from(clone.querySelectorAll("[data-feature],[data-overlay-id],[data-gis-front-band],[data-label-for],[data-road-cluster],[data-dock-marks]"));
   // a road network: every road id in one `data-road-cluster` shares a group
   for (const n of all) {
     const rc = n.getAttribute("data-road-cluster");
@@ -291,6 +291,9 @@ export function extractMarkupAnnotations(clone, ctx) {
   for (const node of all) {
     if (node.getAttribute("data-label-for") != null) continue; // owned by its element (lifted or kept with it)
     if (node.getAttribute("data-gis-front-band") != null) { stack.push({ node, content: "gis" }); continue; }
+    // Dock door wall marks (constraint #70) paint after the whole site so the truck court never covers them: their own
+    // "Dock doors" annotation, above the elements, never a member of the building (that would straddle the court).
+    if (node.getAttribute("data-dock-marks") != null) { if (!inFeature(node)) stack.push({ node, fam: "dock", id: node.getAttribute("data-dock-marks"), annot: true, members: [node] }); continue; }
     const rc = node.getAttribute("data-road-cluster");
     if (rc != null) { const ids = rc.split(",").filter(Boolean); if (ids.length && elById.has(ids[0])) { const e = elEntry(groupKey(ids[0]), ids[0]); e.members.push(node); ids.forEach((x) => e.ids.add(x)); } continue; }
     if (node.getAttribute("data-feature") == null) { if (!inFeature(node)) stack.push({ node, content: "reference" }); continue; }
@@ -403,6 +406,12 @@ export function extractMarkupAnnotations(clone, ctx) {
       continue;
     }
     const { node, fam, id, model } = e;
+    if (fam === "dock") {
+      const tree = domToTree(node, { measureText, patterns, root: clone });
+      node.parentNode.removeChild(node);
+      if (tree) descriptors.push({ family: "dock-doors", id, kind: "dock-doors", tree, meta: { subject: "Dock doors" } });
+      continue;
+    }
     if (fam === "markup") {
       const m = model;
       const hints = {};
