@@ -175,6 +175,13 @@ function RampBar({ gradient }) {
   );
 }
 
+/* ONE ⓘ shape for every row in this panel (a layer's About text and the Comps row's pin key). */
+const INFO_BTN = { border: "none", background: "transparent", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: TEXT,
+  color: "var(--text-secondary)", fontWeight: 600, display: "inline-flex", alignItems: "center" };
+
+/* A button at the END of a row takes the row caret's box ("Options for …"), so the panel keeps one small-button shape. */
+const ROW_END_BTN = { padding: "0 2px", height: 15, lineHeight: "15px", justifyContent: "center" };
+
 function InfoReveal({ label, sections }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -183,8 +190,7 @@ function InfoReveal({ label, sections }) {
   return (
     <div data-part="info">
       <button type="button" aria-expanded={open} aria-controls={id} aria-label={`About ${label}`} onClick={() => setOpen((o) => !o)}
-        style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: TEXT,
-          color: "var(--text-secondary)", fontWeight: 600, display: "inline-flex", alignItems: "center" }}>
+        style={INFO_BTN}>
         <span aria-hidden="true">ⓘ</span>
       </button>
       {open && (
@@ -319,7 +325,7 @@ function SimpleCheckRow({ id, label, checked, onChange, testId, pinKey = null })
         {hasKey && (
           <button type="button" data-testid={`layer-row-${id}-key`} aria-expanded={keyOpen} aria-controls={keyId} aria-label={`What the ${label} pins mean`} title="Pin key"
             onClick={() => setKeyOpen((o) => !o)}
-            style={{ border: "none", background: "transparent", padding: "0 2px", cursor: "pointer", fontFamily: "inherit", fontSize: TEXT, color: "var(--text-secondary)", fontWeight: 600, flex: "none" }}>
+            style={{ ...INFO_BTN, ...ROW_END_BTN, flex: "none" }}>
             <span aria-hidden="true">ⓘ</span>
           </button>
         )}
