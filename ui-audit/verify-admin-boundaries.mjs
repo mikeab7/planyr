@@ -85,7 +85,7 @@ const inkAndPane = (page) => page.evaluate(() => {
   if (!pane) return { ink: 0, levels: "(no pane)", pane: null };
   const cs = getComputedStyle(pane);
   let ink = 0, w = 0, h = 0;
-  for (const c of pane.querySelectorAll("canvas")) {
+  for (const c of document.querySelectorAll(".leaflet-placenames-pane canvas")) { /* 2026-12-21: the shared canvas (mapCanvasHost.js) lives in the city-names pane */
     if (!c.width || !c.height) continue;
     /* The PANE itself is a zero-size positioning context — Leaflet absolutely-positions
      * the canvas inside it — so the on-screen box to check is the canvas's, not the pane's. */
@@ -124,6 +124,10 @@ await ctx.addInitScript(seed);
 const asked = [];
 await ctx.route("**/*", (route) => {
   const url = route.request().url();
+  /* 2026-12-21: the state lines now share ONE canvas with the city names (shared/basemaps/mapCanvasHost.js), so this
+   * harness — which reads boundary ink off that canvas — keeps the names out of it: the name data is refused, the names
+   * layer never draws, and every lit pixel is a boundary. verify-place-names owns the names. */
+  if (/geo\/place-names/.test(url)) return route.abort();
   if (url.startsWith(BASE)) { asked.push(url.slice(BASE.length)); return route.continue(); }
   if (url.startsWith("http")) return ALLOW_EXTERNAL ? route.continue() : route.abort();
   return route.continue();
@@ -245,7 +249,7 @@ const setMapView = (lat, lng, z) => page.evaluate(([la, lo, zz]) => {
 const sampleAdminZoom = async (label, from, act, at = [31, -97]) => {
   await setMapView(at[0], at[1], from); await page.waitForTimeout(1500);
   await page.evaluate(() => {
-    const map = window.__abMap, pane = document.querySelector(".leaflet-adminboundaries-pane"), ctl = pane.__adminBoundaries, canvas = pane.querySelector("canvas");
+    const map = window.__abMap, pane = document.querySelector(".leaflet-adminboundaries-pane"), ctl = pane.__adminBoundaries, canvas = document.querySelector(".leaflet-placenames-pane canvas");
     window.__abMarkers && window.__abMarkers.forEach((m) => m.remove());
     window.__abMarkers = [[31, -97], [33, -100], [29, -95], [35, -92]].map((ll) => window.L.marker(ll, { icon: window.L.divIcon({ className: "", html: '<i style="display:block;width:6px;height:6px"></i>', iconSize: [6, 6], iconAnchor: [3, 3] }), interactive: false, keyboard: false }).addTo(map));
     window.__abS = []; const cont = map.getContainer(); let n = 0;

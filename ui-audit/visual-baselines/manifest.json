@@ -7,23 +7,23 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "441d00f0c",
-        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
+        "approvedCommit": "ef0723f61",
+        "note": "Map state lines and city names now share one canvas (PR 3315), re-authored after merging main: same picture, rounding-level difference (worst channel 3 of 255) where a city name overlaps a state line [CI-authored by run 50918214723 on ef0723f61c89bbe0265575cce53cfd17174f1cc5]"
       },
       "dark": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "441d00f0c",
-        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
+        "approvedCommit": "ef0723f61",
+        "note": "Map state lines and city names now share one canvas (PR 3315), re-authored after merging main: same picture, rounding-level difference (worst channel 3 of 255) where a city name overlaps a state line [CI-authored by run 50918214723 on ef0723f61c89bbe0265575cce53cfd17174f1cc5]"
       },
       "light--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "441d00f0c",
-        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
+        "approvedCommit": "ef0723f61",
+        "note": "Map state lines and city names now share one canvas (PR 3315), re-authored after merging main: same picture, rounding-level difference (worst channel 3 of 255) where a city name overlaps a state line [CI-authored by run 50918214723 on ef0723f61c89bbe0265575cce53cfd17174f1cc5]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-21",
-        "approvedCommit": "441d00f0c",
-        "note": "B2671432: the Comps row in Imagery & Layers gains an info button that opens the pin key (new comp pins, constraint 79); re-run after the button took the row caret box [CI-authored by run 50908713381 on 441d00f0c43441776007d9fafb35aa29ff01e6a1]"
+        "approvedCommit": "ef0723f61",
+        "note": "Map state lines and city names now share one canvas (PR 3315), re-authored after merging main: same picture, rounding-level difference (worst channel 3 of 255) where a city name overlaps a state line [CI-authored by run 50918214723 on ef0723f61c89bbe0265575cce53cfd17174f1cc5]"
       }
     },
     "site-planner-header": {

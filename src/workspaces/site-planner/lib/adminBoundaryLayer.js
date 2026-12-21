@@ -40,6 +40,7 @@ import { ADMIN_BOUNDARY_MAX_ZOOM } from "./adminBoundaryGate.js";
 import { adminBoundaryLevels, admin1Style, decodeAsset } from "./adminBoundaryData.js";
 import { getStateLineEmphasis, subscribeStateLineEmphasis } from "./adminBoundaryGate.js";
 import { createZoomTracker, toUnit } from "./zoomTracker.js";
+import { joinCanvasHost } from "../../../shared/basemaps/mapCanvasHost.js";
 
 const ASSET = "geo/admin-boundaries.json";
 const DETAIL_ASSET = "geo/admin1-detail.json";
@@ -85,12 +86,8 @@ export function attachAdminBoundaries(map) {
     pane.style.pointerEvents = "none";
   }
   const pane = map.getPane(PANE);
-  const canvas = L.DomUtil.create("canvas", "", pane);
-  canvas.style.pointerEvents = "none";
-  canvas.setAttribute("aria-hidden", "true");
-  const ctx = canvas.getContext("2d");
   const groups = {};  // country · admin1 (coarse) · admin1Detail (fine, loaded on demand)
-  let destroyed = false, detailRequested = false, raf = 0;
+  let destroyed = false, detailRequested = false;
 
   /* A group is a list of rings in UNIT web-mercator, flat [x0,y0,x1,y1,…], with a bounding box —
    * projected once here, so a frame is two multiplies per vertex (zoomTracker.js). */
@@ -107,7 +104,7 @@ export function attachAdminBoundaries(map) {
 
   const tracker = createZoomTracker(map, pane, { onStart: () => schedule(), onEnd: () => schedule() });
 
-  const strokeGroup = (group, f, w, h, casing, line) => {
+  const strokeGroup = (ctx, group, f, w, h, casing, line) => {
     for (const st of [casing, line]) {
       ctx.beginPath();
       for (const r of group) {
@@ -131,13 +128,14 @@ export function attachAdminBoundaries(map) {
    * flood panel uses with `data-surface`: it gives a headless check something OURS to assert
    * against instead of reaching into Leaflet. A mirror of what was drawn, never the source.
    * `pane.__at(latlng)` is this frame's projection, read by the mid-zoom check. */
-  const draw = (ts) => {
-    raf = 0;
-    if (destroyed) return;
+  /* `prepare` is the pixel-free half of a frame (the zoom clock, which levels are on, the pane's stamps); the host
+   * (mapCanvasHost.js) sizes and clears the ONE canvas this layer shares with the city names and calls `paint`.
+   * NEW-1 (2026-10-22): a layer with nothing to draw holds no pixels — `ink` false lets the host hand the canvas back. */
+  const prepare = (ts) => {
+    if (destroyed) return { ink: false, busy: false };
     // NEW-2: the map was torn down under a queued frame — Leaflet has dropped its panes, so projecting would throw. Detach.
-    if (!tracker.alive) { controller.destroy(); return; }
+    if (!tracker.alive) { controller.destroy(); return { ink: false, busy: false }; }
     const size = map.getSize();
-    const dpr = window.devicePixelRatio || 1;
     const f = tracker.frame(typeof ts === "number" ? ts : performance.now());
     const want = adminBoundaryLevels(f.zoom, ADMIN_BOUNDARY_MAX_ZOOM);
     if (want.detail && !detailRequested && groups.country) {
@@ -154,40 +152,28 @@ export function attachAdminBoundaries(map) {
       admin1Detail: want.admin1 && want.detail && detailReady,
     };
     const style = admin1Style(f.zoom, getStateLineEmphasis());
-    const drawn = [];
-    /* NEW-1 (2026-10-22, work-laptop report) — A CANVAS THAT HAS NOTHING TO DRAW HOLDS NO PIXELS. This canvas is one map-sized
-     * backing store (5122×1499 = 29 MB at the laptop's 2.6775 pixel ratio) allocated at attach and kept for the life of the map —
-     * while the layer is gated off (above zoom 12, i.e. at every working zoom on a parcel) it cleared a blank canvas, and the
-     * Map view kept it while HIDDEN behind the planner (css 0×0, still 29 MB). Measured on live ff7be38: two of these (this + city
-     * names) were 58.6 MB of GPU-side backing on a blank screen, on an integrated GPU that is also compositing two 5K desktops.
-     * It is now sized only while there is ink to put on it and handed back (1×1) otherwise — behaviourally inert, nothing is
-     * drawn in either state. */
     const hiddenMap = !map.getContainer().clientWidth;
     const hasInk = !hiddenMap && ((show.country && groups.country) || (show.admin1 && groups.admin1) || (show.admin1Detail && groups.admin1Detail));
-    if (!hasInk) {
-      if (canvas.width !== 1 || canvas.height !== 1) { canvas.width = 1; canvas.height = 1; canvas.style.width = "0px"; canvas.style.height = "0px"; }
-      pane.dataset.levels = ""; pane.dataset.detail = show.admin1Detail ? "1" : "0"; pane.__at = f.at;
-      if (f.animating) schedule();
-      return;
-    }
-    if (canvas.width !== Math.round(size.x * dpr) || canvas.height !== Math.round(size.y * dpr)) {
-      canvas.width = Math.round(size.x * dpr); canvas.height = Math.round(size.y * dpr);
-      canvas.style.width = `${size.x}px`; canvas.style.height = `${size.y}px`;
-    }
-    L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size.x, size.y);
-    ctx.lineJoin = "round"; ctx.lineCap = "round";
-    if (show.country && groups.country) { strokeGroup(groups.country, f, size.x, size.y, COUNTRY_STYLE.casing, COUNTRY_STYLE.line); drawn.push("country"); }
-    if (show.admin1 && groups.admin1) { strokeGroup(groups.admin1, f, size.x, size.y, style.casing, style.line); drawn.push("admin1"); }
-    if (show.admin1Detail) { strokeGroup(groups.admin1Detail, f, size.x, size.y, style.casing, style.line); drawn.push("admin1"); }
-    ctx.globalAlpha = 1;
-    pane.dataset.levels = drawn.join(" ");
-    pane.dataset.detail = show.admin1Detail ? "1" : "0";
-    pane.__at = f.at;
-    if (f.animating) schedule();
+    const drawn = [];
+    /* The pane is stamped with what is currently drawn — `data-levels` (country / admin1) and `data-detail` ("1" when the
+     * fine geometry is the one on screen) — the same trick the flood panel uses with `data-surface`: it gives a headless
+     * check something OURS to assert against instead of reaching into Leaflet. A mirror of what was drawn, never the
+     * source. `pane.__at(latlng)` is this frame's projection, read by the mid-zoom check. */
+    const paint = (ctx) => {
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      if (show.country && groups.country) { strokeGroup(ctx, groups.country, f, size.x, size.y, COUNTRY_STYLE.casing, COUNTRY_STYLE.line); drawn.push("country"); }
+      if (show.admin1 && groups.admin1) { strokeGroup(ctx, groups.admin1, f, size.x, size.y, style.casing, style.line); drawn.push("admin1"); }
+      if (show.admin1Detail) { strokeGroup(ctx, groups.admin1Detail, f, size.x, size.y, style.casing, style.line); drawn.push("admin1"); }
+    };
+    const finish = () => {
+      pane.dataset.levels = hasInk ? drawn.join(" ") : "";
+      pane.dataset.detail = show.admin1Detail ? "1" : "0";
+      pane.__at = f.at;
+    };
+    return { ink: hasInk, busy: f.animating, paint, finish };
   };
-  const schedule = () => { if (!raf && !destroyed) raf = requestAnimationFrame(draw); };
+  const hostHandle = joinCanvasHost(map, "adminboundaries", 0, prepare);
+  const schedule = () => hostHandle.schedule();
   const onMove = () => schedule();
   map.on("move zoom moveend zoomend resize", onMove);
   /* NEW-1 — a keep-alive host hides its map with display:none, which fires none of Leaflet's events; a ResizeObserver on the
@@ -198,15 +184,14 @@ export function attachAdminBoundaries(map) {
   const unsubEmphasis = subscribeStateLineEmphasis(() => schedule()); // B2507065: Counties & Cities toggles the heavier state line
   const controller = {
     sync: schedule,
-    drawSync(ts) { if (raf) { cancelAnimationFrame(raf); raf = 0; } draw(ts); }, // headless checks: draw NOW, on the caller's frame
+    drawSync(ts) { hostHandle.drawSync(ts); }, // headless checks: draw NOW, on the caller's frame (the shared canvas: every layer on it redraws)
     destroy() {
       destroyed = true;
-      if (raf) cancelAnimationFrame(raf);
       map.off("move zoom moveend zoomend resize", onMove);
       tracker.destroy();
       try { ro && ro.disconnect(); } catch (_) { /* ignore */ }
       try { unsubEmphasis(); } catch (_) { /* ignore */ }
-      try { canvas.remove(); } catch (_) { /* map already torn down */ }
+      try { hostHandle.leave(); } catch (_) { /* map already torn down */ }
       attached.delete(map);
     },
   };

@@ -7,9 +7,13 @@ import { test, expect } from "@playwright/test";
 
 test.use({ viewport: { width: 1913, height: 641 }, deviceScaleFactor: 2.6775 });
 
+/* 2026-12-21: the state lines and the city names share ONE canvas (shared/basemaps/mapCanvasHost.js), which lives in the
+ * city-names pane; the state-line pane holds none. `admin` and `names` therefore read the same canvas, and `canvases` counts how many
+ * full-window canvases the two panes hold between them (it must stay ONE — two is the 120 MB-each cost this merge removed). */
 const census = (page) => page.evaluate(() => {
   const pick = (sel) => { const c = document.querySelector(sel + " canvas"); return c ? { w: c.width, h: c.height, mb: (c.width * c.height * 4) / 1048576 } : null; };
-  return { admin: pick(".leaflet-adminboundaries-pane"), names: pick(".leaflet-placenames-pane") };
+  const shared = pick(".leaflet-placenames-pane");
+  return { admin: shared, names: shared, canvases: document.querySelectorAll(".leaflet-adminboundaries-pane canvas, .leaflet-placenames-pane canvas").length };
 });
 const gotoMap = async (page) => {
   await page.addInitScript(() => { window.__PLANYR_E2E = true; });
@@ -34,7 +38,8 @@ test("known-good arm — at a wide zoom the state-lines canvas IS full-size and 
   await page.waitForTimeout(3000);
   const c = await census(page);
   expect(c.admin.mb, "state lines draw at zoom 5, so the canvas is allocated").toBeGreaterThan(10);
-  const ink = await page.evaluate(() => { const cv = document.querySelector(".leaflet-adminboundaries-pane canvas"); const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) n++; return n; });
+  expect(c.canvases, "the state lines and the city names share ONE canvas").toBe(1);
+  const ink = await page.evaluate(() => { const cv = document.querySelector(".leaflet-placenames-pane canvas"); const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) n++; return n; });
   expect(ink, "something is actually drawn").toBeGreaterThan(50);
 });
 

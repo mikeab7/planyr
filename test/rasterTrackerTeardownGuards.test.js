@@ -46,7 +46,7 @@ describe("NEW-2 — a queued frame never projects through a map whose panes are 
     const t = read("src/shared/basemaps/zoomTracker.js");
     expect(t).toMatch(/get alive\(\)\s*{\s*return !!map\._mapPane;/);
     const a = read("src/workspaces/site-planner/lib/adminBoundaryLayer.js");
-    const draw = a.slice(a.indexOf("const draw = (ts)"), a.indexOf("tracker.frame("));
+    const draw = a.slice(a.indexOf("const prepare = (ts)"), a.indexOf("tracker.frame("));
     expect(draw).toMatch(/!tracker\.alive/);
     expect(draw.indexOf("!tracker.alive")).toBeLessThan(draw.indexOf("map.getSize"));
   });
