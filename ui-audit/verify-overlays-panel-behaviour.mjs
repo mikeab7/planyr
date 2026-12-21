@@ -3,7 +3,7 @@
  * Every action must (a) do the thing, (b) be ONE undo step, and (c) survive a reload where it is saved:
  *   rename (+undo) · Move up / Move down from the ⋯ menu (keyboard-only) · drag-reorder with a mouse ·
  *   Draws Behind/In front · rotation ±1°, 90° each way (+undo each) · Set scale preset (+reload keeps it) ·
- *   Trace a length clears "not scaled" · Add overlay (image) is born "not scaled" · opacity ·
+ *   Trace a length saves the scale (no "not scaled" anywhere, constraint #78) · Add overlay (image) says nothing about scale · opacity ·
  *   ⋯ → Remove overlay (+undo) · a row drag never pans the canvas or changes the canvas selection ·
  *   touch layout turns row dragging OFF.
  *
@@ -67,7 +67,7 @@ async function menuPick(page, id, label) {
   const { ctx, page, errs } = await boot();
   // known-good arm: the seeded rows are all present, front-most first (array is back→front: a1,b2,c3 ⇒ c3,b2,a1)
   ok(JSON.stringify(await order(page)) === JSON.stringify(["c3", "b2", "a1"]), "known-good: rows render front-most first (c3, b2, a1)");
-  ok((await sub(page, "b2")) === "not scaled", "the unscaled image row reads 'not scaled'");
+  ok((await sub(page, "b2")) === "Image", "constraint #78: the unscaled image row reads just 'Image' (no 'not scaled')");
   ok((await sub(page, "a1")) === "", "the PDF row carries no scale line");
   ok(!/not scaled/.test(await sub(page, "c3")), "a legacy overlay (no flag) shows no amber");
 
@@ -163,9 +163,9 @@ async function menuPick(page, id, label) {
   await page.evaluate(() => document.querySelector('[data-rail-tab="references"]')?.click()); await page.waitForTimeout(700);
   ok((await page.locator('[data-testid="overlay-scale-ratio"]').innerText()) === `1" = 60'`, "RELOAD keeps the scale");
 
-  // ---- Trace a length clears 'not scaled' ---------------------------------------------------------
+  // ---- Trace a length scales it; nothing ever says 'not scaled' (constraint #78) ------------------
   await open(page, "b2");
-  ok((await page.locator('[data-testid="overlay-not-scaled"]').count()) === 1, "the unscaled image shows the amber box");
+  ok((await page.locator('[data-testid="overlay-not-scaled"]').count()) === 0, "constraint #78: the unscaled image shows NO amber box");
   await page.locator('[data-testid="overlay-scale-trace"]').click(); await page.waitForTimeout(400);
   ok((await page.locator('[data-testid="overlay-calib-status"]').count()) === 1, "Trace a length opens its guidance INLINE under the buttons");
   const cv = await page.locator('[data-testid="planner-canvas"]').boundingBox();
@@ -173,11 +173,11 @@ async function menuPick(page, id, label) {
   await page.mouse.click(cv.x + cv.width * 0.5 + 120, cv.y + cv.height * 0.5); await page.waitForTimeout(400);
   const ne = page.locator("input.num-edit-field"); ok((await ne.count()) === 1, "after two clicks the length is typed IN PLACE");
   await ne.fill("100"); await ne.press("Enter"); await page.waitForTimeout(500);
-  ok((await page.locator('[data-testid="overlay-not-scaled"]').count()) === 0, "a traced length clears the amber box");
-  ok((await sub(page, "b2")) !== "not scaled", `…and the row no longer says "not scaled" (${await sub(page, "b2")})`);
+  ok((await page.locator('[data-testid="overlay-not-scaled"]').count()) === 0, "still no amber box after the trace");
+  ok((await sub(page, "b2")) === "Image", `…and the row reads the same as before ("${await sub(page, "b2")}")`);
   ok((await stored(page)).find((o) => o.id === "b2").unscaled === false, "the flag is saved as unscaled:false");
   await undo(page);
-  ok((await sub(page, "b2")) === "not scaled", "UNDO of the trace brings the amber back");
+  ok((await stored(page)).find((o) => o.id === "b2").unscaled === true && (await sub(page, "b2")) === "Image", "UNDO of the trace restores unscaled:true, and the row still says nothing about scale");
 
   // ---- Remove overlay + undo -----------------------------------------------------------------------
   await menuPick(page, "c3", "Remove overlay");
@@ -190,7 +190,7 @@ async function menuPick(page, id, label) {
   await ctx.close();
 }
 
-{ // ---- Add overlay: an image is born "not scaled" ------------------------------------------------------
+{ // ---- Add overlay: a new image says nothing about scale (constraint #78) --------------------------------
   const { ctx, page } = await boot();
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC", "base64");
   writeFileSync("/tmp/ovl-new.png", png);
@@ -199,7 +199,7 @@ async function menuPick(page, id, label) {
   const ids = await order(page);
   ok(ids.length === 4, `Add overlay adds a row (${ids.length} rows)`);
   const nid = ids[0];
-  ok((await sub(page, nid)) === "not scaled", "a newly added image is born 'not scaled'");
+  ok(!/not scaled/.test(await sub(page, nid)), "a newly added image never says 'not scaled'");
   ok(!/=/.test(await sub(page, nid)), "…and shows no ratio");
   await ctx.close();
 }

@@ -1,37 +1,17 @@
 # Owner product constraint #78
 
-78. **(2026-12-21) Comp and supply pins follow a building through its life: ONE teal diamond whose FILL means only how leased it is; a proposed building has a DASHED outline, a building under construction wears a yellow-and-black BARRICADE RIM, and the pin stays the size it has always been.**
+78. **(2026-12-21) Overlays NEVER say whether they are scaled:** no map badge, no row line, no panel box, in any state.
 
-## What the owner decided, in order
+Michael, 2026-12-21 (thread "Remove scaled status from overlays"), after a Goose Creek screenshot whose plan showed the bottom-left chip "● Scaled | county GIS":
 
-- 2026-11-27, four colour directions shown on real planyr.io map captures (A Ripen, B Fill up, C Two families, D Heat). 2026-12-14: he picked **B, "Fill up"**: every building is the same teal and how full the diamond is shows how leased it is.
-- 2026-12-14, on the first under-construction look (a striped fill): "the fill seems off on the under construction". The stripes read as a partly leased building. **The fill means ONLY leased / pre-leased, never construction.** Same message: a sale "should just be a sale comp": a plain navy square with no fill meaning.
-- 2026-12-21: "I like proposed with dashed outline. That makes sense. That's intuitive." And for under construction: "we could use an insignia or something, or like some sort of actual marker for under construction ... like a picture within a picture, like a hammer, or I mean that's just an idea".
-- 2026-12-21, round 1 (tower crane over the pin, hard hat on the top corner, barricade rim, hammer on a corner badge; eight more ideas drawn and cut): "Ooh, I like the barricade [rim], actually. Let's do that. Or I guess either D. But like, let's improve the hammer icon ... should we put the hammer in the center of the icon? ... you could combine the barricade rim in some way."
-- 2026-12-21, round 2 (1 rim alone, 2 tape on the top edges only, 3 rim + centre hammer, 4 rim + hammer badge, 5 centre hammer, 6 redrawn hammer badge, 7 work-zone sign): **"Okay, I like item 1. Let's do that. But let's not make them much bigger than today's [pins]. I mean, honestly, yeah, they should be the same size as today's [pins]."**
+> "Let's get rid of on the overlays where it says the thing isn't scaled. Let's just get rid of that altogether. And until we do the first scale, you can leave a warning maybe, or not a warning, like I don't want a banner, but like where you say not scaled. But the moment that we scale it in any form or use the auto scale … then you can say it's scaled. Actually, yeah, just get rid of any notes on whether it's scaled or not. I've changed my mind. Nothing."
 
-Mockups: https://claude.ai/artifact/G9agSGtRVzLmqw4wjZhnAu (colour directions) and https://claude.ai/artifact/K8pc3nEN2csgubKVpUkFuu (under-construction mark, rounds 1 and 2).
+His final answer is the last sentence: nothing, in any state. The intermediate idea (a quiet "not scaled" until the first scale, then "scaled") was withdrawn in the same message and is NOT built.
 
-## The rule
+As built:
+- **Map badge removed.** The Site Planner canvas no longer renders the bottom-left calibration badge in any of its four states ("Scaled · county GIS", "Scaled · calibrated · 1 px = …", "True scale · drawn in feet", "Not calibrated · click to calibrate"). Its placement and measurement plumbing (`calibPlace`, `calibBadgeRef`, `calibBadgeW`) went with it; the toasts and pills that cleared its lifted row now clear only the north arrow and scale bar (`canvasPillBottom` without `calibBottom`). `calibBadgePlacement` / `mapChromeCardStyle` stay in `lib/sheetFurniture.js` as tested pure helpers with no caller in the planner.
+- **Overlays panel row:** `overlaySubline` never returns "not scaled" and never `warn: true`. An unscaled PDF reads like a scaled one ("" or "p. N"), an unscaled image reads "Image". An unscaled DXF no longer states its ASSUMED units as fact ("Drawing units · feet" only once it is scaled).
+- **Overlays panel Placement:** the amber "This overlay is not scaled" box and the DXF "Units assumed: feet — use Trace a length to confirm." line are gone (`placementPlan` has no `notScaledBox`). An unscaled sheet shows the same scale buttons (Set scale · Trace a length · Match 2 points) and simply no "Scale 1" = …'" line, because its scale is a guess, never shown as a fact.
+- **Unchanged:** every way to set a scale; the stored `unscaled` / `unitsAssumed` flags (they still decide whether a ratio is shown); the brief "Scale set to …" toast after the person sets a scale (feedback on their own action, not a status note); the Review Stitcher's own calibration line (a different feature, not an overlay); the amber paint on a MEASUREMENT drawn over a legacy uncalibrated map reference (a measurement-accuracy signal, not an overlay note).
 
-| Record | Pin |
-|---|---|
-| Under construction, status Planned | white diamond, DASHED teal outline |
-| Under construction (any status but Planned / Delivered) | diamond with the yellow-and-black barricade rim |
-| Available space, or an under-construction record marked Delivered | white diamond, heavy solid teal outline |
-| Lease | solid teal diamond |
-| Building sale | plain navy square |
-| Land sale | sand triangle |
-
-- **Fill = share leased or pre-leased, and nothing else.** Under construction / proposed / delivered: `ucPreleasedPct`. Available space: the share of the building NOT on the market (`1 - leaseSizeSf / bldgSizeSf`) when both sizes are known, otherwise empty (nothing is claimed). A share strictly between empty and full is held inside `PARTIAL_FILL_BAND` so a sliver never reads as empty or full.
-- **Size: 14 resting, 17 selected (B1628912), unchanged.** Nothing is drawn outside the pin's own box: the barricade rim replaces the outline, it is not added around it.
-- One teal for every building record (`PIN.building`). `compMarkerColor` (parcel outline, KML tint) follows: teal for under construction / available / lease, navy for a sale, brown for land.
-- The same drawing is the dot in the Records list, the supply record's badge, the Log supply menu rows, and the pin key behind the ⓘ on the Comps row of Imagery & Layers › Your Data.
-
-## Not chosen (do not bring back without a new decision)
-
-Colour directions A, C, D. A striped or hatched construction FILL. The little flag, the inner dashed ring, a dashed "tape" outline in teal. Tower crane, hard hat, hammer in the centre, hammer on a corner badge, rim + hammer combinations, tape on the top edges only, the work-zone sign. A pin larger than today's.
-
-## Code and guards
-
-`src/shared/comps/lib/compMarkerIcon.js` (`compPinState`, `compMarkerSvg`, `PIN`, `PIN_LEGEND`), `src/shared/comps/components/CompPinGlyph.jsx`, the pin key in `LayerPanel.jsx` (`SimpleCheckRow` `pinKey`). Tests: `test/compMarkerIcon.test.js`.
+Guards: `test/overlayPanelModel.test.js`, `test/overlaysPanelRender.test.js`, `test/sheetFurniture.test.js` ("constraint #78 — NO scale-status badge on the map"); harnesses `ui-audit/verify-overlays-panel-behaviour.mjs`, `verify-overlays-panel-layout.mjs`, `verify-overlays-panel-live.mjs` assert the absence.

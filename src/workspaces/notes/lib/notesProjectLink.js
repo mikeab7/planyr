@@ -21,12 +21,12 @@
  *     pointing it at `notesModel.js` still cost 9 KB, because the one-way migration came too.
  *     So it depends on two LEAVES and nothing else.
  *
- * ⛔ SO IT STAYS A LEAF ITSELF. Two functions, both about the project↔notes binding. Anything
+ * ⛔ SO IT STAYS A LEAF ITSELF. Four functions (count, move, bin with the project, restore with it), all about the project↔notes binding. Anything
  * that needs a page BODY, a picture, a version or the network belongs in `notesStore.js`,
  * which is still the one storage seam; this is the narrow window cut through it for one
  * question that has to be answerable from anywhere.
  */
-import { isLegacyTree, moveProjectNotes, projectNoteCensus } from "./notesProjectFiling.js";
+import { binProjectNotes, isLegacyTree, moveProjectNotes, projectNoteCensus, restoreProjectNotes } from "./notesProjectFiling.js";
 import { SYNC_KEY_BASE, TREE_KEY_BASE, scopeFor } from "./notesKeys.js";
 
 const store = () => {
@@ -69,17 +69,47 @@ export function projectNotes(userId, projectId) {
  *  list already uses. A same-tab write fires no native event, so a workspace holding the tree
  *  in memory would otherwise write its stale copy back over this one on the next keystroke. */
 export function moveNotesBetweenProjects(userId, fromProjectId, toProjectId = null) {
+  const r = commitTree(userId, (raw) => {
+    const { tree, moved } = moveProjectNotes(raw, fromProjectId, toProjectId);
+    return { tree, count: moved };
+  }, { verb: "re-filed", what: "those notes" });
+  return { ok: r.ok, moved: r.count, ...(r.error ? { error: r.error } : {}) };
+}
+
+/** Delete a project's notes WITH the project (owner 2026-12-21, delete box "B"): every top-level note
+ *  filed under it, subtrees and all, goes to the Notes bin tagged as deleted with that project, so
+ *  restoring the project brings them back. Same write, ledger and window-notify contract as the move. */
+export function binNotesWithProject(userId, projectId) {
+  const r = commitTree(userId, (raw) => {
+    const { tree, binned } = binProjectNotes(raw, projectId);
+    return { tree, count: binned };
+  }, { verb: "deleted", what: "those notes" });
+  return { ok: r.ok, binned: r.count, ...(r.error ? { error: r.error } : {}) };
+}
+
+/** The other half: put back every note that was binned WITH this project. */
+export function restoreNotesWithProject(userId, projectId) {
+  const r = commitTree(userId, (raw) => {
+    const { tree, restored } = restoreProjectNotes(raw, projectId);
+    return { tree, count: restored };
+  }, { verb: "restored", what: "the project's notes" });
+  return { ok: r.ok, restored: r.count, ...(r.error ? { error: r.error } : {}) };
+}
+
+/* The one write path for all three. ⛔ IT MARKS THE TREE AS OWING THE CLOUD A PUSH and ⛔ TELLS A
+ * MOUNTED NOTES WINDOW — read `moveNotesBetweenProjects`' header for why each is load-bearing. */
+function commitTree(userId, change, { verb, what }) {
   const s = scopeFor(userId);
   const st = store();
-  if (!st) return { ok: false, moved: 0, error: "this browser's storage is unavailable, so nothing was moved" };
+  if (!st) return { ok: false, count: 0, error: `this browser's storage is unavailable, so ${what} could not be ${verb}` };
   const raw = readTree(s);
-  if (isLegacyTree(raw)) return { ok: false, moved: 0, error: "those notes could not be re-filed — open Notes once and try again" };
-  const { tree, moved } = moveProjectNotes(raw, fromProjectId, toProjectId);
-  if (!moved) return { ok: true, moved: 0 };
+  if (isLegacyTree(raw)) return { ok: false, count: 0, error: `${what} could not be ${verb} — open Notes once and try again` };
+  const { tree, count } = change(raw);
+  if (!count) return { ok: true, count: 0 };
   try {
     st.setItem(treeKey(s), JSON.stringify(tree));
   } catch (_) {
-    return { ok: false, moved: 0, error: "those notes could not be re-filed on this device, so nothing was moved" };
+    return { ok: false, count: 0, error: `${what} could not be ${verb} on this device, so nothing changed` };
   }
   try {
     const rawLedger = JSON.parse(st.getItem(syncKey(s)) || "null");
@@ -87,12 +117,17 @@ export function moveNotesBetweenProjects(userId, fromProjectId, toProjectId = nu
     ledger.treeDirty = true;
     st.setItem(syncKey(s), JSON.stringify(ledger));
   } catch (_) {
-    // The move itself landed. A ledger this device could not stamp means the next seed may
-    // re-take the server's tree — reported, never swallowed, because "moved" would then be
-    // a claim that does not hold (LOUD-FAILURE).
-    return { ok: false, moved, error: "those notes were re-filed here but the change may not reach your other computers" };
+    // The change itself landed. A ledger this device could not stamp means the next seed may
+    // re-take the server's tree — reported, never swallowed (LOUD-FAILURE).
+    return { ok: false, count, error: `${what} were ${verb} here but the change may not reach your other computers` };
   }
+  // Announce the LEDGER first, then the tree, the way a real second window's writes arrive: an open
+  // Notes window keeps its sync ledger in memory, and without the ledger event its next pass reads
+  // "nothing owed" and re-adopts the account's tree right over this change (measured live
+  // 2026-12-21: a restored project's note went back into the bin).
+  try { window.dispatchEvent(new StorageEvent("storage", { key: syncKey(s) })); }
+  catch (_) { /* a browser without the constructor simply re-reads on its next load */ }
   try { window.dispatchEvent(new StorageEvent("storage", { key: treeKey(s) })); }
   catch (_) { /* a browser without the constructor simply re-reads on its next load */ }
-  return { ok: true, moved };
+  return { ok: true, count };
 }

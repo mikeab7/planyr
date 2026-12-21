@@ -12,11 +12,12 @@
  *   actions.setStatus(id, status)      actions.setDates(id, patch)
  *   actions.share(project, teamId)     → Promise (teamId null = make private)
  *   actions.togglePin(project)         actions.rename(project)
- *   actions.duplicate(project)         actions.remove(project, { moveNotes })
+ *   actions.duplicate(project)         actions.remove(project, { notes })
  * and `can` names which rows exist here (Duplicate only where a real duplicate exists).
  *
- * Delete is ONE confirmation everywhere (the shared Dialog). Its Notes line is gated by
- * `DELETE_CONFIRM_SHOWS_NOTES_LINE` (projectMenuModel.js) and only appears when the project has notes.
+ * Delete is ONE confirmation everywhere (the shared Dialog), worded by `deleteConfirmModel` (projectMenuModel.js):
+ * a ticked list (Site plans locked on, Notes ticked) when the project has notes; `notes` is "delete" (bin them
+ * with the project), "move-out" (unticked: file them under "Not in a project") or "leave" (none / unknown).
  */
 import { useEffect, useRef, useState } from "react";
 import ContextMenu from "./ContextMenu.jsx";
@@ -28,7 +29,7 @@ import { MENU_LAYER_ATTR } from "./menuLayers.js";
 import { STATUS_META } from "../../workspaces/site-planner/lib/siteStatus.js";
 import DealDatesForm from "../../workspaces/site-planner/components/DealDatesForm.jsx";
 import { useMyTeams } from "../../workspaces/site-planner/lib/useMyTeams.js";
-import { buildProjectMenu, isProjectPinned, DELETE_CONFIRM_SHOWS_NOTES_LINE } from "./projectMenuModel.js";
+import { buildProjectMenu, isProjectPinned, deleteConfirmModel } from "./projectMenuModel.js";
 import { activeUid, DELETED_RETENTION_DAYS } from "../projects/projects.js";
 
 /* ── icons (module scope; stroke/currentColor so each row owns its colour) ───────────────────────── */
@@ -85,42 +86,45 @@ function useNoteCensus(projectId, enabled) {
 }
 
 function DeleteConfirm({ project, onCancel, onDelete, z }) {
-  const census = useNoteCensus(project.id, DELETE_CONFIRM_SHOWS_NOTES_LINE && !project.unsaved);
-  const hasNotes = census?.state === "ready" && census.noteCount > 0;
-  const name = project.name || "this project";
-  const subpages = hasNotes ? census.pageCount - census.noteCount : 0;
+  const census = useNoteCensus(project.groupId || project.id, !project.unsaved);   // notes are filed by GROUP id
+  const [keepNotes, setKeepNotes] = useState(false);
+  const m = deleteConfirmModel({ name: project.name, unsaved: project.unsaved, census, keepNotes, days: DELETED_RETENTION_DAYS });
+  const loading = !project.unsaved && (!census || census.state === "loading");
   /* ⛔ B1358128 — the delete confirmation is a layer ABOVE the header's project dropdown: marking the backdrop as a
    * menu layer is what keeps a press inside it from reading as "outside" and closing the dropdown (whose close clears
    * this menu's own target — the exact path that once turned Delete into a silent no-op). */
   return (
-    <Dialog onClose={onCancel} label="Delete this project?" z={z} width="min(360px, 92vw)" padding={20} testId="project-delete-dialog"
+    <Dialog onClose={onCancel} label="Delete this project?" z={z} width="min(380px, 92vw)" padding={20} testId="project-delete-dialog"
       backdropProps={{ [MENU_LAYER_ATTR]: z }}>
       <div style={{ fontSize: FONT_SIZE.display, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>Delete this project?</div>
       <div style={{ fontSize: FONT_SIZE.control, color: "var(--text-secondary)", lineHeight: 1.5, marginBottom: 16 }}>
-        {project.unsaved ? (
-          <>“{name}” hasn't been saved yet — there's nothing on the server (or this device) to delete. Closing it just leaves it behind; it won't be in Recently deleted.</>
-        ) : (
-          <>“{name}” and all of its plans move to Recently deleted. You can restore it from the project switcher for {DELETED_RETENTION_DAYS} days.</>
-        )}
-        {hasNotes ? (
-          <div data-testid="project-delete-notes" data-note-count={census.noteCount} style={{ marginTop: 8, color: "var(--warn-text)", fontWeight: 600 }}>
-            {/* NOTES, THEN SUBPAGES — never a total (a note with one page under it is one note). */}
-            {census.noteCount === 1 ? "1 note is" : `${census.noteCount} notes are`} filed here
-            {subpages > 0 ? ` (+ ${subpages} ${subpages === 1 ? "subpage" : "subpages"})` : ""}. They stay in Notes either way.
+        <div data-testid="project-delete-intro">{m.intro}</div>
+        {m.rows.length ? (
+          <div data-testid="project-delete-list" style={{ margin: "8px 0" }}>
+            {m.rows.map((r) => (
+              <label key={r.key} data-testid={`project-delete-row-${r.key}`} data-checked={r.checked ? "1" : "0"}
+                {...(r.count != null ? { "data-note-count": r.count } : {})}
+                style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderTop: "1px solid var(--border-default)", color: "var(--text-primary)", cursor: r.locked ? "default" : "pointer" }}>
+                <input type="checkbox" checked={r.checked} disabled={r.locked} data-testid={`project-delete-tick-${r.key}`}
+                  title={r.locked ? "The project's plans always go with it" : undefined}
+                  onChange={() => { if (r.key === "notes") setKeepNotes((k) => !k); }}
+                  style={{ accentColor: "var(--danger-text)", margin: 0, width: 15, height: 15, flex: "none" }} />
+                <span style={{ fontWeight: 600, flex: "0 0 84px" }}>{r.label}</span>
+                <span style={{ color: "var(--text-secondary)" }}>{r.detail}</span>
+              </label>
+            ))}
           </div>
         ) : null}
-        {census?.state === "failed" ? (
+        {m.footer ? <div data-testid="project-delete-footer">{m.footer}</div> : null}
+        {m.notesUnknown ? (
           <div data-testid="project-delete-notes-unknown" style={{ marginTop: 8, color: "var(--warn-text)", fontWeight: 600 }}>
-            Couldn’t check whether any notes are filed here.
+            Couldn’t check whether any notes are filed here, so any there are stay in Notes.
           </div>
         ) : null}
       </div>
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
         <Button variant="secondary" autoFocus onClick={onCancel} data-testid="project-delete-cancel">Cancel</Button>
-        {hasNotes ? (
-          <Button variant="secondary" data-testid="project-delete-move-notes" onClick={() => onDelete({ moveNotes: true })}>Move notes out &amp; delete</Button>
-        ) : null}
-        <Button variant="danger" data-testid="project-delete-confirm" onClick={() => onDelete({ moveNotes: false })}>{project.unsaved ? "Close" : "Delete"}</Button>
+        <Button variant="danger" data-testid="project-delete-confirm" disabled={loading} onClick={() => onDelete(m.opts)}>{m.confirmLabel}</Button>
       </div>
     </Dialog>
   );

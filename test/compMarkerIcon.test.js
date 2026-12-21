@@ -71,7 +71,7 @@ describe("compMarkerIcon", () => {
   });
 });
 
-describe("compPinState: what a record's pin shows (constraint #78)", () => {
+describe("compPinState: what a record's pin shows (constraint #79)", () => {
   it("maps each record to its stage", () => {
     expect(compPinState({ compType: "lease" })).toEqual({ kind: "leased", fill: 1 });
     expect(compPinState({ compType: "building_sale" })).toEqual({ kind: "sold", fill: 1 });

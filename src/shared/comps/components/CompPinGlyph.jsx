@@ -1,5 +1,5 @@
 /* CompPinGlyph — the record's own map pin, small, for a list row, a menu row or a legend line, so the
- * symbol learned on the map is the one seen everywhere else (constraint #78). The SVG comes from the
+ * symbol learned on the map is the one seen everywhere else (constraint #79). The SVG comes from the
  * ONE drawing (`compMarkerSvg`); it is a fixed, app-authored string with no user text in it. */
 import { compMarkerSvg } from "../lib/compMarkerIcon.js";
 

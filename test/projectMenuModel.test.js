@@ -4,7 +4,7 @@
 // the live check on planyr.io covers behaviour.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { buildProjectMenu, modelLabels, isProjectPinned, togglePinnedIds, DELETE_CONFIRM_SHOWS_NOTES_LINE } from "../src/shared/ui/projectMenuModel.js";
+import { buildProjectMenu, modelLabels, isProjectPinned, togglePinnedIds, deleteConfirmModel } from "../src/shared/ui/projectMenuModel.js";
 import { describeShareResult } from "../src/workspaces/site-planner/lib/shareResultText.js";
 
 const teams = [{ id: "t1", name: "HIP Houston" }, { id: "t2", name: "Bain" }];
@@ -90,8 +90,31 @@ describe("projectMenuModel", () => {
     expect(isProjectPinned(["plan-2"], proj)).toBe(true);
     expect(togglePinnedIds(["plan-2", "a"], proj)).toEqual(["a"]);
   });
-  it("keeps the notes line in the delete confirmation by default (owner's card still open)", () => {
-    expect(DELETE_CONFIRM_SHOWS_NOTES_LINE).toBe(true);
+  it("delete box B (owner 2026-12-21): notes are ticked and deleted with the project by default", () => {
+    const m = deleteConfirmModel({ name: "Cedar Bayou", census: { state: "ready", noteCount: 3, pageCount: 5 } });
+    expect(m.intro).toBe("Everything ticked is deleted with “Cedar Bayou”. Untick anything you want to keep.");
+    expect(m.rows.map((r) => [r.key, r.checked, r.locked])).toEqual([["plans", true, true], ["notes", true, false]]);
+    expect(m.rows[1].detail).toBe("3 notes, 2 subpages");
+    expect(m.confirmLabel).toBe("Delete everything");
+    expect(m.opts).toEqual({ notes: "delete" });
+    expect(m.footer).toBe("Restore from Recently deleted for 30 days.");
+  });
+  it("unticking Notes keeps them, says where they go, and the button says so", () => {
+    const m = deleteConfirmModel({ name: "X", census: { state: "ready", noteCount: 1, pageCount: 1 }, keepNotes: true });
+    expect(m.rows[1]).toMatchObject({ checked: false, detail: "1 note" });
+    expect(m.confirmLabel).toBe("Delete project, keep notes");
+    expect(m.opts).toEqual({ notes: "move-out" });
+    expect(m.footer).toMatch(/^The note stays in Notes, under “Not in a project”\. /);
+  });
+  it("no notes → the short box, no list; an unreadable census is said, and notes are left alone", () => {
+    const none = deleteConfirmModel({ name: "X", census: { state: "ready", noteCount: 0, pageCount: 0 } });
+    expect(none.rows).toEqual([]);
+    expect(none.confirmLabel).toBe("Delete");
+    expect(none.opts).toEqual({ notes: "leave" });
+    const failed = deleteConfirmModel({ name: "X", census: { state: "failed" } });
+    expect(failed.notesUnknown).toBe(true);
+    expect(failed.opts).toEqual({ notes: "leave" });
+    expect(deleteConfirmModel({ name: "X", unsaved: true }).confirmLabel).toBe("Close");
   });
 });
 
@@ -129,10 +152,11 @@ describe("both doors render the one menu", () => {
     expect(crumb).toMatch(/m\.setProjectStatus\(id, st, metaHooks\)/);
     expect(crumb).toMatch(/m\.setProjectDates\(id, patch, metaHooks\)/);
   });
-  it("one confirm everywhere: the shared Dialog, focus on Cancel, notes line gated by the model constant", () => {
+  it("one confirm everywhere: the shared Dialog, focus on Cancel, worded by the one model", () => {
     expect(menu).toMatch(/<Dialog onClose=\{onCancel\}/);
     expect(menu).toMatch(/<Button variant="secondary" autoFocus onClick=\{onCancel\}/);
-    expect(menu).toContain("DELETE_CONFIRM_SHOWS_NOTES_LINE");
+    expect(menu).toContain("deleteConfirmModel(");
+    expect(menu).not.toContain("project-delete-move-notes");
     expect(crumb).not.toMatch(/project-delete-confirm/);
   });
   it("pins read through the one helper, so a plan-id pin and a group-id pin are the same pin", () => {

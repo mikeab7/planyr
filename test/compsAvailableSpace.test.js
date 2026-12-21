@@ -130,8 +130,8 @@ describe("available space in the sheet, filters, map and the Log supply menu", (
     expect(activeFilterChips({ types: ["available"] }).map((c) => c.label)).toContain("Available");
     expect(applyFilters([av, lease], normalizeFilters({ q: "sublease" })).map((c) => c.id)).toContain("a1");
   });
-  it("shares the one building teal and reads apart by its hollow, heavy outline (constraint #78)", () => {
-    // Constraint #78: one teal for every building record; available space reads apart by its hollow, heavy outline.
+  it("shares the one building teal and reads apart by its hollow, heavy outline (constraint #79)", () => {
+    // Constraint #79: one teal for every building record; available space reads apart by its hollow, heavy outline.
     expect(compMarkerColor("available")).toBe(compMarkerColor("lease"));
     expect(compMarkerSvg("available")).toContain('data-pin-kind="available"');
     expect(compMarkerSvg("available")).not.toBe(compMarkerSvg("lease"));

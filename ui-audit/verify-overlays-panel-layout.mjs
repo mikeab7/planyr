@@ -63,9 +63,9 @@ const overlays = [
 ];
 const VARIANTS = [
   { id: "pdf1", label: "PDF (multi-page, scaled)", must: ["overlay-scale-ratio", "overlay-scale-set", "overlay-scale-trace", "overlay-scale-match", "overlay-page", "overlay-rotation", "overlay-rot-minus", "overlay-rot-plus", "overlay-rot-ccw90", "overlay-rot-cw90", "overlay-rot-dial", "overlay-crop-switch-pdf1", "overlay-opacity-pct", "reference-below-pdf1", "reference-above-pdf1"], text: ["Knock out white paper"] },
-  { id: "img1", label: "Image (not scaled)", must: ["overlay-not-scaled", "overlay-scale-trace", "overlay-scale-match", "overlay-rotation", "overlay-rot-dial", "overlay-crop-switch-img1", "overlay-opacity-pct"], mustNot: ["overlay-scale-set", "overlay-scale-ratio", "overlay-crop-open", "overlay-crop-reset"] },
+  { id: "img1", label: "Image (not scaled: no box, constraint #78)", must: ["overlay-scale-trace", "overlay-scale-match", "overlay-rotation", "overlay-rot-dial", "overlay-crop-switch-img1", "overlay-opacity-pct"], mustNot: ["overlay-not-scaled", "overlay-scale-set", "overlay-scale-ratio", "overlay-crop-open", "overlay-crop-reset"] },
   { id: "crop1", label: "Image (crop ON: picture + Adjust)", must: ["overlay-rot-dial", "overlay-crop-switch-crop1", "overlay-crop-picture-crop1", "overlay-crop-outline", "overlay-crop-open", "overlay-opacity-pct"], mustNot: ["overlay-crop-reset", "overlay-crop-shape"] },
-  { id: "dxf1", label: "DXF (units assumed)", must: ["overlay-not-scaled", "overlay-scale-trace", "overlay-scale-match", "overlay-crop-switch-dxf1"], mustNot: ["overlay-scale-set", "overlay-scale-ratio"] },
+  { id: "dxf1", label: "DXF (units assumed)", must: ["overlay-scale-trace", "overlay-scale-match", "overlay-crop-switch-dxf1"], mustNot: ["overlay-not-scaled", "overlay-scale-set", "overlay-scale-ratio"] },
   { id: "map1", label: "Map capture", must: ["overlay-opacity-pct"], mustNot: ["overlay-placement", "overlay-crop-switch-map1", "overlay-crop-open", "overlay-scale-trace", "overlay-rot-plus", "overlay-rot-dial"] },
 ];
 const site = { id: "S", groupId: "S", site: "Scaleyard", name: "Plan 1", origin: { lat: 29.7836, lon: -95.8244 }, county: "harris",

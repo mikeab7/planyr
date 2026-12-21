@@ -39,15 +39,17 @@ export function formatScaleRatio(feetPerInch) {
   return `1" = ${trim(feetPerInch)}'`;
 }
 
-/** The row's second line: { text, warn }; `text` is "" when there is nothing to say (a scaled single-page PDF). `warn` colours the whole line amber ("not scaled"). */
+/** The row's second line: { text, warn }; `text` is "" when there is nothing to say (a single-page PDF). `warn` is always
+ *  false now: 2026-12-21 (owner, constraint #78) "just get rid of any notes on whether it's scaled or not … Nothing."
+ *  An unscaled overlay says NOTHING about its scale; it only drops the facts a guess would make up (a DXF's assumed units). */
 export function overlaySubline(o) {
   const k = overlayKind(o);
   const page = (o.pageCount || 1) > 1 ? ` · p. ${o.page || 1}` : "";
   if (k === OV_KIND.MAP) return { text: "Aerial from the map", warn: false };
-  if (!isOverlayScaled(o)) return { text: "not scaled" + page, warn: true };
-  // 2026-12-16 (owner): the scale is NOT repeated on the row; it shows in Placement once the overlay is open. "not scaled" stays (a warning).
+  // 2026-12-16 (owner): the scale is NOT repeated on the row; it shows in Placement once the overlay is open.
+  // ⛔ 2026-12-21 (constraint #78): no "not scaled" line, no amber, in any state.
   if (k === OV_KIND.PDF) return { text: page ? `p. ${o.page || 1}` : "", warn: false };
-  if (k === OV_KIND.DXF) return { text: "Drawing units" + (o.unitsLabel ? ` · ${o.unitsLabel}` : ""), warn: false };
+  if (k === OV_KIND.DXF) return { text: isOverlayScaled(o) ? "Drawing units" + (o.unitsLabel ? ` · ${o.unitsLabel}` : "") : page.replace(/^ · /, ""), warn: false };
   return { text: "Image" + page, warn: false };
 }
 
@@ -57,10 +59,11 @@ export function placementPlan(o) {
   const scaled = isOverlayScaled(o);
   return {
     kind: k,
+    // ⛔ constraint #78 (2026-12-21): there is NO "not scaled" box any more. An unscaled sheet simply shows no ratio
+    // (its ftPerPx is a guess, never shown as a fact) and the same scale buttons as a scaled one.
     showRatio: k === OV_KIND.PDF && scaled,           // the "Scale 1" = 200'" line
     showUnits: k === OV_KIND.DXF && scaled,           // "Drawing units" instead of a ratio
     scaleButtons: k === OV_KIND.MAP ? [] : k === OV_KIND.PDF ? ["set", "trace", "match"] : ["trace", "match"],
-    notScaledBox: k !== OV_KIND.MAP && !scaled,
     rotate: k !== OV_KIND.MAP,
     crop: k !== OV_KIND.MAP,
     knockout: k === OV_KIND.PDF,

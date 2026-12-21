@@ -119,8 +119,8 @@ describe("under-construction in the sheet, filters and map", () => {
     // search finds it by its status words
     expect(applyFilters([uc, lease], normalizeFilters({ q: "under construction" })).map((c) => c.id)).toContain("u1");
   });
-  it("shares the one building teal and reads apart by its barricade rim (constraint #78)", () => {
-    // Constraint #78: every building record is the ONE teal; a building going up reads apart by its barricade rim.
+  it("shares the one building teal and reads apart by its barricade rim (constraint #79)", () => {
+    // Constraint #79: every building record is the ONE teal; a building going up reads apart by its barricade rim.
     expect(compMarkerColor("under_construction")).toBe(compMarkerColor("lease"));
     expect(compMarkerSvg("under_construction")).toContain("data-pin-barricade");
     expect(compMarkerSvg("lease")).not.toContain("stroke-dasharray");

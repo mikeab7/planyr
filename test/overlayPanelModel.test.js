@@ -39,14 +39,22 @@ describe("row sub-line", () => {
     expect(formatScaleRatio(8)).toBe(`1/8" = 1'-0"`);
     expect(formatScaleRatio(37.46)).toBe(`1" = 37.5'`);
   });
-  it("unscaled shows amber 'not scaled' and NEVER a ratio", () => {
-    expect(overlaySubline(pdf({ unscaled: true }))).toEqual({ text: "not scaled", warn: true });
-    expect(overlaySubline(img({ unscaled: true }))).toEqual({ text: "not scaled", warn: true });
+  it("constraint #78: an unscaled overlay says NOTHING about scale (no 'not scaled', no amber) and NEVER a ratio", () => {
+    expect(overlaySubline(pdf({ unscaled: true }))).toEqual({ text: "", warn: false });
+    expect(overlaySubline(pdf({ unscaled: true, pageCount: 4, page: 2 }))).toEqual({ text: "p. 2", warn: false });
+    expect(overlaySubline(img({ unscaled: true }))).toEqual({ text: "Image", warn: false });
+    // scaled and unscaled rows read the same
+    expect(overlaySubline(img({ unscaled: true }))).toEqual(overlaySubline(img()));
+    expect(overlaySubline(pdf({ unscaled: true }))).toEqual(overlaySubline(pdf()));
+    for (const o of [pdf({ unscaled: true }), img({ unscaled: true }), { ...img(), kind: "dxf", unitsAssumed: true }]) {
+      expect(overlaySubline(o).text).not.toMatch(/scale|calibrat/i);
+      expect(overlaySubline(o).warn).toBe(false);
+    }
   });
-  it("an image never shows a ratio; a dxf shows drawing units; assumed units read not scaled", () => {
+  it("an image never shows a ratio; a dxf shows drawing units; ASSUMED units are not stated as a fact", () => {
     expect(overlaySubline(img()).text).not.toMatch(/=/);
     expect(overlaySubline({ ...img(), kind: "dxf", unitsLabel: "feet" }).text).toBe("Drawing units · feet");
-    expect(overlaySubline({ ...img(), kind: "dxf", unitsAssumed: true })).toEqual({ text: "not scaled", warn: true });
+    expect(overlaySubline({ ...img(), kind: "dxf", unitsAssumed: true, unitsLabel: "feet" })).toEqual({ text: "", warn: false });
   });
 });
 
@@ -61,10 +69,13 @@ describe("placement plan per kind", () => {
     expect(p.scaleButtons).toEqual(["trace", "match"]);
     expect(p.showRatio || p.knockout).toBe(false);
   });
-  it("unscaled shows the amber box for pdf/image/dxf but not the map capture", () => {
-    expect(placementPlan(img({ unscaled: true })).notScaledBox).toBe(true);
+  it("constraint #78: no 'not scaled' box in any state; an unscaled sheet keeps the same scale buttons and shows no guessed ratio", () => {
+    for (const o of [img({ unscaled: true }), pdf({ unscaled: true }), { ...img(), kind: "dxf", unitsAssumed: true }, { ...img(), fromMap: true, unscaled: true }]) {
+      expect(placementPlan(o)).not.toHaveProperty("notScaledBox");
+    }
     expect(placementPlan(pdf({ unscaled: true })).showRatio).toBe(false);
-    expect(placementPlan({ ...img(), fromMap: true, unscaled: true }).notScaledBox).toBe(false);
+    expect(placementPlan(pdf({ unscaled: true })).scaleButtons).toEqual(placementPlan(pdf()).scaleButtons);
+    expect(placementPlan({ ...img(), kind: "dxf", unitsAssumed: true }).showUnits).toBe(false);
   });
   it("map capture: no scale row, no rotate, no crop", () => {
     const p = placementPlan({ ...img(), fromMap: true });

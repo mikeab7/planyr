@@ -103,7 +103,7 @@ import { menuPanelStyle, MenuItem } from "../../shared/ui/controls.jsx";
 // note in icons.jsx for why each shape was picked.
 import { CompIcon, SitePlanIcon, NoteIcon, SupplyIcon } from "./components/icons.jsx";
 import { togglePinnedIds, isProjectPinned } from "../../shared/ui/projectMenuModel.js";
-import { moveProjectNotesOut } from "../../shared/projects/projectNotesMove.js";
+import { deleteProjectWithNotes } from "../../shared/projects/projectNotesMove.js";
 import {
   resolveLayerUrl,
   outerRingsLngLat,
@@ -565,7 +565,7 @@ function RailTab({ label, count, active, onClick, title }) {
   );
 }
 
-/* The Comps row's pin key (Imagery & Layers › Your Data, constraint #78): the legend rows from the ONE pin drawing. */
+/* The Comps row's pin key (Imagery & Layers › Your Data, constraint #79): the legend rows from the ONE pin drawing. */
 const COMP_PIN_KEY = PIN_LEGEND.map((r) => ({ label: r.label, svg: compMarkerSvg(null, { size: 14, state: r.state }) }));
 
 /* The "Log supply" choice (Record info menu, owner-approved 2026-11-24): each is a comps-table type. */
@@ -6181,8 +6181,11 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
             remove: (project, opts) => {
               // NEW-4 — a pinned project that gets deleted must not leave a ghost pin (the same shared store).
               if (isProjectPinned(pinnedIds, project)) patchSitesPanel({ pinned: togglePinnedIds(pinnedIds, project) });
-              if (opts && opts.moveNotes) moveProjectNotesOut(project.id, (msg) => setErr(msg));
-              onDeleteSite && onDeleteSite(project.id);
+              // Owner pick "B" (2026-12-21): unticked notes move out FIRST; ticked notes go to the Notes bin
+              // with the project AFTER the delete really landed. Notes are keyed by the GROUP id.
+              deleteProjectWithNotes(project.groupId || project.id, opts && opts.notes,
+                async () => { const r = onDeleteSite ? await onDeleteSite(project.id) : null; return !!(r && r.ok); },
+                (msg) => setErr(msg));
             },
           }}
           onClose={() => setStatusMenu(null)}

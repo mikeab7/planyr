@@ -5,7 +5,7 @@
  * the returned spec in `L.divIcon`.
  */
 
-/* ---- THE LIFECYCLE PIN (owner picks 2026-12-14 "B · Fill up" and 2026-12-21 "barricade rim", constraint #78) ----
+/* ---- THE LIFECYCLE PIN (owner picks 2026-12-14 "B · Fill up" and 2026-12-21 "barricade rim", constraint #79) ----
  * One teal for every BUILDING record; what changes is the outline and how full the diamond is:
  *   proposed   dashed outline                      (under_construction + ucStatus "planned")
  *   building   yellow-and-black barricade rim      (under_construction, any other status but delivered)
