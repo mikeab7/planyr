@@ -35,6 +35,7 @@ const sameSource = (a, b) => a.county === b.county || (a.url && b.url && a.url =
 export async function identifyWithLineFallback({ primary = [], fallbacks = null, neighbours = null, skipped = null, lng, lat, identify = identifyParcelEager, onSettled, retryErrored = true, retryTimeoutMs = CLICK_RETRY_BUDGET_MS } = {}) {
   const queried = [];
   const answered = new Set(); // county keys that answered OK in some round
+  const fallbackEmpty = [];   // labels of backup COPIES that answered but had no usable row
   const silent = new Set();   // county keys that have not (yet) answered OK
   let last = null;
   const round = async (list, via, extra = {}) => {
@@ -56,6 +57,7 @@ export async function identifyWithLineFallback({ primary = [], fallbacks = null,
     queried,
     via: hit ? hit.via : null,
     silent: [...silent],
+    fallbackEmpty,
   });
 
   let hit = await round(primary, "primary");
@@ -70,13 +72,17 @@ export async function identifyWithLineFallback({ primary = [], fallbacks = null,
     if (fb.length) {
       fb.forEach((c) => { if (!queried.some((q) => q.county === c.county)) queried.push(c); });
       const res = await identify(fb, lng, lat, { onSettled });
-      if (res.hits && res.hits.length) {
-        const hits = res.hits.map((h) => {
-          const c = fb.find((x) => x.county === h.county) || {};
-          return { ...h, county: c.asCounty || h.county, fallback: { kind: c.kind || "state", label: c.label || null, failed: c.failedKey || null } };
-        });
-        return finish({ ...res, hits, via: "fallback" });
-      }
+      /* A COPY's rows are screened and renamed here (`accept` / `normalize` on the candidate, lib/parcelFallbacks.js): a row the copy returns for ANOTHER county (the line) is not a lot of this one.
+       * A copy that answered but yielded no usable row is recorded in `fallbackEmpty`, so the surface says "not covered by the backup copy", never "No lot here". */
+      const usable = [];
+      (res.hits || []).forEach((h) => {
+        const c = fb.find((x) => x.county === h.county) || {};
+        if (c.accept && !c.accept(h.feature)) return;
+        const feature = c.normalize ? { ...h.feature, attributes: c.normalize(h.feature.attributes) } : h.feature;
+        usable.push({ ...h, feature, county: c.asCounty || h.county, fallback: { kind: c.kind || "state", label: c.label || null, failed: c.failedKey || null, ...(c.copy ? { copy: c.copy } : {}) } });
+      });
+      if (usable.length) return finish({ ...res, hits: usable, via: "fallback" });
+      (res.sources || []).forEach((s, i) => { if (s.ok && fb[i] && fb[i].copy) fallbackEmpty.push(fb[i].label); });
     }
   }
 

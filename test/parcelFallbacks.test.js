@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { COUNTIES_MAP, statewideFallbackFor, candidateCountiesForPoint } from "../src/workspaces/site-planner/lib/counties.js";
 import { setCountyPolygons } from "../src/workspaces/site-planner/lib/countyPolygons.js";
 import {
-  COUNTY_EXTRA_FALLBACKS, stateLayerKeysFor, stateLayerCoversCounty, fallbackSpecsFor, fallbackCandidates, fallbackNoticeText, countiesWithFallback, stateLayerPhrase,
+  COUNTY_EXTRA_FALLBACKS, normalizeHoustonCopyAttrs, fallbackUncoveredText, stateLayerKeysFor, stateLayerCoversCounty, fallbackSpecsFor, fallbackCandidates, fallbackNoticeText, countiesWithFallback, stateLayerPhrase,
 } from "../src/workspaces/site-planner/lib/parcelFallbacks.js";
 import { identifyWithLineFallback } from "../src/workspaces/site-planner/lib/identifyWithFallback.js";
 import { outlineKeysForView } from "../src/workspaces/site-planner/lib/parcelOutlineSet.js";
@@ -25,8 +25,8 @@ describe("which counties gain a state fallback — the pinned list", () => {
   const list = countiesWithFallback();
   const by = (st) => list.filter((r) => r.state === st).map((r) => r.county).sort();
 
-  it("Texas: every county with its own CAD that is not parked on TxGIO (waller IS the state layer)", () => {
-    expect(by("TX")).toEqual(["austintx", "brazoria", "chambers", "fortbend", "galveston", "harris", "liberty", "montgomery"]);
+  it("Texas: every county with its own CAD that is not parked on TxGIO, plus waller (which IS the state layer, so its only fallback is the City of Houston copy)", () => {
+    expect(by("TX")).toEqual(["austintx", "brazoria", "chambers", "fortbend", "galveston", "harris", "liberty", "montgomery", "waller"]);
   });
   it("Colorado: the county rows that are not parked on the OIT composite", () => {
     expect(by("CO")).toEqual(["co_adams", "co_broomfield", "co_denver", "co_larimer", "co_weld"]);
@@ -240,5 +240,104 @@ describe("wiring: every lot-click flow hands the identify its fallbacks", () => 
     const planner = plannerSource();
     expect(map).toMatch(/fallbackNoticeText\(/);
     expect(planner).toMatch(/fromFallback: fallbackNoticeText\(/);
+  });
+});
+
+/* ═══ WALLER (sweep NEW-1, 2026-12-21) — TxGIO is Waller's only full-county source; the City of Houston "Unified Parcels" copy stands in when it does not answer. ═══ */
+describe("Waller: the City of Houston copy is the fallback when TxGIO does not answer", () => {
+  const WALLER_FIXTURES = [
+    { lat: 29.792, lng: -95.918, id: "40148", owner: "TERRANCE HLAVINKA CATTLE COMPANY LLC", acres: 300.1088 },
+    { lat: 29.815, lng: -95.88, id: "13428", owner: "PLOW KATY III LLC", acres: 119.675 },
+    { lat: 29.83, lng: -95.9, id: "40247", owner: "PLOW KATY III LLC", acres: 79.794 },
+    { lat: 29.85, lng: -95.86, id: "140300", owner: "ASTRO SUNTERRA LP", acres: 49.9677 },
+    { lat: 29.9, lng: -95.88, id: "258827", owner: "WALLER COUNTY LAND & CATTLE", acres: 160.367 },
+    { lat: 29.95, lng: -95.9, id: "10955", owner: "WALLER COUNTY LAND & CATTLE", acres: 626.948 },
+  ];
+  const row = (f) => ({ geometry: { rings: [[[0, 0]]] }, attributes: { TAX_ID: f.id, OWNER: f.owner, ACREAGE: f.acres, COUNTY: "WALLE", ADDRESS: " " } });
+  const WALLER = { county: "waller", url: "u/txgio", statewide: false };
+  const asked = async (lat, lng) => fallbackCandidates(fallbackSpecsFor({ failed: ["waller"], lat, lng }), () => null);
+  const click = async (lat, lng, copyRow, primary = "fail") => {
+    const cands = await asked(lat, lng);
+    const identify = async (list) => {
+      const isCopy = list[0].county === "waller_coh_unified";
+      const what = isCopy ? (copyRow ? "hit" : "empty") : primary;
+      const sources = list.map((c) => ({ county: c.county, ok: what !== "fail", hit: what === "hit", error: what === "fail" ? new Error("down") : null, ms: 1 }));
+      return { hits: what === "hit" ? [{ county: list[0].county, feature: copyRow }] : [], responded: what === "fail" ? 0 : 1, errors: what === "fail" ? 1 : 0, sources, complete: true };
+    };
+    return identifyWithLineFallback({ primary: [WALLER], fallbacks: async () => cands, lng, lat, identify, retryErrored: false });
+  };
+
+  it("Waller has a registered copy row with a cover box inside the county's east side, and no state fallback", () => {
+    const [x] = COUNTY_EXTRA_FALLBACKS.waller;
+    expect(x.layerUrl).toBe("https://geogimsms.houstontx.gov/arcgis/rest/services/CIP/RealEstate_gx/MapServer/6");
+    expect(x.cover).toEqual([29.76, -96.0, 30.18, -95.8]);
+    expect(stateLayerKeysFor("waller")).toEqual([]);
+  });
+  it("every measured fixture point is inside the cover and is asked of the copy, as a town-kind copy standing in for waller", async () => {
+    for (const f of WALLER_FIXTURES) {
+      const c = await asked(f.lat, f.lng);
+      expect(c.map((x) => [x.county, x.asCounty, x.kind]), `${f.lat},${f.lng}`).toEqual([["waller_coh_unified", "waller", "town"]]);
+    }
+  });
+  it("a point outside the cover (west Waller) asks nothing", async () => {
+    expect(await asked(30.05, -96.2)).toEqual([]);
+  });
+  it("TxGIO failing falls through to the copy: the lot comes back as Waller's, with the account, owner and acres the card reads, and says it is a copy", async () => {
+    for (const f of WALLER_FIXTURES) {
+      const res = await click(f.lat, f.lng, row(f));
+      expect(res.via, f.id).toBe("fallback");
+      const h = res.hits[0];
+      expect(h.county).toBe("waller");
+      expect(h.feature.attributes).toMatchObject({ prop_id: f.id, owner_name: f.owner, ACREAGE: f.acres });
+      expect(h.fallback).toMatchObject({ kind: "town", label: "City of Houston Unified Parcels (copy)", failed: "waller", copy: { publisher: "the City of Houston", asOf: "2022-04" } });
+      expect(res.silent).toEqual(["waller"]); // the failed county stays silent
+    }
+  });
+  it("a blank ADDRESS gives NO situs (never a placeholder); a real one is carried", () => {
+    expect(normalizeHoustonCopyAttrs({ TAX_ID: "1", ADDRESS: "  " }).situs_addr).toBeUndefined();
+    expect(normalizeHoustonCopyAttrs({ TAX_ID: "1", ADDRESS: "123 FM 359" }).situs_addr).toBe("123 FM 359");
+  });
+  it("REVERSE: a Harris (or county-less) row from the copy is rejected for a Waller site — the county line never shows a Harris lot as a Waller one", async () => {
+    for (const county of ["Harris", "FORT BEND", "Montgomery", null, "", "HARRIS"]) {
+      const res = await click(29.82, -95.83, { geometry: { rings: [[[0, 0]]] }, attributes: { TAX_ID: "0471880000023", OWNER: "X", COUNTY: county } });
+      expect(res.hits, String(county)).toEqual([]);
+    }
+    expect(COUNTY_EXTRA_FALLBACKS.waller[0].accept({ attributes: { COUNTY: "WALLE" } })).toBe(true);
+    expect(COUNTY_EXTRA_FALLBACKS.waller[0].accept({ attributes: { COUNTY: "Waller" } })).toBe(true);
+  });
+  it("ADJACENT: the copy answering EMPTY while TxGIO is down is 'not covered by the backup copy', never 'No lot here' (Prairie View, the patchy gap)", async () => {
+    for (const [lat, lng] of [[29.88, -95.96], [30.093, -95.987]]) {
+      const res = await click(lat, lng, null);
+      expect(res.hits).toEqual([]);
+      expect(res.errors).toBeGreaterThan(0);               // the county is still silent → the surface cannot say "No lot here"
+      expect(res.fallbackEmpty).toEqual(["City of Houston Unified Parcels (copy)"]);
+      expect(fallbackUncoveredText(res, "Waller County's parcel server")).toMatch(/^Waller County's parcel server didn’t answer, and the backup copy \(City of Houston Unified Parcels \(copy\)\) doesn’t cover this point/);
+      expect(fallbackUncoveredText(res, "x")).not.toMatch(/No lot here/i);
+    }
+  });
+  it("a rejected line row also reads as 'not covered', not as a lot", async () => {
+    const res = await click(29.82, -95.83, { geometry: { rings: [[[0, 0]]] }, attributes: { TAX_ID: "9", COUNTY: "Harris" } });
+    expect(res.fallbackEmpty).toHaveLength(1);
+  });
+  it("TxGIO healthy (answers a lot, or answers 'no lot'): the copy is never asked", async () => {
+    let n = 0;
+    const cands = await asked(29.792, -95.918);
+    for (const state of ["hit", "empty"]) {
+      const res = await identifyWithLineFallback({ primary: [WALLER], fallbacks: async () => { n++; return cands; }, lng: -95.918, lat: 29.792, identify: world({ waller: state }) });
+      expect(res.fallbackEmpty).toEqual([]);
+    }
+    expect(n).toBe(0);
+  });
+  it("a state-layer fallback that answers empty is NOT reported as an uncovered copy (only copies say it)", async () => {
+    const res = await identifyWithLineFallback({ primary: [CH], fallbacks: async () => [FB()], lng: 0, lat: 0, identify: world({ chambers: "fail", txgio_statewide: "empty" }) });
+    expect(res.fallbackEmpty).toEqual([]);
+    expect(fallbackUncoveredText(res, "x")).toBeNull();
+  });
+  it("the notice says it is a copy, names the publisher, and gives the date the layer itself states (April 2022), 'date not published' when none is known — never a guessed date", () => {
+    const label = "City of Houston Unified Parcels (copy)";
+    const t = fallbackNoticeText({ failedKey: "waller", label, copy: COUNTY_EXTRA_FALLBACKS.waller[0].copy });
+    expect(t).toMatch(/^Waller County’s own parcel server didn’t answer, so this lot came from the City of Houston Unified Parcels \(copy\), published by the City of Houston, as of April 2022 — not the county’s own/);
+    expect(fallbackNoticeText({ failedKey: "waller", label, copy: { publisher: "the City of Houston", asOf: null } })).toMatch(/\(date not published\) — not the county’s own/);
+    expect(fallbackNoticeText({ failedKey: "chambers", label: "all-Texas TxGIO layer" })).not.toMatch(/not the county’s own/); // a state layer is not a copy
   });
 });

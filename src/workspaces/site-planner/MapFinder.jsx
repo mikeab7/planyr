@@ -131,7 +131,7 @@ import { makeParcelDisplayLayer, makeSnapshotLayer, parcelDisplayIsImageOnly, PA
 import { setMapCursor, installPlannerCursorStyle } from "./lib/plannerCursors.js";
 import { parcelNoticeMayRaise, isLiveDisplayLayer, countyOutageMessage } from "./lib/parcelOutageGate.js";
 import { watchSlow, stillLookingMessage } from "./lib/slowSource.js"; // NEW-1 (2026-10-22) — one "still looking" + retry rule for a slow parcel server
-import { fallbackSpecsFor, fallbackCandidates, fallbackNoticeText, stateLayerCoversCounty } from "./lib/parcelFallbacks.js"; // NEW-2 (2026-10-28) — the county did not answer: its state's layer (when it holds the county), then a town layer
+import { fallbackSpecsFor, fallbackCandidates, fallbackNoticeText, fallbackUncoveredText, stateLayerCoversCounty } from "./lib/parcelFallbacks.js"; // NEW-2 (2026-10-28) — the county did not answer: its state's layer (when it holds the county), then a town layer
 import { identifyWithLineFallback } from "./lib/identifyWithFallback.js"; // NEW-1 (Memphis line band) — primary → retry → the county across the line // NEW-1 — one rule for "may a parcel banner be raised right now"
 import { layerInDrawRange } from "./lib/parcelDisplayZoom.js"; // V1475200 — the hang-guard may only arm while a layer is inside the zoom range it can draw in
 import { siteBoundaryInfo, siteDrawParcels } from "./lib/siteBoundary.js";
@@ -3546,7 +3546,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
     return filterHealthyCandidates(list, STATEWIDE_KEYS);
   };
   /* The notice for a lot that came from a fallback (or null): the words come from the fallback's own label, never a hardcoded "TxGIO". */
-  const fallbackBackup = (hit) => (hit && hit.fallback ? { kind: hit.fallback.kind, text: fallbackNoticeText({ failedKey: hit.fallback.failed, label: hit.fallback.label }) } : null);
+  const fallbackBackup = (hit) => (hit && hit.fallback ? { kind: hit.fallback.kind, text: fallbackNoticeText({ failedKey: hit.fallback.failed, label: hit.fallback.label, copy: hit.fallback.copy }) } : null);
   // A statewide-backup answer reports the parcel's true county in its `county` attr
   // ("FORT BEND"); title-case it for the badge, or fall back to a generic phrase.
   const titleCase = (s) => String(s || "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
@@ -3689,7 +3689,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
          * reported as silence, with a Try again — never as an empty point, whether or not a neighbour across a line did answer. */
         const silentCount = res.responded === 0 || res.errors > 0;
         ack?.empty(silentCount ? "Couldn't reach the county server" : "No lot here");
-        if (silentCount) failUnavailable(`${silentServerPhrase(res.silent)} didn't answer, so this point couldn't be checked. Try again, or start the plan here and draw the boundary yourself.`, latlng, () => handleClick(latlng));
+        if (silentCount) failUnavailable(fallbackUncoveredText(res, silentServerPhrase(res.silent)) || `${silentServerPhrase(res.silent)} didn't answer, so this point couldn't be checked. Try again, or start the plan here and draw the boundary yourself.`, latlng, () => handleClick(latlng)); // a backup COPY that answered empty is "not covered by the copy", never "No lot here
         else setErr(gap
           ? gapToast(gap)
           : "No parcel right there — zoom in and click directly on a lot.");

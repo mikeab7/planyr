@@ -15,7 +15,7 @@ import { PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL } from "./mapStack.js";
 import { wideViewReady } from "./parcelAreaFieldsLazy.js";
 import { parcelAtPoint } from "./parcelAtPoint.js";
 import { makeParcelDisplayLayer } from "./parcelDisplay.js";
-import { fallbackCandidates, fallbackNoticeText, fallbackSpecsFor, stateLayerCoversCounty } from "./parcelFallbacks.js";
+import { fallbackCandidates, fallbackNoticeText, fallbackUncoveredText, fallbackSpecsFor, stateLayerCoversCounty } from "./parcelFallbacks.js";
 import { parcelGapNotice } from "./parcelGaps.js";
 import { parcelKey as parcelKeyOf, storedParcelKey } from "./parcelIdentity.js";
 import { createOutlineSet } from "./parcelOutlineSet.js";
@@ -179,7 +179,7 @@ export function useParcelIdentify({ PAL, ackRef, addrBusy, addrQuery, ensureBase
         // source that could have answered this point was unreachable this click.
         const gap = parcelGapNotice(countyIdentity(lat, lng), { lat, lng });
         // NEW-1 (Memphis line band) — a county with no source only asked a NEIGHBOUR; its silence is not this county's outage.
-        if (res.responded === 0 && !(gap && !candidates.length)) { setRes({ error: `${silentServerPhrase(res.silent)} isn't responding right now — try again in a moment.` }); return; }
+        if (res.responded === 0 && !(gap && !candidates.length)) { setRes({ error: fallbackUncoveredText(res, silentServerPhrase(res.silent)) || `${silentServerPhrase(res.silent)} isn't responding right now — try again in a moment.` }); return; }
         setRes({ error: gap ? `${gap.message} You can still trace the lot from the aerial.` : "No parcel right there — click directly on a lot (zoom in if the outlines aren't showing).", noLot: true, ...(gap ? { request: gap.href } : {}) });
         return;
       }
@@ -216,7 +216,7 @@ export function useParcelIdentify({ PAL, ackRef, addrBusy, addrQuery, ensureBase
       setIdentAdded(identifyAddedRef.current.size);
       setSel({ kind: "parcel", id: pcs[pcs.length - 1].id });
       // `ring` (largest part) drives the jurisdiction/road tests; keep attrs for the card.
-      setRes({ added: true, attrs, rings, ring: largestRingLngLat(feat), lng, lat, addr, county: hit.county, stackNote: stackNote(feat), ...(hit.fallback ? { fromFallback: fallbackNoticeText({ failedKey: hit.fallback.failed, label: hit.fallback.label }) } : {}) });
+      setRes({ added: true, attrs, rings, ring: largestRingLngLat(feat), lng, lat, addr, county: hit.county, stackNote: stackNote(feat), ...(hit.fallback ? { fromFallback: fallbackNoticeText({ failedKey: hit.fallback.failed, label: hit.fallback.label, copy: hit.fallback.copy }) } : {}) });
     } catch (e) { if (tok === identifyTok.current) setRes({ error: humanizeError(e) }); }
   };
   // B384 — "Add by address": geocode a typed address (biased to the plan's origin), project the
