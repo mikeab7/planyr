@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mapFinderSource } from "./helpers/mapFinderSource.js";
 import { readFileSync } from "node:fs";
-import { cubicBezier, LEAFLET_ZOOM_EASE, parseTransform, tween, formatTransform, lockstepZoomAnimation } from "../src/shared/map/lockstepZoom.js";
+import { cubicBezier, LEAFLET_ZOOM_EASE, parseTransform, tween, formatTransform, sameKind, lockstepZoomAnimation } from "../src/shared/map/lockstepZoom.js";
 
 /* B2426464 ×3 — every layer of the Map view moves together through a zoom animation (one rAF loop), instead of each layer's CSS transition
  * starting whenever the compositor has rasterised it. Measured: a level revealed just before a fast trackpad zoom-out started late and was
@@ -31,6 +31,43 @@ describe("transforms", () => {
   it("tween is translate and scale each linear in the eased time", () => {
     expect(tween({ x: 0, y: 0, s: 1 }, { x: 100, y: -50, s: 0.5 }, 0.5)).toEqual({ x: 50, y: -25, s: 0.75 });
     expect(formatTransform({ x: 1, y: 2, s: 3 })).toBe("translate3d(1px,2px,0) scale(3)");
+  });
+});
+
+describe("B2671395 ×2 — a matrix() layer (the Map's site-plan overlay) is tweened as a matrix, never as 'translate 0, scale 1'", () => {
+  it("parses the plan's matrix, in its written and browser-normalised forms", () => {
+    expect(parseTransform("matrix(0.354642,0.0410959,-0.0290771,0.5,120.5,-33)")).toEqual({ m: [0.354642, 0.0410959, -0.0290771, 0.5, 120.5, -33] });
+    expect(parseTransform("matrix(0.354642, 0.0410959, -0.0290771, 0.5, 120.5, -33)")).toEqual({ m: [0.354642, 0.0410959, -0.0290771, 0.5, 120.5, -33] });
+    expect(parseTransform("matrix(1e-5, 0, 0, 2.5e+1, 0, 0)").m).toEqual([1e-5, 0, 0, 25, 0, 0]);
+  });
+  it("the bug: a matrix must not read as the identity translate/scale", () => {
+    const t = parseTransform("matrix(0.7, 0.08, -0.06, 0.7, 400, 300)");
+    expect(t.x).toBeUndefined();
+    expect(formatTransform(tween(t, parseTransform("matrix(1.4, 0.16, -0.12, 1.4, 500, 200)"), 0))).toBe("matrix(0.7,0.08,-0.06,0.7,400,300)");
+  });
+  it("tweens all six numbers linearly, ends pinned", () => {
+    const a = parseTransform("matrix(1,0,0,1,0,0)"), b = parseTransform("matrix(2,0.2,-0.2,2,100,-50)");
+    expect(tween(a, b, 0.5).m).toEqual([1.5, 0.1, -0.1, 1.5, 50, -25]);
+    expect(tween(a, b, 1).m).toEqual(b.m);
+  });
+  it("a plan corner moves on the same straight line as a translate/scale level through a zoom (k·p + o)", () => {
+    const k = 2, o = { x: 37, y: -11 };
+    const A = [0.5, 0.1, -0.1, 0.5, 200, 120]; // plan at rest
+    const B = [A[0] * k, A[1] * k, A[2] * k, A[3] * k, A[4] * k + o.x, A[5] * k + o.y]; // same plan, zoom target
+    const L0 = { x: 10, y: 20, s: 1 }, L1 = { x: 10 * k + o.x, y: 20 * k + o.y, s: k }; // a tile level, same zoom
+    for (const e of [0.2, 0.6, 0.9]) {
+      const m = tween({ m: A }, { m: B }, e).m, l = tween(L0, L1, e);
+      // the layer point p = (300, 150): through the plan (local q solved at rest) and through the level must land on the same screen spot
+      const q = { x: 100, y: 50 }; const p0 = { x: A[0] * q.x + A[2] * q.y + A[4], y: A[1] * q.x + A[3] * q.y + A[5] };
+      const viaPlan = { x: m[0] * q.x + m[2] * q.y + m[4], y: m[1] * q.x + m[3] * q.y + m[5] };
+      const viaLevel = { x: l.x + l.s * ((p0.x - L0.x) / L0.s), y: l.y + l.s * ((p0.y - L0.y) / L0.s) };
+      expect(viaPlan.x).toBeCloseTo(viaLevel.x, 6);
+      expect(viaPlan.y).toBeCloseTo(viaLevel.y, 6);
+    }
+  });
+  it("never tweens across kinds", () => {
+    expect(sameKind(parseTransform("matrix(1,0,0,1,0,0)"), parseTransform("translate3d(1px,2px,0)"))).toBe(false);
+    expect(sameKind(parseTransform("matrix(1,0,0,1,0,0)"), parseTransform("matrix(2,0,0,2,0,0)"))).toBe(true);
   });
 });
 

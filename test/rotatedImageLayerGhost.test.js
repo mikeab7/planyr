@@ -31,3 +31,16 @@ describe("rotatedImageLayer stays with the ground through a zoom (2026-12-18)", 
     expect(src).toMatch(/zoomAnim\.cancel\(\)/);
   });
 });
+
+describe("B2671395 ×2 — on the Map (lockstep zoom) the plan is moved by the lockstep loop, not by its own animation", () => {
+  it("returns right after writing the target when the map runs the lockstep zoom, before any img.animate", () => {
+    const i = src.indexOf("if (map.__lockstepZoom) return;");
+    expect(i).toBeGreaterThan(0);
+    expect(i).toBeLessThan(src.indexOf("img.animate("));
+    expect(src.lastIndexOf("writeTransform(matrixFor((ll) => map._latLngToNewLayerPoint", i)).toBeGreaterThan(0);
+  });
+  it("the Map installs the lockstep zoom, and lockstep tweens matrix() transforms", () => {
+    expect(readFileSync("src/workspaces/site-planner/MapFinder.jsx", "utf8")).toMatch(/lockstepZoomAnimation\(map\)/);
+    expect(readFileSync("src/shared/map/lockstepZoom.js", "utf8")).toMatch(/if \(mm\) return \{ m: /);
+  });
+});
