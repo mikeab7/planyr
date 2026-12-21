@@ -4,7 +4,7 @@ import {
   cityLimitLabel, cityLimitGloss, dominantClass,
 } from "../src/workspaces/site-planner/lib/cityLimitClass.js";
 import { GIS_SOURCES } from "../src/shared/gis/sources.js";
-import { CITY_SOURCES, JURISDICTION_SOURCES, normalizeFeature } from "../src/workspaces/site-planner/lib/jurisdiction.js";
+import { CITY_SOURCES, CITY_FALLBACK_SOURCES, JURISDICTION_SOURCES, normalizeFeature } from "../src/workspaces/site-planner/lib/jurisdiction.js";
 
 /* ⛔ NEW-1 — "CITY LIMITS" IS THREE JURISDICTION CLASSES, AND A ROW THAT CANNOT SAY WHICH FAILS
  * HERE RATHER THAN ANSWERING BY ASSUMPTION.
@@ -27,7 +27,7 @@ describe("every city-limits source declares how it separates the classes", () =>
   });
 
   it("every city source the app actually routes to declares one of the two", () => {
-    for (const src of CITY_SOURCES) {
+    for (const src of [...CITY_SOURCES, ...CITY_FALLBACK_SOURCES]) {
       const d = declaredLimitClassing(src);
       expect(d.ok, `${src.id}: ${d.reason}`).toBe(true);
     }
