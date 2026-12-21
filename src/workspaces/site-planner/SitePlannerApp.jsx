@@ -1204,11 +1204,13 @@ export default function App({
       // project doesn't exist locally OR in the cloud — worth saying, not a silent close.
       if (res && res.ok !== false && res.removed === 0) setDeleteError(`${label} doesn't exist on this device or in your account — nothing was deleted.`);
       else await reportDeleteResult([res], `"${label}"`);
-      return;
+      // `ok` = the project really went (the caller bins its notes only then, owner pick "B" 2026-12-21).
+      return { ok: !!(res && res.ok !== false && res.removed !== 0), groupId };
     }
     const results = await Promise.all(plans.map((s) => deleteSite(s.id)));
     refreshSites();
     await reportDeleteResult(results, `"${label}"`);
+    return { ok: results.every((r) => !r || r.ok !== false), groupId };
   };
 
   // If a cloud delete actually ERRORED (not just a 0-row no-op), the row may survive server-side

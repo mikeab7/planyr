@@ -14,6 +14,7 @@
  * touch"), and it is why this file asserts presence, not absence, for that control.
  */
 import { describe, it, expect } from "vitest";
+import { deleteConfirmModel } from "../src/shared/ui/projectMenuModel.js";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -130,8 +131,13 @@ describe("NEW-3 — real SVG icons, inheriting their row's colour", () => {
 
 describe("B1303825 — the delete confirmation always names its target, never a blank 'Delete ?'", () => {
   it("the confirm text falls back to a real word if the project's name is ever falsy", () => {
+    // The wording moved into the pure model (delete box "B", 2026-12-21); the fallback is asserted on its output.
     const menu = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/shared/ui/ProjectMenu.jsx"), "utf8");
-    expect(menu).toMatch(/project\.name \|\| "this project"/);
+    expect(menu).toMatch(/deleteConfirmModel\(\{ name: project\.name/);
+    for (const census of [null, { state: "ready", noteCount: 2, pageCount: 2 }]) {
+      const m = deleteConfirmModel({ name: "", census });
+      expect(m.intro).toContain("“this project”");
+    }
   });
 });
 
