@@ -849,7 +849,7 @@ export function trashPageIds(tree) {
  * confirmation lives in the shared header breadcrumb — chrome on every route — and reaches
  * these two functions by a dynamic import. Pointing that import at this file would drag the
  * whole model (and the one-way migration) into a chunk shared with every route. */
-export { projectNoteCensus, moveProjectNotes } from "./notesProjectFiling.js";
+export { projectNoteCensus, moveProjectNotes, binProjectNotes, restoreProjectNotes } from "./notesProjectFiling.js";
 
 /** The bin, newest first, with each entry's expiry stamped on. */
 export function trashEntries(tree, { days = TRASH_RETENTION_DAYS } = {}) {

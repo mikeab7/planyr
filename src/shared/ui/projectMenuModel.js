@@ -21,11 +21,46 @@
  */
 import { STATUSES } from "../../workspaces/site-planner/lib/siteStatus.js";
 
-/* NEW — the "N notes are filed here…" line in the delete confirmation. Owner asked "why is the warns
- * about notes was filed there thing even there" (2026-12-14); until he answers the card the default is
- * to KEEP it, and only when the project actually has notes (or the count could not be read). Flipping
- * this one constant removes it everywhere. */
-export const DELETE_CONFIRM_SHOWS_NOTES_LINE = true;
+/* ⛔ THE DELETE CONFIRMATION (owner pick "B", 2026-12-21). Deleting a project deletes EVERYTHING filed in it
+ * by default, notes included ("the notes should get deleted too, honestly, but it should be clear that I'm
+ * deleting the notes"), and the box says so as a TICKED LIST: Site plans (always, so its box is locked on)
+ * and Notes (ticked; untick to keep them, which files them under "Not in a project" so nothing is left
+ * under a dead project). Everything ticked goes to Recently deleted / the Notes bin together and comes back
+ * together when the project is restored. Pure, so the words and the action can never disagree. Options A
+ * (list + "Delete project and 3 notes"), C (type the name) and D (one sentence) were NOT chosen.
+ *
+ * `census` is the Notes census: null/"loading" | { state: "failed" } | { state: "ready", noteCount, pageCount }. */
+export function deleteConfirmModel({ name, unsaved = false, census = null, keepNotes = false, days = 30 } = {}) {
+  const who = name || "this project";
+  if (unsaved) {
+    return {
+      intro: `“${who}” hasn't been saved yet — there's nothing on the server (or this device) to delete. Closing it just leaves it behind; it won't be in Recently deleted.`,
+      rows: [], footer: null, notesUnknown: false, confirmLabel: "Close", opts: { notes: "leave" },
+    };
+  }
+  const notes = census && census.state === "ready" ? census.noteCount || 0 : 0;
+  const subpages = notes ? Math.max(0, (census.pageCount || 0) - notes) : 0;
+  const notesUnknown = !!(census && census.state === "failed");
+  if (!notes) {
+    return {
+      intro: `“${who}” and all of its plans move to Recently deleted. You can restore it from the project switcher for ${days} days.`,
+      rows: [], footer: null, notesUnknown, confirmLabel: "Delete", opts: { notes: "leave" },
+    };
+  }
+  /* NOTES, THEN SUBPAGES — never a total (a note with one page under it is one note). */
+  const notesText = `${notes === 1 ? "1 note" : `${notes} notes`}${subpages ? `, ${subpages === 1 ? "1 subpage" : `${subpages} subpages`}` : ""}`;
+  return {
+    intro: `Everything ticked is deleted with “${who}”. Untick anything you want to keep.`,
+    rows: [
+      { key: "plans", label: "Site plans", detail: "All of its plans", checked: true, locked: true },
+      { key: "notes", label: "Notes", detail: notesText, checked: !keepNotes, locked: false, count: notes },
+    ],
+    footer: `${keepNotes ? `The ${notes === 1 ? "note stays" : `${notes} notes stay`} in Notes, under “Not in a project”. ` : ""}Restore from Recently deleted for ${days} days.`,
+    notesUnknown,
+    confirmLabel: keepNotes ? "Delete project, keep notes" : "Delete everything",
+    opts: { notes: keepNotes ? "move-out" : "delete" },
+  };
+}
 
 /* The team ids a project is shared with. A project carries one `teamId` today; the model accepts a
  * single id so a second shape cannot appear without this file changing. */

@@ -751,6 +751,12 @@ export default function Shell() {
     const bin = await listDeletedProjects();
     const entry = bin && bin.ok && bin.projects ? bin.projects.find((p) => (p.ids || []).includes(projectId)) : null;
     const res = await restoreDeletedProject(entry ? entry.ids : [projectId]);
+    // The notes deleted WITH the project come back with it (owner pick "B", 2026-12-21). Failure is
+    // said by the gate notice's own result path below; the notes stay findable in the Notes bin.
+    if (res && res.restored > 0) {
+      const { restoreProjectNotesWith } = await import("../shared/projects/projectNotesMove.js");
+      await restoreProjectNotesWith(entry ? entry.id : projectId, () => {});
+    }
     if (res && res.ok !== false) setGateRecheck((n) => n + 1); // re-run the gate check, drops the notice on success
     return res;
   };

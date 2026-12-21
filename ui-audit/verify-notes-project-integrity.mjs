@@ -296,72 +296,100 @@ if (stillThere) {
  * DEV COORDINATION and its 2 pages. It is in the bin for 30 days." Project deletion said
  * nothing at all, which is how two notes ended up under a "from a project you deleted"
  * heading with the owner none the wiser. */
-console.log("\n6 · Deleting a project names its notes, and offers to take them along (NEW-3)");
+console.log("\n6 · Deleting a project lists its notes, ticked; delete takes them to the bin, untick keeps them (NEW-3, box B)");
 /* ⛔ RELOAD BEFORE SEEDING, NOT AFTER. The workspace flushes its in-memory tree on `unload`
    (deliberately — a pending tree write must survive a closed tab), so seeding and THEN
    reloading lets the outgoing page write its own tree straight back over the fixture. The
    first version of this arm did exactly that and spent a check reporting the previous arm's
    data. Reload first, so nothing is holding a tree, then seed, then load. */
-await page.reload({ waitUntil: "domcontentloaded" });
-await page.waitForSelector('[data-testid="notes-tree"]', { timeout: 20000 });
-await page.evaluate(([sitesKey, treeKey, gp]) => {
-  localStorage.clear();
-  localStorage.setItem(sitesKey, JSON.stringify({
-    [`${gp}_a`]: { id: `${gp}_a`, groupId: gp, site: "Grand Port", name: "Concept A", updatedAt: Date.now(), schemaVersion: 9 },
-  }));
-  localStorage.setItem(treeKey, JSON.stringify({
-    v: 3,
-    pages: [
-      { id: "gp_a", title: "Coordination", createdAt: 1, updatedAt: 1, projectId: gp, pages: [{ id: "gp_a_sub", title: "Bonding", createdAt: 1, updatedAt: 1, pages: [] }] },
-      { id: "gp_b", title: "Load Study", createdAt: 1, updatedAt: 1, projectId: gp, pages: [] },
-      { id: "loose", title: "Loose note", createdAt: 1, updatedAt: 1, projectId: null, pages: [] },
-    ],
-    trash: [],
-  }));
-}, ["planarfit:sites:v1", TREE_KEY, GRAND_PORT]);
-await page.reload({ waitUntil: "domcontentloaded" });
-await page.waitForSelector('[data-testid="notes-tree"]', { timeout: 20000 });
-
-await tb("project-crumb").click();
-await pacedWait(page, 500);
-/* The per-row ⋯ only mounts for the row under the cursor, so the reliable way in is the
- * right-click the same handler answers. */
-const row = tb(`project-row-${GRAND_PORT}`);
-ok("the project is listed in the switcher", await row.count() > 0);
-if (await row.count()) {
+/* ⛔ DELETE BOX "B" (owner 2026-12-21): the notes are deleted WITH the project by default, shown as a
+ * ticked list, and unticking them keeps them (filed under "Not in a project"). Both directions are
+ * driven, each from a fresh seed, and each asserts the STORED TREE afterwards. */
+const SEED6 = async () => {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector('[data-testid="notes-tree"]', { timeout: 20000 });
+  await page.evaluate(([sitesKey, treeKey, gp]) => {
+    localStorage.clear();
+    localStorage.setItem(sitesKey, JSON.stringify({
+      [`${gp}_a`]: { id: `${gp}_a`, groupId: gp, site: "Grand Port", name: "Concept A", updatedAt: Date.now(), schemaVersion: 9 },
+    }));
+    localStorage.setItem(treeKey, JSON.stringify({
+      v: 3,
+      pages: [
+        { id: "gp_a", title: "Coordination", createdAt: 1, updatedAt: 1, projectId: gp, pages: [{ id: "gp_a_sub", title: "Bonding", createdAt: 1, updatedAt: 1, pages: [] }] },
+        { id: "gp_b", title: "Load Study", createdAt: 1, updatedAt: 1, projectId: gp, pages: [] },
+        { id: "loose", title: "Loose note", createdAt: 1, updatedAt: 1, projectId: null, pages: [] },
+      ],
+      trash: [],
+    }));
+  }, ["planarfit:sites:v1", TREE_KEY, GRAND_PORT]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector('[data-testid="notes-tree"]', { timeout: 20000 });
+};
+const openDelete = async () => {
+  await tb("project-crumb").click();
+  await pacedWait(page, 500);
+  const row = tb(`project-row-${GRAND_PORT}`);
+  if (!(await row.count())) return false;
   await row.click({ button: "right" });
   await tb("project-manage-menu").waitFor({ state: "visible", timeout: 10000 });
   await pacedWait(page, 300);
   await tb("project-delete").click();
-  await tb("project-delete-notes").waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+  await tb("project-delete-row-notes").waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+  return true;
+};
+const confirmText = async () => (await tb("project-delete-confirm").innerText()).trim();
 
-  const line = tb("project-delete-notes");
-  const shown = await line.count() > 0;
-  ok("⛔ THE CONFIRMATION SAYS HOW MANY NOTES ARE FILED HERE", shown);
+await SEED6();
+ok("the project is listed in the switcher", await openDelete());
+{
+  const notesRow = tb("project-delete-row-notes");
+  const shown = await notesRow.count() > 0;
+  ok("⛔ THE CONFIRMATION LISTS THE NOTES AS A TICKED ROW", shown);
   if (shown) {
-    const n = await line.getAttribute("data-note-count");
-    const words = (await line.innerText()).replace(/\s+/g, " ");
+    const n = await notesRow.getAttribute("data-note-count");
+    const words = (await notesRow.innerText()).replace(/\s+/g, " ");
     ok("…and the number is the NOTES, not the loose one and not the pages", n === "2", `data-note-count=${n}`);
-    /* ⛔ SUBPAGES, NOT A TOTAL (NEW-6). It used to read "(3 pages)" for two notes, one of
-       which has a single page under it — the note itself folded into the page figure, so two
-       things read as three. */
-    ok("…and it counts the subpages separately, in words", /\+ 1 subpage\b/.test(words) && !/3 pages/.test(words), words);
-  ok("…and the fixture really is the tree under test — the seed was not flushed away",
-    JSON.stringify(await readTree()).includes("gp_a_sub"));
-    ok("…and it says they survive either way, so the choice is not a threat", /stay in Notes/.test(words));
+    ok("…and it counts the subpages separately, in words", /2 notes, 1 subpage\b/.test(words), words);
+    ok("…and Notes is ticked by default (delete everything)", await tb("project-delete-tick-notes").isChecked());
+    ok("…and Site plans is ticked and locked", (await tb("project-delete-tick-plans").isChecked()) && (await tb("project-delete-tick-plans").isDisabled()));
+    ok("…and the red button says it deletes everything", (await confirmText()) === "Delete everything", await confirmText());
+    ok("…and the fixture really is the tree under test — the seed was not flushed away",
+      JSON.stringify(await readTree()).includes("gp_a_sub"));
+    // reverse direction on the box itself: untick, then tick again
+    await tb("project-delete-tick-notes").click();
+    ok("unticking Notes changes the button to keep them", (await confirmText()) === "Delete project, keep notes", await confirmText());
+    ok("…and says where they will be", /stay in Notes, under “Not in a project”/.test(await tb("project-delete-footer").innerText()));
+    await tb("project-delete-tick-notes").click();
+    ok("ticking it again puts the button back", (await confirmText()) === "Delete everything");
   }
-  ok("…and it offers to take them along", await tb("project-delete-move-notes").count() > 0);
+  ok("the old \"Move notes out & delete\" button is gone", await tb("project-delete-move-notes").count() === 0);
+  await tb("project-delete-confirm").click();
+  await pacedWait(page, 1500);
+  const after = await readTree();
+  const gpLive = (after.pages || []).filter((p) => (p.projectId ?? null) === GRAND_PORT);
+  const tagged = (after.trash || []).filter((e) => e.withProject === GRAND_PORT);
+  ok("⛔ AFTER DELETE EVERYTHING: NO NOTE IS LEFT LIVE UNDER THE DELETED PROJECT", gpLive.length === 0, `${gpLive.length} left`);
+  ok("…both notes are in the Notes bin, tagged as deleted with the project", tagged.length === 2, `${tagged.length} tagged`);
+  ok("…subpage included, so a restore brings the branch back whole",
+    tagged.some((e) => (e.pageIds || []).includes("gp_a_sub")));
+  ok("…and the loose note was not touched", (after.pages || []).some((p) => p.id === "loose"));
+  ok("…and the tree is marked as owing the cloud a push",
+    await page.evaluate(() => JSON.parse(localStorage.getItem("planyr:notes:sync:v1:local") || "{}").treeDirty === true));
+}
 
-  await tb("project-delete-move-notes").click();
-  await pacedWait(page, 1200);
+// The other direction: untick Notes → they stay, filed under "Not in a project".
+await SEED6();
+if (await openDelete()) {
+  await tb("project-delete-tick-notes").click();
+  await tb("project-delete-confirm").click();
+  await pacedWait(page, 1500);
   const moved = await readTree();
   const gpLeft = (moved.pages || []).filter((p) => (p.projectId ?? null) === GRAND_PORT);
-  ok("⛔ AFTER: THE STORED TREE HAS NO NOTE LEFT UNDER THE DELETED PROJECT", gpLeft.length === 0, `${gpLeft.length} left`);
-  ok("…and not one note was lost getting there", (moved.pages || []).length === 3, `${(moved.pages || []).length} roots`);
+  ok("⛔ AFTER KEEP NOTES: THE STORED TREE HAS NO NOTE LEFT UNDER THE DELETED PROJECT", gpLeft.length === 0, `${gpLeft.length} left`);
+  ok("…and not one note was lost or binned getting there", (moved.pages || []).length === 3 && !(moved.trash || []).length, `${(moved.pages || []).length} roots, ${(moved.trash || []).length} binned`);
   ok("…they are in the named no-project home, never guessed into another project",
     (moved.pages || []).every((p) => (p.projectId ?? null) === null));
-  ok("…and the tree is marked as owing the cloud a push, so a sync cannot undo the move",
-    await page.evaluate(() => JSON.parse(localStorage.getItem("planyr:notes:sync:v1:local") || "{}").treeDirty === true));
 }
 
 /* ════ 7. THE BIN YOU CAN ACTUALLY JUDGE (NEW-3, and NEW-6 on its third surface) ═══════
