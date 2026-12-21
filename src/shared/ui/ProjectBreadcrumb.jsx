@@ -79,7 +79,7 @@ import { resolveCurrentName, withCurrentProject, unionProjectLists, resolveContr
 import { readPinnedFromMirror, readOpenedMap, noteProjectOpened, lastOpenedAt, orderForSwitcher, relTimeShort, highlightParts, companyCardsFor } from "../projects/projectSwitcherModel.js";
 import { useOrgName } from "../profile/orgNameStore.js";
 import { useToast } from "./Toast.jsx";
-import { moveProjectNotesOut } from "../projects/projectNotesMove.js";
+import { moveProjectNotesOut, binProjectNotesWith, restoreProjectNotesWith } from "../projects/projectNotesMove.js";
 import { togglePinnedIds } from "./projectMenuModel.js";
 import { readProjectMeta } from "../../workspaces/site-planner/lib/siteListLight.js";
 import { crumbNeedsCompact } from "./breadcrumbFit.js";
@@ -766,7 +766,7 @@ export default function ProjectBreadcrumb({
    * `hasSavedProjectRecord` (projectModel.js) is the pure decision; `listProjects()` here — never
    * `internalProjects`, which already includes the synthetic placeholder — is the real registry. */
 
-  const doDelete = (id, { moveNotes = false } = {}) => {
+  const doDelete = (id, { notes = "leave" } = {}) => {
     /* ⛔ LOUD-FAILURE, B1358128 — a MISSING id is a defect in this component, not a project that
      * happens not to exist. Passing it on reached `deleteSiteGroup(undefined)`, which finds no
      * local plans, refuses to ask the cloud (no group id to ask about) and resolves
@@ -790,7 +790,7 @@ export default function ProjectBreadcrumb({
     if (pinnedIds.includes(id)) commitPinned(pinnedIds.filter((x) => x !== id));
     /* Move FIRST, delete second. The other order leaves a window in which the project is
      * gone and its notes still point at it — which is precisely the orphan being avoided. */
-    if (moveNotes) {
+    if (notes === "move-out") {
       moveProjectNotesOut(id, flashToast);
     }
     /* ⛔ B1358128 — DELETING A PROJECT DELETES THE PROJECT, ON EVERY SURFACE THAT OFFERS IT.
@@ -834,6 +834,9 @@ export default function ProjectBreadcrumb({
     Promise.resolve(storeDelete(id)).then((res) => {
       if (res && res.ok === false) flashToast(res.error || "That project couldn't be fully deleted — it may reappear when you reload.");
       else if (res && res.ok && res.removed === 0) flashToast("Nothing was deleted — this project doesn't exist on this device or in your account.", 7000, "notice");
+      // Owner pick "B" (2026-12-21): the ticked Notes go to the Notes bin WITH the project — only once the
+      // project delete really landed, so a refused delete never leaves a live project with binned notes.
+      else if (res && res.ok && notes === "delete") binProjectNotesWith(id, flashToast);
       refresh();
       notifyStoreChange();
     });
@@ -849,6 +852,8 @@ export default function ProjectBreadcrumb({
     setBinBusy(p.id);
     Promise.resolve(restoreDeletedProject(p.ids)).then((res) => {
       if (!res || res.ok === false) flashToast((res && res.error) || `“${p.name}” couldn't be restored — check your connection and try again.`);
+      // The notes that were deleted WITH this project come back with it (owner pick "B", 2026-12-21).
+      if (res && res.restored > 0) restoreProjectNotesWith(p.id, flashToast);
       refresh(); refreshBin(); notifyStoreChange();
     }).catch(() => flashToast(`“${p.name}” couldn't be restored — check your connection and try again.`))
       .finally(() => setBinBusy(null));
