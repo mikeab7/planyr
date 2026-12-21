@@ -940,6 +940,9 @@ export function restoreNode(tree, entryId, { at = Date.now() } = {}) {
   next.trash.splice(here, 1);
 
   const node = e.node;
+  // Stamped so a sync merge against a copy that still holds this bin entry keeps the restore
+  // (rule 1b in `mergeTrees`) instead of putting the page straight back in the bin.
+  node.restoredAt = at;
   const parent = e.parentId ? findPage(next, e.parentId) : null;
   if (parent) {
     delete node.projectId;
@@ -1082,6 +1085,9 @@ function migratePageNode(pg) {
    * and writing a zero in would make that a stated fact instead of a default. */
   if (Number.isFinite(pg?.renamedAt)) out.renamedAt = pg.renamedAt;
   if (Number.isFinite(pg?.filedAt)) out.filedAt = pg.filedAt;
+  // RESTORED-FROM-THE-BIN stamp: the sync merge lets a restore NEWER than a bin entry beat it
+  // (`mergeTrees`, rule 1b). Same allow-list rule as the two above.
+  if (Number.isFinite(pg?.restoredAt)) out.restoredAt = pg.restoredAt;
   return out;
 }
 
