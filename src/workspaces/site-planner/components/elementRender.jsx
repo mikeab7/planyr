@@ -1095,6 +1095,70 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       </g>,
     );
   }
+  // The red depth / width dimension is NOT drawn here: it paints in its own pass ABOVE every element
+  // (renderElDim / ElDimNode), so a neighbour created later (the truck court over the building, the
+  // trailer row past the court) can never cover half of an end slash (B2671424 ×2, constraint #77).
+  // `data-el-id` on the element's own group (NEW-2/NEW-3): a headless harness can measure ONE
+  // element's real rendered geometry — the same identifier the junction outline-cut group already
+  // carries. Inert markup: no styling, no behaviour, and it rides through the export clone harmlessly.
+  return <g key={el.id} data-el-id={el.id} data-feature={`el:${el.id}`} transform={`rotate(${el.rot} ${c.x} ${c.y})`} filter={st.shadow ? "url(#bldgShadow)" : undefined} style={{ cursor: (tool === "select" && !editingCorners) ? (el.locked ? "pointer" : "move") : "crosshair" }}
+    onPointerDown={(e) => startMoveEl(e, el.id)} onDoubleClick={(e) => onElDouble && onElDouble(e, el.id)}
+    onContextMenu={(e) => { if (onElContext) onElContext(e, el.id); }}>{parts}</g>;
+}
+
+/* ---- ElNode — the element pass's RECONCILIATION BOUNDARY (B1352) ----------------------------
+ *
+ * `renderElPx` was a plain function called from a flat `.map(...)` over the element pass, so React never saw a
+ * component type it could bail out on: it received a flat array of host elements with fresh props
+ * every render and diffed every one of them. There was no `React.memo` anywhere in `src/`.
+ *
+ * ⚠ READ THIS BEFORE EXPECTING IT TO SPEED UP A PAN OR A ZOOM — IT DOES NOT, AND THAT IS NOT A BUG.
+ * `f2p` is `worldToScreen(view, …)`, so it changes identity whenever `view` changes, and every
+ * element's rendered pixel geometry genuinely changes with it. During a pan or a wheel zoom this
+ * memo therefore MISSES on every element, by construction — measured, not assumed:
+ * ui-audit/diagnose-zoom-cost.mjs reports the same mutation-record count either side of this change
+ * for both view gestures. Making those gestures cheap needs the view to stop being baked into every
+ * coordinate, which is a representation change to the whole renderer and is filed separately.
+ *
+ * WHERE IT DOES PAY is every re-render where the VIEW DOES NOT MOVE, which is most of them:
+ *   • the cursor readout — `scheduleFrameJob("cursor", …)` fires on EVERY pointermove over the
+ *     canvas, so simply sweeping the mouse across a plan re-rendered and re-diffed the whole
+ *     element tree at frame rate, with nothing on screen changing but one coordinate chip;
+ *   • a selection change (which is why `isSel` is passed instead of the `sel` object — the two
+ *     elements that changed re-render, not all of them);
+ *   • dragging ONE element (only that element's props change);
+ *   • hovers, tool changes, panel toggles, layer toggles, cloud-sync ticks.
+ *
+ * Two preconditions, both load-bearing and both easy to undo by accident:
+ *   1. THE HANDLERS MUST BE IDENTITY-STABLE. They are fresh arrows per render at the call site, so
+ *      without `elHandlers` (the latest-ref bundle in the component) this memo never hits at all.
+ *   2. THE NEIGHBOUR DEPENDENCY MUST BE MODELLED, NOT DROPPED. `nb` is the resolved record from
+ *      `resolveElNeighbors` — see its note. Passing `els` here instead would make the memo compare
+ *      an array that changes on every model edit (harmless) OR, worse, tempt someone to key the
+ *      memo on `el` alone, which draws stale curbs when a NEIGHBOUR moves.
+ */
+export const ElNode = memo(function ElNode({ el, f2p, isSel, tool, settings, H, nb, dimHidden, roadNet, lf, editingCorners, roadPass = null }) {
+  return renderElPx(el, f2p, isSel, tool, settings, H.startMoveEl, H.onElDouble, nb, H.startDimMove, H.onDimNumberDown, H.onElContext, dimHidden, roadNet, lf, editingCorners, roadPass);
+});
+
+/* ---- The red depth / width DIMENSION of a rectangular building, paving (truck court) or road (B2671424 ×2) ----
+ *
+ * Drawn as its OWN pass above every element (SitePlanner renders <ElDimNode> after the whole paint stack, lifted tier
+ * included), for the same reason as the dock marks: the dimension's end slash (constraint #77) is CENTRED on the edge it
+ * measures, so half of it always lies on the neighbour across that edge. Drawn inside the element's own group, a
+ * neighbour created later (a truck court over the building, a trailer row past the court) painted over that half and the
+ * owner saw a hook instead of a slash ("what is wrong with the measurement indicators", 2026-12-21). The group carries
+ * the element's own `data-feature` (same key: COUNT-EVERY-KIND counts DISTINCT keys) and the element's rotation, so the
+ * hit resolver, the double-click body test (data-el-dim) and the editable PDF (a member of the element's annotation)
+ * all read it exactly as before.
+ */
+export function renderElDim(el, f2p, isSel, tool, settings, nb, startDimMove, onDimNumberDown, dimHidden, lf = null) {
+  if (!el || !settings || el.points || el.noLabel || el.type === "driveInRamp" || isCenterlineRoad(el)) return null;
+  const lfPpf = lf && lf.ppf > 0 ? lf.ppf : null;
+  const lfK = lf && lf.k > 0 ? lf.k : 1;
+  const tl = f2p({ x: el.cx - el.w / 2, y: el.cy - el.h / 2 });
+  const ppf = (f2p({ x: 1, y: 0 }).x - f2p({ x: 0, y: 0 }).x); // px per foot
+  const w = el.w * ppf, h = el.h * ppf;
   if ((el.type === "building" || el.type === "paving" || el.type === "road") && !el.points && !el.noLabel) {
     // Dimension line along the short side (depth of a building/truck court, width
     // of a drive/road). A road's callout excludes its 6" curbs (true width − 1′).
@@ -1169,54 +1233,21 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     // (its number would overprint a higher-priority centred label) — a selected non-building keeps its
     // dimension so the drag/edit handle never vanishes mid-edit. The "Show dimensions" toggle (B121)
     // gates the whole layer. We only HIDE here; B592 keeps the dimension pinned on the footprint.
-    if (settings.showDims !== false && ((dimVisible && !dimHidden) || (dimSel && el.type !== "building"))) parts.push(
+    if (!(settings.showDims !== false && ((dimVisible && !dimHidden) || (dimSel && el.type !== "building")))) return null;
+    return (
       <g key="dim" data-el-dim="1" style={dimSel ? { cursor: "move" } : { pointerEvents: "none" }}
         onPointerDown={dimSel ? ((e) => { if (e.button === 0) { e.stopPropagation(); startDimMove(e, el.id); } }) : undefined}>
         {dim}
-      </g>,
+      </g>
     );
   }
-  // `data-el-id` on the element's own group (NEW-2/NEW-3): a headless harness can measure ONE
-  // element's real rendered geometry — the same identifier the junction outline-cut group already
-  // carries. Inert markup: no styling, no behaviour, and it rides through the export clone harmlessly.
-  return <g key={el.id} data-el-id={el.id} data-feature={`el:${el.id}`} transform={`rotate(${el.rot} ${c.x} ${c.y})`} filter={st.shadow ? "url(#bldgShadow)" : undefined} style={{ cursor: (tool === "select" && !editingCorners) ? (el.locked ? "pointer" : "move") : "crosshair" }}
-    onPointerDown={(e) => startMoveEl(e, el.id)} onDoubleClick={(e) => onElDouble && onElDouble(e, el.id)}
-    onContextMenu={(e) => { if (onElContext) onElContext(e, el.id); }}>{parts}</g>;
+  return null;
 }
-
-/* ---- ElNode — the element pass's RECONCILIATION BOUNDARY (B1352) ----------------------------
- *
- * `renderElPx` was a plain function called from a flat `.map(...)` over the element pass, so React never saw a
- * component type it could bail out on: it received a flat array of host elements with fresh props
- * every render and diffed every one of them. There was no `React.memo` anywhere in `src/`.
- *
- * ⚠ READ THIS BEFORE EXPECTING IT TO SPEED UP A PAN OR A ZOOM — IT DOES NOT, AND THAT IS NOT A BUG.
- * `f2p` is `worldToScreen(view, …)`, so it changes identity whenever `view` changes, and every
- * element's rendered pixel geometry genuinely changes with it. During a pan or a wheel zoom this
- * memo therefore MISSES on every element, by construction — measured, not assumed:
- * ui-audit/diagnose-zoom-cost.mjs reports the same mutation-record count either side of this change
- * for both view gestures. Making those gestures cheap needs the view to stop being baked into every
- * coordinate, which is a representation change to the whole renderer and is filed separately.
- *
- * WHERE IT DOES PAY is every re-render where the VIEW DOES NOT MOVE, which is most of them:
- *   • the cursor readout — `scheduleFrameJob("cursor", …)` fires on EVERY pointermove over the
- *     canvas, so simply sweeping the mouse across a plan re-rendered and re-diffed the whole
- *     element tree at frame rate, with nothing on screen changing but one coordinate chip;
- *   • a selection change (which is why `isSel` is passed instead of the `sel` object — the two
- *     elements that changed re-render, not all of them);
- *   • dragging ONE element (only that element's props change);
- *   • hovers, tool changes, panel toggles, layer toggles, cloud-sync ticks.
- *
- * Two preconditions, both load-bearing and both easy to undo by accident:
- *   1. THE HANDLERS MUST BE IDENTITY-STABLE. They are fresh arrows per render at the call site, so
- *      without `elHandlers` (the latest-ref bundle in the component) this memo never hits at all.
- *   2. THE NEIGHBOUR DEPENDENCY MUST BE MODELLED, NOT DROPPED. `nb` is the resolved record from
- *      `resolveElNeighbors` — see its note. Passing `els` here instead would make the memo compare
- *      an array that changes on every model edit (harmless) OR, worse, tempt someone to key the
- *      memo on `el` alone, which draws stale curbs when a NEIGHBOUR moves.
- */
-export const ElNode = memo(function ElNode({ el, f2p, isSel, tool, settings, H, nb, dimHidden, roadNet, lf, editingCorners, roadPass = null }) {
-  return renderElPx(el, f2p, isSel, tool, settings, H.startMoveEl, H.onElDouble, nb, H.startDimMove, H.onDimNumberDown, H.onElContext, dimHidden, roadNet, lf, editingCorners, roadPass);
+export const ElDimNode = memo(function ElDimNode({ el, f2p, isSel, tool, settings, H, nb, dimHidden, lf }) {
+  const g = renderElDim(el, f2p, isSel, tool, settings, nb, H.startDimMove, H.onDimNumberDown, dimHidden, lf);
+  if (!g) return null;
+  const c = f2p({ x: el.cx, y: el.cy });
+  return <g data-feature={`el:${el.id}`} data-el-dim-pass={el.id} transform={`rotate(${el.rot} ${c.x} ${c.y})`}>{g}</g>;
 });
 
 /* ---- Dock-door wall marks + dock-wall stairs (owner pick "A · Wall marks", 2026-12-16, then "A · Fine lines", 2026-12-17; constraint #70) ----
