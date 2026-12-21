@@ -201,11 +201,31 @@ export function mergeTrees(local, server, { onRescue } = {}) {
     return { ...e, pageIds, node: strip(e.node) };
   };
 
+  /* RULE 1b (B2671431, 2026-12-21): A RESTORE NEWER THAN THE BIN ENTRY BEATS IT. Without this a
+   * restore could only survive if this device pushed before its next seed: any merge against a
+   * copy still holding the entry put the page straight back in the bin (measured live: restoring
+   * a deleted project's note, then reloading). `restoreNode` / `restoreProjectNotes` stamp
+   * `restoredAt` on the restored root; an entry naming that root and deleted EARLIER is dropped.
+   * A delete made after the restore has the later `deletedAt` and still wins (rule 1 unchanged). */
+  const restoredAt = new Map();
+  const noteRestored = (nodes) => {
+    for (const n of nodes || []) {
+      if (n?.id && Number.isFinite(n.restoredAt)) restoredAt.set(n.id, Math.max(restoredAt.get(n.id) || 0, n.restoredAt));
+      noteRestored(n?.pages);
+    }
+  };
+  noteRestored(L.pages); noteRestored(S.pages);
+  const outlivedByRestore = (e) => {
+    const r = restoredAt.get(e?.node?.id);
+    return Number.isFinite(r) && r >= (Number.isFinite(e.deletedAt) ? e.deletedAt : 0);
+  };
+
   const trash = [];
   const trashIds = new Set();
   for (const e of [...(L.trash || []), ...(S.trash || [])]) {
     if (!e || !e.id || trashIds.has(e.id)) continue;
     if (tombs.has(String(e.id))) continue;                       // purged for real (rule 0)
+    if (outlivedByRestore(e)) continue;                          // restored after it was binned (rule 1b)
     const kept = pruneEntry(e);
     if (!kept) continue;
     trashIds.add(e.id);
