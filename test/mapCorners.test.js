@@ -46,9 +46,8 @@ describe("scale bar plate keeps right-hand room (NEW-3)", () => {
 });
 describe("source guard: left-anchored furniture is inset", () => {
   const src = plannerSource();
-  it("north arrow frame, badge, chip and toast all read paneInset", () => {
+  it("north arrow frame, chip and toast all read paneInset (the scale badge is gone, constraint #78)", () => {
     expect(src).toMatch(/map-furniture-frame" style=\{\{ position: "absolute", left: paneInset/);
-    expect(src).toMatch(/left: calibPlace\.left \+ paneInset/);
     expect(src).toMatch(/left: paneInset \+ MAP_CORNER_PX/);
     expect(src).toMatch(/left: paneInset \+ 14/);
   });
