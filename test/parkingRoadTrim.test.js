@@ -142,6 +142,31 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
       expect(trim.islands.length).toBeGreaterThan(0);
     }
   });
+  it("an aisle's dashed line STOPS at the drive's dashed line (a T, never a cross; owner 2026-12-21: they \"intersect each other and go too far\")", async () => {
+    const segDist = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
+    const crossesInside = (a, b, c, d) => { const den = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x); if (Math.abs(den) < 1e-12) return false;
+      const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / den, u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / den; return t > 0.01 && t < 0.99 && u > 0.01 && u < 0.99; };
+    const cases = [[bend, 0], [(x) => -30 + (x - 300) * 0.6, 0], [(x) => -30 + (x - 300) * 0.6, 23], [(x) => 150 - (x - 150) * 0.6, 0], [(x) => -30 + (x - 300) * 1.2, 90], [bend, 200]];
+    for (const [fn, rot] of cases) {
+      const f = makeField({ ...FIELD, rot }), { net } = await netOf([f, roadThrough(f, sample(fn, -80, 560))]);
+      const trim = net.parkTrims.get("F"), lay = stallFieldLayout(f, SETTINGS);
+      const ycs = lay.aisles.map((a) => (a.y0 + a.y1) / 2);
+      const isAisle = ([a, b]) => Math.abs(a.y - b.y) < 1e-6 && ycs.some((y) => Math.abs(y - a.y) < 1e-6);
+      const aisleLines = trim.lines.filter(isAisle), driveLines = trim.lines.filter((l) => !isAisle(l));
+      expect(aisleLines.length, `rot ${rot}: aisle lines`).toBeGreaterThan(0);
+      expect(driveLines.length, `rot ${rot}: drive line`).toBeGreaterThan(0);
+      for (const [a, b] of aisleLines) {
+        for (const [c, d] of driveLines) expect(crossesInside(a, b, c, d), `rot ${rot}: aisle line at y ${a.y.toFixed(1)} crosses the drive line`).toBe(false);
+        // each end is at the field's open end or ON the drive's line (not short of it either)
+        for (const e of [a, b]) {
+          const atEdge = e.x < 0.5 || e.x > f.w - 0.5;
+          const onDrive = driveLines.some(([c, d]) => segDist(e, c, d) < 0.3);
+          const onIsland = !inRings({ x: e.x + (e === a ? -0.5 : 0.5), y: e.y }, trim.paved);   // a run that ends at a planted island, not at the drive
+          expect(atEdge || onDrive || onIsland, `rot ${rot}: aisle line end (${e.x.toFixed(1)}, ${e.y.toFixed(1)}) stops in mid-pavement`).toBe(true);
+        }
+      }
+    }
+  });
   it("the drive spans the whole depth of the field, so the outer rows stop at the same curb as the rest (no stair-step beyond it)", async () => {
     const steep = (x) => -30 + (x - 300) * 1.2;                           // crosses the field from its top face to its bottom face
     const f = makeField(FIELD), { net } = await netOf([f, roadThrough(f, sample(steep, 150, 560))]);
