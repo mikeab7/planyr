@@ -32,6 +32,8 @@ describe("rotatedImageLayer stays with the ground through a zoom (2026-12-18)", 
   });
 });
 
+// Measured frame by frame on the Map's real zoom stack: ui-audit/verify-siteplan-overlay-lockstep-zoom.mjs (before: up to 29 bad frames,
+// ~960 px off; after: 0). Run it after any change to this layer or to shared/map/lockstepZoom.js.
 describe("B2671395 ×2 — on the Map (lockstep zoom) the plan is moved by the lockstep loop, not by its own animation", () => {
   it("returns right after writing the target when the map runs the lockstep zoom, before any img.animate", () => {
     const i = src.indexOf("if (map.__lockstepZoom) return;");
