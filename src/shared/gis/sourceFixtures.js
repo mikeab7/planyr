@@ -863,6 +863,17 @@ export const SOURCE_FIXTURES = {
     { label: "Boston, MA", point: [-71.0589, 42.3601], expectMinCount: 1 },
   ],
   },
+  cityTxFallback: {
+  fixtures: [
+    // Texas city-limits BACKUP (Census) · measured 2026-12-20 from a planyr.io page: Houston city, Pasadena city, Brookshire city; Grand Port is Baytown's limited-purpose ground (the Census calls it "Baytown city").
+    { label: "Houston, TX", point: [-95.37, 29.76], expectMinCount: 1 },
+    { label: "Pasadena, TX", point: [-95.2, 29.7], expectMinCount: 1 },
+    { label: "Brookshire, TX", point: [-95.952, 29.786], expectMinCount: 1 },
+    { label: "Dallas, TX", point: [-96.797, 32.7767], expectMinCount: 1 },
+    { label: "San Antonio, TX", point: [-98.4936, 29.4241], expectMinCount: 1 },
+    { label: "El Paso, TX", point: [-106.485, 31.7619], expectMinCount: 1 },
+  ],
+  },
   townUs: {
   fixtures: [
     // NEW-1 (every other state) · ACTIVE county subdivisions only: Naperville township (IL), Hanover town (NH), Greenwich town (CT) — measured 2026-12-16.
@@ -2317,6 +2328,11 @@ export const SOURCE_DOCS = {
   notes:
     "U.S. Census TIGERweb INCORPORATED places for states with no state layer wired. Census-designated places (unincorporated communities) are not in this layer, and a " +
     "place whose FUNCSTAT is not an active government (A/B/C/E) is withheld. Names carry their legal type so a village and a town of one name stay distinct.",
+  },
+  cityTxFallback: {
+  notes:
+    "Asked ONLY when the TxGIO `city` row fails. U.S. Census TIGERweb Incorporated Places for Texas. It does NOT declare fullPurposeOnly: in Texas it carries Baytown's limited-purpose " +
+    "annexation as 'Baytown city', so it declares mayIncludeLimitedPurpose and a city's own layer (Baytown, Fort Bend, Waller) always outranks it. The Census can lag a recent annexation.",
   },
   townUs: {
   notes:

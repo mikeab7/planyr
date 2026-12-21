@@ -81,6 +81,9 @@ export function declaredLimitClassing(source) {
   if (!source) return { ok: false, kind: null, reason: "no source" };
   if (source.limitClassField && source.limitClassMap) return { ok: true, kind: "class-field", field: source.limitClassField, reason: null };
   if (source.fullPurposeOnly === true) return { ok: true, kind: "full-purpose-only", field: null, reason: null };
+  /* A third honest answer (2026-12-21): "I publish ONE polygon per city and it may include limited-purpose annexation" (Census TIGERweb in Texas). It is a
+   * membership answer with a stated caveat, never a full-purpose claim; the caveat rides `jurisdiction.js`'s `cityBackup` and the badge tooltip. */
+  if (source.mayIncludeLimitedPurpose === true) return { ok: true, kind: "may-include-limited", field: null, reason: null };
   return {
     ok: false, kind: null, field: null,
     reason: `city-limits source "${source.id || source.key || "?"}" declares neither a class field (limitClassField + limitClassMap) nor fullPurposeOnly:true — it cannot say whether a hit is full-purpose limits, limited-purpose annexation or a strip`,
@@ -93,6 +96,7 @@ export function classifyCityLimit(source, attrs) {
   const decl = declaredLimitClassing(source);
   if (!decl.ok) return CITY_LIMIT_CLASSES.unknown;
   if (decl.kind === "full-purpose-only") return CITY_LIMIT_CLASSES.full;
+  if (decl.kind === "may-include-limited") return CITY_LIMIT_CLASSES.full; // counted as the city's ground; the caveat is carried beside it (see declaredLimitClassing)
   const fields = [source.limitClassField, ...(source.limitClassFallbackFields || [])];
   for (const f of fields) {
     const raw = attrs ? attrs[f] : null;

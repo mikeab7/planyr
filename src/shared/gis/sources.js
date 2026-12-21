@@ -1210,6 +1210,28 @@ export const GIS_SOURCES = {
     fullPurposeOnly: true,
     lastVerified: "2026-08-12",
   },
+  /* Texas city limits BACKUP (2026-12-21, sweep). Asked ONLY when the TxGIO `city` row above fails (TxGIO was unreachable from planyr.io on 2026-12-20/21 and
+   * every Texas site outside Fort Bend / Waller read "Couldn't check city limits"). The Census's Incorporated Places layer, CORS-open from planyr.io
+   * (measured 2026-12-20: 29.76,-95.37 Houston city · 29.70,-95.20 Pasadena city · 29.786,-95.952 Brookshire city · 29.78,-95.98 none).
+   * ⛔ It does NOT claim `fullPurposeOnly`: in Texas TIGERweb CARRIES limited-purpose annexation — at Grand Port (29.807276,-94.877079, 99% inside Baytown
+   * limited-purpose polygon OID 1344) it answers "Baytown city", FUNCSTAT A, where TxGIO answers no city. It declares `mayIncludeLimitedPurpose` instead
+   * (`cityLimitClass.declaredLimitClassing`), and a city's OWN layer (Baytown, Fort Bend, Waller) always outranks it. The Census can lag a recent annexation. */
+  cityTxFallback: {
+    key: "cityTxFallback",
+    label: "City limits (U.S. Census backup, Texas)",
+    provider: "U.S. Census Bureau — TIGERweb Incorporated Places",
+    serviceUrl: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4",
+    layerId: null,
+    geometryType: "polygon",
+    fields: { name: "BASENAME", fips: "GEOID", type: "LSADC", funcStat: "FUNCSTAT" },
+    where: "FUNCSTAT IN ('A','B','C','E')",
+    coverage: "statewide",
+    states: ["TX"],
+    fallbackFor: "city",
+    tier: "production",
+    mayIncludeLimitedPurpose: true,
+    lastVerified: "2026-12-21",
+  },
   road: {
     key: "road",
     label: "Road maintenance authority",
