@@ -58,8 +58,10 @@ export function domToTree(el, { measureText = null, patterns = {}, root = el } =
   const a = {};
   for (const at of Array.from(el.attributes || [])) a[at.name] = at.value;
   Object.assign(a, parseStyle(el.getAttribute("style")));
-  const m = /^url\(#([^)]+)\)/.exec(a.fill || "");
-  if (m && !patterns[m[1]]) {
+  // the subtree's paint servers AND its clip paths (flattenTree clips the ink by them) are carried along by id
+  for (const ref of [a.fill, a["clip-path"]]) {
+    const m = /^url\(["']?#([^)"']+)["']?\)/.exec(ref || "");
+    if (!m || patterns[m[1]]) continue;
     // the clone is detached, so look the pattern up inside it
     let pe = null;
     try { pe = root.querySelector ? root.querySelector(`#${CSS.escape(m[1])}`) : null; } catch (_) { pe = null; }

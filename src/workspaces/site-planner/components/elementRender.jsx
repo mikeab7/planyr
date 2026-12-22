@@ -21,8 +21,10 @@ import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
 import { elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
-import { curbStrokePx } from "../lib/roadGeometry.js";
+import { curbStrokePx, polylineLength } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
+import { laneRunsInDomain } from "../lib/roadDeco.js";
+import { lanePrintStyle, sheetDash } from "../lib/exportStyle.js";
 import { rowSideLine } from "../lib/roadRowBand.js";
 import { offsetPolyline } from "../lib/metesAndBounds.js";
 import { roundedMedianRingsCached } from "../lib/medianNose.js";
@@ -618,15 +620,15 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
             .sort((a, b) => (a.band.type === "median") - (b.band.type === "median"))   // medians last, so no lane fill paints over their curb line
             .map((e) => (e.band.type === "median" ? medianFor(e) : bandFillFor(e))).filter(Boolean);
           const bandFillsOut = xsLayout.edges.filter((e) => !bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
-          const markW = Math.max(0.8, lfK);
-          const drawSeam = (offFt, key, style) => {
-            const line = xsOff(offFt);
-            if (!line || line.length < 2) return null;
-            return <polyline key={key} points={toPts(line)} fill="none" stroke="#f2f2f2" strokeWidth={markW} strokeDasharray={style === "white-dash" ? `${8 * lfK} ${6 * lfK}` : undefined} pointerEvents="none" />;
-          };
+          /* A lane line STOPS at a junction throat as drawn geometry (`laneRunsInDomain`), never by the clip below alone: the editable PDF writes shapes.
+             On a sheet its weight and dash are physical (`lanePrintStyle`). */
+          const laneLook = (run) => (lf && lf.sheet ? lanePrintStyle(lfPpf, polylineLength(run)) : { width: 1, dash: "8 6" });
+          const drawSeam = (offFt, key, style) => laneRunsInDomain(xsOff(offFt), decoRings).map((run) => [run, laneLook(run)]).map(([run, look], ri) => (
+            <polyline key={`${key}_${ri}`} data-lane-line={el.id} points={toPts(run)} fill="none" stroke="#f2f2f2" strokeWidth={look.width} strokeDasharray={style === "white-dash" ? look.dash : undefined} pointerEvents="none" />
+          ));
           const laneMarks = bandStripeMarksWithWidth(el.xsection)
             .filter((m) => m.minBandFt * gatePpf >= XSEC_STRIPE_MIN_PX)
-            .map((m, i) => drawSeam(m.atOffset, `xm${i}`, m.style)).filter(Boolean);
+            .flatMap((m, i) => drawSeam(m.atOffset, `xm${i}`, m.style));
           if (decoD && (bandFillsIn.length || laneMarks.length)) {
             rparts.push(
               <g key="xsec" clipPath={`url(#${clipId})`}>
@@ -677,10 +679,10 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           const rowLines = rowGeo ? [...(rowGeo.linesL || []), ...(rowGeo.linesR || [])]
             : [rowSideLine(xsDense, xsTaper, rowSides.left, 1), rowSideLine(xsDense, xsTaper, rowSides.right, -1)];
           const rowSt = typeStyle("rightOfWay", settings);
-          const rowDash = `${9 * lfK} ${5 * lfK}`;
+          const onSheet = !!(lf && lf.sheet), rowDash = onSheet ? sheetDash(9, 5) : "9 5";
           rowLines.forEach((line, i) => {
             if (!line || line.length < 2) return;
-            rparts.push(<polyline key={`rowln${i}`} data-row-line={el.id} points={toPts(line)} fill="none" stroke={rowSt.stroke} strokeOpacity={rowSt.strokeOpacity ?? 1} strokeWidth={Math.max(0.75, (rowSt.strokeWidth ?? 1) * lfK)} strokeDasharray={rowDash} pointerEvents="none" />);
+            rparts.push(<polyline key={`rowln${i}`} data-row-line={el.id} points={toPts(line)} fill="none" stroke={rowSt.stroke} strokeOpacity={rowSt.strokeOpacity ?? 1} strokeWidth={Math.max(0.75, rowSt.strokeWidth ?? 1)} strokeDasharray={rowDash} pointerEvents="none" />);
           });
           if (settings.showDims !== false && xsDense.length >= 2) {
             // B2671331 — the label rides the road's centerline, turned with the road and kept upright (lib/roadRowLabel.js).

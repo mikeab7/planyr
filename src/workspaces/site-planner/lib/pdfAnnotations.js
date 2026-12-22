@@ -278,6 +278,24 @@ function isHitCompanion(a, fill, stroke) {
   return !sInk && !fInk;
 }
 
+/* A clipPath tree (paths / rects, user space) → { segs, evenodd } in page space, or null when it holds no shape this converter can read.
+ * A clip's far-out frame corner (an "everything except this" clip) is pulled in to a coordinate every viewer accepts. */
+const CLIP_FAR = 30000;
+function clipOf(tree, M) {
+  const segs = [];
+  let evenodd = false;
+  for (const k of (tree && tree.kids) || []) {
+    const a = k.a || {}, tag = String(k.tag || "").toLowerCase();
+    let s = null;
+    if (tag === "path") s = parsePathD(a.d);
+    else if (tag === "rect") s = rectSegs(parseFloat(a.x) || 0, parseFloat(a.y) || 0, parseFloat(a.width) || 0, parseFloat(a.height) || 0, 0, 0);
+    if (!s || !s.length) continue;
+    if (a["clip-rule"] === "evenodd") evenodd = true;
+    segs.push(...mapSegs(s, a.transform ? compose(M, parseTransform(a.transform)) : M));
+  }
+  return segs.length ? { segs: segs.map((q) => [q[0], ...q.slice(1).map((v) => Math.max(-CLIP_FAR, Math.min(CLIP_FAR, v)))]), evenodd } : null;
+}
+
 /** The mean colour of an SVG gradient's stops (null when it has none). */
 function gradientMean(g) {
   const stops = (g.kids || []).filter((k) => String(k.tag || "").toLowerCase() === "stop").map((k) => parseColor((k.a || {})["stop-color"] || "black")).filter(Boolean);
@@ -294,6 +312,15 @@ export function flattenTree(tree, M0, patterns = {}) {
   const items = [];
   const degraded = new Set();
   const walk = (node, M, inh, src) => {
+    const from = items.length;
+    walkNode(node, M, inh, src);
+    /* A `clip-path` on this node (a road's lane marks and sidewalk bands cut at a junction, a truck court carved around its building) bounds everything it
+     * just drew. Dropped until 2026-12-22, so the editable PDF painted what the screen hides. */
+    const ref = node && node.a && /^url\(["']?#([^)"']+)["']?\)/.exec(node.a["clip-path"] || "");
+    const clip = ref && items.length > from ? clipOf(patterns[ref[1]], node.a.transform ? compose(M, parseTransform(node.a.transform)) : M) : null;
+    if (clip) for (let i = from; i < items.length; i++) items[i].clips = [clip, ...(items[i].clips || [])];
+  };
+  const walkNode = (node, M, inh, src) => {
     if (!node || SKIP_TAGS.has(String(node.tag || "").toLowerCase())) return;
     const a = node.a || {};
     if (a["data-export"] === "skip" || a.display === "none" || a.visibility === "hidden") return;
@@ -430,10 +457,10 @@ export function itemsToStream(items) {
   const pathOps = (segs) => segs.map((s) => (s[0] === "M" ? `${n3(s[1])} ${n3(s[2])} m` : s[0] === "L" ? `${n3(s[1])} ${n3(s[2])} l`
     : s[0] === "C" ? `${s.slice(1).map(n3).join(" ")} c` : "h")).join("\n");
   const rg = (c) => `${c.rgb.map(n3).join(" ")}`;
-  for (const it of items) {
+  const paint = (it) => {
     if (it.t === "path") {
       const hasFill = !!it.fill && it.fillA > 0.001, hasStroke = !!it.stroke && it.sw > 0 && it.strokeA > 0.001;
-      if (!hasFill && !hasStroke && !it.pat) continue;
+      if (!hasFill && !hasStroke && !it.pat) return;
       out.push("q");
       out.push(`/${gsName(hasFill ? it.fillA : 1, hasStroke ? it.strokeA : 1)} gs`);
       if (it.pat) {
@@ -473,7 +500,19 @@ export function itemsToStream(items) {
           `${n3(ux)} ${n3(uy)} m ${n3(ux + c * it.w)} ${n3(uy + s * it.w)} l S`, "Q");
       }
     }
+  };
+  // neighbours that share a clip share ONE `q … Q`, so a clip is written once per group
+  let open = null;
+  const same = (a, b) => (a || []).length === (b || []).length && (a || []).every((c, i) => c === b[i]);
+  for (const it of items) {
+    if (!same(open, it.clips)) {
+      if (open) out.push("Q");
+      open = it.clips && it.clips.length ? it.clips : null;
+      if (open) { out.push("q"); for (const c of open) out.push(pathOps(c.segs), c.evenodd ? "W* n" : "W n"); }
+    }
+    paint(it);
   }
+  if (open) out.push("Q");
   return { stream: out.join("\n") + "\n", fonts, gs: gsList, patterns };
 }
 

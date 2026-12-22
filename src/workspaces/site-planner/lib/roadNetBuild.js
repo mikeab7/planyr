@@ -200,7 +200,7 @@ export function* roadNetSteps(inp) {
     }
   }
   /* NEW-1 (2026-10-15) — where each road's decoration ENDS at a junction (roadDeco.js). Computed here because the stripes below honour the side-road cuts too. */
-  const mouth = junctionMouthCuts({ teeJunctions: teeJunctions.filter((tj) => byId.has(tj.sideId) && byId.has(tj.throughId)), driveJunctions, byId });
+  const mouth = junctionMouthCuts({ teeJunctions: teeJunctions.filter((tj) => byId.has(tj.sideId) && byId.has(tj.throughId)), driveJunctions, weldJunctions, halfOf: roadOuterHalf, byId });
   // NEW-5 — a roundabout's circulatory sectors + its curb returns are ADDITIVE pavement in exactly
   // the same sense a tee's wedges are, so they go through the SAME union: one region, one
   // continuous curb outline, and the central island falls out as a genuine PolyTree hole.
