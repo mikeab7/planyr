@@ -108,6 +108,19 @@ describe("lines, measurements, text, clouds", () => {
       expect(ring.length).toBe(ends * 8);
     }
   });
+  it("a shape with nothing inside it is outline only; any fill or hatch, however faint, is not", () => {
+    const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 60 }, { x: 0, y: 60 }], dims = { cx: 0, cy: 0, w: 100, h: 60, pts };
+    for (const kind of ["cloud", "polygon", "rect", "ellipse"]) {
+      const h = (more) => one("markup", { id: "x", kind, ...dims, fill: "#2563eb", ...more }).hollow;
+      expect([h({}), h({ fillOpacity: 0 }), h({ fillOpacity: 0, hatch: "none" }), h({ fillOpacity: 0, rot: 30 })], kind).toEqual([true, true, true, true]);
+      expect([h({ fillOpacity: 0.05 }), h({ fillOpacity: 0, hatch: "diagonal" })], kind).toEqual([false, false]);
+    }
+    const ease = (more) => one("markup", { id: "e", kind: "easement", type: "utility", pts, ...more }).hollow;
+    expect([ease({}), ease({ hatch: "none", fillOpacity: 0 })]).toEqual([false, true]);
+    const m = (more) => one("measure", { id: "m", mode: "area", pts, ...more }).hollow;
+    expect([m({}), m({ fillOpacity: 0 })]).toEqual([false, true]);
+    expect([one("markup", line).hollow, one("callout", { id: "t", text: "Hi", box: { x: 0, y: 0 }, noLeader: true }).hollow]).toEqual([false, false]);
+  });
   it("a locked thing is marked as staying put", () => {
     expect(one("markup", { ...line, locked: true }).held).toBe(true);
     expect(one("markup", line).held).toBe(false);
