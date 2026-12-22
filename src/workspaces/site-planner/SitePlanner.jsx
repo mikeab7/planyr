@@ -10833,6 +10833,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      original, unconditional behaviour — glued a second row flush against the first with no drive
      access to either: reproduced live on the owner's report ("adding parking … is only adding
      parking but no aisles"). Insert the missing aisle first whenever the outer piece is a row. */
+  /* A row added beyond a split stack takes the OUTERMOST ROW's settings (stall size, islands, how the aisles connect); the outermost piece is often an aisle, which carries none. */
+  const rowCfgOf = (stack) => { const r = [...stack].reverse().find((x) => x.type === "parking"); if (!r || !r.cfg) return {}; const { rowRev, ...cfg } = r.cfg; return { cfg }; };
   const addSideParkPieceBeyond = (b, side, outer) => {
     const isVert = side === "left" || side === "right";
     const depth = settings.stallDepth;                          // one stall row
@@ -10858,7 +10860,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         sideParkSide: side, sideParkPiece: idx, ...fitPatch, ...cfgPatch,
       };
     };
-    const rowCfg = outer.cfg ? { cfg: outer.cfg } : {};
+    const rowCfg = rowCfgOf(pads);
     const newEls = needsAisle
       ? [place(ai, inboard, idx0, "paving", {}), place(depth, inboard + ai, idx0 + 1, "parking", rowCfg)]
       : [place(depth, inboard, idx0, "parking", rowCfg)];
@@ -16841,7 +16843,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         cursor += pdepth;
         return { id: uid(), type, cx: outer.cx + off.x, cy: outer.cy + off.y, w: outer.w, h: pdepth, rot, sideParkPiece: idx, ...cfgPatch };
       };
-      const rowCfg = outer.cfg ? { cfg: outer.cfg } : {};
+      const rowCfg = rowCfgOf(stack);
       const newEls = needsAisle
         ? [place(ai, idx0, "paving", {}), place(depth, idx0 + 1, "parking", rowCfg)]
         : [place(depth, idx0, "parking", rowCfg)];

@@ -1,6 +1,6 @@
 # Owner product constraint #83
 
-83. **(2026-12-22) New car lots JOIN their aisles (end drives, cross aisles ≤ 400 ft); saved lots never change.**
+83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.**
 
 Michael, 2026-12-22:
 
