@@ -358,6 +358,7 @@ import { roundaboutDiameterFor, roundaboutBandFor, normalizeRoundaboutD, ROUNDAB
 import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
 import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
 import { labelHaloStyle } from "./lib/labelHalo.js";
+import { trailerLabelHalo, trailerRowPaint } from "./lib/trailerLabelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
 import { islandSpec, islandAreaOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
@@ -15963,11 +15964,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // B2671413 — a trailer candidate's font (sized for the ONE line it will show: the full message when there is one, not a
   // two-line stack), its along-the-row rotation, and, for a rectangular row, its OWN frame (length along, depth across) so
   // fit is judged at any rotation. A polygon zone keeps the axis-aligned test (strip null).
-  const trailerCandSetup = (el, flat, oneLine, poly, rppf) => ({
-    ...trailerLabelFont(el, oneLine ? [oneLine] : flat, poly),
-    rot: trailerLabelRot(el),
-    strip: poly ? null : { long: Math.max(el.w, el.h) * rppf, short: Math.min(el.w, el.h) * rppf },
-  });
+  // 2026-12-22 (owner pick "A · Paving halo") — plus the label's halo in the colour the row ACTUALLY paints, so the stall
+  // lines stop short of the letters whatever that colour is (lib/trailerLabelHalo.js); null = plain label.
+  const trailerCandSetup = (el, flat, oneLine, poly, rppf) => {
+    const font = trailerLabelFont(el, oneLine ? [oneLine] : flat, poly);
+    return {
+      ...font,
+      rot: trailerLabelRot(el),
+      strip: poly ? null : { long: Math.max(el.w, el.h) * rppf, short: Math.min(el.w, el.h) * rppf },
+      halo: trailerLabelHalo(trailerRowPaint(el, elNeighbors.get(el.id), settings), font.fs),
+    };
+  };
   // B195: a trailer-parking label is sized as a FRACTION of the strip's real-world extent (feet)
   // → screen px via view.ppf, so it scales WITH the area on zoom and stays inside the strip by
   // construction. (The screen-space `fs` below is floored at ls≥0.34, so it stayed ~constant while
@@ -16151,16 +16158,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const flat = inlineLines(lines); // plain strings for the two consumers that measure text directly
     // B2671413 — every trailer-only decision lives in trailerCandSetup (its own function) so this loop body gains no new
     // branches: react-hooks/rules-of-hooks walks every code path of the component, and each fork here multiplies them.
-    let stripFit = null, crot;
+    let stripFit = null, crot, tHalo = null;
     if (el.type === "trailer") {
-      ({ fs: cfs, lh: clh, charW: ccharW, strip: stripFit, rot: crot } = trailerCandSetup(el, flat, oneLine, poly, rppf)); noLeader = true;
+      ({ fs: cfs, lh: clh, charW: ccharW, strip: stripFit, rot: crot, halo: tHalo } = trailerCandSetup(el, flat, oneLine, poly, rppf)); noLeader = true;
     } else crot = stripLabelRot(el, flat, ccharW, rppf);
     // NEW-1 — a POLYGON element hands the shared fit ladder its real ring, so "does the label fit"
     // is answered against the interior that exists rather than a bounding box that overstates it,
     // and the label may slide within that interior to clear an obstacle. A pond is additionally
     // `mustLabel`: it may never end a frame unnamed (see lib/labelFitLadder's header).
     const ringOpts = poly ? { ring: el.points, ringOrigin: fc, ringPpf: rppf } : null;
-    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: crot, fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, noLeader, keepLine, strip: stripFit, noSpill: el.type === "trailer", hideOverflow: el.type === "trailer", carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
+    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: crot, fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, trailerHalo: tHalo, noLeader, keepLine, strip: stripFit, noSpill: el.type === "trailer", hideOverflow: el.type === "trailer", carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
     if (pondAdd) {
       // B157: the added-detention label, seated on the thickest part of the NEW ground.
       // Rides the SAME LOD/collision pool (its own label id) — not a parallel renderer.
@@ -16413,7 +16420,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const ink = carto ? "#0E2E36" : (leader ? PAL.ink : labelInk(elStyle(d.el, settings).fill));
     // 2026-11-26 — reverse halo over the aerial (white text, thin dark edge, like the road names),
     // thin white halo on plain paper; one answer for fill + halo (lib/labelHalo.js).
-    const hs = labelHaloStyle({ halo, onAerial: labelsOnAerial, ink, haloW: (carto ? 2.75 : 3) * dlsL });
+    // 2026-12-22 — a trailer row's label is edged in the row's own paving colour (lib/trailerLabelHalo.js).
+    const hs = d.trailerHalo || labelHaloStyle({ halo, onAerial: labelsOnAerial, ink, haloW: (carto ? 2.75 : 3) * dlsL });
+    const haloOn = halo || !!d.trailerHalo;
     // B875 — a pond's map label is a click target (a leadered pond label often sits away from the
     // basin, so it's a real second handle): a single click SELECTS, a double-click opens the
     // inspector.
@@ -16476,7 +16485,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         <text x={x} y={first} textAnchor="middle" fontSize={dfs}
           transform={rot ? `rotate(${rot} ${x} ${y})` : undefined}
           fontFamily={fam} fontVariantNumeric={TABULAR_NUMS} fill={hs.fill}
-          stroke={hs.stroke} strokeWidth={hs.strokeWidth} strokeLinejoin={halo ? "round" : undefined} paintOrder={halo ? "stroke" : undefined}
+          stroke={hs.stroke} strokeWidth={hs.strokeWidth} strokeOpacity={hs.strokeOpacity} strokeLinejoin={haloOn ? "round" : undefined} paintOrder={haloOn ? "stroke" : undefined}
           style={{ fontWeight: 600, letterSpacing: carto ? "0" : "0.02em" }}>
           {lines.map((t, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : dlh}>{t}</tspan>)}
         </text>
