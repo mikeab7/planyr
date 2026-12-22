@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
+// source-scan: the scroll behaviour itself is measured by the ui-audit probes named below; this only pins the wiring and the shipped bundle.
 // Hiding a column must not scroll the Schedule grid sideways (Grand Port, 2026-12-22), while Undo/Redo,
 // edits and keyboard moves still bring the selected cell's column into view. Behaviour was measured with
 // ui-audit probes (old code: hiding Cost jumped the view; fixed build: it holds); this guards the wiring.
