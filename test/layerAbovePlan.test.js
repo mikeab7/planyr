@@ -121,13 +121,17 @@ describe("NEW-1 — only what the lift can actually MOVE is liftable", () => {
     expect(liftable.length).toBeGreaterThan(0);
     expect(already.length).toBeGreaterThan(0);
     expect(liftable).toContain(AREA);
-    expect(liftable).toContain(SPLIT); // a split source is liftable BY ITS AREA HALF
+    expect(liftable).toContain(SPLIT);
     expect(already).toContain(LINE);
   });
 
-  it("a role-split source lifts only its area half — the line half was over the plan already", () => {
-    expect(tierForLayer("area", true)).toBe("gisAreaFront");
-    expect(tierForLayer("line", true)).toBe("gisLine");
+  it("a role-split source is never half over the plan: its strokes sit in its fills' band, lifted or not (B2671441)", () => {
+    for (const above of [false, true]) {
+      const area = panesForLayer("area", null, above, true), line = panesForLayer("line", null, above, true);
+      expect(line.pane).toBe(area.labelPane); // same host as the fills, painted over them
+      expect(exportBandFor("line", above, true)).toBe(exportBandFor("area", above, true));
+    }
+    expect(bandKey(ALL_LAYERS[SPLIT], null, false)).not.toContain(PANE_LINE);
     // Both halves over the plan once lifted → the panel reads it as fully above.
     expect(layerOverPlan(ALL_LAYERS[SPLIT], false)).toBe(false);
     expect(layerOverPlan(ALL_LAYERS[SPLIT], true)).toBe(true);
@@ -246,11 +250,11 @@ describe("NEW-1 — layers.js honours the lift and rebuilds when it flips", () =
   const layers = read("lib/layers.js");
 
   it("the pane comes from the model plus the lift, not from a local guess", () => {
-    expect(layers).toMatch(/const paneOf = \(role, above\) =>/);
-    expect(layers).toMatch(/panesForLayer\(role, panes, above\)/);
+    expect(layers).toMatch(/const paneOf = \(role, above, split\) =>/);
+    expect(layers).toMatch(/panesForLayer\(role, panes, above, split\)/);
     expect(layers).toMatch(/const above = !!st\.above && configCanLift\(cfg\)/);
     // …including the role-split raster path, which asks per ROLE.
-    expect(layers).toMatch(/paneOf\(part\.role, above\)/);
+    expect(layers).toMatch(/paneOf\(part\.role, above, isRoleSplit\(cfg\)\)/);
   });
 
   it("a flip tears the layer down and re-adds it IN THE SAME PASS (no blink, no orphan)", () => {
