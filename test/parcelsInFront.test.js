@@ -56,7 +56,7 @@ describe("NEW-1 — the model keeps its order; only the line host moves, and onl
     expect(lineHostZ(false)).toBeGreaterThan(CANVAS_Z.plan);
   });
   it("the fixed bottom→top stack is untouched — parcels in front is a mode-gated render move, not a new permanent tier", () => {
-    expect(MAP_STACK.map((t) => t.id)).toEqual(["basemap", "reference", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "gisLine", "label", "handle"]);
+    expect(MAP_STACK.map((t) => t.id)).toEqual(["basemap", "reference", "parcelFill", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "gisLine", "label", "handle"]);
   });
   it("names are the ones the planner, the export and the spec all agree on", () => {
     expect(PANE_PARCEL_PICK).toBe("parcelPickPane");

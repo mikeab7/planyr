@@ -61,6 +61,8 @@
  * its own bundle cost rather than raising the site route's budget.)
  *   basemap        100 — aerial / basemap imagery (and a located plan's stored map snapshot, lib/aerialSnapshot.js)
  *   reference      200 — references / imported site-plan overlays (the DEFAULT "below" band)
+ *   parcelFill     250 — a lot's chosen colour FILL (and only the fill; its lines are `parcel`). Ground, not a layer: every GIS
+ *                        fill reads over it, lifted or not, so "Show above plan" only ever decides layer vs site elements.
  *   gisArea        300 — GIS AREA layers: filled polygons (floodplain, wetlands, soils, districts, zoning)
  *                        ⛔ NEW-1 second pass (B2671190 ×2, 2026-11-06): ABOVE the default-band references, not
  *                        under them. A reference is a picture the user dropped on the plan — often an aerial
@@ -70,7 +72,7 @@
  *                        drawing under one still reads; a fill under an opaque picture does not exist on screen. The
  *                        fills still sit UNDER the parcel, setback and elements (the load-bearing rule below is
  *                        untouched), and a reference promoted "above the plan" (referenceFront) still clears them.
- *   parcel         400 — parcel boundary
+ *   parcel         400 — parcel boundary (lines only)
  *   setback        500 — setback band
  *   elements       600 — site elements
  *   referenceFront 650 — B1198's opt-in "Draw above the plan" band. A reference is USER CONTENT, so
@@ -89,6 +91,7 @@
 export const MAP_STACK = [
   { id: "basemap", z: 100 },
   { id: "reference", z: 200 },
+  { id: "parcelFill", z: 250 },
   { id: "gisArea", z: 300 },
   { id: "parcel", z: 400 },
   { id: "setback", z: 500 },
@@ -107,7 +110,7 @@ export const STACK_Z = Object.freeze(Object.fromEntries(MAP_STACK.map((t) => [t.
  * its Leaflet pane is hosted in a screen-space <foreignObject> parked at the SVG's
  * `data-gis-front-band` anchor, so a lifted fill clears the elements without leaving the one
  * SVG — which is exactly what keeps it under the labels and under the handle layer. */
-export const SVG_TIERS = ["reference", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "label", "handle"];
+export const SVG_TIERS = ["reference", "parcelFill", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "label", "handle"];
 
 /* The DOM anchor the lifted band is hosted at, inside the plan SVG. Named here (not spelled
  * inline at each site) because THREE renderers have to agree on it: the canvas mounts the
@@ -150,7 +153,7 @@ export const AREA_BAND_ATTR = "data-gis-area-band";
  * must stay above all three. Only the relative order matters, and it is the model's. */
 export const CANVAS_Z = Object.freeze({
   basemap: 0, // the Leaflet backdrop <div>: basemap tiles + the stored map snapshot (the gisArea pane moved INTO the plan SVG, NEW-1 second pass)
-  plan: 1, // the planner SVG: reference → gisArea → parcel → setback → elements → referenceFront → label → handle
+  plan: 1, // the planner SVG: reference → parcelFill → gisArea → parcel → setback → elements → referenceFront → label → handle
   gisLine: 2, // the map-top host: the gisLine pane, above the plan, below the canvas chrome
 });
 
@@ -167,7 +170,7 @@ export const lineHostZ = (parcelsFront = false) => (parcelsFront ? CANVAS_Z.base
  *
  * While the Parcels tool is the thing being worked — the Land panel open, "Pick county lots",
  * Draw / Split / Combine / Edit corners — the parcel geometry (the county lots on offer AND the
- * plan's own lots: fill, outline, selection weight, setback ring) is the TOP of the drawing: over
+ * plan's own lots: outline, selection weight, setback ring; the colour fill never moves) is the TOP of the drawing: over
  * the elements, the markups and callouts, the promoted references, the lifted GIS fills and the
  * GIS line band. Closing the tool puts everything back exactly where the model above says. This is
  * RENDER ORDER ONLY — nothing is written to the plan, no layer's saved order or lift changes, and

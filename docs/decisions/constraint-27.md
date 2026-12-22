@@ -10,3 +10,8 @@ _Backstory moved verbatim out of `/CLAUDE.md` (audit batch H, 2026-11-23). Nothi
 Michael: "I just filled a parcel and I tried putting some of my building elements above it, and the layering or ordering feature doesn't work with that. The parcel seems to take precedent in terms of order, regardless of whether I do Control Shift bracket."
 Cause: filling a parcel opens the Land panel, which turns `parcelsOnTop` on, and the whole parcel group (fill included) moved above every element, so Bring Forward on a building did nothing visible.
 Rule now: the colour fill is drawn by its own group (`parcelFillNodes`, `data-testid="parcel-fills"`) in the NORMAL slot under the setback ring and elements, in every mode. Only outline, casing, setback ring, grab strokes and the blue pick tint go to the top. Render order only; nothing stored.
+
+## AMENDED 2026-12-22 — the parcel FILL stays under the map layers too
+Michael: "it looks like the fill is going on top of the layers … I already have the option to draw above plan, but it's kind of inconsistent though … if I didn't have that on, the parcel fill was going over it. So I don't think it should work like that. It should be more consistent."
+Cause: the fill painted after the GIS area band, so a filled lot tinted (or, solid, hid) the flood zones unless that layer was lifted with "Draw above plan".
+Rule now: aerial, then default-band overlays, then the parcel fill, then GIS area layers, then the lot's lines, then site elements. "Draw above plan" only decides layer versus site elements; it never changes how a layer looks over a lot. The tier is `parcelFill` in `lib/mapStack.js`. The PDF follows by construction. Guards: `test/gisFillOverReference.test.js`, e2e **gis-fill-over-reference**.

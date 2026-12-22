@@ -21747,7 +21747,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * node tree so it can render in either place: the normal slot, or the Parcels-in-front slot. The JSX is unchanged. */
   /* Owner 2026-12-16: "I just filled a parcel and I tried putting some of my building elements above it … the parcel seems to take
    * precedent in terms of order." A parcel's user FILL (the colour wash) is NOT part of the Parcels-in-front group: it always paints in
-   * the normal slot, under the setback ring and every site element, so an element drawn over a filled lot is never buried while the Land
+   * the normal slot, under every GIS layer, the setback ring and every site element, so an element drawn over a filled lot is never buried while the Land
    * panel is open. Only the lot's lines (outline, casing, setback ring, grab strokes) and the pick tint jump to the top (constraint #27,
    * amended). Pointer-inert; no data-feature key (the lot's own group owns it). */
   const parcelFillNodes = (
@@ -22272,6 +22272,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   the scale/rotate handles and the calibration marks are no longer drawn here —
                   every manipulation handle lives in the one always-on-top handle layer (NEW-1). */}
               {overlayBands.below.map(renderSheetOverlay)}
+              {/* A lot's colour fill is GROUND: over the aerial and the default-band references, under every GIS layer. It used to paint after the
+                  area band, so a filled lot hid the flood zone unless that layer was set to "Draw above plan" (owner, 2026-12-22). */}
+              {parcelFillNodes}
               {/* NEW-1 second pass (B2671190 ×2, 2026-11-06) — THE GIS AREA BAND (Zoning, Future Land Use, flood zones, districts …), HERE: over the default-band
                   references, under the parcel / setback / elements. It used to be a pane of the backdrop map, i.e. under this whole SVG, so an opaque reference
                   picture cut a crisp rectangular hole in every fill (the owner's Academy plan). Hosted exactly like the lifted band below (same overscan, same
@@ -22297,7 +22300,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   after the annotations (see the `data-parcel-tier="top"` group further down), leaving only this empty
                   slot behind. The slot is the export clone's marker: the sheet puts the group back here, so a PDF taken
                   with the tool open prints the normal order (PDF-PARITY). */}
-              {parcelFillNodes}
               {parcelsFront ? <g {...{ [PARCEL_TIER_SLOT_ATTR]: "1" }} /> : parcelTierNodes}
               {/* elements (drawn in PIXELS; coords pre-transformed by f2p).
                   Painted in ground→structure order so paving never covers a

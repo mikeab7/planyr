@@ -14,7 +14,7 @@
  *   structure      — the area band anchor sits after the reference image and before the building in the SVG.
  */
 import { test, expect } from "@playwright/test";
-import { openPlannerLayers, setLayer, panelSel } from "./lib/layersPanel.js";
+import { openPlannerLayers, openRowMenu, setLayer, panelSel } from "./lib/layersPanel.js";
 
 const LAT = 29.6232, LON = -95.624; // Fort Bend
 const GREEN = "#00ff00";
@@ -47,7 +47,7 @@ test.describe("NEW-1 second pass — a dropped reference picture never covers a 
       schemaVersion: 12, id: "new1-fill-ref", groupId: "new1-fill-ref", site: "NEW1 Fill Reference", name: "NEW1 Fill Reference",
       updatedAt: 1783000000000, teamId: null, ownerId: null, scheduleProjectId: null, scheduleProjectName: null,
       origin: { lat: LAT, lon: LON }, county: "fortbend", status: "active",
-      parcels: [{ id: "p1", points: [{ x: 0, y: 0 }, { x: 1320, y: 0 }, { x: 1320, y: 1320 }, { x: 0, y: 1320 }], active: true, z: 0 }],
+      parcels: [{ id: "p1", points: [{ x: 0, y: 0 }, { x: 1320, y: 0 }, { x: 1320, y: 1320 }, { x: 0, y: 1320 }], active: true, z: 0, fill: "#ff0000", fillOpacity: 1 }], // a SOLID red lot: the hardest case for a layer to show over
       underlay: null, parcelDrawings: [], settings: {}, els: [{ id: "b1", type: "building", cx: 300, cy: 300, w: 400, h: 300, rot: 0 }],
       // the owner's shape: a hand-dropped picture (NOT `fromMap`), opaque, locked, unscaled, far bigger than the site and offset east of it
       sheetOverlays: [{ id: "ref-png", kind: null, name: "reference.png", locked: true, opacity: 1, visible: true, rotation: 0, page: 1, pageCount: 1, unscaled: true,
@@ -90,6 +90,9 @@ test.describe("NEW-1 second pass — a dropped reference picture never covers a 
     const bare = await read(...POINT);
     expect(isGreen(bare), `known-good arm: with the fill layer off the point must read pure reference green, got ${bare}`).toBe(true);
     const bldg0 = await read(300, 300);
+    const LOT = [300, 900]; // inside the red lot, clear of the building
+    const lot0 = await read(...LOT);
+    expect(lot0[0] > 243 && lot0[2] < 12, `known-good arm: with the layer off the lot must read its own red fill, got ${lot0}`).toBe(true);
 
     await setLayer(page, "wetlands", true); // an AREA-ONLY fill layer (Environmental › Wetlands) — the stand-in for Zoning / Future Land Use
     await page.waitForTimeout(3000);   // the stubbed export + paint
@@ -98,6 +101,20 @@ test.describe("NEW-1 second pass — a dropped reference picture never covers a 
     expect(filled[2], `the blue fill must show over the green reference, got ${filled}`).toBeGreaterThan(60);
     const bldg1 = await read(300, 300);
     expect(bldg1, "the building must still paint OVER the fill (fills stay under the site elements)").toEqual(bldg0);
+
+    /* Owner, 2026-12-22: "if I didn't have that on, the parcel fill was going over it … It should be more consistent." The layer shows over the lot's
+     * colour whether or not "Draw above plan" is on; the switch changes the BUILDING only. */
+    const lot1 = await read(...LOT);
+    expect(lot1[2], `the layer must show over the lot's colour fill, got ${lot1}`).toBeGreaterThan(60);
+    const lift = (await openRowMenu(page, "wetlands")).getByRole("checkbox", { name: /above plan$/ });
+    await lift.check({ force: true });
+    await page.waitForTimeout(2500);
+    expect(await read(...LOT), "Draw above plan must not change how the layer looks over the lot").toEqual(lot1);
+    expect(await read(300, 300), "Draw above plan must put the layer over the building").not.toEqual(bldg0);
+    await lift.uncheck({ force: true });
+    await page.waitForTimeout(2500);
+    expect(await read(300, 300), "switched back off, the building is on top again").toEqual(bldg0);
+    expect(await read(...LOT)).toEqual(lot1);
 
     const where = await page.evaluate(() => {
       const svg = document.querySelector('[data-testid="planner-canvas"]');
@@ -140,11 +157,13 @@ test.describe("NEW-1 second pass — a dropped reference picture never covers a 
         inBand: !!(fill && fill.closest("[data-gis-area-band]")),
         afterRef: !!(fill && ref && (ref.compareDocumentPosition(fill) & FOLLOWING)),
         bldFound: !!bld,
+        afterLotFill: !!(fill && doc.querySelector('[data-testid="parcel-fill"]') && (doc.querySelector('[data-testid="parcel-fill"]').compareDocumentPosition(fill) & FOLLOWING)),
         beforeBuilding: !bld || !!(fill && (fill.compareDocumentPosition(bld) & FOLLOWING)),
       };
     }, sheet);
     expect(printed.inBand, "on the sheet the fill must sit in the plan's data-gis-area-band group").toBe(true);
     expect(printed.afterRef, "on the sheet the fill must paint OVER the reference picture").toBe(true);
+    expect(printed.afterLotFill, "on the sheet the layer must paint OVER the lot's colour fill").toBe(true);
     expect(printed.bldFound, "the sheet carries neither the building nor the parcel — the order check would prove nothing").toBe(true);
     expect(printed.beforeBuilding, "on the sheet the plan (parcel / building) must still paint over the fill").toBe(true);
     expect(errors, errors.join(" | ")).toHaveLength(0);

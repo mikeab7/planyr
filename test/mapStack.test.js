@@ -31,7 +31,7 @@ const read = (rel) => readFileSync(fileURLToPath(new URL("../src/workspaces/site
 describe("NEW-1 — the stacking model is fixed, ordered, and complete", () => {
   it("the order is bottom→top exactly as the model declares, with no ties", () => {
     expect(MAP_STACK.map((t) => t.id)).toEqual([
-      "basemap", "reference", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "gisLine", "label", "handle",
+      "basemap", "reference", "parcelFill", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "gisLine", "label", "handle",
     ]);
     const zs = MAP_STACK.map((t) => t.z);
     expect(zs).toEqual([...zs].sort((a, b) => a - b));
@@ -63,7 +63,7 @@ describe("NEW-1 — the stacking model is fixed, ordered, and complete", () => {
     expect(STACK_Z.reference).toBeLessThan(STACK_Z.gisArea);
     expect(STACK_Z.reference).toBeGreaterThan(STACK_Z.basemap);
     expect(STACK_Z.gisArea).toBeLessThan(STACK_Z.parcel);
-    expect(SVG_TIERS.slice(0, 3)).toEqual(["reference", "gisArea", "parcel"]);
+    expect(SVG_TIERS.slice(0, 4)).toEqual(["reference", "parcelFill", "gisArea", "parcel"]);
     expect(STACK_Z.referenceFront).toBeGreaterThan(STACK_Z.elements);
     expect(STACK_Z.referenceFront).toBeLessThan(STACK_Z.gisLine);
     expect(SVG_TIERS[0]).toBe("reference");
