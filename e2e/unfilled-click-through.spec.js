@@ -52,7 +52,7 @@ async function loadPlan(page, kind, look) {
   await expect(canvas(page)).toBeVisible();
   await expect.poll(async () => page.locator("[data-el-id]").count(), { timeout: 20_000 }).toBeGreaterThan(10); // el-tier: readiness gate waits for the building band to be drawn
   await expect(page.locator('[data-feature="markup:mkT"]')).toHaveCount(kind === "none" ? 0 : 1);
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(3000);
 }
 
 /* What the browser says is topmost at a point: the same hit-test a press uses. */
@@ -98,20 +98,21 @@ async function dragFrom(page, x, y) {
 }
 
 for (const kind of ["encumbrance", "easement"]) {
-  test(`${kind} flat: a drag from its empty inside does what empty ground does, and never moves the shape`, async ({ browser }) => {
-    const withShape = await browser.newPage(); // (own pages so each plan seeds fresh)
+  test(`${kind} flat: a drag from its empty inside pans the plan like empty ground, and never moves the shape`, async ({ browser }) => {
+    const withShape = await (await browser.newContext()).newPage(); // (own pages so each plan seeds fresh)
     await loadPlan(withShape, kind, "flat");
     const r0 = await withShape.evaluate(() => { const q = document.querySelector('[data-feature="markup:mkT"] polygon').getBoundingClientRect(); return { l: q.left, t: q.top, w: q.width, h: q.height }; });
-    const x = Math.round(r0.l + r0.w * 0.5), y = Math.round(r0.t + r0.h * 0.04 + 14);
+    const x = Math.round(r0.l + r0.w * 0.04 + 12), y = Math.round(r0.t + r0.h * 0.5); // empty ground in the strip beside the building
     expect(await topAt(withShape, x, y)).not.toBe("markup:mkT");
     const got = await dragFrom(withShape, x, y);
     const r1 = await withShape.evaluate(() => { const q = document.querySelector('[data-feature="markup:mkT"] polygon').getBoundingClientRect(); return { l: q.left, t: q.top }; });
     // the shape never moved relative to the view: it shifted only by whatever the view shifted
     expect(Math.abs(r1.l - r0.l - got.dx)).toBeLessThan(2);
     expect(Math.abs(r1.t - r0.t - got.dy)).toBeLessThan(2);
-    const bare = await browser.newPage();
+    const bare = await (await browser.newContext()).newPage();
     await loadPlan(bare, "none", "flat");
     const base = await dragFrom(bare, x, y);
+    expect(Math.abs(base.dx) + Math.abs(base.dy)).toBeGreaterThan(30); // vacuity guard: empty ground really pans
     expect(got).toEqual(base);
     await withShape.close(); await bare.close();
   });
