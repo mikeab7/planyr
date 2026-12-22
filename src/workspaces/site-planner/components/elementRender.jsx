@@ -11,7 +11,7 @@ import { pondContours, contourLabelPoint } from "../lib/pondGeom.js";
 import { ringsArea } from "../lib/pondOffset.js";
 import { commaInt as f0, commaDec1 as f1 } from "../../../shared/units/numberFormat.js";
 import { frameBBox, dockSegExtent, clipSegmentToRing } from "../lib/footprintEdit.js";
-import { computeBuildingGrid, resolveGridSettings, placeDockDoors, gridLinesVisible } from "../lib/buildingGrid.js";
+import { computeBuildingGrid, resolveGridSettings, placeDockDoors, gridLinesVisible, gridLineFade, GRID_FULL_PPF } from "../lib/buildingGrid.js";
 import { splitDockStairs, DOCK_STAIR_EVERY_DEFAULT } from "../lib/dockStairs.js";
 import { dockMarkShapes, sheetMarkDepthFt } from "../lib/dockMarks.js";
 import { dogEarSize, isDogEarSide } from "../lib/dogEar.js";
@@ -455,12 +455,13 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       // NEW-1 (B1614544) — reveal gate is VIEW SCALE ONLY (buildingGrid.gridLinesVisible), never
       // this building's own on-screen footprint size; see that module's header for why.
       if (settings.showGrid && grid.summary && gridLinesVisible(lfPpf || ppf)) {
+        const gPpf = lfPpf || ppf, fade = gridLineFade(gPpf);
         const lineStyle = (role) => role === "flex"
-          ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 }
-          : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 };
+          ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 * fade }
+          : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 * fade };
         grid.lengthLines.forEach((ln, i) => { out.push(...gridLine([ln.at, 0], [ln.at, D], lineStyle(ln.role), `pgl${i}`)); });
         grid.depthLines.forEach((ln, i) => { const d = depthFt(ln.at); out.push(...gridLine([0, d], [L, d], lineStyle(ln.role), `pgd${i}`)); });
-        dockSides.forEach((s) => { // heavy dock wall(s) — the TRUE (possibly shortened) loaded segment
+        if (gPpf >= GRID_FULL_PPF) dockSides.forEach((s) => { // heavy dock wall(s) — the TRUE (possibly shortened) loaded segment
           const ex = dockSegExtent(el, s); if (!ex) return;
           const edge = (s === "top" || s === "left") ? 0 : D;
           const p = f2p(fw(ex.startF, edge)), q = f2p(fw(ex.endF, edge));
@@ -814,6 +815,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     rings.forEach((r) => r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if (ys.some((y) => Math.abs(p.y - y) < 0.02 && Math.abs(q.y - y) < 0.02)) { const A = lpx(p), B = lpx(q); d.push(`M${A.x},${A.y}L${B.x},${B.y}`); } }));
     return d.join("");
   };
+  /* The smallest island tree worth drawing (canopy radius, canvas px). A print measures it on the PAPER, not on the zoom the person happened to export from,
+   * and paper holds a finer dot than a screen. The trunk's floor scales the same way, or an export from far out paints every canopy trunk-brown (B2671451). */
+  const treeMin = lf && lf.sheet ? 0.4 * lfK : 1.5, trunkMin = lf && lf.sheet ? 0.2 * lfK : 0.7;
   const seam = (key, rings, fill) => { const d = seamD(rings); if (d) parts.push(<path key={key} data-testid="park-seam" d={d} fill="none" stroke={fill} strokeWidth={1 * lfK} pointerEvents="none" />); };
   if (roadTrim) {
     const landStyle = elStyle({ type: "landscape" }, settings);
@@ -827,9 +831,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     if (roadTrim.piece && roadTrim.islandLines.length) parts.push(<path key="trimIslL" data-testid="park-trim-island-curb" d={linesPathD(roadTrim.islandLines)} fill="none" stroke={ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} pointerEvents="none" />);
     (roadTrim.islandTrees || []).forEach((cl, ti) => {   // a road-traced field still gets one tree per manual island cell, like an untrimmed one (constraint #72)
       const tr = Math.min((cl.y1 - cl.y0) * 0.4, (cl.x1 - cl.x0) * 1.15) * ppf;
-      if (tr < 1.5) return;
+      if (tr < treeMin) return;
       const q = lpx({ x: (cl.x0 + cl.x1) / 2, y: (cl.y0 + cl.y1) / 2 });
-      parts.push(...islandTree(q.x, q.y, tr, `trimTree${ti}`));
+      parts.push(...islandTree(q.x, q.y, tr, `trimTree${ti}`, trunkMin));
     });
     const mouthsT = roadNet.mouths && roadNet.mouths.get(el.id);
     if (roadTrim.piece) {   // the whole field's outline, mouths already cut out, less any run along the field's own open front
@@ -949,7 +953,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           } else art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={iw / 2} ry={iw / 2} fill={landStyle.fill} stroke={ISLAND_CURB} strokeWidth={curbW} />);   // a full round nose at each aisle end
           for (let r = 0; r < bk.rows; r++) {   // one tree per row of stalls; the canopy may overhang the curb, as a real tree does
             const tr = Math.min(rowH * 0.4, iw * 1.15);
-            if (tr >= 1.5) art.push(...islandTree(x + iw / 2, y + rowH * (r + 0.5), tr, `ist${bi}_${r}`));
+            if (tr >= treeMin) art.push(...islandTree(x + iw / 2, y + rowH * (r + 0.5), tr, `ist${bi}_${r}`, trunkMin));
           }
         });
         islandsNode = <g key="islands" data-testid="park-island" data-el-id={el.id} pointerEvents="none">{art}</g>;   // painted after the stall lines, so a tree reads on top
@@ -1102,11 +1106,12 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     // building-size term here to fix a legibility complaint — pick a different `GRID_MIN_PPF`
     // instead (see that constant's header in buildingGrid.js).
     if (settings.showGrid && !el.dogEar && grid.summary && gridLinesVisible(lfPpf || ppf)) {
+      const gPpf = lfPpf || ppf, fade = gridLineFade(gPpf);
       const lineStyle = (role) => role === "flex"
-        ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 } // end/rear/centre flex boundary
-        : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 };                     // interior column line (speed bay renders the same — no orange emphasis)
+        ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 * fade } // end/rear/centre flex boundary
+        : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 * fade };                     // interior column line (speed bay renders the same — no orange emphasis)
       // Dock wall = the heaviest edge (one per dock face) — the validated dock sides.
-      dockSides.forEach((s) => {
+      if (gPpf >= GRID_FULL_PPF) dockSides.forEach((s) => {
         const edge = s === "bottom" ? [tl.x, tl.y + h, tl.x + w, tl.y + h]
           : s === "top" ? [tl.x, tl.y, tl.x + w, tl.y]
           : s === "right" ? [tl.x + w, tl.y, tl.x + w, tl.y + h]
@@ -1378,12 +1383,12 @@ export const DockMarksNode = memo(function DockMarksNode({ el, f2p, settings, nb
 
 /* The plan-view island tree (owner, 2026-12-18: "make the trees look more like trees … I just want a different default tree"): ONE tree for everyone,
  * a lobed canopy with a trunk dot, the classic landscape-plan symbol. Not an option and not a setting. */
-function islandTree(cx, cy, r, key) {
+function islandTree(cx, cy, r, key, trunkMin = 0.7) {
   const k = TREE_INK, n = 9, lob = r * 0.34;
   const pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86]; });
   const d = `M${pts[0][0]},${pts[0][1]}` + pts.map((_, i) => { const q = pts[(i + 1) % n]; return `A${lob},${lob} 0 0 1 ${q[0]},${q[1]}`; }).join("") + "Z";
   return [
     <path key={`${key}c`} data-testid="park-island-tree" d={d} fill={k.canopy} fillOpacity={0.9} stroke={k.shade} strokeWidth={0.7} />,
-    <circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(0.7, r * 0.09)} fill={k.trunk} />,
+    <circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(trunkMin, r * 0.09)} fill={k.trunk} />,
   ];
 }
