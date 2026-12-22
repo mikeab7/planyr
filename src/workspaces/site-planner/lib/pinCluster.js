@@ -67,6 +67,27 @@ export const pinOffsetsSig = (m) => [...m.entries()].map(([id, [x, y]]) => `${id
  * fan they all leave the true spot so the site stays reachable. Pure + Leaflet-free. */
 
 const isSiteId = (id) => String(id).startsWith("site:");
+const isCompId = (id) => String(id).startsWith("comp:");
+
+/* ── B2671434 (owner 2026-12-21): RECORDS ON ONE SPOT SIT SIDE BY SIDE, NO COUNT BADGE ───────────
+ * "I don't like the 2 on the map … you could just put them next to each other because they're really
+ * not any different from like a zoomed out lens." A stack made ONLY of comp / supply records (small
+ * pins, all one size) is drawn as a tight ROW centred on the true point, every member visible and
+ * clickable at once: no badge, no fan, no tether. The row is one pin-width per step, so the drift
+ * against the aerial is about half a pin (B2671329's complaint was a 38 px nudge, a quarter-mile
+ * zoomed out). A stack holding a site pin or a note keeps the badge + fan below: those pins are
+ * several times bigger and would cover each other in a row. */
+export const ROW_STEP = 16;
+export const ROW_MAX = 4;
+export const isCompRow = (s) => !!s && s.members.length > 1 && s.members.every(isCompId);
+/** Pixel offset of member i of n in a centred grid, at most ROW_MAX across. */
+export function rowOffset(i, n) {
+  const rows = Math.ceil(n / ROW_MAX);
+  const r = Math.floor(i / ROW_MAX);
+  const inRow = r === rows - 1 ? n - r * ROW_MAX : ROW_MAX;
+  const c = i - r * ROW_MAX;
+  return [(c - (inRow - 1) / 2) * ROW_STEP, (r - (rows - 1) / 2) * ROW_STEP];
+}
 
 /** @param {{id:string, lat:number, lon:number}[]} points  priority order (sites, then comps, then notes)
  *  @returns {Map<string,{key:string, members:string[], hasSite:boolean}>} ONLY pins that share a spot */
@@ -91,7 +112,8 @@ export const pinStacksSig = (m) => [...m.entries()].map(([id, s]) => `${id}>${s.
 
 /** Where ONE comp/note pin draws. `fannedKey` = the key of the stack currently fanned out (or null).
  *  - not in a stack: on its point, untouched.
- *  - in a collapsed stack: the first non-site member draws on the true point with the stack's
+ *  - in a stack of comps only: side by side in a centred row (`row: true`), never hidden, no badge.
+ *  - in a collapsed stack (one holding a site or a note): the first non-site member draws on the true point with the stack's
  *    count; every other member is hidden.
  *  - in the fanned stack: every non-site member draws at its own slot (pixel offset) with a
  *    tether; with no site in the stack the first keeps the true spot.
@@ -99,6 +121,10 @@ export const pinStacksSig = (m) => [...m.entries()].map(([id, s]) => `${id}>${s.
 export function pinPlacement(stacks, id, fannedKey = null) {
   const s = stacks && stacks.get(id);
   if (!s || isSiteId(id)) return { hidden: false, offset: null, count: 0, fanned: false, key: null, aboveSite: false };
+  if (isCompRow(s)) {
+    const o = rowOffset(s.members.indexOf(id), s.members.length);
+    return { hidden: false, offset: o[0] || o[1] ? o : null, count: 0, fanned: false, key: s.key, aboveSite: false, row: true };
+  }
   const movable = s.members.filter((m) => !isSiteId(m));
   const i = movable.indexOf(id);
   const fanned = fannedKey != null && fannedKey === s.key;
@@ -120,7 +146,7 @@ export const placedAnchor = (anchor, pl) => (pl && pl.offset ? [anchor[0] - pl.o
  *  pin's visual radius, so the badge sits on its upper-right shoulder. The badge carries
  *  `data-pin-stack` so the marker's click handler can tell a badge press from a pin press. */
 export function pinStackHtml(pl, anchor, r) {
-  if (!pl || (!pl.count && !pl.offset)) return "";
+  if (!pl || pl.row || (!pl.count && !pl.offset)) return ""; // a side-by-side row wears nothing (B2671434)
   const [ax, ay] = anchor;
   let html = "";
   if (pl.offset) {

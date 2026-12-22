@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { mapFinderSource } from "./helpers/mapFinderSource.js";
 import fs from "node:fs";
-import { pinClusterOffsets, pinOffsetsSig, slotOffset, pinStacks, pinStacksSig, pinPlacement, placedAnchor, pinStackHtml, isStackBadgePress } from "../src/workspaces/site-planner/lib/pinCluster.js";
+import { pinClusterOffsets, pinOffsetsSig, slotOffset, pinStacks, pinStacksSig, pinPlacement, placedAnchor, pinStackHtml, rowOffset, isCompRow, ROW_STEP, ROW_MAX, isStackBadgePress } from "../src/workspaces/site-planner/lib/pinCluster.js";
 
 /* NEW-1 (B2013744) — a map note's pin hid a comp's pin on the same parcel (comp 14x14 wholly inside
  * the note's 34x46 box). Coincident pins are nudged apart in screen pixels; lone pins never move. */
@@ -61,12 +61,30 @@ describe("pinStacks / pinPlacement", () => {
     expect(pinPlacement(s, "comp:land", null)).toMatchObject({ count: 7, aboveSite: true, fanned: false });
     expect(pinPlacement(s, "site:s", "site:s")).toMatchObject({ hidden: false, offset: null }); // a site is never moved
   });
-  it("every comp type stacks the same way (two under-construction buildings on one park pin)", () => {
+  it("comps on one spot sit SIDE BY SIDE, centred on the point: none hidden, no badge, no tether (B2671434)", () => {
     for (const t of TYPES) {
       const s = pinStacks([P(`comp:${t}-1`), P(`comp:${t}-2`)]);
-      expect(pinPlacement(s, `comp:${t}-1`, null)).toMatchObject({ hidden: false, offset: null, count: 2 });
-      expect(pinPlacement(s, `comp:${t}-2`, null).hidden).toBe(true);
+      const a1 = pinPlacement(s, `comp:${t}-1`, null), a2 = pinPlacement(s, `comp:${t}-2`, null);
+      expect(a1).toMatchObject({ hidden: false, count: 0, row: true, offset: [-ROW_STEP / 2, 0] });
+      expect(a2).toMatchObject({ hidden: false, count: 0, row: true, offset: [ROW_STEP / 2, 0] });
+      expect(pinStackHtml(a1, [7, 7], 7)).toBe("");
+      expect(pinPlacement(s, `comp:${t}-2`, `comp:${t}-1`)).toEqual(a2); // a fan request changes nothing
     }
+  });
+  it("a row wraps after ROW_MAX and every slot is distinct and centred", () => {
+    for (const n of [2, 3, 4, 5, 9]) {
+      const offs = Array.from({ length: n }, (_, i) => rowOffset(i, n));
+      expect(new Set(offs.map((o) => o.join())).size).toBe(n);
+      expect(Math.max(...offs.map((o) => Math.abs(o[0])))).toBeLessThanOrEqual(((ROW_MAX - 1) / 2) * ROW_STEP);
+      if (n <= ROW_MAX) expect(offs.reduce((t, o) => t + o[0], 0)).toBeCloseTo(0);
+    }
+    expect(rowOffset(1, 3)).toEqual([0, 0]);
+  });
+  it("a stack holding a site or a note keeps the count badge (those pins are too big for a row)", () => {
+    expect(isCompRow(pinStacks([P("comp:a"), P("note:n")]).get("comp:a"))).toBe(false);
+    const s = pinStacks([P("comp:a"), P("comp:b"), P("note:n")]);
+    expect(pinPlacement(s, "comp:a", null)).toMatchObject({ hidden: false, offset: null, count: 3 });
+    expect(pinPlacement(s, "comp:b", null).hidden).toBe(true);
   });
   it("fanned: every member is shown at a distinct slot; with a site in the stack none keeps the true spot", () => {
     const s = pinStacks([P("site:s"), P("comp:a"), P("comp:b"), P("note:n")]);
@@ -77,13 +95,13 @@ describe("pinStacks / pinPlacement", () => {
     expect(pls[0].count).toBe(4); // the lead keeps the (now ×) badge
   });
   it("fanned without a site: the lead keeps the true spot", () => {
-    const s = pinStacks([P("comp:a"), P("comp:b")]);
+    const s = pinStacks([P("comp:a"), P("note:b")]);
     expect(pinPlacement(s, "comp:a", "comp:a").offset).toBeNull();
-    expect(pinPlacement(s, "comp:b", "comp:a").offset).toEqual(slotOffset(1));
+    expect(pinPlacement(s, "note:b", "comp:a").offset).toEqual(slotOffset(1));
   });
   it("only the fanned stack fans", () => {
-    const s = pinStacks([P("comp:a"), P("comp:b"), P("comp:c", 29.7), P("comp:d", 29.7)]);
-    expect(pinPlacement(s, "comp:d", "comp:a").hidden).toBe(true);
+    const s = pinStacks([P("comp:a"), P("note:b"), P("comp:c", 29.7), P("note:d", 29.7)]);
+    expect(pinPlacement(s, "note:d", "comp:a").hidden).toBe(true);
   });
   it("placedAnchor shifts only a fanned member; the badge and tether html mark themselves", () => {
     expect(placedAnchor([7, 7], { offset: null })).toEqual([7, 7]);
