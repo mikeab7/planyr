@@ -16103,7 +16103,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const buildingCand = (el, fc, area) => {
     const poly = !!el.points;
     // B123: attached bump-outs are folded into the square footage, with no wording about them on the plan.
-    const sf = area + els.reduce((s, x) => s + (x.attachedTo === el.id && x.dogEar ? x.w * x.h : 0), 0);
+    const sf = buildingSqft(el);
     const no = bldgNo.get(el.id);
     const spec = buildingLabelSpec({
       el, ppf: labelPpf, sheet: labelFrame.sheet, k: labelK, pxPerFt: rppf,
