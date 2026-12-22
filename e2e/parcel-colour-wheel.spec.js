@@ -64,3 +64,25 @@ test("one wheel drag = live preview, no save until it closes, one undo step", as
   await page.keyboard.press("Control+z");
   await expect(sb).not.toHaveAttribute("stroke", "#440000");
 });
+
+test("the last shade survives a reload with the wheel still open", async ({ page }) => {
+  await page.goto("/");
+  await openModule(page, "site-planner");
+  await page.getByTestId("map-toolbar-draw").click(); await page.getByTestId("map-draw-start-blank").click();
+  await expect(canvas(page)).toBeVisible();
+  await page.locator('[data-rail-tab="parcel"]').click();
+  await page.getByRole("button", { name: /Draw a (new boundary|parcel)/i }).click();
+  const box = await canvas(page).boundingBox();
+  const ring = [[220, 150], [480, 150], [480, 360], [220, 360]].map(([x, y]) => [box.x + x, box.y + y]);
+  for (const [x, y] of ring) { await page.mouse.click(x, y); await page.waitForTimeout(60); }
+  await page.mouse.click(ring[0][0], ring[0][1]);
+  await page.keyboard.press("Escape");
+  const [pc] = (await sites(page)).parcels || [];
+  await page.getByTestId(`parcel-row-${pc.id}`).click();
+  const input = page.getByTestId("look-setback-color");
+  await input.focus();
+  for (const c of ["#123456", "#234567", "#345678"]) await wheel(input, c);
+  await page.waitForTimeout(300);
+  await page.reload();                                   // wheel never closed
+  await expect.poll(async () => ((await sites(page)).parcels || [])[0]?.sbStroke).toBe("#345678");
+});

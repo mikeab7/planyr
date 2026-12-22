@@ -40,7 +40,7 @@ try {
   await pacedWait(page, 3000);
   await page.locator('[data-rail-tab="parcel"]').click();
   await page.waitForTimeout(500);
-  const row = page.getByText("Parcel 1", { exact: true }).first();
+  const row = page.locator('[data-testid^="parcel-row-"]').filter({ hasText: /./ }).first();
   await row.click();
   await page.getByTestId("parcel-style-panel").waitFor();
   if (SCOPE === "default") await page.getByTestId("parcel-style-scope-default").click();
