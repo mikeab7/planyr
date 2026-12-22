@@ -114,6 +114,10 @@ const ALL = [-Infinity, -Infinity, Infinity, Infinity];
 const OVERLAP_TOL = 1.5;
 const boxesTouch = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > OVERLAP_TOL && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > OVERLAP_TOL;
 
+const NEAR = 10; // farther than any line's half width: a neighbour whose own line may lie on this one's
+const boxesNear = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > -NEAR && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > -NEAR;
+const CUT_FAR = 100000; // the outer frame of an "everything but this" clip
+
 /** `<image>` has no ink in flattenTree (its draw is the raster); for its footprint it is just its (transformed) rect. */
 function imagesAsRects(t) {
   if (!t) return t;
@@ -194,6 +198,49 @@ function shapesOverlap(a, b) {
     }
   }
   return false;
+}
+
+const flatRings = (it) => {
+  const out = [];
+  let cur = null;
+  for (const s of it.segs) {
+    if (s[0] === "M") { cur = { v: [[s[1], s[2]]], closed: false }; out.push(cur); }
+    else if (s[0] === "L" && cur) cur.v.push([s[1], s[2]]);
+    else if (s[0] === "C" && cur) {
+      const [x0, y0] = cur.v[cur.v.length - 1];
+      for (let k = 1; k <= 8; k++) { const t = k / 8, u = 1 - t; cur.v.push([u * u * u * x0 + 3 * u * u * t * s[1] + 3 * u * t * t * s[3] + t * t * t * s[5], u * u * u * y0 + 3 * u * u * t * s[2] + 3 * u * t * t * s[4] + t * t * t * s[6]]); }
+    } else if (s[0] === "Z" && cur) cur.closed = true;
+  }
+  return out.filter((p) => p.v.length >= 2);
+};
+const { ctIntersection, ctUnion } = ClipperLib.ClipType, { ptSubject, ptClip } = ClipperLib.PolyType, { pftNonZero, pftEvenOdd } = ClipperLib.PolyFillType;
+const combine = (type, subject, clip = [], clipRule = pftNonZero) => {
+  const c = new ClipperLib.Clipper(), out = new ClipperLib.Paths();
+  c.AddPaths(subject, ptSubject, true);
+  if (clip.length) c.AddPaths(clip, ptClip, true);
+  c.Execute(type, out, pftNonZero, clipRule);
+  return out;
+};
+/** Everything `node` hides beneath itself: its opaque fills and solid opaque lines, line width and clips included (Clipper units). */
+function opaqueInk(node, root, patterns) {
+  const ink = [];
+  let items;
+  try { items = flattenTree(domToTree(node, { root, patterns }), IDENT, patterns).items; } catch (_) { return ink; }
+  for (const it of items) {
+    if (it.t !== "path") continue;
+    const rings = flatRings(it), own = [];
+    if (it.fill && it.fillA > 0.99) for (const q of rings) if (q.v.length >= 3) own.push(toClip(q.v));
+    if (it.stroke && it.strokeA > 0.99 && !it.dash.length) {
+      const off = new ClipperLib.ClipperOffset(), line = new ClipperLib.Paths();
+      for (const q of rings) off.AddPath(toClip(q.v), ClipperLib.JoinType.jtMiter, q.closed ? ClipperLib.EndType.etClosedLine : ClipperLib.EndType.etOpenButt);
+      off.Execute(line, (it.sw / 2) * CLIP);
+      own.push(...line);
+    }
+    let seen = own;
+    for (const cl of it.clips || []) if (seen.length) seen = combine(ctIntersection, seen, flatRings(cl).map((q) => toClip(q.v)), cl.evenodd ? pftEvenOdd : pftNonZero);
+    ink.push(...seen);
+  }
+  return ink;
 }
 
 /** The outer outline the element DRAWS (clone units): the largest closed subpath of the largest filled/closed item. */
@@ -379,8 +426,13 @@ export function extractMarkupAnnotations(clone, ctx) {
       if ((multi(x) || multi(y)) && !x.pinned && !y.pinned && under(x, y) && under(y, x)) { pinIt(x, "straddle", y); pinIt(y, "straddle", x); again = true; }
     }
   }
-  // Annotations paint in array order: a lifted object is ordered by its LAST member's paint position.
-  const lastPos = (e) => Math.max(...(e.members || [e.node]).map(posOf));
+  // Annotations paint in array order. An object's default place is its LAST member that paints: a bump-out its building draws
+  // (data-bump-paint="merged") paints nothing, so it must not carry the whole building up to its own place.
+  const placeCache = new Map();
+  const lastPos = (e) => {
+    if (!placeCache.has(e)) { const own = shapesOf(e).map((m) => m.pos); placeCache.set(e, Math.max(...(own.length ? own : (e.members || [e.node]).map(posOf)))); }
+    return placeCache.get(e);
+  };
   const liftOrder = stack.filter((e) => !e.content && !e.pinned).sort((a, b) => lastPos(a) - lastPos(b));
   const liftedEls = liftOrder.filter((e) => e.element);
 
@@ -400,6 +452,25 @@ export function extractMarkupAnnotations(clone, ctx) {
 
   /* 3 — lift the rest, in paint order (chips slot in by their own position). */
   const ordered = [...liftOrder.map((e) => ({ e, pos: lastPos(e) })), ...chipEntries.map((c) => ({ e: c, pos: c.pos }))].sort((a, b) => a.pos - b.pos).map((x) => x.e);
+  /* A building whose bump-out is `raised` paints at two places but is one annotation, placed at the later one, so its walls would paint over whatever was
+     drawn in between (a sidewalk covers half of the wall line it runs along, B2671454). What covers a member on screen is cut out of that member instead,
+     and shows through from beneath. Worked out before anything is lifted out of the clone. */
+  const cutsOf = new Map(); // member node → clip id
+  for (const e of liftOrder) {
+    const own = e.building ? shapesOf(e) : [];
+    if (own.length < 2) continue;
+    for (const m of e.members) {
+      const at = posOf(m), mine = own.find((o) => o.pos === at);
+      if (!mine || at === lastPos(e)) continue;
+      const over = liftOrder.filter((y) => y !== e && lastPos(y) < lastPos(e)).flatMap((y) => (y.members || [y.node]).filter((n) => posOf(n) > at && shapesOf(y).some((q) => q.pos === posOf(n) && boxesNear(q.shape.box, mine.shape.box))));
+      const holes = combine(ctUnion, over.flatMap((n) => opaqueInk(n, clone, patterns)));
+      if (!holes.length) continue;
+      const id = `under-${m.getAttribute("data-feature").replace(/[^\w-]/g, "-")}`;
+      const d = [[[-CUT_FAR, -CUT_FAR], [CUT_FAR, -CUT_FAR], [CUT_FAR, CUT_FAR], [-CUT_FAR, CUT_FAR]], ...holes.map((q) => q.map((pt) => [pt.X / CLIP, pt.Y / CLIP]))].map((q) => `M${q.map((pt) => pt.join(",")).join("L")}Z`).join("");
+      patterns[id] = { tag: "clippath", a: {}, kids: [{ tag: "path", a: { d, "clip-rule": "evenodd" }, kids: [] }] };
+      cutsOf.set(m, id);
+    }
+  }
   const linesOf = (labelNodes) => labelNodes.flatMap((n) => Array.from(n.querySelectorAll("text")).flatMap((t) => {
     const ts = Array.from(t.childNodes || []).filter((c) => c.nodeType === 1 && String(c.tagName).toLowerCase() === "tspan");
     return (ts.length > 1 ? ts : [t]).map((x) => (x.textContent || "").trim());
@@ -476,7 +547,10 @@ export function extractMarkupAnnotations(clone, ctx) {
         if (v && v.length >= 3) hints.verts = v;
         if (e.road) meta.roads = [...e.ids];
       }
-      const kids = lifted.map((n) => domToTree(n, { measureText, patterns, root: clone })).filter(Boolean);
+      const kids = lifted.map((n) => {
+        const t = domToTree(n, { measureText, patterns, root: clone }), cut = cutsOf.get(n);
+        return t && cut ? { tag: "g", a: { "clip-path": `url(#${cut})` }, kids: [t] } : t;
+      }).filter(Boolean);
       const lines = linesOf(labelNodes);
       lifted.forEach((n) => n.parentNode && n.parentNode.removeChild(n));
       meta.lines = lines;
