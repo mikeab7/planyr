@@ -198,6 +198,12 @@ describe("dock marks on the canvas and in the editable PDF", () => {
     expect(off).not.toContain("data-dock-stairs");
     expect(off).toContain("data-dock-doors");
   });
+  it("a door is open on screen and pale-filled on a print, so it reads over an aerial (2026-12-22)", () => {
+    const settings = { showDocks: true, showGrid: true }, nb = resolveElNeighbors([B], settings).get("b1");
+    const door = (lf) => (renderToStaticMarkup(createElement("svg", null, createElement(DockMarksNode, { el: B, f2p, settings, nb, lf }))).match(/<path data-dock-doors[^>]*>/) || [""])[0];
+    expect(door(null)).toContain('fill="none"');
+    expect(door({ ppf: 0.3, k: 1, sheet: true, strokeZk: 1 })).toContain('fill="#eef1f4"');
+  });
   it("draws nothing with docks hidden", () => {
     expect(render({ showDocks: false, showGrid: true })).not.toContain("data-dock-marks");
   });
