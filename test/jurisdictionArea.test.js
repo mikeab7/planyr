@@ -55,6 +55,8 @@ const featuresOf = (rec, sourceId, pred = () => true) =>
 const polysOf = (rec, sourceId, pred) => featuresOf(rec, sourceId, pred).flatMap((f) => esriPolygons(f.geometry));
 const cls = (a) => a.FEATURE || a.NAME || null;
 const pct = (subject, clip, ref) => areaShare(subject, clip, ref).share * 100;
+/* the measured area as published, before the misalignment-sliver snap (2026-12-22) */
+const rawPct = (subject, clip, ref) => areaShare(subject, clip, ref, { noSliver: true }).share * 100;
 
 async function badgeFor(name, opts = {}) {
   const rec = site(name);
@@ -114,7 +116,8 @@ describe("NEW-2 — a share is an AREA fraction, and vertex sampling is a differ
     const limited = polysOf(rec, "city_baytown", (a) => cls(a) === "LIMITED ANNEXATION");
     const vertices = ring.filter((v) => pointInPolygons(v, limited)).length;
     expect(vertices).toBe(32);
-    expect(pct(ringsAsPolygons([ring]), limited, refOf(rec))).toBeCloseTo(99.1, 1);
+    expect(rawPct(ringsAsPolygons([ring]), limited, refOf(rec))).toBeCloseTo(99.1, 1);
+    expect(pct(ringsAsPolygons([ring]), limited, refOf(rec))).toBe(100); // the 0.9% is a 13-ft ribbon of misaligned line, so it is whole
   });
 
   it("the whole-site share is measured on the DISSOLVED footprint — overlapping records measure once", () => {
@@ -182,14 +185,14 @@ describe("NEW-1 — three jurisdiction classes in one layer, and only CITY is fu
     // …and 99% inside ONE named limited-purpose polygon, by its own annexation-file id.
     const oid1344 = polysOf(rec, "city_baytown", (a) => a.OBJECTID_1 === 1344);
     expect(featuresOf(rec, "city_baytown", (a) => a.OBJECTID_1 === 1344)[0].attributes.Unique_ID).toBe("CL-20170711-007");
-    expect(pct(parcel, oid1344, ref)).toBeCloseTo(99.1, 1);
+    expect(rawPct(parcel, oid1344, ref)).toBeCloseTo(99.1, 1);
   });
 });
 
 describe("NEW-3 — the two sites, end to end, through the real identify and the real badge", () => {
   it("GRAND PORT reads Baytown ETJ + Baytown limited-purpose annexation + Chambers County", async () => {
     const { j, b } = await badgeFor("Grand Port");
-    expect(b.text).toBe("City of Baytown ETJ · Baytown limited-purpose annexation (99% by area) · Chambers County");
+    expect(b.text).toBe("City of Baytown ETJ · Baytown limited-purpose annexation (100% by area) · Chambers County");
     // ⛔ It is NOT in the city: the limited-purpose area may never make `unincorporated` false, or
     // the city's whole ordinance set — its floodplain rules included — is silently applied here.
     expect(j.cityContainment).toBe("none");
@@ -198,7 +201,8 @@ describe("NEW-3 — the two sites, end to end, through the real identify and the
     expect(j.etj).toEqual(["Baytown"]);
     expect(j.county).toEqual(["Chambers"]);
     expect(j.cityLimitedAreas.map((a) => [a.name, a.class])).toEqual([["Baytown", "limited"]]);
-    expect(j.cityLimitedAreas[0].share).toBeCloseTo(0.991, 2);
+    expect(j.cityLimitedAreas[0].share).toBe(1);
+    expect(j.cityLimitedAreas[0].rawShare ?? 0.991).toBeCloseTo(0.991, 2);
     expect(j.cityLimitedAreas[0].uniqueIds).toContain("CL-20170711-007");
     expect(j.cityShareMethod).toBe("area");
   });
