@@ -148,6 +148,7 @@ import RegradeBanner from "./components/RegradeBanner.jsx";
 import View3dMount from "./components/View3dMount.jsx";   // NEW-1 (2026-11-11): the 3D viewer's three.js-free door (loading / failure screens, event seal)
 import View3dButton from "./components/View3dButton.jsx";   // NEW-2 (2026-11-11): the map's "3D" button — three-free, rendered only while `grOn`
 import ViewMenu from "./components/ViewMenu.jsx";
+import { topRowChipBox } from "./lib/topRowChip.js"; // one height for 3D · View · Imagery & Layers
 // NEW-4 (B366389 ×2) — the plan menu's icons, in the route-local stroke idiom. See components/icons.jsx.
 import { LockGlyph, LockCue } from "../../shared/ui/LockToggle.jsx";
 import { propsPanelTitle } from "./lib/propsPanelTitle.js";
@@ -23652,14 +23653,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               (the owner gate AND this plan's "Grade this plan"), whether or not the Grading panel is open. */}
           {grOn && (
             <div style={{ pointerEvents: "auto", display: "flex", ...(narrow ? { flex: "none" } : null) }}>
-              <View3dButton ready={!!(gradeSurface && gradeSurface.grid)} onOpen={() => setGrView3d(true)} pal={PAL} />
+              <View3dButton ready={!!(gradeSurface && gradeSurface.grid)} onOpen={() => setGrView3d(true)} pal={PAL} roomy={narrow || coarsePointer} />
             </div>
           )}
           <div style={{ pointerEvents: "auto", display: "flex", maxHeight: "100%", minHeight: 0, ...(narrow ? { flex: "none" } : null) }}>
             {/* NEW-1 — counts come from the MODEL (`els`, `parcels`, …), never from the draw sets:
                 a hidden group must still report how much it is hiding, or the menu becomes a mirror
                 of the canvas and can no longer say what to turn back on. */}
-            <ViewMenu open={viewMenuOpen} onToggle={() => setViewMenuOpen((o) => !o)} settings={settings}
+            <ViewMenu open={viewMenuOpen} roomy={narrow || coarsePointer} onToggle={() => setViewMenuOpen((o) => !o)} settings={settings}
               setSnap={setSnap} patchSettings={(patch) => setSettings((s) => ({ ...s, ...patch }))} pal={PAL}
               counts={{ els, parcels: parcels.length, markups: markups.length, measures: measures.length, callouts: callouts.length }}
               elementsReady={elementsReady}
@@ -23688,7 +23689,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               {!layersOpen && (
                 <button onClick={() => setLayersOpen(true)} aria-expanded={false} aria-label="Imagery & Layers — map data layers (flood, utilities, parcels, aerial…)"
                   title="Imagery & Layers — map data layers (flood, utilities, parcels, aerial…)" data-testid="layers-expand"
-                  style={{ display: "flex", alignItems: "center", gap: 7, width: "100%", padding: "8px 11px", border: "none", background: "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700 }}>
+                  style={{ display: "flex", alignItems: "center", gap: 7, width: "100%", ...topRowChipBox(narrow || coarsePointer), border: "none", background: "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700 }}>
                   <span aria-hidden style={{ color: PAL.accent, display: "flex" }}><LayersIcon size={16} /></span> Imagery &amp; Layers <span style={{ flex: 1 }} /> <span style={{ color: PAL.muted, fontWeight: 500 }}>▸</span>
                 </button>
               )}

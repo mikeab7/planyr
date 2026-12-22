@@ -58,6 +58,7 @@ import {
   isHidden, groupState, setVisible, setManyVisible, showAll, groupsFor, hiddenSummary,
 } from "../lib/contentVisibility.js";
 import { NO_AUTOFILL } from "../../../shared/ui/noAutofill.js";
+import { topRowChipBox } from "../lib/topRowChip.js";
 
 // Same 13px eye as the planner's per-overlay visibility toggle (B277) — redeclared here
 // because SitePlanner.jsx keeps its icons file-private and importing back from the
@@ -102,6 +103,7 @@ function GridNumInput({ value, min = 1, max = 1000, style, onCommit }) {
 
 export default function ViewMenu({
   open, onToggle, settings, setSnap, patchSettings, pal, counts, elementsReady = true,
+  roomy = false, // phone or touch: the header keeps its taller, easy-to-tap box (lib/topRowChip.js)
   // NEW-4 (2026-09-23) — placed reference overlays (PDF/DXF/image, incl. the pinned map
   // capture), so the same show/hide the Overlays rail tab already offers is reachable here
   // too. `overlays` is the site model's `sheetOverlays` array; `showAerial`/`onToggleAerial`
@@ -143,7 +145,7 @@ export default function ViewMenu({
     <div data-wheelscroll="1" style={{ width: open ? 232 : "auto", background: "var(--surface-overlay)", border: `1px solid ${pal.panelLine}`, borderRadius: RADIUS.md, boxShadow: "0 2px 10px rgba(28,25,20,0.16)", overflow: "hidden", display: "flex", flexDirection: "column", maxHeight: "100%", minHeight: 0 }}>
       <button data-testid="view-menu-btn" onClick={onToggle} aria-expanded={open}
         title="What's shown on this drawing — hide groups temporarily, plus grid & snap"
-        style={{ display: "flex", alignItems: "center", gap: 7, width: "100%", padding: "8px 11px", border: "none", background: "transparent", color: pal.ink, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700 }}>
+        style={{ display: "flex", alignItems: "center", gap: 7, width: "100%", ...topRowChipBox(roomy), border: "none", background: "transparent", color: pal.ink, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700 }}>
         <span style={{ color: summary ? "var(--warn-text)" : pal.accent, display: "inline-flex" }}>{summary ? <EyeOffIcon /> : <EyeIcon />}</span> View
         {/* ⛔ THE FILTERED-VIEW CHIP. The owner's requirement: "if something is hidden, the owner
             must be able to tell at a glance that he is looking at a filtered view rather than an
