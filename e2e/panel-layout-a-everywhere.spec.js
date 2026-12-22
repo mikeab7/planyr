@@ -30,8 +30,8 @@ const CASES = [
   { name: "count measurement", coll: "measures", id: "m-count", at: { x: 1500, y: 0 }, sel: '[data-measure="m-count"]', rec: { id: "m-count", mode: "count", pts: [{ x: 1450, y: 0 }, { x: 1500, y: 40 }, { x: 1550, y: 0 }], z: 1 }, sections: ["appearance", "size"], patterns: 0, title: "Count" },
   { name: "paving", coll: "els", id: "pv", at: { x: 2000, y: 0 }, sel: '[data-el-id="pv"]', rec: EL("pv", "paving", 2000, 0, 220, 120), sections: ["appearance", "size"], patterns: 0 },
   { name: "sidewalk", coll: "els", id: "sw", at: { x: 2500, y: 0 }, sel: '[data-el-id="sw"]', rec: EL("sw", "sidewalk", 2500, 0, 220, 20), sections: ["appearance", "size"], patterns: 0 },
-  { name: "trailer parking", coll: "els", id: "tr", at: { x: 3000, y: 0 }, sel: '[data-el-id="tr"]', rec: EL("tr", "trailer", 3000, 0, 220, 100), sections: ["appearance", "size"], patterns: 0 },
-  { name: "car parking", coll: "els", id: "pk", at: { x: 3500, y: 0 }, sel: '[data-el-id="pk"]', rec: EL("pk", "parking", 3500, 0, 220, 100), sections: ["size", "appearance"], patterns: 0 },
+  { name: "trailer parking", coll: "els", id: "tr", at: { x: 3000, y: 0 }, sel: '[data-el-id="tr"]', rec: EL("tr", "trailer", 3000, 0, 220, 100), sections: ["stalls", "size", "details", "appearance"], patterns: 0 },
+  { name: "car parking", coll: "els", id: "pk", at: { x: 3500, y: 0 }, sel: '[data-el-id="pk"]', rec: EL("pk", "parking", 3500, 0, 220, 100), sections: ["stalls", "size", "appearance"], patterns: 0 },
   { name: "building", coll: "els", id: "bl", at: { x: 4000, y: 0 }, sel: '[data-el-id="bl"]', rec: EL("bl", "building", 4000, 0, 300, 160, { dock: "cross", dockSide: "bottom" }), sections: [], patterns: 0, ownLayout: true },
   { name: "detention pond", coll: "els", id: "pd", at: { x: 4500, y: 0 }, sel: '[data-el-id="pd"]', rec: { id: "pd", type: "pond", rot: 0, z: 1, det: { role: "detention", depth: 8, slope: 3 }, points: ring(4500, 0, 240, 160) }, sections: [], patterns: 0, ownLayout: true },
   { name: "road", coll: "els", id: "rd", at: { x: 5500, y: 0 }, sel: '[data-el-id="rd"]', rec: EL("rd", "road", 5500, 0, 300, 40, { pts: [{ x: 5350, y: 0 }, { x: 5650, y: 0 }], travelW: 40, roadClass: "truck" }), sections: [], patterns: 0, ownLayout: true },
@@ -130,7 +130,8 @@ for (const theme of THEMES) {
         if (process.env.PANEL_SHOTS) await panel.screenshot({ path: `${process.env.PANEL_SHOTS}/${theme}-default-${c.id}.png` });
         if (c.title) await expect(page.getByTestId("props-panel-title")).toHaveText(c.title);
         if (!c.ownLayout && c.sections.length) expect(r.sections.map((s) => s[0]), `${c.name} sections`).toEqual(c.sections);
-        if (c.name === "car parking") expect(r.sections.map((s) => s[1])).toEqual(["Size & position", "Appearance"]);
+        // the car parking panel is its own approved layout (owner 2026-12-22, #81): Stalls · Overall · Appearance, like trailer parking
+        if (c.name === "car parking") expect(r.sections.map((s) => s[1].replace(/Set as (standard|default).*$/, "").trim())).toEqual(["Stalls", "Overall", "Appearance"]);
         if (c.name === "road") {
           // the owner-approved road panel keeps its order: the Road / Cross-section / Label sections first, Appearance after them
           expect(r.sections.map((s) => s[0])).toEqual(["appearance"]);

@@ -536,6 +536,7 @@ import { MultiPropsInspector } from "./components/MultiPropsInspector.jsx";
 import { selectionKinds, fieldsFor, applyBulk, stallTotals } from "./lib/multiProps.js";
 import { BuildingInspectorHeader, RoadInspectorHeader } from "./components/InspectorHeaders.jsx";
 import { TrailerPanel } from "./components/TrailerPanel.jsx";
+import { CarParkingPanel } from "./components/CarParkingPanel.jsx";
 import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trailerStallDepthOf } from "./lib/trailerPanel.js";
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
 import { useDrainageCheck } from "./lib/useDrainageCheck.js";
@@ -19699,6 +19700,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // NEW-3 — the generic element "Appearance" section's one body and its one condition (see the two call sites in the inspector).
   // 2026-12-16 — a rectangular trailer row draws its Appearance INSIDE TrailerPanel (at the bottom), not above it.
   const trailerPanelOn = !multiStyleable && !!selEl && selEl.type === "trailer" && !selEl.points;
+  const carParkPanelOn = !multiStyleable && !!selEl && selEl.type === "parking" && (!selEl.points || !!selEl.footEdit);
   const elAppearanceOn = !multiStyleable && !!selEl && !!curStyle && selEl.type !== "pond" && !bldgPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit));
   const renderElAppearance = () => (
     <Section title={null}>
@@ -21017,8 +21019,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   }, [els, settings, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts, hiddenGroups]);
   // Total car / trailer stalls across the selected fields, via the same counters the single panel and the on-plan label use.
   const multiStalls = multiKinds && multiKinds.members.length > 1 ? stallTotals(multiKinds.members, {
-    carCount: (el) => { const pc = cfgOf(el); if (el.points) return { count: estStalls(polyArea(el.points), settings), est: true }; return { count: ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || carStalls(el.w, el.h, pc)).count }; },
-    trailerCount: (el) => { const tc = cfgOf(el); return el.points ? { count: estTrailers(polyArea(el.points), tc), est: true } : { count: ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || trailerStalls(el.w, el.h, tc)).count }; },
+    carCount: (el) => {
+      const pc = cfgOf(el);
+      if (el.points) { const a = polyArea(el.points); return { count: estStalls(a, settings), est: true, area: a, rows: null }; }
+      return { count: ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || carStalls(el.w, el.h, pc)).count, area: el.w * el.h, rows: parkRowsForDepth(el.h, pc.stallDepth, pc.aisle) };
+    },
+    trailerCount: (el) => {
+      const tc = cfgOf(el);
+      if (el.points) { const a = polyArea(el.points); return { count: estTrailers(a, tc), est: true, area: a, rows: null }; }
+      return { count: ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || trailerStalls(el.w, el.h, tc)).count, area: el.w * el.h, rows: trailerShape(el, tc, Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60).rows };
+    },
   }) : null;
   const multiStallsShown = !!(multiStalls && (multiStalls.car || multiStalls.trailer));
   /* NEW-1 (B1783376 ×3) — the cluster's OUTLINE is one path in the WIDEST road's style, but each road's face-of-curb stripes are drawn in that road's OWN (this
@@ -24380,7 +24390,21 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                  with the whole sheet's width of dead air between the two. */
               [data-bottom-sheet="properties"] [data-field-group] { justify-content: flex-start !important; }
               /* NEW-1 — the desktop value column is a fixed compact width; the sheet's steppers are touch-sized, so its ceiling is higher (a phone-width sheet still fits: the grid is minmax(0, W) and shrinks). */
-              [data-bottom-sheet="properties"] { --prop-value-w: 136px; }`}</style>
+              [data-bottom-sheet="properties"] { --prop-value-w: 136px; }
+              /* 2026-12-22 (#81) — a BOXED number (NumberBox, the trailer / car parking panels) is a fixed-height frame around its
+                 input: the blanket touch floor above made the input taller than its frame, so the digits were cut off on a phone.
+                 The frame grows to the touch height instead, its input fills it, and its ▲▼ stay stacked inside the frame. */
+              [data-bottom-sheet="properties"] [data-numbox] { height: var(--control-h-touch) !important; }
+              [data-bottom-sheet="properties"] [data-numbox] input { min-height: 0; }
+              [data-bottom-sheet="properties"] [data-numbox] [data-num-stepper] { flex-direction: column !important; gap: 0 !important; width: 28px !important; align-self: stretch; }
+              [data-bottom-sheet="properties"] [data-numbox] [data-num-stepper] button { min-height: 0; min-width: 0; flex: 1 1 0; }
+              /* the top row's Rows − / + squares: touch-sized on a phone (the 22 px square is the desktop size) */
+              [data-bottom-sheet="properties"] { --stat-step: 32px; }
+              /* …and in those panels' rows: a little air between touch-height boxes, and a Stalls | Aisle / 6″ | 12″ switch grows to the
+                 touch height as one piece (its segments no longer spill out of a desktop-height frame). */
+              [data-bottom-sheet="properties"] [data-panel-row] { padding: 2px 0; }
+              [data-bottom-sheet="properties"] [data-panel-row] [role="group"] { height: var(--control-h-touch) !important; }
+              [data-bottom-sheet="properties"] [data-panel-row] [role="group"] > button { min-height: 0; }`}</style>
             <div data-testid="properties-sheet-handle" onPointerDown={onSheetHandlePointerDown} onPointerMove={onSheetHandlePointerMove} onPointerUp={endSheetHandleDrag} onPointerCancel={endSheetHandleDrag}
               style={{ flex: "0 0 auto", display: "flex", justifyContent: "center", alignItems: "center", height: CONTROL_H.touch, cursor: "grab", touchAction: "none" }}>
               <span aria-hidden="true" style={{ width: 36, height: 4, borderRadius: RADIUS.pill, background: "var(--border-strong)" }} />
@@ -24460,6 +24484,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 re-arm in isDoubleTap is deliberately generous) and misfire as another double-tap. */}
             {/* 2026-12-16 — the trailer parking panel's ONE way to its Standards (it replaces the "Standards ↗" links that used to
                 sit through the panel), beside ✕ as in the approved car-parking direction. */}
+            {/* 2026-12-22 — the car parking panel's ONE way to its Standards (replaces its old basis line + "Standards ↗"), constraint #81. */}
+            {carParkPanelOn && <button type="button" data-testid="parking-standards" style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: FONT_SIZE.display, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }}
+              title="Standards for new parking (stall size, aisle, colours)" aria-label="Parking standards" onClick={(e) => { e.stopPropagation(); jumpToStandards("parking"); }}>⚙</button>}
             {trailerPanelOn && <button type="button" data-testid="trailer-standards" style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: FONT_SIZE.display, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }}
               title="Standards for new trailer parking (stall size, drive lane, colours)" aria-label="Trailer parking standards" onClick={(e) => { e.stopPropagation(); jumpToStandards("trailers"); }}>⚙</button>}
             {(!narrow || !propsTab) && <button style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: 13, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }} title="Close (the element stays selected; double-click it to reopen) — Esc" aria-label="Close properties" onClick={(e) => { e.stopPropagation(); closeInspector(); }}>✕</button>}
@@ -24658,203 +24685,102 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               {(!selEl.points || selEl.footEdit) ? (
                 <>
                   {selEl.type === "parking" ? (() => {
-                    // B1790016/B1790017 (NEW-1/NEW-2) — the car-parking spec sheet. Replaces the generic
-                    // Width/Depth/Rotation fallback, the old Parking-layout group, the Footprint/Stalls
-                    // readout, Pad elevation, Grading/ADA, and the shared Properties/colors Section for
-                    // THIS type only — every other type still renders through the branches below.
+                    // Car parking Properties (owner 2026-12-22, round 3 "ship everything else"; constraint #81): the presentational
+                    // CarParkingPanel, same layout as TrailerPanel. Every number is computed here and every change goes through the
+                    // planner's own writers (setParkCfg, growParking, resizeSelEl, rotateSelTo…), so history and sync are unchanged.
                     const pc = cfgOf(selEl);
                     const area = selEl.w * selEl.h;
                     const stallsInfo = carStalls(selEl.w, selEl.h, pc);
                     const parkClipOf = roadNet.stallClips ? roadNet.stallClips.get(selEl.id) : null;   // NEW-1 — the stalls a drive takes (lib/parkingApproach.js) leave the count
                     const rows = parkRowsForDepth(selEl.h, pc.stallDepth, pc.aisle);
-                    const mod = 2 * pc.stallDepth + pc.aisle;
                     const flipNoOp = parkFlipIsNoOp(selEl.h, pc.stallDepth, pc.aisle);
                     const host = selEl.attachedTo ? els.find((x) => x.id === selEl.attachedTo && !x.points) : null;
                     const hostBuilding = host && host.type === "building" ? host : null;
                     const hostLabel = hostBuilding ? ((hostBuilding.name && hostBuilding.name.trim()) || `Building ${buildingNumbers(els).get(hostBuilding.id)}`) : null;
-                    const refCaption = hostBuilding && selEl.sideParkSide
-                      ? `Against ${hostLabel}'s ${selEl.sideParkSide} wall.`
-                      : hostBuilding
-                        ? `Against ${hostLabel}.`
-                        : "This field's own near edge — where the first stall row sits.";
                     const setFlip = (v) => { pushHistory(); setEls((a) => a.map((x) => x.id === selEl.id ? { ...x, cfg: { ...(x.cfg || {}), flipDepth: v } } : x)); };
-
-                    const UNIT_W = 24;
-                    const specNum = { ...numInput, width: 56, textAlign: "right" };
-                    const specHead = (label, actions) => (
-                      <div data-panel-section={label === "Appearance" ? "appearance" : label === "Size & position" ? "size" : undefined} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, margin: "16px 0 7px", paddingBottom: 4, borderBottom: `1px solid ${PAL.panelLine}` }}>
-                        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: PAL.ink }}>{label}</span>
-                        {actions && <span style={{ display: "flex", gap: 10 }}>{actions}</span>}
-                      </div>
-                    );
-                    const specAction = (label, onClick, title) => <button key={label} style={linkBtn} title={title} onClick={onClick}>{label}</button>;
-                    const specRow = (label, node, unit, title) => (
-                      <div data-field-group="1" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }} title={title}>
-                        <span style={{ fontSize: 11.5, color: PAL.muted, flex: 1, minWidth: 0 }}>{label}</span>
-                        <span style={{ display: "flex", justifyContent: "flex-end", minWidth: 0 }}>{node}</span>
-                        <span style={{ width: UNIT_W, flex: "0 0 auto", fontSize: 10.5, color: PAL.muted, textAlign: "left" }}>{unit || ""}</span>
-                      </div>
-                    );
-                    const statCol = (label, value) => (
-                      <div style={{ flex: 1, textAlign: "center", minWidth: 0 }}>
-                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: PAL.muted, marginBottom: 3 }}>{label}</div>
-                        <div style={{ fontSize: 15, fontWeight: 700, color: PAL.ink, fontFamily: NUM_FONT, fontVariantNumeric: TABULAR_NUMS, lineHeight: 1.1 }}>{value}</div>
-                      </div>
-                    );
-                    const basisLine = `${f0(pc.stallW)}′×${f0(pc.stallDepth)}′ ${pc.parkAngle}°, ${f0(pc.aisle)}′ aisle · ${rows} row${rows === 1 ? "" : "s"}`;
-
+                    // Parking islands (owner pick 2026-12-16, layout B "Pick the kind"; constraint #72): MANUAL ONLY. None by default on every
+                    // field; nothing reads a city rule. One box whose label and unit follow the kind, an ends checkbox, and a readout.
+                    const isl = islandSpec(pc);
+                    const writeIslands = (next) => { pushHistory(); setEls((a) => a.map((x) => x.id === selEl.id ? { ...x, cfg: { ...(x.cfg || {}), islands: next || undefined } } : x)); };
+                    const nIsl = stallsInfo.islands ? stallsInfo.islands.size * stallsInfo.bands.length : 0;
+                    const islSf = islandAreaOf(stallsInfo);
+                    const g = selEl.grading || {};
+                    const clsId = classifyGradeElement({ type: "parking", dockStack: null, accessible: !!g.accessible });
+                    const rule = clsId ? GRADING_RULES[clsId] : null;
                     return (
-                      <>
-                        <div style={{ paddingTop: 2, marginBottom: 2 }}>
-                          <div style={{ display: "flex" }}>
-                            {statCol("Stalls", f0(parkClipOf && parkClipOf.count != null ? parkClipOf.count : stallsInfo.count))}
-                            {statCol("Footprint", `${f0(area)} SF`)}
-                            {statCol("Acres", f2(area / SQFT_PER_ACRE))}
-                          </div>
-                          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginTop: 6, fontSize: 10.5, color: PAL.muted }}>
-                            <span>{basisLine}</span>
-                            <button style={linkBtn} title="Plan standards for new parking — stall size, aisle, angle" onClick={() => jumpToStandards("parking")}>Standards ↗</button>
-                          </div>
-                        </div>
-
-                        {specHead("Size & position")}
-                        {specRow("Width", <NumInput style={specNum} value={Math.round(selEl.w)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={(n) => resizeSelEl({ w: n })} />, "ft")}
-                        {specRow("Depth", <NumInput style={specNum} value={Math.round(selEl.h)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={(n) => resizeSelEl({ h: n })} />, "ft")}
-                        {specRow("Rotation", <RotationStepper value={selEl.rot || 0} disabled={!!selEl.locked} disabledReason="Unlock this element to rotate it"
-                          onCommit={(deg) => rotateSelTo(deg)} onStep={(d) => rotateSelTo(normalizeDeg((selEl.rot || 0) + d))} style={{ justifyContent: "flex-end" }} />, "")}
-
-                        {specHead("Parking layout", [specAction("Set as standard", () => {
-                          setSettings((s) => ({ ...s, stallW: pc.stallW, stallDepth: pc.stallDepth, aisle: pc.aisle }));
-                          flashWarn("Saved to Standards — new parking starts with this stall width, depth & aisle.", 4000);
-                        }, "Make this field's stall width, stall depth & drive aisle the plan standard for new parking")])}
-                        {specRow("Stall depth", <NumInput style={specNum} value={pc.stallDepth} min={8} onCommit={(n) => setParkCfg(selEl, { stallDepth: n })} />, "ft")}
-                        {specRow("Stall width", <NumInput style={specNum} value={pc.stallW} min={6} onCommit={(n) => setParkCfg(selEl, { stallW: n })} />, "ft")}
-                        {specRow("Drive aisle", <NumInput style={specNum} value={pc.aisle} min={0} onCommit={(n) => setParkCfg(selEl, { aisle: n })} />, "ft")}
-                        {rows >= 2 && specRow("Module", <span style={{ fontFamily: NUM_FONT, fontVariantNumeric: TABULAR_NUMS, fontSize: 12, color: PAL.ink, fontWeight: 600 }}>{f0(pc.stallDepth)}′+{f0(pc.aisle)}′+{f0(pc.stallDepth)}′={f0(mod)}′</span>, "",
-                          "Row + aisle + row — the double-loaded module this field's depth is built from")}
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
-                          <span style={{ fontSize: 11.5, color: PAL.muted }}>Stall rows</span>
-                          <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <button style={spinBtn} onClick={() => growParking(selEl, -1)} title="Remove one row">−</button>
-                            <span style={{ minWidth: 20, textAlign: "center", fontFamily: NUM_FONT, fontVariantNumeric: TABULAR_NUMS, fontSize: 12, color: PAL.ink, fontWeight: 650 }}>{rows}</span>
-                            <button style={spinBtn} onClick={() => growParking(selEl, 1)} title="Add one row">＋</button>
-                          </span>
-                        </div>
-                        {explodePiecesOf(selEl).length >= 2 &&
-                          <button data-testid="split-parking" title="Explode this field into its individual stall rows + drive aisles" style={{ ...chip, width: "100%", marginTop: 2, marginBottom: 6 }} onClick={() => splitParkingRows(selEl)}>Split rows/aisles</button>}
-                        {/* Parking islands (owner pick 2026-12-16, layout B "Pick the kind"; constraint #72): MANUAL ONLY. None by default on every field; nothing
-                            reads a city rule. One box whose label and unit follow the kind, an ends checkbox, and a readout so the owner checks a code himself. */}
-                        {(() => {
-                          const isl = islandSpec(pc);
-                          const kind = isl ? isl.kind : "none";
-                          const writeIslands = (next) => { pushHistory(); setEls((a) => a.map((x) => x.id === selEl.id ? { ...x, cfg: { ...(x.cfg || {}), islands: next || undefined } } : x)); };
-                          const onKind = (k) => {
+                      <CarParkingPanel
+                        key={selEl.id}
+                        stats={{
+                          count: parkClipOf && parkClipOf.count != null ? parkClipOf.count : stallsInfo.count,
+                          areaSf: area, rows,
+                          // a piece of a SPLIT stack is one row deep but "−" still peels the stack's outermost piece (growParking), so it stays live there
+                          minRows: (() => {
+                            if (selEl.attachedTo && selEl.sideParkSide && host && sideParkPadsOn(host, selEl.sideParkSide).length > 1) return 0;
+                            if (!selEl.attachedTo && freeParkStack(selEl, els).length > 1) return 0;
+                            return 1;
+                          })(),
+                          onRows: (n) => growParking(selEl, n - rows),
+                        }}
+                        stalls={{
+                          stallDepth: pc.stallDepth, stallW: pc.stallW, aisle: pc.aisle,
+                          onStallDepth: (n) => setParkCfg(selEl, { stallDepth: n }),
+                          onStallW: (n) => setParkCfg(selEl, { stallW: n }),
+                          onAisle: (n) => setParkCfg(selEl, { aisle: n }),
+                          onSetStandard: () => {
+                            setSettings((st) => ({ ...st, stallW: pc.stallW, stallDepth: pc.stallDepth, aisle: pc.aisle }));
+                            flashWarn("Saved to Standards — new parking starts with this stall width, depth & aisle.", 4000);
+                          },
+                        }}
+                        nearEdge={{
+                          label: hostBuilding ? "Next to building" : "Near edge",
+                          where: hostBuilding ? `against ${hostLabel}` : "along this lot's near edge",
+                          title: hostBuilding ? `What sits against ${hostLabel}` : "What sits along this lot's near edge, where the first stall row starts",
+                          flipped: !!pc.flipDepth, onChange: setFlip,
+                          disabled: flipNoOp, disabledReason: "Stall rows on both edges — nothing to swap at this depth.",
+                        }}
+                        islands={{
+                          kind: isl ? isl.kind : "none", value: isl ? isl.value : null, ends: isl ? isl.ends : true,
+                          count: nIsl, sf: islSf, pctOfLot: area > 0 ? ((islSf / area) * 100).toFixed(1) : "0.0",
+                          onKind: (k) => {
                             if (k === "none") return writeIslands(null);
                             const prev = (selEl.cfg && selEl.cfg.islands) || {};
                             writeIslands({ ...prev, kind: k, value: prev.kind === k ? prev.value : ISLAND_KIND_DEFAULT[k], ends: prev.ends !== false });
-                          };
-                          const lab = { spacing: ["Most stalls in a run", ""], perRow: ["Islands per row", ""], percent: ["Islands as % of lot", "%"] }[kind];
-                          const nIsl = stallsInfo.islands ? stallsInfo.islands.size * stallsInfo.bands.length : 0;
-                          const islSf = islandAreaOf(stallsInfo);
-                          return (
-                            <>
-                              <div data-field-group="1" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                                <span style={{ fontSize: 11.5, color: PAL.muted, flex: 1, minWidth: 0 }}>Islands</span>
-                                <select data-testid="park-islands-kind" aria-label="Parking islands" style={{ ...ROAD_SELECT_STYLE, width: "auto", flex: "0 1 190px" }} value={kind} onChange={(e) => onKind(e.target.value)}>
-                                  <option value="none">None</option>
-                                  <option value="spacing">Stalls between islands</option>
-                                  <option value="perRow">Islands per row</option>
-                                  <option value="percent">% of lot as islands</option>
-                                </select>
-                                <span style={{ width: UNIT_W, flex: "0 0 auto" }} />
-                              </div>
-                              {isl && specRow(lab[0], <NumInput testid="park-islands-value" ariaLabel="Island setting" style={specNum} value={isl.value} min={kind === "percent" ? 0.1 : 1} max={kind === "percent" ? 50 : 500} step={kind === "percent" ? 0.5 : 1}
-                                onCommit={(n) => { if (Number.isFinite(n) && n > 0) writeIslands({ ...selEl.cfg.islands, value: n }); }} />, lab[1])}
-                              {isl && (
-                                <label style={{ display: "flex", gap: 6, fontSize: 11.5, color: PAL.ink, cursor: "pointer", marginBottom: 6 }}>
-                                  <input type="checkbox" data-testid="park-islands-ends" checked={isl.ends} onChange={(ev) => writeIslands({ ...selEl.cfg.islands, ends: ev.target.checked })} /> Island at each row end
-                                </label>
-                              )}
-                              {isl && (
-                                <div data-testid="park-islands-readout" style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11, color: PAL.ink, marginBottom: 8, fontVariantNumeric: TABULAR_NUMS }}>
-                                  <span><b>{f0(nIsl)}</b> island{nIsl === 1 ? "" : "s"} · <b>{f0(islSf)}</b> SF</span>
-                                  <span><b>{area > 0 ? ((islSf / area) * 100).toFixed(1) : "0.0"}%</b> of lot</span>
-                                </div>
-                              )}
-                            </>
-                          );
-                        })()}
-                        <div style={{ marginTop: 4, marginBottom: 2 }}>
-                          <div style={{ fontSize: 11.5, color: PAL.ink, marginBottom: 2 }}>Aisle side</div>
-                          <div style={{ fontSize: 10.5, color: PAL.muted, marginBottom: 6 }}>{refCaption}</div>
-                          <div style={{ display: "flex", gap: 8 }}>
-                            {/* NEW-2 (B1790017 amendment) — flipNoOp disables both cards; disabledReason
-                                puts the SAME reason on the cards' own hover title (LOUD-FAILURE was
-                                previously satisfied only by the paragraph below, never by the controls
-                                themselves — a mouse/keyboard user pointed straight at a dead control got
-                                no explanation from it). */}
-                            <AisleSideCard pal={PAL} flipped={false} active={!pc.flipDepth} disabled={flipNoOp} disabledReason="Stall rows on both edges — nothing to swap at this depth." stallDepth={pc.stallDepth} aisle={pc.aisle}
-                              label="Stalls first" sub="Aisle outboard" onClick={() => setFlip(false)} />
-                            <AisleSideCard pal={PAL} flipped={true} active={!!pc.flipDepth} disabled={flipNoOp} disabledReason="Stall rows on both edges — nothing to swap at this depth." stallDepth={pc.stallDepth} aisle={pc.aisle}
-                              label="Aisle first" sub="Stalls outboard" onClick={() => setFlip(true)} />
-                          </div>
-                          {flipNoOp && <div style={{ fontSize: 10.5, color: PAL.muted, marginTop: 5, lineHeight: 1.4 }}>This field's depth is a whole number of stall+aisle modules, so both outer edges are already stall rows — flipping wouldn't change anything.</div>}
-                        </div>
-
-                        {specHead("Grading and elevation")}
-                        {(() => {
-                          const fmS = settings.floodMitigation || {};
-                          const drop = Number.isFinite(fmS.dockDropFt) ? fmS.dockDropFt : 4;
-                          const auto = effectivePadElev({ ...selEl, padElevFt: null }, { padFfeFt: Number.isFinite(fmS.padFfeFt) ? fmS.padFfeFt : null, dockDropFt: drop });
-                          const g = selEl.grading || {};
-                          const clsId = classifyGradeElement({ type: "parking", dockStack: null, accessible: !!g.accessible });
-                          const rule = clsId ? GRADING_RULES[clsId] : null;
-                          return (
-                            <>
-                              <label style={{ display: "flex", gap: 6, fontSize: 11.5, color: PAL.ink, cursor: "pointer", marginBottom: 6 }}
-                                title="ADA/TAS §502.4 caps accessible stalls AND their access aisles at 2.0% (1:48) in every direction — a LEGAL requirement. Tagging this field grades and checks it at that cap.">
-                                <input type="checkbox" checked={!!g.accessible} onChange={(ev) => { pushHistory(); setSelEl({ grading: { ...g, accessible: ev.target.checked } }); }} /> Accessible (ADA) parking
-                              </label>
-                              {specRow("Pad elev.", <span style={ROW6}>
-                                <NumInput allowClear style={specNum} value={selEl.padElevFt ?? ""} placeholder={auto != null ? `auto ${f1(auto)}` : "auto"} onCommit={(n) => { pushHistory(); setSelEl({ padElevFt: Number.isFinite(n) ? n : null }); }} />
-                                {selEl.padElevFt != null && <button style={chipSm} title="Back to automatic (slab FF, dock zones minus the dock drop)" onClick={() => { pushHistory(); setSelEl({ padElevFt: null }); }}>Auto</button>}
-                              </span>, "ft", "Feet above sea level (NAVD88)")}
-                              <div style={{ fontSize: 10, color: PAL.muted, lineHeight: 1.4, marginTop: -2, marginBottom: 8 }}>Feeds the floodplain-mitigation fill screen; blank = the plan's pad FFE.</div>
-                              {specRow("Grading slope", <span style={ROW6}>
-                                <NumInput allowClear style={specNum} value={g.slopePct ?? ""} min={0}
-                                  placeholder={rule ? `auto ${gradingChipLabel(rule).split(" — ")[0]}` : "auto"}
-                                  onCommit={(n) => { pushHistory(); setSelEl({ grading: { ...g, slopePct: Number.isFinite(n) ? n : null } }); }} />
-                                {g.slopePct != null && <button style={chipSm} title="Back to automatic (the class band)" onClick={() => { pushHistory(); setSelEl({ grading: { ...g, slopePct: null } }); }}>Auto</button>}
-                              </span>, "%")}
-                              <div style={{ fontSize: 10, color: PAL.muted, lineHeight: 1.4, marginTop: -2 }}>
-                                {rule ? `${rule.label}: ${gradingChipLabel(rule)}. ` : ""}Feeds the auto-graded surface (Yield → Earthwork).
-                              </div>
-                            </>
-                          );
-                        })()}
-
-                        {curStyle && (<>
-                          {specHead("Appearance", [
-                            specAction("Set as default", setStyleDefault, `Use these colors for every new ${(TYPE[selEl.type]?.label || "Element")}`),
-                            specAction("Reset", clearElStyle, "Revert this element to the type default"),
-                          ])}
-                          <PairedFieldHead left="Outline" right="Fill" />
-                          <PairedField label="Colour"
-                            left={<span style={ROW6}><ColorField value={toHex6(curStyle.stroke)} {...colorCtl((v) => setSelEl({ stroke: v }))} seed={COLOR_SEED} title="Outline color" /></span>}
-                            right={<span style={ROW6}><ColorField value={toHex6(curStyle.fill)} {...colorCtl((v) => setSelEl({ fill: v }))} seed={COLOR_SEED} title="Fill color" /></span>}
-                          />
-                          <PairedField label="Opacity" left={strokeOpacityCell} right={fillOpacityCell} />
-                          {strokeWidthRow}
-                          <div style={{ fontSize: 10.5, color: PAL.muted, marginTop: 6 }}>
-                            New parking elements start from <button style={linkBtn} onClick={() => jumpToStandards("colors")}>Standards → Colors ↗</button>
-                          </div>
-                        </>)}
-
-                        <div style={{ display: "flex", gap: 6, marginTop: 14, paddingTop: 10, borderTop: `1px solid ${PAL.panelLine}` }}>
-                          <button style={chip} onClick={() => toggleLock(selEl.id)} title="Pin in place: prevents accidental moves/edits">{selEl.locked ? "📌 Unpin" : "📌 Pin"}</button>
-                          <button style={{ ...chip, color: PAL.danger }} onClick={() => deleteSel(null, { entry: "panel:element" })}>Delete element</button>
-                        </div>
-                      </>
+                          },
+                          onValue: (n) => writeIslands({ ...selEl.cfg.islands, value: n }),
+                          onEnds: (v) => writeIslands({ ...selEl.cfg.islands, ends: v }),
+                        }}
+                        overall={{
+                          length: selEl.w, width: selEl.h,
+                          onLength: (n) => resizeSelEl({ w: n }),
+                          onWidth: (n) => resizeSelEl({ h: n }),
+                          rotation: { value: selEl.rot || 0, disabled: !!selEl.locked, onCommit: (deg) => rotateSelTo(deg) },
+                        }}
+                        grade={{
+                          slope: g.slopePct ?? null, slopeAuto: rule ? gradingChipLabel(rule).split(" — ")[0] : null,
+                          onSlope: (v) => { pushHistory(); setSelEl({ grading: { ...g, slopePct: v } }); },
+                          elevation: selEl.padElevFt ?? null,
+                          onElevation: (v) => { pushHistory(); setSelEl({ padElevFt: v }); },
+                          accessible: !!g.accessible,
+                          onAccessible: (v) => { pushHistory(); setSelEl({ grading: { ...g, accessible: v } }); },
+                        }}
+                        appearance={{
+                          onSetDefault: setStyleDefault, onReset: clearElStyle,
+                          body: curStyle ? (<>
+                            <PairedFieldHead left="Outline" right="Fill" />
+                            <PairedField label="Colour"
+                              left={<span style={ROW6}><ColorField value={toHex6(curStyle.stroke)} {...colorCtl((v) => setSelEl({ stroke: v }))} seed={COLOR_SEED} title="Outline color" /></span>}
+                              right={<span style={ROW6}><ColorField value={toHex6(curStyle.fill)} {...colorCtl((v) => setSelEl({ fill: v }))} seed={COLOR_SEED} title="Fill color" /></span>}
+                            />
+                            <PairedField label="Opacity" left={strokeOpacityCell} right={fillOpacityCell} />
+                            {strokeWidthRow}
+                          </>) : null,
+                        }}
+                        footer={{
+                          pinned: !!selEl.locked, onPin: () => toggleLock(selEl.id),
+                          onSplit: explodePiecesOf(selEl).length >= 2 ? () => splitParkingRows(selEl) : null,
+                          onDelete: () => deleteSel(null, { entry: "panel:element" }),
+                        }}
+                      />
                     );
                   })() : selEl.type === "road" ? (() => {
                     // Road-panel redesign (NEW-1) — Road · Cross-section · Label · (Intersection), each a <Collapse>,
