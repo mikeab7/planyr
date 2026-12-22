@@ -82,7 +82,7 @@
     },
     "siteRouteChunks": {
       "ceiling": 50,
-      "target": 49,
+      "target": 50,
       "measured": 14,
       "unit": "chunks",
       "what": "How many JS chunks a plain Site route pulls.",
