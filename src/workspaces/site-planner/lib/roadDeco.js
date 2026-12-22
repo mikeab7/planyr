@@ -9,7 +9,10 @@
  * outline, lateral end cuts, and the road's own end caps.
  *
  * Pure: world feet in / out. */
+import { pointInRing } from "./ringMath.js";
+
 const BEHIND_FT = 400;   // a per-tangent stripe cut runs from its tangent point right on past the junction (the stripe has no business beyond its own return)
+const WELD_REACH_FT = 1.5; // two road ends this close are the same point
 const MARGIN_FT = 4;     // lateral overshoot of a cut past the strip (the clipper difference only needs it to cover the strip's width)
 const unit = (v) => { const L = Math.hypot(v.x, v.y) || 1; return { x: v.x / L, y: v.y / L }; };
 const dot = (a, b) => a.x * b.x + a.y * b.y;
@@ -25,7 +28,7 @@ function bar(from, u, len, half) {
  *  `all` is every cut (side-road end cuts + the through road's full-width throat cut) — what band fills and texture honour.
  *  `side` is only the SIDE road's own stripe cuts — one half-width bar per return, each ending exactly at ITS tangent point — what its face-of-curb stripes honour (a through
  *  road's FAR curb stripe runs on across the mouth). */
-export function junctionMouthCuts({ teeJunctions = [], driveJunctions = [], byId }) {
+export function junctionMouthCuts({ teeJunctions = [], driveJunctions = [], weldJunctions = [], halfOf = () => 0, byId }) {
   const cuts = new Map(), side = new Map();
   const add = (id, ring) => {
     if (!byId.has(id)) return;
@@ -58,7 +61,10 @@ export function junctionMouthCuts({ teeJunctions = [], driveJunctions = [], byId
         cut = Math.max(cut, dot({ x: tan.x - tj.T.x, y: tan.y - tj.T.y }, g.sideU));
       }
       cut = Math.max(cut, g.halfG || 0);
-      add(tj.sideId, bar({ x: tj.T.x - g.sideU.x * 2, y: tj.T.y - g.sideU.y * 2 }, g.sideU, cut + 2, (g.halfS || 0) + MARGIN_FT));
+      /* The side road is STORED to its end point, but a joint on a long curve is built on the curve as DRAWN, up to tens of feet short of it: the cut starts behind
+       * that stored end, or the last piece of centre line is left lying in the through road's lanes. */
+      const ends = byId.get(tj.sideId).pts || [], back = 2 + (ends.length ? Math.min(...[ends[0], ends[ends.length - 1]].map((p) => Math.hypot(p.x - tj.T.x, p.y - tj.T.y))) : 0);
+      add(tj.sideId, bar({ x: tj.T.x - g.sideU.x * back, y: tj.T.y - g.sideU.y * back }, g.sideU, cut + back, (g.halfS || 0) + MARGIN_FT));
       addTangentCuts(tj.sideId, tj.T, g.sideU, (g.gaps || []).filter((gap) => gap.a === 2 || gap.b === 2).map((gap) => (gap.a === 2 ? gap.tanA : gap.tanB)), (g.halfS || 0) + MARGIN_FT);
     }
     // THROUGH road: the whole width across the throat span
@@ -81,6 +87,27 @@ export function junctionMouthCuts({ teeJunctions = [], driveJunctions = [], byId
     for (const tan of (dj.geom && dj.geom.sideTangents) || []) cut = Math.max(cut, dot({ x: tan.x - dj.junctionPt.x, y: tan.y - dj.junctionPt.y }, dj.sideU));
     add(dj.sideId, bar({ x: dj.junctionPt.x - dj.sideU.x * 2, y: dj.junctionPt.y - dj.sideU.y * 2 }, dj.sideU, cut + 2, (dj.halfS || 0) + MARGIN_FT));
     addTangentCuts(dj.sideId, dj.junctionPt, dj.sideU, (dj.geom && dj.geom.sideTangents) || [], (dj.halfS || 0) + MARGIN_FT);
+  }
+  /* 2026-12-22 — THREE OR MORE road ends meeting at one point are an intersection too: each arm's decoration ends where it reaches the paving of the arms
+   * crossing it, so no lane line runs on into another's. (Two ends meeting is one road going on, and its lines run through.) */
+  for (const wj of weldJunctions) {
+    const arms = [];
+    for (const id of new Set(wj.ids)) {
+      const r = byId.get(id);
+      if (!r) continue;
+      for (const [i, j] of [[0, 1], [r.pts.length - 1, r.pts.length - 2]]) {
+        if (Math.hypot(r.pts[i].x - wj.P.x, r.pts[i].y - wj.P.y) <= WELD_REACH_FT) arms.push({ id, half: halfOf(r), u: unit({ x: r.pts[j].x - r.pts[i].x, y: r.pts[j].y - r.pts[i].y }) });
+      }
+    }
+    if (arms.length < 3) continue;
+    for (const a of arms) {
+      let cut = 0;
+      for (const b of arms) {
+        const sin = Math.abs(a.u.x * b.u.y - a.u.y * b.u.x);
+        if (b !== a && sin > 0.3) cut = Math.max(cut, (b.half + a.half * Math.abs(dot(a.u, b.u))) / sin);
+      }
+      if (cut > 0) add(a.id, bar({ x: wj.P.x - a.u.x * 2, y: wj.P.y - a.u.y * 2 }, a.u, cut + 2, a.half + MARGIN_FT));
+    }
   }
   return { all: cuts, side };
 }
@@ -132,7 +159,31 @@ export function trimPolylineOutsideRings(line, rings) {
   if (!Array.isArray(line) || line.length < 2) return [];
   const cut = (rings || []).filter((r) => Array.isArray(r) && r.length >= 3);
   if (!cut.length) return [line];
-  const inside = (p) => cut.some((r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i].y > p.y) !== (r[j].y > p.y) && p.x < ((r[j].x - r[i].x) * (p.y - r[i].y)) / (r[j].y - r[i].y) + r[i].x) c = !c; } return c; });
+  return polylineRuns(line, cut, (p) => !inAnyRing(p, cut));
+}
+
+/** The shortest piece of a lane line worth painting (ft): a scrap between two openings reads as a stray tick, not a lane line. */
+export const LANE_RUN_MIN_FT = 8;
+/** The runs of a lane line that lie INSIDE the road's decoration domain (evenodd rings; undefined = the whole road, an empty list = nowhere), so the line itself
+ *  ends at a junction throat. It used to be drawn end to end and only HIDDEN there by an SVG clip, which the editable PDF does not carry: every side road's centre
+ *  line printed on across the boulevard, and the boulevard's lane lines ran through its own openings. Cached per line (VIEW-INDEPENDENT-ONCE). */
+export function laneRunsInDomain(line, domain) {
+  if (!Array.isArray(line) || line.length < 2) return [];
+  if (!Array.isArray(domain)) return [line];
+  const hit = laneRunCache.get(line);
+  if (hit && hit.domain === domain) return hit.value;
+  const rings = domain.filter((r) => Array.isArray(r) && r.length >= 3);
+  const long = (r) => { let s = 0; for (let i = 1; i < r.length; i++) s += Math.hypot(r[i].x - r[i - 1].x, r[i].y - r[i - 1].y); return s >= LANE_RUN_MIN_FT; };
+  const value = rings.length ? polylineRuns(line, rings, (p) => rings.reduce((c, r) => (pointInRing(p, r) ? !c : c), false)).filter(long) : [];
+  laneRunCache.set(line, { domain, value });
+  return value;
+}
+const laneRunCache = new WeakMap();
+
+const inAnyRing = (p, rings) => rings.some((r) => pointInRing(p, r));
+
+/** Cut `line` at its exact crossings with `cut` and keep the pieces whose midpoint passes `keep`. */
+function polylineRuns(line, cut, keep) {
   const runs = [];
   let cur = null;
   const add = (p) => { if (!cur) cur = [p]; else { const q = cur[cur.length - 1]; if (Math.hypot(p.x - q.x, p.y - q.y) > 1e-9) cur.push(p); } };
@@ -151,7 +202,7 @@ export function trimPolylineOutsideRings(line, rings) {
       const t0 = ts[k], t1 = ts[k + 1];
       if (t1 - t0 < 1e-9) continue;
       const tm = (t0 + t1) / 2;
-      if (inside({ x: p.x + dx * tm, y: p.y + dy * tm })) { end(); continue; }
+      if (!keep({ x: p.x + dx * tm, y: p.y + dy * tm })) { end(); continue; }
       if (t0 === 0) add({ x: p.x, y: p.y }); else add({ x: p.x + dx * t0, y: p.y + dy * t0 });
       add(t1 === 1 ? { x: q.x, y: q.y } : { x: p.x + dx * t1, y: p.y + dy * t1 });
     }
