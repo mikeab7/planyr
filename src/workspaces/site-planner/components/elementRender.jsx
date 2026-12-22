@@ -13,10 +13,10 @@ import { commaInt as f0, commaDec1 as f1 } from "../../../shared/units/numberFor
 import { frameBBox, dockSegExtent, clipSegmentToRing } from "../lib/footprintEdit.js";
 import { computeBuildingGrid, resolveGridSettings, placeDockDoors, gridLinesVisible } from "../lib/buildingGrid.js";
 import { splitDockStairs, DOCK_STAIR_EVERY_DEFAULT } from "../lib/dockStairs.js";
-import { dockMarkShapes } from "../lib/dockMarks.js";
+import { dockMarkShapes, sheetMarkDepthFt } from "../lib/dockMarks.js";
 import { dogEarSize, isDogEarSide } from "../lib/dogEar.js";
 import { pavingCarveOf } from "../lib/pavingCarve.js";
-import { rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "../lib/driveInRamp.js";
+import { MARKER_DEPTH_FT, rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "../lib/driveInRamp.js";
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
 import { elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
@@ -287,7 +287,7 @@ function resolveDockPlan(el, settings, dogEars, ramps = null) {
  * and the largest closed filled path as the outline — then the wing walls, the doubled door line, the slope arrow and the label; NO bollard dots, owner 2026-11-24).
  * Every number comes from `rampParts(host, ramp)` (lib/driveInRamp.js), the same call the tests and the grading plane make. A ramp whose host is
  * gone (a lone paste) draws its stored box as a plain footprint. Drawn in pixel space off world feet, so there is no group rotation to undo. */
-function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, onElContext, lfK, editingCorners) {
+function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, onElContext, lfK, editingCorners, lf = null) {
   const host = nb ? nb.rampHost : null;
   const marker = !!host && !!el.ramp && !(nb.rampHostDockSides || []).includes(el.ramp.side);
   const P = (q) => f2p(q);
@@ -296,7 +296,7 @@ function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDoubl
   const out = [];
   let parts = null;
   if (host && el.ramp) {
-    try { parts = rampParts(host, el.ramp, { marker, dockHeightIn: dockHeightInOf(settings) }); } catch (_) { parts = null; }
+    try { parts = rampParts(host, el.ramp, { marker, dockHeightIn: dockHeightInOf(settings), ...(marker && lf && lf.sheet ? { markerDepthFt: sheetMarkDepthFt(MARKER_DEPTH_FT, lf.ppf) } : {}) }); } catch (_) { parts = null; }
   }
   const ring = parts ? parts.ring : [{ x: el.cx - el.w / 2, y: el.cy - el.h / 2 }, { x: el.cx + el.w / 2, y: el.cy - el.h / 2 }, { x: el.cx + el.w / 2, y: el.cy + el.h / 2 }, { x: el.cx - el.w / 2, y: el.cy + el.h / 2 }]
     .map((q) => { const r = rot2(q.x - el.cx, q.y - el.cy, el.rot || 0); return { x: el.cx + r.x, y: el.cy + r.y }; });
@@ -392,7 +392,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // a pond never reads as redline — selection is shown by a thicker teal stroke + the vertex
   // handles, not a colour change.
   const waterFill = st.cartoWater ? "url(#grad-water)" : st.fill;
-  if (el.type === "driveInRamp") return renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, onElContext, lfK, editingCorners);
+  if (el.type === "driveInRamp") return renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, onElContext, lfK, editingCorners, lf);
   const waterOp = st.cartoWater ? 0.8 : fillOp;
   // NEW-8 — a pond's cartographic outline is a fixed 2 px (3 selected) UNTIL the element, or its type
   // default, carries an explicit outline width; then that width wins (+1 while selected).
@@ -1355,7 +1355,7 @@ export function renderDockMarks(el, f2p, settings, nb, lf = null) {
   for (const s of Object.keys(runs || {})) {
     const run = runs[s];
     if (!run || (!run.doors.length && !(run.stairs || []).length)) continue;
-    const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf);
+    const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf, { sheet: !!(lf && lf.sheet) });
     const d = (polys, close) => polys.map((poly) => poly.map(([u, v], i) => { const q = f2p(toWorld(s, u, v)); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + (close ? "Z" : "")).join("");
     const w = sh.detail ? 1.2 : 0.8;
     if (sh.line.length) parts.push(<path key={`dl${s}`} data-dock-line d={d(sh.line, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.75} />);
