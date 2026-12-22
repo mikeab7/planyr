@@ -13179,7 +13179,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (idx >= 0 && !suppressSelChase && shouldChase) {
         revealRowIdx(idx);
       }
-      revealColKey(allCols[selectedColIdx]?.k);
+      const snappedByHide = selMoved && prevSel.id === selectedId && !colMasterIdxs.includes(prevSel.col);
+      if (selMoved && !snappedByHide) revealColKey(allCols[selectedColIdx]?.k);
     }, [selectedId, selectedColIdx, tasks]);
     const rvAnchorId = review ? tasks.find((t) => t.__rvTarget)?.id ?? tasks.find((t) => t.__rvProposed)?.id ?? null : null;
     const [rvEdit, setRvEdit] = useState7(null);
