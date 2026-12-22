@@ -74,6 +74,23 @@ const winAnsiByte = (ch) => {
   return CP1252[ch] != null ? CP1252[ch] : 63;
 };
 /** Width of `str` in em×1000 for Helvetica(-Bold) — characters outside ASCII count as 556. */
+/** True when text at angle `ang` (radians) is TILTED, i.e. not level or upright within a hair: PDFium snaps each
+ * filled glyph of such text to the pixel grid, so it is filled through a clip instead (see the stream writer). */
+export function textNeedsClipFill(ang) {
+  const a = Number(ang);
+  if (!Number.isFinite(a)) return false;
+  const q = Math.PI / 2, off = Math.abs(a - Math.round(a / q) * q);
+  return off > 1e-3;
+}
+
+/** The four corners (PDF user space) of a box that covers a text run starting at baseline point (x, y), running
+ * `w` along angle `ang`, with generous room for ascenders, descenders and side bearings at font size `size`. */
+export function textClipBox(x, y, ang, w, size) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const x0 = -0.25 * size, x1 = w + 0.25 * size, y0 = -0.4 * size, y1 = 1.2 * size;
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+}
+
 export function helvWidth(str, bold = false) {
   const tbl = bold ? HELV_B : HELV;
   let w = 0;
@@ -485,7 +502,22 @@ export function itemsToStream(items) {
       const draw = (mode) => {
         out.push("BT", `/${fk} ${n3(it.size)} Tf`, `${n3(tz)} Tz`, `${mode} Tr`, `${n3(c)} ${n3(s)} ${n3(-s)} ${n3(c)} ${n3(it.x)} ${n3(it.y)} Tm`, `${pdfStrLiteral(wa)} Tj`, "ET");
       };
-      const fillOps = () => { out.push("q", `/${gsName(it.fillA, it.fillA)} gs`, `${rg(it.fill)} rg`); draw(0); out.push("Q"); };
+      // 2026-12-22 (Michael, Chrome's PDF viewer at 100%: "the letters aren't printed on the same horizontal line") —
+      // Chrome's viewer (PDFium) paints FILLED text glyph by glyph, snapping each glyph to the pixel grid, so a label
+      // on a slightly tilted row (a trailer row a degree off level) steps up and down letter to letter. Outlines and
+      // clip paths are painted as shapes, never snapped. So TILTED text fills through its own outlines as a clip
+      // (`7 Tr`, then fill a box over the run): the same letters, same colour, on one straight baseline in every
+      // viewer. Level and upright text keeps the plain fill (crisp hinted glyphs; nothing to step).
+      const fillOps = () => {
+        out.push("q", `/${gsName(it.fillA, it.fillA)} gs`, `${rg(it.fill)} rg`);
+        if (textNeedsClipFill(it.ang)) {
+          draw(7);
+          const runW = it.helvW > 0 ? (it.helvW * tz) / 100 : (it.w > 0 ? it.w : it.size * it.str.length);
+          const box = textClipBox(it.x, it.y, it.ang, runW, it.size);
+          out.push(`${box.map((q, i) => `${n3(q[0])} ${n3(q[1])} ${i ? "l" : "m"}`).join("\n")}\nh f`);
+        } else draw(0);
+        out.push("Q");
+      };
       const haloOps = () => { out.push("q", `/${gsName(it.haloA, it.haloA)} gs`, `${rg(it.halo.c)} RG`, `${n3(it.halo.w)} w`, "1 j"); draw(1); out.push("Q"); };
       if (it.halo && it.halo.under) { haloOps(); fillOps(); } else { fillOps(); if (it.halo) haloOps(); }
       if (it.strike) {
