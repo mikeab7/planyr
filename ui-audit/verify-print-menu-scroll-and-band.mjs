@@ -153,7 +153,7 @@ try {
   await page.mouse.wheel(0, -400); // a zoom-in-sized notch, the kind that used to silently re-zoom the hidden canvas
   await page.waitForTimeout(200);
   const ppfAfter = await page.evaluate(() => document.body.getAttribute("data-view-ppf") || document.querySelector("[data-view-ppf]")?.getAttribute("data-view-ppf") || null).catch(() => null);
-  if (ppfBefore === ppfAfter) ok.push("wheel over the PREVIEW pane does not silently re-zoom the hidden canvas underneath the dialog (a pre-existing side effect this fix also closes — the preview itself implements no zoom-on-wheel, which is fine per the brief)");
+  if (ppfBefore === ppfAfter) ok.push("wheel over the PREVIEW pane does not silently re-zoom the hidden canvas underneath the dialog (the wheel zooms the sheet preview only, SheetPreview.jsx)");
   else fail.push(`wheel over the preview pane changed the canvas view (ppf ${ppfBefore} → ${ppfAfter}) — it should be inert while the compose screen is open`);
 
   /* ---- NEW-1g. Download stays reachable at a short window height (the practical point) ---- */

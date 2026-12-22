@@ -30,12 +30,14 @@
  * scrolling anything: the options column couldn't scroll at all, and scrolling over the
  * preview image invisibly re-zoomed the canvas underneath for when the dialog closes. One
  * attribute on the root opts the WHOLE screen out — the options column keeps its own
- * `overflowY:auto` and scrolls natively; the preview pane has nothing to scroll, so a wheel
- * over it is now simply inert (it does not zoom the preview — see NEW-1 in BACKLOG.md).
+ * `overflowY:auto` and scrolls natively; a wheel over the preview pane zooms the SHEET
+ * (SheetPreview.jsx, owner 2026-12-21), never the canvas behind it.
  * Keyboard PageDown/ArrowDown already scrolled the panel correctly (native browser behavior on
  * a focused control inside an `overflow:auto` region) — measured, not assumed, in
  * ui-audit/verify-print-menu-scroll-and-band.mjs; only the mouse/trackpad wheel was broken.
  */
+import { useLayoutEffect, useRef, useState } from "react";
+import SheetPreview from "./SheetPreview.jsx";
 import { Button, ToggleChip, SegmentedControl, Section, Field, CONTROL_RADIUS } from "../../../shared/ui/controls.jsx";
 import { PRIMARY_PAPERS, OTHER_PAPERS, CUSTOM_PAPER, CUSTOM_PAPER_LABEL, paperChoice, paperPick } from "../lib/printSheet.js";
 import { STANDARD_SCALES, scaleLabel } from "../lib/printScale.js";
@@ -44,7 +46,10 @@ import { STANDARD_SCALES, scaleLabel } from "../lib/printScale.js";
  * mixed sizes); hierarchy comes from grouping, order, bold and the card treatment only. Section headings are
  * the shared `Section` primitive's own label. */
 const TEXT = 12;
-const panelWrap = { width: 380, flex: "none", display: "flex", flexDirection: "column", background: "var(--surface-raised)", borderLeft: "1px solid var(--border-default)", boxShadow: "-8px 0 24px rgba(0,0,0,0.08)" };
+const panelWrap = { width: 380, maxWidth: "55%", flex: "none", display: "flex", flexDirection: "column", background: "var(--surface-raised)", borderLeft: "1px solid var(--border-default)", boxShadow: "-8px 0 24px rgba(0,0,0,0.08)" };
+// an upright phone: the sheet on top, the settings under it (side by side the settings alone filled the screen and hid the sheet)
+const panelStacked = { width: "100%", maxWidth: "none", flex: "1 1 0", minHeight: 0, borderLeft: "none", borderTop: "1px solid var(--border-default)" };
+const STACK_BELOW = 720;
 const panelScroll = { flex: 1, overflowY: "auto", padding: "14px 14px 4px", fontSize: TEXT };
 const panelFooter = { flex: "none", display: "flex", gap: 8, padding: 12, borderTop: "1px solid var(--border-default)" };
 const textInput = { font: "inherit", fontSize: TEXT, padding: "6px 9px", borderRadius: 7, border: "1px solid var(--border-default)", background: "var(--surface-raised)", color: "var(--text-primary)", width: 168 };
@@ -94,7 +99,7 @@ export default function PrintCompose({
   paper, onPaper, orient, onOrient,
   fitToFramePage, onToggleFitToFramePage,
   scaleFtPerIn, onScale, fitWarning,
-  previewSrc, previewLoading, pageAspect,
+  previewSrc, previewLoading, pageWIn, pageHIn,
   siteLabel, planLabel, dateStr,
   preparedBy, onPreparedBy,
   showDims, onToggleDims,
@@ -108,6 +113,16 @@ export default function PrintCompose({
   onReposition, onCancel, onDownload,
   downloading,
 }) {
+  const rootRef = useRef(null);
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    const read = () => setStacked(el.clientWidth < STACK_BELOW && el.clientHeight > el.clientWidth);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const choice = paperChoice(paper, fitToFramePage);
   const pickPaper = (key) => {
     if (!key) return;
@@ -116,36 +131,17 @@ export default function PrintCompose({
     if (next.fitToFramePage !== !!fitToFramePage) onToggleFitToFramePage(next.fitToFramePage);
   };
   return (
-    <div data-testid="print-compose" data-wheelscroll="1" style={{ position: "fixed", inset: 0, zIndex: 3000, display: "flex", background: "var(--surface-page)" }}>
+    <div ref={rootRef} data-testid="print-compose" data-wheelscroll="1" style={{ position: "fixed", inset: 0, zIndex: 3000, display: "flex", flexDirection: stacked ? "column" : "row", background: "var(--surface-page)" }}>
       {/* Sheet preview — the whole point of a compose SCREEN over an overlay: the sheet is
           shown at its true page proportions, on its own, with nothing else competing for
-          the eye. Zero canvas furniture renders here at all (there is no canvas here). */}
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 28, minWidth: 0, position: "relative" }}>
-        <div style={{ position: "absolute", top: 18, left: 18, display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>Compose exhibit</span>
-          <span style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>{siteLabel}{planLabel ? ` · ${planLabel}` : ""}</span>
-        </div>
-        {fitWarning && (
-          <div role="alert" style={{ position: "absolute", top: 18, left: "50%", transform: "translateX(-50%)", maxWidth: "min(560px, calc(100% - 420px))", background: "var(--warn-text)", color: "#fff", padding: "8px 14px", borderRadius: 10, fontSize: 12, fontWeight: 600, boxShadow: "0 8px 24px rgba(0,0,0,0.25)", textAlign: "center" }}>
-            {fitWarning}
-          </div>
-        )}
-        <div style={{
-          position: "relative", background: "#fff", boxShadow: "0 18px 48px rgba(0,0,0,0.28)",
-          width: "100%", maxWidth: "min(78vw, 78vh * " + pageAspect + ")",
-          aspectRatio: String(pageAspect), overflow: "hidden",
-        }}>
-          {previewSrc && <img src={previewSrc} alt="Sheet preview" style={{ width: "100%", height: "100%", display: "block", objectFit: "contain" }} />}
-          {(previewLoading || !previewSrc) && (
-            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: previewSrc ? "rgba(255,255,255,0.6)" : "#fff" }}>
-              <span style={{ width: 22, height: 22, border: "3px solid rgba(0,0,0,0.12)", borderTopColor: "var(--accent)", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} />
-            </div>
-          )}
-        </div>
+          the eye. Zoom and pan live in SheetPreview.jsx and only move this picture. */}
+      <div style={{ flex: stacked ? "0 0 45%" : 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
+        <SheetPreview title="Compose exhibit" subtitle={`${siteLabel || ""}${planLabel ? ` · ${planLabel}` : ""}`} warning={fitWarning}
+          src={previewSrc} loading={previewLoading} pageWIn={pageWIn} pageHIn={pageHIn} />
       </div>
 
       {/* The compose panel — a SEPARATE region, never floating over the sheet. */}
-      <div style={panelWrap}>
+      <div style={stacked ? { ...panelWrap, ...panelStacked } : panelWrap}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderBottom: "1px solid var(--border-default)" }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>Exhibit settings</span>
           <Button variant="ghost" size="sm" onClick={onCancel} title="Close without printing">✕</Button>
