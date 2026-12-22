@@ -396,6 +396,7 @@ import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
 import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull } from "./lib/dockLayerPanel.js";
 import { pavingCarveOf, pavingOutlineOf } from "./lib/pavingCarve.js";
+import { allTurns, turnConflicts, endIsOpen, defaultTurn, turnAtPoint, clampTurnD, isTruckCourt, turnsOf, courtFrame, turnGeometry, courtTurnArea, TURN_CLEAR_FT } from "./lib/truckTurn.js";
 import { wallRowPlan, KIND_LABEL, clampTrailerRows, trailerSpec, applyZonePatch, trailerPatchRows, trailerPatchRowDepth, trailerPatchAisle, zdAfterRowDepth, bumpEnds, areaWithBumps, planDockPieceRemoval, applyDockPieceRemoval, planTrailerRowAdd, inheritExtentFields } from "./lib/wallRows.js";
 import { computeBuildingGrid, resolveGridSettings } from "./lib/buildingGrid.js";
 import { convertBuildingToPolygon, dockLineAt, dockEdgeLine, projectOntoLine, frameBBox, translateDockLines } from "./lib/footprintEdit.js";
@@ -561,11 +562,11 @@ import { DeedInspector } from "./components/DeedInspector.jsx";
 import { courseLabelLayout, nameAnchor, nameShown } from "./lib/deedCourses.js";
 import { CURB_STROKE_MIN_PX, INLINE_LABEL_SPACING, centroid, dist, inlineLabelEls, labelPlaceOf, ringMinSpanFt, ringSpanFt } from "./lib/planRenderHelpers.jsx";
 import { NumInput } from "./components/NumInput.jsx";
-import { ElNode, ElDimNode, DockMarksNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
+import { ElNode, ElDimNode, DockMarksNode, TruckTurnNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
 import { bandSetter } from "./lib/bandSetter.js";
 import { FM_FILL_TYPES, ringHash, mitigationForFootprint, pondFloodFacts } from "./lib/floodFootprintMemo.js";
 import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, SEL_OUTLINE_GAP_PX, SEL_OUTLINE_W, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
-import { Section, ROAD_GUTTER_W, ROAD_SELECT_STYLE, Field, PairedField, PairedFieldHead, DockLayerPanel, PercentField, AisleSideCard, StdSubLabel, RotationField, withoutStyleOverrides, LoadingWallPicker, InspectorMoreMenu, LineSample } from "./components/PropFields.jsx";
+import { Section, ROAD_GUTTER_W, ROAD_SELECT_STYLE, Field, PairedField, PairedFieldHead, DockLayerPanel, TruckTurnFields, PercentField, AisleSideCard, StdSubLabel, RotationField, withoutStyleOverrides, LoadingWallPicker, InspectorMoreMenu, LineSample } from "./components/PropFields.jsx";
 import { WallRows, PadElevRow } from "./components/WallRows.jsx";
 import { HatchPatternDef, ToolIcon, RailIcon } from "./components/PlannerIcons.jsx";
 import { NO_AUTOFILL } from "../../shared/ui/noAutofill.js";
@@ -8791,6 +8792,19 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       d.ft = ft;
       return;
     }
+    if (d.mode === "turnMove" || d.mode === "turnSize") { // truck turnaround (lib/truckTurn.js): drag the circle anywhere, or a grip to size it; the paving follows
+      setEls((a) => a.map((x) => {
+        if (x.id !== d.id || !Array.isArray(x.turns) || !x.turns[d.idx]) return x;
+        const t = x.turns[d.idx];
+        const nt = d.mode === "turnMove"
+          ? turnAtPoint(x, t, { x: fp.x - d.off.x, y: fp.y - d.off.y }, a)
+          : { ...t, d: clampTurnD((() => { const dd = 2 * (Math.hypot(fp.x - d.center.x, fp.y - d.center.y) - TURN_CLEAR_FT); return snapOn ? Math.round(dd / 5) * 5 : Math.round(dd); })()) };
+        if (nt.du === t.du && nt.vw === t.vw && nt.d === t.d) return x;
+        const turns = x.turns.slice(); turns[d.idx] = nt;
+        return { ...x, turns };
+      }));
+      return;
+    }
     if (d.mode === "dimMove") { // B146/B592: slide a selected element's dimension callout along its length
       const loc = rot2(fp.x - d.start.x, fp.y - d.start.y, -d.rot); // world pointer delta → element-local frame
       // B592: only the length-axis component slides; the perpendicular (depth) component is dropped
@@ -11752,6 +11766,45 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // Drag one end of a road to a new point: the OTHER end stays put, so a single drag changes both
   // the angle AND the length (like dragging a line endpoint) — no separate rotate needed (owner
   // request). Width (el.h / travelW) is preserved.
+  /* Truck turnaround press (lib/truckTurn.js). On a court that is not yet selected it is a press on the court (select it, as the court's own
+     body does); on the selected court the circle drags ("move") or a grip sizes it ("size"). Locked courts never move. One undo per gesture (startGate). */
+  const startTurn = (e, id, idx, part) => {
+    if (tool !== "select" || e.button !== 0) return;
+    const el = els.find((x) => x.id === id);
+    if (!el) return;
+    const selected = sel?.kind === "el" && sel.id === id && multi.length <= 1;
+    if (!selected || el.locked) { startMoveEl(e, id); return; }
+    const g = turnGeometry(el, idx, els);
+    if (!g) return;
+    e.stopPropagation();
+    const fp0 = p2f(e.clientX, e.clientY);
+    drag.current = part === "size"
+      ? { mode: "turnSize", id, idx, center: g.center, ...startGate(e, { rebase: false }) }
+      : { mode: "turnMove", id, idx, off: { x: fp0.x - g.center.x, y: fp0.y - g.center.y }, ...startGate(e, { rebase: false }) };
+    svgRef.current.setPointerCapture(e.pointerId);
+  };
+  const addTurn = (court, end) => {
+    if (!isTruckCourt(court) || court.locked) return;
+    const t = defaultTurn(court, end, els);
+    pushHistory();
+    setEls((a) => a.map((x) => (x.id === court.id ? { ...x, turns: [...(Array.isArray(x.turns) ? x.turns : []), t] } : x)));
+    setSel({ kind: "el", id: court.id });
+  };
+  const removeTurn = (courtId, idx) => {
+    pushHistory();
+    setEls((a) => a.map((x) => {
+      if (x.id !== courtId || !Array.isArray(x.turns)) return x;
+      const turns = x.turns.filter((_, i) => i !== idx);
+      if (turns.length) return { ...x, turns };
+      const { turns: _gone, ...rest } = x;
+      return rest;
+    }));
+  };
+  const setTurnD = (courtId, idx, n) => {
+    const d = clampTurnD(n);
+    pushHistory();
+    setEls((a) => a.map((x) => (x.id === courtId && Array.isArray(x.turns) && x.turns[idx] ? { ...x, turns: x.turns.map((t, i) => (i === idx ? { ...t, d } : t)) } : x)));
+  };
   const startRoadEnd = (e, id, which) => {
     if (tool !== "select" || e.button !== 0) return;
     e.stopPropagation();
@@ -15983,6 +16036,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // take the whole planner down — worldToScreen(view, undefined) → "reading 'x'".
     return culled.every((el) => TYPE[el.type]) ? culled : culled.filter((el) => TYPE[el.type]);
   }, [els, cullRect, cullKeep, hiddenGroups]);
+  /* Truck turnarounds (owner 2026-12-22, round 3; lib/truckTurn.js): one item per turn on a visible court, with what it runs into. Keyed on the
+     model only (VIEW-INDEPENDENT-ONCE): a pan or zoom recomputes nothing. */
+  const turnItems = useMemo(() => allTurns(els).filter((t) => !elHidden(hiddenGroups, t.court)), [els, hiddenGroups]);
+  const turnFlags = useMemo(() => {
+    const m = new Map();
+    if (!turnItems.length) return m;
+    const active = visibleParcels(hiddenGroups, parcels).filter((pc) => pc.active !== false);
+    turnItems.forEach((t) => m.set(`${t.court.id}#${t.idx}`, turnConflicts(t.court, t.idx, els, { parcels: active, settings, pavingRingOf: pavingRing })));
+    return m;
+  }, [turnItems, els, parcels, hiddenGroups, settings]);
 
   /* ------------ grid lines ------------ */
   const gridLines = () => {
@@ -16258,7 +16321,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         // sits in), read straight off the element's own cfg (cfgOf) — NOT the overall row length,
         // and not recomputed. The old third line (overall row dims, e.g. "360′ × 50′") is dropped.
         const tc = cfgOf(el);
-        const count = poly ? estTrailers(area, tc) : (metrics.trimmedCounts && metrics.trimmedCounts.get(el.id)) ?? trailerStalls(el.w, el.h, tc).count;   // NEW-1 (2026-11-24) — a road-trimmed row counts only the trailers it keeps
+        const count = poly ? estTrailers(area, tc) : Math.max(0, ((metrics.trimmedCounts && metrics.trimmedCounts.get(el.id)) ?? trailerStalls(el.w, el.h, tc).count) - ((metrics.turnCovered && metrics.turnCovered.get(el.id)) || 0));   // NEW-1 (2026-11-24) — a road-trimmed row counts only the trailers it keeps
         // NEW-1 — the COUNT is the line a too-shallow row keeps (keepLine): a 50′ row used to lose its count
         // first and read as unlabelled beside the deeper row under it.
         // 2026-12-16 — a single row IS its own depth (trailerStallDepthOf): a row dragged to 45′ reads 45′, never a stale 50′.
@@ -16928,6 +16991,48 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         }))}
       </g>
     );
+  })();
+
+  /* Truck turnaround controls on the SELECTED truck court (owner 2026-12-22: "when you click on the truck court itself, a plus shows up kind of how
+     it does now for the building"): an amber "+" just past each OPEN end (nothing paved or built right past it, no turn there yet), and on each turn
+     its paved circle in selection blue with four size grips and a centre dot to drag it by. Chrome only (data-export="skip"). */
+  const turnHandleNodes = (() => {
+    if (tool !== "select" || editingCorners || sel?.kind !== "el" || multi.length > 1) return null;
+    const el = els.find((x) => x.id === sel.id);
+    if (!el || !isTruckCourt(el) || refHidden(hiddenGroups, els, { kind: "el", id: el.id })) return null;
+    const out = [];
+    if (!el.locked && featEditOpacity) {
+      const F = courtFrame(el, els);
+      [-1, 1].forEach((end) => {
+        if (!endIsOpen(el, end, els, settings)) return;
+        const { at } = F.frame(end);
+        const a = f2p(at(0, F.depth / 2)), b = f2p(at(10, F.depth / 2));
+        const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const pos = { x: a.x + ((b.x - a.x) / L) * (FEAT_CTRL_R + 16), y: a.y + ((b.y - a.y) / L) * (FEAT_CTRL_R + 16) };
+        out.push(<g key={`tadd${end}`} data-turn-add={end} opacity={featEditOpacity}>{glyphPlus(pos.x, pos.y, "#b45309", FEAT_CTRL_R, "Add truck turnaround", () => addTurn(el, end))}</g>);
+      });
+    }
+    turnsOf(el).forEach((_, idx) => {
+      const g = turnGeometry(el, idx, els);
+      if (!g) return;
+      const c = f2p(g.center), Rp = g.R * rppf;   // the grips sit on the paved edge; the selection outline (pavingOutlineOf) already traces it
+      out.push(
+        <g key={`tsel${idx}`} data-turn-handles={idx}>
+          {!el.locked && [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([ux, uy], k) => (
+            <rect key={k} data-handle="turn-size" x={c.x + ux * Rp - 5} y={c.y + uy * Rp - 5} width={10} height={10} fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
+              style={{ cursor: ux ? "ew-resize" : "ns-resize" }} onPointerDown={(e) => startTurn(e, el.id, idx, "size")}>
+              <title>Drag to size the truck turn</title>
+            </rect>
+          ))}
+          {!el.locked && (
+            <circle data-handle="turn-move" cx={c.x} cy={c.y} r={6} fill={SEL_BLUE} stroke={SEL_HANDLE_FILL} strokeWidth={1.5} style={{ cursor: "move" }} onPointerDown={(e) => startTurn(e, el.id, idx, "move")}>
+              <title>Drag to move the truck turn</title>
+            </circle>
+          )}
+        </g>,
+      );
+    });
+    return out.length ? <g data-export="skip" data-testid="truck-turn-controls">{out}</g> : null;
   })();
 
   /* NEW-1 (deliberate remainder of B1625728) — the FREESTANDING twin of addSideParkPieceBeyond:
@@ -20945,7 +21050,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      a DOM event, which cannot be dispatched between a commit and its layout effects. */
   const elHandlersRef = useRef({});
   useLayoutEffect(() => {
-    elHandlersRef.current = { startMoveEl, onElDouble, startDimMove, onDimNumberDown, onElContext };
+    elHandlersRef.current = { startMoveEl, onElDouble, startDimMove, onDimNumberDown, onElContext, startTurn };
   });
   const elHandlers = useMemo(() => ({
     startMoveEl: (e, id) => elHandlersRef.current.startMoveEl?.(e, id),
@@ -20953,6 +21058,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     startDimMove: (e, id) => elHandlersRef.current.startDimMove?.(e, id),
     onDimNumberDown: (e, id) => elHandlersRef.current.onDimNumberDown?.(e, id),
     onElContext: (e, id) => elHandlersRef.current.onElContext?.(e, id),
+    startTurn: (e, id, idx, part) => elHandlersRef.current.startTurn?.(e, id, idx, part),
   }), []);
   // NEW-1 — "I should be able to hide all markups", the owner's second named group.
   const drawMarkupsZ = useMemo(() => {
@@ -21206,7 +21312,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     trailerCount: (el) => {
       const tc = cfgOf(el);
       if (el.points) { const a = polyArea(el.points); return { count: estTrailers(a, tc), est: true, area: a, rows: null }; }
-      return { count: ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || trailerStalls(el.w, el.h, tc)).count, area: el.w * el.h, rows: trailerShape(el, tc, Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60).rows };
+      return { count: Math.max(0, ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || trailerStalls(el.w, el.h, tc)).count - ((metrics.turnCovered && metrics.turnCovered.get(el.id)) || 0)), area: el.w * el.h, rows: trailerShape(el, tc, Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60).rows };
     },
   }) : null;
   const multiStallsShown = !!(multiStalls && (multiStalls.car || multiStalls.trailer));
@@ -22468,6 +22574,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   something, and this is keyed on `sel`/`multi` only (VIEW-INDEPENDENT-ONCE: it must
                   never recompute on a pan or a zoom). */}
               {elPaintItems.lifted.map(renderPaintItem)}
+              {/* Truck turnarounds (lib/truckTurn.js): AFTER the element stack so the paving covers the trailer stalls it takes, BEFORE the dock
+                  marks and dimensions. Part of the court (its feature key), printed like any paving. */}
+              {turnItems.map((t) => (
+                <TruckTurnNode key={`tt-${t.court.id}-${t.idx}`} court={t.court} idx={t.idx} g={t.g} f2p={f2p} settings={settings} ppf={rppf} lf={labelFrame}
+                  isSel={sel?.kind === "el" && sel.id === t.court.id} flags={turnFlags.get(`${t.court.id}#${t.idx}`)} tool={tool} onDown={elHandlers.startTurn} onCtx={elHandlers.onElContext} />
+              ))}
               {/* Dock door wall marks (option A, constraint #70): seals, bumpers, overhead doors and
                   dock stairs on each building's dock wall. Drawn AFTER the whole paint stack so a
                   truck court created after the building never covers them. Never clickable. */}
@@ -23264,6 +23376,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   );
                 })()}
                 {sideAddNodes}
+                {turnHandleNodes}
                 {parkingAddNodes}
                 {parcelHandles}
                 {grLimitHandles}
@@ -25010,7 +25123,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const tc = cfgOf(selEl);
                     const dfltLane = Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60;
                     const shape = trailerShape(selEl, tc, dfltLane);
-                    const count = (metrics.trimmedCounts && metrics.trimmedCounts.get(selEl.id)) ?? trailerStalls(selEl.w, selEl.h, tc).count;
+                    const count = Math.max(0, ((metrics.trimmedCounts && metrics.trimmedCounts.get(selEl.id)) ?? trailerStalls(selEl.w, selEl.h, tc).count) - ((metrics.turnCovered && metrics.turnCovered.get(selEl.id)) || 0));   // stalls under a truck turnaround drop out
                     const chain = isChainTrailer(selEl);
                     const b = chain ? els.find((x) => x.id === selEl.attachedTo && !x.points) : null;
                     const side = b ? zoneSideOf(els, selEl) : null;
@@ -25139,8 +25252,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           isFull: lengthIsFull(curLen, faceLen),
                           onLength: (n2) => (b && side ? setDockLayerLength(selEl, b, side, n2) : null),
                           onFullWall: () => { if (b && side) setDockLayerLength(selEl, b, side, i === 0 || Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
-                          area: selEl.w * selEl.h - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area,   // paving stops at a bump-out it reaches over
-                          extra: trailerStallsNode,
+                          area: selEl.w * selEl.h - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area + courtTurnArea(selEl, els),   // paving stops at a bump-out it reaches over; a truck turn adds its new paving
+                          extra: isTruckCourt(selEl) ? (
+                            <TruckTurnFields turns={Array.isArray(selEl.turns) ? selEl.turns : []} canAdd={!selEl.locked && [-1, 1].some((end) => endIsOpen(selEl, end, els, settings))}
+                              onAdd={() => { const end = [-1, 1].find((x) => endIsOpen(selEl, x, els, settings)); if (end) addTurn(selEl, end); }}
+                              onSize={(i, n) => setTurnD(selEl.id, i, n)} onRemove={(i) => removeTurn(selEl.id, i)} />
+                          ) : trailerStallsNode,
                         }}
                         grade={hasGrade ? {
                           elevation: autoField(selEl.padElevFt, padAutoEl),
@@ -25307,10 +25424,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
               {selEl.type !== "pond" && !bldgPanel && !roadPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const poly = !!selEl.points;
-                const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : (poly ? polyArea(selEl.points) : selEl.w * selEl.h) - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area;
+                const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : (poly ? polyArea(selEl.points) : selEl.w * selEl.h) - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area + courtTurnArea(selEl, els);
                 return (
                   <div style={{ fontSize: 12, color: PAL.muted, marginTop: 6, lineHeight: 1.6 }}>
                     {poly ? "Area" : "Footprint"}: <b style={{ color: PAL.ink }}>{f0(area)} SF</b>{poly ? ` · ${f2(area / SQFT_PER_ACRE)} AC` : ""}<br />
+                    {isTruckCourt(selEl) && !isDockLayerEl(selEl) && (
+                      <TruckTurnFields turns={Array.isArray(selEl.turns) ? selEl.turns : []} canAdd={!selEl.locked && [-1, 1].some((end) => endIsOpen(selEl, end, els, settings))}
+                        onAdd={() => { const end = [-1, 1].find((x) => endIsOpen(selEl, x, els, settings)); if (end) addTurn(selEl, end); }}
+                        onSize={(i, n) => setTurnD(selEl.id, i, n)} onRemove={(i) => removeTurn(selEl.id, i)} />
+                    )}
                     {selEl.type === "building" && !poly && !selEl.dogEar && (() => {
                       const bumps = els.filter((x) => x.attachedTo === selEl.id && x.dogEar);
                       if (!bumps.length) return null;
@@ -25318,7 +25440,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       return <span style={{ color: PAL.purple }}>+ {bumps.length} bump-out{bumps.length > 1 ? "s" : ""} ({f0(ba)} SF) → <b style={{ color: PAL.ink }}>{f0(area + ba)} SF</b> total<br /></span>;
                     })()}
                     {selEl.type === "parking" && <>Stalls: <b style={{ color: PAL.ink }}>{f0(poly ? estStalls(area, settings) : ((roadNet.stallClips && roadNet.stallClips.get(selEl.id)) || carStalls(selEl.w, selEl.h, cfgOf(selEl))).count)}</b>{poly ? " (est.)" : <> @ {cfgOf(selEl).stallW}′×{cfgOf(selEl).stallDepth}′ {cfgOf(selEl).parkAngle}°, {cfgOf(selEl).aisle}′ aisle <button style={linkBtn} title="Plan standards for new parking" onClick={() => jumpToStandards("parking")}>↗</button></>}</>}
-                    {selEl.type === "trailer" && (() => { const tc = cfgOf(selEl); return <>Trailer stalls: <b style={{ color: PAL.ink }}>{f0(poly ? estTrailers(area, tc) : ((roadNet.stallClips && roadNet.stallClips.get(selEl.id)) || trailerStalls(selEl.w, selEl.h, tc)).count)}</b>{poly ? " (est.)" : <> @ {tc.trailerW}′×{tc.trailerL}′{tc.single ? "" : `, ${tc.trailerAisle}′ drive lane`} <button style={linkBtn} title="Plan standards for new trailer courts" onClick={() => jumpToStandards("trailers")}>↗</button></>}</>; })()}
+                    {selEl.type === "trailer" && (() => { const tc = cfgOf(selEl); return <>Trailer stalls: <b style={{ color: PAL.ink }}>{f0(poly ? estTrailers(area, tc) : Math.max(0, ((roadNet.stallClips && roadNet.stallClips.get(selEl.id)) || trailerStalls(selEl.w, selEl.h, tc)).count - ((metrics.turnCovered && metrics.turnCovered.get(selEl.id)) || 0)))}</b>{poly ? " (est.)" : <> @ {tc.trailerW}′×{tc.trailerL}′{tc.single ? "" : `, ${tc.trailerAisle}′ drive lane`} <button style={linkBtn} title="Plan standards for new trailer courts" onClick={() => jumpToStandards("trailers")}>↗</button></>}</>; })()}
                     {selEl.type === "building" && !poly && (() => {
                       // Door count + column-grid readout track the SAME pure layout the canvas draws
                       // (B568/B569): doors fall between columns, so the count reflects the column

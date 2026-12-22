@@ -264,7 +264,7 @@ export function extractMarkupAnnotations(clone, ctx) {
   const groupOfEl = new Map(); // element id → group key
   for (const e of els) if (isBuilding(e)) { const bumps = bumpOutsOf(els, e); if (bumps.length) { groupOfEl.set(String(e.id), `b:${e.id}`); for (const b of bumps) groupOfEl.set(String(b.id), `b:${e.id}`); } }
 
-  const all = Array.from(clone.querySelectorAll("[data-feature],[data-overlay-id],[data-gis-front-band],[data-label-for],[data-road-cluster],[data-dock-marks],[data-el-dim-pass]"));
+  const all = Array.from(clone.querySelectorAll("[data-feature],[data-overlay-id],[data-gis-front-band],[data-label-for],[data-road-cluster],[data-dock-marks],[data-el-dim-pass],[data-truck-turn]"));
   // a road network: every road id in one `data-road-cluster` shares a group
   for (const n of all) {
     const rc = n.getAttribute("data-road-cluster");
@@ -300,6 +300,9 @@ export function extractMarkupAnnotations(clone, ctx) {
     /* An element's red dimension is its own late pass (ElDimNode) under the element's feature key. It is NOT a stacking member of the element: counted as one,
        it dragged the whole truck court up to the dimension's place, so the court painted over the trailer row, dock doors and ramps (B2671444). Kept INSIDE the
        element, the neighbour painted over half of its end slash, the "hook" of B2671424. So: its own annotation, on top as on screen. */
+    // A truck turnaround (lib/truckTurn.js) paints after the element stack, over the trailer stalls it takes: its own "Truck turn" annotation, never a
+    // member of its court (that would lift the court above its trailer row, the B2671444 trap).
+    if (node.getAttribute("data-truck-turn") != null) { if (!inFeature(node)) stack.push({ node, fam: "turn", id: node.getAttribute("data-truck-turn"), annot: true, members: [node] }); continue; }
     if (node.getAttribute("data-el-dim-pass") != null) { if (!inFeature(node)) stack.push({ node, fam: "dim", id: node.getAttribute("data-el-dim-pass"), annot: true, members: [node] }); continue; }
     const rc = node.getAttribute("data-road-cluster");
     if (rc != null) { const ids = rc.split(",").filter(Boolean); if (ids.length && elById.has(ids[0])) { const e = elEntry(groupKey(ids[0]), ids[0]); e.members.push(node); ids.forEach((x) => e.ids.add(x)); } continue; }
@@ -417,6 +420,12 @@ export function extractMarkupAnnotations(clone, ctx) {
       const tree = domToTree(node, { measureText, patterns, root: clone });
       node.parentNode.removeChild(node);
       if (tree) descriptors.push({ family: "dock-doors", id, kind: "dock-doors", tree, meta: { subject: "Dock doors" } });
+      continue;
+    }
+    if (fam === "turn") {
+      const tree = domToTree(node, { measureText, patterns, root: clone });
+      node.parentNode.removeChild(node);
+      if (tree) descriptors.push({ family: "truck-turn", id, kind: "truck-turn", tree, meta: { subject: "Truck turn" } });
       continue;
     }
     if (fam === "dim") {
