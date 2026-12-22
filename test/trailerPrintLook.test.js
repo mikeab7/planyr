@@ -94,6 +94,6 @@ describe("wiring — export pass only", () => {
     expect(src).toMatch(/\.\.\.trailerCourtRecord\(el, list\)/);
   });
   it("the divider is drawn for each shared side", () => {
-    expect(src).toMatch(/tpl\.sides\.forEach\(\(sd, i\) => parts\.push\(trailerDividerPx\(/);
+    expect(src).toMatch(/tpl\.sides\.map\(\(sd, i\) => trailerDividerPx\(/);
   });
 });

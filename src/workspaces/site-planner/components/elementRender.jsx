@@ -338,24 +338,20 @@ function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDoubl
    `ElNode`'s memo is sound. `isSel`/`dimHidden` are likewise pre-resolved booleans rather than the
    whole `sel` object and the whole suppressed-id Set, so a selection change re-renders the two
    elements it concerns instead of all of them. */
-/* B2671421 — one shared row/court edge on a print, in the rect branch's own (rotated) frame. */
-function trailerDividerPx(key, sd, tl, ppf, w, h, cover, coverFill, ink, inkW, inkOp, inset = 0) {
+/* B2671421 — one shared row/court edge, in the rect branch's own (rotated) frame, as { cover, line }: the court-coloured strip that hides the two full-weight
+ * edges meeting there, and the faint hairline. ⛔ The strip is a STROKED LINE, never a filled rect, and the stall lines are painted OVER it: a rect's height is
+ * drawing geometry, so the print pass thinned every line on the sheet but not the strip, and on a whole-plan print it blanked the court half of every stall. */
+function trailerDividerPx(key, sd, tl, ppf, w, h, coverW, coverInk, ink, inkW, inkOp) {
   const horiz = sd.side === "top" || sd.side === "bottom";
-  const len = horiz ? w : h;   // stop short of the row's own corner so its end outlines stay whole
   const at = sd.side === "top" ? tl.y : sd.side === "bottom" ? tl.y + h : sd.side === "left" ? tl.x : tl.x + w;
   const o = horiz ? tl.x : tl.y;
-  const a = o + Math.max(sd.a * ppf, inset), b = o + Math.min(sd.b * ppf, len - inset);
+  const a = o + sd.a * ppf, b = o + sd.b * ppf;
   if (!(b > a)) return null;
-  return (
-    <g key={key} data-trailer-divider={sd.side} pointerEvents="none">
-      {horiz
-        ? <rect x={a} y={at - cover / 2} width={b - a} height={cover} fill={coverFill} stroke="none" />
-        : <rect x={at - cover / 2} y={a} width={cover} height={b - a} fill={coverFill} stroke="none" />}
-      {horiz
-        ? <line x1={a} y1={at} x2={b} y2={at} stroke={ink} strokeWidth={inkW} strokeOpacity={inkOp} />
-        : <line x1={at} y1={a} x2={at} y2={b} stroke={ink} strokeWidth={inkW} strokeOpacity={inkOp} />}
-    </g>
-  );
+  const seg = horiz ? { x1: a, y1: at, x2: b, y2: at } : { x1: at, y1: a, x2: at, y2: b };
+  return {
+    cover: <line key={`${key}c`} data-trailer-divider-cover={sd.side} {...seg} stroke={coverInk} strokeWidth={coverW} pointerEvents="none" />,
+    line: <line key={key} data-trailer-divider={sd.side} {...seg} stroke={ink} strokeWidth={inkW} strokeOpacity={inkOp} pointerEvents="none" />,
+  };
 }
 function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, startDimMove, onDimNumberDown, onElContext, dimHidden, roadNet, lf = null, editingCorners = false, roadPass = null) {
   // NEW-2 — the junction vertices whose corners render SHARP, read off the road-network data this
@@ -1010,7 +1006,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   if (el.type === "trailer") {
     const ts = trailerStalls(el.w, el.h, el.cfg ? { ...settings, ...el.cfg } : settings);
     const collapse = !stallStripesExplicit(ts.tw * ppf, lfK);
-    const segs = [];
+    const segs = [], stallLines = [];
+    // B2671421/B2671422 — where the row meets its truck court the dividing line is "barely there" (trailerDividerPx).
+    const dividers = tpl ? tpl.sides.map((sd, i) => trailerDividerPx(`tdv${i}`, sd, tl, ppf, w, h, Math.max(rectStrokeW, tpl.courtWeight) * 1.3, tpl.courtFill, st.stroke, rectStrokeW * DIVIDER_W_K, DIVIDER_OPACITY)).filter(Boolean) : [];
     const tClip = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;   // NEW-1 (2026-11-24) — the trailers a road trims out
     ts.bands.forEach((b, i) => {
       const runs = tClip && tClip.size ? keptRuns(b.n, tClip, i) : [{ k0: 0, k1: b.n - 1 }];
@@ -1024,17 +1022,20 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           const x = tl.x + k * ts.tw * ppf;
           const seg = [x, tl.y + b.y * ppf, x, tl.y + (b.y + b.depth) * ppf];
           if (collapse) segs.push(seg);
-          else parts.push(<line key={`tb${i}d${k}`} x1={seg[0]} y1={seg[1]} x2={seg[2]} y2={seg[3]} stroke={st.stroke} strokeWidth={0.55} />);
+          else stallLines.push(<line key={`tb${i}d${k}`} x1={seg[0]} y1={seg[1]} x2={seg[2]} y2={seg[3]} stroke={st.stroke} strokeWidth={0.55} />);
         }
       });
     });
+    // Paint order is the point: the outlines, then the strips that hide the court edge, then the stall lines, so no strip can shorten a stall.
+    dividers.forEach((d) => parts.push(d.cover));
+    // the row's own end outlines meet the strip at its corners: redraw them whole (a row a road cuts has interrupted outlines, so it is left alone)
+    if (dividers.length && !outlineCut && !roadTrim) parts.push(<path key="tends" data-trailer-ends={el.id} d={`M${tl.x},${tl.y}V${tl.y + h}M${tl.x + w},${tl.y}V${tl.y + h}`} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
+    parts.push(...stallLines);
     if (segs.length) parts.push(<path key="tbdiv" d={segmentsPath(segs)} fill="none" stroke={st.stroke} strokeWidth={0.55} />);
     if (roadTrim) roadTrim.lines.forEach(([a, b], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`ta${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="8 6" />); });
     else ts.aisles.forEach((a, i) =>
       parts.push(<line key={`ta${i}`} x1={tl.x} y1={tl.y + (a.y0 + a.y1) / 2 * ppf} x2={tl.x + w} y2={tl.y + (a.y0 + a.y1) / 2 * ppf} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="8 6" />));
-    // B2671421/B2671422 — where the row meets its truck court the dividing line is "barely there". A court-coloured strip
-    // first hides the two full-weight edges that meet there (the row's outline and the court's own), then one faint hairline.
-    if (tpl && tpl.sides.length) tpl.sides.forEach((sd, i) => parts.push(trailerDividerPx(`tdv${i}`, sd, tl, ppf, w, h, Math.max(rectStrokeW, tpl.courtWeight) * 1.3, tpl.courtFill, st.stroke, rectStrokeW * DIVIDER_W_K, DIVIDER_OPACITY, rectStrokeW / 2)));
+    dividers.forEach((d) => parts.push(d.line));
   }
   // Derived curbs: thin bands on the terminal / sidewalk-transition edges. Always
   // drawn (their width scales, so a 12" curb visibly doubles a 6" one); the band's
