@@ -120,7 +120,8 @@ test.describe("road → parking field, the real tools", () => {
     // keep their stalls beside the drive's end (they open onto the outer aisle) and lose only the one stall the keep-back takes.
     const clip = await clipOf(page, field.id);
     expect(clip).toBeTruthy();
-    expect(clip.removed).toEqual(["0:0", "1:0", "1:1", "1:2", "1:3", "2:0", "2:1", "2:2", "2:3", "3:0"]);
+    // AMENDED 2026-12-22 (constraint #83): a NEW lot already has its own drive across each end and planted corners, so the road's keep-back finds no stall to take.
+    expect(clip.removed).toEqual([]);
     expect(clip.count).toBe(clip.base - clip.removed.length);
   });
 
@@ -159,13 +160,13 @@ test.describe("road → parking field, the real tools", () => {
     const before = await clipOf(page, field.id);
     await click(page, 0, -70);                                        // select the road by its body
     await page.keyboard.press("Delete");
-    await expect.poll(async () => (await clipOf(page, field.id)) === null).toBe(true);
+    await expect.poll(async () => (await clipOf(page, field.id))?.removed.length ?? 0).toBe(0);   // a joined lot keeps its own clip record (#83), with nothing taken
     expect((await roadNetwork(page)).drives.length).toBe(0);
     await page.keyboard.press("Control+z");
     await expect.poll(async () => (await clipOf(page, field.id))?.removed.length ?? 0).toBe(before.removed.length);
     expect((await clipOf(page, field.id)).removed).toEqual(before.removed);
     await page.keyboard.press("Control+y");
-    await expect.poll(async () => (await clipOf(page, field.id)) === null).toBe(true);
+    await expect.poll(async () => (await clipOf(page, field.id))?.removed.length ?? 0).toBe(0);   // a joined lot keeps its own clip record (#83), with nothing taken
   });
 
   test("6 · the export clone carries the same stall rows as the canvas (PDF-PARITY)", async ({ page }) => {
