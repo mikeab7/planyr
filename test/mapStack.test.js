@@ -15,7 +15,7 @@ import {
   roleOverElements, tierForRole, panesForRole, rolesOf, isRoleSplit, auditLayerRoles,
   exportsOverPlan, PANE_AREA, PANE_LINE, PANE_AREA_LABEL, PANE_LINE_LABEL,
   PANE_AREA_FRONT, PANE_AREA_FRONT_LABEL, FRONT_BAND_ATTR,
-  canLiftRole, configCanLift, tierForLayer, layerOverPlan, panesForLayer, bandKey, exportBandFor, lineHostZ,
+  canLiftRole, configCanLift, tierForLayer, layerOverPlan, panesForLayer, bandKey, exportBandFor,
 } from "../src/workspaces/site-planner/lib/mapStack.js";
 import { ALL_LAYERS } from "../src/workspaces/site-planner/lib/layers.js";
 import { plannerSource } from "./helpers/plannerSource.js";
@@ -31,7 +31,7 @@ const read = (rel) => readFileSync(fileURLToPath(new URL("../src/workspaces/site
 describe("NEW-1 — the stacking model is fixed, ordered, and complete", () => {
   it("the order is bottom→top exactly as the model declares, with no ties", () => {
     expect(MAP_STACK.map((t) => t.id)).toEqual([
-      "basemap", "reference", "parcelFill", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "gisLine", "label", "handle",
+      "basemap", "reference", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "gisLine", "label", "handle",
     ]);
     const zs = MAP_STACK.map((t) => t.z);
     expect(zs).toEqual([...zs].sort((a, b) => a - b));
@@ -63,7 +63,7 @@ describe("NEW-1 — the stacking model is fixed, ordered, and complete", () => {
     expect(STACK_Z.reference).toBeLessThan(STACK_Z.gisArea);
     expect(STACK_Z.reference).toBeGreaterThan(STACK_Z.basemap);
     expect(STACK_Z.gisArea).toBeLessThan(STACK_Z.parcel);
-    expect(SVG_TIERS.slice(0, 4)).toEqual(["reference", "parcelFill", "gisArea", "parcel"]);
+    expect(SVG_TIERS.slice(0, 3)).toEqual(["reference", "gisArea", "parcel"]);
     expect(STACK_Z.referenceFront).toBeGreaterThan(STACK_Z.elements);
     expect(STACK_Z.referenceFront).toBeLessThan(STACK_Z.gisLine);
     expect(SVG_TIERS[0]).toBe("reference");
@@ -164,9 +164,7 @@ describe("NEW-1 — no FREE-FORM z-order UI, and no second stacking scheme", () 
   it("the planner names panes from the model instead of picking its own z-index", () => {
     const planner = plannerSource();
     expect(planner).toContain("PANE_LINE");
-    // NEW-1: the line host's z comes from the model's `lineHostZ` — the normal order is unchanged, and it only sinks while the Parcels tool is up.
-    expect(planner).toContain("lineHostZ(parcelsFront)");
-    expect(lineHostZ(false)).toBe(CANVAS_Z.gisLine);
+    expect(planner).toContain("zIndex: CANVAS_Z.gisLine");
     // The map-top host must never take pointer events — it sits over the plan, so if it did it
     // would swallow the click that selects a building and the drag that moves a handle.
     const host = planner.slice(planner.indexOf("the MAP-TOP HOST"), planner.indexOf("geoTopPaneRef} style") + 200);

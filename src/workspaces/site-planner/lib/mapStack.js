@@ -61,8 +61,6 @@
  * its own bundle cost rather than raising the site route's budget.)
  *   basemap        100 — aerial / basemap imagery (and a located plan's stored map snapshot, lib/aerialSnapshot.js)
  *   reference      200 — references / imported site-plan overlays (the DEFAULT "below" band)
- *   parcelFill     250 — a lot's chosen colour FILL (and only the fill; its lines are `parcel`). Ground, not a layer: every GIS
- *                        fill reads over it, lifted or not, so "Show above plan" only ever decides layer vs site elements.
  *   gisArea        300 — GIS AREA layers: filled polygons (floodplain, wetlands, soils, districts, zoning)
  *                        ⛔ NEW-1 second pass (B2671190 ×2, 2026-11-06): ABOVE the default-band references, not
  *                        under them. A reference is a picture the user dropped on the plan — often an aerial
@@ -72,7 +70,7 @@
  *                        drawing under one still reads; a fill under an opaque picture does not exist on screen. The
  *                        fills still sit UNDER the parcel, setback and elements (the load-bearing rule below is
  *                        untouched), and a reference promoted "above the plan" (referenceFront) still clears them.
- *   parcel         400 — parcel boundary (lines only)
+ *   parcel         400 — parcel boundary
  *   setback        500 — setback band
  *   elements       600 — site elements
  *   referenceFront 650 — B1198's opt-in "Draw above the plan" band. A reference is USER CONTENT, so
@@ -91,7 +89,6 @@
 export const MAP_STACK = [
   { id: "basemap", z: 100 },
   { id: "reference", z: 200 },
-  { id: "parcelFill", z: 250 },
   { id: "gisArea", z: 300 },
   { id: "parcel", z: 400 },
   { id: "setback", z: 500 },
@@ -110,7 +107,7 @@ export const STACK_Z = Object.freeze(Object.fromEntries(MAP_STACK.map((t) => [t.
  * its Leaflet pane is hosted in a screen-space <foreignObject> parked at the SVG's
  * `data-gis-front-band` anchor, so a lifted fill clears the elements without leaving the one
  * SVG — which is exactly what keeps it under the labels and under the handle layer. */
-export const SVG_TIERS = ["reference", "parcelFill", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "label", "handle"];
+export const SVG_TIERS = ["reference", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "label", "handle"];
 
 /* The DOM anchor the lifted band is hosted at, inside the plan SVG. Named here (not spelled
  * inline at each site) because THREE renderers have to agree on it: the canvas mounts the
@@ -153,14 +150,9 @@ export const AREA_BAND_ATTR = "data-gis-area-band";
  * must stay above all three. Only the relative order matters, and it is the model's. */
 export const CANVAS_Z = Object.freeze({
   basemap: 0, // the Leaflet backdrop <div>: basemap tiles + the stored map snapshot (the gisArea pane moved INTO the plan SVG, NEW-1 second pass)
-  plan: 1, // the planner SVG: reference → parcelFill → gisArea → parcel → setback → elements → referenceFront → label → handle
+  plan: 1, // the planner SVG: reference → gisArea → parcel → setback → elements → referenceFront → label → handle
   gisLine: 2, // the map-top host: the gisLine pane, above the plan, below the canvas chrome
 });
-
-/** The CSS z-index the map-top (line band) host takes: above the plan normally, and DOWN at the
- *  backdrop's level while the Parcels tool is up so no GIS stroke can draw over a parcel. It is
- *  still a later sibling than the backdrop box, so it paints over the imagery and under the plan. */
-export const lineHostZ = (parcelsFront = false) => (parcelsFront ? CANVAS_Z.basemap : CANVAS_Z.gisLine);
 
 /* ---------------------------------------------------------------------------------
  * PARCELS IN FRONT — the one MODE-GATED exception to the fixed order above (NEW-1).
@@ -170,7 +162,7 @@ export const lineHostZ = (parcelsFront = false) => (parcelsFront ? CANVAS_Z.base
  *
  * While the Parcels tool is the thing being worked — the Land panel open, "Pick county lots",
  * Draw / Split / Combine / Edit corners — the parcel geometry (the county lots on offer AND the
- * plan's own lots: outline, selection weight, setback ring; the colour fill never moves) is the TOP of the drawing: over
+ * plan's own lots: fill, outline, selection weight, setback ring) is the TOP of the drawing: over
  * the elements, the markups and callouts, the promoted references, the lifted GIS fills and the
  * GIS line band. Closing the tool puts everything back exactly where the model above says. This is
  * RENDER ORDER ONLY — nothing is written to the plan, no layer's saved order or lift changes, and
@@ -181,13 +173,16 @@ export const lineHostZ = (parcelsFront = false) => (parcelsFront ? CANVAS_Z.base
  *   2. the county lots on offer mount in PANE_PARCEL_PICK, hosted in a foreignObject INSIDE the
  *      plan SVG immediately under that group (PARCEL_PICK_BAND_ATTR) — a Leaflet pane inside the
  *      backdrop map can never clear the SVG;
- *   3. the GIS LINE band (a host OUTSIDE the SVG, above it) sinks to the backdrop's level
- *      (`lineHostZ`) so a flood boundary or contour cannot draw over a parcel. Its saved on/off
- *      and lift state are untouched; it is simply back above the plan the moment the tool closes.
+ *   3. the GIS LINE panes move from the map-top host into that same in-SVG host, under the county
+ *      lots (PARCEL_PICK_Z), so a contour cannot draw over a parcel but STILL draws over the
+ *      elements. ⛔ They used to sink under the whole plan, which flipped every line layer from over
+ *      to under the buildings just for opening the Land panel (B2671441, 2026-12-22).
  * PDF-PARITY: the sheet shows the NORMAL order. The export clone puts the moved group back in its
  * slot (exportSheet.js), so printing with the tool open prints what printing without it prints. */
 export const PANE_PARCEL_PICK = "parcelPickPane";
 export const PANE_PARCEL_PICK_LABEL = "parcelPickLabelPane";
+export const LINE_BAND_Z = 400;    // the line panes, in whichever host holds them
+export const PARCEL_PICK_Z = 420;  // the county-lot panes: over the line panes when the two share a host
 export const PARCEL_TIER_ATTR = "data-parcel-tier";            // on the moved group ("top")
 export const PARCEL_TIER_SLOT_ATTR = "data-parcel-tier-slot";  // left in the normal place while it is moved
 export const PARCEL_PICK_BAND_ATTR = "data-parcel-pick-band";  // the in-SVG host of the county-lot panes
@@ -211,8 +206,9 @@ export function parcelsOnTop({ leftPanel = null, floating = null, identifyMode =
  *
  * THE ROLE SPLIT: a source that publishes BOTH (an ArcGIS service whose sublayers are watershed
  * polygons AND stream centrelines) declares `roleLayers: { area: [...], line: [...] }` and renders
- * as one request per role, each into its own pane — area under the plan, lines over it — both
- * driven by the single panel row, the single opacity and the single "Show above plan" toggle. */
+ * as one request per role, each into its own pane, strokes over fills. ONE LAYER IS NEVER HALF OVER
+ * THE PLAN (B2671441, 2026-12-22): both halves sit in the fills' band, so the whole row is under the
+ * plan by default and the whole row clears it with "Draw above plan". */
 export const GIS_ROLES = ["area", "line", "point"];
 
 /* Which roles sit ABOVE the site elements. */
@@ -233,8 +229,8 @@ export const tierForRole = (role) => (roleOverElements(role) ? "gisLine" : "gisA
  *   • line and point roles are ALREADY over the plan, so for them the control has nothing to
  *     do. The panel renders it in its already-on state rather than hiding it, so a row's
  *     silence never has to be interpreted (see LayerPanel's abovePlanControl).
- * A role-SPLIT source (FEMA zones + hazard boundaries) lifts only its AREA half; its line half
- * was over the plan already. One row, one toggle, still two export requests. */
+ * A role-SPLIT source (FEMA zones + hazard boundaries) moves as a whole. One row, one toggle, still
+ * two export requests. */
 export const LIFTABLE_ROLE = "area";
 
 /** Can this role be lifted above the plan? (Only the one the default puts underneath.) */
@@ -251,7 +247,7 @@ export const tierForLayer = (role, above = false) =>
  *  source always, for an area source only once lifted. The panel's checked-state. */
 export const layerOverPlan = (cfg, above = false) => {
   const roles = rolesOf(cfg);
-  return roles.length > 0 && roles.every((r) => roleOverElements(r.role) || (above && canLiftRole(r.role)));
+  return roles.length > 0 && ((above && configCanLift(cfg)) || roles.every((r) => roleOverElements(r.role)));
 };
 
 /* Canonical pane names. One pane per BAND — never one pane per layer, which would be a
@@ -287,8 +283,16 @@ export function panesForRole(role, panes = null) {
  *  A surface with no site elements (the map finder) has nothing to be "above", so it may point
  *  `areaFront` back at its own area pane — the caller's hosting decision. The BAND KEY below is
  *  read off the resolved pane names for precisely that reason: when the two collapse onto one
- *  pane there is no rebuild to do, and asking the pane rather than the flag is what knows it. */
-export function panesForLayer(role, panes = null, above = false) {
+ *  pane there is no rebuild to do, and asking the pane rather than the flag is what knows it.
+ *
+ *  `split` — this role is one half of a role-split source (`isRoleSplit`). Its strokes are the edges
+ *  of its own fills, so they travel WITH the fills: the area band's label pane by default, the lifted
+ *  band's label pane once lifted. Same host as the fills, painted over them. */
+export function panesForLayer(role, panes = null, above = false, split = false) {
+  if (split && roleOverElements(role)) {
+    const { labelPane } = panesForLayer(LIFTABLE_ROLE, panes, above);
+    return { pane: labelPane, labelPane };
+  }
   if (!(above && canLiftRole(role))) return panesForRole(role, panes);
   const p = panes || {};
   return {
@@ -305,7 +309,7 @@ export function bandKey(cfg, panes = null, above = false) {
   const roles = rolesOf(cfg);
   const parts = roles.length ? roles : [{ role: LIFTABLE_ROLE }];
   return parts.map(({ role }) => {
-    const { pane, labelPane } = panesForLayer(role, panes, above);
+    const { pane, labelPane } = panesForLayer(role, panes, above, isRoleSplit(cfg));
     return `${pane}/${labelPane || ""}`;
   }).join("|");
 }
@@ -365,8 +369,10 @@ export const exportsOverPlan = (role) => roleOverElements(role);
  * under the printed labels, exactly as it reads on screen — and `over` appends after the plan. */
 export const EXPORT_BANDS = Object.freeze(["under", "front", "over"]);
 
-/** Which sheet band a role prints in, given the user's per-layer lift (NEW-1). */
-export const exportBandFor = (role, above = false) => {
+/** Which sheet band a role prints in, given the user's per-layer lift (NEW-1). `split`: see
+ *  `panesForLayer` — a split source's strokes print in the same band as its fills. */
+export const exportBandFor = (role, above = false, split = false) => {
+  if (split) return above ? "front" : "under";
   if (roleOverElements(role)) return "over";
   return above && canLiftRole(role) ? "front" : "under";
 };

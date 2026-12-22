@@ -78,7 +78,7 @@ import { syncOverlayLayers, withTileRetry, ALL_LAYERS, probeService, layerVintag
 import { buildingFloodExposure } from "./lib/buildingFloodExposure.js";
 // NEW-1 — the ONE map stacking model: filled GIS layers under the site elements, line/point
 // GIS layers over them. No mode, no shortcut, no per-layer z-order picker.
-import { PANE_AREA, PANE_LINE, PANE_AREA_LABEL, PANE_LINE_LABEL, PANE_AREA_FRONT, PANE_AREA_FRONT_LABEL, FRONT_BAND_ATTR, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, PARCEL_TIER_ATTR, PARCEL_TIER_SLOT_ATTR, PARCEL_PICK_BAND_ATTR, parcelsOnTop, lineHostZ, PANE_SNAPSHOT, PANE_SNAPSHOT_Z, AREA_BAND_ATTR } from "./lib/mapStack.js";
+import { PANE_AREA, PANE_LINE, PANE_AREA_LABEL, PANE_LINE_LABEL, PANE_AREA_FRONT, PANE_AREA_FRONT_LABEL, FRONT_BAND_ATTR, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, PARCEL_TIER_ATTR, PARCEL_TIER_SLOT_ATTR, PARCEL_PICK_BAND_ATTR, parcelsOnTop, CANVAS_Z, LINE_BAND_Z, PARCEL_PICK_Z, PANE_SNAPSHOT, PANE_SNAPSHOT_Z, AREA_BAND_ATTR } from "./lib/mapStack.js";
 import { snapshotHostedInMap, snapshotDrawnInCanvas, snapshotBounds } from "./lib/aerialSnapshot.js"; // NEW-1 (2026-11-05): the pinned map snapshot is the aerial, so it is hosted UNDER the GIS fills, never over them
 import { loadRasterIdentify, makeHoverIdentify, rasterIdentifyNow } from "./lib/rasterIdentifyLazy.js";
 import GisIdentifyCard from "./components/GisIdentifyCard.jsx";
@@ -1801,6 +1801,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * same reason — a pane inside the backdrop map can never clear the SVG. Same two mirrored transforms. */
   const geoPickWrapRef = useRef(null);
   const geoPickPaneRef = useRef(null);
+  /* Which host holds the LINE panes: the map-top host, or the in-SVG parcel host while the Parcels tool is up — over the
+   * elements either way, under the parcels only in the second (mapStack, PARCELS IN FRONT #3). Moving a pane's element keeps
+   * its layers and pixels; nothing is rebuilt or re-fetched. */
+  const parcelsFrontRef = useRef(false);
+  const placeLineBand = (map, front) => {
+    const host = (front && geoPickPaneRef.current) || geoTopPaneRef.current;
+    if (!map || !host) return;
+    for (const name of [PANE_LINE, PANE_LINE_LABEL]) { const p = map.getPane(name); if (p && p.parentNode !== host) host.appendChild(p); }
+  };
   const geoMapRef = useRef(null);
   const geoBaseRef = useRef(null);
   const geoBackfillRef = useRef(null); // coarse low-zoom layer for instant blurry coverage
@@ -1911,9 +1920,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const areaLabelPane = map.createPane(PANE_AREA_LABEL); areaLabelPane.style.zIndex = 360; areaLabelPane.style.pointerEvents = "none";
     }
     mountBand(geoFrontPaneRef.current, PANE_AREA_FRONT, PANE_AREA_FRONT_LABEL, 380);
-    mountBand(geoTopPaneRef.current, PANE_LINE, PANE_LINE_LABEL, 400);
+    mountBand(geoTopPaneRef.current, PANE_LINE, PANE_LINE_LABEL, LINE_BAND_Z);
     if (!geoPickPaneRef.current) console.error("[planyr] the Parcels-in-front host (data-parcel-pick-band) is not mounted — the county lots on offer would draw under the plan instead");
-    mountBand(geoPickPaneRef.current, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, 380);
+    mountBand(geoPickPaneRef.current, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, PARCEL_PICK_Z);
+    placeLineBand(map, parcelsFrontRef.current);
     if (paneHosts.length) {
       const mirrorPane = () => {
         const mp = map._mapPane;
@@ -15194,6 +15204,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * Pick county lots, Draw / Split / Combine / Edit corners) the parcel geometry is the TOP of the drawing. One boolean, one
    * pure answer (mapStack.parcelsOnTop); it moves RENDER ORDER only — nothing is stored, no layer's order or lift changes. */
   const parcelsFront = parcelsOnTop({ leftPanel, floating, identifyMode, tool, mergePick, boundaryEdit });
+  parcelsFrontRef.current = parcelsFront;
+  useLayoutEffect(() => { placeLineBand(geoMapRef.current, parcelsFront); }, [parcelsFront]); // eslint-disable-line react-hooks/exhaustive-deps
   // B2671311 (G2) — the parcel-identify state cells, phase 1 of the hook in lib/useParcelIdentify.js (handlers + effect: phase 2, further down).
   const {
     identifyRes, setIdentifyRes, identAdded, setIdentAdded, outlinePhase, setOutlinePhase, addrQuery, setAddrQuery, addrBusy, setAddrBusy, identifyTok, ackRef, outlineRefused, setOutlineRefused, lotFlashRef, outlineLayersRef, identifyAddedRef,
@@ -21747,7 +21759,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * node tree so it can render in either place: the normal slot, or the Parcels-in-front slot. The JSX is unchanged. */
   /* Owner 2026-12-16: "I just filled a parcel and I tried putting some of my building elements above it … the parcel seems to take
    * precedent in terms of order." A parcel's user FILL (the colour wash) is NOT part of the Parcels-in-front group: it always paints in
-   * the normal slot, under every GIS layer, the setback ring and every site element, so an element drawn over a filled lot is never buried while the Land
+   * the normal slot, under the setback ring and every site element, so an element drawn over a filled lot is never buried while the Land
    * panel is open. Only the lot's lines (outline, casing, setback ring, grab strokes) and the pick tint jump to the top (constraint #27,
    * amended). Pointer-inert; no data-feature key (the lot's own group owns it). */
   const parcelFillNodes = (
@@ -22088,7 +22100,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               the backdrop exactly (same clip, same overscan, same gesture transform); it never
               takes a pointer event, so it can neither block a click nor steal a handle. */}
           {origin && (
-            <div data-export="skip" data-line-host-z={lineHostZ(parcelsFront)} style={{ position: "absolute", inset: 0, zIndex: lineHostZ(parcelsFront), overflow: "hidden", pointerEvents: "none", visibility: revealed ? undefined : "hidden" }}>
+            <div data-export="skip" data-line-host-z={CANVAS_Z.gisLine} style={{ position: "absolute", inset: 0, zIndex: CANVAS_Z.gisLine, overflow: "hidden", pointerEvents: "none", visibility: revealed ? undefined : "hidden" }}>
               <div ref={geoTopWrapRef} style={{ position: "absolute", ...geoBoxInset }}>
                 <div ref={geoTopPaneRef} style={{ position: "absolute", left: 0, top: 0, width: 0, height: 0 }} />
               </div>
@@ -22272,9 +22284,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   the scale/rotate handles and the calibration marks are no longer drawn here —
                   every manipulation handle lives in the one always-on-top handle layer (NEW-1). */}
               {overlayBands.below.map(renderSheetOverlay)}
-              {/* A lot's colour fill is GROUND: over the aerial and the default-band references, under every GIS layer. It used to paint after the
-                  area band, so a filled lot hid the flood zone unless that layer was set to "Draw above plan" (owner, 2026-12-22). */}
-              {parcelFillNodes}
               {/* NEW-1 second pass (B2671190 ×2, 2026-11-06) — THE GIS AREA BAND (Zoning, Future Land Use, flood zones, districts …), HERE: over the default-band
                   references, under the parcel / setback / elements. It used to be a pane of the backdrop map, i.e. under this whole SVG, so an opaque reference
                   picture cut a crisp rectangular hole in every fill (the owner's Academy plan). Hosted exactly like the lifted band below (same overscan, same
@@ -22300,6 +22309,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   after the annotations (see the `data-parcel-tier="top"` group further down), leaving only this empty
                   slot behind. The slot is the export clone's marker: the sheet puts the group back here, so a PDF taken
                   with the tool open prints the normal order (PDF-PARITY). */}
+              {parcelFillNodes}
               {parcelsFront ? <g {...{ [PARCEL_TIER_SLOT_ATTR]: "1" }} /> : parcelTierNodes}
               {/* elements (drawn in PIXELS; coords pre-transformed by f2p).
                   Painted in ground→structure order so paving never covers a

@@ -48,14 +48,6 @@ describe("the planner hosts the area band in the plan SVG, right after the defau
     expect(parcelSlot).toBeGreaterThan(band);
     expect(planner.slice(below + 45, band)).not.toMatch(/renderSheetOverlay\)|parcelTierNodes\}/);
   });
-  it("a lot's colour fill is drawn once, over the references and under the area band (owner, 2026-12-22: a filled lot hid the flood zone)", () => {
-    const uses = [...planner.matchAll(/\{parcelFillNodes\}/g)].map((m) => m.index);
-    expect(uses).toHaveLength(1);
-    expect(uses[0]).toBeGreaterThan(planner.indexOf("{overlayBands.below.map(renderSheetOverlay)}"));
-    expect(uses[0]).toBeLessThan(planner.indexOf("[AREA_BAND_ATTR]: \"1\""));
-    expect(STACK_Z.parcelFill).toBeGreaterThan(STACK_Z.reference);
-    expect(STACK_Z.parcelFill).toBeLessThan(STACK_Z.gisArea);
-  });
   it("the host follows the imagery like the other bands (pane-transform mirror + gesture mirror)", () => {
     expect(planner).toMatch(/\[geoAreaPaneRef\.current, geoFrontPaneRef\.current, geoTopPaneRef\.current, geoPickPaneRef\.current\]/);
     expect(planner).toMatch(/const mirrors = \[geoTopWrapRef\.current, geoAreaWrapRef\.current, geoFrontWrapRef\.current, geoPickWrapRef\.current\]/);
