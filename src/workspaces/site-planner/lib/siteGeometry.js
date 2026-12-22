@@ -21,6 +21,7 @@ import { roadTapersOf, taperedStripRing, taperedOffset } from "./roadTaper.js";
 import { imperviousCorrectionWidths } from "./roadCrossSection.js";
 import { ringArea } from "./ringMath.js";
 import { islandSpec, islandSlotSet } from "./parkingIslands.js";
+import { connectLayout } from "./parkingConnect.js";
 import { SQFT_PER_ACRE } from "../../../shared/units/areaUnits.js";
 export { SQFT_PER_ACRE };
 
@@ -76,10 +77,18 @@ export function carStalls(w, h, s) {
   if (!(mod > 0) || !(pitch > 0)) return { count: 0, bands: [], aisles: [], pitch: pitch > 0 ? pitch : 0, rowDepth, angle: ang };
   const perRow = Math.max(0, Math.floor((w - slantDx) / pitch));
   const mods = Math.max(0, Math.floor(h / mod));
+  /* How the aisles connect (`s.connect`; lib/parkingConnect.js): end drives, cross aisles, back-out spaces, planted corners. Absent ⇒ null, the layouts below as ever. */
+  const joined = (bands, aisles, islands, extra) => {
+    if (!s.connect || ang !== 90 || !(perRow > 0) || !bands.length) return null;
+    const cfg = { ...s, islands }, cn = connectLayout({ w, h, s: cfg, bands, pitch, rowDepth, aisle: ai });
+    return cn && { count: cn.count, bands, aisles, pitch, rowDepth, angle: ang, islands: cn.islands, islandSpec: islandSpec(cfg), connect: cn, ...extra };
+  };
   if (Array.isArray(s.splitBands)) {
     /* The pieces of a split field joined back into one (lib/parkStack.js): the rows sit where the pieces are, not where the module maths would put them. */
     const isl = s.splitIslands && s.splitIslands.size ? s.splitIslands : null;
-    const sb = s.splitBands.map((b) => ({ y: b.y, depth: b.depth, n: perRow, pitch, slantDx, dir: b.dir, ...(isl ? { islands: isl } : {}) }));
+    const sb = s.splitBands.map((b) => ({ y: b.y, depth: b.depth, n: perRow, pitch, slantDx, dir: b.dir, ...(isl ? { islands: isl } : {}), ...(b.ext ? { ext: b.ext } : {}) }));
+    const cn = joined(sb, (s.splitAisles || []).map((a) => ({ ...a })), s.splitIslandSpec, { fronts: s.splitBands.map((b) => b.front) });
+    if (cn) return cn;
     return { count: sb.length * (perRow - (isl ? isl.size : 0)), bands: sb, aisles: (s.splitAisles || []).map((a) => ({ ...a })), fronts: s.splitBands.map((b) => b.front), pitch, rowDepth, angle: ang, ...(isl ? { islands: isl } : {}) };
   }
   let count = 0;
@@ -102,6 +111,8 @@ export function carStalls(w, h, s) {
     bands.forEach((b) => { b.y = h - b.y - b.depth; });
     aisles.forEach((a) => { const y0 = h - a.y1, y1 = h - a.y0; a.y0 = y0; a.y1 = y1; });
   }
+  const cn = joined(bands, aisles, s.islands);
+  if (cn) return cn;
   /* `rowRev`: one row of a split field that opened on the OTHER side in its field (lib/parkStack.js splitPiecesOf); on its own it keeps facing, and leaning, that way. */
   const rev = s.rowRev && bands.length === 1 && !aisles.length ? { fronts: [s.flipDepth ? "bottom" : "top"] } : null;
   if (rev) bands[0].dir = -1;

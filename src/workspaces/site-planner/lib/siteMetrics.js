@@ -59,7 +59,7 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
    * `fieldInsidesOf`, also what roadNetBuild reads), so the stalls on screen and the stalls in the Yield cannot disagree. Skipped when there is no rect car
    * field or no road at all (the ordinary plan pays nothing). Hidden roads are not part of the picture, so they take no stalls. */
   const visibleRoads = els.filter((x) => isCenterlineRoad(x) && !x.attachedTo && !elHidden(settings && settings.hidden, x));
-  const fieldInside = visibleRoads.length && els.some((x) => isRectParking(x) || isRectStallField(x))
+  const fieldInside = els.some((x) => isRectParking(x) && x.cfg && x.cfg.connect) || (visibleRoads.length && els.some((x) => isRectParking(x) || isRectStallField(x)))
     ? fieldInsidesOf({
       els, settings, junctions: driveJunctionsOf(els, settings).filter((dj) => visibleRoads.some((r) => r.id === dj.sideId)), roads: visibleRoads,
       stripOf: (r) => roadStripRing(r, settings, sharpFor(r), roundTrim(r)), halfOf: (r) => Math.max(0, (+r.travelW || 0) / 2) + (Number.isFinite(r.curb) ? r.curb : 0.5), isHidden: () => false,

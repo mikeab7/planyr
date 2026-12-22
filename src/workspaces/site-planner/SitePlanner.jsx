@@ -64,7 +64,7 @@ import { createViewChangeRecorder } from "./lib/viewChangeRecorder.js";
 import { createViewFramingGate } from "./lib/viewFramingGate.js";
 import { resolveDoubleClickTarget, gestureAnchorTarget, stackEntries, pressIsOverElementBody, stackHoldsFeature, parseFeatureKey, stackAtPoint, nextPickIndex, ACTION_ATTR, CHROME_ATTR, gestureAnchorKey, chromePressFacts } from "./lib/featureTarget.js";
 import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, freeParkStack } from "./lib/parking.js";
-import { splitPiecesOf, pieceLook, relinkDrive } from "./lib/parkStack.js";
+import { splitPiecesOf, pieceLook, relinkDrive, joinSplitFields } from "./lib/parkStack.js";
 import { trailerRowLabel, trailerStackGroups, trailerStackLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
 import { openOverlayFile, rasterizePage, rasterizePageHiRes, isPdfFile, isDxfFile, rasterizeStoredPdf, rasterizeStoredDxf, baseRasterScale, chooseOverlayRasterScale, overlayRasterKey, HIRES_CACHE_PER_OVERLAY } from "./lib/overlayPdf.js";
 import { isDwgFile, convertDwgToDxf } from "./lib/convertClient.js";
@@ -363,7 +363,7 @@ import { trailerLabelHalo, trailerRowPaint } from "./lib/trailerLabelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
 import { roadHandlePoints, roadHandlePoint, cornerForHandle } from "./lib/roadHandlePoints.js";
-import { islandSpec, islandAreaOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
+import { islandSpec, islandAreaOf, islandCountOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
 import { parcelAreaKey } from "./lib/parcelAreaKey.js";
@@ -540,6 +540,7 @@ import { MultiPropsInspector } from "./components/MultiPropsInspector.jsx";
 import { selectionKinds, fieldsFor, applyBulk, stallTotals } from "./lib/multiProps.js";
 import { BuildingInspectorHeader, RoadInspectorHeader } from "./components/InspectorHeaders.jsx";
 import { TrailerPanel } from "./components/TrailerPanel.jsx";
+import { CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, connectNote, connectSpec, newLotConnect } from "./lib/parkingConnect.js";
 import { CarParkingPanel } from "./components/CarParkingPanel.jsx";
 import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trailerStallDepthOf } from "./lib/trailerPanel.js";
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
@@ -9408,7 +9409,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         // NEW-3 — a trailer row drawn shallower than the plan's standard stall (a 50′ row at a 53′ standard)
         // held no stall and counted zero, which read as the tool refusing 50′. It adopts the drawn depth.
         const trailerExtra = draftRect.type === "trailer" ? (() => { const c = h <= w ? drawnTrailerCfg({ depthFt: h, standardDepthFt: settings.trailerL }) : null; return c ? { cfg: c } : {}; })() : {};
-        const el = { id: uid(), type: draftRect.type, cx: draftRect.x + draftRect.w / 2, cy: draftRect.y + draftRect.h / 2, w, h, rot, ...roadExtra, ...buildingExtra, ...trailerExtra };
+        const el = { id: uid(), type: draftRect.type, cx: draftRect.x + draftRect.w / 2, cy: draftRect.y + draftRect.h / 2, w, h, rot, ...roadExtra, ...buildingExtra, ...trailerExtra, ...(draftRect.type === "parking" ? { cfg: { connect: newLotConnect(settings) } } : {}) };   // a NEW lot's aisles connect (lib/parkingConnect.js); a saved one is never touched
         setEls((a) => [...a, el]);
         setSel({ kind: "el", id: el.id });
         setTool("select"); // one element per click — drop back to Select
@@ -10818,7 +10819,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // row there by default, so DON'T flip the depth (flipDepth would put the aisle against
     // the building). growParking then extends rows outward, away from the wall.
     return { id: uid(), type: "parking", cx: b.cx + off.x, cy: b.cy + off.y, w: along, h: parkDepth,
-      rot: ((b.rot + SIDE_PARK_ANGLE[name]) % 360 + 360) % 360, attachedTo: b.id, sideParkSide: name, ...inheritFit };
+      rot: ((b.rot + SIDE_PARK_ANGLE[name]) % 360 + 360) % 360, attachedTo: b.id, sideParkSide: name, cfg: { connect: newLotConnect(settings) }, ...inheritFit };
   };
   /* NEW-2 — "+" on a wall whose parking has been EXPLODED. The set is a stack of individual bands,
      so a new stall row is appended BEYOND the outermost piece rather than growing a band that has
@@ -10832,6 +10833,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      original, unconditional behaviour — glued a second row flush against the first with no drive
      access to either: reproduced live on the owner's report ("adding parking … is only adding
      parking but no aisles"). Insert the missing aisle first whenever the outer piece is a row. */
+  /* A row added beyond a split stack takes the OUTERMOST ROW's settings (stall size, islands, how the aisles connect); the outermost piece is often an aisle, which carries none. */
+  const rowCfgOf = (stack) => { const r = [...stack].reverse().find((x) => x.type === "parking"); if (!r || !r.cfg) return {}; const cfg = { ...r.cfg }; delete cfg.rowRev; return { cfg }; };
   const addSideParkPieceBeyond = (b, side, outer) => {
     const isVert = side === "left" || side === "right";
     const depth = settings.stallDepth;                          // one stall row
@@ -10857,7 +10860,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         sideParkSide: side, sideParkPiece: idx, ...fitPatch, ...cfgPatch,
       };
     };
-    const rowCfg = outer.cfg ? { cfg: outer.cfg } : {};
+    const rowCfg = rowCfgOf(pads);
     const newEls = needsAisle
       ? [place(ai, inboard, idx0, "paving", {}), place(depth, inboard + ai, idx0 + 1, "parking", rowCfg)]
       : [place(depth, inboard, idx0, "parking", rowCfg)];
@@ -16840,7 +16843,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         cursor += pdepth;
         return { id: uid(), type, cx: outer.cx + off.x, cy: outer.cy + off.y, w: outer.w, h: pdepth, rot, sideParkPiece: idx, ...cfgPatch };
       };
-      const rowCfg = outer.cfg ? { cfg: outer.cfg } : {};
+      const rowCfg = rowCfgOf(stack);
       const newEls = needsAisle
         ? [place(ai, idx0, "paving", {}), place(depth, idx0 + 1, "parking", rowCfg)]
         : [place(depth, idx0, "parking", rowCfg)];
@@ -24745,7 +24748,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     // field; nothing reads a city rule. One box whose label and unit follow the kind, an ends checkbox, and a readout.
                     const isl = islandSpec(pc);
                     const writeIslands = (next) => { pushHistory(); setEls((a) => a.map((x) => x.id === selEl.id ? { ...x, cfg: { ...(x.cfg || {}), islands: next || undefined } } : x)); };
-                    const nIsl = stallsInfo.islands ? stallsInfo.islands.size * stallsInfo.bands.length : 0;
+                    const nIsl = islandCountOf(stallsInfo);
+                    /* How the aisles connect (owner 2026-12-22; lib/parkingConnect.js). A piece of a SPLIT lot sets it for every row of its run, because the run connects as one lot. */
+                    const split = joinSplitFields(els, settings), runOf = split.runs.get(split.fieldOf.get(selEl.id));
+                    const lot = runOf ? runOf.field : selEl, lotCfg = cfgOf(lot), lotIds = new Set(runOf ? runOf.members.map((m) => m.id) : [selEl.id]);
+                    const lotLayout = carStalls(lot.w, lot.h, lotCfg), conn = connectSpec(lotCfg);
+                    const withConnect = (list, connect) => list.map((x) => (lotIds.has(x.id) && x.type === "parking" ? { ...x, cfg: { ...(x.cfg || {}), connect } } : x));
+                    const writeConnect = (patch) => { pushHistory(); const next = { ends: "none", every: 0, ...(conn || {}), ...patch }; setEls((a) => withConnect(a, next)); };
+                    const lotStalls = (list) => siteMetrics(list, [], [], settings).stalls;
                     const islSf = islandAreaOf(stallsInfo);
                     const g = selEl.grading || {};
                     const clsId = classifyGradeElement({ type: "parking", dockStack: null, accessible: !!g.accessible });
@@ -24770,8 +24780,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           onStallW: (n) => setParkCfg(selEl, { stallW: n }),
                           onAisle: (n) => setParkCfg(selEl, { aisle: n }),
                           onSetStandard: () => {
-                            setSettings((st) => ({ ...st, stallW: pc.stallW, stallDepth: pc.stallDepth, aisle: pc.aisle }));
-                            flashWarn("Saved to Standards — new parking starts with this stall width, depth & aisle.", 4000);
+                            setSettings((st) => ({ ...st, stallW: pc.stallW, stallDepth: pc.stallDepth, aisle: pc.aisle, ...(conn ? { parkConnect: conn } : {}) }));
+                            flashWarn(conn ? "Saved to Standards — new parking starts with this stall width, depth & aisle, row ends and cross aisles." : "Saved to Standards — new parking starts with this stall width, depth & aisle.", 4000);
                           },
                         }}
                         nearEdge={{
@@ -24791,6 +24801,19 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           },
                           onValue: (n) => writeIslands({ ...selEl.cfg.islands, value: n }),
                           onEnds: (v) => writeIslands({ ...selEl.cfg.islands, ends: v }),
+                        }}
+                        connect={{
+                          ends: conn ? conn.ends : "none", every: conn ? conn.every : 0, disabled: lotLayout.angle !== 90,
+                          note: lotLayout.angle !== 90 ? "Angled stalls can't be joined yet." : connectNote(lotCfg, lotLayout, lot.w),
+                          onEnds: (ends) => writeConnect({ ends }),
+                          onCross: (on) => writeConnect({ every: on ? newLotConnect(settings).every || CROSS_EVERY_DEFAULT_FT : 0 }),
+                          onEvery: (every) => writeConnect({ every }),
+                          offer: !conn && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
+                            now: runOf ? [...lotIds].reduce((t, id) => t + ((roadNet.stallClips && roadNet.stallClips.get(id)) || { count: 0 }).count, 0) || lotLayout.count : parkClipOf && parkClipOf.count != null ? parkClipOf.count : lotLayout.count,
+                            signature: JSON.stringify([...lotIds].map((id) => els.find((x) => x.id === id)).map((x) => x && [x.id, x.cx, x.cy, x.w, x.h, x.rot, x.cfg])),
+                            compute: () => lotStalls(withConnect(els, { ...CONNECT_DEFAULT })) - lotStalls(els),
+                            onApply: () => writeConnect({ ...CONNECT_DEFAULT }),
+                          } : null,
                         }}
                         overall={{
                           length: selEl.w, width: selEl.h,

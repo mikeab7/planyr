@@ -1,0 +1,120 @@
+/* lib/parkingConnect.js — how a car lot's aisles connect (owner, 2026-12-22, constraint #83): "we should put a loop road because we don't want dead ends"; corner stalls "you
+ * normally wouldn't design … there"; cross aisles "defaults to 400 and then you can set it to 300 or something". */
+import { describe, it, expect } from "vitest";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { carStalls, rot2 } from "../src/workspaces/site-planner/lib/siteGeometry.js";
+import { connectSpec, newLotConnect, connectNote, CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, BACKOUT_FT, SHORT_LOT_FT } from "../src/workspaces/site-planner/lib/parkingConnect.js";
+import { connectTrimOf } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
+import { joinSplitFields, splitPiecesOf, pieceLook } from "../src/workspaces/site-planner/lib/parkStack.js";
+import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
+import { ParkConnectRows } from "../src/workspaces/site-planner/components/ParkConnectRows.jsx";
+
+const S = { stallW: 9, stallDepth: 18, aisle: 24, parkAngle: 90 };
+const drive = (every = 400) => ({ ends: "drive", every });
+const lot = (over = {}, cfg = {}) => ({ id: "p1", type: "parking", cx: 100, cy: -40, w: 720, h: 300, rot: 0, cfg, ...over });
+const lay = (w, h_, cfg) => carStalls(w, h_, { ...S, ...cfg });
+const stalls = (els) => siteMetrics(els, [], [], S).stalls;
+const split = (el) => { let y = -el.h / 2; return splitPiecesOf(el, S).map((p, i) => { const o = rot2(0, y + p.depth / 2, el.rot || 0); y += p.depth; return { ...pieceLook(el), id: `s${i}`, type: p.kind === "aisle" ? "paving" : "parking", cx: el.cx + o.x, cy: el.cy + o.y, w: el.w, h: p.depth, rot: el.rot, ...(p.cfg ? { cfg: p.cfg } : {}), sideParkPiece: i }; }); };
+const nudge = (els, i, dx, dy, dw = 0) => els.map((e, k) => { if (k !== i) return e; const o = rot2(dx, dy, e.rot || 0); return { ...e, cx: e.cx + o.x, cy: e.cy + o.y, w: e.w + dw }; });
+/** where a drive crosses the rows: the gaps between consecutive drives, ft */
+const gaps = (L) => L.connect.crosses.slice(1).map((c, i) => c.x0 - L.connect.crosses[i].x1);
+
+describe("a saved lot never changes on its own", () => {
+  it("a lot with no `connect` lays out, counts and paints exactly as before, whatever the plan's standard says", () => {
+    const plain = lay(720, 300, {});
+    expect(plain.connect).toBeUndefined();
+    expect(lay(720, 300, { parkConnect: drive() })).toEqual(plain);
+    expect(connectTrimOf(lot(), { ...S, parkConnect: drive() })).toBe(null);
+    expect(plain.bands.every((b) => !b.slots && b.n === 80)).toBe(true);
+  });
+  it("the plan's standard only reaches a lot drawn from now on; with none saved it is end drives and 400 ft", () => {
+    expect(newLotConnect(S)).toEqual({ ends: "drive", every: CROSS_EVERY_DEFAULT_FT });
+    expect(newLotConnect({ ...S, parkConnect: { ends: "backout", every: 300 } })).toEqual({ ends: "backout", every: 300 });
+    expect(newLotConnect(S)).not.toBe(CONNECT_DEFAULT);
+    expect(connectSpec({})).toBe(null);
+  });
+});
+
+describe("end drives and cross aisles", () => {
+  it("a drive one aisle wide crosses both ends, from the first aisle to the last", () => {
+    const L = lay(720, 300, { connect: drive(0) });
+    const [a, b] = L.connect.crosses;
+    expect(L.connect.crosses).toHaveLength(2);
+    expect([a.x0, b.x1]).toEqual([0, 720]);
+    for (const c of [a, b]) expect(c.x1 - c.x0).toBeGreaterThanOrEqual(24);
+  });
+  it.each([[400, 1], [300, 2], [200, 3]])("no row runs longer than %i ft, and the aisles are spaced evenly", (every, mids) => {
+    const L = lay(720, 300, { connect: drive(every) }), g = gaps(L);
+    expect(g).toHaveLength(mids + 1);
+    expect(Math.max(...g)).toBeLessThanOrEqual(every + 0.01);
+    expect(Math.max(...g) - Math.min(...g)).toBeLessThanOrEqual(S.stallW + 0.01);
+  });
+  it("0 turns cross aisles off", () => { expect(gaps(lay(1500, 300, { connect: drive(0) }))).toHaveLength(1); });
+  it("no stall sits in a lot corner, and no stall overlaps a drive", () => {
+    const L = lay(720, 300, { connect: drive() });
+    const first = L.bands[0], last = L.bands[L.bands.length - 1];
+    expect(first.slots[0].kind).toBe("island");
+    expect(first.slots[first.slots.length - 1].kind).toBe("island");
+    if (last.y > L.connect.crosses[0].y1 - 1) expect(last.slots[0].kind).toBe("island");
+    for (const b of L.bands) for (const q of b.slots) if (q.kind === "stall") for (const c of L.connect.crosses) if (b.y < c.y1 - 1 && b.y + b.depth > c.y0 + 1) expect(q.x1 <= c.x0 + 0.01 || q.x0 >= c.x1 - 0.01).toBe(true);
+  });
+  it("the drawing pavement agrees with the count: nothing counted is taken away again", () => {
+    const L = lay(720, 300, { connect: drive() }), t = connectTrimOf(lot({}, { connect: drive() }), S);
+    expect(t.removed).toEqual([]);
+    expect(stalls([lot({}, { connect: drive() })])).toBe(L.count);
+  });
+});
+
+describe("where a drive does not fit, the last car still gets room to back out", () => {
+  it("a short lot, a one-aisle lot and the back-out setting leave at least 5 ft of aisle past the last stall", () => {
+    for (const [w, h_, connect] of [[SHORT_LOT_FT, 300, drive()], [400, 60, drive(0)], [720, 300, { ends: "backout", every: 0 }]]) {
+      const L = lay(w, h_, { connect });
+      expect(L.connect.ends).toBe("backout");
+      for (const b of L.bands) { const s = b.slots.filter((q) => q.kind === "stall"); expect(s[0].x0).toBeGreaterThanOrEqual(BACKOUT_FT - 0.01); expect(w - s[s.length - 1].x1).toBeGreaterThanOrEqual(BACKOUT_FT - 0.01); }
+      expect(L.connect.crosses.filter((c) => c.end != null)).toEqual([]);
+    }
+  });
+  it("a strip along a building with a lane beside it is a drive with parking on it: unchanged", () => { expect(lay(400, 42, { connect: drive() })).toEqual(lay(400, 42, {})); });
+  it("the panel says why when a lot cannot take what was picked", () => {
+    const c = { ...S, connect: drive() };
+    expect(connectNote(c, lay(720, 300, c), 720)).toBe("");
+    expect(connectNote(c, lay(120, 300, c), 120)).toMatch(/Short lot/);
+    expect(connectNote({ ...c, parkAngle: 60 }, lay(720, 300, { ...c, parkAngle: 60 }), 720)).toMatch(/Angled/);
+  });
+});
+
+describe("a split lot connects as the one lot it was", () => {
+  const el = lot({ rot: 88.5 }, { connect: drive(), islands: { kind: "spacing", value: 12, ends: true } });
+  const pieces = split(el), whole = stalls([el]);
+  it("same stalls, one run", () => {
+    expect(stalls(pieces)).toBe(whole);
+    expect(joinSplitFields(pieces, S).runs.size).toBe(1);
+  });
+  it("a row nudged a foot or slid ten stays in the lot, and putting it back restores it exactly", () => {
+    for (const [dx, dy] of [[0, 1], [0, -1], [10, 0], [-10, 0]]) expect(joinSplitFields(nudge(pieces, 2, dx, dy), S).runs.size).toBe(1);
+    expect(stalls(nudge(nudge(pieces, 2, 10, 0), 2, -10, 0))).toBe(whole);
+  });
+  it("a row or an aisle shortened keeps the lot whole and only loses the stalls it can no longer serve", () => {
+    for (const i of [0, 1, 2]) {
+      const cut = nudge(pieces, i, -50, 0, -100);
+      expect(joinSplitFields(cut, S).runs.size).toBe(1);
+      expect(stalls(cut)).toBeLessThan(whole);
+      expect(stalls(cut)).toBeGreaterThan(whole - 40);
+    }
+  });
+  it("a row pulled away leaves two lots", () => { expect(joinSplitFields(nudge(pieces, 2, 0, -400), S).runs.size).toBe(2); });
+  it("an unconnected split lot keeps the old rule: a slid row leaves the run", () => {
+    const old = split(lot({}, {}));
+    expect(joinSplitFields(old, S).runs.size).toBe(1);
+    expect(joinSplitFields(nudge(old, 2, 10, 0), S).runs.size).toBe(2);
+  });
+});
+
+describe("the panel rows", () => {
+  const noop = () => {}, render = (p) => renderToStaticMarkup(h(ParkConnectRows, { ends: "drive", every: 400, disabled: false, note: "", offer: null, onEnds: noop, onCross: noop, onEvery: noop, ...p }));
+  it("the distance box shows only while cross aisles are on", () => {
+    expect(render({})).toContain("park-cross-aisle-every");
+    expect(render({ every: 0 })).not.toContain("park-cross-aisle-every");
+  });
+});

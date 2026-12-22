@@ -268,6 +268,7 @@ were split out of this file.
 80. **(2026-12-21) Street classes HOLD their curves (a point stops at the limit); aisles and truck drives stay free.** <!--constraint:80-->
 81. **(2026-12-22) A trailer row's label is edged in the colour the row really paints, whatever that colour is.** <!--constraint:81-->
 82. **(2026-12-22) Car and trailer parking panels open with ONE row: count · Area (AC / SF, one weight) · Rows − n +.** <!--constraint:82-->
+83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.** <!--constraint:83-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).
@@ -421,7 +422,6 @@ A chat brief may name a rule ("apply PDF-PARITY, LOUD-FAILURE"): treat it as if 
 8. **Committed and merged** ("commit" = shipped live via PR + merge — see Workflow & deploy).
 
 ## What's already built — see `docs/SHIPPED.md`
-Read it only for a specific feature's history.
 
 ## KEY DECISIONS (must persist; full text in `docs/decisions/key-decision-*.md`)
 <!--rule:KEY-DECISIONS-->
@@ -447,7 +447,6 @@ Read it only for a specific feature's history.
   sites/settings. Do it with a one-time read-old → write-new migration so nothing is lost.
 
 ## What's not built yet — see `docs/ROADMAP.md`
-Read it when planning new feature work.
 
 ## KNOWN ISSUES
 - Houston utilities ride on the City's `geogimstest` **TEST** host — works, but could

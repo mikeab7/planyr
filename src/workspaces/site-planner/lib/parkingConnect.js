@@ -1,0 +1,161 @@
+/* lib/parkingConnect.js — how a car parking lot's drive aisles CONNECT, and what sits in its corners (owner, 2026-12-22).
+ *
+ * Michael: "it seems like we should put a loop road because we don't want dead ends"; "we also need to account for … end spaces, like in corners … a shape that
+ * juts out so that you can back out of the parking spot … right now we're showing a parking spot in like, you know, most of the corners"; and on how far apart the
+ * cross aisles sit: "maybe we should just have that as a setting … maybe it defaults to 400 and then you can set it to 300 or something".
+ *
+ * The setting, stored on the lot (`el.cfg.connect`). ABSENT ⇒ the lot lays out exactly as it always did: a saved lot never changes on its own; only a lot drawn
+ * from now on is stamped (`newLotConnect`), and an older one takes it when the person picks it in the panel.
+ *   { ends: "drive" | "backout" | "none", every: feet | 0 }
+ *     ends "drive"    a drive one aisle wide across both ends joins every aisle (a loop). No stall sits in the lot's corners: the outer rows stop at the drive and
+ *                     the corner is planted, because a car there would back into the turn.
+ *          "backout"  no end drive; every row stops at least BACKOUT_FT short of the lot's end and the aisle runs on to it, so the last car can back out and turn
+ *                     (the "hammerhead back-up space … minimum five-foot deep" of the Angleton, Murphy and Terrell, Texas zoning codes).
+ *          "none"     stalls run to the lot's edge, as before.
+ *     every           the longest a row may run before a cross aisle breaks it; the aisles are spaced evenly. 0 = no cross aisles.
+ * What each lot really gets (`effectiveEnds`): a drive needs two aisles to join and a lot longer than SHORT_LOT_FT; otherwise "drive" gives a back-out space. A
+ * single row with a lane beside it (the strip along a building) is a drive with parking on it, not a dead-end lot: nothing changes there.
+ *
+ * Pure. `connectLayout` is called by `siteGeometry.carStalls` itself, so the drawing, the count, the Yield total, the PDF and the road trims read one answer; the
+ * paving, planting and centre lines come from `parkingRoadTrim.js`. Slots carry their own x here (`b.slots`), because a drive is not a whole number of stalls.
+ * Tests: test/parkingConnect.test.js. */
+import { islandSpec, islandSlotSet } from "./parkingIslands.js";
+
+export const CROSS_EVERY_DEFAULT_FT = 400;
+export const CROSS_EVERY_MIN_FT = 60;
+export const BACKOUT_FT = 5;               // least aisle past the last stall at a closed end
+export const SHORT_LOT_FT = 150;           // no longer than this ⇒ a back-out space instead of two end drives (the fire code asks for a turnaround past 150 ft)
+export const MIN_GROUP_COLS = 4;           // fewest stall columns between two drives
+export const END_KINDS = ["drive", "backout", "none"];
+export const CONNECT_DEFAULT = Object.freeze({ ends: "drive", every: CROSS_EVERY_DEFAULT_FT });
+/** a piece of a split lot nudged no further than this from its neighbour is still part of the lot (lib/parkStack.js) */
+export const SPLIT_GAP_FT = 2;
+const EPS = 0.01;
+
+/** the lot's setting, cleaned; null ⇒ none stored (the lot keeps the old layout) */
+export function connectSpec(s) {
+  const raw = s && s.connect;
+  if (!raw || typeof raw !== "object") return null;
+  const every = Number(raw.every);
+  return { ends: END_KINDS.includes(raw.ends) ? raw.ends : "none", every: Number.isFinite(every) && every > 0 ? Math.max(CROSS_EVERY_MIN_FT, every) : 0 };
+}
+
+/** what a lot drawn NOW is stamped with: the plan's own standard when one was saved, else both end drives and a cross aisle every 400 ft */
+export const newLotConnect = (settings) => ({ ...(connectSpec({ connect: settings && settings.parkConnect }) || CONNECT_DEFAULT) });
+
+export const slotX0 = (b, k) => (b.slots ? b.slots[k].x0 : k * b.pitch);
+export const slotX1 = (b, k) => (b.slots ? b.slots[k].x1 : (k + 1) * b.pitch);
+
+/** the drive aisles a set of rows leaves: the ones between rows, plus a lane at the lot's own edge when it is a full aisle wide */
+function lanesOf(bands, h, A, tol = EPS) {
+  const rows = bands.map((b) => [b.y, b.y + b.depth]).sort((a, b) => a[0] - b[0]), out = [];
+  let at = 0;
+  for (const [y0, y1] of rows) { if (y0 - at >= A - tol) out.push({ y0: at, y1: y0 }); at = Math.max(at, y1); }
+  if (h - at >= A - tol) out.push({ y0: at, y1: h });
+  return out;
+}
+
+/** which end treatment the lot really gets */
+export function effectiveEnds(spec, { lanes, rows, w }) {
+  if (spec.ends === "none" || (lanes < 2 && rows < 2)) return "none";
+  return spec.ends === "drive" && lanes >= 2 && w > SHORT_LOT_FT + EPS ? "drive" : "backout";
+}
+
+/**
+ * Re-lay a 90° car lot's rows with its end drives, cross aisles and back-out spaces. `bands` are carStalls' own rows (mutated: `slots`, `n`, `islands`, `cross`).
+ * Returns { count, islands, crosses:[{x0,x1,y0,y1,end:0|1|null}], ends, groups } or null when the setting changes nothing for this lot.
+ */
+export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
+  const spec = connectSpec(s), A = +aisle;
+  if (!spec || !(A > 0) || !bands.length) return null;
+  const lanes = lanesOf(bands, h, A, s.splitBands ? SPLIT_GAP_FT + EPS : EPS);
+  let ends = effectiveEnds(spec, { lanes: lanes.length, rows: bands.length, w });
+  const isl = islandSpec(s);
+  const capped = !!(isl && isl.ends);                                      // the person's own row-end islands
+  const crossable = spec.every > 0 && lanes.length >= 2;
+  const plan = (kind) => {
+    const endW = kind === "drive" ? A : kind === "backout" && !capped ? BACKOUT_FT : 0;
+    for (let mids = 0; mids <= 40; mids++) {
+      const run = w - 2 * endW - mids * A, cols = Math.floor(run / pitch + 1e-6);
+      if (cols < (mids + 1) * MIN_GROUP_COLS) return null;
+      const longest = Math.ceil(cols / (mids + 1)) * pitch;
+      if (!crossable || longest <= spec.every + EPS) return { endW, mids, cols, slack: Math.max(0, run - cols * pitch) };
+    }
+    return null;
+  };
+  /* a spacing too tight to leave real groups of stalls falls back to the tightest one that does */
+  const fit = (kind) => { const p = plan(kind); if (p || !crossable) return p; const every = spec.every; for (let e = every + 20; e < w + 20; e += 20) { spec.every = e; const q = plan(kind); if (q) { spec.every = every; return q; } } spec.every = every; return null; };
+  let p = fit(ends);
+  if (!p && ends === "drive") { ends = "backout"; p = fit(ends); }
+  if (!p || (!p.mids && (ends === "none" || (ends === "backout" && capped)))) return null;   // row-end islands already leave the back-out space: nothing to re-lay
+
+  const { mids, cols } = p, groups = mids + 1;
+  /* Leftover under one stall: into the back-out spaces, else into the row-end islands, else shared by the drives. No drive then grows past what was typed unless
+   * the lot has nothing planted to take it. */
+  const inPads = ends !== "drive" && !capped, inIslands = !inPads && capped;
+  const nDrives = (ends === "drive" ? 2 : 0) + mids;
+  const pad = p.endW + (inPads ? p.slack / 2 : 0), grow = inIslands ? p.slack / 2 : 0, driveW = A + (!inPads && !inIslands ? p.slack / nDrives : 0);
+  const sizes = Array.from({ length: groups }, (_, i) => Math.floor(((i + 1) * cols) / groups) - Math.floor((i * cols) / groups));
+  /* the zones along the row, in order: what every row looks like, and what an outer row does where a drive passes */
+  const zones = [];
+  let x = 0;
+  const put = (kind, width, extra) => { zones.push({ kind, x0: x, x1: x + width, ...extra }); x += width; };
+  if (ends === "drive") put("drive", driveW, { end: 0 }); else if (inPads && pad > EPS) put("pad", pad);
+  sizes.forEach((n, i) => {
+    put("group", n * pitch + (i === 0 ? grow : 0) + (i === groups - 1 ? grow : 0), { n, i });
+    if (i < mids) put("drive", driveW, { end: null });
+  });
+  if (ends === "drive") put("drive", w - x, { end: 1 }); else if (inPads && w - x > EPS) put("pad", w - x);
+
+  const top = lanes[0].y0, bot = lanes[lanes.length - 1].y1;
+  const near = (a, b) => Math.abs(a - b) < EPS;
+  const slotsIn = (n) => {
+    if (!isl) return new Set();
+    const share = isl.kind === "perRow" ? { ...isl, value: Math.max(isl.ends ? 2 : 0, Math.round(isl.value / groups)) } : isl;   // "per row" stays per row, not per group
+    return islandSlotSet(n, share, isl.width * pitch * rowDepth * bands.length, (w * h * n) / cols);
+  };
+  let count = 0;
+  bands.forEach((b) => {
+    const inner = b.y > top - EPS && b.y + b.depth < bot + EPS;               // between the outermost aisles: a drive passes through it
+    const facesEdgeAisle = near(b.y + b.depth, top) || near(b.y, bot);        // the outer row the loop turns in front of
+    const slots = [];
+    for (const z of zones) {
+      if (z.kind === "pad") { slots.push({ x0: z.x0, x1: z.x1, kind: "island", pad: true }); continue; }
+      if (z.kind === "drive") {
+        if (inner) { slots.push({ x0: z.x0, x1: z.x1, kind: "cross" }); continue; }
+        if (z.end != null && facesEdgeAisle) { slots.push({ x0: z.x0, x1: z.x1, kind: "island", corner: true }); continue; }   // no stall in the turn
+        const m = Math.max(1, Math.floor((z.x1 - z.x0) / pitch + 1e-6)), pw = (z.x1 - z.x0) / m;       // it faces the aisle straight across: stalls, sharing the width
+        for (let j = 0; j < m; j++) slots.push({ x0: z.x0 + j * pw, x1: z.x0 + (j + 1) * pw, kind: "stall" });
+        continue;
+      }
+      const planted = slotsIn(z.n);
+      let at = z.x0;
+      for (let k = 0; k < z.n; k++) {
+        const wide = pitch + (k === 0 && z.i === 0 ? grow : 0) + (k === z.n - 1 && z.i === groups - 1 ? grow : 0);
+        slots.push({ x0: at, x1: at + wide, kind: planted.has(k) ? "island" : "stall" });
+        at += wide;
+      }
+    }
+    /* a piece of a split lot that was slid or shortened has no stall past its own ends; the lot's drives still pass there */
+    if (b.ext) for (const q of slots) if (q.kind !== "cross" && (q.x0 < b.ext[0] - 0.5 || q.x1 > b.ext[1] + 0.5)) q.kind = "void";
+    b.slots = slots; b.n = slots.length;
+    b.islands = new Set(slots.flatMap((q, k) => (q.kind === "island" ? [k] : [])));
+    b.cross = new Set(slots.flatMap((q, k) => (q.kind === "cross" || q.kind === "void" ? [k] : [])));
+    count += slots.filter((q) => q.kind === "stall").length;
+  });
+  return {
+    count, ends, groups: sizes, planted: !!isl,
+    islands: new Set(bands.flatMap((b) => [...b.islands])),
+    crosses: zones.filter((z) => z.kind === "drive").map((z) => ({ x0: z.x0, x1: z.x1, y0: top, y1: bot, end: z.end })),
+  };
+}
+
+/** one short line for the panel when the lot can't take what was picked (never a silent no-op); "" when it did. `L` = the lot's carStalls layout, `w` its length */
+export function connectNote(s, L, w) {
+  const spec = connectSpec(s);
+  if (!spec || !L || (spec.ends === "none" && !spec.every)) return "";
+  if (L.angle !== 90) return "Angled stalls can't be joined yet.";
+  if (L.bands.length < 2) return "A single row has no aisles to join.";
+  if (spec.ends !== "drive" || (L.connect && L.connect.ends === "drive")) return "";
+  return L.aisles.length < 2 ? "One aisle: a back-out space at each end." : w <= SHORT_LOT_FT ? "Short lot: a back-out space at each end." : "Too tight for end drives: a back-out space.";
+}

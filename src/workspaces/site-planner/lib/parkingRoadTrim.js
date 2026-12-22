@@ -43,6 +43,7 @@
  * Pure: field-LOCAL feet out (origin = the field's top-left corner, x along `w`, y along `h` — the frame carStalls / trailerStalls lay their bands in).
  */
 import ClipperLib from "clipper-lib";
+import { boundedCache } from "./pureCache.js";
 import { carStalls, trailerStalls, roadDenseCenterline } from "./siteGeometry.js";
 import { roadSurfaceRing } from "./roadNetwork.js";
 import { designatedRowFt, rowMarginFt } from "./roadCrossSection.js";
@@ -108,7 +109,12 @@ export function stallFieldLayout(el, settings) {
   const cells = [];
   L.bands.forEach((b, band) => {
     // a manual parking island's slot (lib/parkingIslands.js) is a cell too, flagged `island`: the trim plants it and never counts it as a stall
-    for (let k = 0; k < (b.n || 0); k++) cells.push({ band, k, x0: k * pitch, x1: (k + 1) * pitch, y0: b.y, y1: b.y + b.depth, ...(b.islands && b.islands.has(k) ? { island: true } : {}) });
+    // a connected lot's slot (lib/parkingConnect.js) carries its own x; where a drive passes through a row there is no cell at all
+    for (let k = 0; k < (b.n || 0); k++) {
+      if (b.cross && b.cross.has(k)) continue;
+      const q = b.slots ? b.slots[k] : null;
+      cells.push({ band, k, x0: q ? q.x0 : k * pitch, x1: q ? q.x1 : (k + 1) * pitch, y0: b.y, y1: b.y + b.depth, ...(b.islands && b.islands.has(k) ? { island: true } : {}), ...(q && (q.pad || (q.corner && !L.connect.planted)) ? { bare: true } : {}) });
+    }
   });
   const spans = L.bands.filter((b) => b.n > 0).map((b) => [b.y, b.y + b.depth]).sort((a, b) => a[0] - b[0]);
   const aisles = [];
@@ -116,7 +122,7 @@ export function stallFieldLayout(el, settings) {
   for (const [y0, y1] of spans) { if (y0 - at >= MIN_AISLE_GAP_FT) aisles.push({ y0: at, y1: y0 }); at = Math.max(at, y1); }
   if (el.h - at >= MIN_AISLE_GAP_FT) aisles.push({ y0: at, y1: el.h });
   const aisleW = car ? (+s.aisle || 24) : (+s.trailerAisle || 0) || 60;
-  return { kind: car ? "car" : "trailer", count: L.count, pitch, aisleW, cells, aisles };
+  return { kind: car ? "car" : "trailer", count: L.count, pitch, aisleW, cells, aisles, ...(L.connect ? { connect: L.connect } : {}), ...(L.connect && s.splitParts ? { parts: s.splitParts } : {}) };
 }
 
 /* ---------------- Clipper plumbing (local feet ↔ integer paths) ---------------- */
@@ -271,7 +277,7 @@ function aisleRunsOf(lay, w, openRings, crosses) {
  * Returns null when no road cuts the field (the field is untouched), else
  *   { roadIds, removed:[{band,k}], crosses:[{x0,x1}], lot:[ring], paved:[ring], islands:[ring], lines:[[a,b]], bufferPaths, pavedArea, lotArea } — rings in LOCAL feet.
  */
-export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
+export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
   const lay = stallFieldLayout(el, settings);
   if (!lay || !lay.cells.length) return null;
   const f = fieldFrame(el), w = el.w, h = el.h;
@@ -311,7 +317,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
   }
   if (!keepOuts.length) return null;
 
-  const rectP = [toPath(rectRing(0, 0, w, h))];
+  const rectP = groundOf(lay, w, h);
   const bufferPaths = union(keepOuts.flatMap((k) => k.paths));
   /* A piece of the field the road cuts off is part of the lot only if it is a real parking area of its own: at least a short row of whole stalls AND at
    * least SPLIT_PIECE_SHARE of the biggest piece's. A pocket of a few stalls stranded across the road (reached only past the field's end) is dropped — a civil
@@ -322,8 +328,9 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf) {
   const openRings = openP.map(fromPath);
 
   /* A road that cuts across the drive aisles of a field with two or more of them gets a DRIVE ALONG THE ROAD (owner 2026-12-21, option B): see driveTrimOf. */
-  if (aisleCutBy(lay, w, openRings)) {
-    const dt = driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched });
+  const cut = aisleCutBy(lay, w, openRings);
+  if (cut || lay.connect) {
+    const dt = driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along: cut, open: openingPaths(el, openings) });
     if (dt) return { roadIds: keepOuts.map((k) => k.roadId), bufferPaths, ...dt };
   }
 
@@ -499,12 +506,66 @@ function softLineTurns(lines, r) {
   return [...segs, ...extra].filter(([a, b]) => Math.hypot(a.x - b.x, a.y - b.y) > 0.05);
 }
 
-function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
+/* THE LOT'S OWN CONNECTIONS (owner 2026-12-22; lib/parkingConnect.js): its end drives and cross aisles are pavement like the drive along a road, its corners and
+ * row-end caps are planted, and the dashed lines join them. `connectTrimOf` is the answer for a lot no road trims; cached on the lot's own shape and setting, so
+ * moving the lot (or anything else on the plan) costs nothing. */
+const connectCache = boundedCache(64);
+const CONNECT_KEYS = ["stallW", "stallDepth", "aisle", "parkAngle", "flipDepth", "islands", "connect", "splitBands", "splitAisles", "splitIslandSpec", "splitParts"];
+export function connectTrimOf(el, settings, openings) {
+  if (!isRectStallField(el) || el.type !== "parking") return null;
+  const s = el.cfg ? { ...settings, ...el.cfg } : settings || {};
+  if (!s.connect) return null;
+  const open = openingPaths(el, openings);
+  const key = JSON.stringify([el.w, el.h, CONNECT_KEYS.map((k) => s[k]), open]);
+  if (connectCache.has(key)) return connectCache.get(key);
+  const lay = stallFieldLayout(el, settings), w = el.w, h = el.h;
+  if (!lay || !lay.connect) return connectCache.set(key, null);
+  const openP = groundOf(lay, w, h);
+  const t = driveTrimOf({ lay, w, h, bufferPaths: [], openP, openRings: openP.map(fromPath), touched: new Set(), along: false, open });
+  return connectCache.set(key, t ? { roadIds: [], bufferPaths: [], ...t } : null);
+}
+/** the ground a lot covers: its rectangle, or — for a split lot with a piece slid or shortened — its pieces, plus the lot's own drives, which pass a short piece's end */
+function groundOf(lay, w, h) {
+  const box = (r) => toPath(rectRing(r.x0, r.y0, r.x1, r.y1));
+  return lay.parts ? clean(union([...lay.parts, ...lay.connect.crosses].map(box))) : [box({ x0: 0, y0: 0, x1: w, y1: h })];
+}
+/** the strips (world rings) a drive cuts from the lot's edge to its aisle, as local paths */
+function openingPaths(el, openings) {
+  if (!openings || !openings.length) return [];
+  const f = fieldFrame(el);
+  return union(openings.map((r) => { const p = toPath(r.map((q) => f.toLocal(q))); if (!ClipperLib.Clipper.Orientation(p)) p.reverse(); return p; }));
+}
+/* An island in a connected lot has a round nose at each end that faces an aisle, and turns a bigger radius on the side a drive passes (the Grand Port civil set
+ * details these at R10). The square corners outside those curves go back to pavement. */
+export const DRIVE_NOSE_FT = 8;
+function noseCuts(lay, planted) {
+  const at = (a, b) => Math.abs(a - b) < 0.01, cuts = [];
+  const cut = (x, y, sx, sy, R) => {
+    const ring = [{ x, y }, { x: x + sx * R, y }];
+    for (let i = 1; i < 12; i++) { const t = (Math.PI / 2) * (i / 12); ring.push({ x: x + sx * R * (1 - Math.sin(t)), y: y + sy * R * (1 - Math.cos(t)) }); }
+    ring.push({ x, y: y + sy * R });
+    const p = toPath(ring); if (!ClipperLib.Clipper.Orientation(p)) p.reverse();
+    cuts.push(p);
+  };
+  for (const c of planted) {
+    const onDrive = (x) => lay.connect.crosses.some((d) => c.y0 >= d.y0 - 0.01 && c.y1 <= d.y1 + 0.01 && (at(d.x1, x) || at(d.x0, x)));
+    const l = onDrive(c.x0), r = onDrive(c.x1), W = c.x1 - c.x0;
+    const big = Math.min(DRIVE_NOSE_FT, W * 0.75), RL = l ? big : r ? Math.min(ISLAND_NOSE_FT, W - big) : Math.min(DRIVE_NOSE_FT, W / 2), RR = r ? big : l ? Math.min(ISLAND_NOSE_FT, W - big) : Math.min(DRIVE_NOSE_FT, W / 2);
+    for (const [y, sy] of [[c.y0, 1], [c.y1, -1]]) {
+      if (!lay.aisles.some((a) => at(a.y0, y) || at(a.y1, y))) continue;
+      if (c.x0 > 0.01 && !planted.some((o) => o.band === c.band && at(o.x1, c.x0))) cut(c.x0, y, 1, sy, RL);
+      if (c.x1 < lay.w - 0.01 && !planted.some((o) => o.band === c.band && at(o.x0, c.x1))) cut(c.x1, y, -1, sy, RR);
+    }
+  }
+  return cuts;
+}
+
+function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along = true, open = [] }) {
   const A = lay.aisleW;
   if (!(A > 0)) return null;
   const key = (c) => `${c.band}:${c.k}`;
   const cellPath = (c) => toPath(rectRing(c.x0, c.y0, c.x1, c.y1));
-  const driveBand = clean(meet(minus(grow(bufferPaths, A), bufferPaths), openP));   // the drive band, on this side of the road only
+  const driveBand = along ? clean(meet(minus(grow(bufferPaths, A), bufferPaths), openP)) : [];   // the drive band, on this side of the road only
   /* LOOP (owner 2026-12-22): the drive is the lot's own circulation, so it never runs off into a dead end. Where it reaches a SIDE of the field (parallel
    * to the aisles) it turns into the outermost aisle there and stops at that aisle's outer edge; where it reaches an END of the field (across the aisles)
    * it turns along that end as a cross aisle through to the last aisle. */
@@ -542,7 +603,11 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
       corners.driveClip = meet(corners.driveClip, corners.cross[corners.cross.length - 1].keep);
     }
   }
-  const driveAll = clean(meet(minus(union(clean(driveCut), crossP), bufferPaths), openP));
+  const loopP = clean(meet(minus(union(clean(driveCut), crossP), bufferPaths), openP));
+  /* the lot's own drives join the loop; one the road's drive already runs along is not laid twice */
+  const own = ((lay.connect && lay.connect.crosses) || []).map((c) => ({ ...c, path: clean(meet(minus([toPath(rectRing(c.x0, c.y0, c.x1, c.y1))], bufferPaths), openP)) }))
+    .filter((c) => c.path.length && !(loopP.length && areaOf(meet(c.path, loopP)) > 0.6 * areaOf(c.path)));
+  const driveAll = own.length ? clean(union(loopP, own.flatMap((c) => c.path))) : loopP;
   const reachP = union(bufferPaths, driveAll);                           // the keep-out plus the drive (and its cross aisle)
   const clearP = DRIVE_CLEAR_FT > 0 ? grow(reachP, DRIVE_CLEAR_FT) : reachP;   // the drive's clear zone: no stall may reach into it
   const reachRings = clearP.map(fromPath);
@@ -588,12 +653,13 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
     for (const c of cells) { if (state.get(key(c)) === "keep") run.push(c); else flush(); }
     flush();
   }
-  const removed = [], kept = [], manualCells = [], manualKept = [];
+  const removed = [], kept = [], manualCells = [], manualKept = [], opened = [], noses = [];
   for (const c of lay.cells) {
     const st = state.get(key(c));
     if (st === "keep") { kept.push(c); continue; }
     if (st === "manual") {                                              // the owner's island: never counted, never `removed`; planted when it stays on the lot
-      if (!blocked.has(key(c)) && insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings)) { manualCells.push(cellPath(c)); manualKept.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }); }
+      if (open.length && areaOf(meet([cellPath(c)], open)) > TRIM_CUT_FRACTION * (c.x1 - c.x0) * (c.y1 - c.y0)) { opened.push(cellPath(c)); continue; }   // a drive comes in through it
+      if (!blocked.has(key(c)) && insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings)) { manualCells.push(cellPath(c)); if (lay.connect) noses.push(c); if (!c.bare) manualKept.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }); }
       continue;
     }
     removed.push({ band: c.band, k: c.k });
@@ -601,13 +667,16 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   // paved: the kept stalls, every live aisle run (from its way in to the drive), and the live drive pieces
   const aisleP = [];
   for (const o of runs) for (const r of o.runs) if (r.ok) aisleP.push(toPath(rectRing(r.xa, o.aisle.y0, r.xb, o.aisle.y1)));
-  const driveP = driveAll.filter((p) => !ClipperLib.Clipper.Orientation(p) || live.some((piece) => insideRings(fromPath(p)[0], piece)));
-  const lotRaw = clean(meet(union([...kept.map(cellPath), ...aisleP, ...driveP]), openP));
+  for (const q of lay.parts || []) if (!q.row) for (const [x0, x1] of [[q.x0, 0], [w, q.x1]]) if (x1 - x0 > 0.5) aisleP.push(toPath(rectRing(x0, q.y0, x1, q.y1)));   // an aisle reaching past the lot's end is paved all the way
+  const driveLive = driveAll.filter((p) => !ClipperLib.Clipper.Orientation(p) || live.some((piece) => insideRings(fromPath(p)[0], piece)));
+  const driveP = own.length ? clean(union(driveLive, own.flatMap((c) => c.path))) : driveLive;
+  const lotRaw = clean(meet(union([...kept.map(cellPath), ...opened, ...aisleP, ...driveP]), openP));
   /* Everything else on this side of the road is planted: the corner between a row's end and the drive, and anything stranded. The world outside the lot joins
    * it before the rounding so an island's edge ON the field edge stays straight; a manual island the person placed stays planted. */
   const outsideP = minus([toPath(rectRing(-1e4, -1e4, w + 1e4, h + 1e4))], openP);
   const plantedRaw = union(union(minus(openP, lotRaw), manualCells), outsideP);
-  const planted = meet(grow(grow(plantedRaw, -ISLAND_NOSE_FT), ISLAND_NOSE_FT), openP);
+  const plantedSoft = meet(grow(grow(plantedRaw, -ISLAND_NOSE_FT), ISLAND_NOSE_FT), openP);
+  const planted = noses.length ? minus(plantedSoft, noseCuts({ ...lay, w }, noses)) : plantedSoft;
   // the paving's outer corners where the drive turns (its edge meeting the field edge or an aisle's edge) are softened; the cut-off sliver is planted
   const driveNear = driveAll.map(fromPath);
   const pavedHard = clean(minus(openP, planted));
@@ -629,7 +698,13 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
     for (const c of corners.cross) if (c.far === a) r = meet(r, c.keep);
     return clean(r).map(fromPath);
   };
-  for (const a of lay.aisles) { const yc = ac(a); lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, corners.aisles.has(a) ? cornerRings(a) : aisleLineRings)); }
+  const mid = (c) => (c.x0 + c.x1) / 2, e0 = own.find((c) => c.end === 0), e1 = own.find((c) => c.end === 1);
+  const offLoop = own.length ? clean(minus(pavedP, union(bufferPaths, loopP))).map(fromPath) : null;   // the paving less the road's own drive
+  for (const a of lay.aisles) {
+    const yc = ac(a), edge = own.length > 0 && (a === aLo || a === aHi);                               // the lot's outer aisles are the loop: they turn into its end drives
+    lines.push(...clipSegmentToRings({ x: edge && e0 ? mid(e0) : 0, y: yc }, { x: edge && e1 ? mid(e1) : w, y: yc }, corners.aisles.has(a) ? cornerRings(a) : edge ? offLoop : aisleLineRings));
+  }
+  for (const c of own) lines.push(...clipSegmentToRings({ x: mid(c), y: c.end == null ? aLo.y1 : ac(aLo) }, { x: mid(c), y: c.end == null ? aHi.y0 : ac(aHi) }, offLoop));
   // the drive's centre line: the keep-out grown by half an aisle, kept only where it runs over the paved drive, up to its corners
   const driveRings = driveP.map(fromPath);
   const bendRings = clean(meet(driveP, corners.driveClip)).map(fromPath);

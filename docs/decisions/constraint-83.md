@@ -1,0 +1,22 @@
+# Owner product constraint #83
+
+83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.**
+
+Michael, 2026-12-22:
+
+> "it seems like we should put a loop road because we don't want dead ends. And then I think we also need to account for … end spaces, like in corners … where like normally you would need some sort of like hammerhead looking shape … so that you can back out of the parking spot … right now we're showing a parking spot in like, you know, most of the corners, even though you normally wouldn't design them there."
+
+> "on the 300 versus 400, like maybe we should just have that as a setting … maybe it defaults to 400 and then you can set it to 300 or something."
+
+> "Yeah, ship it … just go ahead and ship the cross [aisles] already."
+
+As built (`lib/parkingConnect.js`; stored only as `el.cfg.connect = { ends, every }`):
+- **A lot drawn from now on** gets a drive one aisle wide across both ends and a cross aisle wherever a row would run longer than 400 ft, spaced evenly. **A lot saved before this has no `connect` and lays out exactly as it did** until the person picks it in the panel (which shows the stall change first).
+- **Corners:** where an end drive turns, the outer row's corner is planted, never a stall.
+- **Where a drive does not fit** (one aisle, or a lot no longer than 150 ft) and for the "Back-out space" choice, the aisle runs at least 5 ft past the last stall (Angleton Sec. 28-101, Murphy Sec. 30.07.033 and Terrell, Texas: "minimum five-foot deep hammerhead back-up space").
+- **Panel** (STALLS, under Islands): Row ends (Drive across · Back-out space · Stalls to the edge), Cross aisles on/off, "At most every" in feet. "Set as standard" saves it for new lots (`settings.parkConnect`).
+- **A split lot connects as the one lot it is.** A piece nudged up to 2 ft, slid or shortened stays in the lot (the ends most of the rows share are the lot's ends); a piece pulled away leaves two lots. The setting is written to every row of the run.
+- A single row with a lane beside it (the strip along a building) and 45/60 degree stalls are unchanged.
+- No code or design guide read sets a binding cross-aisle distance (Round Rock 300 ft, Albuquerque 400 ft, WSDOT 400 ft); 400 is the owner's default.
+
+Tests: `test/parkingConnect.test.js`.
