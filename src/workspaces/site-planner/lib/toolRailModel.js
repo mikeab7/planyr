@@ -117,7 +117,9 @@ export const RAIL = Object.freeze({
   rowCapH: 8.7,      // Inter 12px cap-height, rounded; the ink inside a row
   hdrH: 12,          // heading line box
   hdrCapH: 7.6,      // Inter 10.5px cap-height
-  hdrMarginTop: 19,  // visible white space ABOVE a heading is this + flexGap (+ ink insets)
+  // Trimmed 19 → 10 (owner, 2026-12-22: "too much space below measure and markup"): once every tool became
+  // a filled button, the empty strip above a heading read as wasted. Still clearly wider than flexGap.
+  hdrMarginTop: 10,  // visible white space ABOVE a heading is this + flexGap (+ ink insets)
   hdrMarginBottom: 1,
   hdrFirstMarginTop: 4,
   padL: 5,           // rail padding, left of every row (pill edge sits padL + 1px border from the rail's outer edge)

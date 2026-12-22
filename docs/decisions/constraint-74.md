@@ -20,3 +20,5 @@ History: the first rail work (B2142832, 2026-10-05) put the size INSIDE the ▾ 
 - Not chosen: J, K, L.
 
 Guards: `test/toolRailModel.test.js` (setting renders in the left button, never the ▾; the setting has no type of its own; plain and split tools share one fill; no divider), e2e `tool-rail-values` (Pond and Road same fill and edges, setting in the name's type, one ring, menu tokens), `measure-menu`.
+
+**2026-12-22, space above a group heading trimmed.** Michael: "there's a little bit too much space below measure and markup … It seems like wasteful almost. But we don't need to reduce it a ton." The empty strip between the last button of a group and the next heading (Site Elements, Markup) came down by about a third (`RAIL.hdrMarginTop` 19 → 10, mirrored by `.rail-hdr`); it is still clearly wider than the gap between two buttons, and the same at every heading. Nothing else in the rail changed.
