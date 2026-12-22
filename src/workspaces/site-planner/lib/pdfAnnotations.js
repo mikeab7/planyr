@@ -651,7 +651,7 @@ function largestRing(ink) {
 /**
  * Build one annotation spec per descriptor.
  *
- * descriptor = { family: "markup"|"callout"|"measure"|"building"|"element"|"parcel-label"|"dock-doors"|"dimension", id, kind, tree, hints?, meta? }
+ * descriptor = { family: "markup"|"callout"|"measure"|"building"|"element"|"parcel-label"|"dock-doors"|"dimension"|"truck-turn", id, kind, tree, hints?, meta? }
  *              (a building's hints.verts is the ONE outline through its corner bump-outs — lib/buildingOutline.js)
  *              family "sheet-furniture" (the Buildings table, the scale bar, the north arrow): a Stamp, so each is its own
  *              object the recipient can select, move or delete; `d.M0` / `d.frame` override opts.M0 / opts.frame.
@@ -777,9 +777,9 @@ export function buildAnnotations(descriptors, opts) {
       // a parcel's acreage chip that a lifted site element would otherwise cover: its own small label, never a building's
       base.subj = base.subj || "Parcel label";
       annots.push({ ...base, subtype: "Stamp" });
-    } else if (d.family === "dock-doors" || d.family === "dimension") {
-      // constraint #70 — one building's dock door wall marks and dock stairs, or one element's red dimension: a Stamp carrying the drawn marks, no hover note
-      base.subj = base.subj || (d.family === "dimension" ? "Dimension" : "Dock doors");
+    } else if (d.family === "dock-doors" || d.family === "dimension" || d.family === "truck-turn") {
+      // constraint #70 — one building's dock door wall marks and dock stairs, one element's red dimension, or a truck turnaround: a Stamp carrying the drawn marks, no hover note
+      base.subj = base.subj || (d.family === "dimension" ? "Dimension" : d.family === "truck-turn" ? "Truck turn" : "Dock doors");
       base.color = null; base.ic = null; base.bw = 0; base.dash = []; base.ca = 1;
       annots.push({ ...base, subtype: "Stamp" });
     } else if (d.family === "sheet-furniture") {

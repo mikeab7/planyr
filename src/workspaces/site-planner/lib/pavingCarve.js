@@ -13,6 +13,7 @@
 import ClipperLib from "clipper-lib";
 import { rectCorners } from "./buildingOutline.js";
 import { identityCache } from "./pureCache.js";
+import { turnsOf, turnGeometry } from "./truckTurn.js";
 
 const SCALE = 100;
 export const CARVE_MIN_SQFT = 0.5;   // an overlap smaller than this is float dust where two flush edges meet, never a carve
@@ -84,7 +85,27 @@ export function pavingOutlineOf(el, els) {
   if (!el || el.type !== "paving" || !Array.isArray(els)) return null;
   const memo = outlineCache.get(els, el.id);
   if (memo && memo.el === el) return memo.out;
-  return outlineCache.set(els, el.id, { el, out: traceOutline(el, els) }).out;
+  return outlineCache.set(els, el.id, { el, out: withTurns(el, els, traceOutline(el, els)) }).out;
+}
+
+/* 2026-12-22 (truck turnaround, lib/truckTurn.js): a truck court with a turnaround is outlined round the WHOLE paved shape, court and bulb as
+ * one (constraint #69: the selection runs on the element's own boundary). The bump-out cut above stays; the turn's paving is already cut by buildings. */
+function withTurns(el, els, base) {
+  if (!turnsOf(el).length) return base;
+  try {
+    const pave = el.turns.flatMap((_, i) => (turnGeometry(el, i, els) || { pave: [] }).pave);
+    if (!pave.length) return base;
+    const own = base ? base.rings : [rectCorners(el)];
+    const c = new ClipperLib.Clipper();
+    [...own, ...pave].forEach((r) => { const p = toPath(r); if (ClipperLib.Clipper.Area(p) < 0) p.reverse(); c.AddPath(p, ClipperLib.PolyType.ptSubject, true); });
+    const out = new ClipperLib.Paths();
+    c.Execute(ClipperLib.ClipType.ctUnion, out, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+    const rings = out.map((p) => p.map((q) => ({ x: q.X / SCALE, y: q.Y / SCALE })));
+    return rings.length ? { rings, turns: base ? base.turns : [], edgeMid: base ? base.edgeMid : () => null } : base;
+  } catch (e) {
+    console.error("pavingOutlineOf: turnaround outline failed — court outlined without it", e);   // LOUD-FAILURE
+    return base;
+  }
 }
 
 function traceOutline(el, els) {
