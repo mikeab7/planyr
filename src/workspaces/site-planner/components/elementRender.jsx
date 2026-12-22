@@ -16,10 +16,11 @@ import { splitDockStairs, DOCK_STAIR_EVERY_DEFAULT } from "../lib/dockStairs.js"
 import { dockMarkShapes, sheetMarkDepthFt } from "../lib/dockMarks.js";
 import { dogEarSize, isDogEarSide } from "../lib/dogEar.js";
 import { pavingCarveOf } from "../lib/pavingCarve.js";
+import { bumpOutPaintPlan } from "../lib/buildingOutline.js";
 import { MARKER_DEPTH_FT, rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "../lib/driveInRamp.js";
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
-import { elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
+import { byZ, elToRingFeet, elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
 import { curbStrokePx, polylineLength } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
@@ -224,6 +225,7 @@ export function resolveElNeighbors(allEls, settings) {
   const out = new Map();
   const list = allEls || [];
   const wantDock = !!(settings && (settings.showDocks || settings.showGrid));
+  const bumpPlan = bumpOutPaintPlan(list, byZ, elToRingFeet);   // a building and its bump-outs paint as one shape (lib/buildingOutline.js)
   const split = joinSplitFields(list, settings);   // the rows and aisles of a split parking field read as one field (lib/parkStack.js)
   for (const el of list) {
     const dogEars = list.filter((x) => x.attachedTo === el.id && x.dogEar);
@@ -237,6 +239,8 @@ export function resolveElNeighbors(allEls, settings) {
       styleEl: el.dogEar ? (list.find((h) => h.id === el.attachedTo && h.type === "building" && !h.points) || el) : el,
       curbEdges: curbEdgesOf(el, list),
       dogEars,
+      unionRing: bumpPlan.hosts.get(el.id) || null,
+      bumpPaint: bumpPlan.bumps.get(el.id) || null,
       dimSlide: dimSlideFor(el, list),
       splitPiece: split.views.get(el.id) || null,
       carve: el.type === "paving" ? pavingCarveOf(el, list) : null,   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
@@ -867,6 +871,36 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       })() : ringsPathD(roadTrim.lot, lpx);
       parts.push(<path key="trimOl" data-testid="park-trim-outline" d={trimOlD} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
     }
+  } else if (nb && nb.unionRing && !el.dogEar) {
+    /* A building with bump-outs: ONE outline round all of it, one fill, one shadow (owner 2026-12-22). World feet, so counter-rotated like the other world-feet parts. */
+    const px = (q) => { const z = f2p(q); return `${z.x},${z.y}`; };
+    const d = `M${nb.unionRing.map(px).join("L")}Z`;
+    const segs = outlineCut ? polygonOutlineCutSegments({ points: nb.unionRing }, outlineCut, roadNet.mouths && roadNet.mouths.get(el.id)) : null;
+    // The building takes presses on its OWN box only: selected, it is lifted above its bump-outs, and the union would swallow every click meant for one.
+    parts.push(<rect key="hit" x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke="none" pointerEvents="all" />);
+    parts.push(
+      <g key="r" pointerEvents="none" transform={`rotate(${-(el.rot || 0)} ${c.x} ${c.y})`}>
+        <path data-testid="building-union" d={d} fill={waterFill} fillOpacity={waterOp} stroke={segs ? "none" : st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={segs ? 0 : rectStrokeW} />
+        {texFill && <path d={d} fill={texFill} pointerEvents="none" />}
+        {segs && segs.map((seg, i) => <polyline key={i} points={seg.map(px).join(" ")} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} strokeLinecap="butt" pointerEvents="none" />)}
+      </g>);
+  } else if (nb && nb.bumpPaint) {
+    // Painted by its building; this is the press target. A `raised` one repaints its own ground: no seam line, and only the inner half of its outline
+    // (the building's own line supplies the outer half, or a court covers it, exactly as along the building's other walls).
+    parts.push(<rect key="r" data-bump-paint={nb.bumpPaint} x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke="none" pointerEvents="all" />);
+    if (nb.bumpPaint === "raised") {
+      const sd = el.dogEar.side, g = 0.75 * lfK;   // a hair into the building, so no antialiased line shows at the seam
+      const x0 = tl.x - (sd === "right" ? g : 0), x1 = tl.x + w + (sd === "left" ? g : 0), y0 = tl.y - (sd === "bottom" ? g : 0), y1 = tl.y + h + (sd === "top" ? g : 0);
+      const box = `M${x0},${y0}H${x1}V${y1}H${x0}Z`, cid = `bump-${el.id}`;
+      const open = sd === "top" ? `M${x0},${y1}V${y0}H${x1}V${y1}` : sd === "bottom" ? `M${x0},${y0}V${y1}H${x1}V${y0}` : sd === "left" ? `M${x1},${y0}H${x0}V${y1}H${x1}` : `M${x0},${y0}H${x1}V${y1}H${x0}`;
+      parts.push(
+        <g key="up" pointerEvents="none" clipPath={`url(#${cid})`}>
+          <clipPath id={cid}><path d={box} /></clipPath>
+          {waterOp >= 1 && <path d={box} fill={waterFill} stroke="none" />}
+          {texFill && waterOp >= 1 && <path d={box} fill={texFill} />}
+          <path d={open} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={st.weight} />
+        </g>);
+    }
   } else {
     parts.push(<rect key="r" x={tl.x} y={tl.y} width={w} height={h} fill={ghostPath ? rectAddF : waterFill} fillOpacity={waterOp}
       stroke={outlineCut || fieldEdges ? "none" : st.stroke /* B619: no accent recolor on select */} strokeOpacity={st.strokeOpacity} strokeWidth={outlineCut || fieldEdges ? 0 : rectStrokeW} rx={rx} />);
@@ -892,7 +926,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   }
   // Baseline ghost fill (existing basin) sits on top of the added-tint rect; stroke layer added below.
   if (ghostPath) parts.push(<g key="ghostfill" transform={`rotate(${-el.rot} ${c.x} ${c.y})`}><path d={ghostPath} fill={rectExistF} fillOpacity={waterOp} stroke="none" pointerEvents="none" /></g>);
-  if (texFill) parts.push(<rect key="tex" x={tl.x} y={tl.y} width={w} height={h} fill={texFill} rx={rx} pointerEvents="none" />);
+  if (texFill && !(nb && (nb.bumpPaint || nb.unionRing))) parts.push(<rect key="tex" x={tl.x} y={tl.y} width={w} height={h} fill={texFill} rx={rx} pointerEvents="none" />);
   // Counter-rotate the baseline ghost: its ring is already in world feet, but this
   // branch's group rotates everything by el.rot — undo that so the ghost lands true.
   if (ghostPath) parts.push(<g key="ghost" transform={`rotate(${-el.rot} ${c.x} ${c.y})`}>{ghostEl("g")}</g>);
@@ -1085,7 +1119,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
      * identical computation, so the two branches cannot draw different pictures. */
     const dockPlanDogEars = nb ? nb.dogEars : [];
     const plan = (nb && nb.dockPlan) || resolveDockPlan(el, settings, dockPlanDogEars, nb ? nb.ramps : null);
-    const { dock, dside: side, dockSides, grid, axes: fax } = plan;
+    const { dock, dside: side, grid, axes: fax } = plan;
     const lengthHoriz = fax.length === "w";     // the length axis runs along x
     const depthVert = fax.depth === "h";        // the depth axis runs along y
     const depthMaxFt = depthVert ? el.h : el.w; // = D (ft)
@@ -1113,14 +1147,8 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       const lineStyle = (role) => role === "flex"
         ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 * fade } // end/rear/centre flex boundary
         : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 * fade };                     // interior column line (speed bay renders the same — no orange emphasis)
-      // Dock wall = the heaviest edge (one per dock face) — the validated dock sides.
-      if (gPpf >= GRID_FULL_PPF) dockSides.forEach((s) => {
-        const edge = s === "bottom" ? [tl.x, tl.y + h, tl.x + w, tl.y + h]
-          : s === "top" ? [tl.x, tl.y, tl.x + w, tl.y]
-          : s === "right" ? [tl.x + w, tl.y, tl.x + w, tl.y + h]
-          : [tl.x, tl.y, tl.x, tl.y + h];
-        parts.push(<line key={`gw${s}`} x1={edge[0]} y1={edge[1]} x2={edge[2]} y2={edge[3]} stroke={GRID_WALL} strokeWidth={1.6} />);
-      });
+      // No separate dock-wall line here: it was a grey line narrower than the building's own outline, so it only dulled that wall and ruled a
+      // line across the seam of every bump-out (owner 2026-12-22). The outline itself is the wall.
       grid.lengthLines.forEach((ln, i) => {
         if (lengthHoriz) { const x = tl.x + ln.at * ppf; parts.push(<line key={`gl${i}`} x1={x} y1={tl.y} x2={x} y2={tl.y + h} {...lineStyle(ln.role)} />); }
         else { const y = tl.y + ln.at * ppf; parts.push(<line key={`gl${i}`} x1={tl.x} y1={y} x2={tl.x + w} y2={y} {...lineStyle(ln.role)} />); }
@@ -1167,7 +1195,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // `data-el-id` on the element's own group (NEW-2/NEW-3): a headless harness can measure ONE
   // element's real rendered geometry — the same identifier the junction outline-cut group already
   // carries. Inert markup: no styling, no behaviour, and it rides through the export clone harmlessly.
-  return <g key={el.id} data-el-id={el.id} data-feature={`el:${el.id}`} transform={`rotate(${el.rot} ${c.x} ${c.y})`} filter={st.shadow ? "url(#bldgShadow)" : undefined} style={{ cursor: (tool === "select" && !editingCorners) ? (el.locked ? "pointer" : "move") : "crosshair" }}
+  return <g key={el.id} data-el-id={el.id} data-feature={`el:${el.id}`} transform={`rotate(${el.rot} ${c.x} ${c.y})`} filter={st.shadow && !(nb && nb.bumpPaint) ? "url(#bldgShadow)" : undefined} style={{ cursor: (tool === "select" && !editingCorners) ? (el.locked ? "pointer" : "move") : "crosshair" }}
     onPointerDown={(e) => startMoveEl(e, el.id)} onDoubleClick={(e) => onElDouble && onElDouble(e, el.id)}
     onContextMenu={(e) => { if (onElContext) onElContext(e, el.id); }}>{parts}</g>;
 }

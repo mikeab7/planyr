@@ -474,3 +474,8 @@ _Moved verbatim out of `src/workspaces/site-planner/CLAUDE.md` (audit batch H, 2
   `driveTargetsOf` (which targets exist) and `findDriveConnect` (the weld-time magnet) all branch on
   `Array.isArray(el.points)` to reach for these instead. `polygonContainsPoint` is a real ray-cast
   (correct on a concave ring); `rectContainsPoint`'s half-plane shortcut would silently misjudge one.
+
+- **A building and its bump-outs paint as ONE shape (constraint #86, 2026-12-22).** `lib/buildingOutline.js` `bumpOutPaintPlan` decides it per
+  render from the drawn elements and their order; `components/elementRender.jsx` draws the union at the building and leaves each bump-out as a
+  press target only (`data-bump-paint`). Any new drawing of buildings (a map, a thumbnail, an export) reads that function instead of painting
+  each bump-out's own box, and a culled view passes its list through `withBumpHosts` so a bump-out never loses the building that paints it.

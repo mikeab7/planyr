@@ -1,0 +1,21 @@
+# Constraint 86: a bump-out draws as part of its building (2026-12-22)
+
+Owner, on Goose Creek (PIII - Walmart): **"I'm not sure why the bump out has separate outlines and has a shadow on it … it's got a
+thicker outline. It should match the rest of the building in terms of its outline, and it should look more seamless. I don't know
+why it's casting a shadow on the building."**
+
+Why it looked that way: a corner bump-out is stored as its own element, usually created after the truck court. It painted its own
+box on top of the court: a line across the seam, a shadow on its own building, and a full-width outline where the court covers half
+of the building's own wall line.
+
+What is built (`lib/buildingOutline.js` `bumpOutPaintPlan`, drawn by `components/elementRender.jsx`):
+
+- The building paints one ring through itself and its bump-outs: one outline, one fill, one shadow. A bump-out paints nothing and
+  keeps its own press target, so it is still selected, resized and deleted on its own. Nothing is stored.
+- When something other than paving was drawn between the two and really covers the bump-out, the bump-out repaints its own ground at
+  its own place (`raised`), still with no seam and no shadow, so it is never lost (constraint #10). Paving is already cut around it.
+- The grey dock-wall line of the column grid is gone: it was thinner than the outline, dulled that wall and crossed every seam.
+- The Map's drawing of a plan and the plan thumbnails use the same rule. Google Earth (KMZ) still exports a bump-out as its own piece.
+
+Tests: `test/buildingOutline.test.js`, e2e **bump-out-seamless**, and real pixels at three zooms and in both PDF kinds with
+`ui-audit/verify-bump-out-seamless.mjs` (works against planyr.io signed out).

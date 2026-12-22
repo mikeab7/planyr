@@ -114,6 +114,7 @@ import {
   humanizeError,
 } from "./lib/arcgis.js";
 import { elStyle, elToRingFeet, byZ } from "./lib/planStyle.js";
+import { bumpOutPaintPlan } from "./lib/buildingOutline.js";
 import { STATUSES, STATUS_META, statusOf, roleOf } from "./lib/siteModel.js";
 import { countyAtPoint } from "./lib/jurisdiction.js";
 import { findAttr, siteNameFromParcel, tidyAddressLabel } from "./lib/appraisal.js";
@@ -2546,16 +2547,19 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         });
         // the plan itself: every element in its real fill/stroke (same resolver
         // as the planner canvas, including per-site default colors + overrides)
+        const bumpPlan = bumpOutPaintPlan(site.els || [], byZ, elToRingFeet); // a building and its bump-outs draw as one shape, like the plan canvas
         [...(site.els || [])].sort(byZ).forEach((el) => {
+          const bump = bumpPlan.bumps.get(el.id);
+          if (bump === "merged") return; // its building's outline already covers it
           // B834581 — `elToRingFeet` (not the bare `elRingFeet`) so a centreline road draws as its
           // true pavement+curb strip; `elRingFeet` alone has no notion of a road and falls back to
           // the w/h bounding box its vertices happen to span (see that function's header).
-          const ring = elToRingFeet(el);
+          const ring = bumpPlan.hosts.get(el.id) || elToRingFeet(el);
           if (!ring || ring.length < 3) return;
           ops.push(() => {
             const st = elStyle(el, site.settings);
             L.polygon(ring.map((pt) => feetToLatLng(pt, lat, lon)), {
-              color: st.stroke, weight: strokeW, fillColor: st.fill,
+              color: st.stroke, weight: strokeW, stroke: bump !== "raised", fillColor: st.fill,
               fillOpacity: Math.min(MAP_ELEMENT_FILL_OPACITY_CAP, st.fillOpacity ?? 1),
               interactive: !sitesInert,
               className: "map-site-feature",
