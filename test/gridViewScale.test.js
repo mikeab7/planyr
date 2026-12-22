@@ -32,6 +32,7 @@ describe("gridLinesVisible — pure function of ppf alone", () => {
   });
 
   // Owner, 2026-12-22: "I can't see the column grid … from this view", a whole 1.2M SF site at about 0.25 px/ft.
+  // Screen, sheets and both PDF types: ui-audit/verify-grid-and-trees-far.mjs.
   it("is on at a whole-site view, and gets lighter, never heavier, on the way out", () => {
     for (const ppf of [0.28, 0.25, 0.2, 0.15]) expect(gridLinesVisible(ppf), `hidden at ${ppf}`).toBe(true);
     expect(gridLinesVisible(0.08)).toBe(false);   // still off once a bay is a smear
