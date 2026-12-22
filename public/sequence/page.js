@@ -6107,6 +6107,89 @@
     }
   }
 
+  // src/shared/ui/contextMenuPlacement.js
+  function placeContextMenu({
+    cursorX,
+    cursorY,
+    menuW,
+    menuH,
+    viewportW,
+    viewportH,
+    margin: M = 8,
+    gap = 2
+  }) {
+    let left = cursorX + gap;
+    let top = cursorY + gap;
+    if (left + menuW > viewportW - M) left = cursorX - gap - menuW;
+    if (top + menuH > viewportH - M) {
+      const slideTop = viewportH - M - menuH;
+      const flipTop = cursorY - gap - menuH;
+      const fitsViewport = menuH <= viewportH - 2 * M;
+      const pointerStaysHigh = cursorY - slideTop <= menuH / 2;
+      if (fitsViewport && (pointerStaysHigh || flipTop < M)) top = slideTop;
+      else top = flipTop;
+    }
+    left = Math.max(M, Math.min(left, viewportW - menuW - M));
+    top = Math.max(M, Math.min(top, viewportH - menuH - M));
+    const maxHeight = Math.max(0, viewportH - 2 * M);
+    return { left, top, maxHeight };
+  }
+
+  // src/workspaces/scheduler/page/menus/menuFit.js
+  var EDGE = 8;
+  var clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+  function stackOn(r, h, vh, gap, belowTop = r.bottom + gap) {
+    const below = vh - EDGE - belowTop, above = r.top - gap - EDGE;
+    if (h <= below) return { top: belowTop, above: false };
+    if (h <= above) return { top: r.top - gap - h, above: true };
+    if (h <= vh - 2 * EDGE) return { top: clamp(belowTop, EDGE, vh - EDGE - h), above: false };
+    return { top: EDGE, above: false, maxHeight: Math.max(0, vh - 2 * EDGE) };
+  }
+  function fitPopup({ base = {}, r, size, view, side = "below", gap = 4 }) {
+    const maxLeft = view.w - EDGE - size.w;
+    if (side === "beside") {
+      const right = r.right, left = r.left - size.w;
+      if (right <= maxLeft || left >= EDGE) {
+        const tall = size.h > view.h - 2 * EDGE;
+        return {
+          ...base,
+          left: right <= maxLeft ? right : left,
+          above: false,
+          top: tall ? EDGE : clamp(r.top - 4, EDGE, view.h - EDGE - size.h),
+          maxHeight: tall ? Math.max(0, view.h - 2 * EDGE) : void 0
+        };
+      }
+      return { ...base, left: Math.max(EDGE, Math.min(r.left, maxLeft)), maxHeight: void 0, ...stackOn(r, size.h, view.h, 0) };
+    }
+    return {
+      ...base,
+      left: Math.max(EDGE, Math.min(base.left ?? r.left, maxLeft)),
+      maxHeight: void 0,
+      ...stackOn(r, size.h, view.h, gap, base.top ?? r.bottom + gap)
+    };
+  }
+  function placeMenuWithBar({ x, y, menu, bar, view, gap = 6 }) {
+    const p = placeContextMenu({ cursorX: x, cursorY: y, menuW: menu.w, menuH: menu.h, viewportW: view.w, viewportH: view.h, margin: EDGE, gap: 0 });
+    const full = view.h - 2 * EDGE;
+    const barLeft = clamp(p.left, EDGE, Math.max(EDGE, view.w - EDGE - bar.w));
+    const out = (menuBox, barBox) => ({ menu: { maxHeight: void 0, ...menuBox }, bar: barBox });
+    if (menu.h + gap + bar.h <= full) {
+      if (p.top - gap - bar.h >= EDGE) return out({ left: p.left, top: p.top }, { left: barLeft, top: p.top - gap - bar.h });
+      if (p.top + menu.h + gap + bar.h <= view.h - EDGE) return out({ left: p.left, top: p.top }, { left: barLeft, top: p.top + menu.h + gap });
+      const top2 = EDGE + bar.h + gap;
+      return out({ left: p.left, top: top2 }, { left: barLeft, top: EDGE });
+    }
+    if (menu.w + gap + bar.w <= view.w - 2 * EDGE) {
+      const tall = menu.h > full, top2 = tall ? EDGE : p.top;
+      const onRight = p.left + menu.w + gap + bar.w <= view.w - EDGE;
+      const left = onRight || p.left - gap - bar.w >= EDGE ? p.left : view.w - EDGE - bar.w - gap - menu.w;
+      const barX = onRight || left !== p.left ? left + menu.w + gap : left - gap - bar.w;
+      return out({ left, top: top2, ...tall ? { maxHeight: full } : {} }, { left: barX, top: Math.min(top2, view.h - EDGE - bar.h) });
+    }
+    const top = EDGE + bar.h + gap;
+    return out({ left: p.left, top, maxHeight: Math.max(0, view.h - EDGE - top) }, { left: barLeft, top: EDGE });
+  }
+
   // src/workspaces/scheduler/page/common.jsx
   var { useState, useRef, useCallback } = React;
   var NO_AUTOFILL = {
@@ -6155,12 +6238,24 @@
     }
     return { area, occluders };
   }
-  function useAnchoredPopover(open, anchorRef, place, onGone) {
+  function naturalSize(el) {
+    return el ? { w: el.offsetWidth, h: el.scrollHeight + el.offsetHeight - el.clientHeight } : { w: 0, h: 0 };
+  }
+  var popStyle = (pos) => ({
+    position: "fixed",
+    top: pos.top,
+    left: pos.left,
+    ...pos.maxHeight != null ? { maxHeight: pos.maxHeight, overflowY: "auto", boxSizing: "border-box" } : {}
+  });
+  function useAnchoredPopover(open, anchorRef, place, onGone, fit) {
     const [pos, setPos] = React.useState(null);
     const placeRef = React.useRef(place);
     placeRef.current = place;
     const goneRef = React.useRef(onGone);
     goneRef.current = onGone;
+    const fitRef = React.useRef(fit);
+    fitRef.current = fit;
+    const measureRef = React.useRef(null);
     React.useLayoutEffect(() => {
       if (!open) {
         setPos(null);
@@ -6179,10 +6274,17 @@
           goneRef.current();
           return false;
         }
-        const next = placeRef.current(r);
+        const f = fitRef.current, box = f && f.ref.current;
+        let next = placeRef.current(r);
+        if (box) {
+          const size = naturalSize(box), capped = f.cap && size.h > f.cap;
+          next = fitPopup({ base: next, r, size: capped ? { w: size.w, h: f.cap } : size, side: f.side, view: { w: window.innerWidth, h: window.innerHeight } });
+          if (capped && next.maxHeight == null) next.maxHeight = f.cap;
+        }
         setPos((p) => p && Object.keys(next).every((k) => p[k] === next[k]) ? p : next);
         return true;
       };
+      measureRef.current = measure;
       if (!measure()) return void 0;
       const tick = () => {
         if (dead) return;
@@ -6191,9 +6293,13 @@
       raf = requestAnimationFrame(tick);
       return () => {
         dead = true;
+        measureRef.current = null;
         if (raf) cancelAnimationFrame(raf);
       };
     }, [open]);
+    React.useLayoutEffect(() => {
+      if (open && pos && fitRef.current && measureRef.current) measureRef.current();
+    }, [open, pos]);
     return open ? pos : null;
   }
   var BASE_HEALTH = {
@@ -6375,12 +6481,15 @@
     }, [query]);
     const pos = useAnchoredPopover(true, inputRef, (r) => {
       const popupH = Math.min(260, 40 + totalItems * 40);
-      const roomBelow = window.innerHeight - r.bottom;
-      const above = roomBelow < popupH + 8 && r.top > popupH + 8;
+      const roomBelow = window.innerHeight - r.bottom - 10, roomAbove = r.top - 10;
+      const above = roomBelow < popupH && roomAbove > roomBelow;
+      const width = Math.max(240, r.width);
       return {
-        left: Math.round(r.left),
-        top: above ? Math.round(r.top - popupH - 2) : Math.round(r.bottom + 2),
-        width: Math.max(240, r.width),
+        left: Math.round(Math.max(8, Math.min(r.left, window.innerWidth - width - 8))),
+        top: above ? void 0 : Math.round(r.bottom + 2),
+        bottom: above ? Math.round(window.innerHeight - r.top + 2) : void 0,
+        maxH: Math.round(Math.min(280, above ? roomAbove : roomBelow)),
+        width,
         above
       };
     }, () => finishEditing());
@@ -6568,6 +6677,7 @@
         position: "fixed",
         left: pos.left,
         top: pos.top,
+        bottom: pos.bottom,
         width: pos.width,
         zIndex: 1e5,
         background: "var(--bg)",
@@ -6577,7 +6687,7 @@
         display: "flex",
         flexDirection: pos.above ? "column-reverse" : "column",
         overflow: "hidden",
-        maxHeight: 280
+        maxHeight: pos.maxH
       } }, chips.length > 0 && /* @__PURE__ */ React.createElement("div", { "data-owner-chips": true, style: { display: "flex", flexWrap: "wrap", gap: 5, padding: "8px 9px", borderBottom: "1px solid var(--bd)" } }, chips.map((name, i) => /* @__PURE__ */ React.createElement(
         "span",
         {
@@ -6784,7 +6894,8 @@ ${extraNote}` : list;
     const canTwoLine = (s.height || 0) >= DEPCELL_TWO_LINE_MIN_H;
     const visibleCount = canTwoLine && !narrow ? 2 : 1;
     const extra = items.length - visibleCount;
-    const pos = useAnchoredPopover(hovered && extra > 0, ref, (r) => ({ top: r.bottom + 4, left: r.left, width: Math.max(r.width, 220) }), () => setHovered(false));
+    const listRef = React.useRef(null);
+    const pos = useAnchoredPopover(hovered && extra > 0, ref, (r) => ({ top: r.bottom + 4, left: r.left, width: Math.max(r.width, 220) }), () => setHovered(false), { ref: listRef });
     const onEnter = () => {
       if (!ref.current || items.length <= visibleCount) return;
       setHovered(true);
@@ -6828,8 +6939,9 @@ ${extraNote}` : list;
       /* @__PURE__ */ React.createElement(
         "div",
         {
+          ref: listRef,
           ...MENU_STOPS_GRID,
-          style: { position: "fixed", top: pos.top, left: pos.left, minWidth: pos.width, background: "var(--bg)", border: "1px solid var(--bd2)", borderRadius: 6, padding: "8px 10px", zIndex: 9999, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", display: "flex", flexDirection: "column", gap: 5 },
+          style: { ...popStyle(pos), minWidth: pos.width, background: "var(--bg)", border: "1px solid var(--bd2)", borderRadius: 6, padding: "8px 10px", zIndex: 9999, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", display: "flex", flexDirection: "column", gap: 5 },
           onMouseEnter: () => setHovered(true),
           onMouseLeave: () => setHovered(false)
         },
@@ -6916,45 +7028,51 @@ ${extraNote}` : list;
         document.removeEventListener("mousedown", outside);
       };
     }, [idx, onSelect, onClose]);
-    return /* @__PURE__ */ React.createElement("div", { "data-hmenu": "1", style: {
-      position: "absolute",
-      top: "calc(100% + 2px)",
-      left: 0,
-      width: "max-content",
-      background: "var(--bg)",
-      border: "1px solid var(--bd2)",
-      borderRadius: 6,
-      boxShadow: "0 4px 20px rgba(0,0,0,.15)",
-      zIndex: 9999,
-      padding: "4px 0",
-      userSelect: "none"
-    } }, HK.map((hk, i) => {
-      const hh = HEALTH[hk];
-      return /* @__PURE__ */ React.createElement(
-        "div",
-        {
-          key: hk,
-          "data-hmenu": "1",
-          onMouseEnter: () => setIdx(i),
-          onMouseDown: (e) => {
-            e.preventDefault();
-            onSelect(hk);
-            onClose();
+    const markRef = React.useRef(null), menuRef = React.useRef(null);
+    const cellRef = React.useMemo(() => ({ get current() {
+      return markRef.current && markRef.current.parentElement;
+    } }), []);
+    const pos = useAnchoredPopover(true, cellRef, (r) => ({ top: r.bottom + 2, left: r.left }), onClose, { ref: menuRef });
+    return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", { ref: markRef, hidden: true }), pos && ReactDOM.createPortal(
+      /* @__PURE__ */ React.createElement("div", { ref: menuRef, "data-hmenu": "1", style: {
+        ...popStyle(pos),
+        width: "max-content",
+        background: "var(--bg)",
+        border: "1px solid var(--bd2)",
+        borderRadius: 6,
+        boxShadow: "0 4px 20px rgba(0,0,0,.15)",
+        zIndex: 9999,
+        padding: "4px 0",
+        userSelect: "none"
+      } }, HK.map((hk, i) => {
+        const hh = HEALTH[hk];
+        return /* @__PURE__ */ React.createElement(
+          "div",
+          {
+            key: hk,
+            "data-hmenu": "1",
+            onMouseEnter: () => setIdx(i),
+            onMouseDown: (e) => {
+              e.preventDefault();
+              onSelect(hk);
+              onClose();
+            },
+            style: {
+              padding: "5px 10px",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              cursor: "pointer",
+              background: i === idx ? "var(--surf)" : "transparent",
+              transition: "background .1s"
+            }
           },
-          style: {
-            padding: "5px 10px",
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            cursor: "pointer",
-            background: i === idx ? "var(--surf)" : "transparent",
-            transition: "background .1s"
-          }
-        },
-        /* @__PURE__ */ React.createElement("span", { style: { width: 8, height: 8, borderRadius: "50%", background: hh.dot, border: hh.border, flexShrink: 0 } }),
-        /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--txt)", fontFamily: "'Inter',system-ui,sans-serif", whiteSpace: "nowrap" } }, hh.label)
-      );
-    }));
+          /* @__PURE__ */ React.createElement("span", { style: { width: 8, height: 8, borderRadius: "50%", background: hh.dot, border: hh.border, flexShrink: 0 } }),
+          /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--txt)", fontFamily: "'Inter',system-ui,sans-serif", whiteSpace: "nowrap" } }, hh.label)
+        );
+      })),
+      document.body
+    ));
   }
   var MASTER_COL_DEFS = [
     { k: "project", label: "Project", editable: false },
@@ -7082,16 +7200,18 @@ ${extraNote}` : list;
     return _projectOrder;
   }
   function GroupOrderMenu({ label, isFirst, isLast, onPick }) {
-    const [pos, setPos] = React.useState(null);
-    const btnRef = useRef2(null);
+    const [isOpen, setIsOpen] = React.useState(false);
+    const btnRef = useRef2(null), menuRef = useRef2(null);
+    const pos = useAnchoredPopover(isOpen, btnRef, (r) => ({ top: r.bottom + 4, left: r.right - (menuRef.current ? menuRef.current.offsetWidth : 170) }), () => setIsOpen(false), { ref: menuRef });
     useEffect(() => {
-      if (!pos) return;
+      if (!isOpen) return;
       const close = (e) => {
         if (e && e.type === "keydown" && e.key !== "Escape") return;
-        setPos(null);
+        if (e && e.type === "scroll" && menuRef.current && menuRef.current.contains(e.target)) return;
+        setIsOpen(false);
       };
       const down = (e) => {
-        if (!e.target.closest || !e.target.closest("[data-grp-menu]")) setPos(null);
+        if (!e.target.closest || !e.target.closest("[data-grp-menu]")) setIsOpen(false);
       };
       window.addEventListener("pointerdown", down, true);
       window.addEventListener("keydown", close, true);
@@ -7103,15 +7223,10 @@ ${extraNote}` : list;
         window.removeEventListener("resize", close);
         document.removeEventListener("scroll", close, true);
       };
-    }, [pos]);
+    }, [isOpen]);
     const open = (e) => {
       e.stopPropagation();
-      if (pos) {
-        setPos(null);
-        return;
-      }
-      const r = btnRef.current.getBoundingClientRect();
-      setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
+      setIsOpen((o) => !o);
     };
     const item = (txt, to, disabled) => /* @__PURE__ */ React.createElement(
       "button",
@@ -7120,7 +7235,7 @@ ${extraNote}` : list;
         role: "menuitem",
         disabled,
         onClick: () => {
-          setPos(null);
+          setIsOpen(false);
           onPick(to);
         },
         style: {
@@ -7146,7 +7261,7 @@ ${extraNote}` : list;
         "data-grp-menu-btn": "1",
         onClick: open,
         "aria-haspopup": "menu",
-        "aria-expanded": !!pos,
+        "aria-expanded": isOpen,
         title: `Order options for ${label}`,
         "aria-label": `Order options for ${label}`,
         style: {
@@ -7163,10 +7278,8 @@ ${extraNote}` : list;
         }
       },
       "⋯"
-    ), pos && /* @__PURE__ */ React.createElement("div", { role: "menu", style: {
-      position: "fixed",
-      top: pos.top,
-      right: pos.right,
+    ), pos && /* @__PURE__ */ React.createElement("div", { ref: menuRef, role: "menu", style: {
+      ...popStyle(pos),
       zIndex: 1e3,
       minWidth: 170,
       padding: "4px 0",
@@ -9049,18 +9162,18 @@ ${extraNote}` : list;
             return /* @__PURE__ */ React.createElement(React.Fragment, null, L && /* @__PURE__ */ React.createElement("span", { style: { position: "absolute", left: bx - 4, transform: "translateX(-100%)", top: ROW_H - 11.5, fontSize: 8, color: "#6b7280", whiteSpace: "nowrap", pointerEvents: "none", zIndex: 6, fontFamily: "'Inter',system-ui,sans-serif" } }, L), R && /* @__PURE__ */ React.createElement("span", { style: { position: "absolute", left: bx + bw + 4, top: ROW_H - 11.5, fontSize: 8, color: "#6b7280", whiteSpace: "nowrap", pointerEvents: "none", zIndex: 6, fontFamily: "'Inter',system-ui,sans-serif" } }, R));
           })(), (() => {
             const hue = "#94a3b8";
-            const EDGE = "#475569";
+            const EDGE2 = "#475569";
             const pct = displayHealth2 === "green" ? 100 : leafPercent(task);
             const top = ganttLeafGeom(GANTT_PROFILES.screen, ROW_H).top;
             const barW = Math.max(bw, 9);
             const base = { position: "absolute", left: bx, top, height: LEAF_H, width: barW, zIndex: 5, borderRadius: LEAF_H / 2, boxSizing: "border-box" };
             if (pct >= 100)
-              return /* @__PURE__ */ React.createElement("div", { "data-gantt-bar": task.id, style: { ...base, background: hue, border: `1px solid ${EDGE}` } });
+              return /* @__PURE__ */ React.createElement("div", { "data-gantt-bar": task.id, style: { ...base, background: hue, border: `1px solid ${EDGE2}` } });
             if (pct <= 0)
-              return /* @__PURE__ */ React.createElement("div", { "data-gantt-bar": task.id, style: { ...base, background: "var(--bg)", border: `1.5px solid ${EDGE}` } });
+              return /* @__PURE__ */ React.createElement("div", { "data-gantt-bar": task.id, style: { ...base, background: "var(--bg)", border: `1.5px solid ${EDGE2}` } });
             return (
               // In progress → partial fill
-              /* @__PURE__ */ React.createElement("div", { "data-gantt-bar": task.id, style: { ...base, background: "var(--bg)", border: `1px solid ${EDGE}`, overflow: "hidden", display: "flex", alignItems: "stretch" } }, /* @__PURE__ */ React.createElement("div", { style: { width: `${pct}%`, background: hue, flexShrink: 0 } }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, background: hue, opacity: 0.22 } }))
+              /* @__PURE__ */ React.createElement("div", { "data-gantt-bar": task.id, style: { ...base, background: "var(--bg)", border: `1px solid ${EDGE2}`, overflow: "hidden", display: "flex", alignItems: "stretch" } }, /* @__PURE__ */ React.createElement("div", { style: { width: `${pct}%`, background: hue, flexShrink: 0 } }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, background: hue, opacity: 0.22 } }))
             );
           })()));
         })
@@ -9437,9 +9550,9 @@ ${rowBands.join("")}${gridRules}${leftEdge}${todayLine}${arrows}${barLayer.join(
   }
   function layoutExhibitCols(specs, opts) {
     const ov = opts.override || {};
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const clamp2 = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const widths = {};
-    for (const s of specs) widths[s.k] = Math.round(clamp(ov[s.k] != null ? ov[s.k] : s.base, s.min, s.max));
+    for (const s of specs) widths[s.k] = Math.round(clamp2(ov[s.k] != null ? ov[s.k] : s.base, s.min, s.max));
     const total = () => specs.reduce((a, s) => a + widths[s.k], 0);
     const budget = Math.max(160, opts.budget - EXHIBIT_MIN_GANTT);
     if (total() > budget) {
@@ -10261,7 +10374,7 @@ ${resizeScript}
     const NEW = "__NEW_TASK__";
     const n = flat ? flat.length : 0;
     if (!n) return null;
-    const clamp = (i) => Math.max(0, Math.min(n - 1, i));
+    const clamp2 = (i) => Math.max(0, Math.min(n - 1, i));
     if (selectedId === NEW) return dir < 0 ? flat[n - 1].id : null;
     const idx = selectedId == null ? -1 : flat.findIndex((t) => t.id === selectedId);
     if (idx >= 0) {
@@ -10278,9 +10391,9 @@ ${resizeScript}
       }
     }
     if (g2 == null && Number.isInteger(lastIdx) && lastIdx >= 0) g2 = Math.min(lastIdx, n) - 1;
-    if (g2 == null) return flat[clamp(Number.isInteger(topIdx) ? topIdx : 0)].id;
+    if (g2 == null) return flat[clamp2(Number.isInteger(topIdx) ? topIdx : 0)].id;
     if (dir > 0) return g2 + 1 >= n ? NEW : flat[Math.max(0, g2 + 1)].id;
-    return flat[clamp(g2)].id;
+    return flat[clamp2(g2)].id;
   }
   function ctrlJumpIndex(isBlank2, n, cur, dir) {
     const inRange = (i2) => i2 >= 0 && i2 < n;
@@ -10412,6 +10525,21 @@ ${resizeScript}
     focusReselectTarget: [() => focusReselectTarget]
   });
 
+  // src/shared/ui/programmaticScroll.js
+  var GRACE_MS = 1e3;
+  var marks = /* @__PURE__ */ new WeakMap();
+  function markProgrammaticScroll(el, now = Date.now()) {
+    if (!el) return;
+    marks.set(el, now);
+  }
+  function consumeProgrammaticScroll(el, now = Date.now()) {
+    if (!el) return false;
+    const markedAt = marks.get(el);
+    if (markedAt === void 0) return false;
+    marks.delete(el);
+    return now - markedAt <= GRACE_MS;
+  }
+
   // src/workspaces/scheduler/page/grid/gridStyle.js
   var GRID_LINE = "1px solid var(--bd)";
   var GRID_LINE_RANGE = "1px solid #93c5fd";
@@ -10422,8 +10550,63 @@ ${resizeScript}
     pinnedFillLayers: [() => pinnedFillLayers]
   });
 
+  // src/workspaces/scheduler/page/menus/popup.jsx
+  var { useState: useState4, useRef: useRef4, useEffect: useEffect3, useLayoutEffect } = React;
+  var inSchedMenu = (t) => !!(t && t.closest && t.closest("[data-sched-menu]"));
+  function useCursorMenu(ref, x, y) {
+    const [box, setBox] = useState4(null);
+    const [, remeasure] = useState4(0);
+    useEffect3(() => {
+      const again = () => remeasure((n) => n + 1);
+      window.addEventListener("resize", again);
+      return () => window.removeEventListener("resize", again);
+    }, []);
+    useLayoutEffect(() => {
+      const { w, h } = naturalSize(ref.current);
+      const p = placeContextMenu({ cursorX: x, cursorY: y, menuW: w, menuH: h, viewportW: window.innerWidth, viewportH: window.innerHeight, margin: EDGE, gap: 0 });
+      const next = { left: p.left, top: p.top, maxHeight: h > p.maxHeight ? p.maxHeight : void 0 };
+      setBox((b) => b && b.left === next.left && b.top === next.top && b.maxHeight === next.maxHeight ? b : next);
+    });
+    return menuBoxStyle(box);
+  }
+  var menuBoxStyle = (box) => ({
+    position: "fixed",
+    left: box ? box.left : 0,
+    top: box ? box.top : 0,
+    visibility: box ? "visible" : "hidden",
+    ...box && box.maxHeight != null ? { maxHeight: box.maxHeight, overflowY: "auto", overscrollBehavior: "contain", boxSizing: "border-box" } : {}
+  });
+  function Flyout({ anchorRef, side = "below", cap, onGone, popRef, style, children }) {
+    const own = useRef4(null);
+    const ref = popRef || own;
+    const pos = useAnchoredPopover(true, anchorRef, (r) => ({ top: r.bottom + 4, left: r.left }), onGone, { ref, side, cap });
+    return ReactDOM.createPortal(
+      /* @__PURE__ */ React.createElement(
+        "div",
+        {
+          ref,
+          "data-sched-menu": "flyout",
+          onMouseDown: (e) => e.stopPropagation(),
+          onContextMenu: (e) => e.preventDefault(),
+          style: {
+            background: "var(--bg)",
+            border: "1px solid var(--bd2)",
+            borderRadius: 6,
+            boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+            fontFamily: "'Inter',system-ui,sans-serif",
+            zIndex: 10002,
+            ...style,
+            ...menuBoxStyle(pos)
+          }
+        },
+        children
+      ),
+      document.body
+    );
+  }
+
   // src/workspaces/scheduler/page/grid/headers.jsx
-  var { useState: useState4, useEffect: useEffect3, useRef: useRef4 } = React;
+  var { useState: useState5, useEffect: useEffect4, useRef: useRef5 } = React;
   var HEALTH_COL_STYLES = [
     { k: "stoplight", label: "Stoplight" },
     { k: "progressbar", label: "Progress bar" },
@@ -10442,11 +10625,11 @@ ${resizeScript}
     return null;
   }
   function HealthColHeader({ current, onChange }) {
-    const [open, setOpen] = useState4(false);
-    const ref = useRef4(null);
-    const anchorRef = useRef4(null);
-    const pos = useAnchoredPopover(open, anchorRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false));
-    useEffect3(() => {
+    const [open, setOpen] = useState5(false);
+    const ref = useRef5(null);
+    const anchorRef = useRef5(null);
+    const pos = useAnchoredPopover(open, anchorRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false), { ref });
+    useEffect4(() => {
       if (!open) return;
       const down = (e) => {
         if (!ref.current?.contains(e.target)) setOpen(false);
@@ -10481,9 +10664,7 @@ ${resizeScript}
       /* @__PURE__ */ React.createElement(HealthColHeaderIcon, { style: current, size: 13 })
     ), open && pos && ReactDOM.createPortal(
       /* @__PURE__ */ React.createElement("div", { ref, style: {
-        position: "fixed",
-        top: pos.top,
-        left: pos.left,
+        ...popStyle(pos),
         background: "var(--bg)",
         border: "1px solid var(--bd2)",
         borderRadius: 8,
@@ -10530,13 +10711,13 @@ ${resizeScript}
     { dot: "#4f46e5", bar: "#e0e7ff", dark: "#3730a3" }
   ];
   function StatusHeaderDropdown({ data, setData }) {
-    const [open, setOpen] = useState4(false);
-    const [adding, setAdding] = useState4(false);
-    const [newLabel, setNewLabel] = useState4("");
-    const [newColor, setNewColor] = useState4(STATUS_PALETTE[0].dot);
-    const [editing, setEditing] = useState4(null);
-    const ref = useRef4(null);
-    const menuRef = useRef4(null);
+    const [open, setOpen] = useState5(false);
+    const [adding, setAdding] = useState5(false);
+    const [newLabel, setNewLabel] = useState5("");
+    const [newColor, setNewColor] = useState5(STATUS_PALETTE[0].dot);
+    const [editing, setEditing] = useState5(null);
+    const ref = useRef5(null);
+    const menuRef = useRef5(null);
     const menuPos = useAnchoredPopover(
       open,
       ref,
@@ -10546,9 +10727,10 @@ ${resizeScript}
         setAdding(false);
         setEditing(null);
         setNewLabel("");
-      }
+      },
+      { ref: menuRef }
     );
-    useEffect3(() => {
+    useEffect4(() => {
       if (!open) return;
       const down = (e) => {
         if (!ref.current?.contains(e.target) && !menuRef.current?.contains(e.target)) {
@@ -10632,9 +10814,7 @@ ${resizeScript}
           ref: menuRef,
           onMouseDown: (e) => e.stopPropagation(),
           style: {
-            position: "fixed",
-            top: menuPos.top,
-            left: menuPos.left,
+            ...popStyle(menuPos),
             minWidth: 190,
             background: "var(--bg)",
             border: "1px solid var(--bd2)",
@@ -10820,23 +11000,23 @@ ${resizeScript}
   }
   var NOTE_SIZES = [{ k: "sm", l: "Small", px: 11 }, { k: "md", l: "Medium", px: 13 }, { k: "lg", l: "Large", px: 15 }];
   function NotesColHeader({ data, setData }) {
-    const [open, setOpen] = useState4(false);
-    const [confirm, setConfirm] = useState4(null);
-    const [size, setSize] = useState4(() => {
+    const [open, setOpen] = useState5(false);
+    const [confirm, setConfirm] = useState5(null);
+    const [size, setSize] = useState5(() => {
       try {
         return localStorage.getItem("planar_noteSize") || "sm";
       } catch {
         return "sm";
       }
     });
-    const ref = useRef4(null);
-    const menuRef = useRef4(null);
+    const ref = useRef5(null);
+    const menuRef = useRef5(null);
     const menuPos = useAnchoredPopover(open, ref, (r) => ({ top: r.bottom + 4, left: r.left }), () => {
       setOpen(false);
       setConfirm(null);
-    });
+    }, { ref: menuRef });
     const hasNotes = data ? Object.values(data.projects || {}).some((p) => (p.tasks || []).some((t) => (t.notes || []).length > 0)) : false;
-    useEffect3(() => {
+    useEffect4(() => {
       if (!open) {
         setConfirm(null);
         return;
@@ -10916,9 +11096,7 @@ ${resizeScript}
       "···"
     ), open && menuPos && ReactDOM.createPortal(
       /* @__PURE__ */ React.createElement("div", { ref: menuRef, style: {
-        position: "fixed",
-        top: menuPos.top,
-        left: menuPos.left,
+        ...popStyle(menuPos),
         background: "var(--bg)",
         border: "1px solid var(--bd2)",
         borderRadius: 7,
@@ -10926,7 +11104,7 @@ ${resizeScript}
         zIndex: 9999,
         minWidth: 192,
         padding: "4px 0",
-        overflow: "hidden"
+        ...menuPos.maxHeight == null ? { overflow: "hidden" } : {}
       } }, confirm ? /* @__PURE__ */ React.createElement("div", { style: { padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, fontWeight: 600, color: "var(--txt)" } }, "Change text size?"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--mut)", lineHeight: 1.5 } }, "Apply the new size to all existing notes, or only to new ones going forward?"), /* @__PURE__ */ React.createElement("button", { style: BtnStyle(true), onClick: () => applySize(confirm.value, true) }, "Override all existing"), /* @__PURE__ */ React.createElement("button", { style: BtnStyle(false), onClick: () => applySize(confirm.value, false) }, "New notes only"), /* @__PURE__ */ React.createElement("button", { style: { ...BtnStyle(false), background: "transparent", border: "none", color: "var(--mut)" }, onClick: () => setConfirm(null) }, "Cancel")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { padding: "4px 12px 3px", fontSize: 9, fontWeight: 600, letterSpacing: ".07em", textTransform: "uppercase", color: "#9ca3af" } }, "Text size"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 4, padding: "4px 12px 8px" } }, NOTE_SIZES.map(({ k, l }) => /* @__PURE__ */ React.createElement(
         "div",
         {
@@ -10952,7 +11130,7 @@ ${resizeScript}
   }
   function GridColumnsChooser({ cols, visible, hidden, onToggle, onMove, onReset, onClose, onAddFormula, onEditFormula, onDeleteFormula, anchor }) {
     const top = anchor ? Math.min(anchor.bottom + 6, window.innerHeight - 40) : 46;
-    const right = anchor ? Math.max(8, window.innerWidth - anchor.right) : 18;
+    const right = anchor ? Math.max(8, Math.min(window.innerWidth - anchor.right, window.innerWidth - 258 - 8)) : 18;
     return ReactDOM.createPortal(
       /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { onClick: onClose, onContextMenu: (e) => {
         e.preventDefault();
@@ -10963,7 +11141,8 @@ ${resizeScript}
         right,
         zIndex: 9999,
         width: 258,
-        maxHeight: "72vh",
+        maxHeight: `min(72vh, calc(100vh - ${top + 8}px))`,
+        boxSizing: "border-box",
         overflow: "auto",
         background: "var(--bg)",
         border: "1px solid var(--bd2)",
@@ -11018,8 +11197,9 @@ ${resizeScript}
   }
   function GridHeaderMenu({ ctx, hidden, onHide, onInsert, onColumns, onClose, isFormula, onAddFormula, onEditFormula, onDeleteFormula }) {
     const [sub, setSub] = React.useState(false);
-    const x = Math.min(ctx.x, window.innerWidth - 210), y = Math.min(ctx.y, window.innerHeight - 210);
-    const Row2 = ({ label, onClick, disabled, arrow }) => /* @__PURE__ */ React.createElement(
+    const menuRef = React.useRef(null), insertRef = React.useRef(null);
+    const box = useCursorMenu(menuRef, ctx.x, ctx.y);
+    const Row3 = ({ label, onClick, disabled, arrow }) => /* @__PURE__ */ React.createElement(
       "div",
       {
         onClick: disabled ? void 0 : onClick,
@@ -11036,10 +11216,8 @@ ${resizeScript}
       /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { onClick: onClose, onContextMenu: (e) => {
         e.preventDefault();
         onClose();
-      }, style: { position: "fixed", inset: 0, zIndex: 9998 } }), /* @__PURE__ */ React.createElement("div", { onClick: (e) => e.stopPropagation(), style: {
-        position: "fixed",
-        top: y,
-        left: x,
+      }, style: { position: "fixed", inset: 0, zIndex: 9998 } }), /* @__PURE__ */ React.createElement("div", { ref: menuRef, "data-sched-menu": "header", onClick: (e) => e.stopPropagation(), style: {
+        ...box,
         zIndex: 9999,
         minWidth: 186,
         background: "var(--bg)",
@@ -11049,17 +11227,17 @@ ${resizeScript}
         padding: "5px 0",
         fontFamily: "'Inter',system-ui,sans-serif",
         fontSize: 12.5
-      } }, isFormula && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Row2, { label: "Edit formula…", onClick: onEditFormula }), /* @__PURE__ */ React.createElement(Row2, { label: "Delete this formula column", onClick: onDeleteFormula }), /* @__PURE__ */ React.createElement("div", { style: { height: 1, background: "var(--bd)", margin: "4px 0" } })), /* @__PURE__ */ React.createElement(Row2, { label: "Hide this column", disabled: ctx.colKey === "name", onClick: onHide }), /* @__PURE__ */ React.createElement("div", { style: { position: "relative" }, onMouseEnter: () => setSub(true), onMouseLeave: () => setSub(false) }, /* @__PURE__ */ React.createElement(Row2, { label: "Insert column", disabled: !hidden.length, arrow: true }), sub && hidden.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: "100%", top: -5, minWidth: 172, background: "var(--bg)", border: "1px solid var(--bd2)", borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.18)", padding: "5px 0", maxHeight: 300, overflow: "auto" } }, hidden.map((c) => /* @__PURE__ */ React.createElement(Row2, { key: c.k, label: colLabel(c), onClick: () => onInsert(c.k) })))), /* @__PURE__ */ React.createElement(Row2, { label: "Add formula column…", onClick: onAddFormula }), /* @__PURE__ */ React.createElement("div", { style: { height: 1, background: "var(--bd)", margin: "4px 0" } }), /* @__PURE__ */ React.createElement(Row2, { label: "Columns…", onClick: onColumns }))),
+      } }, isFormula && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Row3, { label: "Edit formula…", onClick: onEditFormula }), /* @__PURE__ */ React.createElement(Row3, { label: "Delete this formula column", onClick: onDeleteFormula }), /* @__PURE__ */ React.createElement("div", { style: { height: 1, background: "var(--bd)", margin: "4px 0" } })), /* @__PURE__ */ React.createElement(Row3, { label: "Hide this column", disabled: ctx.colKey === "name", onClick: onHide }), /* @__PURE__ */ React.createElement("div", { ref: insertRef, onMouseEnter: () => setSub(true), onMouseLeave: () => setSub(false) }, /* @__PURE__ */ React.createElement(Row3, { label: "Insert column", disabled: !hidden.length, arrow: true }), sub && hidden.length > 0 && /* @__PURE__ */ React.createElement(Flyout, { anchorRef: insertRef, side: "beside", cap: 300, onGone: () => setSub(false), style: { minWidth: 172, borderRadius: 8, padding: "5px 0", fontSize: 12.5 } }, hidden.map((c) => /* @__PURE__ */ React.createElement(Row3, { key: c.k, label: colLabel(c), onClick: () => onInsert(c.k) })))), /* @__PURE__ */ React.createElement(Row3, { label: "Add formula column…", onClick: onAddFormula }), /* @__PURE__ */ React.createElement("div", { style: { height: 1, background: "var(--bd)", margin: "4px 0" } }), /* @__PURE__ */ React.createElement(Row3, { label: "Columns…", onClick: onColumns }))),
       document.body
     );
   }
   function FormulaColumnEditor({ mode, initLabel, initFormula, columnNames, existingLabels, preview, onSave, onDelete, onClose }) {
     const PF = window.PlanyrFormula;
-    const [label, setLabel] = useState4(initLabel || "");
-    const [formula, setFormula] = useState4(initFormula || "");
-    const [caret, setCaret] = useState4((initFormula || "").length);
-    const [sugIdx, setSugIdx] = useState4(0);
-    const taRef = useRef4(null);
+    const [label, setLabel] = useState5(initLabel || "");
+    const [formula, setFormula] = useState5(initFormula || "");
+    const [caret, setCaret] = useState5((initFormula || "").length);
+    const [sugIdx, setSugIdx] = useState5(0);
+    const taRef = useRef5(null);
     const FNS = PF && PF.FUNCTION_NAMES || [];
     const FN_HELP = PF && PF.FUNCTION_HELP || {};
     const ctxAt = (() => {
@@ -11266,23 +11444,23 @@ ${resizeScript}
   });
 
   // src/workspaces/scheduler/page/grid/pickers.jsx
-  var { useState: useState5, useEffect: useEffect4, useRef: useRef5 } = React;
+  var { useState: useState6, useEffect: useEffect5, useRef: useRef6 } = React;
   var PICKER_EVENT = "planar-picker-open";
   function HealthPicker({ value, onChange }) {
-    const [open, setOpen] = useState5(false);
-    const [hiIdx, setHiIdx] = useState5(-1);
-    const dotRef = useRef5(null);
-    const menuRef = useRef5(null);
-    const idRef = useRef5(`hp-${Math.random()}`);
-    const pos = useAnchoredPopover(open, dotRef, (r) => ({ top: r.bottom + 4, left: r.left + r.width / 2 - 10 }), () => setOpen(false));
-    useEffect4(() => {
+    const [open, setOpen] = useState6(false);
+    const [hiIdx, setHiIdx] = useState6(-1);
+    const dotRef = useRef6(null);
+    const menuRef = useRef6(null);
+    const idRef = useRef6(`hp-${Math.random()}`);
+    const pos = useAnchoredPopover(open, dotRef, (r) => ({ top: r.bottom + 4, left: r.left + r.width / 2 - 10 }), () => setOpen(false), { ref: menuRef });
+    useEffect5(() => {
       const onOther = (e) => {
         if (e.detail !== idRef.current) setOpen(false);
       };
       document.addEventListener(PICKER_EVENT, onOther);
       return () => document.removeEventListener(PICKER_EVENT, onOther);
     }, []);
-    useEffect4(() => {
+    useEffect5(() => {
       if (!open) return;
       setHiIdx(-1);
       const handleDown = (e) => {
@@ -11292,7 +11470,7 @@ ${resizeScript}
       document.addEventListener("mousedown", handleDown);
       return () => document.removeEventListener("mousedown", handleDown);
     }, [open]);
-    useEffect4(() => {
+    useEffect5(() => {
       if (!open) return;
       const handleKey = (e) => {
         if (e.key === "Tab") {
@@ -11395,9 +11573,7 @@ ${resizeScript}
           ref: menuRef,
           ...MENU_STOPS_GRID,
           style: {
-            position: "fixed",
-            top: pos.top,
-            left: pos.left,
+            ...popStyle(pos),
             background: "var(--bg)",
             border: "1px solid var(--bd2)",
             borderRadius: 6,
@@ -11442,20 +11618,20 @@ ${resizeScript}
     ));
   }
   function StatusPicker({ value, onChange }) {
-    const [open, setOpen] = useState5(false);
-    const [hiIdx, setHiIdx] = useState5(-1);
-    const ref = useRef5(null);
-    const menuRef = useRef5(null);
-    const idRef = useRef5(`sp-${Math.random()}`);
-    const pos = useAnchoredPopover(open, ref, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false));
-    useEffect4(() => {
+    const [open, setOpen] = useState6(false);
+    const [hiIdx, setHiIdx] = useState6(-1);
+    const ref = useRef6(null);
+    const menuRef = useRef6(null);
+    const idRef = useRef6(`sp-${Math.random()}`);
+    const pos = useAnchoredPopover(open, ref, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false), { ref: menuRef });
+    useEffect5(() => {
       const onOther = (e) => {
         if (e.detail !== idRef.current) setOpen(false);
       };
       document.addEventListener(PICKER_EVENT, onOther);
       return () => document.removeEventListener(PICKER_EVENT, onOther);
     }, []);
-    useEffect4(() => {
+    useEffect5(() => {
       if (!open) return;
       setHiIdx(-1);
       const handleDown = (e) => {
@@ -11465,7 +11641,7 @@ ${resizeScript}
       document.addEventListener("mousedown", handleDown);
       return () => document.removeEventListener("mousedown", handleDown);
     }, [open]);
-    useEffect4(() => {
+    useEffect5(() => {
       if (!open) return;
       const handleKey = (e) => {
         if (e.key === "Tab") {
@@ -11546,9 +11722,7 @@ ${resizeScript}
           ref: menuRef,
           ...MENU_STOPS_GRID,
           style: {
-            position: "fixed",
-            top: pos.top,
-            left: pos.left,
+            ...popStyle(pos),
             background: "var(--bg)",
             border: "1px solid var(--bd2)",
             borderRadius: 6,
@@ -11601,8 +11775,8 @@ ${resizeScript}
     }).join(" · ");
   };
   function PredEditor({ seedVal, taskId, colKey, commit, commitAndAdvance, setEdit, tabStep }) {
-    const [hint, setHint] = useState5(() => predLagPlainEnglish(seedVal));
-    const [bad, setBad] = useState5("");
+    const [hint, setHint] = useState6(() => predLagPlainEnglish(seedVal));
+    const [bad, setBad] = useState6("");
     return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
       "input",
       {
@@ -11703,9 +11877,11 @@ ${resizeScript}
     const PW = 336;
     const pos = useAnchoredPopover(true, anchorRef, (r) => {
       const room = window.innerHeight - r.bottom - 12, above = room < 300 && r.top > room;
-      const maxH = Math.max(220, Math.min(420, (above ? r.top : room) - 8));
+      const vh = window.innerHeight, space = Math.min(420, (above ? r.top : room) - 8);
+      const over = space < 220, maxH = over ? Math.min(420, vh - 16) : space;
       const left = Math.max(8, Math.min(r.left, window.innerWidth - PW - 8));
-      return above ? { left, bottom: window.innerHeight - r.top + 4, maxH } : { left, top: r.bottom + 4, maxH };
+      if (over) return { left, top: Math.max(8, Math.min(r.bottom + 4, vh - maxH - 8)), bottom: void 0, maxH };
+      return above ? { left, top: void 0, bottom: vh - r.top + 4, maxH } : { left, top: r.bottom + 4, bottom: void 0, maxH };
     }, onClose);
     React.useEffect(() => {
       const down = (e) => {
@@ -12425,31 +12601,31 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   });
 
   // src/workspaces/scheduler/page/grid/GridView.jsx
-  var { useState: useState6, useEffect: useEffect5, useRef: useRef6, useMemo: useMemo3 } = React;
+  var { useState: useState7, useEffect: useEffect6, useRef: useRef7, useMemo: useMemo3 } = React;
   function GridView({ tasks, succMap, updateTask, deleteTask, getTaskName, proj, setData, setNotesCtx, edit, setEdit, editStartChar, selectedId, setSelectedId, selRange, setSelRange, selectedColIdx, setSelectedColIdx, goToFocus, setGoToFocus, scrollRef, onScroll, setTaskCtx, insertTask, insertTaskBelow, addTask, addSubtask, duplicateTask, rolledHealthMap, healthColStyle, setHealthColStyle, data, gridZoom = 1, setHoverZone, onColWidths, review, moveRows }) {
     const taskById = useMemo3(() => {
       const m = {};
       (proj?.tasks || []).forEach((t) => m[t.id] = t);
       return m;
     }, [proj?.tasks]);
-    const [winTop, setWinTop] = useState6(0);
-    const localRef = useRef6(null);
+    const [winTop, setWinTop] = useState7(0);
+    const localRef = useRef7(null);
     const ref = scrollRef || localRef;
     const vh = (ref.current?.clientHeight || window.innerHeight) - 80;
     const emptyPad = emptyPadRows(vh);
     const totalRows = tasks.length + emptyPad;
     const { startIdx, endIdx } = rowWindow(winTop, ref.current?.clientHeight || window.innerHeight, totalRows);
-    const isDraggingCells = useRef6(false);
-    const cellDragPin = useRef6(null);
-    const _healthClickSel = useRef6(null);
-    const colBtnRef = useRef6(null);
-    const rowDragRef = useRef6(null);
-    const rowDragCancelRef = useRef6(null);
-    useEffect5(() => () => {
+    const isDraggingCells = useRef7(false);
+    const cellDragPin = useRef7(null);
+    const _healthClickSel = useRef7(null);
+    const colBtnRef = useRef7(null);
+    const rowDragRef = useRef7(null);
+    const rowDragCancelRef = useRef7(null);
+    useEffect6(() => () => {
       rowDragCancelRef.current?.();
     }, []);
-    const dragLineRef = useRef6(null);
-    const dragNestRef = useRef6(null);
+    const dragLineRef = useRef7(null);
+    const dragNestRef = useRef7(null);
     const dragTargetIds = (anchorId) => {
       if (!selRange) return [anchorId];
       const r1 = Math.max(0, Math.min(selRange.r1, selRange.r2));
@@ -12525,11 +12701,11 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
             }
           }
         }
-        const EDGE = 36, MAX_SPEED2 = 14;
+        const EDGE2 = 36, MAX_SPEED2 = 14;
         const y = state.lastClientY - rect.top;
         let dy = 0;
-        if (y < EDGE) dy = -MAX_SPEED2 * (1 - Math.max(0, y) / EDGE);
-        else if (y > rect.height - EDGE) dy = MAX_SPEED2 * (1 - Math.max(0, rect.height - y) / EDGE);
+        if (y < EDGE2) dy = -MAX_SPEED2 * (1 - Math.max(0, y) / EDGE2);
+        else if (y > rect.height - EDGE2) dy = MAX_SPEED2 * (1 - Math.max(0, rect.height - y) / EDGE2);
         if (dy) el.scrollTop = Math.max(0, el.scrollTop + dy);
       };
       const tick = () => {
@@ -12633,7 +12809,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       document.addEventListener("keydown", onKey, true);
       window.addEventListener("blur", cancel);
     };
-    useEffect5(() => {
+    useEffect6(() => {
       const up = () => {
         isDraggingCells.current = false;
         if (cellDragPin.current) {
@@ -12644,7 +12820,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       document.addEventListener("mouseup", up);
       return () => document.removeEventListener("mouseup", up);
     }, []);
-    useEffect5(() => {
+    useEffect6(() => {
       const NAV = /* @__PURE__ */ new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "PageUp", "PageDown", "Home", "End", "Enter"]);
       const ptr = { x: null, y: null }, at2 = { x: null, y: null };
       const onKey = (e) => {
@@ -12681,9 +12857,9 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (ed.right && !(stripJoinsRange && ci === stripCi)) s.push("inset -2px 0 0 0 #2563eb");
       return s.join(",");
     };
-    const cellSessionRef = useRef6(null);
-    const skipColClickRef = useRef6(false);
-    const liveGridRef = useRef6({ tasks, allCols: [], gridZoom, stripCi: -1 });
+    const cellSessionRef = useRef7(null);
+    const skipColClickRef = useRef7(false);
+    const liveGridRef = useRef7({ tasks, allCols: [], gridZoom, stripCi: -1 });
     const beginCellDrag = (startEvent, { rowMode, apply, onEnd }) => {
       cellSessionRef.current?.stop("cancel");
       const el = ref.current;
@@ -12776,7 +12952,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       window.addEventListener("blur", onCancel);
       raf = requestAnimationFrame(tick);
     };
-    useEffect5(() => () => cellSessionRef.current?.stop("cancel"), []);
+    useEffect6(() => () => cellSessionRef.current?.stop("cancel"), []);
     const currentSelection = () => {
       if (selRange) return selRange;
       const ri0 = selectedId != null ? tasks.findIndex((t) => t.id === selectedId) : -1;
@@ -12884,12 +13060,12 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (setTaskCtx) setTaskCtx({ task, projId: proj?.id, x: e.clientX, y: e.clientY });
     };
     const hasRange = selIsRange(selRange);
-    const colWidthsRef = useRef6(null);
-    const pinRef = useRef6({ lw: 0, rw: 0, l: [], r: [], w: {} });
-    const expandAnchorRef = useRef6(null);
-    const suppressSelChaseRef = useRef6(false);
-    const heldListRef = useRef6(tasks);
-    const selChaseAllowedRef = useRef6(false);
+    const colWidthsRef = useRef7(null);
+    const pinRef = useRef7({ lw: 0, rw: 0, l: [], r: [], w: {} });
+    const expandAnchorRef = useRef7(null);
+    const suppressSelChaseRef = useRef7(false);
+    const heldListRef = useRef7(tasks);
+    const selChaseAllowedRef = useRef7(false);
     React.useLayoutEffect(() => {
       const el = ref.current;
       const prev = heldListRef.current;
@@ -12929,7 +13105,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       const delta = (now - anchorIdx) * ROW_H;
       if (delta) el.scrollTop = Math.max(0, st + delta);
     }, [tasks]);
-    const heldRowHRef = useRef6(ROW_H);
+    const heldRowHRef = useRef7(ROW_H);
     React.useLayoutEffect(() => {
       const el = ref.current;
       const prevRH = heldRowHRef.current;
@@ -12949,8 +13125,11 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (!el || !(idx >= 0)) return;
       const rowTop = TL_H + idx * ROW_H, rowBottom = rowTop + ROW_H;
       const visTop = el.scrollTop + TL_H, visBottom = el.scrollTop + el.clientHeight;
-      if (rowTop < visTop) el.scrollTop = rowTop - TL_H;
-      else if (rowBottom > visBottom) el.scrollTop = rowBottom - el.clientHeight;
+      const to = rowTop < visTop ? rowTop - TL_H : rowBottom > visBottom ? rowBottom - el.clientHeight : null;
+      if (to != null) {
+        markProgrammaticScroll(el);
+        el.scrollTop = to;
+      }
     };
     const revealColKey = (selKey) => {
       const el = ref.current;
@@ -12964,17 +13143,20 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         const selPinned = pin.l.includes(selKey) || pin.r.includes(selKey);
         const visLeft = el.scrollLeft + pin.lw, visRight = el.scrollLeft + el.clientWidth - pin.rw;
         if (!selPinned) {
-          if (colLeft < visLeft) el.scrollLeft = colLeft - pin.lw;
-          else if (colRight > visRight) el.scrollLeft = colRight - (el.clientWidth - pin.rw);
+          const to = colLeft < visLeft ? colLeft - pin.lw : colRight > visRight ? colRight - (el.clientWidth - pin.rw) : null;
+          if (to != null) {
+            markProgrammaticScroll(el);
+            el.scrollLeft = to;
+          }
         }
       }
     };
-    const revealCellRef = useRef6(null);
+    const revealCellRef = useRef7(null);
     revealCellRef.current = (row, masterCol) => {
       revealRowIdx(row);
       revealColKey(allCols[masterCol]?.k);
     };
-    useEffect5(() => {
+    useEffect6(() => {
       const on = (e) => {
         const d = e.detail || {};
         if (revealCellRef.current) revealCellRef.current(d.row, d.col);
@@ -12982,8 +13164,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       document.addEventListener("planar-reveal-cell", on);
       return () => document.removeEventListener("planar-reveal-cell", on);
     }, []);
-    const chasedSelRef = useRef6({ id: selectedId, col: selectedColIdx });
-    useEffect5(() => {
+    const chasedSelRef = useRef7({ id: selectedId, col: selectedColIdx });
+    useEffect6(() => {
       const suppressSelChase = suppressSelChaseRef.current;
       suppressSelChaseRef.current = false;
       const prevSel = chasedSelRef.current;
@@ -13000,11 +13182,11 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       revealColKey(allCols[selectedColIdx]?.k);
     }, [selectedId, selectedColIdx, tasks]);
     const rvAnchorId = review ? tasks.find((t) => t.__rvTarget)?.id ?? tasks.find((t) => t.__rvProposed)?.id ?? null : null;
-    const [rvEdit, setRvEdit] = useState6(null);
-    useEffect5(() => {
+    const [rvEdit, setRvEdit] = useState7(null);
+    useEffect6(() => {
       setRvEdit(null);
     }, [rvAnchorId]);
-    useEffect5(() => {
+    useEffect6(() => {
       if (!review || rvAnchorId == null) return;
       const el = ref.current;
       if (!el) return;
@@ -13015,7 +13197,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       }, 50);
       return () => clearTimeout(id);
     }, [rvAnchorId]);
-    useEffect5(() => {
+    useEffect6(() => {
       if (!goToFocus) return;
       const el = ref.current;
       if (!el) return;
@@ -13158,7 +13340,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       () => computeFormulaValues(tasks, formulaCols, proj),
       [tasks, formulaCols, data.settings?.holidays, NOW]
     );
-    const [liveW, setLiveW] = useState6(null);
+    const [liveW, setLiveW] = useState7(null);
     const widthOf = (k) => liveW && liveW.k === k ? liveW.w : cfg.widths[k] ?? colByK[k]?.w ?? 100;
     const colWidths = useMemo3(() => {
       const o = {};
@@ -13168,13 +13350,13 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       return o;
     }, [cfg, liveW, allCols]);
     colWidthsRef.current = colWidths;
-    useEffect5(() => {
+    useEffect6(() => {
       if (onColWidths) onColWidths({ order: colOrder, widths: colWidths });
     }, [colWidths, colOrder]);
     const orderedCols = colOrder.map((k) => colByK[k]).filter(Boolean);
-    const [gridW, setGridW] = useState6(0);
-    const [scrollSide, setScrollSide] = useState6({ l: false, r: false });
-    useEffect5(() => {
+    const [gridW, setGridW] = useState7(0);
+    const [scrollSide, setScrollSide] = useState7({ l: false, r: false });
+    useEffect6(() => {
       const el = ref.current;
       if (!el) return;
       const measure = () => setGridW(Math.floor(el.getBoundingClientRect().width / (gridZoom || 1)));
@@ -13229,7 +13411,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       setScrollSide((p) => p.l === l && p.r === r ? p : { l, r });
     };
     const totalW = orderedCols.reduce((s, c) => s + dispW[c.k], 0);
-    useEffect5(() => {
+    useEffect6(() => {
       syncScrollSide(ref.current);
     }, [gridW, totalW, pinOn]);
     pinRef.current = { lw: pinLW, rw: pinRW, l: pinL, r: pinR, w: dispW };
@@ -13248,7 +13430,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       sh.push("inset -2px 0 0 0 #2563eb");
       return sh.join(",");
     };
-    useEffect5(() => {
+    useEffect6(() => {
       if (selectedId === null || !colMasterIdxs.length) return;
       if (colMasterIdxs.includes(selectedColIdx)) return;
       const target = colMasterIdxs.reduce(
@@ -13257,7 +13439,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       );
       if (target !== selectedColIdx) setSelectedColIdx(target);
     }, [colOrder, selectedColIdx, selectedId]);
-    const [formulaEditor, setFormulaEditor] = useState6(null);
+    const [formulaEditor, setFormulaEditor] = useState7(null);
     const saveFormulaCol = ({ colKey, label, formula }) => setData((d) => {
       const p = d.projects?.[pid];
       if (!p) return d;
@@ -13305,10 +13487,10 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       const res = PF.evaluateFormula(formula, { columns: colMap(sample), rows: aggRows, rowIndex: 0, calendar: formulaCalendar(), today: formulaToday(), formatDate: dateFmt });
       return { ...res, display: res.ok ? PF.formatValue(res.value, { formatDate: dateFmt }) : res.error, sampleName: sample.name || "Task " + sample.id };
     };
-    const [dragColKey, setDragColKey] = useState6(null);
-    const [dragOverKey, setDragOverKey] = useState6(null);
-    const [colMenuOpen, setColMenuOpen] = useState6(false);
-    const [hdrCtx, setHdrCtx] = useState6(null);
+    const [dragColKey, setDragColKey] = useState7(null);
+    const [dragOverKey, setDragOverKey] = useState7(null);
+    const [colMenuOpen, setColMenuOpen] = useState7(false);
+    const [hdrCtx, setHdrCtx] = useState7(null);
     const persistVisible = (visible) => writeGridCfg(setData, pid, { visible, widths: cfg.widths });
     const persistWidths = (widths) => writeGridCfg(setData, pid, { visible: colOrder, widths });
     const reorderCols = (fromKey, toKey) => {
@@ -15000,15 +15182,15 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   });
 
   // src/workspaces/scheduler/page/menus/ProjectMenus.jsx
-  var { useState: useState7, useEffect: useEffect6, useRef: useRef7 } = React;
+  var { useState: useState8, useEffect: useEffect7, useRef: useRef8 } = React;
   function ProjDropdown({ data, setData, addProject, setProjCtx, breadcrumb = false }) {
-    const [open, setOpen] = useState7(false);
-    const [editingId, setEditingId] = useState7(null);
-    const [editVal, setEditVal] = useState7("");
-    const editRef = useRef7(null);
-    const btnRef = useRef7(null);
-    const menuRef = useRef7(null);
-    const pos = useAnchoredPopover(open, btnRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false));
+    const [open, setOpen] = useState8(false);
+    const [editingId, setEditingId] = useState8(null);
+    const [editVal, setEditVal] = useState8("");
+    const editRef = useRef8(null);
+    const btnRef = useRef8(null);
+    const menuRef = useRef8(null);
+    const pos = useAnchoredPopover(open, btnRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false), { ref: menuRef });
     const projHealth = (p) => {
       if (!p.tasks.length) return "gray";
       if (p.tasks.some((t) => t.health === "red")) return "red";
@@ -15017,7 +15199,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       return "gray";
     };
     const toggle = () => setOpen((o) => !o);
-    useEffect6(() => {
+    useEffect7(() => {
       if (!open) {
         setEditingId(null);
         return;
@@ -15028,7 +15210,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       document.addEventListener("mousedown", down);
       return () => document.removeEventListener("mousedown", down);
     }, [open]);
-    useEffect6(() => {
+    useEffect7(() => {
       if (editingId !== null) setTimeout(() => editRef.current?.focus(), 0);
     }, [editingId]);
     const cur = activeProjectOf(data);
@@ -15096,9 +15278,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       )
     ), open && pos && ReactDOM.createPortal(
       /* @__PURE__ */ React.createElement("div", { ref: menuRef, style: {
-        position: "fixed",
-        top: pos.top,
-        left: pos.left,
+        ...popStyle(pos),
         background: "var(--bg)",
         border: "1px solid var(--bd2)",
         borderRadius: 6,
@@ -15258,9 +15438,9 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     ));
   }
   function RenameModal({ name, onConfirm, onClose }) {
-    const [val, setVal] = useState7(name);
-    const inputRef = useRef7(null);
-    useEffect6(() => {
+    const [val, setVal] = useState8(name);
+    const inputRef = useRef8(null);
+    useEffect7(() => {
       inputRef.current?.select();
     }, []);
     const confirm = () => {
@@ -15308,8 +15488,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     );
   }
   function ProjContextMenu({ x, y, projId, canDelete, onRename, onDuplicate, onDelete, onClose }) {
-    const menuRef = useRef7(null);
-    useEffect6(() => {
+    const menuRef = useRef8(null);
+    useEffect7(() => {
       const down = (e) => {
         if (!menuRef.current?.contains(e.target)) onClose();
       };
@@ -15327,10 +15507,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         window.removeEventListener("resize", onClose);
       };
     }, [onClose]);
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const mw = 178, mh = canDelete ? 108 : 76;
-    const left = x + mw > vw ? vw - mw - 8 : x;
-    const top = y + mh > vh ? vh - mh - 8 : y;
+    const box = useCursorMenu(menuRef, x, y);
     const Item = ({ icon, label, danger, onClick }) => /* @__PURE__ */ React.createElement(
       "div",
       {
@@ -15354,17 +15531,15 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       label
     );
     return ReactDOM.createPortal(
-      /* @__PURE__ */ React.createElement("div", { ref: menuRef, style: {
-        position: "fixed",
-        top,
-        left,
+      /* @__PURE__ */ React.createElement("div", { ref: menuRef, "data-sched-menu": "project", style: {
+        ...box,
         background: "var(--bg)",
         border: "1px solid var(--bd2)",
         borderRadius: 6,
         padding: "4px",
         zIndex: 9999,
         boxShadow: "0 4px 16px rgba(0,0,0,0.13)",
-        minWidth: mw
+        minWidth: 178
       } }, /* @__PURE__ */ React.createElement(Item, { icon: "ti-pencil", label: "Rename", onClick: onRename }), /* @__PURE__ */ React.createElement(Item, { icon: "ti-copy", label: "Duplicate", onClick: onDuplicate }), canDelete && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { height: 1, background: "var(--bd)", margin: "4px 0" } }), /* @__PURE__ */ React.createElement(Item, { icon: "ti-trash", label: "Delete", danger: true, onClick: onDelete }))),
       document.body
     );
@@ -15376,7 +15551,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   });
 
   // src/workspaces/scheduler/page/panels/SettingsPanels.jsx
-  var { useState: useState8, useEffect: useEffect7, useRef: useRef8 } = React;
+  var { useState: useState9, useEffect: useEffect8, useRef: useRef9 } = React;
   function SettingsPanel({ data, setData, onClose, openFile, fileLinked, initialSection, onOpenMeetingCalendars }) {
     const s = data.settings || DEFAULT_SETTINGS;
     const upd = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
@@ -15392,16 +15567,16 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       return { ...d, settings: { ...d.settings, holidays }, projects: newProjects };
     });
     const pinCount = Object.values(data.projects || {}).reduce((n, p) => n + (p.tasks || []).filter((t) => t.pinnedStart).length, 0);
-    const [open, setOpen] = useState8(() => ({ view: true, holidays: false, cf: false, backup: false, ...initialSection ? { [initialSection]: true } : {} }));
+    const [open, setOpen] = useState9(() => ({ view: true, holidays: false, cf: false, backup: false, ...initialSection ? { [initialSection]: true } : {} }));
     const tog = (k) => setOpen((p) => ({ ...p, [k]: !p[k] }));
-    useEffect7(() => {
+    useEffect8(() => {
       const onKey = (e) => {
         if (e.key === "Escape") onClose();
       };
       document.addEventListener("keydown", onKey);
       return () => document.removeEventListener("keydown", onKey);
     }, [onClose]);
-    useEffect7(() => {
+    useEffect8(() => {
       if (!initialSection) return;
       const el = document.querySelector(`[data-section="${initialSection}"]`);
       if (el) el.scrollIntoView({ block: "start" });
@@ -15431,7 +15606,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       transition: "transform .18s",
       lineHeight: 1
     } }, "▾"));
-    const Row2 = ({ label, children }) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "4px 0", gap: 12 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)" } }, label), children);
+    const Row3 = ({ label, children }) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "4px 0", gap: 12 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)" } }, label), children);
     const Toggle2 = ({ on, onChange }) => /* @__PURE__ */ React.createElement("span", { onClick: (e) => {
       e.stopPropagation();
       onChange(!on);
@@ -15497,7 +15672,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       },
       /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0 4px" } }, /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 600, fontSize: 13, color: "var(--txt)" } }, "Settings"), /* @__PURE__ */ React.createElement("span", { onClick: onClose, style: { cursor: "pointer", color: "var(--mut)", fontSize: 16, lineHeight: 1 } }, "✕")),
       /* @__PURE__ */ React.createElement(SectionHdr, { id: "view", title: "View" }),
-      open.view && /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 4 } }, /* @__PURE__ */ React.createElement(Row2, { label: "Default drag mode" }, /* @__PURE__ */ React.createElement(SegBtn2, { options: [{ l: "Snap", v: true }, { l: "Free", v: false }], value: s.snapDefault, onChange: (v) => upd({ snapDefault: v }) })), /* @__PURE__ */ React.createElement("div", { style: { padding: "4px 0 2px" } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", display: "block", marginBottom: 6 } }, "Default split (grid %)"), /* @__PURE__ */ React.createElement("div", { style: { position: "relative", height: 20, display: "flex", alignItems: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 0, right: 0, height: 4, borderRadius: 2, background: "var(--bd2)", overflow: "hidden", pointerEvents: "none" } }, /* @__PURE__ */ React.createElement("div", { style: { width: `${(s.defaultSplit - 20) / (82 - 20) * 100}%`, height: "100%", background: "var(--amber)", transition: "width .05s" } })), /* @__PURE__ */ React.createElement(
+      open.view && /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 4 } }, /* @__PURE__ */ React.createElement(Row3, { label: "Default drag mode" }, /* @__PURE__ */ React.createElement(SegBtn2, { options: [{ l: "Snap", v: true }, { l: "Free", v: false }], value: s.snapDefault, onChange: (v) => upd({ snapDefault: v }) })), /* @__PURE__ */ React.createElement("div", { style: { padding: "4px 0 2px" } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--txt)", display: "block", marginBottom: 6 } }, "Default split (grid %)"), /* @__PURE__ */ React.createElement("div", { style: { position: "relative", height: 20, display: "flex", alignItems: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 0, right: 0, height: 4, borderRadius: 2, background: "var(--bd2)", overflow: "hidden", pointerEvents: "none" } }, /* @__PURE__ */ React.createElement("div", { style: { width: `${(s.defaultSplit - 20) / (82 - 20) * 100}%`, height: "100%", background: "var(--amber)", transition: "width .05s" } })), /* @__PURE__ */ React.createElement(
         "input",
         {
           type: "range",
@@ -15625,7 +15800,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   function FormatPanel({ data, setData, onClose }) {
     const s = data.settings || {};
     const upd = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
-    useEffect7(() => {
+    useEffect8(() => {
       const onKey = (e) => {
         if (e.key === "Escape") onClose();
       };
@@ -15713,11 +15888,11 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     )), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "var(--mut)", marginTop: 6, lineHeight: 1.4 } }, "Task names sit beside the bar (Left / Right), on it (Center), or — when there's no room — above it, never on the fill. Saved per project, and used on screen and in the PDF exhibit. The small date/owner labels are set by the table above.")));
   }
   function RuleColorPicker({ value, onChange }) {
-    const [open, setOpen] = useState8(false);
-    const dotRef = useRef8(null);
-    const menuRef = useRef8(null);
-    const pos = useAnchoredPopover(open, dotRef, (r) => ({ top: r.bottom + 4, left: r.right - 110 }), () => setOpen(false));
-    useEffect7(() => {
+    const [open, setOpen] = useState9(false);
+    const dotRef = useRef9(null);
+    const menuRef = useRef9(null);
+    const pos = useAnchoredPopover(open, dotRef, (r) => ({ top: r.bottom + 4, left: r.right - 110 }), () => setOpen(false), { ref: menuRef });
+    useEffect8(() => {
       if (!open) return;
       const onDown = (e) => {
         if (!dotRef.current?.contains(e.target) && !menuRef.current?.contains(e.target)) setOpen(false);
@@ -15754,9 +15929,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
           ...MENU_STOPS_GRID,
           "data-rule-color-menu": "1",
           style: {
-            position: "fixed",
-            top: pos.top,
-            left: pos.left,
+            ...popStyle(pos),
             background: "var(--bg)",
             border: "1px solid var(--bd2)",
             borderRadius: 6,
@@ -15989,7 +16162,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   });
 
   // src/workspaces/scheduler/page/panels/MeetingCalendars.jsx
-  var { useState: useState9, useEffect: useEffect8, useRef: useRef9 } = React;
+  var { useState: useState10, useEffect: useEffect9, useRef: useRef10 } = React;
   var MB_WD = [{ v: 0, l: "Sun" }, { v: 1, l: "Mon" }, { v: 2, l: "Tue" }, { v: 3, l: "Wed" }, { v: 4, l: "Thu" }, { v: 5, l: "Fri" }, { v: 6, l: "Sat" }];
   var MB_POSITIONS = [{ v: 1, l: "1st" }, { v: 2, l: "2nd" }, { v: 3, l: "3rd" }, { v: 4, l: "4th" }, { v: 5, l: "5th" }, { v: -2, l: "2nd-to-last" }, { v: -1, l: "Last" }];
   var MB_MONTHS = [{ v: 1, l: "Jan" }, { v: 2, l: "Feb" }, { v: 3, l: "Mar" }, { v: 4, l: "Apr" }, { v: 5, l: "May" }, { v: 6, l: "Jun" }, { v: 7, l: "Jul" }, { v: 8, l: "Aug" }, { v: 9, l: "Sep" }, { v: 10, l: "Oct" }, { v: 11, l: "Nov" }, { v: 12, l: "Dec" }];
@@ -16014,10 +16187,10 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   };
   var MB_ACTIVE_POPOVER_CLOSE = null;
   function MBMultiPick({ value, onChange, options, allValue, allRowLabel, allButtonLabel, formatSelected }) {
-    const [open, setOpen] = useState9(false);
-    const btnRef = useRef9(null), popRef = useRef9(null);
-    const pos = useAnchoredPopover(open, btnRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false));
-    useEffect8(() => {
+    const [open, setOpen] = useState10(false);
+    const btnRef = useRef10(null), popRef = useRef10(null);
+    const pos = useAnchoredPopover(open, btnRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false), { ref: popRef });
+    useEffect9(() => {
       if (!open) return;
       const close = () => setOpen(false);
       MB_ACTIVE_POPOVER_CLOSE = close;
@@ -16060,7 +16233,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         {
           ref: popRef,
           onMouseDown: (e) => e.stopPropagation(),
-          style: { position: "fixed", top: pos.top, left: pos.left, minWidth: 200, maxWidth: 260, background: "var(--bg)", border: "1px solid var(--bd2)", borderRadius: 6, padding: 6, zIndex: 9999, boxShadow: "0 4px 16px rgba(0,0,0,.15)", display: "flex", flexWrap: "wrap", gap: 4 }
+          style: { ...popStyle(pos), minWidth: 200, maxWidth: 260, background: "var(--bg)", border: "1px solid var(--bd2)", borderRadius: 6, padding: 6, zIndex: 9999, boxShadow: "0 4px 16px rgba(0,0,0,.15)", display: "flex", flexWrap: "wrap", gap: 4 }
         },
         /* @__PURE__ */ React.createElement(
           "button",
@@ -16085,7 +16258,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     ));
   }
   function MeetingImportPicker({ otherSchedules, existingBodies, onImport, onCancel }) {
-    const [picked, setPicked] = useState9(() => /* @__PURE__ */ new Set());
+    const [picked, setPicked] = useState10(() => /* @__PURE__ */ new Set());
     const toggle = (key) => setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -16117,13 +16290,13 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   }
   function MeetingCalendarsModal({ projName, bodies, otherSchedules = [], onChange, onClose }) {
     const initial = Array.isArray(bodies) ? bodies : [];
-    const [draft, setDraft] = useState9(() => JSON.parse(JSON.stringify(initial)));
-    const savedRef = useRef9(JSON.stringify(initial));
-    const [savedFlash, setSavedFlash] = useState9(false);
-    const [confirmClose, setConfirmClose] = useState9(false);
+    const [draft, setDraft] = useState10(() => JSON.parse(JSON.stringify(initial)));
+    const savedRef = useRef10(JSON.stringify(initial));
+    const [savedFlash, setSavedFlash] = useState10(false);
+    const [confirmClose, setConfirmClose] = useState10(false);
     const list = draft;
     const dirty = JSON.stringify(draft) !== savedRef.current;
-    const [selId, setSelId] = useState9(() => list[0] && list[0].id || null);
+    const [selId, setSelId] = useState10(() => list[0] && list[0].id || null);
     const sel = list.find((b) => b.id === selId) || null;
     const save = () => {
       onChange(JSON.parse(JSON.stringify(draft)));
@@ -16135,9 +16308,9 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (dirty) setConfirmClose(true);
       else onClose();
     };
-    const backdropRef = useRef9(null);
-    const downOnBackdropRef = useRef9(false);
-    useEffect8(() => {
+    const backdropRef = useRef10(null);
+    const downOnBackdropRef = useRef10(false);
+    useEffect9(() => {
       const onKey = (e) => {
         if (e.key !== "Escape") return;
         e.stopPropagation();
@@ -16168,7 +16341,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       setDraft((prev) => prev.filter((b) => b.id !== id));
       if (selId === id) setSelId(rest[0] && rest[0].id || null);
     };
-    const [importOpen, setImportOpen] = useState9(false);
+    const [importOpen, setImportOpen] = useState10(false);
     const importBodies = (sourceBodies) => {
       const { bodies: next, ids } = importMeetingBodies(draft, sourceBodies);
       setDraft(next);
@@ -16328,7 +16501,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   }
 
   // src/workspaces/scheduler/page/panels/ContactsHistory.jsx
-  var { useState: useState10, useEffect: useEffect9 } = React;
+  var { useState: useState11, useEffect: useEffect10 } = React;
   function ContactsPanel({ data, setData, onClose }) {
     const contacts = data.settings?.contacts || [];
     const [editId, setEditId] = React.useState(null);
@@ -16558,13 +16731,13 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     ))))));
   }
   function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, applyLoadedData }) {
-    const [rows, setRows] = useState10(null);
-    const [previewRow, setPreviewRow] = useState10(null);
-    const [previewData, setPreviewData] = useState10(null);
-    const [busy, setBusy] = useState10(false);
-    const [more, setMore] = useState10(false);
-    const [loadFailed, setLoadFailed] = useState10(false);
-    const [loadingMore, setLoadingMore] = useState10(false);
+    const [rows, setRows] = useState11(null);
+    const [previewRow, setPreviewRow] = useState11(null);
+    const [previewData, setPreviewData] = useState11(null);
+    const [busy, setBusy] = useState11(false);
+    const [more, setMore] = useState11(false);
+    const [loadFailed, setLoadFailed] = useState11(false);
+    const [loadingMore, setLoadingMore] = useState11(false);
     const loadFirst = async () => {
       setRows(null);
       setLoadFailed(false);
@@ -16589,7 +16762,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       setRows((prev) => mergePage(prev || [], list));
       setMore(list.length === HISTORY_PAGE_SIZE);
     };
-    useEffect9(() => {
+    useEffect10(() => {
       loadFirst();
     }, []);
     const refresh = loadFirst;
@@ -16852,7 +17025,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   });
 
   // src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx
-  var { useState: useState11, useEffect: useEffect10, useRef: useRef10 } = React;
+  var { useState: useState12, useEffect: useEffect11, useRef: useRef11 } = React;
   var SGQ_HEALTH = {
     gray: { label: "Not Started", dot: "#ffffff", bd: "1.5px solid #d1d5db" },
     yellow: { label: "In Progress", dot: "#c47b00", bd: "none" },
@@ -17005,8 +17178,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   }
   function InlineDate({ value, onCommit }) {
     const disp = value ? toShortDate(value) : "";
-    const [txt, setTxt] = useState11(disp);
-    useEffect10(() => {
+    const [txt, setTxt] = useState12(disp);
+    useEffect11(() => {
       setTxt(disp);
     }, [disp]);
     const commit = () => {
@@ -17057,21 +17230,21 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     return { body: tidy(head), quoted: qtext, hasQuoted: qtext.length > 0 };
   }
   function SuggestionsView({ data, updateTask, setData, rows, setRows, loading, onClose, gridProps, activeIdx, setActiveIdx }) {
-    const [edits, setEdits] = useState11({});
-    const [view, setView] = useState11("grid");
-    const [split, setSplit] = useState11(50);
-    const [toast, setToast] = useState11(null);
-    const [showPicker, setShowPicker] = useState11(false);
-    const [showQuoted, setShowQuoted] = useState11(false);
-    const bodyRef = useRef10(null), targetRef = useRef10(null), canvasRef = useRef10(null);
-    const toastTimer = useRef10(null), undoRef = useRef10(null);
-    const [mailReaderOpen, setMailReaderOpen] = useState11(false);
-    const [mailOverflow, setMailOverflow] = useState11(false);
-    const mailBodyRef = useRef10(null);
-    useEffect10(() => {
+    const [edits, setEdits] = useState12({});
+    const [view, setView] = useState12("grid");
+    const [split, setSplit] = useState12(50);
+    const [toast, setToast] = useState12(null);
+    const [showPicker, setShowPicker] = useState12(false);
+    const [showQuoted, setShowQuoted] = useState12(false);
+    const bodyRef = useRef11(null), targetRef = useRef11(null), canvasRef = useRef11(null);
+    const toastTimer = useRef11(null), undoRef = useRef11(null);
+    const [mailReaderOpen, setMailReaderOpen] = useState12(false);
+    const [mailOverflow, setMailOverflow] = useState12(false);
+    const mailBodyRef = useRef11(null);
+    useEffect11(() => {
       setActiveIdx((i) => Math.max(0, Math.min(i, rows.length - 1)));
     }, [rows.length]);
-    useEffect10(() => {
+    useEffect11(() => {
       setShowPicker(false);
       setShowQuoted(false);
       setMailReaderOpen(false);
@@ -17406,7 +17579,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     };
     const prev = () => setActiveIdx((i) => Math.max(0, i - 1));
     const next = () => setActiveIdx((i) => Math.min(rows.length - 1, i + 1));
-    useEffect10(() => {
+    useEffect11(() => {
       const h = (e) => {
         const t = e.target;
         if (mailReaderOpen) {
@@ -17450,7 +17623,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       window.addEventListener("keydown", h);
       return () => window.removeEventListener("keydown", h);
     });
-    useEffect10(() => {
+    useEffect11(() => {
       if (!matched) return;
       const id = setTimeout(() => {
         if (view === "grid" && targetRef.current) targetRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -17461,7 +17634,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }, 60);
       return () => clearTimeout(id);
     }, [activeIdx, view, matched, targetId]);
-    useEffect10(() => {
+    useEffect11(() => {
       if (!(matched && gridProps && gridProps.setSelectedId && targetId != null)) return;
       const id = setTimeout(() => gridProps.setSelectedId(targetId), 60);
       return () => clearTimeout(id);
@@ -17783,7 +17956,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   });
 
   // src/workspaces/scheduler/page/panels/NotesModal.jsx
-  var { useState: useState12, useEffect: useEffect11, useRef: useRef11 } = React;
+  var { useState: useState13, useEffect: useEffect12, useRef: useRef12 } = React;
   var SCHED_ACCENT = "#7F77DD";
   var SCHED_ACCENT_TEXT = "#534AB7";
   var NOTE_RAIL_W = 54;
@@ -17832,7 +18005,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     onCancel,
     onDelete
   }) {
-    const [hover, setHover] = useState12(false);
+    const [hover, setHover] = useState13(false);
     return /* @__PURE__ */ React.createElement(
       "div",
       {
@@ -17949,7 +18122,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     );
   }
   function AddNoteComposer({ text, onText, dateISO, onDate, onAdd, bodyRef }) {
-    const [dateEdit, setDateEdit] = useState12(false);
+    const [dateEdit, setDateEdit] = useState13(false);
     return /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 2px 12px" } }, /* @__PURE__ */ React.createElement("div", { style: { minWidth: NOTE_RAIL_W, flexShrink: 0, paddingTop: 6 } }, dateEdit ? /* @__PURE__ */ React.createElement(
       "input",
       {
@@ -18026,13 +18199,13 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     ))));
   }
   function NotesModal({ task, projectId, updateTask, onClose, initChar }) {
-    const [draftText, setDraftText] = useState12(() => initChar || "");
-    const [draftDate, setDraftDate] = useState12(() => NOW);
-    const [edit, setEdit] = useState12(null);
-    const [editText, setEditText] = useState12("");
-    const [editDate, setEditDate] = useState12("");
-    const [menuOpen, setMenuOpen] = useState12(false);
-    const [confirmClear, setConfirmClear] = useState12(false);
+    const [draftText, setDraftText] = useState13(() => initChar || "");
+    const [draftDate, setDraftDate] = useState13(() => NOW);
+    const [edit, setEdit] = useState13(null);
+    const [editText, setEditText] = useState13("");
+    const [editDate, setEditDate] = useState13("");
+    const [menuOpen, setMenuOpen] = useState13(false);
+    const [confirmClear, setConfirmClear] = useState13(false);
     const defSize = (() => {
       try {
         return localStorage.getItem("planar_noteSize") || "sm";
@@ -18041,14 +18214,14 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
     })();
     const noteFs = (n) => NOTE_SIZES.find((s) => s.k === (n.size || defSize))?.px ?? 13;
-    const taRef = useRef11(null);
-    const backdropRef = useRef11(null);
-    const downOnBackdropRef = useRef11(false);
-    const editRef = useRef11(null);
-    useEffect11(() => {
+    const taRef = useRef12(null);
+    const backdropRef = useRef12(null);
+    const downOnBackdropRef = useRef12(false);
+    const editRef = useRef12(null);
+    useEffect12(() => {
       editRef.current = edit;
     }, [edit]);
-    useEffect11(() => {
+    useEffect12(() => {
       const ta = taRef.current;
       if (ta) {
         const len = ta.value.length;
@@ -18056,7 +18229,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         ta.selectionStart = ta.selectionEnd = len;
       }
     }, []);
-    useEffect11(() => {
+    useEffect12(() => {
       const handler = (e) => {
         if (e.key !== "Escape") return;
         if (editRef.current) {
@@ -18325,7 +18498,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   });
 
   // src/workspaces/scheduler/page/panels/PDFExportModal.jsx
-  var { useState: useState13, useEffect: useEffect12, useRef: useRef12, useMemo: useMemo4 } = React;
+  var { useState: useState14, useEffect: useEffect13, useRef: useRef13, useMemo: useMemo4 } = React;
   var EXPORT_PREFS_KEY = "planar:exportPrefs:v1";
   var EXPORT_PERSIST_KEYS = ["orientation", "pageSize", "margins", "columns", "includeGantt", "showToday", "showArrows", "barNames", "labelAlign", "healthFilter", "exhibitLabel", "projectTitle", "preparedBy", "preparedFor", "confidential", "timeUnit", "zoomMul", "panFrac"];
   function loadExportPrefs() {
@@ -18352,7 +18525,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return out;
     }, []);
     const initPrefs = useMemo4(() => loadExportPrefs(), []);
-    const [cfg, setCfg] = useState13(() => {
+    const [cfg, setCfg] = useState14(() => {
       const base = {
         exhibitLabel: "",
         projectTitle: "",
@@ -18392,14 +18565,14 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return base;
     });
     const upd = (patch) => setCfg((c) => ({ ...c, ...patch }));
-    const cfgRef = useRef12(cfg);
-    useEffect12(() => {
+    const cfgRef = useRef13(cfg);
+    useEffect13(() => {
       cfgRef.current = cfg;
     }, [cfg]);
-    const [headerOpen, setHeaderOpen] = useState13(() => !!initPrefs.headerOpen);
-    const [secOpen, setSecOpen] = useState13(() => initPrefs.secOpen || {});
+    const [headerOpen, setHeaderOpen] = useState14(() => !!initPrefs.headerOpen);
+    const [secOpen, setSecOpen] = useState14(() => initPrefs.secOpen || {});
     const secIsOpen = (k) => secOpen[k] !== false;
-    useEffect12(() => {
+    useEffect13(() => {
       const out = {};
       EXPORT_PERSIST_KEYS.forEach((k) => {
         out[k] = cfg[k];
@@ -18408,8 +18581,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       out.headerOpen = headerOpen;
       saveExportPrefs(out);
     }, [cfg, secOpen, headerOpen]);
-    const [previewCfg, setPreviewCfg] = useState13(cfg);
-    useEffect12(() => {
+    const [previewCfg, setPreviewCfg] = useState14(cfg);
+    useEffect13(() => {
       const t = setTimeout(() => setPreviewCfg(cfg), 280);
       return () => clearTimeout(t);
     }, [cfg]);
@@ -18441,7 +18614,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     };
     const expandAll = () => setDetailLevel("all");
     const collapseAll = () => setDetailLevel("1");
-    useEffect12(() => {
+    useEffect13(() => {
       const onToggle = (e) => {
         if (e.origin !== window.location.origin) return;
         if (!e.data || e.data.type !== "planarToggleCollapse") return;
@@ -18455,7 +18628,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       window.addEventListener("message", onToggle);
       return () => window.removeEventListener("message", onToggle);
     }, []);
-    useEffect12(() => {
+    useEffect13(() => {
       const onResize = (e) => {
         if (e.origin !== window.location.origin) return;
         if (!e.data || e.data.type !== "planarColResize") return;
@@ -18480,18 +18653,18 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return n;
       });
     };
-    const [previewUrl, setPreviewUrl] = useState13(null);
-    useEffect12(() => {
+    const [previewUrl, setPreviewUrl] = useState14(null);
+    useEffect13(() => {
       const html = buildPDFHtml(previewCfg, data, true);
       const blob = new Blob([html], { type: "text/html" });
       const url = URL.createObjectURL(blob);
       setPreviewUrl(url);
       return () => URL.revokeObjectURL(url);
     }, [previewCfg]);
-    const previewPaneRef = useRef12(null);
-    const [paneW, setPaneW] = useState13(760);
-    const [_paneH, setPaneH] = useState13(520);
-    useEffect12(() => {
+    const previewPaneRef = useRef13(null);
+    const [paneW, setPaneW] = useState14(760);
+    const [_paneH, setPaneH] = useState14(520);
+    useEffect13(() => {
       const el = previewPaneRef.current;
       if (!el) return;
       const obs = new ResizeObserver(([e]) => {
@@ -18504,12 +18677,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     const _ps = PAGE_SIZES[cfg.pageSize] || PAGE_SIZES.letter;
     const pageW = Math.round((cfg.orientation === "landscape" ? _ps.h : _ps.w) * 96);
     const pageH = Math.round((cfg.orientation === "landscape" ? _ps.w : _ps.h) * 96);
-    const iframeRef = useRef12(null);
-    const [iframeH, setIframeH] = useState13(pageH);
-    useEffect12(() => {
+    const iframeRef = useRef13(null);
+    const [iframeH, setIframeH] = useState14(pageH);
+    useEffect13(() => {
       setIframeH(pageH);
     }, [pageH]);
-    useEffect12(() => {
+    useEffect13(() => {
       const handler = (e) => {
         if (e.origin !== window.location.origin) return;
         if (e.data?.type === "planarPreviewHeight") setIframeH(Math.max(pageH, e.data.h));
@@ -18518,7 +18691,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return () => window.removeEventListener("message", handler);
     }, [pageH]);
     const fitScale = Math.min(1, (paneW - 48) / pageW);
-    const [previewZoom, setPreviewZoom] = useState13(1);
+    const [previewZoom, setPreviewZoom] = useState14(1);
     const scale = fitScale * previewZoom;
     const zoomTo = (z) => setPreviewZoom(Math.min(4, Math.max(0.25, z)));
     const fitWidth = () => {
@@ -18527,11 +18700,11 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     };
     const setTimeUnit = (u) => upd({ timeUnit: u, zoomMul: 1, panFrac: 0 });
     const bumpScale = (f) => upd({ zoomMul: Math.min(12, Math.max(0.25, (cfg.zoomMul || 1) * f)) });
-    const [panMode, setPanMode] = useState13(false);
-    const panRef = useRef12(null);
-    const overlayRef = useRef12(null);
-    const flushRef = useRef12(0);
-    useEffect12(() => {
+    const [panMode, setPanMode] = useState14(false);
+    const panRef = useRef13(null);
+    const overlayRef = useRef13(null);
+    const flushRef = useRef13(0);
+    useEffect13(() => {
       const el = overlayRef.current;
       if (!el || !panMode) return;
       const pane = previewPaneRef.current;
@@ -18900,7 +19073,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   });
 
   // src/workspaces/scheduler/page/menus/TaskMenus.jsx
-  var { useState: useState14, useEffect: useEffect13, useRef: useRef13 } = React;
+  var { useState: useState15, useEffect: useEffect14, useLayoutEffect: useLayoutEffect2, useRef: useRef14 } = React;
   var SwatchGrid = ({ current, onPick }) => /* @__PURE__ */ React.createElement("div", { style: { padding: "4px 5px", display: "grid", gridTemplateColumns: "repeat(10, 18px)", gap: 2, justifyContent: "start" } }, /* @__PURE__ */ React.createElement(
     "button",
     {
@@ -18940,30 +19113,61 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
     }
   )));
-  var CaretPopover = ({ children, popRef, openLeft }) => /* @__PURE__ */ React.createElement(
-    "div",
+  var CaretPopover = ({ children, popRef, anchorRef, onGone, cap }) => /* @__PURE__ */ React.createElement(Flyout, { anchorRef, popRef, onGone, cap }, children);
+  var MiniBtn = ({ active, disabled, onClick, title, children, w = 20 }) => /* @__PURE__ */ React.createElement(
+    "button",
     {
-      ref: popRef,
-      onMouseDown: (e) => e.stopPropagation(),
+      title,
+      onClick: disabled ? void 0 : onClick,
+      disabled,
+      type: "button",
       style: {
-        position: "absolute",
-        top: "100%",
-        marginTop: 4,
-        ...openLeft ? { right: 0 } : { left: 0 },
-        background: "var(--bg)",
-        border: "1px solid var(--bd2)",
-        borderRadius: 6,
-        boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
-        zIndex: 10002
+        width: w,
+        height: 20,
+        borderRadius: 3,
+        padding: 0,
+        cursor: disabled ? "default" : "pointer",
+        flexShrink: 0,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        color: disabled ? "#c0c8d0" : active ? "#fff" : "var(--txt)",
+        background: active ? "#4f46e5" : "transparent",
+        border: `1px solid ${active ? "#4338ca" : "transparent"}`,
+        opacity: disabled ? 0.5 : 1
+      },
+      onMouseEnter: (e) => {
+        if (!disabled && !active) e.currentTarget.style.background = "#e5e7eb";
+      },
+      onMouseLeave: (e) => {
+        if (!disabled && !active) e.currentTarget.style.background = "transparent";
       }
     },
     children
   );
-  var FormatMiniToolbar = React.forwardRef(function FormatMiniToolbar2({ fmt, onSetBold, onSetItalic, onSetUnderline, onSetTextColor, onSetFill, onSetFontSize, onClearFormat, top, left, maxWidth }, ref) {
+  var Row2 = ({ children }) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 2, height: 22 } }, children);
+  var Group = ({ children, style }) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1, padding: "3px 5px", justifyContent: "center", flexShrink: 0, ...style } }, children);
+  var VRule = () => /* @__PURE__ */ React.createElement("div", { style: { width: 1, alignSelf: "stretch", background: "var(--bd2)", margin: "3px 0" } });
+  var ColorCaret = ({ icon, current, title, onPick, open, onToggle, onGone, popRef }) => {
+    const ref = useRef14(null);
+    return /* @__PURE__ */ React.createElement("div", { ref, style: { position: "relative", display: "flex", alignItems: "center", gap: 1 } }, /* @__PURE__ */ React.createElement(MiniBtn, { title, onClick: () => {
+    }, w: 22 }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 1 } }, icon, /* @__PURE__ */ React.createElement("div", { style: { width: 13, height: 2.5, background: current || "transparent", border: current ? "none" : "1px dashed #c0c8d0", borderRadius: 1 } }))), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        "data-caret-toggle": true,
+        title: `${title} options`,
+        type: "button",
+        onClick: onToggle,
+        style: { width: 11, height: 20, border: "none", background: "transparent", cursor: "pointer", color: "var(--mut)", flexShrink: 0, fontSize: 8, padding: 0 }
+      },
+      "▾"
+    ), open && /* @__PURE__ */ React.createElement(CaretPopover, { popRef, anchorRef: ref, onGone }, /* @__PURE__ */ React.createElement(SwatchGrid, { current, onPick })));
+  };
+  var FormatMiniToolbar = React.forwardRef(function FormatMiniToolbar2({ fmt, onSetBold, onSetItalic, onSetUnderline, onSetTextColor, onSetFill, onSetFontSize, onClearFormat, box, maxWidth }, ref) {
     const fb = fmt;
-    const [openCaret, setOpenCaret] = useState14(null);
-    const popRef = useRef13(null);
-    useEffect13(() => {
+    const [openCaret, setOpenCaret] = useState15(null);
+    const popRef = useRef14(null);
+    useEffect14(() => {
       if (!openCaret) return;
       const down = (e) => {
         if (popRef.current?.contains(e.target)) return;
@@ -18974,8 +19178,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return () => document.removeEventListener("mousedown", down, true);
     }, [openCaret]);
     const sizeDisplay = fb.size === "mixed" ? "" : fb.size != null ? String(fb.size) : "";
-    const [sizeText, setSizeText] = useState14(sizeDisplay);
-    useEffect13(() => {
+    const [sizeText, setSizeText] = useState15(sizeDisplay);
+    useEffect14(() => {
       setSizeText(sizeDisplay);
     }, [sizeDisplay]);
     const commitSize = (raw) => {
@@ -18991,64 +19195,18 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       onSetFontSize(Math.max(FONT_SIZE_MIN, Math.min(FONT_SIZE_MAX, Math.round(n * 2) / 2)));
     };
-    const MiniBtn = ({ active, disabled, onClick, title, children, w = 20 }) => /* @__PURE__ */ React.createElement(
-      "button",
-      {
-        title,
-        onClick: disabled ? void 0 : onClick,
-        disabled,
-        type: "button",
-        style: {
-          width: w,
-          height: 20,
-          borderRadius: 3,
-          padding: 0,
-          cursor: disabled ? "default" : "pointer",
-          flexShrink: 0,
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: disabled ? "#c0c8d0" : active ? "#fff" : "var(--txt)",
-          background: active ? "#4f46e5" : "transparent",
-          border: `1px solid ${active ? "#4338ca" : "transparent"}`,
-          opacity: disabled ? 0.5 : 1
-        },
-        onMouseEnter: (e) => {
-          if (!disabled && !active) e.currentTarget.style.background = "#e5e7eb";
-        },
-        onMouseLeave: (e) => {
-          if (!disabled && !active) e.currentTarget.style.background = "transparent";
-        }
-      },
-      children
-    );
-    const Row2 = ({ children }) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 2, height: 22 } }, children);
-    const Group = ({ children, style }) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1, padding: "3px 5px", justifyContent: "center", flexShrink: 0, ...style } }, children);
-    const VRule = () => /* @__PURE__ */ React.createElement("div", { style: { width: 1, alignSelf: "stretch", background: "var(--bd2)", margin: "3px 0" } });
-    const ColorCaret = ({ kind, icon, current, title, onPick }) => /* @__PURE__ */ React.createElement("div", { style: { position: "relative", display: "flex", alignItems: "center", gap: 1 } }, /* @__PURE__ */ React.createElement(MiniBtn, { title, onClick: () => {
-    }, w: 22 }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 1 } }, icon, /* @__PURE__ */ React.createElement("div", { style: { width: 13, height: 2.5, background: current || "transparent", border: current ? "none" : "1px dashed #c0c8d0", borderRadius: 1 } }))), /* @__PURE__ */ React.createElement(
-      "button",
-      {
-        "data-caret-toggle": true,
-        title: `${title} options`,
-        type: "button",
-        onClick: () => setOpenCaret((c) => c === kind ? null : kind),
-        style: { width: 11, height: 20, border: "none", background: "transparent", cursor: "pointer", color: "var(--mut)", flexShrink: 0, fontSize: 8, padding: 0 }
-      },
-      "▾"
-    ), openCaret === kind && /* @__PURE__ */ React.createElement(CaretPopover, { popRef }, /* @__PURE__ */ React.createElement(SwatchGrid, { current, onPick: (c) => {
-      onPick(c);
-      setOpenCaret(null);
-    } })));
+    const sizeRef = useRef14(null);
+    const caret = (kind) => ({ popRef, open: openCaret === kind, onToggle: () => setOpenCaret((c) => c === kind ? null : kind), onGone: () => setOpenCaret(null) });
     return /* @__PURE__ */ React.createElement(
       "div",
       {
         ref,
+        "data-sched-menu": "format",
         onMouseDown: (e) => e.stopPropagation(),
         style: {
-          position: "fixed",
-          top,
-          left,
+          ...box,
+          width: "max-content",
+          boxSizing: "border-box",
           maxWidth,
           background: "var(--bg)",
           border: "1px solid var(--bd2)",
@@ -19084,17 +19242,17 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
           "aria-label": "Text size",
           style: { width: 28, height: 20, fontSize: 11, border: "1px solid var(--bd2)", borderRadius: 3, textAlign: "center", padding: 0, fontFamily: "'Inter',system-ui,sans-serif" }
         }
-      ), /* @__PURE__ */ React.createElement("div", { style: { position: "relative" } }, /* @__PURE__ */ React.createElement(
+      ), /* @__PURE__ */ React.createElement("div", { ref: sizeRef }, /* @__PURE__ */ React.createElement(
         "button",
         {
           "data-caret-toggle": true,
           title: "Text size options",
           type: "button",
-          onClick: () => setOpenCaret((c) => c === "size" ? null : "size"),
+          onClick: caret("size").onToggle,
           style: { width: 11, height: 20, border: "none", background: "transparent", cursor: "pointer", color: "var(--mut)", flexShrink: 0, fontSize: 8, padding: 0 }
         },
         "▾"
-      ), openCaret === "size" && /* @__PURE__ */ React.createElement(CaretPopover, { popRef }, /* @__PURE__ */ React.createElement("div", { style: { padding: "2px 0", minWidth: 56, maxHeight: 220, overflow: "auto" } }, FONT_SIZE_STEPS.map((v) => /* @__PURE__ */ React.createElement(
+      ), openCaret === "size" && /* @__PURE__ */ React.createElement(CaretPopover, { popRef, anchorRef: sizeRef, onGone: () => setOpenCaret(null), cap: 220 }, /* @__PURE__ */ React.createElement("div", { style: { padding: "2px 0", minWidth: 56 } }, FONT_SIZE_STEPS.map((v) => /* @__PURE__ */ React.createElement(
         "div",
         {
           key: v,
@@ -19117,20 +19275,26 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       /* @__PURE__ */ React.createElement(Group, null, /* @__PURE__ */ React.createElement(Row2, null, /* @__PURE__ */ React.createElement(
         ColorCaret,
         {
-          kind: "color",
+          ...caret("color"),
           title: "Text color",
           current: fb.color,
           icon: /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, fontWeight: 800, lineHeight: 1, fontFamily: "'Inter',system-ui,sans-serif" } }, "A"),
-          onPick: onSetTextColor
+          onPick: (c) => {
+            onSetTextColor(c);
+            setOpenCaret(null);
+          }
         }
       )), /* @__PURE__ */ React.createElement(Row2, null, /* @__PURE__ */ React.createElement(
         ColorCaret,
         {
-          kind: "fill",
+          ...caret("fill"),
           title: "Highlight / fill",
           current: fb.fill,
           icon: /* @__PURE__ */ React.createElement("svg", { width: "12", height: "10", viewBox: "0 0 24 20", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("path", { d: "M3 11l8 8a2 2 0 0 0 2.8 0L22 10.5 12.5 1 4 9.5a2 2 0 0 0 0 2.8z" }), /* @__PURE__ */ React.createElement("path", { d: "M5 9h13" })),
-          onPick: onSetFill
+          onPick: (c) => {
+            onSetFill(c);
+            setOpenCaret(null);
+          }
         }
       ))),
       /* @__PURE__ */ React.createElement(VRule, null),
@@ -19140,35 +19304,35 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     );
   });
   function TaskContextMenu({ x, y, task, projId, onInsertAbove, onInsertBelow, onAddSubtask, onDuplicate, onCutTask, onCopyTaskFull, onPasteTask, hasClipboard, onIndent, onOutdent, onMoveTo, canOutdent, meetingBodies = [], otherBodies = [], bindCount = 1, boundTasks = [], deadlineAnchorName = null, onBindMeeting, onUnbindMeeting, onImportBindMeeting, onAddDeadlineRow, onLinkAsDeadline, onUnlinkDeadline, onAddMeetingCalendar, onStepMeeting, onDelete, deleteCount = 1, onSetHealth, hasIcons = false, onSetIcon, onRemoveIcon, onSetRowColor, onSetBold, onSetItalic, onSetUnderline, onSetTextColor, onSetFontSize, onClearFormat, fmt, onClose }) {
-    const menuRef = useRef13(null);
-    const toolbarRef = useRef13(null);
-    useEffect13(() => {
+    const menuRef = useRef14(null);
+    const toolbarRef = useRef14(null);
+    useEffect14(() => {
       const down = (e) => {
-        if (!menuRef.current?.contains(e.target) && !toolbarRef.current?.contains(e.target)) onClose();
+        if (!inSchedMenu(e.target)) onClose();
       };
       const key = (e) => {
         if (e.key === "Escape") onClose();
       };
+      const away = (e) => {
+        if (!inSchedMenu(e.target) && !consumeProgrammaticScroll(e.target)) onClose();
+      };
       document.addEventListener("mousedown", down);
       document.addEventListener("keydown", key);
-      window.addEventListener("scroll", onClose, true);
+      window.addEventListener("scroll", away, true);
       window.addEventListener("resize", onClose);
       return () => {
         document.removeEventListener("mousedown", down);
         document.removeEventListener("keydown", key);
-        window.removeEventListener("scroll", onClose, true);
+        window.removeEventListener("scroll", away, true);
         window.removeEventListener("resize", onClose);
       };
     }, [onClose]);
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const mw = 220, mh = 460;
-    const left = x + mw > vw ? vw - mw - 8 : x;
-    const top = y + mh > vh ? Math.max(8, vh - mh - 8) : y;
-    const TB_W = 258, TB_H = 54, TB_GAP = 6;
-    const tbMaxWidth = Math.min(TB_W, vw - 16);
-    let tbTop = top - TB_H - TB_GAP;
-    if (tbTop < 8) tbTop = Math.min(top + mh + TB_GAP, vh - TB_H - 8);
-    const tbLeft = Math.min(Math.max(8, left), vw - tbMaxWidth - 8);
+    const mw = 220, barMax = Math.min(258, window.innerWidth - 16);
+    const [spot, setSpot] = useState15(null);
+    useLayoutEffect2(() => {
+      const next = placeMenuWithBar({ x, y, menu: naturalSize(menuRef.current), bar: naturalSize(toolbarRef.current), view: { w: window.innerWidth, h: window.innerHeight } });
+      setSpot((s) => s && JSON.stringify(s) === JSON.stringify(next) ? s : next);
+    });
     const Item = ({ icon, label, hint, danger, disabled, onClick, children }) => /* @__PURE__ */ React.createElement(
       "div",
       {
@@ -19212,13 +19376,16 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       scopeLabel: null
     };
     const Header = () => /* @__PURE__ */ React.createElement("div", { style: { padding: "5px 11px 4px", borderBottom: "1px solid var(--bd)", marginBottom: 2 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, color: "var(--mut)", fontFamily: "'Inter',system-ui,sans-serif", letterSpacing: ".06em", textTransform: "uppercase", marginBottom: 1 } }, "Task ", task.id), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, fontWeight: task.bold ? 700 : 500, fontStyle: task.italic ? "italic" : "normal", color: "var(--txt)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 200 } }, task.name || /* @__PURE__ */ React.createElement("span", { style: { color: "var(--mut)", fontStyle: "italic" } }, "New task")));
-    const [subMeet, setSubMeet] = useState14(false);
+    const [subMeet, setSubMeet] = useState15(false);
+    const meetRef = useRef14(null);
+    const openMeet = (e) => {
+      if (e.clientX !== x || e.clientY !== y) setSubMeet(true);
+    };
     const localBody = task.meetingBound ? meetingBodies.find((b) => b.id === task.meetingBodyId) : null;
     const foreignMatch = task.meetingBound && !localBody ? otherBodies.find((ob) => ob.body.id === task.meetingBodyId) : null;
     const meetingBody = localBody || (foreignMatch ? foreignMatch.body : null);
     const curBodyName = !task.meetingBound ? "" : meetingBody ? meetingBody.name || "Meeting body" : "⚠ calendar missing";
     const isDeadlineRow = task.deadlineForTaskId != null;
-    const subOpenLeft = left + mw + 210 > vw;
     const nextMeetingIso = meetingBody && task.start ? adjacentMeetingDate(meetingBody, task.start, "next") : null;
     const prevMeetingIso = meetingBody && task.start ? adjacentMeetingDate(meetingBody, task.start, "prev") : null;
     const fmtMeetingStep = (iso) => {
@@ -19232,9 +19399,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         {
           ref: toolbarRef,
           fmt: fb,
-          top: tbTop,
-          left: tbLeft,
-          maxWidth: tbMaxWidth,
+          box: menuBoxStyle(spot && spot.bar),
+          maxWidth: barMax,
           onSetBold,
           onSetItalic,
           onSetUnderline,
@@ -19243,10 +19409,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
           onSetFontSize,
           onClearFormat
         }
-      ), /* @__PURE__ */ React.createElement("div", { ref: menuRef, style: {
-        position: "fixed",
-        top,
-        left,
+      ), /* @__PURE__ */ React.createElement("div", { ref: menuRef, "data-sched-menu": "row", style: {
+        ...menuBoxStyle(spot && spot.menu),
         background: "var(--bg)",
         border: "1px solid var(--bd2)",
         borderRadius: 6,
@@ -19254,20 +19418,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         zIndex: 9999,
         boxShadow: "0 4px 20px rgba(0,0,0,0.14)",
         minWidth: mw
-      } }, /* @__PURE__ */ React.createElement(Header, null), /* @__PURE__ */ React.createElement(Item, { icon: "ti-row-insert-top", label: "Insert Row Above", hint: "Ins", onClick: onInsertAbove }), /* @__PURE__ */ React.createElement(Item, { icon: "ti-row-insert-bottom", label: "Insert Row Below", onClick: onInsertBelow }), /* @__PURE__ */ React.createElement(Item, { icon: "ti-sitemap", label: "Add Subtask", onClick: onAddSubtask }), /* @__PURE__ */ React.createElement(Sep, null), meetingBody && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Item, { icon: "ti-chevron-right", label: nextMeetingIso ? `Next meeting · ${fmtMeetingStep(nextMeetingIso)}` : "Next meeting", disabled: !nextMeetingIso, onClick: () => onStepMeeting(nextMeetingIso) }), /* @__PURE__ */ React.createElement(Item, { icon: "ti-chevron-left", label: prevMeetingIso ? `Previous meeting · ${fmtMeetingStep(prevMeetingIso)}` : "Previous meeting", disabled: !prevMeetingIso, onClick: () => onStepMeeting(prevMeetingIso) })), /* @__PURE__ */ React.createElement("div", { style: { position: "relative" }, onMouseEnter: () => setSubMeet(true), onMouseLeave: () => setSubMeet(false) }, meetingBodies.length === 0 && otherBodies.length === 0 && !isDeadlineRow ? /* @__PURE__ */ React.createElement(Item, { icon: "ti-calendar-plus", label: "Add a meeting calendar…", onClick: onAddMeetingCalendar }) : isDeadlineRow ? /* @__PURE__ */ React.createElement(Item, { icon: "ti-flag", label: `Deadline for: ${deadlineAnchorName || "(missing task)"}`, hint: "▸" }) : task.meetingBound ? /* @__PURE__ */ React.createElement(Item, { icon: "ti-calendar-event", label: `Meeting: ${curBodyName}${foreignMatch ? ` — from ${foreignMatch.schedName}` : ""}`, hint: "▸" }) : /* @__PURE__ */ React.createElement(Item, { icon: "ti-calendar-event", label: bindCount > 1 ? `Bind ${bindCount} rows to meeting calendar` : "Bind to meeting calendar", hint: "▸" }), subMeet && (meetingBodies.length > 0 || otherBodies.length > 0 || isDeadlineRow) && /* @__PURE__ */ React.createElement("div", { style: {
-        position: "absolute",
-        top: -4,
-        ...subOpenLeft ? { right: "100%" } : { left: "100%" },
-        minWidth: 200,
-        maxHeight: 320,
-        overflow: "auto",
-        background: "var(--bg)",
-        border: "1px solid var(--bd2)",
-        borderRadius: 6,
-        boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
-        padding: "3px 0",
-        zIndex: 1e4
-      } }, isDeadlineRow ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(SubCaption, null, "Deadline row for “", deadlineAnchorName || "missing task", "”"), /* @__PURE__ */ React.createElement(Item, { icon: "ti-flag-off", label: "Unlink (keep current date)", onClick: onUnlinkDeadline })) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(SubCaption, null, bindCount > 1 ? `Snap ${bindCount} rows to` : "Snap this row to"), /* @__PURE__ */ React.createElement(Item, { icon: !task.meetingBound ? "ti-check" : "ti-circle", label: "— none —", onClick: onUnbindMeeting }), meetingBodies.map((b) => {
+      } }, /* @__PURE__ */ React.createElement(Header, null), /* @__PURE__ */ React.createElement(Item, { icon: "ti-row-insert-top", label: "Insert Row Above", hint: "Ins", onClick: onInsertAbove }), /* @__PURE__ */ React.createElement(Item, { icon: "ti-row-insert-bottom", label: "Insert Row Below", onClick: onInsertBelow }), /* @__PURE__ */ React.createElement(Item, { icon: "ti-sitemap", label: "Add Subtask", onClick: onAddSubtask }), /* @__PURE__ */ React.createElement(Sep, null), meetingBody && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Item, { icon: "ti-chevron-right", label: nextMeetingIso ? `Next meeting · ${fmtMeetingStep(nextMeetingIso)}` : "Next meeting", disabled: !nextMeetingIso, onClick: () => onStepMeeting(nextMeetingIso) }), /* @__PURE__ */ React.createElement(Item, { icon: "ti-chevron-left", label: prevMeetingIso ? `Previous meeting · ${fmtMeetingStep(prevMeetingIso)}` : "Previous meeting", disabled: !prevMeetingIso, onClick: () => onStepMeeting(prevMeetingIso) })), /* @__PURE__ */ React.createElement("div", { ref: meetRef, onMouseEnter: openMeet, onMouseMove: openMeet, onMouseLeave: () => setSubMeet(false) }, meetingBodies.length === 0 && otherBodies.length === 0 && !isDeadlineRow ? /* @__PURE__ */ React.createElement(Item, { icon: "ti-calendar-plus", label: "Add a meeting calendar…", onClick: onAddMeetingCalendar }) : isDeadlineRow ? /* @__PURE__ */ React.createElement(Item, { icon: "ti-flag", label: `Deadline for: ${deadlineAnchorName || "(missing task)"}`, hint: "▸" }) : task.meetingBound ? /* @__PURE__ */ React.createElement(Item, { icon: "ti-calendar-event", label: `Meeting: ${curBodyName}${foreignMatch ? ` — from ${foreignMatch.schedName}` : ""}`, hint: "▸" }) : /* @__PURE__ */ React.createElement(Item, { icon: "ti-calendar-event", label: bindCount > 1 ? `Bind ${bindCount} rows to meeting calendar` : "Bind to meeting calendar", hint: "▸" }), subMeet && (meetingBodies.length > 0 || otherBodies.length > 0 || isDeadlineRow) && /* @__PURE__ */ React.createElement(Flyout, { anchorRef: meetRef, side: "beside", cap: 320, onGone: () => setSubMeet(false), style: { minWidth: 200, padding: "3px 0" } }, isDeadlineRow ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(SubCaption, null, "Deadline row for “", deadlineAnchorName || "missing task", "”"), /* @__PURE__ */ React.createElement(Item, { icon: "ti-flag-off", label: "Unlink (keep current date)", onClick: onUnlinkDeadline })) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(SubCaption, null, bindCount > 1 ? `Snap ${bindCount} rows to` : "Snap this row to"), /* @__PURE__ */ React.createElement(Item, { icon: !task.meetingBound ? "ti-check" : "ti-circle", label: "— none —", onClick: onUnbindMeeting }), meetingBodies.map((b) => {
         const isCur = task.meetingBound && task.meetingBodyId === b.id;
         return /* @__PURE__ */ React.createElement(Item, { key: b.id, icon: isCur ? "ti-check" : "ti-circle", label: b.name || "Meeting body", onClick: () => onBindMeeting(b.id) });
       }), otherBodies.length > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Sep, null), /* @__PURE__ */ React.createElement(SubCaption, null, "From other schedules"), otherBodies.map((ob) => {
@@ -19295,7 +19446,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   // src/workspaces/scheduler/page/main.jsx
   installPinSchedCursor();
   var REVIEW_SUGGESTIONS_ENABLED = false;
-  var { useState: useState15, useEffect: useEffect14, useRef: useRef14, useMemo: useMemo5, useCallback: useCallback2 } = React;
+  var { useState: useState16, useEffect: useEffect15, useRef: useRef15, useMemo: useMemo5, useCallback: useCallback2 } = React;
   function removeScheduleFromDoc(d, id) {
     if (!d || !d.projects || !d.projects[id]) return d;
     const newProjects = { ...d.projects };
@@ -19397,13 +19548,13 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   };
   installRowPointerTypeListener();
   function App() {
-    const [data, setData] = useState15(null);
-    const dataRef = useRef14(null);
-    useEffect14(() => {
+    const [data, setData] = useState16(null);
+    const dataRef = useRef15(null);
+    useEffect15(() => {
       dataRef.current = data;
     }, [data]);
-    const rollToastRef = useRef14(null);
-    useEffect14(() => {
+    const rollToastRef = useRef15(null);
+    useEffect15(() => {
       if (rollToastRef.current) {
         showToast(rollToastRef.current);
         rollToastRef.current = null;
@@ -19421,55 +19572,55 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return idxs;
     };
     const stepGridCol = (curIdx, dir) => stepVisibleColIdx(visibleColIdxs(), curIdx, dir);
-    const [successorPrompt, setSuccessorPrompt] = useState15(null);
-    const [successorPromptQueue, setSuccessorPromptQueue] = useState15([]);
-    useEffect14(() => {
+    const [successorPrompt, setSuccessorPrompt] = useState16(null);
+    const [successorPromptQueue, setSuccessorPromptQueue] = useState16([]);
+    useEffect15(() => {
       if (!successorPrompt && successorPromptQueue.length > 0) {
         setSuccessorPrompt(successorPromptQueue[0]);
         setSuccessorPromptQueue((q) => q.slice(1));
       }
     }, [successorPrompt, successorPromptQueue]);
-    const [notesCtx, setNotesCtx] = useState15(null);
-    const [isMobile, setIsMobile] = useState15(() => typeof window !== "undefined" && window.innerWidth < 768);
-    const [mobMenuOpen, setMobMenuOpen] = useState15(false);
-    useEffect14(() => {
+    const [notesCtx, setNotesCtx] = useState16(null);
+    const [isMobile, setIsMobile] = useState16(() => typeof window !== "undefined" && window.innerWidth < 768);
+    const [mobMenuOpen, setMobMenuOpen] = useState16(false);
+    useEffect15(() => {
       const h = () => setIsMobile(window.innerWidth < 768);
       window.addEventListener("resize", h);
       return () => window.removeEventListener("resize", h);
     }, []);
-    const [coarsePointer, setCoarsePointer] = useState15(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
-    useEffect14(() => {
+    const [coarsePointer, setCoarsePointer] = useState16(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    useEffect15(() => {
       if (typeof window === "undefined" || !window.matchMedia) return;
       const mq = window.matchMedia("(pointer: coarse)");
       const h = () => setCoarsePointer(mq.matches);
       mq.addEventListener ? mq.addEventListener("change", h) : mq.addListener(h);
       return () => mq.removeEventListener ? mq.removeEventListener("change", h) : mq.removeListener(h);
     }, []);
-    const [pdfExportOpen, setPdfExportOpen] = useState15(false);
-    const [projCtx, setProjCtx] = useState15(null);
-    const [taskCtx, setTaskCtx] = useState15(null);
-    const [iconPickerCtx, setIconPickerCtx] = useState15(null);
-    const clipboardRef = useRef14(null);
-    const pasteSelectRef = useRef14(null);
-    const [, setClipboardTick] = useState15(0);
-    const [renameModal, setRenameModal] = useState15(null);
-    const [deleteChoice, setDeleteChoice] = useState15(null);
-    const [moveToCtx, setMoveToCtx] = useState15(null);
-    const moveSelectRef = useRef14(null);
-    const [edit, setEdit] = useState15(null);
-    const editLiveRef = useRef14(null);
-    useEffect14(() => {
+    const [pdfExportOpen, setPdfExportOpen] = useState16(false);
+    const [projCtx, setProjCtx] = useState16(null);
+    const [taskCtx, setTaskCtx] = useState16(null);
+    const [iconPickerCtx, setIconPickerCtx] = useState16(null);
+    const clipboardRef = useRef15(null);
+    const pasteSelectRef = useRef15(null);
+    const [, setClipboardTick] = useState16(0);
+    const [renameModal, setRenameModal] = useState16(null);
+    const [deleteChoice, setDeleteChoice] = useState16(null);
+    const [moveToCtx, setMoveToCtx] = useState16(null);
+    const moveSelectRef = useRef15(null);
+    const [edit, setEdit] = useState16(null);
+    const editLiveRef = useRef15(null);
+    useEffect15(() => {
       editLiveRef.current = edit;
     }, [edit]);
-    const focusReselectRef = useRef14(null);
-    const [editStartChar, setEditStartChar] = useState15(null);
-    const [selectedId, setSelectedId] = useState15(null);
-    const [selRange, setSelRange] = useState15(null);
-    const [focusPins, setFocusPins] = useState15(() => /* @__PURE__ */ new Set());
-    const [selectedColIdx, setSelectedColIdx] = useState15(0);
-    const [, setTodayTick] = useState15(0);
-    const [, setHealthTick] = useState15(0);
-    useEffect14(() => {
+    const focusReselectRef = useRef15(null);
+    const [editStartChar, setEditStartChar] = useState16(null);
+    const [selectedId, setSelectedId] = useState16(null);
+    const [selRange, setSelRange] = useState16(null);
+    const [focusPins, setFocusPins] = useState16(() => /* @__PURE__ */ new Set());
+    const [selectedColIdx, setSelectedColIdx] = useState16(0);
+    const [, setTodayTick] = useState16(0);
+    const [, setHealthTick] = useState16(0);
+    useEffect15(() => {
       const refresh = () => {
         const t = fdLocal(/* @__PURE__ */ new Date());
         if (t !== NOW) {
@@ -19495,27 +19646,27 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         clearInterval(iv);
       };
     }, []);
-    const [goToFocus, setGoToFocus] = useState15(null);
-    const [offlineFallback, setOfflineFallback] = useState15(false);
-    const [authRequired, setAuthRequired] = useState15(false);
-    const [driftNotice, setDriftNotice] = useState15(null);
-    const [cyclePredNotice, setCyclePredNotice] = useState15(null);
-    const [ancestorPredNotice, setAncestorPredNotice] = useState15(null);
-    const [staleNotice, setStaleNotice] = useState15(false);
-    const didInitialLoad = useRef14(false);
-    const prevCoreRef = useRef14(null);
-    const [formatOpen, setFormatOpen] = useState15(false);
-    const [settingsOpen, setSettingsOpen] = useState15(false);
-    const [settingsSection, setSettingsSection] = useState15(null);
-    const [meetingCalOpen, setMeetingCalOpen] = useState15(false);
-    const [automationOpen, setAutomationOpen] = useState15(false);
-    const [contactsOpen, setContactsOpen] = useState15(false);
-    const [historyOpen, setHistoryOpen] = useState15(false);
-    const [reviewOpen, setReviewOpen] = useState15(false);
-    const [reviewRows, setReviewRows] = useState15([]);
-    const [reviewLoading, setReviewLoading] = useState15(true);
-    const [reviewIdx, setReviewIdx] = useState15(0);
-    useEffect14(() => {
+    const [goToFocus, setGoToFocus] = useState16(null);
+    const [offlineFallback, setOfflineFallback] = useState16(false);
+    const [authRequired, setAuthRequired] = useState16(false);
+    const [driftNotice, setDriftNotice] = useState16(null);
+    const [cyclePredNotice, setCyclePredNotice] = useState16(null);
+    const [ancestorPredNotice, setAncestorPredNotice] = useState16(null);
+    const [staleNotice, setStaleNotice] = useState16(false);
+    const didInitialLoad = useRef15(false);
+    const prevCoreRef = useRef15(null);
+    const [formatOpen, setFormatOpen] = useState16(false);
+    const [settingsOpen, setSettingsOpen] = useState16(false);
+    const [settingsSection, setSettingsSection] = useState16(null);
+    const [meetingCalOpen, setMeetingCalOpen] = useState16(false);
+    const [automationOpen, setAutomationOpen] = useState16(false);
+    const [contactsOpen, setContactsOpen] = useState16(false);
+    const [historyOpen, setHistoryOpen] = useState16(false);
+    const [reviewOpen, setReviewOpen] = useState16(false);
+    const [reviewRows, setReviewRows] = useState16([]);
+    const [reviewLoading, setReviewLoading] = useState16(true);
+    const [reviewIdx, setReviewIdx] = useState16(0);
+    useEffect15(() => {
       const openTo = (e) => {
         if ((e?.detail || null) === "meetings") {
           setMeetingCalOpen(true);
@@ -19531,18 +19682,18 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       document.addEventListener("planar-open-settings", openTo);
       return () => document.removeEventListener("planar-open-settings", openTo);
     }, []);
-    const [ganttPPD, setGanttPPD] = useState15(() => {
+    const [ganttPPD, setGanttPPD] = useState16(() => {
       const ganttW = window.innerWidth * 0.46;
       return Math.max(1, Math.floor(ganttW / 365));
     });
-    const [gridZoom, setGridZoom] = useState15(() => data?.gridZoom ?? 1);
-    useEffect14(() => {
+    const [gridZoom, setGridZoom] = useState16(() => data?.gridZoom ?? 1);
+    useEffect15(() => {
       if (data && typeof data.gridZoom === "number") setGridZoom(data.gridZoom);
     }, [data?.gridZoom]);
-    const hoverZoneRef = useRef14("gantt");
-    const fileHandleRef = useRef14(null);
-    const fileHtmlRef = useRef14(null);
-    useEffect14(() => {
+    const hoverZoneRef = useRef15("gantt");
+    const fileHandleRef = useRef15(null);
+    const fileHtmlRef = useRef15(null);
+    useEffect15(() => {
       const sb = window.__sb;
       if (!REVIEW_SUGGESTIONS_ENABLED || !sb) {
         setReviewLoading(false);
@@ -19582,19 +19733,19 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         }
       };
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       if (!reviewOpen || !data) return;
       const a = reviewRows[reviewIdx];
       if (a && a.project_id != null && data.aPid !== a.project_id && data.projects && data.projects[a.project_id]) setData((d) => ({ ...d, aPid: a.project_id }));
     }, [reviewOpen, reviewIdx, reviewRows, data?.aPid]);
-    const fileSaveTimer = useRef14(null);
-    const [fileLinked, setFileLinked] = useState15(false);
-    const [savePulse, setSavePulse] = useState15(false);
-    const [saveStatus, setSaveStatus] = useState15("saved");
-    const saveSeq = useRef14(0);
-    const latestData = useRef14(null);
-    const saveStatusRef = useRef14("saved");
-    useEffect14(() => {
+    const fileSaveTimer = useRef15(null);
+    const [fileLinked, setFileLinked] = useState16(false);
+    const [savePulse, setSavePulse] = useState16(false);
+    const [saveStatus, setSaveStatus] = useState16("saved");
+    const saveSeq = useRef15(0);
+    const latestData = useRef15(null);
+    const saveStatusRef = useRef15("saved");
+    useEffect15(() => {
       saveStatusRef.current = saveStatus;
     }, [saveStatus]);
     const attemptCloudSave = (d) => {
@@ -19606,14 +19757,14 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         if (saveSeq.current === seq) setSaveStatus("error");
       });
     };
-    const [dlOpen, setDlOpen] = useState15(false);
-    const history = useRef14([]);
-    const future = useRef14([]);
-    const prevData = useRef14(null);
-    const isUndoing = useRef14(false);
-    const isDerivedUpdate = useRef14(false);
-    const flatTasksRef = useRef14([]);
-    const lastSelIdxRef = useRef14(null);
+    const [dlOpen, setDlOpen] = useState16(false);
+    const history = useRef15([]);
+    const future = useRef15([]);
+    const prevData = useRef15(null);
+    const isUndoing = useRef15(false);
+    const isDerivedUpdate = useRef15(false);
+    const flatTasksRef = useRef15([]);
+    const lastSelIdxRef = useRef15(null);
     const viewportTopFlatIdx = (tasks) => {
       const g2 = document.querySelector('[data-grid-scroll="1"]');
       if (!g2) return null;
@@ -19628,12 +19779,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       return null;
     };
-    const projIdRef = useRef14(null);
-    const prevHolKey = useRef14(null);
-    const skipHolRecasc = useRef14(false);
-    const prevHealthKey = useRef14(null);
-    const trailRef = useRef14({ pid: null, rows: null, idx: 0, busy: false });
-    const [trailTick, setTrailTick] = useState15(0);
+    const projIdRef = useRef15(null);
+    const prevHolKey = useRef15(null);
+    const skipHolRecasc = useRef15(false);
+    const prevHealthKey = useRef15(null);
+    const trailRef = useRef15({ pid: null, rows: null, idx: 0, busy: false });
+    const [trailTick, setTrailTick] = useState16(0);
     const trailAvailable = () => {
       const t = trailRef.current;
       return !!(t.rows && t.idx < t.rows.length);
@@ -19675,7 +19826,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         setTrailTick((n) => n + 1);
       }
     };
-    useEffect14(() => {
+    useEffect15(() => {
       const pid = data && data.aPid;
       if (pid == null || !window.storage || !window.storage.scheduleRowsAuthoritative || !window.storage.getHistory) return;
       if (trailRef.current.pid === pid) return;
@@ -19709,7 +19860,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       isUndoing.current = true;
       setData(next);
     };
-    useEffect14(() => {
+    useEffect15(() => {
       if (!data) return;
       if (isUndoing.current) {
         isUndoing.current = false;
@@ -19731,10 +19882,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       prevData.current = data;
     }, [data]);
-    const applyLoadedDataRef = useRef14(null);
-    const [loadTick, setLoadTick] = useState15(0);
-    const loadAttemptRef = useRef14(0);
-    useEffect14(() => {
+    const applyLoadedDataRef = useRef15(null);
+    const [loadTick, setLoadTick] = useState16(0);
+    const loadAttemptRef = useRef15(0);
+    useEffect15(() => {
       let cancelled = false, retryTimer = null;
       (async () => {
         applyLoadedDataRef.current = (parsed) => {
@@ -19862,7 +20013,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         clearTimeout(retryTimer);
       };
     }, [loadTick]);
-    useEffect14(() => {
+    useEffect15(() => {
       if (!data) return;
       latestData.current = data;
       persistViewState(prevCoreRef.current, data);
@@ -19928,7 +20079,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         }, 700);
       }
     }, [data]);
-    useEffect14(() => {
+    useEffect15(() => {
       let t;
       const onSaved = () => {
         setSavePulse(true);
@@ -19942,7 +20093,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         clearTimeout(t);
       };
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       if (saveStatus !== "error") return;
       const retry = () => {
         if (latestData.current) attemptCloudSave(latestData.current);
@@ -19954,7 +20105,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         window.removeEventListener("online", retry);
       };
     }, [saveStatus]);
-    useEffect14(() => {
+    useEffect15(() => {
       let stopped = false;
       const check = async () => {
         if (stopped || !window.storage || !window.storage.checkRemote) return;
@@ -19993,12 +20144,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         document.removeEventListener("visibilitychange", check);
       };
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       const onStale = () => setStaleNotice(true);
       window.addEventListener("planar:stale", onStale);
       return () => window.removeEventListener("planar:stale", onStale);
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       const onMerged = (e) => {
         const merged = e && e.detail && e.detail.value;
         const anc = e && e.detail && e.detail.base;
@@ -20025,7 +20176,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       window.addEventListener("planar:merged", onMerged);
       return () => window.removeEventListener("planar:merged", onMerged);
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       const onBeforeUnload = (e) => {
         if (saveStatusRef.current === "saved") return;
         e.preventDefault();
@@ -20034,8 +20185,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       window.addEventListener("beforeunload", onBeforeUnload);
       return () => window.removeEventListener("beforeunload", onBeforeUnload);
     }, []);
-    const overlayOpenRef = useRef14(false);
-    useEffect14(() => {
+    const overlayOpenRef = useRef15(false);
+    useEffect15(() => {
       overlayOpenRef.current = !!(successorPrompt || notesCtx || projCtx || taskCtx || renameModal || deleteChoice || pdfExportOpen || formatOpen || settingsOpen || automationOpen || contactsOpen || historyOpen || reviewOpen || meetingCalOpen);
     }, [
       successorPrompt,
@@ -20053,15 +20204,15 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       reviewOpen,
       meetingCalOpen
     ]);
-    const overlayAtKeyStartRef = useRef14(false);
-    useEffect14(() => {
+    const overlayAtKeyStartRef = useRef15(false);
+    useEffect15(() => {
       const latch = () => {
         overlayAtKeyStartRef.current = overlayOpenRef.current;
       };
       window.addEventListener("keydown", latch, true);
       return () => window.removeEventListener("keydown", latch, true);
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       const onKey = (e) => {
         if (overlayOpenRef.current || overlayAtKeyStartRef.current) return;
         const tag = document.activeElement.tagName;
@@ -20360,9 +20511,9 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       if (!(row && row.isExpanded && row.hideableCount > 0))
         showToast(`Focus ${g2.focused ? "off" : "on"} for "${g2.name || "Untitled"}"` + (g2.isExpanded ? " — nothing to hide in it yet" : " — expand the group to see it"), { type: "success", duration: 2500 });
     };
-    const zoomRafRef = useRef14(null);
-    const zoomAccRef = useRef14(0);
-    useEffect14(() => {
+    const zoomRafRef = useRef15(null);
+    const zoomAccRef = useRef15(0);
+    useEffect15(() => {
       let armed = false;
       const arm = (on) => {
         if (on === armed) return;
@@ -20773,7 +20924,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         scopeLabel: tgt.cells.length > 1 ? `${tgt.cells.length} cells` : "Cell"
       };
     };
-    const rowJumpRef = useRef14(false);
+    const rowJumpRef = useRef15(false);
     const goToTask = useCallback2((pid, taskId) => {
       rowJumpRef.current = true;
       setData((d) => {
@@ -20804,8 +20955,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       setSelRange(null);
       setGoToFocus({ taskId, n: Date.now() });
     }, []);
-    const revealRef = useRef14(null);
-    const openNameEditOnReveal = useRef14(false);
+    const revealRef = useRef15(null);
+    const openNameEditOnReveal = useRef15(false);
     const revealInserted = useCallback2(() => {
       const shouldOpenEdit = openNameEditOnReveal.current;
       openNameEditOnReveal.current = false;
@@ -21145,7 +21296,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         setClipboardTick((t) => t + 1);
       }
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       if (pasteSelectRef.current == null) return;
       const id = pasteSelectRef.current;
       pasteSelectRef.current = null;
@@ -21184,7 +21335,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return { ...d, projects: { ...d.projects, [pid]: { ...proj2, tasks: renumberTasks(recomputeAfterStructureChange(sorted)) } } };
       });
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       if (moveSelectRef.current == null) return;
       const id = moveSelectRef.current;
       moveSelectRef.current = null;
@@ -21342,13 +21493,13 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       });
     }, []);
     const inShell = typeof window !== "undefined" && window.self !== window.top;
-    useEffect14(() => {
+    useEffect15(() => {
       if (!data) return;
       const pid = pickActivePid(data.projects, data.aPid);
       if (pid != null && pid !== data.aPid) setData((d) => d && d.aPid !== pid ? { ...d, aPid: pid } : d);
     }, [data && data.aPid, data && data.projects]);
-    const navSigRef = useRef14("");
-    useEffect14(() => {
+    const navSigRef = useRef15("");
+    useEffect15(() => {
       if (!inShell || !data) return;
       const rowLink = rowJumpRef.current;
       rowJumpRef.current = false;
@@ -21369,7 +21520,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       }
     }, [data, inShell]);
     const [, setSiteNamesTick] = React.useState(0);
-    useEffect14(() => {
+    useEffect15(() => {
       const onNames = (e) => {
         if (!e || e.origin !== window.location.origin) return;
         const m = e && e.data;
@@ -21381,7 +21532,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       window.addEventListener("message", onNames);
       return () => window.removeEventListener("message", onNames);
     }, []);
-    useEffect14(() => {
+    useEffect15(() => {
       if (!inShell) return;
       const onLoadMsg = (e) => {
         if (e.origin !== window.location.origin) return;
@@ -21396,7 +21547,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       window.addEventListener("message", onLoadMsg);
       return () => window.removeEventListener("message", onLoadMsg);
     }, [inShell]);
-    useEffect14(() => {
+    useEffect15(() => {
       if (!inShell) return;
       const onMsg = (e) => {
         if (e.origin !== window.location.origin) return;
@@ -21504,8 +21655,8 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       window.addEventListener("message", onMsg);
       return () => window.removeEventListener("message", onMsg);
     }, [inShell, addProject, renameProject, deleteProject, duplicateProject, goToTask]);
-    const tbSigRef = useRef14("");
-    useEffect14(() => {
+    const tbSigRef = useRef15("");
+    useEffect15(() => {
       if (!inShell || !data) return;
       const sec = data.section ?? "projects";
       const section2 = sec === "suggestions" ? "projects" : sec;
@@ -21560,7 +21711,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       historyOpen,
       trailTick
     ]);
-    useEffect14(() => {
+    useEffect15(() => {
       if (!inShell) return;
       const onCmd = (e) => {
         if (e.origin !== window.location.origin) return;
@@ -21740,10 +21891,10 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       const i = flatTasks.findIndex((t) => t.id === selectedId);
       if (i >= 0) lastSelIdxRef.current = i;
     }, [selectedId, flatTasks]);
-    useEffect14(() => {
+    useEffect15(() => {
       projIdRef.current = data?.aPid ?? null;
     }, [data]);
-    useEffect14(() => {
+    useEffect15(() => {
       if (!edit) setEditStartChar(null);
     }, [edit]);
     const succMap = useMemo5(() => {
@@ -22707,24 +22858,24 @@ A backup snapshot of the current state is saved first.`,
   }
   function DesktopSplitView(props) {
     const settings = props.data?.settings || DEFAULT_SETTINGS;
-    const gridRef = useRef14(null);
-    const ganttRef = useRef14(null);
-    const [split, setSplit] = useState15(() => settings.defaultSplit || 60);
-    const containerRef = useRef14(null);
-    const divDragging = useRef14(false);
-    const [snapMode, setSnapMode] = useState15(() => settings.snapDefault !== false);
-    const [dragging, setDragging] = useState15(false);
-    const [_hintY, setHintY] = useState15(0);
-    const snapModeRef = useRef14(settings.snapDefault !== false);
-    useEffect14(() => {
+    const gridRef = useRef15(null);
+    const ganttRef = useRef15(null);
+    const [split, setSplit] = useState16(() => settings.defaultSplit || 60);
+    const containerRef = useRef15(null);
+    const divDragging = useRef15(false);
+    const [snapMode, setSnapMode] = useState16(() => settings.snapDefault !== false);
+    const [dragging, setDragging] = useState16(false);
+    const [_hintY, setHintY] = useState16(0);
+    const snapModeRef = useRef15(settings.snapDefault !== false);
+    useEffect15(() => {
       snapModeRef.current = snapMode;
     }, [snapMode]);
-    useEffect14(() => {
+    useEffect15(() => {
       const v = settings.snapDefault !== false;
       setSnapMode(v);
       snapModeRef.current = v;
     }, [settings.snapDefault]);
-    const echo = useRef14({ grid: null, gantt: null });
+    const echo = useRef15({ grid: null, gantt: null });
     const sync = (src) => (e) => {
       const st = e.currentTarget.scrollTop, dst = src === "grid" ? "gantt" : "grid";
       if (echo.current[src] === st) {
@@ -22734,6 +22885,7 @@ A backup snapshot of the current state is saved first.`,
       echo.current[src] = null;
       const other = src === "grid" ? ganttRef.current : gridRef.current;
       if (!other || other.scrollTop === st) return;
+      markProgrammaticScroll(other);
       other.scrollTop = st;
       const landed = other.scrollTop;
       if (landed === st) {
@@ -22743,7 +22895,7 @@ A backup snapshot of the current state is saved first.`,
         }));
       }
     };
-    const liveColWidths = useRef14(null);
+    const liveColWidths = useRef15(null);
     const onDividerDown = (e) => {
       e.preventDefault();
       divDragging.current = true;
