@@ -41,3 +41,26 @@ test("a saved lot is unchanged and shows what joining would do; joining, the dis
   await expect.poll(() => count(page)).toBe(before);
   await expect(page.getByTestId("park-row-ends")).toHaveValue("none");
 });
+
+/* Owner, 2026-12-22: "I don't understand what happened to our loop road … it was supposed to loop up top". Cross aisles On used to join the middle only. */
+test("switching Cross aisles on for a saved lot joins both ends too, and one undo takes it back", async ({ page }) => {
+  await open(page, lot());
+  const before = await count(page);
+  await page.getByTestId("park-cross-aisles-on").click();
+  await expect(page.getByTestId("park-row-ends")).toHaveValue("drive");
+  await expect.poll(() => count(page)).toBeLessThan(before);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => count(page)).toBe(before);
+  await expect(page.getByTestId("park-row-ends")).toHaveValue("none");
+});
+
+test("a lot saved with cross aisles and open row ends is offered the end drives", async ({ page }) => {
+  await open(page, lot({ connect: { ends: "none", every: 300 } }));
+  const before = await count(page), offer = page.getByTestId("park-connect-offer");
+  await expect(offer).toContainText(`${before} stalls now`);
+  const promised = +(await offer.locator("b").textContent()).replace(/\D/g, "");
+  await page.getByTestId("park-connect-apply").click();
+  await expect(page.getByTestId("park-row-ends")).toHaveValue("drive");
+  await expect.poll(() => count(page)).toBe(promised);
+  await expect(offer).toHaveCount(0);
+});
