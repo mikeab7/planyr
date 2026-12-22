@@ -58,7 +58,7 @@ async function clickFeatTitle(page, text, index = 0) {
  * the DOM dblclick on the first release (same trap e2e/click-contract.spec.js documents). */
 async function openProperties(page, elId) {
   const box = await page.locator(`[data-el-id="${elId}"]`).first().boundingBox();
-  const x = box.x + 8, y = box.y + 4;
+  const x = box.x + box.width / 4, y = box.y + 4;   // clear of the corner grip the first press selects
   await page.mouse.move(x, y);
   await page.mouse.down(); await page.mouse.up();
   await page.mouse.down(); await page.mouse.up();

@@ -80,7 +80,8 @@
     "perf:planner": "node ui-audit/verify-planner-perf.mjs",
     "perf:planner:profile": "node ui-audit/profile-planner-perf.mjs",
     "perf:planopen": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-plan-open.mjs",
-    "perf:jurisdictionswitch": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-jurisdiction-switch.mjs --assert"
+    "perf:jurisdictionswitch": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-jurisdiction-switch.mjs --assert",
+    "precheck": "node scripts/precheck.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
