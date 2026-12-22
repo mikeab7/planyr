@@ -141,12 +141,12 @@ for (const [deg, nth] of [[0, 0], [0, 1], [0, 2], [0, 3], [33, 0], [270, 3]]) te
   await expect.poll(async () => (await plan(page)).some(isBump)).toBe(true);
   await selectCourt();
   await expect.poll(outline).toEqual(TRACED);
-  // selected together with the building, the court's ring is the same traced shape
+  // selected together with the building, everything touching reads as one shape round the outside: court, building and bump-out
   await page.evaluate(([x, y]) => window.__plannerView.centerOn(x, y, 0.35), [b.cx, b.cy]);
   await page.waitForTimeout(300);
   const at = await page.evaluate((id) => { const r = document.querySelector(`[data-el-id="${id}"]`).querySelector("rect, path").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, b.id);
   await page.keyboard.down("Shift"); await page.mouse.click(at.x + 9, at.y + 14); await page.keyboard.up("Shift");
-  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('[data-testid="selection-ring"] polygon')].map((g) => g.getAttribute("points").trim().split(/\s+/).length))).toContain(6);
+  await expect.poll(() => page.evaluate(() => (document.querySelector('[data-testid="selection-ring"] [data-sel-part="site"] path')?.getAttribute("d").match(/M/g) || []).length)).toBe(1);
   const c1 = (await plan(page)).find((e) => e.id === court.id);
   expect([c1.w, c1.h, c1.cx, c1.cy].map(Math.round), "the court's stored rectangle never moved").toEqual([c0.w, c0.h, c0.cx, c0.cy].map(Math.round));
 });

@@ -250,8 +250,10 @@ import { roadPill, roadDrawSpec, roadDrawLabel, parkingPill, buildingPill, fmtSt
 import { usePalette } from "../../shared/theme/ThemeProvider.jsx";
 import { NUM_FONT, TABULAR_NUMS } from "../../shared/theme/typography.js";
 import { hasSelMod, nextSelection } from "../../shared/markup/selection.js";
-import { selectableRefs, movableSet, calloutBoxBounds, unionBox, GROUP_HELD_MSG } from "./lib/planSelection.js";
+import { selectableRefs, movableSet, elHeld, calloutBoxBounds, GROUP_HELD_MSG } from "./lib/planSelection.js";
 import SelectionChrome from "../../shared/markup/SelectionChrome.jsx";
+import SelectionHighlight from "./components/SelectionHighlight.jsx";
+import { selectionCountText, NO_REFS } from "./lib/selectionHighlight.js";
 import { addCalloutLeader, removeCalloutLeader } from "../../shared/markup/markupModel.js";
 import { bestMeasurer } from "../../shared/markup/textWrap.js"; // B548818 — measured text width, never a char-count guess
  // B548819 — ONE name for the cross-band command
@@ -285,7 +287,7 @@ import ParcelStylePanel from "./components/ParcelStylePanel.jsx";
 import { byZAsc, nextZ, sortByZ, Z_GAP, withMissingZ } from "./lib/zOrder.js";
 import { liftTrailersOverRoads, arrangeRuleNote } from "./lib/trailerOverRoads.js";
 import { reorderByZ, arrangeFlags, arrangeAcrossBands, arrangeBandFlags, calloutAtAbsoluteFront, calloutFrontForceZ } from "./lib/arrange.js";
-import { commonStyleState, selectionRingFeet } from "./lib/multiStyle.js";
+import { commonStyleState } from "./lib/multiStyle.js";
 import { bufferPolyline, ringsOverlap, offsetPolyline } from "./lib/metesAndBounds.js";
 // The deed workflow (parser + parcel-alignment solver) is loaded on demand — nothing on the boot
 // path may static-import deedParse.js / deedAlign.js. See lib/deedLazy.js.
@@ -8844,6 +8846,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (d.mode === "marquee") { d.b = fp; /* release reads this, not React state (a fast flick releases before the last render) */ setMarquee({ a: d.a, b: fp }); return; }
     if (d.mode === "groupMove") {
       const dx = fp.x - d.fx, dy = fp.y - d.fy;
+      d.moved = { dx, dy }; // the selection highlight slides by this instead of being rebuilt
       const eids = new Set(d.orig.els.map((o) => o.id)), mids = new Set(d.orig.markups.map((o) => o.id));
       setEls((a) => a.map((el) => { if (!eids.has(el.id)) return el; const o = d.orig.els.find((x) => x.id === el.id); return o.pts ? { ...el, pts: o.pts.map((p) => ({ x: p.x + dx, y: p.y + dy })), cx: o.cx + dx, cy: o.cy + dy } : o.points ? { ...el, points: o.points.map((p) => ({ x: p.x + dx, y: p.y + dy })), ...(o.cx != null ? { cx: o.cx + dx, cy: o.cy + dy } : {}), ...(o.dockLines ? { dockLines: translateDockLines(o.dockLines, dx, dy) } : {}) } : { ...el, cx: o.cx + dx, cy: o.cy + dy }; }));
       setMarkups((a) => a.map((m) => { if (!mids.has(m.id)) return m; const o = d.orig.markups.find((x) => x.id === m.id); return translateMarkup(o, dx, dy); }));
@@ -16801,6 +16804,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // on the building's on-screen footprint size (FEAT_BTN_MIN_PX) so they vanish before
   // they can cluster/spill when zoomed out.
   const featActiveId = (() => {
+    if (multi.length > 1) return null; // several things selected: the highlight and nothing to press (constraint #84)
     const id = sel?.kind === "el" ? sel.id : (tool === "select" ? hoverElId : null);
     return id && !refHidden(hiddenGroups, els, { kind: "el", id }) ? id : null; // NEW-1: a hidden element's +/− clusters never exist
   })();
@@ -17410,33 +17414,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     return <g>{decimatedHandles(el.points, on).map((h) => vtxRect(`epv${h.i}`, { x: h.x, y: h.y }, on(h.i), "move", (e) => startElVertex(e, el.id, h.i)))}</g>;
   })();
 
-  // B619 — the ONE thin blue selection outline for a selected element (never recolors the element
-  // itself). Covers rect (rotated corners), polygon (its ring), AND locked elements — the single
-  // place the outline lives, so it can't double up with handleNodes/elPolyHandles. Roads are linear
-  // (a bounding box around a line is wrong, per the owner rule) → grips only, no outline here. Never
-  // exported (data-export="skip").
+  // B619 — the blue line of ONE selected element, through the very corners its drag points sit on. The tint and the white
+  // edge under it are SelectionHighlight's (constraint #84), which also draws the whole outline for what this skips: a road
+  // (its real pavement edge) and a locked element (grey dashes). Never exported (data-export="skip").
   const elSelOutline = (() => {
-    if (selHiddenNow || sel?.kind !== "el" || tool !== "select" || multi.length > 1) return null; // B740: multi uses per-member outlines
+    if (selHiddenNow || sel?.kind !== "el" || tool !== "select" || multi.length > 1) return null; // B740: multi is one merged highlight
     const el = els.find((x) => x.id === sel.id);
-    if (!el) return null;
-    if (isCenterlineRoad(el) || el.type === "road") {
-      // A road is linear (a bounding box around a line is wrong). An UNLOCKED road's grips
-      // (handleNodes) carry the selection; a LOCKED road has no grips, so draw a soft blue halo
-      // ALONG its geometry so a locked selected road doesn't look identical to an unselected one.
-      if (!el.locked) return null;
-      if (isCenterlineRoad(el)) {
-        const pts = (el.pts || []).map(f2p);
-        if (pts.length < 2) return null;
-        return <polyline data-export="skip" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={2} strokeOpacity={0.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />;
-      }
-      const rc = elCorners(el).map(f2p);
-      return <polygon data-export="skip" data-sel-outline="el" points={rc.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
-    }
+    if (!el || isCenterlineRoad(el) || elHeld(el, new Map(els.map((x) => [x.id, x])))) return null;
     /* B2671407 (owner, 2026-12-16: "we can just use the boundary of the truck court … as opposed to creating a
        new outer rectangle") — a selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, through the very corners its
        grips sit on, so the outline and the grips read as one shape. The B848720 outward gap made a second rectangle
        a few pixels outside the element with the grips hanging inside it; it stays for MARKUPS only (markupHandles),
-       whose user-coloured outline it was made for. A multi-selection already hugs the footprint (selectionRingFeet). */
+       whose user-coloured outline it was made for. */
     // 2026-12-22 — paving that reaches over a bump-out is traced AROUND it, the shape its fill really has (lib/pavingCarve.js).
     const traced = pavingOutlineOf(el, els);
     if (traced) {
@@ -21157,6 +21146,37 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     /* the body is lib/roadNetBuild.js `roadNetSteps` (round 5, B2233521) — the SAME steps the plan-open warm-up drives in slices; hidden roads are filtered THERE (`elHidden(hiddenGroups, x)`) */
     return driveSteps(roadNetSteps({ els, settings, hiddenGroups, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts }));
   }, [els, settings, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts, hiddenGroups]);
+  /* Constraint #84 — what the selection highlight is drawn from. One thing selected counts too, but a lot keeps its own chrome,
+   * and a text box being typed in keeps its editor clear. Nothing hidden is ever highlighted. */
+  const selHighlightRefs = useMemo(() => {
+    if (multi.length > 1) return multi.filter((m) => !refHidden(hiddenGroups, els, m));
+    if (!sel || tool !== "select" || sel.kind === "parcel" || refHidden(hiddenGroups, els, sel)) return NO_REFS;
+    const id = sel.kind === "measure" ? measures[sel.i]?.id : sel.id;
+    return id == null || (sel.kind === "callout" && editCallout?.id === id) ? NO_REFS : [{ kind: sel.kind, id }];
+  }, [multi, sel, tool, hiddenGroups, els, measures, editCallout?.id]);
+  const selModel = useMemo(() => ({ els, markups, measures, callouts, parcels, settings }), [els, markups, measures, callouts, parcels, settings]);
+  const selRoadCtx = useMemo(() => ({ roadNet, sharpFor, trimFor: roundTrim }), [roadNet, sharpFor, roundTrim]);
+  const selElHidden = useCallback((e) => elHidden(hiddenGroups, e), [hiddenGroups]);
+  // Text boxes paint above everything, so their half of the highlight does too.
+  const selHighlightParts = useMemo(() => {
+    const text = selHighlightRefs.filter((r) => r.kind === "callout");
+    return { text, plan: text.length ? selHighlightRefs.filter((r) => r.kind !== "callout") : selHighlightRefs };
+  }, [selHighlightRefs]);
+  // Each selected measurement's number, as drawn: centre in feet, size on screen, so its highlight takes the number in.
+  const selMeasureTags = () => {
+    const ids = new Set(selHighlightRefs.filter((r) => r.kind === "measure").map((r) => r.id)), o = f2p({ x: 0, y: 0 }), out = new Map();
+    if (ids.size) for (const d of measureChipDraw.values()) if (ids.has(d.m.id)) out.set(d.m.id, { x: (d.c.x - o.x) / rppf, y: (d.c.y - o.y) / rppf, w: d.boxW, h: d.boxH });
+    return out;
+  };
+  const selHighlight = (part) => {
+    if (!selHighlightParts[part].length) return null;
+    const o = f2p({ x: 0, y: 0 });
+    return (
+      <SelectionHighlight refs={selHighlightParts[part]} alone={multi.length < 2} model={selModel} roadCtx={selRoadCtx} isHidden={selElHidden}
+        ppf={rppf} ox={o.x} oy={o.y} tags={part === "plan" ? selMeasureTags() : null}
+        drag={drag.current?.mode === "groupMove" ? drag.current.moved || null : null} ownLine={!!elSelOutline} />
+    );
+  };
   // Total car / trailer stalls across the selected fields, via the same counters the single panel and the on-plan label use.
   const multiStalls = multiKinds && multiKinds.members.length > 1 ? stallTotals(multiKinds.members, {
     carCount: (el) => {
@@ -22641,52 +22661,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   </foreignObject>
                 </g>
               )}
-              {/* multi-select outlines — neutral hue-free chrome (B569): a light casing under a dark
-                  line, legible on aerial imagery, never colliding with a status/accent hue. B740: a
-                  per-member outline that HUGS each element's real footprint (rotation-aware — an
-                  angled truck-court strip gets a tight OBB outline, not an upright box floating wider
-                  than the strip). No corner grips: a multi-selection is for shared property editing,
-                  not group transform. Wrapped in data-export="skip" so selection chrome never leaks
-                  into a PDF/print export taken while multi-selected. */}
-              {multi.length > 1 && (
-                <g data-export="skip" pointerEvents="none">
-                  {multi.map((m) => {
-                    if (selKindHidden(m)) return null; // NEW-1: no ring around a hidden member
-                    // NEW-6 — measures, callouts and parcels have no styleable footprint ring, so
-                    // they show the AABB selection box. (Callouts + parcels can now join a
-                    // multi-selection because a pasted mixed set selects itself.)
-                    // B2671407 — a parcel or a length / area measurement hugs its own geometry (selectionRingFeet below);
-                    // only a callout and a Count (loose dots) keep the box.
-                    const ownRing = (m.kind === "measure" || m.kind === "parcel")
-                      ? selectionRingFeet(m.kind === "measure" ? measures.find((x) => x.id === m.id) : parcels.find((x) => x.id === m.id), m.kind) : null;
-                    if (!ownRing && (m.kind === "measure" || m.kind === "callout" || m.kind === "parcel")) {
-                      const o = m.kind === "measure" ? measures.find((x) => x.id === m.id)
-                        : m.kind === "callout" ? callouts.find((x) => x.id === m.id)
-                          : parcels.find((x) => x.id === m.id);
-                      const bb = o && (m.kind === "callout" ? unionBox(clipboardBBox([{ kind: "callout", obj: o }], featBBox), calloutFtBox(o)) : featBBox(o)); // a text box as drawn, not just its middle
-                      if (!bb) return null;
-                      const p0 = f2p({ x: bb.x0, y: bb.y0 }), p1 = f2p({ x: bb.x1, y: bb.y1 });
-                      return <SelectionChrome key={`ms${m.kind}${m.id}`} x={Math.min(p0.x, p1.x) - 2} y={Math.min(p0.y, p1.y) - 2} w={Math.abs(p1.x - p0.x) + 4} h={Math.abs(p1.y - p0.y) + 4} casing={PAL.selCasing} line={PAL.selLine} grips />;
-                    }
-                    const o = m.kind === "el" ? els.find((x) => x.id === m.id) : m.kind === "markup" ? markups.find((x) => x.id === m.id) : null;
-                    const ring = ownRing || (o && selectionRingFeet(o, m.kind)); if (!ring || !ring.pts.length) return null;
-                    const traced = m.kind === "el" ? pavingOutlineOf(o, els) : null;   // constraint #69: around a bump-out, not across it
-                    const lines = (traced ? traced.rings : [ring.pts]).map((r) => r.map((p) => { const s = f2p(p); return `${s.x},${s.y}`; }).join(" "));
-                    const Tag = ring.closed ? "polygon" : "polyline";
-                    return (
-                      // B227940 — stamped so a MULTI / GROUP selection is observable from the DOM.
-                      // An element in a multi-selection paints this footprint ring and nothing else
-                      // (no handle-layer grips, no per-feature "selected" attribute), so a grouped
-                      // element that selected correctly was indistinguishable from one that ignored
-                      // the press — the owner's "no selection" symptom, invisible to any harness.
-                      <g key={`ms${m.kind}${m.id}`} data-testid="selection-ring">
-                        {lines.map((pts, i) => <Tag key={`c${i}`} points={pts} fill="none" stroke={PAL.selCasing} strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />)}
-                        {lines.map((pts, i) => <Tag key={`l${i}`} points={pts} fill="none" stroke={PAL.selLine} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />)}
-                      </g>
-                    );
-                  })}
-                </g>
-              )}
+              {/* What is selected, tinted blue (constraint #84): one shape round every touching site piece, each line and
+                  measurement on its own shape, locked things in grey dashes. One thing selected gets the same highlight UNDER
+                  its own outline and drag points; several get no drag points (B740). Painted under the measurements, so their
+                  numbers stay readable; the text boxes' own half (`selHighlight("text")`) sits above them. */}
+              {selHighlight("plan")}
               {marquee && (() => { const a = f2p(marquee.a), b = f2p(marquee.b); return <SelectionChrome x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)} w={Math.abs(b.x - a.x)} h={Math.abs(b.y - a.y)} casing={PAL.selCasing} line={PAL.selLine} fill />; })()}
               {/* persistent GROUP outline (B261): a dashed enclosing box that reads "these
                   stay together" — a pure indicator, NO resize handles (a group never scales
@@ -23228,6 +23207,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {setbackChipNodes}
                 {parcelEdgeHighlight}
                 {parcelEdgeLabels}
+                {selHighlight("text")}
                 {/* B2671407 — the outline now runs THROUGH the corner/edge grips (it sits on the element's own
                     boundary), so it paints BEFORE them: each grip stays a clean white square on top of the line. */}
                 {elSelOutline}
@@ -23452,6 +23432,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               }}>{text}</div>
             );
           })()}
+
+          {/* Constraint #84 — how many things are selected, and how many of those a lock will hold back. */}
+          {tool === "select" && multi.length > 1 && selHighlightRefs.length > 0 && (
+            <div data-testid="selection-count" role="status" style={{
+              position: "absolute", left: "50%", transform: "translateX(-50%)", zIndex: 7, pointerEvents: "none",
+              bottom: 14, background: "rgba(25,22,19,0.88)", color: "#fff", padding: "6px 14px", borderRadius: 7,
+              fontSize: 12.5, fontWeight: 700, boxShadow: "0 4px 14px rgba(0,0,0,0.22)", whiteSpace: "nowrap",
+            }}>{selectionCountText(selHighlightRefs, selModel)}</div>
+          )}
 
           {/* B750096 — the road-draft "finish" affordance, moved OUT of the canvas.
               Owner: "there's a banner for when I am placing a road, but it kinda gets in the way of

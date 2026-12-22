@@ -17,3 +17,8 @@ Guards: `test/elementSelOutlineOnBoundary.test.js` (source + paint order), `e2e/
 - Single and multi selection read the same answer. Trailer and car rows are not cut by a bump-out, so their outline is unchanged.
 
 Guards: `test/pavingCarve.test.js`, `e2e/paving-off-bump-out.spec.js`.
+
+**Amended 2026-12-22 (constraint 84):** the line is unchanged for one selected element; under it sits the blue tint and a white
+edge. Several selected elements are one merged tinted shape instead of an outline each. A locked element is grey dashes.
+CLAUDE.md's wording was shortened the same day; his full words were "we can just use the boundary of the truck court … as opposed
+to creating a new outer rectangle".
