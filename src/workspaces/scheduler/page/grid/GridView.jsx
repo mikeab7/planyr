@@ -664,6 +664,7 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
   }, []);
 
   const chasedSelRef = useRef({ id: selectedId, col: selectedColIdx });
+  const chasedColsRef = useRef(null); // the visible-column set (joined keys) as of the last chase
   useEffect(() => {
     const suppressSelChase = suppressSelChaseRef.current;
     suppressSelChaseRef.current = false;
@@ -686,7 +687,15 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
       // plain click/select — bug C of NEW-1.
       revealRowIdx(idx);
     }
-    revealColKey(allCols[selectedColIdx]?.k);
+    // Hiding/showing a column must leave the horizontal view alone ("hid Cost and the screen jumped
+    // right"): a commit that changed the column set, or a snap forced by the selected column being hidden,
+    // never reveals. Everything else (a selection move, Undo/Redo, an edit) still brings the selected
+    // cell's column into view, as before.
+    const colsKey = colOrder.join(",");
+    const colsChanged = chasedColsRef.current !== null && chasedColsRef.current !== colsKey;
+    chasedColsRef.current = colsKey;
+    const snappedByHide = selMoved && prevSel.id === selectedId && !colMasterIdxs.includes(prevSel.col);
+    if (!colsChanged && !snappedByHide) revealColKey(allCols[selectedColIdx]?.k);
   }, [selectedId, selectedColIdx, tasks]);
 
   // While reviewing, scroll the proposed/target row into view whenever the active target changes.
@@ -890,6 +899,8 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
   // Float / Cost columns never appeared until an unrelated column change forced a recompute.
   const cfg = useMemo(() => readGridCfg(proj, data), [proj?.colConfig, proj?.formulaCols, proj?.meetingBodies, proj?.tasks, data.gridColOrder, data.gridColWidths, pid]);
   const colOrder = cfg.visible;
+  // Runs after the chase effect earlier in the same commit, so a column-set change with no tasks change is still absorbed.
+  useEffect(() => { chasedColsRef.current = colOrder.join(","); }, [colOrder]);
   // B583 — per-row computed values for every Formula column, evaluated AFTER the date
   // cascade has settled (this renders from the already-cascaded `tasks`). Dependent
   // formula columns are computed in topological order; cycles surface as #CIRC!.
