@@ -166,7 +166,7 @@ export function driveJunctionsOf(planEls, settings) {
   const out = [];
   /* A split parking field takes a drive as the ONE field it reads as (lib/parkStack.js): the entrance, its curb returns and the stalls it takes are the unsplit
    * field's. `targetId` still names a real piece; `fieldId` names the joined field. */
-  const J = joinSplitFields(planEls, settings), els = J.els;
+  const J = joinSplitFields(planEls, settings), els = (J.els || []).map((e) => (e.cfg && e.cfg.padRing ? { ...e, points: e.cfg.padRing } : e));   // PROTOTYPE
   const byId = new Map((els || []).map((e) => [e.id, e]));
   const paveTargets = drivePaveTargets(els);
   const nodes = teeNodeIndicesOf(els);

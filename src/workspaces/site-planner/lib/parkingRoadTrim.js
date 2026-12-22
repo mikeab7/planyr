@@ -326,10 +326,22 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
     keepOuts.push({ roadId: r.id, paths: kp });
     hits.forEach((k) => touched.add(k));
   }
+  /* PROTOTYPE: the lot's own shape (cfg.shape, local feet) — everything outside its slanted sides is keep-out, exactly like a road's */
+  const shape = el.cfg && el.cfg.shape;
+  if (shape && shape.length >= 3) {
+    const kp = shapeKeepOut(shape, w, h);
+    if (kp.length) {
+      keepOuts.push({ roadId: null, paths: kp });
+      for (const c of lay.cells) if (areaOf(meet([cellPath(c)], kp)) / cellArea(c) > TRIM_TOUCH_FRACTION) touched.add(`${c.band}:${c.k}`);
+    }
+  }
   if (!keepOuts.length) return null;
 
   const rectP = groundOf(lay, w, h);
-  const bufferPaths = union(keepOuts.flatMap((k) => k.paths));
+  const hardPaths = union(keepOuts.flatMap((k) => k.paths));
+  const edgeRow = !!(el.cfg && el.cfg.edgeRow), rowD = lay.cells.length ? lay.cells[0].y1 - lay.cells[0].y0 : 18;
+  const bufferPaths = edgeRow ? grow(hardPaths, rowD) : hardPaths;
+  if (edgeRow) for (const c of lay.cells) if (areaOf(meet([cellPath(c)], bufferPaths)) / cellArea(c) > TRIM_TOUCH_FRACTION) touched.add(`${c.band}:${c.k}`);
   /* A piece of the field the road cuts off is part of the lot only if it is a real parking area of its own: at least a short row of whole stalls AND at
    * least SPLIT_PIECE_SHARE of the biggest piece's. A pocket of a few stalls stranded across the road (reached only past the field's end) is dropped — a civil
    * plan would not stripe it, and it would otherwise earn a connecting aisle of its own. A road straight through the middle leaves two real halves: both stay. */
@@ -341,8 +353,11 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
   /* A road that cuts across the drive aisles of a field with two or more of them gets a DRIVE ALONG THE ROAD (owner 2026-12-21, option B): see driveTrimOf. */
   const cut = aisleCutBy(lay, w, openRings);
   if (cut || lay.connect) {
-    const dt = driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along: cut, open: openingPaths(el, openings) });
-    if (dt) return { roadIds: keepOuts.map((k) => k.roadId), bufferPaths, ...dt };
+    globalThis.__shapeLive = !!shape;
+    const dt = driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along: cut, open: el.cfg && el.cfg.throat ? openingPaths(el, [el.cfg.throat]) : openingPaths(el, openings), throat: !!(el.cfg && el.cfg.throat) });
+    globalThis.__shapeLive = false;
+    if (dt && edgeRow) edgeRowInto(dt, { hardPaths, bufferPaths, rowD, pitch: lay.pitch, w, h, every: 12, openings: (el.cfg.entries || []).map((q) => { const P = toPath(q.map((p) => f.toLocal(p))); if (!ClipperLib.Clipper.Orientation(P)) P.reverse(); return P; }) });
+    if (dt) return { roadIds: keepOuts.map((k) => k.roadId), bufferPaths: hardPaths, ...dt };
   }
 
   const crosses = connectingAislesOf(lay, w, openRings);
@@ -423,6 +438,65 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
     islandTrees: manualKept.filter((c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, islandsP.map(fromPath))),   // the owner's island cells that survive as planting (a connecting aisle or a cut-off piece can take one): the canvas plants one tree in each (constraint #72)
     bufferPaths, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
   };
+}
+
+/* ===== PROTOTYPE ONLY (options page, never merged) ===== */
+function shapeKeepOut(shape, w, h) {
+  const F = 3000, E = 0.6, n = shape.length;
+  const on = (a, b) => (Math.abs(a.x) < E && Math.abs(b.x) < E) || (Math.abs(a.x - w) < E && Math.abs(b.x - w) < E) || (Math.abs(a.y) < E && Math.abs(b.y) < E) || (Math.abs(a.y - h) < E && Math.abs(b.y - h) < E);
+  let area = 0; for (let i = 0; i < n; i++) { const a = shape[i], b = shape[(i + 1) % n]; area += a.x * b.y - b.x * a.y; }
+  const sg = area > 0 ? 1 : -1, quads = [];
+  for (let i = 0; i < n; i++) {
+    const a = shape[i], b = shape[(i + 1) % n]; if (on(a, b)) continue;
+    const u = unit(b.x - a.x, b.y - a.y), nx = u.y * sg, ny = -u.x * sg;
+    const pa = on(shape[(i - 1 + n) % n], a) ? { x: a.x - u.x * F, y: a.y - u.y * F } : a, pb = on(b, shape[(i + 2) % n]) ? { x: b.x + u.x * F, y: b.y + u.y * F } : b;
+    const q = toPath([pa, pb, { x: pb.x + nx * F, y: pb.y + ny * F }, { x: pa.x + nx * F, y: pa.y + ny * F }]); if (!ClipperLib.Clipper.Orientation(q)) q.reverse(); quads.push(q);
+    const c = shape[(i + 2) % n]; if (on(b, c)) continue;                       // the wedge outside a corner between two free sides
+    const v = unit(c.x - b.x, c.y - b.y), mx = v.y * sg, my = -v.x * sg;
+    const g = toPath([b, { x: b.x + nx * F, y: b.y + ny * F }, { x: b.x + (nx + mx) * F, y: b.y + (ny + my) * F }, { x: b.x + mx * F, y: b.y + my * F }]); if (!ClipperLib.Clipper.Orientation(g)) g.reverse(); quads.push(g);
+  }
+  const sp = toPath(shape); if (!ClipperLib.Clipper.Orientation(sp)) sp.reverse();
+  return quads.length ? clean(minus(union(quads), [sp])) : [];
+}
+/* one row of stalls on the road side of the drive, square to it, following its curve */
+function edgeRowInto(dt, { hardPaths, bufferPaths, rowD, pitch, w, h, every, openings }) {
+  const box = [rectRing(0, 0, w, h)], hard = hardPaths.map(fromPath), driveR = dt.drives, quads = [], isl = [], lines = [];
+  for (const r of bufferPaths.map(fromPath)) {
+    /* walk the drive's road-side edge by arc length */
+    const pts = [...r, r[0]]; let run = [];
+    const okAt = (p) => insideRings(p, box);
+    const chains = [];
+    for (let i = 0; i + 1 < pts.length; i++) for (const [a, b] of clipSegmentToRings(pts[i], pts[i + 1], box)) { const last = run[run.length - 1]; if (last && Math.hypot(last.x - a.x, last.y - a.y) < 0.05) run.push(b); else { if (run.length > 1) chains.push(run); run = [a, b]; } }
+    if (run.length > 1) chains.push(run);
+    if (chains.length > 1) { const f = chains[0], l = chains[chains.length - 1]; if (Math.hypot(f[0].x - l[l.length - 1].x, f[0].y - l[l.length - 1].y) < 0.05) { chains[0] = [...l, ...f.slice(1)]; chains.pop(); } }
+    for (const ch of chains) {
+      const cum = [0]; for (let i = 1; i < ch.length; i++) cum.push(cum[i - 1] + Math.hypot(ch[i].x - ch[i - 1].x, ch[i].y - ch[i - 1].y));
+      const L = cum[cum.length - 1], at = (s) => { let i = 1; while (i < ch.length - 1 && cum[i] < s) i++; const k = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return { x: ch[i - 1].x + (ch[i].x - ch[i - 1].x) * k, y: ch[i - 1].y + (ch[i].y - ch[i - 1].y) * k }; };
+      const N = Math.floor(L / pitch), off = (L - N * pitch) / 2;
+      let good = [];
+      const flush = () => { if (good.length >= 4) good.forEach((q, i) => { (i === 0 || i === good.length - 1 || (i % (every + 1)) === 0 && good.length - 1 - i > 3 ? isl : quads).push(q); }); good = []; };
+      for (let i = 0; i < N; i++) {
+        const a = at(off + i * pitch), b = at(off + (i + 1) * pitch), u = unit(b.x - a.x, b.y - a.y);
+        let nx = -u.y, ny = u.x; if (!insideRings({ x: (a.x + b.x) / 2 + nx * rowD / 2, y: (a.y + b.y) / 2 + ny * rowD / 2 }, bufferPaths.map(fromPath))) { nx = -nx; ny = -ny; }
+        const q = [a, b, { x: b.x + nx * rowD * 0.999, y: b.y + ny * rowD * 0.999 }, { x: a.x + nx * rowD * 0.999, y: a.y + ny * rowD * 0.999 }], P = toPath(q); if (!ClipperLib.Clipper.Orientation(P)) P.reverse();
+        const inner = { x: (a.x + b.x) / 2 - nx * 4, y: (a.y + b.y) / 2 - ny * 4 };
+        const ok = q.every((p) => p.x > -0.05 && p.x < w + 0.05 && p.y > -0.05 && p.y < h + 0.05) && areaOf(meet([P], hardPaths)) < 1.5 && insideRings(inner, dt.paved) && (!openings.length || areaOf(meet([P], union(openings))) < 1);
+        const a2 = at(Math.max(0, off + (i - 1) * pitch)), b2 = at(Math.min(L, off + (i + 2) * pitch));
+        const sharp = turnOf(unit(a.x - a2.x, a.y - a2.y), u) > 0.3 && i > 0 || turnOf(u, unit(b2.x - b.x, b2.y - b.y)) > 0.3 && i < N - 1;
+        if (ok && !sharp) good.push(q); else flush();
+      }
+      flush();
+      void okAt; void hard; void lines; void driveR;
+    }
+  }
+  const path = (q) => { const P = toPath(q); if (!ClipperLib.Clipper.Orientation(P)) P.reverse(); return P; };
+  const strip = union(grow(grow([...quads, ...isl].map(path), 0.4), -0.4), openings.length ? meet(openings, minus(bufferPaths, hardPaths)) : []);
+  const paved0 = dt.paved.map((r) => toPath(r));
+  const islP = grow(grow(isl.map(path), -3), 3);
+  const pavedP = clean(minus(grow(grow(union(paved0, strip), 0.3), -0.3), islP));
+  dt.paved = pavedP.map(fromPath); dt.islands = [...clean(grow(grow(union(dt.islands.map((r) => toPath(r))), -0.6), 0.6)), ...islP].map(fromPath);
+  dt.lot = clean(grow(grow(union(dt.lot.map((r) => toPath(r)), strip), 0.3), -0.3)).map(fromPath);
+  dt.extraStalls = quads; dt.extraIsl = isl.map((q) => ({ x: (q[0].x + q[2].x) / 2, y: (q[0].y + q[2].y) / 2 })); dt.pavedArea = areaOf(pavedP);
 }
 
 /* Does the trim cut across a drive aisle of a field that has two or more of them? (A field with one aisle has nothing to connect.) */
@@ -571,7 +645,7 @@ function noseCuts(lay, planted) {
   return cuts;
 }
 
-function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along = true, open = [] }) {
+function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along = true, open = [], throat = false }) {
   const A = lay.aisleW;
   if (!(A > 0)) return null;
   const key = (c) => `${c.band}:${c.k}`;
@@ -638,7 +712,7 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   const atEnd = (r) => r.xa <= step + 1e-6 || r.xb >= w - step - 1e-6;
   const drivePieces = driveAll.filter((p) => ClipperLib.Clipper.Orientation(p)).map((p) => grow([p], 1.5).map(fromPath));
   const touchesPiece = (o, r, piece) => { const yc = (o.aisle.y0 + o.aisle.y1) / 2; return insideRings({ x: r.xa, y: yc }, piece) || insideRings({ x: r.xb, y: yc }, piece); };
-  const live = drivePieces.filter((piece) => runs.some((o) => o.runs.some((r) => atEnd(r) && touchesPiece(o, r, piece))));
+  const live = drivePieces.filter((piece) => globalThis.__shapeLive || runs.some((o) => o.runs.some((r) => atEnd(r) && touchesPiece(o, r, piece))));
   for (const o of runs) for (const r of o.runs) r.ok = atEnd(r) || live.some((piece) => touchesPiece(o, r, piece));
   const driveAllRings = driveAll.map(fromPath);
   const reachable = (c) => {
@@ -667,6 +741,7 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   const removed = [], kept = [], manualCells = [], manualKept = [], opened = [], noses = [];
   for (const c of lay.cells) {
     const st = state.get(key(c));
+    if (st === "keep" && throat && areaOf(meet([cellPath(c)], open)) > TRIM_CUT_FRACTION * ((c.x1 - c.x0) * (c.y1 - c.y0))) { removed.push(c); opened.push(cellPath(c)); continue; }
     if (st === "keep") { kept.push(c); continue; }
     if (st === "manual") {                                              // the owner's island: never counted, never `removed`; planted when it stays on the lot
       if (open.length && areaOf(meet([cellPath(c)], open)) > TRIM_CUT_FRACTION * (c.x1 - c.x0) * (c.y1 - c.y0)) { opened.push(cellPath(c)); continue; }   // a drive comes in through it
@@ -681,7 +756,7 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   for (const q of lay.parts || []) if (!q.row) for (const [x0, x1] of [[q.x0, 0], [w, q.x1]]) if (x1 - x0 > 0.5) aisleP.push(toPath(rectRing(x0, q.y0, x1, q.y1)));   // an aisle reaching past the lot's end is paved all the way
   const driveLive = driveAll.filter((p) => !ClipperLib.Clipper.Orientation(p) || live.some((piece) => insideRings(fromPath(p)[0], piece)));
   const driveP = own.length ? clean(union(driveLive, own.flatMap((c) => c.path))) : driveLive;
-  const lotRaw = clean(meet(union([...kept.map(cellPath), ...opened, ...aisleP, ...driveP]), openP));
+  const lotRaw = clean(meet(union([...kept.map(cellPath), ...opened, ...aisleP, ...driveP, ...(throat ? open : [])]), openP));
   /* Everything else on this side of the road is planted: the corner between a row's end and the drive, and anything stranded. The world outside the lot joins
    * it before the rounding so an island's edge ON the field edge stays straight; a manual island the person placed stays planted. */
   const outsideP = minus([toPath(rectRing(-1e4, -1e4, w + 1e4, h + 1e4))], openP);
