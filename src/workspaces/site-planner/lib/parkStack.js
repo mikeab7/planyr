@@ -148,7 +148,7 @@ export function joinSplitFields(els, settings) {
     const close = () => { if (run.length > 1) addRun(run); run = []; key = null; };
     for (const m of chain) {
       const L = m.row ? views.get(m.el.id).layout : null;
-      const k = L ? `${L.pitch}|${L.angle}|${joinedLot ? JSON.stringify([m.el.cfg && m.el.cfg.connect, m.el.cfg && m.el.cfg.islands]) : islandKey(L)}` : null;
+      const k = L ? `${L.pitch}|${L.angle}|${(m.el.cfg && m.el.cfg.parkSetbackFt) ?? ""}|${joinedLot ? JSON.stringify([m.el.cfg && m.el.cfg.connect, m.el.cfg && m.el.cfg.islands]) : islandKey(L)}` : null;
       const first = run[0];
       if (first && ((!joinedLot && (Math.abs(first.x0 - m.x0) >= EPS || Math.abs(first.x1 - m.x1) >= EPS)) || (k != null && key != null && k !== key))) close();
       run.push(m);
@@ -277,7 +277,7 @@ export function sliceTrim(trim, m, w) {
     if (s) lines.push([{ x: s[0].x - dx, y: s[0].y - m.y0 }, { x: s[1].x - dx, y: s[1].y - m.y0 }, s[2] * Math.hypot(b.x - a.x, b.y - a.y)]);   // [2] = how far along the whole line this part starts (its dashes run on)
   }
   return {
-    piece: true, roadIds: trim.roadIds, crosses: [], removed: trim.removed.filter((r) => r.band >= m.band0 && r.band < m.band0 + m.bandN).map((r) => ({ band: r.band - m.band0, k: r.k })),
+    piece: true, empty: !trim.lot.length, roadIds: trim.roadIds, crosses: [], removed: trim.removed.filter((r) => r.band >= m.band0 && r.band < m.band0 + m.bandN).map((r) => ({ band: r.band - m.band0, k: r.k })),
     paved: paved.rings, lot: lot.rings, islands: islands.rings, lines,
     islandLines: sliceLines(trim.islands.map(ringLine), m), outline: sliceLines(trim.lot.map(ringLine), m),
     islandTrees: (trim.islandTrees || []).filter((c) => { const y = (c.y0 + c.y1) / 2; return y >= c0 && y < c1; }).map((c) => ({ ...c, x0: c.x0 - dx, x1: c.x1 - dx, y0: c.y0 - m.y0, y1: c.y1 - m.y0 })),

@@ -819,6 +819,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   const seam = (key, rings, fill) => { const d = seamD(rings); if (d) parts.push(<path key={key} data-testid="park-seam" d={d} fill="none" stroke={fill} strokeWidth={1 * lfK} pointerEvents="none" />); };
   if (roadTrim) {
     const landStyle = elStyle({ type: "landscape" }, settings);
+    /* A setback (or a road) can take EVERY stall: with nothing painted the lot could not be clicked again to type a smaller number. On the canvas only, never on a
+     * print, its footprint shows as a faint dashed ghost that takes the click. */
+    if ((roadTrim.empty ?? !roadTrim.lot.length) && !(lf && lf.sheet)) parts.push(<rect key="trimEmpty" data-testid="park-trim-empty" x={tl.x} y={tl.y} width={w} height={h} fill={st.fill} fillOpacity={0.15} stroke={st.stroke} strokeWidth={1 * lfK} strokeDasharray={`${6 * lfK} ${4 * lfK}`} />);
     parts.push(<path key="trimPave" data-testid="park-trim-paved" d={ringsPathD(roadTrim.paved, lpx)} fill={st.fill} fillOpacity={waterOp} fillRule="evenodd" stroke="none" />);
     seam("trimSeam", roadTrim.paved, st.fill);
     if (roadTrim.islands.length) parts.push(<path key="trimIsl" data-testid="park-trim-island" d={ringsPathD(roadTrim.islands, lpx)} fill={landStyle.fill} fillRule="evenodd" stroke={roadTrim.piece ? "none" : ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} />);
