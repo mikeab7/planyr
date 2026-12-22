@@ -3,7 +3,7 @@
  * straight and curved roads, either side and the end, rotation, moving the road / field (the trim recomputes), the right-of-way, trailers, the count, the area. */
 import { describe, it, expect } from "vitest";
 import { makeField, SETTINGS, netOf, fieldWorld } from "./helpers/driveMatrix.js";
-import { roadTrimOf, stallFieldLayout, rowRingOf, clipSegmentToRings, parkSetbackFor, PARK_SETBACK_DEFAULT_FT, TRIM_TOUCH_FRACTION, MIN_RUN_CAR } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
+import { roadTrimOf, stallFieldLayout, rowRingOf, clipSegmentToRings, parkSetbackFor, PARK_SETBACK_DEFAULT_FT, TRIM_TOUCH_FRACTION, MIN_RUN_CAR, DRIVE_CLEAR_FT } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
 import { roadStripRing } from "../src/workspaces/site-planner/lib/siteGeometry.js";
 import ClipperLib from "clipper-lib";
@@ -169,6 +169,24 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
       }
       // a stall whose striping would run into the drive is not a stall (owner 2026-12-21: "2 of the last parking spots shouldn't be parking spots")
       for (const k of keptCells(f, trim)) expect(overlapArea(cellRing(k), trim.drives), `rot ${rot}: stall ${k.band}:${k.k} reaches into the drive`).toBeLessThanOrEqual(0.01);
+    }
+  });
+  it("no kept stall comes within the island nose of the drive, and no short leftover group is left between plantings (owner 2026-12-22, \"I still see this one\")", async () => {
+    const grow = (rings, d) => { const co = new ClipperLib.ClipperOffset(2, 0.25 * SC), out = new ClipperLib.Paths(); co.AddPaths(rings.map(toPath), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon); co.Execute(out, d * SC); return out.map((q) => q.map((p) => ({ x: p.X / SC, y: p.Y / SC }))); };
+    const slopes = [bend, (x) => -30 + (x - 300) * 0.6, (x) => 150 - (x - 150) * 0.6, (x) => -30 + (x - 300) * 1.2];
+    for (const fn of slopes) for (const rot of [0, 23, 90]) for (const cfg of [undefined, { islands: { kind: "spacing", value: 8, ends: true } }]) {
+      const f = makeField({ ...FIELD, rot, cfg }), { net } = await netOf([f, roadThrough(f, sample(fn, -80, 560))]);
+      const trim = net.parkTrims.get("F"); if (!trim?.drives?.length) continue;
+      const tag = `rot ${rot} islands ${cfg ? "on" : "off"}`;
+      const clear = grow(trim.drives, DRIVE_CLEAR_FT - 0.05);
+      for (const k of keptCells(f, trim)) if (!k.island) expect(overlapArea(cellRing(k), clear), `${tag}: stall ${k.band}:${k.k} ends at the drive`).toBeLessThanOrEqual(0.01);
+      const lay = stallFieldLayout(f, SETTINGS), gone = new Set(trim.removed.map((q) => `${q.band}:${q.k}`));
+      for (const b of new Set(lay.cells.map((c) => c.band))) {
+        const ks = lay.cells.filter((c) => c.band === b).map((c) => !c.island && !gone.has(`${b}:${c.k}`));
+        if (lay.cells.filter((c) => c.band === b).every((c) => c.island || !gone.has(`${b}:${c.k}`))) continue;   // a band the trim never touched
+        let run = 0;
+        for (const kept of [...ks, false]) { if (kept) run++; else { if (run) expect(run, `${tag}: band ${b} leftover group`).toBeGreaterThanOrEqual(MIN_RUN_CAR); run = 0; } }
+      }
     }
   });
   it("the drive spans the whole depth of the field, so the outer rows stop at the same curb as the rest (no stair-step beyond it)", async () => {

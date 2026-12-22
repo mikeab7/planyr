@@ -49,7 +49,8 @@ import { designatedRowFt, rowMarginFt } from "./roadCrossSection.js";
 
 export const TRIM_CUT_FRACTION = 0.15;    // a road "cuts" a field once it covers more than this of some stall (the old through-road removal rule)
 export const TRIM_TOUCH_FRACTION = 0.02;  // once it cuts, a stall it covers more than this of is dropped (whole stalls only)
-export const DRIVE_TOUCH_SQFT = 0.01;     // under the drive along the road, a stall reaching into the drive by more than this (a rounding sliver) is dropped
+export const DRIVE_TOUCH_SQFT = 0.01;     // under the drive along the road, a stall reaching into the drive's clear zone by more than this (a rounding sliver) is dropped
+export const DRIVE_CLEAR_FT = 3;          // …and the clear zone is the drive plus this much: room for the end island's curbed nose (= ISLAND_NOSE_FT), so no stall corner or stripe ends at the drive
 export const MIN_AISLE_GAP_FT = 10;       // a stretch of the field's depth no stall row covers, at least this deep, is a drive aisle (as parkingApproach.aislesOf)
 export const MIN_RUN_CAR = 3;             // a trim-broken car row keeps a run only of at least this many stalls
 export const MIN_RUN_TRAILER = 2;         // …a trailer row, this many trailers
@@ -431,7 +432,8 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   const cellPath = (c) => toPath(rectRing(c.x0, c.y0, c.x1, c.y1));
   const reachP = grow(bufferPaths, A);                                   // the keep-out plus the drive
   const driveAll = clean(meet(minus(reachP, bufferPaths), openP));       // the drive band, on this side of the road only
-  const reachRings = reachP.map(fromPath);
+  const clearP = grow(reachP, DRIVE_CLEAR_FT);                          // the drive's clear zone: no stall may reach into it
+  const reachRings = clearP.map(fromPath);
   const rx = reachRings.flat().map((p) => p.x), ry = reachRings.flat().map((p) => p.y);
   const bx0 = Math.min(...rx), bx1 = Math.max(...rx), by0 = Math.min(...ry), by1 = Math.max(...ry);
   const blocked = new Set(touched);
@@ -439,7 +441,9 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
     if (blocked.has(key(c)) || c.x1 <= bx0 || c.x0 >= bx1 || c.y1 <= by0 || c.y0 >= by1) continue;
     // ANY reach into the drive (or the keep-out) drops the stall: a stall whose striping runs into the collector drive is not a stall (owner 2026-12-21,
     // Goose Creek: "2 of the last parking spots shouldn't be parking spots … striping basically abutting … the collector aisle drive")
-    if (areaOf(meet([cellPath(c)], reachP)) > DRIVE_TOUCH_SQFT) blocked.add(key(c));
+    // Follow-up (owner 2026-12-22, "I still see this one"): a stall whose corner stops just short of the drive still leaves its stripe ending at the drive
+    // with a sliver of curb, so the clear zone is the drive plus DRIVE_CLEAR_FT; a run this leaves short is then planted by the min-run rule below.
+    if (areaOf(meet([cellPath(c)], clearP)) > DRIVE_TOUCH_SQFT) blocked.add(key(c));
   }
   // which drive pieces connect to a way in (an aisle run that reaches a field end), and which aisle runs reach a way in
   const { list: runs, step } = aisleRunsOf(lay, w, openRings, []);
