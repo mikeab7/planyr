@@ -414,6 +414,54 @@ export function shareConfidence(toleranceM, boundaryLenM, areaSqM, max = SHARE_M
   return { confident: true, uncertainty: u, reason: null };
 }
 
+/* ═══ A SLIVER OF MISALIGNED BOUNDARY IS NOT A SECOND JURISDICTION (owner, 2026-12-22) ═══════════════════════════════════════
+ * Grand Port read "limited-purpose annexation (99% by area)" because the City's annexation line sits ~13 ft inside the county
+ * parcel's north edge for the whole width of the lot (0.94 ac of 100): two agencies digitised one line twice. "Most of it is in X"
+ * and "all of it is in X" are the same answer for permitting; a stray ribbon along the edge must not turn one into the other.
+ *
+ * ⛔ WIDTH AND POSITION DECIDE, NOT PERCENT ALONE (1% of a big tract is several real acres): the minority side is a SLIVER only when
+ * (1) it is THIN — an opening by `SLIVER_MAX_WIDTH_M` leaves none of it (a real 1-acre block survives that opening, a 13-ft ribbon
+ * does not), (2) it HUGS the site's edge — nothing of it lies deeper than that width inside the site (a thin corridor through the
+ * middle is a real different strip), and (3) it is under `SLIVER_MAX_SHARE` of the site (a belt, not a half). All three, or the raw
+ * share stands. The raw share is always kept (`rawShare`), and `sliverSnapped` says which way it was snapped, so nothing is hidden. */
+export const SLIVER_MAX_WIDTH_M = 6;      // ≈ 20 ft: wider than any digitising offset measured, narrower than a road right-of-way
+export const SLIVER_MAX_SHARE = 0.03;
+const offsetPaths = (paths, deltaM) => {
+  const out = new ClipperLib.Paths();
+  if (!paths || !paths.length) return out;
+  const o = new ClipperLib.ClipperOffset(2, SCALE / 20);
+  o.AddPaths(paths, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon);
+  o.Execute(out, deltaM * SCALE);
+  return out;
+};
+const intersectNorm = (a, b) => {
+  const c = new ClipperLib.Clipper();
+  c.AddPaths(a, ClipperLib.PolyType.ptSubject, true);
+  c.AddPaths(b, ClipperLib.PolyType.ptClip, true);
+  const out = new ClipperLib.Paths();
+  c.Execute(ClipperLib.ClipType.ctIntersection, out, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+  return out;
+};
+/* Is this piece (clipper paths, ⊂ the site) a thin ribbon along the site's edge? */
+export function isEdgeSliver(piece, siteNorm, totalSqM, widthM = SLIVER_MAX_WIDTH_M) {
+  if (!piece || !piece.length || !(totalSqM > 0)) return false;
+  const eps = totalSqM * 1e-4;
+  if (pathsArea(offsetPaths(piece, -widthM / 2)) > eps) return false;               // a wide part survives the opening: real
+  const deep = intersectNorm(piece, offsetPaths(siteNorm, -widthM));                 // the part more than `widthM` inside the site
+  return pathsArea(deep) <= eps;                                                      // nothing deep inside: it hugs the edge
+}
+/* Snap a share across a sliver. Returns { share, snapped } where snapped is "in" (a thin inside strip dropped), "out" (a thin outside
+ * strip filled) or null. Cheap guard first: only a near-0 / near-1 share is ever examined. */
+export function snapSliverShare(subject, clipPolys, ref, clipNorm, share, totalSqM, widthM = SLIVER_MAX_WIDTH_M) {
+  if (!(share > 0 && share < 1) || Math.min(share, 1 - share) > SLIVER_MAX_SHARE) return { share, snapped: null };
+  const siteNorm = normalizePolys(subject, ref);
+  const clip = clipNorm || normalizePolys(clipPolys, ref);
+  const inside = share < 0.5;
+  const piece = inside ? intersectNorm(siteNorm, clip) : subtractNorm(siteNorm, clip);
+  if (!isEdgeSliver(piece, siteNorm, totalSqM, widthM)) return { share, snapped: null };
+  return inside ? { share: 0, snapped: "in" } : { share: 1, snapped: "out" };
+}
+
 /* THE ANSWER. `subject` and `clipPolys` are polygon sets ({outer, holes}); `ref` is the lon/lat
  * the projection is anchored at (the site origin). Returns the share plus every fact behind it,
  * so nothing downstream has to re-derive one — including the refusal, which is a state, never a
@@ -425,10 +473,13 @@ export function areaShare(subject, clipPolys, ref, opts = {}) {
   const distanceM = opts.skipDistance ? Infinity : distanceToBoundaryM(subject, clipPolys, ref);
   const nearLenM = toleranceM > 0 ? boundaryLengthNearM(subject, clipPolys, ref, Math.max(toleranceM, 1)) : 0;
   const conf = shareConfidence(toleranceM, nearLenM, totalSqM, opts.maxUncertainty);
-  const share = totalSqM > 0 ? Math.min(1, insideSqM / totalSqM) : 0;
+  const rawShare = totalSqM > 0 ? Math.min(1, insideSqM / totalSqM) : 0;
+  const sl = opts.noSliver ? { share: rawShare, snapped: null } : snapSliverShare(subject, clipPolys, ref, opts.clipNorm, rawShare, totalSqM);
+  const share = sl.share;
   return {
     share: conf.confident ? share : null,
-    rawShare: share,
+    rawShare,
+    sliverSnapped: sl.snapped,
     insideSqM, totalSqM,
     insideAcres: insideSqM / SQM_PER_ACRE,
     totalAcres: totalSqM / SQM_PER_ACRE,
