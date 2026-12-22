@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { carStalls, rot2 } from "../src/workspaces/site-planner/lib/siteGeometry.js";
-import { connectSpec, newLotConnect, connectNote, CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, BACKOUT_FT, SHORT_LOT_FT } from "../src/workspaces/site-planner/lib/parkingConnect.js";
+import { connectSpec, newLotConnect, connectNote, CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, withCrossAisles, connectOffer, BACKOUT_FT, SHORT_LOT_FT } from "../src/workspaces/site-planner/lib/parkingConnect.js";
 import { connectTrimOf } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
 import { joinSplitFields, splitPiecesOf, pieceLook } from "../src/workspaces/site-planner/lib/parkStack.js";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
@@ -108,6 +108,31 @@ describe("a split lot connects as the one lot it was", () => {
     const old = split(lot({}, {}));
     expect(joinSplitFields(old, S).runs.size).toBe(1);
     expect(joinSplitFields(nudge(old, 2, 10, 0), S).runs.size).toBe(2);
+  });
+});
+
+describe("switching cross aisles on (owner, 2026-12-22: \"I thought it was supposed to loop up top\")", () => {
+  const base = { stallW: 10, islands: { ends: true, kind: "spacing", value: 12 } };
+  it("a saved lot joins at BOTH ends, not only in the middle", () => {
+    const connect = withCrossAisles(null, true, S);
+    expect(connect).toEqual({ ends: "drive", every: 400 });
+    const c = lay(723.64, 240, { ...base, connect }).connect.crosses;
+    expect(c.map((d) => d.end)).toEqual([0, null, 1]);
+    expect([c[0].x0, c[2].x1]).toEqual([0, 723.64]);
+  });
+  it("uses the plan's standard, but never a standard that leaves the ends open", () => {
+    expect(withCrossAisles(null, true, { parkConnect: { ends: "backout", every: 300 } })).toEqual({ ends: "backout", every: 300 });
+    expect(withCrossAisles(null, true, { parkConnect: { ends: "none", every: 300 } })).toEqual({ ends: "drive", every: 300 });
+  });
+  it("a lot with a setting keeps the row ends it has, on and off", () => {
+    expect(withCrossAisles({ ends: "none", every: 0 }, true, S)).toEqual({ ends: "none", every: 400 });
+    expect(withCrossAisles({ ends: "backout", every: 300 }, false, S)).toEqual({ ends: "backout", every: 0 });
+    expect(withCrossAisles(null, false, S)).toEqual({ ends: "none", every: 0 });
+  });
+  it("a lot left with cross aisles but open ends is offered the end drives at its own distance; a joined or edge-only one is not", () => {
+    expect(connectOffer({ ends: "none", every: 300 })).toEqual({ ends: "drive", every: 300 });
+    expect(connectOffer(null)).toEqual({ ...CONNECT_DEFAULT });
+    for (const c of [{ ends: "drive", every: 400 }, { ends: "backout", every: 400 }, { ends: "none", every: 0 }]) expect(connectOffer(c)).toBe(null);
   });
 });
 

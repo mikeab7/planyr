@@ -544,7 +544,7 @@ import { MultiPropsInspector } from "./components/MultiPropsInspector.jsx";
 import { selectionKinds, fieldsFor, applyBulk, stallTotals } from "./lib/multiProps.js";
 import { BuildingInspectorHeader, RoadInspectorHeader } from "./components/InspectorHeaders.jsx";
 import { TrailerPanel } from "./components/TrailerPanel.jsx";
-import { CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, connectNote, connectSpec, newLotConnect } from "./lib/parkingConnect.js";
+import { connectNote, connectOffer, connectSpec, newLotConnect, withCrossAisles } from "./lib/parkingConnect.js";
 import { CarParkingPanel } from "./components/CarParkingPanel.jsx";
 import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trailerStallDepthOf } from "./lib/trailerPanel.js";
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
@@ -24837,7 +24837,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     /* How the aisles connect (owner 2026-12-22; lib/parkingConnect.js). A piece of a SPLIT lot sets it for every row of its run, because the run connects as one lot. */
                     const split = joinSplitFields(els, settings), runOf = split.runs.get(split.fieldOf.get(selEl.id));
                     const lot = runOf ? runOf.field : selEl, lotCfg = cfgOf(lot), lotIds = new Set(runOf ? runOf.members.map((m) => m.id) : [selEl.id]);
-                    const lotLayout = carStalls(lot.w, lot.h, lotCfg), conn = connectSpec(lotCfg);
+                    const lotLayout = carStalls(lot.w, lot.h, lotCfg), conn = connectSpec(lotCfg), joined = connectOffer(conn);
                     const withConnect = (list, connect) => list.map((x) => (lotIds.has(x.id) && x.type === "parking" ? { ...x, cfg: { ...(x.cfg || {}), connect } } : x));
                     const writeConnect = (patch) => { pushHistory(); const next = { ends: "none", every: 0, ...(conn || {}), ...patch }; setEls((a) => withConnect(a, next)); };
                     const lotStalls = (list) => siteMetrics(list, [], [], settings).stalls;
@@ -24891,13 +24891,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           ends: conn ? conn.ends : "none", every: conn ? conn.every : 0, disabled: lotLayout.angle !== 90,
                           note: lotLayout.angle !== 90 ? "Angled stalls can't be joined yet." : connectNote(lotCfg, lotLayout, lot.w),
                           onEnds: (ends) => writeConnect({ ends }),
-                          onCross: (on) => writeConnect({ every: on ? newLotConnect(settings).every || CROSS_EVERY_DEFAULT_FT : 0 }),
+                          onCross: (on) => writeConnect(withCrossAisles(conn, on, settings)),
                           onEvery: (every) => writeConnect({ every }),
-                          offer: !conn && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
+                          offer: joined && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
+                            text: conn ? "with a drive across both ends" : "joined", action: conn ? "Join the ends" : "Join the aisles",
                             now: runOf ? [...lotIds].reduce((t, id) => t + ((roadNet.stallClips && roadNet.stallClips.get(id)) || { count: 0 }).count, 0) || lotLayout.count : parkClipOf && parkClipOf.count != null ? parkClipOf.count : lotLayout.count,
                             signature: JSON.stringify([...lotIds].map((id) => els.find((x) => x.id === id)).map((x) => x && [x.id, x.cx, x.cy, x.w, x.h, x.rot, x.cfg])),
-                            compute: () => lotStalls(withConnect(els, { ...CONNECT_DEFAULT })) - lotStalls(els),
-                            onApply: () => writeConnect({ ...CONNECT_DEFAULT }),
+                            compute: () => lotStalls(withConnect(els, joined)) - lotStalls(els),
+                            onApply: () => writeConnect(joined),
                           } : null,
                         }}
                         setback={setbackProps(selEl)}
