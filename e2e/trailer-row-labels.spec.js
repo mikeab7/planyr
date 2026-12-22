@@ -33,7 +33,7 @@ async function startBlank(page) {
 /* Arm the Trailer tool through the merged Parking row's caret, drag a rectangle, drop back to Select. */
 async function drawTrailerRow(page, from, to) {
   await page.getByRole("button", { name: /parking type/i }).first().click();
-  await page.getByRole("button", { name: "Trailer parking", exact: true }).click();
+  await page.getByRole("button", { name: /^Trailer parking/ }).click();
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
@@ -82,7 +82,10 @@ test.describe("Trailer parking rows — count on every row, label switch, editab
     for (let z = 0; z < 5; z++) {
       // Known-good arm: the deeper row shows its count at every step, so a vacuous run cannot pass.
       expect(await labelText(page, lower.id), `lower row, zoom step ${z}`).toMatch(/trailers/);
-      expect(await labelText(page, upper.id), `upper row, zoom step ${z}`).toMatch(/\d+ trailers/);
+      // Since #3248 two stacked rows the engine cannot both name share ONE label (the stack's total on the deeper row), so the upper row either keeps its
+      // own count or the stack's single label says so; what must never happen is the shallow row's count going unmentioned.
+      const up = await labelText(page, upper.id), lo = await labelText(page, lower.id);
+      expect(up !== "" ? up : lo, `upper row (or the stack's one label), zoom step ${z}`).toMatch(/\d+ trailers/);
       await zoomOut(page, box, 1);
     }
   });
