@@ -6,14 +6,13 @@ import { roadCornerRadii } from "./roadGeometry.js";
 import { roadDefaultRadius } from "./siteGeometry.js";
 import ClipperLib from "clipper-lib";
 
-const HOLD = 6, R_TARGET = 45, SKEW_OK = 5, CORNER = 15, NOSE = 10, MIN_ISL = 8;
+const HOLD = 6, BEND_MIN = 0.14, SKEW_OK = 5, CORNER = 15, NOSE = 10, MIN_ISL = 8;
 const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** the width profile: travel half-width at distance s from the lot's face */
 export function halfAt(a, hw, s) {
   if (!a) return hw;
-  const t = (s - a.hold) / a.len, w = Math.min(0.3, 9 / a.len);                       // a straight taper with its two ends eased
-  const G = (x) => (x <= 0 ? 0 : x >= 1 ? x - 0.5 : (x * x) / 2), k = (G(t + w) - G(t - w)) / (2 * w);
+  const t = Math.max(0, Math.min(1, (s - a.hold) / a.len)), k = t * t * t * (t * (6 * t - 15) + 10);   // eases in and out: no corner where the narrowing starts or stops
   return a.hwIn + (hw - a.hwIn) * k;
 }
 function resample(dense, L, step = 1.5) {        // points from the START of dense out to arc length L, with averaged headings
@@ -33,10 +32,38 @@ function smooth(p, m = 9) {
   q.forEach((c, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], l = hyp(a, b) || 1; c.nx = -(b.y - a.y) / l; c.ny = (b.x - a.x) / l; });
   return q;
 }
+/** THE BEND, drawn the way a civil plan dimensions one: each curb is a straight, ONE arc, a straight. The two straights are already the
+ *  aisle's width apart at the lot and the road's width apart on the road, so all of the narrowing happens inside the arcs and no curb ever wiggles. */
+function bendEnd(a, dense, el, extra) {
+  const { W, N, V, U, th, d0 } = a.bend, hw = (+el.travelW || 0) / 2, tn = Math.tan(th / 2);
+  const nN = { x: -N.y, y: N.x }, nU = { x: -U.y, y: U.x }, cr = N.x * U.y - N.y * U.x;
+  if (a.bend.run) {                                                                     // (nearly) straight in: each curb is one easy curve from the aisle's edge to the road's edge
+    const e = a.bend.run, at = (k) => ({ x: V.x + U.x * k, y: V.y + U.y * k });
+    const curb = (sg) => { const p = { x: W.x + sg * nN.x * (a.hwIn + extra), y: W.y + sg * nN.y * (a.hwIn + extra) }, q0 = at(e), q = { x: q0.x + sg * nU.x * (hw + extra), y: q0.y + sg * nU.y * (hw + extra) }, h = e * 0.45, b = { x: p.x + N.x * h, y: p.y + N.y * h }, c = { x: q.x - U.x * h, y: q.y - U.y * h };
+      const o = Array.from({ length: 33 }, (_, i) => { const t = i / 32, m = 1 - t, w = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t]; return { x: w[0] * p.x + w[1] * b.x + w[2] * c.x + w[3] * q.x, y: w[0] * p.y + w[1] * b.y + w[2] * c.y + w[3] * q.y }; }); o.push({ x: q.x + U.x, y: q.y + U.y }); return o; };
+    const rest = dense.filter((p) => (p.x - V.x) * U.x + (p.y - V.y) * U.y > e + 1.5); if (!rest.length) return null;
+    return { left: curb(1), right: curb(-1), body: [at(e), at(e + 1), ...rest] };
+  }
+  const side = (sg) => {
+    const p = { x: W.x + sg * nN.x * (a.hwIn + extra), y: W.y + sg * nN.y * (a.hwIn + extra) }, q = { x: V.x + sg * nU.x * (hw + extra), y: V.y + sg * nU.y * (hw + extra) };
+    const t = ((q.x - p.x) * U.y - (q.y - p.y) * U.x) / cr, C = { x: p.x + N.x * t, y: p.y + N.y * t }, T = t - d0;      // C = where this curb's two straights cross
+    if (!(T > 1)) return null;
+    const R = T / tn, z = Math.sign(cr), o = { x: C.x - N.x * T + z * nN.x * R, y: C.y - N.y * T + z * nN.y * R }, n = Math.max(8, Math.ceil((th * 180) / Math.PI / 2));
+    const pts = [p]; for (let i = 0; i <= n; i++) { const f = z * ((th * i) / n), c = Math.cos(f), sn = Math.sin(f), vx = -z * nN.x * R, vy = -z * nN.y * R; pts.push({ x: o.x + vx * c - vy * sn, y: o.y + vx * sn + vy * c }); }
+    return { pts, q, end: (C.x - q.x) * U.x + (C.y - q.y) * U.y + T };
+  };
+  const A = side(1), B = side(-1); if (!A || !B) return null;
+  const e = Math.max(A.end, B.end) + 1, at = (k) => ({ x: V.x + U.x * k, y: V.y + U.y * k });
+  for (const k of [A, B]) k.pts.push({ x: k.q.x + U.x * e, y: k.q.y + U.y * e });
+  const rest = dense.filter((p) => { const k = (p.x - V.x) * U.x + (p.y - V.y) * U.y; return k > e + 0.5 && Math.hypot(p.x - W.x, p.y - W.y) > 1; });
+  if (!rest.length) return null;
+  return { left: A.pts, right: B.pts, body: [at(e - 1), at(e), ...rest] };
+}
 /** both edges (left,right of travel from the lot outward) of the tapered end + the rest of the centreline */
 export function entryEnd(denseIn, el, extra) {
   const a = el._entry; if (!a) return null;
   const dense = a.end === "s" ? denseIn : denseIn.slice().reverse();
+  if (a.bend) { const q = bendEnd(a, dense, el, extra); if (q) return { ...q, flip: a.end !== "s" }; }
   const hw = (+el.travelW || 0) / 2, tot = dense.reduce((q, p, i) => q + (i ? hyp(p, dense[i - 1]) : 0), 0), L = Math.max(a.hold + a.len + 3, tot - 80), pts = smooth(resample(dense, L));
   if (pts.length < 3) return null;
   const edge = (sg) => pts.map((p) => { const h = halfAt(a, hw, p.s) + extra; return { x: p.x + sg * p.nx * h, y: p.y + sg * p.ny * h }; });
@@ -91,38 +118,43 @@ function shapeEnd(S, dj, T, settings, trim, mode, els0 = true) {
   let k = 1; const depth = (p) => (p.x - W.x) * N.x + (p.y - W.y) * N.y;
   while (k < pts.length - 1 && depth(pts[k]) < 75) k++;
   const far = pts[k];
-  let np, nv, turnR = null;
+  let np, nv, turnR = null; const RIN = 45, shiftOf = (th) => (hwRoad - hwIn * Math.cos(th)) / Math.sin(Math.max(th, 1e-3));   // how much nearer the lot the inside curb's corner sits than the centreline's
   const slide = hyp(W, dj.junctionPt) >= 1.5;
   const sk0 = (() => { const v = { x: pts[1].x - pts[0].x, y: pts[1].y - pts[0].y }; return (Math.acos(Math.max(-1, Math.min(1, (v.x * N.x + v.y * N.y) / Math.hypot(v.x, v.y)))) * 180) / Math.PI; })();
   if (sk0 < SKEW_OK && (!slide || pts.length > 2)) { np = pts.slice(); np[0] = W; nv = vtx.slice(); if (slide) { const l = depth(pts[1]); np[1] = { x: W.x + N.x * l, y: W.y + N.y * l }; } }
+  else if ((() => { const v = { x: far.x - W.x, y: far.y - W.y }; return Math.acos(Math.max(-1, Math.min(1, (v.x * N.x + v.y * N.y) / Math.hypot(v.x, v.y)))); })() <= BEND_MIN) { np = [W, ...pts.slice(k)]; nv = [{}, ...vtx.slice(k)]; }
   else {
-    let R = Math.max(R_TARGET, hwRoad + 25), V = null, fit = null;
-    for (; R >= hwRoad + 6; R -= 2) {
-      let D = 30, th = 0;
-      for (let i = 0; i < 30; i++) { V = { x: W.x + N.x * D, y: W.y + N.y * D }; const d = { x: far.x - V.x, y: far.y - V.y }, l = Math.hypot(d.x, d.y) || 1; th = Math.acos(Math.max(-1, Math.min(1, (d.x * N.x + d.y * N.y) / l))); D += 0.6 * (R * Math.tan(th / 2) + sq - D); if (!(D < 400)) break; }
-      const T1 = R * Math.tan(th / 2);
-      if (D < 400 && hyp(V, far) > T1 * (k < pts.length - 1 ? 1.15 : 1.0) + 2) { fit = { V, R, th }; break; }
+    let V = null, fit = null;
+    // Rin = the inside curb's radius. The bend stands far enough out that BOTH curbs turn on one full arc, even when the road is much wider than the aisle.
+    for (let Rin = RIN; Rin >= 14 && !fit; Rin -= 2) {
+      let D = 30, th = 0, sh = 0;
+      for (let i = 0; i < 40; i++) {
+        V = { x: W.x + N.x * D, y: W.y + N.y * D }; const d = { x: far.x - V.x, y: far.y - V.y }, l = Math.hypot(d.x, d.y) || 1; th = Math.acos(Math.max(-1, Math.min(1, (d.x * N.x + d.y * N.y) / l)));
+        sh = shiftOf(th); const want = th > BEND_MIN ? sq + sh + Rin * Math.tan(th / 2) : 45; D += 0.6 * (want - D); if (!(D < 400)) break;
+      }
+      const tn = Math.tan(th / 2), out = th > BEND_MIN ? D + sh - sq + hwRoad * tn : 45;
+      if (D < 400 && hyp(V, far) > out + 25) fit = { V, th, R: th > BEND_MIN ? (D - sq) / tn : 40 / Math.max(tn, 0.01) };
     }
     if (!fit) return null;
     turnR = fit.R;
     np = [W, fit.V, ...pts.slice(k)]; nv = [{}, { treatment: "arc", radius: fit.R }, ...vtx.slice(k)];
   }
-  // WHERE it narrows: on the first straight long enough for 6:1 (never round a bend); 10:1 where there is room
-  const delta = Math.abs(hwRoad - hwIn), tp = { hold: 10, len: 20 };
-  if (delta > 0.05) {
-    const rows = roadCornerRadii(np, nv, { defaultRadius: roadDefaultRadius(S, settings) }), T_ = (i) => { const r = rows.find((q) => q.i === i); return r && Number.isFinite(r.rendered) ? r.rendered * r.tanHalf : 0; };
-    let s0 = 0, best = null;
-    for (let i = 0; i + 1 < np.length; i++) {
-      const t0 = T_(i), t1 = i + 2 < np.length ? T_(i + 1) : (els0 && !S._free ? 75 : 0), len = hyp(np[i], np[i + 1]) - t0 - t1 - (i ? 3 : 10);
-      const start = s0 + (i ? 3 : 10);
-      if (len > 0 && (!best || (best.len < 6 * delta && len > best.len))) best = { hold: start, len };
-      s0 += hyp(np[i], np[i + 1]) - t0 - t1 + (t1 && i + 2 < np.length ? (() => { const r = rows.find((q) => q.i === i + 1); return 2 * r.rendered * Math.atan(r.tanHalf); })() : 0);
-    }
-    if (best) { tp.hold = best.hold; tp.len = Math.max(8, Math.min(best.len, 10 * delta)); }
+  /* WHERE it narrows. Through the bend when there is one (bendEnd). A road that comes in (nearly) straight has no bend to hide it in, so it
+   * eases over as long a run as the straight allows, up to 30 ft for every foot each curb moves. */
+  const delta = Math.abs(hwRoad - hwIn), tp = { hold: 8, len: 20 }; let bend = null;
+  const rows = roadCornerRadii(np, nv, { defaultRadius: roadDefaultRadius(S, settings) }), T_ = (i) => { const r = rows.find((q) => q.i === i); return r && Number.isFinite(r.rendered) ? r.rendered * r.tanHalf : 0; };
+  if (np.length > 2) {
+    const V = np[1], l = hyp(np[2], V), U = { x: (np[2].x - V.x) / l, y: (np[2].y - V.y) / l }, th = Math.acos(Math.max(-1, Math.min(1, U.x * N.x + U.y * N.y))), D = hyp(V, W);
+    if (th > BEND_MIN) { const sh = shiftOf(th), tn = Math.tan(th / 2), r0 = T_(1) / tn; bend = { W, N, V, U, th, d0: Math.max(sq, Math.min(D - sh - 14 * tn, D - sh - Math.max(RIN, r0 - hwRoad) * tn)) }; }
+  }
+  if (!bend) {
+    const l = hyp(np[0], np[1]), U = { x: (np[1].x - W.x) / l, y: (np[1].y - W.y) / l }, room = l - T_(1) - (np.length > 2 ? 3 : 75);
+    const th = Math.acos(Math.max(-1, Math.min(1, U.x * N.x + U.y * N.y)));
+    if (delta > 0.05 || th > 0.01) bend = { W, N, V: W, U, th, run: Math.max(20, Math.min(room, Math.max(60, 30 * delta))) };
   }
   // which side is teeGeometry's corner A? the +leftNormal(d) edge, d = out of the lot
   const nw = { x: -N.y, y: N.x }, ln = f.dirToLocal(nw), aHi = endFace ? ln.y > 0 : ln.x > 0;
-  const entry = { end: atStart ? "s" : "e", hwIn, hold: tp.hold, len: tp.len, RA: aHi ? hiR : loR, RB: aHi ? loR : hiR, face, at, turnR, targetId: T.id };
+  const entry = { end: atStart ? "s" : "e", hwIn, bend, hold: tp.hold, len: tp.len, RA: aHi ? hiR : loR, RB: aHi ? loR : hiR, face, at, turnR, targetId: T.id };
   return { ...S, pts: atStart ? np : np.reverse(), vtx: atStart ? nv : nv.reverse(), _entry: entry };
 }
 export function deriveEntries(els, settings, mode, trims) {
