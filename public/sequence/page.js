@@ -13165,6 +13165,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       return () => document.removeEventListener("planar-reveal-cell", on);
     }, []);
     const chasedSelRef = useRef7({ id: selectedId, col: selectedColIdx });
+    const chasedColsRef = useRef7(null);
     useEffect6(() => {
       const suppressSelChase = suppressSelChaseRef.current;
       suppressSelChaseRef.current = false;
@@ -13179,7 +13180,11 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (idx >= 0 && !suppressSelChase && shouldChase) {
         revealRowIdx(idx);
       }
-      revealColKey(allCols[selectedColIdx]?.k);
+      const colsKey = colOrder.join(",");
+      const colsChanged = chasedColsRef.current !== null && chasedColsRef.current !== colsKey;
+      chasedColsRef.current = colsKey;
+      const snappedByHide = selMoved && prevSel.id === selectedId && !colMasterIdxs.includes(prevSel.col);
+      if (!colsChanged && !snappedByHide) revealColKey(allCols[selectedColIdx]?.k);
     }, [selectedId, selectedColIdx, tasks]);
     const rvAnchorId = review ? tasks.find((t) => t.__rvTarget)?.id ?? tasks.find((t) => t.__rvProposed)?.id ?? null : null;
     const [rvEdit, setRvEdit] = useState7(null);
@@ -13336,6 +13341,9 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const colByK = useMemo3(() => Object.fromEntries(allCols.map((c) => [c.k, c])), [allCols]);
     const cfg = useMemo3(() => readGridCfg(proj, data), [proj?.colConfig, proj?.formulaCols, proj?.meetingBodies, proj?.tasks, data.gridColOrder, data.gridColWidths, pid]);
     const colOrder = cfg.visible;
+    useEffect6(() => {
+      chasedColsRef.current = colOrder.join(",");
+    }, [colOrder]);
     const formulaValues = useMemo3(
       () => computeFormulaValues(tasks, formulaCols, proj),
       [tasks, formulaCols, data.settings?.holidays, NOW]

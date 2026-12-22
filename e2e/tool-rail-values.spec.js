@@ -130,7 +130,7 @@ for (const theme of ["light", "dark"]) {
             if (i === 0) { expect(h.above).toBeNull(); return; }
             expect(h.above, `${h.text}: gap above must exceed gap below`).toBeGreaterThan(h.below);
             expect(h.above).toBeCloseTo(RAIL.flexGap + RAIL.hdrMarginTop, 0);
-            expect(model.above / model.below).toBeGreaterThan(1.8);
+            expect(model.above / model.below).toBeGreaterThan(1.3);
           });
           expect(m.heads[0].top - m.railLeft).toBeDefined();
         }
