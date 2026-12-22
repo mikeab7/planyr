@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { topRowChipBox, TOP_ROW_CARD_H } from "../src/workspaces/site-planner/lib/topRowChip.js";
 import { TOP_RIGHT_ROW_RESERVE_PX } from "../src/workspaces/site-planner/lib/mapChromeStack.js";
 
+// source-scan: pins that all three buttons take their box from the one helper; rendering SitePlanner whole is an e2e job
 const read = (p) => readFileSync(new URL(`../src/workspaces/site-planner/${p}`, import.meta.url), "utf8");
 
 describe("topRowChip", () => {
