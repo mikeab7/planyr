@@ -361,3 +361,5 @@ export function turnMoveDotDy(rpx) {
   if (fs < TURN_LABEL_MIN_PX) return 0;
   return Math.min(fs * 0.5 + 10, rpx * 0.6);
 }
+/** Below this paved radius on screen (px) a selected turn shows no grips, drag dot or "−" (they would pile onto one speck). */
+export const TURN_HANDLES_MIN_PX = 20;
