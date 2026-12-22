@@ -7,13 +7,13 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedCommit": "1628a8d67",
+        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
       },
       "dark": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedCommit": "1628a8d67",
+        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
       },
       "light--phone": {
         "approvedAt": "2026-12-22",
@@ -29,13 +29,13 @@
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedCommit": "1628a8d67",
+        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
       },
       "dark": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedCommit": "1628a8d67",
+        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
       },
       "light--phone": {
         "approvedAt": "2026-12-22",
@@ -51,13 +51,13 @@
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedCommit": "1628a8d67",
+        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
       },
       "dark": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedCommit": "1628a8d67",
+        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
       },
       "light--phone": {
         "approvedAt": "2026-12-22",
@@ -73,13 +73,13 @@
     "library": {
       "light": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedCommit": "1628a8d67",
+        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
       },
       "dark": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedCommit": "1628a8d67",
+        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
       },
       "light--phone": {
         "approvedAt": "2026-12-22",
