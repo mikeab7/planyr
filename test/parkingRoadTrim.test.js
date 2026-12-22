@@ -179,22 +179,56 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
       for (const k of keptCells(f, trim)) expect(overlapArea(cellRing(k), trim.drives), `rot ${rot}: stall ${k.band}:${k.k} reaches into the drive`).toBeLessThanOrEqual(0.01);
     }
   });
-  it("no planting is left where a whole stall would fit: a short group beside the drive is kept, not planted (owner 2026-12-22, \"you're not being cost efficient\")", async () => {
+  it("a row never ends in a stall against the loop drive: its last stall is planted and joins the corner beside it, and nothing else that fits a stall is planted (owner 2026-12-22, PII Walmart: \"against the loop road, there should just always be islands instead of parking spots\"; this replaces the same night's keep-every-stall rule)", async () => {
     const slopes = [bend, (x) => -30 + (x - 300) * 0.6, (x) => 150 - (x - 150) * 0.6, (x) => -30 + (x - 300) * 1.2];
-    for (const fn of slopes) for (const rot of [0, 23, 90]) for (const cfg of [undefined, { islands: { kind: "spacing", value: 8, ends: true } }]) {
+    let ends = 0;
+    for (const fn of slopes) for (const rot of [0, 23, 90]) for (const cfg of [undefined, { islands: { kind: "spacing", value: 8, ends: true } }, { islands: { kind: "perRow", value: 3, ends: true } }, { islands: { kind: "percent", value: 5, ends: false } }]) {
       const f = makeField({ ...FIELD, rot, cfg }), { net } = await netOf([f, roadThrough(f, sample(fn, -80, 560))]);
       const trim = net.parkTrims.get("F"); if (!trim?.drives?.length) continue;
-      const tag = `rot ${rot} islands ${cfg ? "on" : "off"}`;
+      const tag = `rot ${rot} islands ${cfg ? cfg.islands.kind : "off"}`;
       const lay = stallFieldLayout(f, SETTINGS), gone = new Set(trim.removed.map((q) => `${q.band}:${q.k}`));
-      const roadPts = sample(fn, -80, 560, 2000);                         // the road's centre line, local feet (sample() is in the field's frame)
+      const at = new Map(lay.cells.map((c) => [`${c.band}:${c.k}`, c]));
+      const onDrive = (c) => !!c && overlapArea(cellRing(c), trim.drives) > 0.01;
+      const restored = new Set(trim.restored || []);
+      const isKept = (c) => !!c && (c.island ? restored.has(`${c.band}:${c.k}`) : !gone.has(`${c.band}:${c.k}`));
+      for (const c of lay.cells) {
+        if (!isKept(c)) continue;
+        expect(overlapArea(cellRing(c), trim.drives), `${tag}: stall ${c.band}:${c.k} reaches into the drive`).toBeLessThanOrEqual(0.01);
+        for (const d of [-1, 1]) expect(onDrive(at.get(`${c.band}:${c.k + d}`)), `${tag}: stall ${c.band}:${c.k} ends its row against the drive`).toBe(false);
+      }
+      const roadPts = sample(fn, -80, 560, 2000);
       const clearOfRoad = (c) => roadPts.every((q) => Math.hypot(Math.max(c.x0 - q.x, 0, q.x - c.x1), Math.max(c.y0 - q.y, 0, q.y - c.y1)) > 13.5 + PARK_SETBACK_DEFAULT_FT + 0.5);
       for (const c of lay.cells) {
-        if (!gone.has(`${c.band}:${c.k}`) || !clearOfRoad(c)) continue;  // a stall the road or its keep-back takes is not wasted
-        const ring = cellRing(c), cellA = (c.x1 - c.x0) * (c.y1 - c.y0);
-        expect(overlapArea(ring, trim.islands), `${tag}: removed stall ${c.band}:${c.k} sits wholly in a planting`).toBeLessThan(cellA - 0.5);
+        if (c.island || !gone.has(`${c.band}:${c.k}`) || !clearOfRoad(c) || onDrive(c)) continue;
+        // a planted whole stall clear of the road is at a row's end (a drive-touching cell within the next few slots of its row), never one lost mid-row
+        const nearEnd = [1, 2, 3].some((j) => onDrive(at.get(`${c.band}:${c.k - j}`)) || onDrive(at.get(`${c.band}:${c.k + j}`)));
+        // …or a stall whose back-out (the aisle across its mouth) runs into the road's keep-out ("a truck backing up into it … would overhang into the street")
+        const mouth = lay.aisles.filter((a) => Math.abs(a.y0 - c.y1) < 0.01 || Math.abs(a.y1 - c.y0) < 0.01).map((a) => ({ x0: c.x0, x1: c.x1, y0: a.y0, y1: a.y1 }));
+        const backOut = !mouth.length || mouth.some((m) => !clearOfRoad(m));
+        // …or a stall with no paved aisle across its mouth (stranded beyond the drive: nothing drives up to it)
+        const stranded = mouth.every((m) => overlapArea(cellRing(m), trim.paved) < 0.5 * (m.x1 - m.x0) * (m.y1 - m.y0));
+        if (stranded) continue;
+        expect(nearEnd || backOut, `${tag}: stall ${c.band}:${c.k} was planted away from any row end`).toBe(true);
+        if (nearEnd) ends++;
       }
-      for (const k of keptCells(f, trim)) if (!k.island) expect(overlapArea(cellRing(k), trim.drives), `${tag}: stall ${k.band}:${k.k} reaches into the drive`).toBeLessThanOrEqual(0.01);
     }
+    expect(ends).toBeGreaterThan(0);
+  });
+  it("the row-end islands count toward the lot's island setting: a column of the person's islands goes back to stalls only when every row still meets it, and the count says so", async () => {
+    const fn = (x) => -30 + (x - 300) * 0.6;
+    let any = 0;
+    for (const rot of [0, 23]) for (const islands of [{ kind: "percent", value: 2, ends: false }, { kind: "perRow", value: 2, ends: false }, { kind: "spacing", value: 12, ends: true }]) {
+      const f = makeField({ ...FIELD, rot, cfg: { islands } }), road = roadThrough(f, sample(fn, -80, 560));
+      const { net } = await netOf([f, road]);
+      const trim = net.parkTrims.get("F"), clip = net.stallClips.get("F");
+      const lay = stallFieldLayout(f, SETTINGS);
+      const restored = trim.restored || [];
+      any += restored.length;
+      const removed = new Set(trim.removed.map((q) => `${q.band}:${q.k}`));
+      expect(clip.count, `${islands.kind} rot ${rot}`).toBe(lay.count - removed.size + restored.length);
+      for (const k of restored) expect(lay.cells.find((c) => `${c.band}:${c.k}` === k).island, "the person's islands never move: only one of theirs goes back").toBe(true);
+    }
+    expect(any, "some setting gave a column back").toBeGreaterThan(0);
   });
   it("the drive runs from the outermost aisle on one side to the outermost aisle on the other and turns into each (owner 2026-12-22, the loop): it never runs off the field into a dead end", async () => {
     const steep = (x) => -30 + (x - 300) * 1.2;                           // crosses the field from its top face to its bottom face
@@ -445,25 +479,27 @@ describe("primitives", () => {
 });
 
 describe("a road-trimmed field still plants a tree in each of the owner's islands (constraint #72)", () => {
-  it("islandTrees lists every kept manual island cell and none of the removed ones", async () => {
+  it("islandTrees lists the owner's kept island cells and the row-end islands, each inside the planting", async () => {
     const f = { ...makeField(FIELD), cfg: { islands: { kind: "spacing", value: 8 } } };
-    const road = roadThrough(f, sample(bend, -30, 500));
-    const { net } = await netOf([f, road]);
+    const { net } = await netOf([f, roadThrough(f, sample(bend, -30, 500))]);
     const trim = net.parkTrims.get("F");
-    expect(trim).toBeTruthy();
     const lay = stallFieldLayout(f, SETTINGS);
-    const manual = lay.cells.filter((c) => c.island);
-    expect(manual.length).toBeGreaterThan(0);
+    expect(lay.cells.some((c) => c.island)).toBe(true);
     expect(trim.islandTrees.length).toBeGreaterThan(0);
-    expect(trim.islandTrees.length).toBeLessThanOrEqual(manual.length);
     for (const t of trim.islandTrees) {
-      expect(manual.some((c) => c.x0 === t.x0 && c.y0 === t.y0 && c.x1 === t.x1 && c.y1 === t.y1)).toBe(true);
+      expect(lay.cells.some((c) => c.x0 === t.x0 && c.y0 === t.y0 && c.x1 === t.x1 && c.y1 === t.y1)).toBe(true);
       expect(inRings({ x: (t.x0 + t.x1) / 2, y: (t.y0 + t.y1) / 2 }, trim.islands)).toBe(true);
     }
   });
-  it("a trimmed field with no islands plants no trees", async () => {
+  it("a trimmed field with no islands plants a tree only in its row-end islands", async () => {
     const f = makeField(FIELD);
     const { net } = await netOf([f, roadThrough(f, sample(bend, -30, 500))]);
-    expect(net.parkTrims.get("F").islandTrees).toEqual([]);
+    const trim = net.parkTrims.get("F"), gone = new Set(trim.removed.map((q) => `${q.band}:${q.k}`));
+    const lay = stallFieldLayout(f, SETTINGS);
+    for (const t of trim.islandTrees) {
+      const c = lay.cells.find((q) => q.x0 === t.x0 && q.y0 === t.y0);
+      expect(gone.has(`${c.band}:${c.k}`)).toBe(true);
+      expect(overlapArea(cellRing(c), trim.drives)).toBeLessThanOrEqual(0.01);
+    }
   });
 });

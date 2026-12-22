@@ -932,6 +932,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     if ((cs.islands && cs.islands.size) || cs.connect) {
       clipSet = new Set(roadClip || []);
       cs.bands.forEach((b, i) => { (b.islands || cs.islands).forEach((k) => clipSet.add(`${i}:${k}`)); if (b.cross) b.cross.forEach((k) => clipSet.add(`${i}:${k}`)); });
+      if (roadTrim && roadTrim.restored) roadTrim.restored.forEach((k) => clipSet.delete(k));   // an island slot the row-end islands made spare is a stall again (lib/parkingRoadTrim.js rowEndIslands)
       if (!roadTrim) {
         const landStyle = elStyle({ type: "landscape" }, settings);
         const art = [];
@@ -960,7 +961,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
      * end walls that do not touch an island; an edge counts as an aisle mouth when an aisle of this field starts or ends on it. */
     const fronts = carBandFronts(cs, cfgOf(el).flipDepth);   // each row's open front, aisle or not (a single row fronts on the drive outside the field)
     const runEdges = (b, k0, k1) => {   // [top, right, bottom, left]: the one answer for both the plain path and a road-cut field's outline
-      const isl = b.islands || cs.islands || new Set(), fr = fronts[cs.bands.indexOf(b)];
+      const bi = cs.bands.indexOf(b), isl0 = b.islands || cs.islands || new Set(), fr = fronts[bi];
+      const back = roadTrim && roadTrim.restored && roadTrim.restored.length ? new Set(roadTrim.restored) : null;
+      const isl = { has: (k) => isl0.has(k) && !(back && back.has(`${bi}:${k}`)) };
       return [fr !== "top", !isl.has(k1 + 1), fr !== "bottom", !isl.has(k0 - 1)];
     };
     const runOutlineD = (b, i, k0, k1) => {
