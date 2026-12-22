@@ -33,7 +33,7 @@ import {
   teeGeometry, rectEdges, nearestRectEdge, polygonEdges, polygonContainsPoint, polygonDepthBehind,
   roadEdgeCrossing, polygonEdgeRunFrom, nodeJunction, roadCornerRadii,
 } from "./roadGeometry.js";
-import { isCenterlineRoad, roadCurbWidth, teeTargetPointOf, roadDefaultRadius } from "./siteGeometry.js";
+import { isCenterlineRoad, roadCurbWidth, teeTargetPointOf, roadDefaultRadius, roadDenseCenterline } from "./siteGeometry.js";
 import { roadClassOf, classReturnRadius } from "./roadClasses.js";
 
 import { DRIVE_TEE_SNAP_FT, driveTargetKindOf, drivePaveTargets, targetEdges, bestHitAgainst } from "./driveTarget.js";
@@ -302,6 +302,37 @@ export function teeNodeIndicesOf(els) {
   return nodes;
 }
 
+/** A tee whose node lies where the through road's DRAWN line (arcs at its bends) is off its stored polyline by several feet: where the side road's own axis
+ *  (from `far` through the stored node P, direction `sideDir` = P → far) meets the drawn line, with the drawn line's unit tangent there and `along` = how far
+ *  that point is from P measured toward the side road's body (negative = beyond P). null when the drawn line passes (nearly) through P: every straight case. */
+function drawnTeeNode(G, P, sideDir, settings, sharpAt) {
+  const L0 = Math.hypot(sideDir.x, sideDir.y);
+  if (!(L0 > 1e-6)) return null;
+  const u = { x: sideDir.x / L0, y: sideDir.y / L0 };
+  const dense = roadDenseCenterline(G, settings, sharpAt);
+  if (!Array.isArray(dense) || dense.length < 2) return null;
+  let nearest = Infinity;
+  for (let i = 0; i + 1 < dense.length; i++) {
+    const a = dense[i], b = dense[i + 1], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    if (!(l2 > 1e-9)) continue;
+    const t = Math.max(0, Math.min(1, ((P.x - a.x) * dx + (P.y - a.y) * dy) / l2));
+    nearest = Math.min(nearest, Math.hypot(P.x - (a.x + dx * t), P.y - (a.y + dy * t)));
+  }
+  if (!(nearest > 3)) return null;   // a few feet off is an ordinary aisle fillet the junction already copes with; the boulevard arcs are tens of feet
+  let best = null;
+  for (let i = 0; i + 1 < dense.length; i++) {
+    const a = dense[i], b = dense[i + 1], dx = b.x - a.x, dy = b.y - a.y;
+    const den = u.x * dy - u.y * dx;
+    if (Math.abs(den) < 1e-9) continue;
+    const s = ((a.x - P.x) * dy - (a.y - P.y) * dx) / den;     // along u from P
+    const t = ((a.x - P.x) * u.y - (a.y - P.y) * u.x) / den;   // along a→b
+    if (t < 0 || t > 1) continue;
+    if (!best || Math.abs(s) < Math.abs(best.s)) { const l = Math.hypot(dx, dy); best = { s, node: { x: P.x + u.x * s, y: P.y + u.y * s }, t: { x: dx / l, y: dy / l } }; }
+  }
+  if (!best || Math.abs(best.s) > 150) return null;
+  return { node: best.node, t: best.t, along: best.s };
+}
+
 export function teeJunctionsOf(els, settings) {
   const roads = (els || []).filter((x) => isCenterlineRoad(x) && !x.attachedTo);
   const out = [];
@@ -313,13 +344,26 @@ export function teeJunctionsOf(els, settings) {
       if (!hit) continue;
       const { G, gvi, pts: gPts } = hit;
       const sideRun = armStraightRun(S, ei, ei === 0 ? 1 : -1, settings, nodes.get(S.id));   // into the side road's body
-      const sideDir = { x: sideRun.far.x - P.x, y: sideRun.far.y - P.y };
+      let sideDir = { x: sideRun.far.x - P.x, y: sideRun.far.y - P.y };
+      /* 2026-12-22 (Goose Creek) — a tee landing inside a long ARC of the through road (a boulevard's 800 ft bends): the drawn line is no longer the stored
+       * polyline there (up to ~40 ft off), so a junction built at the stored point missed the pavement's edges (no returns, no opening). Build it on the DRAWN
+       * line instead: where the side road's own axis meets it, with the drawn line's tangent there. The side road keeps its own direction. */
+      const curved = drawnTeeNode(G, P, sideDir, settings, nodes.get(G.id));
       const Gel = gPts === G.pts ? G : { ...G, pts: gPts };
       // the node set is in REAL-vertex index space; a virtual splice at `gvi` shifts every real vertex from `gvi` on by one
       const gSharp = nodes.get(G.id) && gPts !== G.pts ? new Set([...nodes.get(G.id)].map((k) => (k >= gvi ? k + 1 : k))) : nodes.get(G.id);
       const backRun = armStraightRun(Gel, gvi, -1, settings, gSharp), fwdRun = armStraightRun(Gel, gvi, 1, settings, gSharp);
-      const a = backRun.far, b = fwdRun.far;
-      const din = { x: P.x - a.x, y: P.y - a.y }, dout = { x: b.x - P.x, y: b.y - P.y };  // through tangents at the vertex
+      let a = backRun.far, b = fwdRun.far;
+      let Pn = P, sideAvail = sideRun, backAvail = backRun, fwdAvail = fwdRun;
+      if (curved) {
+        Pn = curved.node;
+        const L = 40;   // the return's reach: over this the drawn arc stays within a foot of its tangent
+        a = { x: Pn.x - curved.t.x * L, y: Pn.y - curved.t.y * L }; b = { x: Pn.x + curved.t.x * L, y: Pn.y + curved.t.y * L };
+        backAvail = { dist: L, soft: L, far: a }; fwdAvail = { dist: L, soft: L, far: b };
+        sideAvail = { ...sideRun, dist: Math.max(0, sideRun.dist - curved.along), soft: Math.max(0, sideRun.soft - curved.along) };
+        sideDir = { x: sideRun.far.x - Pn.x, y: sideRun.far.y - Pn.y };
+      }
+      const din = { x: Pn.x - a.x, y: Pn.y - a.y }, dout = { x: b.x - Pn.x, y: b.y - Pn.y };  // through tangents at the vertex
       const li = Math.hypot(din.x, din.y) || 1, lo = Math.hypot(dout.x, dout.y) || 1;
       // The BISECTOR is kept ONLY for the frame the building clamp and the stripe cut work in — see
       // roadGeometry.js's nodeJunction header (B1011) for why the returns themselves are built per-arm.
@@ -333,17 +377,17 @@ export function teeJunctionsOf(els, settings) {
       const teeOverride = S.tee && S.tee.throughId === G.id ? S.tee : null;
       const R = teeOverride && teeOverride.returnR > 0 ? teeOverride.returnR : classReturnRadius(clsS);
       const flare = teeOverride && teeOverride.flare > 0 ? teeOverride.flare : 0;
-      const teeObstacle = buildingRunLimit(els, P, uT, nOpenT, R);
+      const teeObstacle = buildingRunLimit(els, Pn, uT, nOpenT, R);
       const halfG = roadOuterHalf(G), halfS = roadOuterHalf(S);
       const nj = nodeJunction({
         // The through road's own corner at this node is FLATTENED (roadJunctionVerticesOf →
         // roadDenseCenterline's `sharpAt`) so its centerline passes through the node the branch is
         // welded to — the junction has to round that corner too, so `roundOwnCorner` is always on here.
-        node: { x: P.x, y: P.y }, R, flatDeg: 178, roundOwnCorner: true,
+        node: { x: Pn.x, y: Pn.y }, R, flatDeg: 178, roundOwnCorner: true,
         arms: [
-          { dir: { x: a.x - P.x, y: a.y - P.y }, half: halfG, avail: Math.min(backRun.dist, teeObstacle.neg), soft: Math.min(backRun.soft, teeObstacle.neg), road: G.id, deep: halfG > 0.01 ? Math.min(halfG * 0.5, 12) : 0 },
-          { dir: { x: b.x - P.x, y: b.y - P.y }, half: halfG, avail: Math.min(fwdRun.dist, teeObstacle.pos), soft: Math.min(fwdRun.soft, teeObstacle.pos), road: G.id, deep: halfG > 0.01 ? Math.min(halfG * 0.5, 12) : 0 },
-          { dir: sideDir, half: halfS + Math.max(0, flare), avail: sideRun.dist, soft: sideRun.soft, road: S.id, deep: Math.max(1, Math.min(halfS * 0.5, 12)) },
+          { dir: { x: a.x - Pn.x, y: a.y - Pn.y }, half: halfG, avail: Math.min(backAvail.dist, teeObstacle.neg), soft: Math.min(backAvail.soft, teeObstacle.neg), road: G.id, deep: halfG > 0.01 ? Math.min(halfG * 0.5, 12) : 0 },
+          { dir: { x: b.x - Pn.x, y: b.y - Pn.y }, half: halfG, avail: Math.min(fwdAvail.dist, teeObstacle.pos), soft: Math.min(fwdAvail.soft, teeObstacle.pos), road: G.id, deep: halfG > 0.01 ? Math.min(halfG * 0.5, 12) : 0 },
+          { dir: sideDir, half: halfS + Math.max(0, flare), avail: sideAvail.dist, soft: sideAvail.soft, road: S.id, deep: Math.max(1, Math.min(halfS * 0.5, 12)) },
         ],
       });
       if (!nj) continue;
@@ -358,7 +402,7 @@ export function teeJunctionsOf(els, settings) {
         sideU: (() => { const L = Math.hypot(sideDir.x, sideDir.y) || 1; return { x: sideDir.x / L, y: sideDir.y / L }; })(), halfG, halfS,
         throatWidth: throughTangents.length === 2 ? Math.hypot(throughTangents[0].x - throughTangents[1].x, throughTangents[0].y - throughTangents[1].y) : 0,
       };
-      out.push({ sideId: S.id, throughId: G.id, T: { x: P.x, y: P.y }, geom });
+      out.push({ sideId: S.id, throughId: G.id, T: { x: Pn.x, y: Pn.y }, geom });
     }
   }
   return out;

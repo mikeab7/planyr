@@ -288,6 +288,31 @@ function dedupe(pts, tol = 1e-6, tags = null) {
  * be put in a key, and guessing that two callers' closures agree is exactly the kind of
  * assumption that turns a cache into a wrong answer. The one caller that uses it
  * (`fitRadiusToLegs`, in a solver loop) simply does not benefit. */
+/* 2026-12-22 (Goose Creek) — a flattened tee node that sits ON a straight stretch (collinear with its neighbours: what connecting a road to the middle of a
+ * segment splices in) draws NOTHING and must not shorten anything. Left in as a vertex it capped the legs of the bend beside it, so the boulevard's own 800 ft
+ * curve shrank by tens of feet the moment a drive was attached. Such a node is looked THROUGH: the bend's leg runs on to the next real vertex.
+ * Returns { pts, vtx, keep, dropped } (keep[j] = index into the input of output vertex j); the input untouched when nothing is dropped. */
+const PASS_THROUGH_DEG = 1;
+export function lookThroughStraightNodes(pts, vtx, sharp) {
+  const P = pts || [];
+  if (!(sharp && sharp.size) || P.length < 3) return { pts: P, vtx, keep: P.map((_, i) => i), dropped: false };
+  const keep = [];
+  for (let i = 0; i < P.length; i++) {
+    if (i > 0 && i < P.length - 1 && sharp.has(i) && P[i] && P[i - 1] && P[i + 1]) {
+      const prev = P[keep[keep.length - 1]], nxt = P[i + 1];
+      const ax = P[i].x - prev.x, ay = P[i].y - prev.y, bx = nxt.x - P[i].x, by = nxt.y - P[i].y;
+      const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+      if (la > EPS && lb > EPS) {
+        const c = Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)));
+        if ((Math.acos(c) * 180) / Math.PI < PASS_THROUGH_DEG) continue;   // collinear: not a vertex at all
+      }
+    }
+    keep.push(i);
+  }
+  if (keep.length === P.length) return { pts: P, vtx, keep, dropped: false };
+  return { pts: keep.map((i) => P[i]), vtx: Array.isArray(vtx) ? keep.map((i) => vtx[i]) : vtx, keep, dropped: true };
+}
+
 const _clCache = boundedCache(96);
 
 function centerlineKey(pts, vtx, opts) {
@@ -304,7 +329,30 @@ export function roadCenterlineTagged(pts, vtx, opts = {}) {
   return key == null ? res : _clCache.set(key, res);
 }
 
-function roadCenterlineTaggedUncached(pts, vtx, opts = {}) {
+function roadCenterlineTaggedUncached(pts, vtx0, opts = {}) {
+  const sharp0 = opts.sharpAt instanceof Set ? opts.sharpAt : new Set(Array.isArray(opts.sharpAt) ? opts.sharpAt : []);
+  const lt = lookThroughStraightNodes(pts, vtx0, sharp0);
+  const vtx = vtx0;
+  if (lt.dropped) {
+    const mapped = new Set(); lt.keep.forEach((orig, j) => { if (sharp0.has(orig)) mapped.add(j); });
+    const r = roadCenterlineTaggedUncached(lt.pts, lt.vtx, { ...opts, sharpAt: mapped });
+    const dense = r.dense.slice(), own = r.segOwn.map((k) => (k >= 0 && k < lt.keep.length ? lt.keep[k] : k));
+    /* a dropped node that still lies ON the drawn line stays a point of it (the dense line is what it was); one the bend's arc has moved off the line is simply gone */
+    const gone = (pts || []).map((_, i) => i).filter((i) => !lt.keep.includes(i));
+    for (const gi of gone) {
+      const q = pts[gi];
+      for (let k = 0; k + 1 < dense.length; k++) {
+        const a = dense[k], b = dense[k + 1], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+        if (!(l2 > 1e-12)) continue;
+        const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2;
+        if (t <= 1e-6 || t >= 1 - 1e-6) continue;
+        if (Math.hypot(a.x + dx * t - q.x, a.y + dy * t - q.y) > 0.5) continue;
+        dense.splice(k + 1, 0, { x: q.x, y: q.y }); own.splice(k + 1, 0, own[k]);
+        break;
+      }
+    }
+    return { dense, segOwn: own };
+  }
   const clean = [], keep = [];                       // `keep[j]` = the ORIGINAL index of clean[j]
   (pts || []).forEach((p, i) => { if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) { clean.push(p); keep.push(i); } });
   if (clean.length < 2) return { dense: clean.map((p) => ({ x: p.x, y: p.y })), segOwn: [] };
@@ -979,8 +1027,15 @@ export function fixRoadRadii(pts, vtx, threshold, opts = {}) {
  *   limited   — true when the leg length forced `rendered` below `requested`.
  * A `smooth` vertex has no circular radius, so it reports rendered: null and never flags. */
 export function roadCornerRadii(pts, vtx, opts = {}) {
-  const P = Array.isArray(pts) ? pts : [];
-  if (P.length < 3) return [];
+  const P0 = Array.isArray(pts) ? pts : [];
+  if (P0.length < 3) return [];
+  const sharp0 = opts.sharpAt instanceof Set ? opts.sharpAt : new Set(Array.isArray(opts.sharpAt) ? opts.sharpAt : []);
+  const lt = lookThroughStraightNodes(P0, vtx, sharp0);
+  if (lt.dropped) {   // the bend's legs run through a straight tee node: measure without it, report in the caller's own indices
+    const mapped = new Set(); lt.keep.forEach((orig, j) => { if (sharp0.has(orig)) mapped.add(j); });
+    return roadCornerRadii(lt.pts, lt.vtx, { ...opts, sharpAt: mapped }).map((r) => ({ ...r, i: lt.keep[r.i] }));
+  }
+  const P = P0;
   const fallback = opts.defaultRadius > 0 ? opts.defaultRadius : DEFAULT_ARC_RADIUS;
   const P_LEN = P.length;
   const sharp = opts.sharpAt instanceof Set ? opts.sharpAt : new Set(Array.isArray(opts.sharpAt) ? opts.sharpAt : []);
