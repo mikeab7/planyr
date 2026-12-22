@@ -681,7 +681,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const [exportMenu, setExportMenu] = useState(false);   // Export ▾ dropdown open
   // B2671311 (G2) — the print/compose state cells, phase 1 of the two-phase hook in lib/usePrintCompose.js (handlers + effects: phase 2, further down).
   const {
-    printMode, setPrintMode, printFrame, setPrintFrame, printPaper, setPrintPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, setPrintMapLayers, exportingPDF, setExportingPDF, composeMode, setComposeMode, printScale, setPrintScale, fitWarning, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, composeBoxIn, setComposeBoxIn, composePreviewUrl, setComposePreviewUrl, composePreviewLoading, setComposePreviewLoading, composeDownloading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef,
+    printMode, setPrintMode, printMemoRestored, setPrintMemoRestored, printFrame, setPrintFrame, printPaper, setPrintPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, setPrintMapLayers, exportingPDF, setExportingPDF, composeMode, setComposeMode, printScale, setPrintScale, fitWarning, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, composeBoxIn, setComposeBoxIn, composePreviewUrl, setComposePreviewUrl, composePreviewLoading, setComposePreviewLoading, composeDownloading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef,
   } = usePrintState();
   const [planMenu, setPlanMenu] = useState(false);       // header Plan ▾ dropdown open
   /* B1469872 — this project's own "Recently deleted" plans: siblings soft-deleted from THIS group
@@ -15834,9 +15834,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
 
   /* ------------ print-frame placement + the compose screen (phase 2 of the print hook; see lib/usePrintCompose.js) ------------ */
   const {
-    printAspectRef, printAspect, refreshPrintAspect, fitFrame, enterPrintMode, overlayPrintable, mapLayersPrintable, buildingsTablePrintable, startPrintMove, startPrintResize, recomputeCompose, composeKey, composeTodayStamp, enterCompose, setPrintOrientTouched, setPrintFitToFramePageTouched, setPrintScaleTouched, exitToReposition, cancelPrint, flattenMarkupsPref, doPrint,
+    printAspectRef, printAspect, refreshPrintAspect, fitFrame, enterPrintMode, resetToAutoFrame, overlayPrintable, mapLayersPrintable, buildingsTablePrintable, startPrintMove, startPrintResize, recomputeCompose, composeKey, composeTodayStamp, enterCompose, setPrintOrientTouched, setPrintFitToFramePageTouched, setPrintScaleTouched, exitToReposition, cancelPrint, flattenMarkupsPref, doPrint,
   } = usePrintHandlers({
-    setPrintMode, printFrame, setPrintFrame, printPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, composeMode, setComposeMode, printScale, setPrintScale, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, setComposeBoxIn, setComposePreviewUrl, setComposePreviewLoading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef,
+    setPrintPaper, printMemoRestored, setPrintMemoRestored, setPrintMode, printFrame, setPrintFrame, printPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, composeMode, setComposeMode, printScale, setPrintScale, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, setComposeBoxIn, setComposePreviewUrl, setComposePreviewLoading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef,
     devExtent, drag, els, exportPDF, loadExportSheet, overlays, p2f, getP2fStatic: () => p2fStatic, printMetricPairs, printSeedExtent, printStormwaterBars,
     setExportMenu, setSel, setSettings, settings, sheetOverlays, showAerial, size, startGate, svgRef, withExportSheet,
   });
@@ -23743,6 +23743,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               ) : (
                 <span style={{ fontSize: 11.5, color: PAL.muted }}>drag to move, corners to resize</span>
               )}
+              {printMemoRestored && <button style={{ ...chip }} onClick={resetToAutoFrame} title="This box is where you placed it for your last PDF. Click to start from the automatic fit instead.">Last box · Reset to auto fit</button>}
               <button style={{ ...btn(true), padding: "6px 14px" }} onClick={enterCompose} title="Choose the sheet, scale and what's on it">Continue ➜</button>
               <button style={{ ...chip }} onClick={cancelPrint}>Cancel</button>
             </div>
