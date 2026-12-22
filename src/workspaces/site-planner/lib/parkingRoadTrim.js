@@ -300,6 +300,9 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
   const cellArea = (c) => (c.x1 - c.x0) * (c.y1 - c.y0) || 1;
 
   const keepOuts = [], back = parkSetbackFor(el, settings);
+  /* A connected lot's own end drives and cross aisles hold no stall cells, so a road that only reaches one of them (Goose Creek PIII: the angled drive clips the
+   * looped lot's corner) must be looked for there too; otherwise the lot is painted straight under the road. Measured against one stall's area, like a stall. */
+  const drivesP = lay.connect ? lay.connect.crosses.map((c) => toPath(rectRing(c.x0, c.y0, c.x1, c.y1))) : [];
   const touched = new Set();
   for (const r of roads || []) {
     if (!r || r.type !== "road" || !Array.isArray(r.pts) || r.pts.length < 2 || r.attachedTo) continue;
@@ -323,6 +326,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
       if (fr > (back > 0 ? TRIM_TOUCH_FRACTION : TRIM_CUT_FRACTION)) cuts = true;
       if (fr > TRIM_TOUCH_FRACTION) hits.push(`${c.band}:${c.k}`);
     }
+    if (!cuts && drivesP.length && areaOf(meet(drivesP, kp)) > (back > 0 ? TRIM_TOUCH_FRACTION : TRIM_CUT_FRACTION) * cellArea(lay.cells[0])) cuts = true;
     if (!cuts) continue;
     keepOuts.push({ roadId: r.id, paths: kp });
     hits.forEach((k) => touched.add(k));
