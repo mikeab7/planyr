@@ -204,6 +204,12 @@ export const SEL_OUTLINE_GAP_PX = 4;
 // Owner 2026-12-16 on the as-built mockup: "make it like 30% heavier" (1.5 → 2), then after seeing it live:
 // "do another 30% heavier" (2 → 2.6).
 export const SEL_OUTLINE_W = 2.6;
+// Constraint #84 (owner, 2026-12-22, "Ship blue tint") — everything selected is tinted light blue inside a blue line with a
+// white edge (components/SelectionHighlight.jsx); a lot takes a fainter tint, a locked thing grey dashes and no tint.
+export const SEL_CASING = "#ffffff";
+export const SEL_HELD = "#4b5563";
+export const SEL_TINT = 0.26;
+export const SEL_TINT_LOT = 0.1;
 // B617 — hold a line's on-screen weight CONSTANT RELATIVE TO THE DRAWING across zoom. A stroke drawn
 // in fixed screen px balloons on zoom-out (the geometry shrinks but the stroke doesn't) and hairlines
 // on zoom-in. Multiplying the base weight by the SAME zoom factor the callouts use (zk = view.ppf /

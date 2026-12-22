@@ -58,6 +58,9 @@ export function selectableRefs(plan, { box = null, hidden = null, bboxOf, callou
   ];
 }
 
+/** Does a lock hold this element? The BUILDING's lock speaks for everything attached to it. */
+export const elHeld = (el, byId) => !!(el && (el.locked || (el.attachedTo && byId.get(el.attachedTo)?.locked)));
+
 /**
  * The ids a move of `refs` really carries, per kind, with every locked item left where it is.
  *
@@ -82,7 +85,7 @@ export function movableSet(refs, plan) {
       const el = byId.get(ref.id);
       if (!el) continue;
       const root = (el.attachedTo && byId.get(el.attachedTo)) || el;
-      if (el.locked || root.locked) { out.locked++; continue; }
+      if (elHeld(el, byId)) { out.locked++; continue; }
       out.count++;
       [root.id, ...(bonded.get(root.id) || [])].forEach((id) => out.els.add(id));
       continue;
