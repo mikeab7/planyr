@@ -24,7 +24,8 @@ export function inkShare(img, a, b, across, reach = 2, minDrop = 6) {
 /* How dark the line between a row and its truck court prints, 0 (invisible) to 1 (as dark as a stall line). "Barely there" is constraint #73.
  * `edge` = [{ on, paved, out }] in image pixels: a point on the shared edge mid-stall, bare paving, and a point one foot past the edge (the search direction). */
 export function edgeShade(img, edge, lines, reach = 6) {
-  const stall = Math.min(...lines.map((l) => lum(img, (l.a.x + l.b.x) / 2, (l.a.y + l.b.y) / 2)));
+  // a stall line's own ink: the darkest pixel within 2 of its middle (one exact pixel can land beside a hairline)
+  const stall = Math.min(...lines.flatMap((l) => [-2, -1, 0, 1, 2].flatMap((i) => [-2, -1, 0, 1, 2].map((j) => lum(img, (l.a.x + l.b.x) / 2 + i, (l.a.y + l.b.y) / 2 + j)))));
   return Math.max(0, ...edge.map((e) => {
     const L = Math.hypot(e.out.x - e.on.x, e.out.y - e.on.y), u = { x: (e.out.x - e.on.x) / L, y: (e.out.y - e.on.y) / L }, ground = lum(img, e.paved.x, e.paved.y);
     let dark = 255;
@@ -49,7 +50,7 @@ export async function mountStalls(page, svg, rows, focus = null) {
       const rect = g.querySelector("rect"), m = rect.getScreenCTM(), x0 = +rect.getAttribute("x"), y0 = +rect.getAttribute("y"), k = +rect.getAttribute("width") / r.w;
       const at = (fx, fy) => { const p = new DOMPoint(x0 + fx * k, y0 + fy * k).matrixTransform(m); return { x: p.x, y: p.y }; };
       return { at, lines: r.ks.flatMap((n) => r.bands.map((b) => { const a = at(n * r.tw, b.y), e = at(n * r.tw, b.y + b.depth), q = at((n + 0.25) * r.tw, b.y); return { k: n, a, b: e, across: { x: q.x - a.x, y: q.y - a.y } }; })),
-        edge: r.court == null ? [] : [0, ...r.ks].map((n) => ({ on: at((n + 0.5) * r.tw, r.court), paved: at((n + 0.5) * r.tw, r.h / 2), out: at((n + 0.5) * r.tw, r.court ? r.court + 1 : -1) })) };
+        edge: r.court == null ? [] : [0, ...r.ks].map((n) => ({ on: at((n + 0.5) * r.tw, r.court), paved: at((n + 0.5) * r.tw, r.bands[0].y + r.bands[0].depth / 2), out: at((n + 0.5) * r.tw, r.court ? r.court + 1 : -1) })) };
     };
     if (focus) {
       const r = rows.find((x) => x.id === focus), p = place(r); if (!p) return null;

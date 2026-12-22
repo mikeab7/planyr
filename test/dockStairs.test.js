@@ -219,7 +219,7 @@ describe("dock marks on the canvas and in the editable PDF", () => {
       ...els.map((el) => createElement(ElDimNode, { key: `dim-${el.id}`, el, f2p, isSel: false, tool: "select", settings, H, nb: nb.get(el.id), dimHidden: false, lf: null }))));
     expect(svg).toContain('data-el-dim-pass="c1"'); // precondition: the court really has a late dimension
     const r = extractMarkupAnnotations(svgToFake(svg), { markups: [], els, f2p: (p) => p });
-    expect(r.descriptors.map((d) => `${d.family}:${d.id}`)).toEqual(["element:c1", "building:b1", "dock-doors:b1"]);
+    expect(r.descriptors.map((d) => `${d.family}:${d.id}`)).toEqual(["element:c1", "building:b1", "dock-doors:b1", "dimension:b1", "dimension:c1"]);
     expect(r.flattened).toEqual([]);
   });
   it("becomes a 'Dock doors' Stamp, after the building, never flattening anything", () => {
