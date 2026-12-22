@@ -21,6 +21,7 @@ import ClipperLib from "clipper-lib";
 import { flattenTree, unionBox } from "./pdfAnnotations.js";
 import { bumpOutsOf, buildingOutlineRing } from "./buildingOutline.js";
 import { calloutStyle } from "./calloutStyle.js";
+import { isParkAisle } from "./parkAisle.js";
 
 /** Parse `style="a: b; c: d"` into a plain object (property names kebab-cased). */
 function parseStyle(text) {
@@ -214,7 +215,7 @@ function drawnOutline(node, root) {
 export function elementSubject(el) {
   if (!el) return "Site element";
   if (el.type === "building") return "Building";
-  if (el.type === "paving") return el.truckCourt || el.wallCourt ? "Truck court" : "Paving";
+  if (el.type === "paving") return el.truckCourt || el.wallCourt ? "Truck court" : isParkAisle(el) ? "Drive aisle" : "Paving";
   const W = { pond: "Detention pond", road: "Road", parking: "Car parking", trailer: "Trailer parking", sidewalk: "Sidewalk", landscape: "Landscape", driveInRamp: "Drive-in ramp" };
   return W[el.type] || String(el.type || "Site element").replace(/^./, (c) => c.toUpperCase());
 }

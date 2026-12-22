@@ -23,6 +23,7 @@
  */
 import { carStalls } from "./siteGeometry.js";
 import { pointInRing as pointInPoly } from "./ringMath.js";
+import { joinSplitFields, sliceClip, sliceTrim } from "./parkStack.js";
 import { slotX0, slotX1 } from "./parkingConnect.js";
 import { roadTrimOf, connectTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
 
@@ -140,7 +141,7 @@ export function driveCorridorsOf(el, settings, junctions) {
   if (!L || !L.bands.length) return [];
   const f = rectFrame(el), out = [];
   for (const j of junctions || []) {
-    if (!j || j.targetId !== el.id || (j.geom && j.geom.skim)) continue;
+    if (!j || (j.fieldId || j.targetId) !== el.id || (j.geom && j.geom.skim)) continue;
     const J = f.toLocal(j.junctionPt);
     const d = f.dirToLocal({ x: -j.sideU.x, y: -j.sideU.y });              // into the field, local
     const top = Math.abs(J.y) <= ROW_FACE_TOL_FT && d.y > 0, bottom = Math.abs(J.y - el.h) <= ROW_FACE_TOL_FT && d.y < 0;
@@ -277,11 +278,15 @@ export function perimeterMouthsOf(el, settings, roads, halfOf) {
  * Returns Map<fieldId, { clip (stallClipOf | null), through:[{roadId,removed}], perimeter:[{a,b,roadId}] }> for the fields where something happens. */
 export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfOf, isHidden, rowOf }) {
   const out = new Map();
-  for (const T of els || []) {
+  /* A split field is asked as the one field it was (lib/parkStack.js), and every piece gets its own share of the answer: a row its stalls, a row or an aisle its
+   * part of the road-traced edge. `out.runs` keeps the whole field's answer for the parts that belong to no single piece (the pad cut, the mouths). */
+  const J = joinSplitFields(els, settings);
+  out.runs = new Map();
+  for (const T of J.els || []) {
     if (isHidden && isHidden(T)) continue;
     /* NEW-1 (2026-11-24) — a road that CUTS a car or trailer field trims it to the road (lib/parkingRoadTrim.js): whole stalls only, the edge traces the road,
      * a drive along the road where the road cuts the aisles (2026-12-21, option B). Its dropped stalls join the clip below, so the count, the drawing and the Yield read one answer. */
-    const mine = (junctions || []).filter((dj) => dj.targetId === T.id);
+    const mine = (junctions || []).filter((dj) => (dj.fieldId || dj.targetId) === T.id);
     /* a lot whose aisles CONNECT (lib/parkingConnect.js) is paved by the same rings whether or not a road trims it; a drive that enters through a planted corner opens it */
     const joined = isRectParking(T) && T.cfg && T.cfg.connect;
     const openings = joined && mine.length ? driveCorridorsOf(T, settings, mine).map((c) => c.ring) : [];
@@ -299,7 +304,12 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     const perimeter = perimeterMouthsOf(T, settings, roads, halfOf);
     if (!js.length && !through.length && !perimeter.length && !trim) continue;
     const extra = trim ? [{ removed: trim.removed }] : [];
-    out.set(T.id, { clip: js.length || through.length || trim ? stallClipOf(T, settings, js, [...through, ...extra]) : null, through, perimeter, trim });
+    const ans = { clip: js.length || through.length || trim ? stallClipOf(T, settings, js, [...through, ...extra]) : null, through, perimeter, trim };
+    const run = J.runs.get(T.id);
+    if (!run) { out.set(T.id, ans); continue; }
+    out.runs.set(T.id, { ...ans, field: T, members: run.members });
+    const L = stallLayoutOf(T, settings), perBand = L.bands.length ? L.count / L.bands.length : 0;
+    for (const m of run.members) out.set(m.id, { clip: m.bandN ? sliceClip(ans.clip, m, perBand, L) : null, through: [], perimeter: [], trim: sliceTrim(trim, m, T.w) });
   }
   return out;
 }

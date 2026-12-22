@@ -24,6 +24,7 @@ import { driveJunctionsOf } from "./roadJunctions.js";
 import { fieldInsidesOf, effectiveStallCount, isRectParking } from "./parkingApproach.js";
 import { isRectStallField, rowRingOf } from "./parkingRoadTrim.js";
 import { elHidden } from "./contentVisibility.js";
+import { isParkAisle } from "./parkAisle.js";
 import {
   SQFT_PER_ACRE, polyArea, ringOf, carStalls, roadStripRing, trailerStalls, estStalls, estTrailers,
   curbAreaOf, isCenterlineRoad, roadImperviousArea, roadJunctionVerticesOf, roundaboutsForSite,
@@ -83,7 +84,7 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
         if (Math.abs((horiz ? e.w : e.h) - DOGEAR_W) > 0.5 || Math.abs((horiz ? e.h : e.w) - DOGEAR_D) > 0.5) bumpsUniform = false;
       }
     }
-    else if (e.type === "paving") { const cv = pavingCarveOf(e, els); paving += Math.max(0, a - (cv ? cv.area : 0)) + curb; }   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
+    else if (e.type === "paving") { const cv = pavingCarveOf(e, els); const tr = isParkAisle(e) && fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).trim; paving += Math.max(0, (tr ? tr.pavedArea : a) - (cv ? cv.area : 0)) + curb; }   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
     else if (e.type === "sidewalk" || e.type === "road") paving += a + curb;
     /* NEW-1 (2026-11-24) — a field a road trims (lib/parkingRoadTrim.js) is paved only where its pavement is drawn: its islands are landscape, the part under
      * the road is the road's. */
