@@ -272,6 +272,7 @@ were split out of this file.
 84. **(2026-12-22) Selected = blue tint (no fill = outline only), joined; locked = grey dashes.** <!--constraint:84-->
 85. **(2026-12-22) Building labels: name in CAPS leads, one letter size per plan.** <!--constraint:85-->
 86. **(2026-12-22) Bump-outs draw as part of their building.** <!--constraint:86-->
+87. **(2026-12-22) Truck turns: drag the circle; paving follows.** <!--constraint:87-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).
@@ -288,30 +289,12 @@ real-world coordinate system, so work flows between them (a parsed deed lands on
 planner's map; an engineer's drawing overlays the planner's layout).
 
 ## Architecture
-- **One product, multiple workspaces.** Each workspace is its own folder/module. The
-  app shell switches between them; you do not run two separate apps.
-- **Lazy-loaded workspaces.** A workspace's code loads only when opened, so Document
-  Review never slows the Site Planner (separate lazy chunks).
-- **Shared coordinate spine.** One real-world coordinate system underpins everything:
-  **EPSG:2278 — NAD83 / Texas State Plane, South Central zone, US survey feet**
-  (correct for the Houston/Katy area). This is what lets a deed polygon, an overlay,
-  and the site layout all live in the same space. `src/shared/coordinates/` now has a
-  **real EPSG:2278 ↔ WGS84 projection** (`projectToGrid`/`gridToProject`, Lambert
-  Conformal Conic, validated vs pyproj <1e-4°); its first consumer is the **layer
-  coverage engine** (B283), which reprojects each GIS service's published extent to
-  test whether its data reaches the view. This is a **read-only screening use** — the
-  Site Planner still keeps its own per-site feet frame for drawn geometry; grow the
-  shared grid additively, not via a big-bang planner rewrite.
-- **Document Review layer model.** The imported drawing is an **immutable backdrop**
-  (a fixed background, never altered). The user's measurements, markups, test-fit
-  massing, and parsed polygons live on **editable layers stacked over it.** "Editing
-  CAD" here means building your own analysis layer over the engineer's drawing —
-  never altering or writing back their geometry.
-- **Heavy work off the main thread.** CAD/PDF parsing and large geometry ops belong
-  in **Web Workers** (background threads) so the UI never freezes.
-- **Monorepo.** One repository (`planyr`), a folder per workspace, plus a
-  walled-off `/server`. Repo count buys nothing on performance; isolation comes from
-  module boundaries + lazy-loading inside the one repo.
+- **One product, multiple workspaces.** Each workspace is its own folder/module. The app shell switches between them; you do not run two separate apps.
+- **Lazy-loaded workspaces.** A workspace's code loads only when opened, so Document Review never slows the Site Planner (separate lazy chunks).
+- **Shared coordinate spine.** One real-world coordinate system underpins everything: **EPSG:2278 — NAD83 / Texas State Plane, South Central zone, US survey feet** (correct for the Houston/Katy area). This is what lets a deed polygon, an overlay, and the site layout all live in the same space. `src/shared/coordinates/` now has a **real EPSG:2278 ↔ WGS84 projection** (`projectToGrid`/`gridToProject`, Lambert Conformal Conic, validated vs pyproj <1e-4°); its first consumer is the **layer coverage engine** (B283), which reprojects each GIS service's published extent to test whether its data reaches the view. This is a **read-only screening use** — the Site Planner still keeps its own per-site feet frame for drawn geometry; grow the shared grid additively, not via a big-bang planner rewrite.
+- **Document Review layer model.** The imported drawing is an **immutable backdrop** (a fixed background, never altered). The user's measurements, markups, test-fit massing, and parsed polygons live on **editable layers stacked over it.** "Editing CAD" here means building your own analysis layer over the engineer's drawing — never altering or writing back their geometry.
+- **Heavy work off the main thread.** CAD/PDF parsing and large geometry ops belong in **Web Workers** (background threads) so the UI never freezes.
+- **Monorepo.** One repository (`planyr`), a folder per workspace, plus a walled-off `/server`. Repo count buys nothing on performance; isolation comes from module boundaries + lazy-loading inside the one repo.
 
 ## Repository layout
 ```
@@ -319,7 +302,7 @@ src/
   main.jsx
   index.css
   app/
-    Shell.jsx             # shell: lazy workspace registry + header switcher
+    Shell.jsx # shell: lazy workspace registry + header switcher
   workspaces/
     site-planner/
       SitePlannerApp.jsx
@@ -327,8 +310,8 @@ src/
     doc-review/
       DocReview.jsx
   shared/
-    coordinates/          # EPSG:2278 projection (see Architecture)
-server/                   # server-side code (see "Two backends")
+    coordinates/ # EPSG:2278 projection (see Architecture)
+server/ # server-side code (see "Two backends")
 ```
 - Build command: `npm run build` → output `dist/`. Dev: `npm run dev`.
 - `vite.config` has `base: "./"` (for the GitHub Pages subpath); works unchanged at a

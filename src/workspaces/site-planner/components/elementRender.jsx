@@ -1412,6 +1412,56 @@ export const DockMarksNode = memo(function DockMarksNode({ el, f2p, settings, nb
   return renderDockMarks(el, f2p, settings, nb, lf);
 });
 
+/* ---- TruckTurnNode — a truck turnaround at a truck court's end (owner 2026-12-22, round 3; lib/truckTurn.js owns the geometry) ----
+ * Paving in the court's own colour over everything it covers (the trailer stalls under it drop out of the counts), a grey curb where it meets open
+ * ground, the dashed truck circle with a diameter line, and ONE label: "130′ TRUCK TURN" (owner: "We just need the 130-foot truck turn label", no WB-67).
+ * Its feature key is the COURT's (`el:<courtId>`): it is part of the court, so a press selects / drags the court's turn, a right-click is the court's menu.
+ * Drawn in its own pass after the element stack (before the dock marks), so it covers the trailer row it reaches over. Plain paths only (no SVG mask), so
+ * the printed sheet and the editable PDF carry exactly what the screen shows; the flags and grips are review chrome (data-export="skip"). */
+const TURN_CURB_INK = "#8a9096", TURN_RING_INK = "#3b4148", TURN_TEXT_INK = "#22272d";
+export const TruckTurnNode = memo(function TruckTurnNode({ court, idx, g, f2p, settings, ppf, lf, isSel, flags, tool, onDown, onCtx }) {
+  const st = elStyle(court, settings);
+  const sheet = !!(lf && lf.sheet), lfK = lf && lf.k > 0 ? lf.k : 1;
+  const ringD = (rings) => rings.map((r) => "M" + r.map((q) => { const P = f2p(q); return `${P.x.toFixed(2)},${P.y.toFixed(2)}`; }).join("L") + "Z").join("");
+  const runD = (runs) => runs.map((r) => "M" + r.map((q) => { const P = f2p(q); return `${P.x.toFixed(2)},${P.y.toFixed(2)}`; }).join("L")).join("");
+  const c = f2p(g.center), rpx = g.r * ppf, Rpx = g.R * ppf;
+  // the curb shows OUTSIDE the paving only (the fill paints over the inner half of the stroke), so the stroke is twice the curb it shows
+  const curbW = Math.max(sheet ? 0.5 * lfK : 1.5, ISLAND_CURB_FT * 1.5 * ppf);
+  const dash = sheet ? `${6 * ppf} ${4 * ppf}` : `${Math.max(4, 6 * ppf)} ${Math.max(3, 4 * ppf)}`;
+  const ringW = Math.max(sheet ? 0.35 * lfK : 0.8, 0.35 * ppf);
+  const A = f2p(g.diam[0]), B = f2p(g.diam[1]);
+  const fs = Math.min(13 * (sheet ? lfK : 1), rpx * 0.15);
+  const showLabel = fs >= (sheet ? 1.2 : 6.5);
+  const flagged = flags && flags.length > 0;
+  const cursor = tool === "select" ? (isSel && !court.locked ? "move" : "pointer") : "crosshair";
+  return (
+    <g data-truck-turn={`${court.id}:${idx}`} data-feature={`el:${court.id}`} style={{ cursor }}
+      onPointerDown={(e) => onDown && onDown(e, court.id, idx, "move")}
+      onContextMenu={(e) => { if (onCtx) onCtx(e, court.id); }}>
+      {flagged && <path data-export="skip" d={runD(g.curbs)} fill="none" stroke="var(--danger)" strokeWidth={curbW * 2 + 4} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
+      {g.curbs.length > 0 && <path data-turn-curb="1" d={runD(g.curbs)} fill="none" stroke={TURN_CURB_INK} strokeWidth={curbW * 2} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
+      {g.fillRings.length > 0 && <path data-turn-fill="1" d={ringD(g.fillRings)} fill={st.fill} fillOpacity={st.fillOpacity} fillRule="nonzero" stroke="none" />}
+      {/* the part over the court itself only catches the press (the court already paints it) */}
+      <path d={ringD(g.pave)} fill="transparent" stroke="none" data-export="skip" />
+      <circle data-turn-ring="1" cx={c.x} cy={c.y} r={rpx} fill="none" stroke={TURN_RING_INK} strokeWidth={ringW} strokeDasharray={dash} pointerEvents="none" />
+      {rpx > 22 && (() => {
+        // the diameter line, broken where it passes through the label so the words read clean
+        const ux = (B.x - A.x) / (2 * rpx || 1), uy = (B.y - A.y) / (2 * rpx || 1), gap = showLabel ? Math.min(rpx * 0.9, fs * 2.2) : 0;
+        const d = gap ? `M${A.x},${A.y}L${c.x - ux * gap},${c.y - uy * gap}M${c.x + ux * gap},${c.y + uy * gap}L${B.x},${B.y}` : `M${A.x},${A.y}L${B.x},${B.y}`;
+        return <path data-turn-diameter="1" d={d} fill="none" stroke={TURN_RING_INK} strokeWidth={Math.max(sheet ? 0.25 * lfK : 0.6, 0.25 * ppf)} pointerEvents="none" />;
+      })()}
+      {showLabel && (
+        <text data-turn-label="1" x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" fontSize={fs} fontWeight={700} fill={TURN_TEXT_INK}
+          style={{ letterSpacing: "0.04em", paintOrder: "stroke", stroke: st.fill, strokeWidth: fs * 0.28, strokeLinejoin: "round" }} pointerEvents="none">{`${Math.round(g.r * 2)}′ TRUCK TURN`}</text>
+      )}
+      {flagged && (
+        <text data-export="skip" data-turn-flag="1" x={c.x} y={c.y + Rpx + 14} textAnchor="middle" dominantBaseline="central" pointerEvents="none"
+          style={{ fontSize: 11, fontWeight: 700, fill: "var(--danger-text)", paintOrder: "stroke", stroke: "var(--surface-raised)", strokeWidth: 3, strokeLinejoin: "round" }}>{flags.map((f) => f.what).join(" · ")}</text>
+      )}
+    </g>
+  );
+});
+
 /* The plan-view island tree (owner, 2026-12-18: "make the trees look more like trees … I just want a different default tree"): ONE tree for everyone,
  * a lobed canopy with a trunk dot, the classic landscape-plan symbol. Not an option and not a setting. */
 function islandTree(cx, cy, r, key, trunkMin = 0.7) {

@@ -21,6 +21,7 @@
  * or misregistered geometry.
  */
 
+import { allTurns } from "./truckTurn.js";
 import { elStyle, elToRingFeet, byZ, TYPE, toHex6 } from "./planStyle.js";
 import { sortElsForPaint } from "./trailerOverRoads.js"; // NEW-1 (2026-11-05) — trailer parking always draws above roads, same as the canvas
 import { isBuilding, buildingNumbers } from "./siteModel.js";
@@ -275,6 +276,12 @@ export function siteToFeatures(model, project, opts = {}) {
       }
     }
   });
+
+  // Truck turnarounds (lib/truckTurn.js): the NEW paving each lays outside its court (court colour), under "Truck turn".
+  for (const t of allTurns(els)) {
+    const st = elStyle(t.court, settings);
+    t.g.fillRings.filter((r) => r.length >= 3).forEach((r) => features.push({ geom: "polygon", name: `${Math.round(t.g.r * 2)}′ truck turn`, folder: F("Truck turn"), rings: [projClosed(r)], style: { line: st.stroke, fill: st.fill, fillOpacity: Math.min(0.92, st.fillOpacity ?? 1), lineOpacity: st.strokeOpacity ?? 1, lineWidth: st.strokeWidthSet ?? 2 } }));
+  }
 
   // Dimension lines — optional, default OFF (they clutter a 3D walkthrough).
   if (includeDimensions) {
