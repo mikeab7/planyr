@@ -263,10 +263,14 @@ describe("NEW-3 — every element panel takes layout A's control rules", () => {
     const body = SP.slice(SP.indexOf("const renderElAppearance = () => ("), SP.indexOf("const trailerStallsNode"));
     expect(body).toMatch(/<StdSubLabel section="appearance">Appearance<\/StdSubLabel>\s*<PairedFieldHead left="Outline" right="Fill" \/>/);
   });
-  it("the car-parking spec sheet's headings are Size & position and Appearance (and tagged as sections)", () => {
-    expect(SP).toMatch(/specHead\("Size & position"\)/);
-    expect(SP).toMatch(/specHead\("Appearance", \[/);
-    expect(SP).toMatch(/data-panel-section=\{label === "Appearance" \? "appearance" : label === "Size & position" \? "size" : undefined\}/);
+  it("the car-parking panel is its own approved layout (2026-12-22, #82): Stalls · Overall · Appearance, tagged as sections", () => {
+    const CP = read("../src/workspaces/site-planner/components/CarParkingPanel.jsx");
+    expect(SP).toMatch(/<CarParkingPanel\b/);
+    expect(CP).toMatch(/<Head section="stalls"[\s\S]*?>Stalls<\/Head>/);
+    expect(CP).toMatch(/<Head section="size">Overall<\/Head>/);
+    expect(CP).toMatch(/<Head section="appearance"[\s\S]*?>Appearance<\/Head>/);
+    expect(CP.indexOf('section="stalls"')).toBeLessThan(CP.indexOf('section="size"'));
+    expect(CP.indexOf('section="size"')).toBeLessThan(CP.indexOf('section="appearance"'));
   });
   it("the easement and deed panels use Appearance / Size & position, a typed % box (never a slider) and right-aligned pattern selects", () => {
     // G5b: the easement block is the EasementInspector component now.

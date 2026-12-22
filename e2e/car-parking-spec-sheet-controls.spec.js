@@ -123,13 +123,13 @@ test.describe("Car-parking spec sheet — NEW-1 no duplicate Rotation, NEW-2 dis
     // exactly 6 double-loaded modules (2*18+24=60) — so flipping is a genuine no-op.
     await setSpecRow(page, "Stall depth", 18);
     await setSpecRow(page, "Drive aisle", 24);
-    await setSpecRow(page, "Depth", 360);
+    await setSpecRow(page, "Width", 360);
 
     els = await readEls(page);
     expect(els.find((e) => e.id === fieldId).h).toBe(360);
 
-    const cards = await page.evaluate(() => [...document.querySelectorAll('button[aria-pressed]')]
-      .filter((b) => /Stalls first|Aisle first/.test(b.textContent || ""))
+    // 2026-12-22 (#81): the two Aisle side cards are now the near-edge Stalls | Aisle switch; the same rule holds for its two halves.
+    const cards = await page.evaluate(() => [...document.querySelectorAll('button[data-testid^="park-near-edge-"]')]
       .map((b) => ({ title: b.getAttribute("title"), disabled: b.disabled })));
     expect(cards).toHaveLength(2);
     for (const c of cards) {
@@ -140,9 +140,8 @@ test.describe("Car-parking spec sheet — NEW-1 no duplicate Rotation, NEW-2 dis
 
     // Control case: a depth with a genuine leftover row re-enables both cards with their
     // ordinary titles (no stale disabled-reason once the condition clears).
-    await setSpecRow(page, "Depth", 380);
-    const cards2 = await page.evaluate(() => [...document.querySelectorAll('button[aria-pressed]')]
-      .filter((b) => /Stalls first|Aisle first/.test(b.textContent || ""))
+    await setSpecRow(page, "Width", 380);
+    const cards2 = await page.evaluate(() => [...document.querySelectorAll('button[data-testid^="park-near-edge-"]')]
       .map((b) => ({ title: b.getAttribute("title"), disabled: b.disabled })));
     for (const c of cards2) {
       expect(c.disabled).toBe(false);

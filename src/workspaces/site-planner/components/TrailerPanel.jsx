@@ -2,10 +2,8 @@ import { useState } from "react";
 import { CONTROL_H, FONT_SIZE, SPACE } from "../../../shared/ui/designTokens.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { SegmentedControl, Switch } from "../../../shared/ui/controls.jsx";
-import { TABULAR_NUMS, NUM_FONT } from "../../../shared/theme/typography.js";
-import { commaInt as f0 } from "../../../shared/units/numberFormat.js";
-import { SQFT_PER_ACRE } from "../../../shared/units/areaUnits.js";
-import { NumInput } from "./NumInput.jsx";
+import { TABULAR_NUMS } from "../../../shared/theme/typography.js";
+import { Row, Head, Box, ParkingStats, PANEL_VALUE_W, unitStyle, linkBtn } from "./parkingPanelParts.jsx";
 import Collapse from "./Collapse.jsx";
 import { MAX_DIM } from "../lib/plannerConstants.js";
 
@@ -13,73 +11,24 @@ import { MAX_DIM } from "../lib/plannerConstants.js";
  * "Rows counter", artifact "Trailer parking panel: four directions"): a free row, a rear / end wall row, a truck
  * court's trailer parking and a repeat row on a dock wall all render THIS, never one panel per kind.
  *
- * Top to bottom, the car-parking direction (memory: parking-panel-ux-direction): Trailers · Footprint · Acres with no
- * header · STALLS (Stall depth, Stall width, Drive lane when 2+ rows, Rows counter) · OVERALL (Length, Rotation for a
+ * Top to bottom, the car-parking direction (memory: parking-panel-ux-direction): Trailers · Area · Rows with no header
+ * (owner 2026-12-22: the shared ParkingStats row, the Rows − n + counter lives up there now) · STALLS (Stall depth, Stall
+ * width, Drive lane when 2+ rows) · OVERALL (Length, Rotation for a
  * free row; the overall depth is NOT listed — owner 2026-12-16: "we should probably just not even list the depth") · DETAILS (End curb, Label) · GRADE (folded) · APPEARANCE · Pin / Delete. Units sit
  * OUTSIDE the boxes, every value box ends on one right edge (the VALUE column), ▲▼ steppers on every number.
  *
  * Presentational and module scope (MODULE-SCOPE-COMPONENTS): every number arrives computed (lib/trailerPanel.js) and
  * every change is a callback into the planner's own writers, so history, relayout and sync behave as before. */
-export const TRAILER_VALUE_W = 96;
-const UNIT_W = 22;
-const rowGrid = { display: "grid", gridTemplateColumns: `minmax(0, 1fr) ${TRAILER_VALUE_W}px ${UNIT_W}px`, alignItems: "center", columnGap: SPACE.sm, minHeight: 32 };
-const label = { fontSize: FONT_SIZE.control, color: "var(--text-secondary)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
-const unitStyle = { fontSize: FONT_SIZE.label, color: "var(--text-tertiary)" };
-
-function Row({ name, children, unit, testid, title }) {
-  return (
-    <div style={rowGrid} data-trailer-row={testid} title={title}>
-      <span style={label}>{name}</span>
-      <span style={{ display: "flex", justifyContent: "flex-end", minWidth: 0 }}>{children}</span>
-      <span style={unitStyle}>{unit || ""}</span>
-    </div>
-  );
-}
-function Head({ children, right, section }) {
-  return (
-    <div data-panel-section={section} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md, margin: `${SPACE.xl}px 0 ${SPACE.xs}px`, paddingBottom: SPACE.xs, borderBottom: "1px solid var(--border-default)" }}>
-      <span style={{ fontSize: FONT_SIZE.label, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-primary)" }}>{children}</span>
-      {right}
-    </div>
-  );
-}
-const Box = (props) => <NumInput boxed boxWidth={TRAILER_VALUE_W} {...props} />;
-const linkBtn = { padding: 0, border: "none", background: "transparent", cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.label, color: "var(--accent-site-text)", textDecoration: "underline", textUnderlineOffset: 2 };
+export const TRAILER_VALUE_W = PANEL_VALUE_W;
 const btn = (danger) => ({ height: CONTROL_H.md, padding: `0 ${SPACE.xl}px`, borderRadius: RADIUS.sm, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 600,
   border: `1px solid ${danger ? "var(--danger-text)" : "var(--border-strong)"}`, background: "transparent", color: danger ? "var(--danger-text)" : "var(--text-primary)" });
 
-function RowsCounter({ value, min = 1, max, onChange }) {
-  const b = (d, dis, aria) => (
-    <button type="button" aria-label={aria} data-testid={d < 0 ? "trailer-rows-minus" : "trailer-rows-plus"} disabled={dis} onClick={() => onChange(value + d)}
-      style={{ width: 30, border: "none", background: "transparent", color: dis ? "var(--text-tertiary)" : "var(--text-primary)", cursor: dis ? "default" : "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.display, fontWeight: 600, padding: 0 }}>{d < 0 ? "−" : "+"}</button>
-  );
-  return (
-    <span role="group" aria-label="Rows" style={{ width: TRAILER_VALUE_W, height: CONTROL_H.md, display: "flex", alignItems: "stretch", boxSizing: "border-box", border: "1px solid var(--border-strong)", borderRadius: RADIUS.sm, overflow: "hidden", background: "var(--surface-field)" }}>
-      {b(-1, value <= min, "One fewer row")}
-      <span data-testid="trailer-rows" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: FONT_SIZE.control, fontWeight: 700, color: "var(--text-primary)", fontVariantNumeric: TABULAR_NUMS, borderLeft: "1px solid var(--border-strong)", borderRight: "1px solid var(--border-strong)" }}>{value}</span>
-      {b(1, value >= max, "One more row")}
-    </span>
-  );
-}
-function Stat({ k, v, testid }) {
-  return (
-    <div style={{ flex: 1, textAlign: "center", minWidth: 0 }}>
-      <div style={{ fontSize: FONT_SIZE.micro, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--text-tertiary)", marginBottom: SPACE.xxs }}>{k}</div>
-      <div data-testid={testid} style={{ fontSize: FONT_SIZE.display, fontWeight: 700, color: "var(--text-primary)", fontFamily: NUM_FONT, fontVariantNumeric: TABULAR_NUMS, lineHeight: 1.1 }}>{v}</div>
-    </div>
-  );
-}
-
 export function TrailerPanel({ stats, shape, stalls, overall, details, grade, appearance, footer }) {
   const [confirm, setConfirm] = useState(false);
-  const acres = stats.footprintSf / SQFT_PER_ACRE;
   return (
     <div data-testid="trailer-panel">
-      <div style={{ display: "flex", padding: `${SPACE.xs}px 0 ${SPACE.lg}px`, borderBottom: "1px solid var(--border-default)" }}>
-        <Stat k={stats.est ? "Trailers (est.)" : "Trailers"} v={f0(stats.count)} testid="trailer-stat-count" />
-        <Stat k="Footprint" v={`${f0(stats.footprintSf)} SF`} testid="trailer-stat-sf" />
-        <Stat k="Acres" v={(Math.round(acres * 100) / 100).toFixed(2)} testid="trailer-stat-acres" />
-      </div>
+      <ParkingStats countLabel="Trailers" count={stats.count} est={stats.est} areaSf={stats.footprintSf}
+        rows={shape.rows} maxRows={shape.maxRows} onRows={stalls.onRows} testidPrefix="trailer" />
 
       <Head section="stalls">Stalls</Head>
       <Row name="Stall depth" unit="ft" testid="stall-depth" title={shape.rows === 1 ? "One row: the stall depth is the row's depth" : undefined}>
@@ -94,7 +43,6 @@ export function TrailerPanel({ stats, shape, stalls, overall, details, grade, ap
           <Box testid="trailer-drive-lane" ariaLabel="Drive lane" value={Math.round(shape.lane * 100) / 100} min={0} max={200} step={1} coarse={5} onCommit={stalls.onLane} />
         </Row>
       )}
-      <Row name="Rows" testid="rows"><RowsCounter value={shape.rows} max={shape.maxRows} onChange={stalls.onRows} /></Row>
 
       <Head section="size">Overall</Head>
       <Row name={overall.isFull != null ? <>Length{" "}{overall.isFull
