@@ -185,7 +185,9 @@ describe("NEW-2 — a road that splits ON A CURVE resolves into one surface (own
     const straight = el("e1454717dshobp");                         // its vertex 3 carries the other tee
     const plain = roadCenterline(straight.pts, straight.vtx, { defaultRadius: AISLE_R });
     const flat = roadCenterline(straight.pts, straight.vtx, { defaultRadius: AISLE_R, sharpAt: [3] });
-    expect(flat).toEqual(plain);
+    // same line (a node the line passes straight through is looked through, so the last float digit may differ)
+    expect(flat.length).toBe(plain.length);
+    flat.forEach((q, i) => { expect(Math.hypot(q.x - plain[i].x, q.y - plain[i].y)).toBeLessThan(1e-6); });
   });
 
   // Build the junction the way SitePlanner does — three arms around the node, each with its own
