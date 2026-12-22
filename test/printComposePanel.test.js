@@ -12,7 +12,7 @@ import { PAPER_SIZES, PRIMARY_PAPERS, OTHER_PAPERS, paperChoice, paperPick, page
 const noop = () => {};
 const props = (o = {}) => ({
   paper: "letter", onPaper: noop, orient: "landscape", onOrient: noop, fitToFramePage: false, onToggleFitToFramePage: noop,
-  scaleFtPerIn: null, onScale: noop, fitWarning: null, previewSrc: null, previewLoading: false, pageAspect: 11 / 8.5,
+  scaleFtPerIn: null, onScale: noop, fitWarning: null, previewSrc: null, previewLoading: false, pageWIn: 11, pageHIn: 8.5,
   siteLabel: "Goose Creek", planLabel: "Concept A", dateStr: "Oct 30, 2026", preparedBy: "", onPreparedBy: noop,
   showDims: true, onToggleDims: noop, showAreas: true, onToggleAreas: noop,
   overlayPrintable: true, printOverlay: true, onTogglePrintOverlay: noop,

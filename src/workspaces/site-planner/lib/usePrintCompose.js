@@ -15,8 +15,10 @@ import { hasPrintableOverlay } from "./overlayPrint.js";
 import { isBuilding } from "./siteModel.js";
 import { scaleLabel, frameFootprintForScale, checkScaleFits } from "./printScale.js";
 import { frameGripAnchor, orientationForAspect } from "./printFrameDrag.js";
+import { buildPrintMemo, usablePrintMemo } from "./printMemo.js";
 export function usePrintState() {
   const [printMode, setPrintMode] = useState(false);     // print-frame placement mode
+  const [printMemoRestored, setPrintMemoRestored] = useState(false); // the frame/sheet choices on screen came from the last downloaded PDF (settings.printMemo) — shows the "automatic fit" way back
   const [printFrame, setPrintFrame] = useState(null);    // {cx, cy, wFt, hFt} feet — the crop to print
   const [printPaper, setPrintPaper] = useState("letter");   // "letter" | "tabloid"
   const [printOrient, setPrintOrient] = useState("landscape"); // "landscape" | "portrait"
@@ -44,10 +46,10 @@ export function usePrintState() {
   const orientTouchedRef = useRef(false);
   const composePreviewUrlRef = useRef(null);
   const preCanvasDisplayRef = useRef(null); // showDims/showAreas as they were before entering print mode — restored when the whole print flow ends, so toggling them FOR A PRINT never leaves a lasting change on the editing view (Cancel's non-destructive contract, extended to a completed Download too)
-  return { printMode, setPrintMode, printFrame, setPrintFrame, printPaper, setPrintPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, setPrintMapLayers, exportingPDF, setExportingPDF, composeMode, setComposeMode, printScale, setPrintScale, fitWarning, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, composeBoxIn, setComposeBoxIn, composePreviewUrl, setComposePreviewUrl, composePreviewLoading, setComposePreviewLoading, composeDownloading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef };
+  return { printMode, setPrintMode, printMemoRestored, setPrintMemoRestored, printFrame, setPrintFrame, printPaper, setPrintPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, setPrintMapLayers, exportingPDF, setExportingPDF, composeMode, setComposeMode, printScale, setPrintScale, fitWarning, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, composeBoxIn, setComposeBoxIn, composePreviewUrl, setComposePreviewUrl, composePreviewLoading, setComposePreviewLoading, composeDownloading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef };
 }
 
-export function usePrintHandlers({ composeMode, composePageOverride, composePreviewUrlRef, devExtent, drag, els, exportPDF, loadExportSheet, orientTouchedRef, overlays, p2f, pickedFrameRef, preCanvasDisplayRef, printFitToFramePage, printFrame, printMapLayers, printMetricPairs, printOrient, printOverlay, printPaper, printScale, printSeedExtent, printStormwaterBars, setComposeBoxIn, setComposeDownloading, setComposeMode, setComposePageOverride, setComposePreviewLoading, setComposePreviewUrl, setExportMenu, setFitWarning, setPrintFitToFramePage, setPrintFrame, setPrintMode, setPrintOrient, setPrintOverlay, setPrintScale, setSel, setSettings, settings, sheetOverlays, showAerial, size, startGate, svgRef, withExportSheet, getP2fStatic }) {
+export function usePrintHandlers({ setPrintPaper, printMemoRestored, setPrintMemoRestored, composeMode, composePageOverride, composePreviewUrlRef, devExtent, drag, els, exportPDF, loadExportSheet, orientTouchedRef, overlays, p2f, pickedFrameRef, preCanvasDisplayRef, printFitToFramePage, printFrame, printMapLayers, printMetricPairs, printOrient, printOverlay, printPaper, printScale, printSeedExtent, printStormwaterBars, setComposeBoxIn, setComposeDownloading, setComposeMode, setComposePageOverride, setComposePreviewLoading, setComposePreviewUrl, setExportMenu, setFitWarning, setPrintFitToFramePage, setPrintFrame, setPrintMode, setPrintOrient, setPrintOverlay, setPrintScale, setSel, setSettings, settings, sheetOverlays, showAerial, size, startGate, svgRef, withExportSheet, getP2fStatic }) {
   // p2fStatic is declared AFTER this hook's call site in SitePlanner (const, so reading it here would throw a TDZ error): a getter defers the read to event time.
   const p2fStatic = (px, py) => getP2fStatic()(px, py);
   /* ------------ print-frame placement ------------ */
@@ -74,17 +76,38 @@ export function usePrintHandlers({ composeMode, composePageOverride, composePrev
   };
   // A frame of the given aspect, centred at cx,cy, that contains a w×h area.
   const fitFrame = (cx, cy, w, h, aspect) => { const wFt = Math.max(w, h * aspect, 40); return { cx, cy, wFt, hFt: wFt / aspect }; };
-  const enterPrintMode = async () => {
-    const aspect = await refreshPrintAspect(); // resolves the lazy chunk before any frame exists
+  // The automatic frame: the plan's own extent plus a margin, in the given aspect.
+  const autoFrame = (aspect) => {
     const dev = (printSeedExtent || devExtent)();
     let base;
     if (dev) base = { cx: dev.cx, cy: dev.cy, w: dev.w + 80, h: dev.h + 80 };
     else { const a = p2fStatic(0, 0), b = p2fStatic(size.w, size.h); base = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, w: Math.abs(b.x - a.x) * 0.8, h: Math.abs(b.y - a.y) * 0.8 }; }
-    setPrintFrame(fitFrame(base.cx, base.cy, base.w, base.h, aspect));
+    return fitFrame(base.cx, base.cy, base.w, base.h, aspect);
+  };
+  // Owner 2026-12-22: the box of the last PDF DOWNLOADED on this plan is where the next one starts (per plan, in settings.printMemo).
+  const memoRestoredRef = useRef(false);
+  const enterPrintMode = async () => {
+    const aspect = await refreshPrintAspect(); // resolves the lazy chunk before any frame exists
+    const memo = usablePrintMemo(settings.printMemo, (printSeedExtent || devExtent)() || devExtent());
+    if (memo) {
+      setPrintFrame({ ...memo.frame });
+      setPrintPaper(memo.paper); setPrintOrient(memo.orient); setPrintScale(memo.scale); setPrintFitToFramePage(memo.fitToFramePage);
+      memoRestoredRef.current = true; setPrintMemoRestored(true);
+    } else {
+      setPrintFrame(autoFrame(aspect));
+      memoRestoredRef.current = false; setPrintMemoRestored(false);
+    }
     setPrintOverlay(hasPrintableOverlay(sheetOverlays)); // default "Print overlay" to match on-screen visibility (WYSIWYG)
     preCanvasDisplayRef.current = { showDims: settings.showDims !== false, showAreas: settings.showAreas !== false };
     setPrintMode(true); setComposeMode(false); setExportMenu(false); setSel(null);
     import("../components/PrintCompose.jsx").catch(() => {}); // warm the compose chunk while the frame is being positioned — Continue shouldn't wait on a cold fetch
+  };
+  // The way back from a remembered box: this plan's automatic fit (the remembered box is replaced by the next download).
+  const resetToAutoFrame = async () => {
+    const aspect = await refreshPrintAspect();
+    setPrintScale(null); setPrintFitToFramePage(false); setFitWarning(null);
+    setPrintFrame(autoFrame(aspect));
+    memoRestoredRef.current = false; setPrintMemoRestored(false);
   };
   const overlayPrintable = hasPrintableOverlay(sheetOverlays); // gates the "Print overlay" checkbox — no dead control when nothing's loaded
   // B739 — is any RASTER GIS layer (floodplain, pipelines, wetlands, utilities, relief) turned on?
@@ -200,10 +223,11 @@ export function usePrintHandlers({ composeMode, composePageOverride, composePrev
   const enterCompose = () => {
     pickedFrameRef.current = printFrame;
     orientTouchedRef.current = false;
-    if (printFrame) {
+    if (printFrame && !memoRestoredRef.current) { // a remembered box keeps the remembered orientation (it was the person's choice last time)
       const wanted = orientationForAspect(printFrame.wFt / printFrame.hFt);
       if (wanted !== printOrient) setPrintOrient(wanted);
     }
+    memoRestoredRef.current = false;
     setComposeMode(true);
   };
   const setPrintOrientTouched = (o) => { orientTouchedRef.current = true; setPrintOrient(o); };
@@ -211,7 +235,7 @@ export function usePrintHandlers({ composeMode, composePageOverride, composePrev
   const setPrintScaleTouched = (v) => { setPrintScale(v); if (v) setPrintFitToFramePage(false); };
   const exitToReposition = () => setComposeMode(false); // non-destructive: printFrame/paper/scale/toggles are all untouched
   const cancelPrint = () => {
-    setComposeMode(false); setPrintMode(false); setPrintFrame(null); setFitWarning(null);
+    setComposeMode(false); setPrintMode(false); setPrintFrame(null); setFitWarning(null); setPrintMemoRestored(false); memoRestoredRef.current = false;
     pickedFrameRef.current = null;
     if (composePreviewUrlRef.current) { URL.revokeObjectURL(composePreviewUrlRef.current); composePreviewUrlRef.current = null; }
     setComposePreviewUrl(null);
@@ -234,8 +258,11 @@ export function usePrintHandlers({ composeMode, composePageOverride, composePrev
       const preparedBy = (settings.printPreparedBy || "").trim();
       // NEW-1 — "Flatten markups" is a per-USER choice (account prefs), default OFF = editable annotations.
       await exportPDF(printPaper, printOrient, printOverlay, printMapLayers, scaleText, preparedBy, settings.printMetricsBand !== false, composePageOverride, settings.printBuildingsTable !== false, flattenMarkupsPref(), settings.printScaleBar !== false);
+      // Remember THIS box for next time — only after the PDF really came out (a failed or cancelled download leaves the last one alone).
+      const memo = buildPrintMemo({ frame: pickedFrameRef.current || printFrame, paper: printPaper, orient: printOrient, scale: printScale, fitToFramePage: printFitToFramePage });
+      if (memo) setSettings((s) => ({ ...s, printMemo: memo }));
       cancelPrint();
     } finally { setComposeDownloading(false); }
   };
-  return { printAspectRef, printAspect, refreshPrintAspect, fitFrame, enterPrintMode, overlayPrintable, mapLayersPrintable, buildingsTablePrintable, startPrintMove, startPrintResize, recomputeCompose, composeKey, composeTodayStamp, enterCompose, setPrintOrientTouched, setPrintFitToFramePageTouched, setPrintScaleTouched, exitToReposition, cancelPrint, flattenMarkupsPref, doPrint };
+  return { printAspectRef, printAspect, refreshPrintAspect, fitFrame, enterPrintMode, resetToAutoFrame, overlayPrintable, mapLayersPrintable, buildingsTablePrintable, startPrintMove, startPrintResize, recomputeCompose, composeKey, composeTodayStamp, enterCompose, setPrintOrientTouched, setPrintFitToFramePageTouched, setPrintScaleTouched, exitToReposition, cancelPrint, flattenMarkupsPref, doPrint };
 }

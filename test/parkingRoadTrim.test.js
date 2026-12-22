@@ -3,9 +3,10 @@
  * straight and curved roads, either side and the end, rotation, moving the road / field (the trim recomputes), the right-of-way, trailers, the count, the area. */
 import { describe, it, expect } from "vitest";
 import { makeField, SETTINGS, netOf, fieldWorld } from "./helpers/driveMatrix.js";
-import { roadTrimOf, stallFieldLayout, rowRingOf, clipSegmentToRings, parkSetbackFor, PARK_SETBACK_DEFAULT_FT, TRIM_TOUCH_FRACTION, MIN_RUN_CAR, DRIVE_CLEAR_FT } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
+import { roadTrimOf, stallFieldLayout, rowRingOf, clipSegmentToRings, parkSetbackFor, ownParkSetback, withParkSetback, PARK_SETBACK_DEFAULT_FT, PARK_SETBACK_MAX_FT, TRIM_TOUCH_FRACTION, MIN_RUN_CAR, DRIVE_CLEAR_FT } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
 import { roadStripRing } from "../src/workspaces/site-planner/lib/siteGeometry.js";
+import { splitPiecesOf } from "../src/workspaces/site-planner/lib/parkStack.js";
 import ClipperLib from "clipper-lib";
 
 /** a centerline road through local points of field `f` (a polyline; `curve(t)` sampled densely reads as a curve) */
@@ -364,6 +365,70 @@ describe("parking keeps back from a road (owner: \"keep parking 5 feet off of ro
     const zero = await netOf([f, along(f)], st0);
     expect(zero.net.parkTrims.has("F")).toBe(false);
     expect(siteMetrics([f, along(f)], [], [], st5).stalls).toBe(five.net.stallClips.get("F").count);
+  });
+});
+
+describe("a lot's own setback (owner 2026-12-22: \"I should be able to edit that more. And it should be like an input\")", () => {
+  const along = (f, y = -16, id = "R", o = {}) => roadThrough(f, [{ x: -80, y }, { x: 560, y }], { id, ...o });
+  const own = (f, ft, cfg = {}) => ({ ...f, cfg: { ...(f.cfg || {}), ...cfg, parkSetbackFt: ft } });
+  const count = async (els, st = SETTINGS) => {
+    const { net } = await netOf(els, st);
+    const F = els.find((e) => e.id === "F"), clip = net.stallClips.get("F");
+    const n = clip ? clip.count : stallFieldLayout(F, st).count, m = siteMetrics(els, [], [], st);
+    expect(F.type === "trailer" ? m.trailers : m.stalls).toBe(n);           // the Yield counts what is drawn
+    return n;
+  };
+  it("the lot's number wins over the plan's, 0 is a real answer, junk and absent follow the plan", () => {
+    const st = { parkSetbackFt: 12 };
+    expect(parkSetbackFor({ cfg: { parkSetbackFt: 20 } }, st)).toBe(20);
+    expect(parkSetbackFor({ cfg: { parkSetbackFt: 0 } }, st)).toBe(0);
+    for (const v of [undefined, null, "", "x", -4]) { expect(parkSetbackFor({ cfg: { parkSetbackFt: v } }, st)).toBe(12); expect(ownParkSetback({ cfg: { parkSetbackFt: v } })).toBe(null); }
+    expect(parkSetbackFor({ cfg: null }, st)).toBe(12);
+  });
+  it("more setback never adds a stall, less never loses one, and each value equals the plan-wide answer for the same number", async () => {
+    const f = makeField(FIELD);
+    for (const road of [along(f), roadThrough(f, sample(bend, -80, 560))]) {
+      let last = Infinity;
+      for (const ft of [0, 3, 5, 10, 20, 40, 80, PARK_SETBACK_MAX_FT]) {
+        const n = await count([own(f, ft), road]);
+        expect(n).toBe(await count([f, road], { ...SETTINGS, parkSetbackFt: ft }));
+        expect(n).toBeLessThanOrEqual(last);
+        last = n;
+      }
+      expect(last).toBe(0);                                                 // the whole lot is inside the largest setback: empty, not broken
+    }
+  });
+  it("no kept stall is nearer than the setback, from the curb and from the right-of-way line", async () => {
+    const f = own(makeField(FIELD), 15);
+    for (const [road, edge] of [[along(f), -16 + 13.5], [along(f, -40, "R", { row: 80 }), 0]]) {
+      const { net } = await netOf([f, road]);
+      expect(Math.min(...keptCells(f, net.parkTrims.get("F")).map((c) => c.y0))).toBeGreaterThanOrEqual(edge + 15 - 0.05);
+    }
+  });
+  it("covers every road beside the lot, and moving the plan's number leaves this lot alone", async () => {
+    const f = own(makeField(FIELD), 5), roads = [along(f), along(f, 120 + 16, "R2")];
+    const bands = (net) => new Set(net.parkTrims.get("F").removed.map((r) => r.band));
+    expect(bands((await netOf([f, ...roads])).net).size).toBe(2);
+    expect(await count([f, ...roads], { ...SETTINGS, parkSetbackFt: 40 })).toBe(await count([f, ...roads]));
+    expect(await count([own(f, 0), ...roads], { ...SETTINGS, parkSetbackFt: 40 })).toBe(stallFieldLayout(f, SETTINGS).count);
+  });
+  it("a lot whose aisles join, and a trailer row, take it too", async () => {
+    const j = makeField(FIELD);
+    j.cfg = { connect: { ends: "drive", every: 0 } };
+    expect(await count([own(j, 30), along(j)])).toBeLessThan(await count([own(j, 0), along(j)]));
+    const t = { ...makeField({ w: 480, h: 166, cx: 240, cy: 83 }), type: "trailer" }, ts = { ...SETTINGS, trailerW: 12, trailerL: 53, trailerAisle: 60 };
+    expect(await count([own(t, 30), along(t)], ts)).toBeLessThan(await count([own(t, 0), along(t)], ts));
+  });
+  it("a split lot answers as the one lot it was; going back to the standard leaves no trace", async () => {
+    const f = own(makeField(FIELD), 25), road = along(f);
+    let y = 0;
+    const pieces = splitPiecesOf(f, SETTINGS).map((p, i) => { const e = { id: `p${i}`, type: p.kind === "aisle" ? "paving" : "parking", cx: f.cx, cy: f.cy - f.h / 2 + y + p.depth / 2, w: f.w, h: p.depth, rot: 0, sideParkPiece: i, ...(p.cfg ? { cfg: p.cfg } : {}) }; y += p.depth; return e; });
+    const total = (els) => siteMetrics([...els, road], [], [], SETTINGS).stalls;
+    expect(total(pieces)).toBe(await count([f, road]));
+    const ids = new Set(pieces.map((p) => p.id)), back = withParkSetback(pieces, ids, null);
+    expect(back.every((p) => !p.cfg || !("parkSetbackFt" in p.cfg))).toBe(true);
+    expect(back.filter((p) => p.type === "paving")).toEqual(pieces.filter((p) => p.type === "paving"));
+    expect(total(withParkSetback(back, ids, 25))).toBe(total(pieces));
   });
 });
 
