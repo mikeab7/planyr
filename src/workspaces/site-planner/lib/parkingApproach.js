@@ -25,7 +25,8 @@ import { entryInside } from "./driveEntry.js";
 import { carStalls } from "./siteGeometry.js";
 import { pointInRing as pointInPoly } from "./ringMath.js";
 import { joinSplitFields, sliceClip, sliceTrim } from "./parkStack.js";
-import { withIslands, roadTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
+import { slotX0, slotX1 } from "./parkingConnect.js";
+import { withIslands, roadTrimOf, connectTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
 
 export const AISLE_SNAP_EXTRA_FT = 6;      // a landing within (half the aisle + 6 ft) of an aisle's centreline snaps to it
 export const END_FACE_TOL_FT = 1.0;        // "on the end face": within this of local x = 0 or x = w
@@ -124,10 +125,10 @@ function cellsIn(L, xr, yr) {
   const out = [];
   L.bands.forEach((b, bi) => {
     if (b.y + b.depth < yr[0] || b.y > yr[1]) return;
-    const k0 = Math.max(0, Math.floor(xr[0] / b.pitch)), k1 = Math.min(b.n - 1, Math.floor(xr[1] / b.pitch));
+    const k0 = b.slots ? 0 : Math.max(0, Math.floor(xr[0] / b.pitch)), k1 = b.slots ? b.n - 1 : Math.min(b.n - 1, Math.floor(xr[1] / b.pitch));   // a connected lot's slots carry their own x
     for (let k = k0; k <= k1; k++) {
-      if (b.islands && b.islands.has(k)) continue;           // a planted island, not a stall (lib/parkingIslands.js)
-      const x0 = k * b.pitch, x1 = (k + 1) * b.pitch, y0 = b.y, y1 = b.y + b.depth;
+      if ((b.islands && b.islands.has(k)) || (b.cross && b.cross.has(k))) continue;           // a planted island, not a stall (lib/parkingIslands.js)
+      const x0 = slotX0(b, k), x1 = slotX1(b, k), y0 = b.y, y1 = b.y + b.depth;
       out.push({ band: bi, k, ring: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] });
     }
   });
@@ -286,7 +287,11 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     if (isHidden && isHidden(T)) continue;
     /* NEW-1 (2026-11-24) — a road that CUTS a car or trailer field trims it to the road (lib/parkingRoadTrim.js): whole stalls only, the edge traces the road,
      * a drive along the road where the road cuts the aisles (2026-12-21, option B). Its dropped stalls join the clip below, so the count, the drawing and the Yield read one answer. */
-    const trim = isRectStallField(T) ? roadTrimOf(T, settings, roads, stripOf, rowOf) : null;
+    const mine = (junctions || []).filter((dj) => (dj.fieldId || dj.targetId) === T.id);
+    /* a lot whose aisles CONNECT (lib/parkingConnect.js) is paved by the same rings whether or not a road trims it; a drive that enters through a planted corner opens it */
+    const joined = isRectParking(T) && T.cfg && T.cfg.connect;
+    const openings = joined && mine.length ? driveCorridorsOf(T, settings, mine).map((c) => c.ring) : [];
+    const trim = isRectStallField(T) ? roadTrimOf(T, settings, roads, stripOf, rowOf, openings) || (joined ? connectTrimOf(T, settings, openings) : null) : null;
     if (T.type === "trailer") {
       if (!trim) continue;
       const L = stallFieldLayout(T, settings);
@@ -295,7 +300,7 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
       continue;
     }
     if (!isRectParking(T)) continue;
-    const js = (junctions || []).filter((dj) => (dj.fieldId || dj.targetId) === T.id);
+    const js = mine;
     const through = throughDrivesOf(T, settings, roads, stripOf);
     const perimeter = perimeterMouthsOf(T, settings, roads, halfOf);
     if (!js.length && !through.length && !perimeter.length && !trim) continue;
@@ -313,7 +318,7 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     if (!run) { out.set(T.id, ans); continue; }
     out.runs.set(T.id, { ...ans, field: T, members: run.members });
     const L = stallLayoutOf(T, settings), perBand = L.bands.length ? L.count / L.bands.length : 0;
-    for (const m of run.members) out.set(m.id, { clip: m.bandN ? sliceClip(ans.clip, m, perBand) : null, through: [], perimeter: [], trim: sliceTrim(trim, m, T.w) });
+    for (const m of run.members) out.set(m.id, { clip: m.bandN ? sliceClip(ans.clip, m, perBand, L) : null, through: [], perimeter: [], trim: sliceTrim(trim, m, T.w) });
   }
   return out;
 }
