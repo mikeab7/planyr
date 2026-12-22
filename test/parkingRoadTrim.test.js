@@ -203,6 +203,36 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
     expect(Math.min(...ys)).toBeCloseTo(Math.min(...lay.aisles.map((a) => a.y0)), 1);
     expect(Math.max(...ys)).toBeCloseTo(Math.max(...lay.aisles.map((a) => a.y1)), 1);
   });
+  it("the loop's turns are soft (owner 2026-12-22, \"hard ass angles … soften those. A little bit.\"): no dashed line and no paving edge along the drive turns sharply, and no stall is lost to it", async () => {
+    const ang = (u, v) => Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y)))));
+    const cases = [[(x) => -30 + (x - 300) * 0.6, { w: 470, h: 120, cx: 235, cy: 60 }], [(x) => 330 + (x - 300) * -1.1, { w: 470, h: 240, cx: 235, cy: 120 }], [(x) => -30 + (x - 300) * 1.2, { w: 470, h: 120, cx: 235, cy: 60 }]];
+    for (const [fn, dims] of cases) for (const rot of [0, 23]) {
+      const f = makeField({ ...dims, rot }), { net } = await netOf([f, roadThrough(f, sample(fn, -80, 560))]);
+      const trim = net.parkTrims.get("F");
+      // dashed lines: wherever two lines meet end to end, they continue within a few degrees (the turn is spread along a curve)
+      const L = trim.lines;
+      let joins = 0;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) for (const ei of [0, 1]) for (const ej of [0, 1]) {
+        const v = L[i][ei];
+        if (Math.hypot(v.x - L[j][ej].x, v.y - L[j][ej].y) > 0.05) continue;
+        const o1 = L[i][1 - ei], o2 = L[j][1 - ej];
+        joins++;
+        expect(ang({ x: v.x - o1.x, y: v.y - o1.y }, { x: o2.x - v.x, y: o2.y - v.y }), `rot ${rot}: a hard turn in the dashed line at (${v.x.toFixed(1)}, ${v.y.toFixed(1)})`).toBeLessThan((10 * Math.PI) / 180);
+      }
+      expect(joins, `rot ${rot}: the loop's lines join`).toBeGreaterThan(0);
+      // paving: every corner of the pavement where the drive meets an edge turns softly too
+      for (const r of trim.paved.filter((q) => ClipperLib.Clipper.Orientation(toPath(q)))) {
+        for (let i = 0; i < r.length; i++) {
+          const pv = r[(i - 1 + r.length) % r.length], v = r[i], nv = r[(i + 1) % r.length];
+          const u1 = { x: v.x - pv.x, y: v.y - pv.y }, u2 = { x: nv.x - v.x, y: nv.y - v.y };
+          const t = ang(u1, u2), cross = u1.x * u2.y - u1.y * u2.x;
+          if (t < (15 * Math.PI) / 180 || cross <= 0 || Math.hypot(u1.x, u1.y) < 2 || Math.hypot(u2.x, u2.y) < 2) continue;   // a visible corner: both legs at least 2 ft
+          const bis = { x: u2.x / Math.hypot(u2.x, u2.y) - u1.x / Math.hypot(u1.x, u1.y), y: u2.y / Math.hypot(u2.x, u2.y) - u1.y / Math.hypot(u1.x, u1.y) }, bl = Math.hypot(bis.x, bis.y) || 1;
+          expect(inRings({ x: v.x + (bis.x / bl) * 2, y: v.y + (bis.y / bl) * 2 }, trim.drives), `rot ${rot}: a hard paving corner on the drive at (${v.x.toFixed(1)}, ${v.y.toFixed(1)})`).toBe(false);
+        }
+      }
+    }
+  });
   it("where the drive reaches an END of the field it turns along that end as a cross aisle through to the last aisle, toward the stalls, and the lines meet at both corners", async () => {
     const f = makeField({ w: 470, h: 240, cx: 235, cy: 120 });          // four aisles
     const { net } = await netOf([f, roadThrough(f, sample((x) => 330 + (x - 300) * -1.1, 150, 560))]);   // enters the far end, leaves through the bottom side
