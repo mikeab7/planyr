@@ -248,6 +248,9 @@ export default function ViewMenu({
           <label style={row} title="The square-footage / acreage line on element labels">
             <input type="checkbox" checked={settings.showAreas !== false} onChange={(e) => patchSettings({ showAreas: e.target.checked })} /> Element areas
           </label>
+          <label style={row} title="Adds each building's clear height to its label">
+            <input type="checkbox" data-testid="view-clear-height" checked={!!settings.showClearHeight} onChange={(e) => patchSettings({ showClearHeight: e.target.checked })} /> Building clear height
+          </label>
           <label style={row} title="The acreage chip on each lot. A lot you have hidden on its own (right-click → Hide acreage label) stays hidden either way.">
             <input type="checkbox" data-testid="view-parcel-acreage" checked={!isHidden(hidden, "labels:parcelAcreage")}
               onChange={(e) => setHidden(setVisible(hidden, "labels:parcelAcreage", e.target.checked))} /> Parcel acreage

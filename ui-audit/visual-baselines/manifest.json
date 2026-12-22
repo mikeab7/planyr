@@ -7,89 +7,89 @@
     "map-landing": {
       "light": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "dark": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "light--phone": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       }
     },
     "site-planner-header": {
       "light": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "dark": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "light--phone": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       }
     },
     "site-planner-left-rail": {
       "light": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "dark": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "light--phone": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       }
     },
     "library": {
       "light": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "dark": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "light--phone": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       },
       "dark--phone": {
         "approvedAt": "2026-12-22",
-        "approvedCommit": "05f9eb875",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51123221751 on 05f9eb875feb58fe3ab3166c1d20562791cfb529]"
+        "approvedCommit": "5077d9002",
+        "note": "Building labels redesign (constraint #85, B2671453): name in capitals and larger, facts lighter; pond label reads light on the dark canvas [CI-authored by run 51120416065 on 5077d90027c8bbfbc2ca4e9383a837aaa8dc9503]"
       }
     }
   }

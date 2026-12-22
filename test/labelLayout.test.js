@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { boxOf, boxesOverlap, fitLines, layoutLabels, buildingLabelLines, dimCalloutVisible, DIM_CALLOUT_MIN_PPF, detailLabelVisible, DETAIL_LABEL_MIN_PX, suppressedDimIds, dimFontScale, dimFontPx, DIM_FONT_BASE_PX, DIM_FONT_MIN_SCALE, pondParamLabelVisible, pondParamFontPx, POND_PARAM_LABEL_MIN_PX } from "../src/workspaces/site-planner/lib/labelLayout.js";
+import { boxOf, boxesOverlap, fitLines, layoutLabels, dimCalloutVisible, DIM_CALLOUT_MIN_PPF, detailLabelVisible, DETAIL_LABEL_MIN_PX, suppressedDimIds, dimFontScale, dimFontPx, DIM_FONT_BASE_PX, DIM_FONT_MIN_SCALE, pondParamLabelVisible, pondParamFontPx, POND_PARAM_LABEL_MIN_PX } from "../src/workspaces/site-planner/lib/labelLayout.js";
 
 describe("labelLayout — shared label level-of-detail + collision engine (B121)", () => {
   it("boxOf centres a box on its point; boxesOverlap respects pad", () => {
@@ -58,17 +58,6 @@ describe("labelLayout — shared label level-of-detail + collision engine (B121)
   it("empty / missing input yields an empty map", () => {
     expect(layoutLabels([]).size).toBe(0);
     expect(layoutLabels(null).size).toBe(0);
-  });
-
-  it("buildingLabelLines (B123, NEW-1): name → sf → dims; NO bump-out wording at any count", () => {
-    for (const n of [0, 1, 2, 7]) {
-      const out = buildingLabelLines({ name: "Building 1", sqft: "198,000 SF", bumpCount: n, dims: "300′ × 638′" });
-      expect(out).toEqual(["Building 1", "198,000 SF", "300′ × 638′"]);
-      expect(out.join(" ")).not.toMatch(/bump|incl/i); // singular, plural and many all gone
-    }
-    // Drop order: feeding the stack to the LOD keeps name + sf and drops the dimensions first.
-    const stack = buildingLabelLines({ name: "Building 1", sqft: "198,000 SF", bumpCount: 2, dims: "300′ × 638′" });
-    expect(fitLines(stack, 10, 25)).toEqual(["Building 1", "198,000 SF"]);
   });
 
   it("dimCalloutVisible (B121 r2): red edge-dimension callouts hide only when zoomed out", () => {
@@ -302,12 +291,5 @@ describe("labelLayout — shared label level-of-detail + collision engine (B121)
     expect(pondParamFontPx(2, 9)).toBe(9);
     expect(pondParamFontPx(0.225, 11)).toBeCloseTo(5.5, 5);
     expect(pondParamFontPx(0.3, 11)).toBeLessThan(dimFontPx(0.3) + 1e-9); // never larger than a dim number
-  });
-
-  it("B121: buildingLabelLines omits the sf line when sqft is falsy (Show areas off)", () => {
-    expect(buildingLabelLines({ name: "Building 1", sqft: null, bumpCount: 0, dims: "300′ × 638′" }))
-      .toEqual(["Building 1", "300′ × 638′"]);          // name + dims, no sf line
-    expect(buildingLabelLines({ name: "Building 2", sqft: undefined, bumpCount: 2, dims: "200′ × 250′" }))
-      .toEqual(["Building 2", "200′ × 250′"]); // sf dropped, no bump note
   });
 });

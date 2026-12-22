@@ -103,7 +103,6 @@ export const DECLARATIONS = Object.freeze([
   { name: "findOpenPondCenter", verdict: U,
     why: "Places a new pond clear of existing elements. It must avoid a hidden building — putting a pond on top of one because it was hidden would be a real collision in the model." },
   { name: "designPond", verdict: U, why: "The pond auto-design engine; same reason as findOpenPondCenter." },
-  { name: "labelCands", verdict: U, why: "Already reads the visible draw set; swept because the span mentions `els` in prose." },
   { name: "parcelChips", verdict: U, why: "Already asks the predicate (parcelAcreageHidden / the parcels row)." },
   { name: "dimItems", verdict: U, why: "Already iterates the visible draw set (`drawEls`), so it inherits the filter." },
   { name: "sideAddNodes", verdict: U, why: "Hover/selection chrome — it renders only for the hovered or selected element, and neither can be hidden." },

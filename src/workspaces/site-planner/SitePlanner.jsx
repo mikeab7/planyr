@@ -364,6 +364,8 @@ import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
 import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
 import { labelHaloStyle, haloEm } from "./lib/labelHalo.js";
 import { trailerLabelHalo, trailerRowPaint } from "./lib/trailerLabelHalo.js";
+import { buildingLabelSpec, buildingLabelPaint, rotatedExtent, isDarkGround } from "./lib/buildingLabel.js";
+import BuildingLabel from "./components/BuildingLabel.jsx";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
 import { roadHandlePoints, roadHandlePoint, cornerForHandle } from "./lib/roadHandlePoints.js";
@@ -377,7 +379,7 @@ import { makeXSection, xsectionFromRoad, hasXSection, curbToCurbWidth, pavedWidt
 import { rowSideMinFt, rowSideCompass, signedOffsetFrom } from "./lib/roadRowBand.js";
 import { AREA_FONT_PX } from "./lib/easementLabelPlacement.js";
 import { resolveEasementLabel, pullOf, withPull, withoutPull, snapLabelAngle, normDeg } from "./lib/easementLabelPull.js";
-import { layoutLabels, buildingLabelLines, dimCalloutVisible, detailLabelVisible, pondParamLabelVisible, pondParamFontPx, suppressedDimIds, dimFontScale, dimFontPx, boxOf, DIM_CALLOUT_MIN_PPF, featureNameLabelVisible, featureNameFontPx, featureExtentFt } from "./lib/labelLayout.js";
+import { layoutLabels, dimCalloutVisible, detailLabelVisible, pondParamLabelVisible, pondParamFontPx, suppressedDimIds, dimFontScale, dimFontPx, boxOf, DIM_CALLOUT_MIN_PPF, featureNameLabelVisible, featureNameFontPx, featureExtentFt } from "./lib/labelLayout.js";
 import { inlineLines } from "./lib/labelFitLadder.js";
 import { ffeLineText, buildingFfeFt } from "./lib/buildingFfeLabel.js";
 import { layoutBuildingButtons, buildingButtonWalls, RAMP_BTN_R, HOVER_BUTTON_REACH_PX, ROTATE_GRIP_OFFSET_PX } from "./lib/buildingButtons.js";
@@ -15213,12 +15215,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // NEW-1 — this plan's own copy first, then the account default ("Save for all projects"),
   // exactly the ladder `committedParcelStd`/`committedMeasureStd` already use — so promoting
   // the tier table to the account actually reaches a brand-new project, which starts with no
-  // `settings.buildingRules` of its own. `userPrefs` (the account-prefs state) isn't declared
-  // until further down this component, so this starts WITHOUT the account fallback and is
-  // reassigned right after `userPrefs` exists (search "buildingRules = normalize" below) —
-  // every actual reader of this binding only runs later, inside this render's JSX, so it
-  // always sees the reassigned, account-aware value.
-  let buildingRules = normalizeRules(settings.buildingRules);
+  // `settings.buildingRules` of its own.
+  // B1953793 — the ONE shared prefs store, not a mount-time copy: a pin/collapse made elsewhere
+  // (header switcher, Map Sites panel, another tab) is visible here and can never be reverted by us.
+  const prefsSnap = useSyncExternalStore(subscribePrefs, getPrefsSnapshot, getPrefsSnapshot);
+  const userPrefs = useMemo(() => applyPrefs(prefsSnap), [prefsSnap]);
+  const buildingRules = normalizeRules(settings.buildingRules ?? getStandardPref(userPrefs, "buildingStyle", "rules"));
   const buildingSqft = (el) => {
     const base = el.points ? polyArea(el.points) : el.w * el.h;
     const ba = els.reduce((s, x) => s + (x.attachedTo === el.id && x.dogEar ? x.w * x.h : 0), 0);
@@ -16096,6 +16098,32 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       halo: trailerLabelHalo(trailerRowPaint(el, elNeighbors.get(el.id), settings), font.fs),
     };
   };
+  // 2026-12-22 (owner pick "A · Name leads", constraint #85) — a building's label candidate: capitals name over smaller facts,
+  // one letter size for every building on the plan (lib/buildingLabel.js), painted by components/BuildingLabel.jsx.
+  const measureNameW = bestMeasurer({ weight: 700, bold: true, letterSpacing: 0.02 });
+  const buildingCand = (el, fc, area) => {
+    const poly = !!el.points;
+    // B123: attached bump-outs are folded into the square footage, with no wording about them on the plan.
+    const sf = buildingSqft(el);
+    const no = bldgNo.get(el.id);
+    const spec = buildingLabelSpec({
+      el, ppf: labelPpf, sheet: labelFrame.sheet, k: labelK, pxPerFt: rppf,
+      measure: (t, size, isName) => (isName ? measureNameW : measureSubW)(t, size),
+      text: {
+        name: no ? `Building ${no}` : "Building",
+        sqft: showAreas ? `${f0(sf)} SF` : null,                    // B121: areas off drops the area lines
+        size: poly ? (showAreas ? `${f2(area / SQFT_PER_ACRE)} AC` : null) : `${f0(el.w)}′ × ${f0(el.h)}′`,
+        clear: settings.showClearHeight ? effectiveBuildingProps(el, sf, buildingRules).clearHeight.value : null,
+        // a GRADED plan carries the FFE (typed or suggested, read live from the one grading model; null with grading off)
+        ffe: ffeLineText(buildingFfeFt(el, { grOn, autoFfe: grModel && grModel.autoFfe })),
+      },
+    });
+    const b = poly ? ringSpanFt(el.points) : rotatedExtent(el);
+    return {
+      el, lid: el.id, c: f2p(fc), bldg: spec, ...spec, importance: 1e12 + area, halfW: (b.w / 2) * rppf, halfH: (b.h / 2) * rppf,
+      noLeader: spec.far, hideOverflow: spec.far, tidyOutside: true, ...(poly ? { ring: el.points, ringOrigin: fc, ringPpf: rppf } : null),
+    };
+  };
   // B195: a trailer-parking label is sized as a FRACTION of the strip's real-world extent (feet)
   // → screen px via view.ppf, so it scales WITH the area on zoom and stays inside the strip by
   // construction. (The screen-space `fs` below is floored at ls≥0.34, so it stayed ~constant while
@@ -16146,6 +16174,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const dupKey = `${el.type}@${Math.round(fc.x / 12)},${Math.round(fc.y / 12)}`;
     if (seenLabels.has(dupKey)) continue; // same type stacked at (nearly) the same spot
     seenLabels.add(dupKey);
+    if (el.type === "building" && !el.dogEar) { labelCands.push(buildingCand(el, fc, area)); continue; }
     let lines, pondAdd = null, keepLine = null, oneLine = null, trailerInfo = null;
     if (el.type === "sidewalk" || el.type === "landscape") {
       // e.g. "5′ Sidewalk" / "15′ Buffer" / "5′ Landscape" — width only, no sf / length
@@ -16221,20 +16250,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         }
       }
     } else {
-      // NEW-1 (2026-10-30) — a GRADED plan's building label carries its FFE (typed or suggested, read live from the one grading
-      // model; null with grading off, for a bump-out and before the suggestion lands). lib/buildingFfeLabel.js.
-      const ffeText = ffeLineText(buildingFfeFt(el, { grOn, autoFfe: grModel && grModel.autoFfe }));
       const bn = bldgNo.get(el.id); // B122: a standalone building shows "Building N"
       const name = bn ? `Building ${bn}` : (TYPE[el.type]?.label || "Element").split(" / ")[0];
-      if (el.type === "building" && !poly && !el.dogEar) {
-        // B123: the building label is a 3-line stack — name / sf / dims. sf is its own line and
-        // sits high in the drop order (lib/labelLayout), so it survives zoom-out far longer than
-        // the dimensions. Bump-out area is folded into the on-plan sf; NEW-1 removed the
-        // "(incl. N bump-outs)" wording from the label (it is not shown anywhere on the canvas).
-        const bumps = els.filter((x) => x.attachedTo === el.id && x.dogEar);
-        const ba = bumps.reduce((s, b) => s + b.w * b.h, 0);
-        lines = buildingLabelLines({ name, sqft: showAreas ? `${f0(area + ba)} SF` : null, dims: `${f0(el.w)}′ × ${f0(el.h)}′`, ffe: ffeText });
-      } else if (el.type === "trailer") {
+      if (el.type === "trailer") {
         // B194: the trailer-parking label is TWO lines — "<stall depth>′ Trailer Parking" then
         // the trailer count. The stall depth is the per-stall trailer LENGTH (the depth a trailer
         // sits in), read straight off the element's own cfg (cfgOf) — NOT the overall row length,
@@ -16257,7 +16275,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         // (an AREA line — dropped with areas off, leaving just the name).
         if (!poly) lines.push(`${f0(el.w)}′ × ${f0(el.h)}′`);
         else if (showAreas) lines.push(`${f2(area / SQFT_PER_ACRE)} AC`);
-        if (ffeText) lines.push(ffeText); // NEW-1 (2026-10-30): an irregular building's FFE rides under its size line, same as a rectangle's
       }
     }
     // Shape's on-screen bounding half-extents (rotation-aware for rects). halfH drives the
@@ -16453,11 +16470,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   });
 
   const labelShow = layoutLabels(
-    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, oneLine: d.oneLine, strip: d.strip, noSpill: d.noSpill, hideOverflow: d.hideOverflow, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel })),
+    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, oneLine: d.oneLine, strip: d.strip, noSpill: d.noSpill, hideOverflow: d.hideOverflow, lineHs: d.lineHs, outside: d.outside, slide: d.slide, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel, tidyOutside: d.tidyOutside })),
     // A measurement's summary chip joins the parcel badges as an immovable obstacle, so an element
     // label yields around it. B1147's fit ladder still guarantees a `mustLabel` element (a pond) an
     // outside placement, so seeding these can shorten or relocate a label but never blank one.
-    { pad: 2 * labelK, gap: 4 * labelK, obstacles: [...parcelChipBoxes, ...measureChipBoxes] },
+    { pad: 2 * labelK, gap: 4 * labelK, obstacles: [...parcelChipBoxes, ...measureChipBoxes],
+      bodies: labelCands.filter((d) => d.bldg).map((d) => ({ id: d.lid, ring: (d.el.points || elCorners(d.el)).map(f2p) })) },
   );
   // B121 (round 3): fold the red per-edge dimension callouts into the collision pool. The dimension
   // number is the lowest tier — if its screen box would overprint a committed centred name/area
@@ -16494,7 +16512,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const dimSuppressed = suppressedDimIds(dimItems, committedLabelBoxes, 2);
   // Is there aerial imagery under the labels (live tiles, or a pinned map-captured picture)? Picks
   // the label halo: reverse/dark over imagery, white on plain paper (lib/labelHalo.js).
-  const labelsOnAerial = showAerial && (basemapOn || !!mapRef);
+  // A dark-theme canvas with no imagery is a dark ground too: white letters there as well (a printed sheet is always paper).
+  const labelsOnAerial = (showAerial && (basemapOn || !!mapRef)) || (!labelFrame.sheet && isDarkGround(PAL.paper));
   /* NEW-1 (2026-12-16) — STACKED TRAILER ROWS. When back-to-back rows cannot both be named (their centres are closer
      * than a label is tall), the engine hid one and the pair read as one row with one name. Name the pair ONCE
      * instead, seated on the seam between them, with the TOTAL and "2 rows" — never a silently missing label. */
@@ -16523,6 +16542,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const place = d.trailerInfo ? (rawPlace ? foldStack(d, rawPlace) : null) : rawPlace;
     if (!place) return null; // hidden this frame to avoid overprinting a higher-priority label
     const { lines, x, y, leader, rot } = place;
+    const bst = d.bldg ? elStyle(d.el, settings) : null;
     // Per-candidate metrics (B195: a trailer label is world-scaled, so it has its own fs/lh);
     // dls is its scale relative to the 11px base, replacing the global `ls` for the halo/lock.
     const dfs = d.fs, dlh = d.lh, dls = dfs / 11, dlsL = dls / labelK; // dlsL = label space (halos are authored there — see exportLabelScale.js)
@@ -16601,6 +16621,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             canvas's empty-map menu (Zoom to fit / Paste) instead of the pond's element
             menu. Route it to the same onElContext the pond body uses so the "Detention pond" section
             (Pond settings / Sizing assistant / Set purpose ▸) appears wherever you right-click a pond. */}
+        {d.bldg ? (
+          <BuildingLabel rows={d.bldg.rows} lines={lines} x={x} y={y} rot={rot} leader={leader} k={labelK}
+            paint={buildingLabelPaint({ fill: bst.fill, opacity: bst.fillOpacity ?? 1, outside: !!leader, onAerial: labelsOnAerial })}
+            lock={d.el.locked ? (lx, ly) => <LockCue x={lx} y={ly - 3 * labelK} size={12 * labelK} data-export="skip" /> : null} />
+        ) : <>
         {leader && <line x1={leader.x} y1={leader.y} x2={x} y2={top + lines.length * dlh} stroke={PAL.ink} strokeWidth={1} opacity={0.5} />}
         {!d.added && d.el.locked && <LockCue x={x} y={top - 3 * dls} size={12 * dls} data-export="skip" />}
         <text x={x} y={first} textAnchor="middle" fontSize={dfs}
@@ -16612,7 +16637,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           data-halo-em={haloEm(haloOn, d.trailerHalo ? hs.strokeWidth : hs.strokeWidth * labelK, dfs)}
           style={{ fontWeight: 600, letterSpacing: carto ? "0" : "0.02em" }}>
           {lines.map((t, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : dlh}>{t}</tspan>)}
-        </text>
+        </text></>}
       </g>
     );
   });
@@ -19922,13 +19947,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * The account layer is a real cross-machine store (public.profiles.prefs, own-row RLS — see
    * lib/userPrefs.js). Signed out, the "All" scope falls back to a machine-local mirror and SAYS
    * so rather than passing a per-computer value off as a cross-machine default. */
-  // B1953793 — the ONE shared prefs store, not a mount-time copy: a pin/collapse made elsewhere
-  // (header switcher, Map Sites panel, another tab) is visible here and can never be reverted by us.
-  const prefsSnap = useSyncExternalStore(subscribePrefs, getPrefsSnapshot, getPrefsSnapshot);
-  const userPrefs = useMemo(() => applyPrefs(prefsSnap), [prefsSnap]);
-  // NEW-1 — now that `userPrefs` exists, fold the account default into `buildingRules`
-  // (declared far above, before this state existed). See that declaration's own comment.
-  buildingRules = normalizeRules(settings.buildingRules ?? getStandardPref(userPrefs, "buildingStyle", "rules"));
   const [prefsSource, setPrefsSource] = useState("local"); // "cloud" once the account row loads
   useEffect(() => {
     let live = true;
@@ -23845,6 +23863,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 preparedBy={settings.printPreparedBy || ""} onPreparedBy={(v) => setSettings((s) => ({ ...s, printPreparedBy: v }))}
                 showDims={settings.showDims !== false} onToggleDims={(v) => setSettings((s) => ({ ...s, showDims: v }))}
                 showAreas={settings.showAreas !== false} onToggleAreas={(v) => setSettings((s) => ({ ...s, showAreas: v }))}
+                showClearHeight={!!settings.showClearHeight} onToggleClearHeight={(v) => setSettings((s) => ({ ...s, showClearHeight: v }))}
                 overlayPrintable={overlayPrintable} printOverlay={printOverlay} onTogglePrintOverlay={setPrintOverlay}
                 mapLayersPrintable={mapLayersPrintable} printMapLayers={printMapLayers} onToggleMapLayers={setPrintMapLayers}
                 showMetricsBand={settings.printMetricsBand !== false} onToggleMetricsBand={(v) => setSettings((s) => ({ ...s, printMetricsBand: v }))}
