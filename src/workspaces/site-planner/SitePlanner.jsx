@@ -9861,6 +9861,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const gestureActionRef = useRef(null);
   const notePress = (e) => {
     if (!e) return;
+    noteTurnPress(e);   // the truck turnaround this press landed on, if any (Delete then removes just it)
     const action = !!(e.target && typeof e.target.closest === "function" && e.target.closest(`[${ACTION_ATTR}]`));
     /* NEW-1 — a press DELIVERED to identity-transparent stray chrome (the hover-armed acreage badge)
      * records what the resolver finds BENEATH it, read here in the capture phase before the chrome's
@@ -11930,7 +11931,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const edge = contextEdgeFor({ kind: "el", id }, e);
     const tp = turnFromTarget(e.target);   // a right-click ON a truck turnaround: the menu leads with "Delete truck turn"
     if (tp && tp.id === id) selTurnRef.current = tp;
-    setTypeMenu({ id, x: e.clientX, y: e.clientY, w, edge, turn: tp && tp.id === id ? tp.idx : null });
+    setTypeMenu({ id, x: e.clientX, y: e.clientY, w, edge });
+    if (tp && tp.id === id) setTypeMenu((m) => (m && m.id === id ? { ...m, turn: tp.idx } : m));
   };
   /* NEW-2 — the `data-feature` key of the CURRENTLY SELECTED annotation, but only while it is in
      the behind-the-plan band. Anything else returns null, so the priority rule above cannot fire
@@ -22433,7 +22435,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                propagation included — that press is exactly the one being reasoned about). It is
                read-only and unconditional: it never touches the event, and it must NOT sit behind
                the touch-count guard below, because a press swallowed mid-pinch is still a press. */
-            onPointerDownCapture={(e) => { notePress(e); noteTurnPress(e); if (handleAddLeaderCapture(e)) return; if (handleStackPick(e)) return; if (touchCountRef.current < 2 && handleIdentifyCapture(e)) return; if (touchCountRef.current < 2) onCanvasVtxDownCapture(e); }}
+            onPointerDownCapture={(e) => { notePress(e); if (handleAddLeaderCapture(e)) return; if (handleStackPick(e)) return; if (touchCountRef.current < 2 && handleIdentifyCapture(e)) return; if (touchCountRef.current < 2) onCanvasVtxDownCapture(e); }}
             /* NEW-1 (2026-09-12) — Alt+right-click's stack pick is tried FIRST, matching the pointerdown
                capture chain one line up: Alt wins over vertex-edit mode's own context-menu capture
                exactly the way it already wins over its pointerdown capture for the left-click picker. */
@@ -26447,7 +26449,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {t.attachedTo
                     ? miRow({ icon: <DetachIcon />, text: "Detach", onClick: () => { detach(typeMenu.id); setTypeMenu(null); } })
                     : miRow({ icon: <AttachIcon />, text: "Attach to…", onClick: () => { setAttachFor(typeMenu.id); setTypeMenu(null); } })}
-                  {miRow({ icon: <MenuDeleteIcon />, text: typeMenu.turn != null ? "Delete truck court" : "Delete", hint: typeMenu.turn != null ? undefined : "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {typeMenu.turn == null && miRow({ icon: <MenuDeleteIcon />, text: "Delete", hint: "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {typeMenu.turn != null && miRow({ icon: <MenuDeleteIcon />, text: "Delete truck court", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
                 </>
               );
             })()}
