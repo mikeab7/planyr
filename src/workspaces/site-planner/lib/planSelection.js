@@ -31,7 +31,7 @@ export function calloutBoxBounds(c, size) {
 export const unionBox = (a, b) => (a && b ? { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) } : a || b || null);
 
 /** Said when a group drag or an arrow key would move nothing because of a lock. */
-export const GROUP_HELD_MSG = "🔒 Locked items stay put. Unlock to move.";
+export const GROUP_HELD_MSG = "Locked items stay put. Unlock to move.";
 
 /**
  * Everything pickable, as `{ kind, id }` refs. With `box`, only what the box touches (the marquee); without,
