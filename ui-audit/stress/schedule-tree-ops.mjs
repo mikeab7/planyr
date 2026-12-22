@@ -19,8 +19,9 @@ export const flatOrderWithLevel = (tasks) => {
   return out;
 };
 
-export const indentSelection = (tasks, selectedIds) => {
-  const flatOrder = flatOrderWithLevel(tasks);
+export const indentSelection = (tasks, selectedIds, visibleIds = null) => {
+  const visSet = visibleIds && visibleIds.length ? new Set(visibleIds) : null;
+  const flatOrder = flatOrderWithLevel(tasks).filter(t => !visSet || visSet.has(t.id));
   const posById = new Map(flatOrder.map((t, i) => [t.id, i]));
   const idSet = new Set(selectedIds.filter(id => posById.has(id)));
   if (!idSet.size) return null;

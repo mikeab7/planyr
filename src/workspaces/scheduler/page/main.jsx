@@ -2214,7 +2214,8 @@ function App() {
   const indentSelectionByIds = useCallback((taskIds) => {
     setData(d => {
       const pid = d.aPid;
-      const newTasks = indentSelection(d.projects[pid].tasks, taskIds);
+      // The ids the grid shows right now (Focus hides rows): "the row above" means above ON SCREEN.
+      const newTasks = indentSelection(d.projects[pid].tasks, taskIds, (flatTasksRef.current || []).map(t => t.id));
       if (!newTasks) return d;
       return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sortByVisualOrder(newTasks)))}}};
     });
