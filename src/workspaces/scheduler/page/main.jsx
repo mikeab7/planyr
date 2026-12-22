@@ -36,6 +36,9 @@ import { MeetingCalendarsModal } from "./panels/MeetingCalendars.jsx";
 import { ContactsPanel, HistoryPanel } from "./panels/ContactsHistory.jsx";
 import { ErrorBoundary } from "./common/ErrorBoundary.jsx";
 import { SuggestionsView } from "./suggestions/SuggestionsView.jsx";
+// PARKED 2026-12-22 (owner): "Review suggested updates" is off while its screen-flash bug is open (docs/ROADMAP.md).
+// Nothing can open it: no button, no toolbar item, no fetch, no realtime channel, the toggle message is ignored.
+const REVIEW_SUGGESTIONS_ENABLED = false;
 import { NotesModal } from "./panels/NotesModal.jsx";
 import { PDFExportModal } from "./panels/PDFExportModal.jsx";
 import { TaskContextMenu } from "./menus/TaskMenus.jsx";
@@ -359,7 +362,7 @@ function App() {
   // ── Review (suggestions) data: fetch + realtime subscribe; one source feeds both the toolbar badge and the Review panel ──
   useEffect(() => {
     const sb = window.__sb;
-    if (!sb) { setReviewLoading(false); return; }
+    if (!REVIEW_SUGGESTIONS_ENABLED || !sb) { setReviewLoading(false); return; }
     let alive = true;
     (async () => {
       try {
@@ -2733,6 +2736,7 @@ function App() {
           if (m.view) setData(d => d ? { ...d, view: m.view } : d);
           break;
         case "planar:review-toggle": {
+          if (!REVIEW_SUGGESTIONS_ENABLED) break;
           const opening = !reviewOpen;
           if (opening && reviewRows.length && data && data.projects) {
             const a = reviewRows[Math.min(reviewIdx, reviewRows.length - 1)];
@@ -3352,7 +3356,7 @@ function App() {
         )}
 
         {/* Review toggle — only in projects mode; flips the in-place review panel on/off */}
-        {section === "projects" && (
+        {REVIEW_SUGGESTIONS_ENABLED && section === "projects" && (
           <button onClick={()=>{
               const opening = !reviewOpen;
               if (opening && reviewRows.length && data && data.projects) {
@@ -3660,7 +3664,7 @@ function App() {
         {section === "projects" && !reviewOpen && (data.view ?? "grid")==="gantt" && <GanttView  tasks={flatTasks} updateTask={updateTask} pxPerDay={ganttPPD} onZoomChange={setGanttPPD} rolledHealthMap={rolledHealthMap} proj={proj} onMouseEnter={()=>setHoverZone('gantt')} selectedId={selectedId} setSelectedId={setSelectedId} settings={data.settings} />}
         {section === "projects" && !reviewOpen && data.view==="split" && <SplitView  {...shared} />}
         {section === "reports"                         && <MasterView data={data} setData={setData} updateTask={updateTask} setNotesCtx={setNotesCtx} goToTask={goToTask} />}
-        {section === "projects" && reviewOpen           && <SuggestionsView data={data} updateTask={updateTask} setData={setData} rows={reviewRows} setRows={setReviewRows} loading={reviewLoading} onClose={()=>setReviewOpen(false)} gridProps={shared} activeIdx={reviewIdx} setActiveIdx={setReviewIdx} />}
+        {REVIEW_SUGGESTIONS_ENABLED && section === "projects" && reviewOpen && <SuggestionsView data={data} updateTask={updateTask} setData={setData} rows={reviewRows} setRows={setReviewRows} loading={reviewLoading} onClose={()=>setReviewOpen(false)} gridProps={shared} activeIdx={reviewIdx} setActiveIdx={setReviewIdx} />}
         </ErrorBoundary>
       </div>
 

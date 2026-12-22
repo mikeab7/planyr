@@ -62,3 +62,10 @@ Build the **browser-only** tranche first (no backend, no credentials), then the
   revision's full set, already stitched. Depends on the filing system + file index,
   the stitcher (the **auto-group + auto-stitch** half is now built — B335–B339), and
   project nav on the map. The convergence point; build once those exist.
+
+## Schedule: "Review suggested updates" (forwarded-email inbox) — PARKED 2026-12-22
+Owner removed access after opening it on Goose Creek made the screen flash. Every way in is off behind
+`REVIEW_SUGGESTIONS_ENABLED = false` (`scheduler/page/main.jsx`, `components/ScheduleToolbar.jsx`): no toolbar item, no header button,
+no `planar_suggestions` fetch or realtime channel, `planar:review-toggle` ignored. `page/suggestions/SuggestionsView.jsx` and the table stay.
+Suspect (unproven): while the review is open an effect re-points the active schedule at the suggestion's project (`main.jsx` "While reviewing…")
+and may fight the shell's schedule sync. Before re-enabling: reproduce on a throwaway copy, fix, live-verify.

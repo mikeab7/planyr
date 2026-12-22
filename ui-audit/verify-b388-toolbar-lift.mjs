@@ -110,7 +110,8 @@ try {
   // 2) Lifted controls render in the parent shell header.
   let c = await parentCtl();
   ok("lifted view toggle (Grid/Split/Gantt) renders in the shell header", c.grid && c.split && c.gantt);
-  ok("lifted review inbox renders", c.review);
+  // review inbox PARKED 2026-12-22 (docs/ROADMAP.md): it must NOT render
+  ok("review inbox is parked (not rendered)", !c.review);
   ok("lifted Export renders", c.export);
   ok("cloud sync badge renders in the shell header (Row-1) — replaces the floppy Save button (B566)", c.cloudBadge);
   ok("the old floppy 'Save status' button is GONE from the lifted toolbar (B566)", c.floppyGone);
