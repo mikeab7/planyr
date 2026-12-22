@@ -111,6 +111,23 @@ describe("a split lot connects as the one lot it was", () => {
   });
 });
 
+describe("a row a drive cuts ends in an island, never a stall (owner, 2026-12-22: \"there should just always be islands instead of parking spots\")", () => {
+  const isls = { none: undefined, spacing: { kind: "spacing", value: 12, ends: false }, perRow: { kind: "perRow", value: 4, ends: false }, percent: { kind: "percent", value: 7, ends: false }, ends: { kind: "spacing", value: 12, ends: true } };
+  it.each(Object.entries(isls).flatMap(([k, islands]) => [drive(400), drive(300), drive(0), { ends: "none", every: 300 }, { ends: "backout", every: 300 }].flatMap((connect) => [180, 240, 300].map((d) => [k, connect, d, islands]))))("islands %s, %o, %i ft deep", (_k, connect, d, islands) => {
+    const L = lay(720, d, { stallW: 10, islands, connect });
+    let cut = 0;
+    for (const b of L.bands) b.slots.forEach((q, i) => { if (q.kind !== "cross") return; for (const n of [b.slots[i - 1], b.slots[i + 1]]) if (n) { cut++; expect(n.kind).toBe("island"); } });
+    expect(cut).toBeGreaterThan(0);
+    expect(L.count).toBe(L.bands.reduce((t, b) => t + b.slots.filter((q) => q.kind === "stall").length, 0));
+  });
+  it("those islands count toward the lot's own island setting, so ticking row ends or not lays a looped lot out the same", () => {
+    for (const k of ["spacing", "perRow", "percent"]) {
+      const at = (ends) => lay(720, 300, { stallW: 10, connect: drive(), islands: { ...isls[k], ends } }).bands.map((b) => b.slots.map((q) => q.kind));
+      expect(at(false)).toEqual(at(true));
+    }
+  });
+});
+
 describe("switching cross aisles on (owner, 2026-12-22: \"I thought it was supposed to loop up top\")", () => {
   const base = { stallW: 10, islands: { ends: true, kind: "spacing", value: 12 } };
   it("a saved lot joins at BOTH ends, not only in the middle", () => {
