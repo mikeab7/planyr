@@ -22,6 +22,8 @@
  */
 
 import { allTurns } from "./truckTurn.js";
+import { siteOutlineRings } from "./siteOutline.js";
+import { siteBoundaryStyle, siteBoundaryName, lotLineStyle } from "../../../shared/kml/siteBoundaryStyle.js";
 import { elStyle, elToRingFeet, byZ, TYPE, toHex6 } from "./planStyle.js";
 import { sortElsForPaint } from "./trailerOverRoads.js"; // NEW-1 (2026-11-05) — trailer parking always draws above roads, same as the canvas
 import { isBuilding, buildingNumbers } from "./siteModel.js";
@@ -238,12 +240,6 @@ export function siteToFeatures(model, project, opts = {}) {
     return out;
   };
 
-  // Boundary (active parcels) — outline only, no fill, so overlays underneath stay visible.
-  const boundaryStyle = { line: "#33302b", fill: null, fillOpacity: 0 };
-  parcels
-    .filter((p) => p && p.active !== false && Array.isArray(p.points) && p.points.length >= 3)
-    .forEach((p, i) => features.push({ geom: "polygon", name: p.addr || `Boundary ${i + 1}`, folder: F("Boundary"), rings: [projClosed(p.points)], style: boundaryStyle }));
-
   // Drawn elements — buildings, parking, trailer, paving, road, pond, sidewalk, landscape.
   const bNums = buildingNumbers(els);
   sortElsForPaint(els, byZ).forEach((el) => {
@@ -282,6 +278,15 @@ export function siteToFeatures(model, project, opts = {}) {
     const st = elStyle(t.court, settings);
     t.g.fillRings.filter((r) => r.length >= 3).forEach((r) => features.push({ geom: "polygon", name: `${Math.round(t.g.r * 2)}′ truck turn`, folder: F("Truck turn"), rings: [projClosed(r)], style: { line: st.stroke, fill: st.fill, fillOpacity: Math.min(0.92, st.fillOpacity ?? 1), lineOpacity: st.strokeOpacity ?? 1, lineWidth: st.strokeWidthSet ?? 2 } }));
   }
+
+  // Boundary (active parcels) — outline only, no fill, so what is underneath stays visible. LAST, so pavement drawn up to
+  // the property line cannot cover it. Each lot is a light polygon, then the outside of the whole site is one heavy line
+  // (shared/kml/siteBoundaryStyle.js).
+  const lots = parcels.filter((p) => p && p.active !== false && Array.isArray(p.points) && p.points.length >= 3);
+  lots.forEach((p, i) => features.push({ geom: "polygon", name: p.addr || `Boundary ${i + 1}`, folder: F("Boundary"), rings: [projClosed(p.points)], style: lotLineStyle() }));
+  siteOutlineRings(lots.map((p) => p.points)).forEach((ring, i, all) => features.push({
+    geom: "line", name: siteBoundaryName(i, all.length), folder: F("Boundary"), coords: projClosed(ring), style: siteBoundaryStyle(),
+  }));
 
   // Dimension lines — optional, default OFF (they clutter a 3D walkthrough).
   if (includeDimensions) {
