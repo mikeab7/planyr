@@ -40,6 +40,7 @@ export function gripCursor(sx, sy, rotDeg = 0) {
 const DRAG_KIND = {
   pan: "grabbing",
   marquee: "crosshair", draw: "crosshair", mkDraw: "crosshair", mkCloudGesture: "crosshair",
+  groupHeld: "not-allowed", // a press on a locked member of a multi-selection: nothing travels
   move: "move", groupMove: "move", mkMove: "move", measureMove: "move", moveSheetOverlay: "move",
   callout: "move", printMove: "move", dimMove: "move", easeLabelMove: "move", measChip: "move", acChip: "move",
   vertex: "move", roadVtx: "move", roadEnd: "move", mkVertex: "move", measureVertex: "move",

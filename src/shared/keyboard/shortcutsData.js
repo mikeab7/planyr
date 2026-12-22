@@ -52,7 +52,7 @@ const SITE_GROUP_OF = {
   "tool-select": "Tools", "tool-marquee": "Tools", "toggle-snap": "Tools", "tool-callout": "Tools",
   "tool-text": "Tools", "tool-mline": "Tools", "tool-mrect": "Tools", "tool-mellipse": "Tools",
   "tool-mpolygon": "Tools", "tool-mpolyline": "Tools", "tool-mcloud": "Tools", "hand-pan": "Tools",
-  copy: "Editing", cut: "Editing", paste: "Editing", duplicate: "Editing", group: "Editing",
+  "select-all": "Editing", copy: "Editing", cut: "Editing", paste: "Editing", duplicate: "Editing", group: "Editing",
   "autosize-text": "Editing", commit: "Editing", nudge: "Editing", delete: "Editing",
   undo: "Editing", redo: "Editing", "arrange-forward": "Editing", "arrange-backward": "Editing",
   escape: "General",
@@ -63,6 +63,7 @@ const SITE_GROUP_OF = {
  * override the KEYS themselves here — those always come straight from KEY_CONTRACT, so the combo
  * shown can't disagree with what the handler tests. */
 const SITE_OVERRIDES = {
+  "select-all": { note: "Lots, reference images and anything hidden are left out. In a text box it selects that box's text." },
   copy: { note: "Copies the selection, or a selected reference image." },
   paste: { note: "Pastes at the cursor; works across two plans of the same project." },
   "tool-mcloud": { note: "A bare C — different from Ctrl/⌘+C (Copy)." },

@@ -56,6 +56,7 @@ export const KEY_CONTRACT = Object.freeze([
    * exactly the two-shortcuts-one-key class this table exists to prevent. */
 
   // ── canvas: clipboard & structure ─────────────────────────────────────────────────────────────
+  { id: "select-all", label: "Select everything on the plan", keys: ["a", "A"], mod: M.MOD, scope: "canvas", mutates: false },
   { id: "copy", label: "Copy selection", keys: ["c", "C"], mod: M.MOD, scope: "canvas", mutates: false },
   { id: "cut", label: "Cut selection", keys: ["x", "X"], mod: M.MOD, scope: "canvas", mutates: true },
   { id: "paste", label: "Paste", keys: ["v", "V"], mod: M.MOD, scope: "canvas", mutates: true },
