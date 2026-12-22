@@ -16,6 +16,13 @@
  *        d. the repo-wide SCANNERS (tests that walk the tree: dead-store counts, harness-reference guard, size ceilings,
  *           single-source guards...) whenever any non-test file changed, since one new or edited file can trip them.
  *
+ *   3. the BROWSER specs for the screens the change touches (e2e/*.spec.js against a local build; no account needed for these).
+ *      A PR's required check runs only the two specs in e2e/critical-contracts.json; the full e2e suite runs on a weekday
+ *      schedule only, so three parking specs sat red on main (2026-12-22) with no PR ever blamed. Picking is by name: a
+ *      changed e2e spec first, then specs whose file name shares words (with a few aliases: parking~stall~trailer~islands...) with
+ *      the changed source files or that name them. Capped (default 16, --e2e-max N) with the skipped ones PRINTED; --no-e2e skips
+ *      the lane. It is a heuristic and says so: green here is not "every spec passes".
+ *
  * WHAT IT DOES NOT REPLACE: the browser gates (Playwright against the built app) and the full unit suite still run in CI. A green
  * precheck means "none of the usual cheap failures", never "the PR will pass". `--full` runs the whole unit suite here too
  * (about 5 min on 4 cores). Nothing here is a gate CI skips; CI is unchanged.
@@ -80,6 +87,54 @@ export function selectTests(changed, { testDir = join(REPO, "test") } = {}) {
   return { tests: [...picked.keys()].sort(), reasons: picked, related: sourceChanged };
 }
 
+const STOP = new Set(["site", "planner", "components", "lib", "src", "workspaces", "index", "panel", "render", "parts", "jsx", "mjs", "model", "shared", "ui", "utils", "helpers", "the", "and", "for", "spec"]);
+const ALIAS = {
+  parking: ["stall", "trailer", "park", "car", "islands", "island", "aisle"], park: ["parking", "stall"], stall: ["parking", "trailer"],
+  trailer: ["parking", "stall"], islands: ["parking"], road: ["drive", "roads"], drive: ["road"],
+};
+const words0 = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[^A-Za-z0-9]+/).map((w) => w.toLowerCase()).filter((w) => w.length > 2 && !STOP.has(w));
+const words = (s) => { const w = words0(s); return [...new Set([...w, ...w.flatMap((x) => ALIAS[x] || [])])]; };
+
+/** Browser specs worth running for this change, best first. Pure (reads e2e/ only) so test/precheck.test.js can replay a PR's diff. */
+export function selectE2e(changed, { max = 16, e2eDir = join(REPO, "e2e") } = {}) {
+  const specs = readdirSync(e2eDir).filter((f) => f.endsWith(".spec.js"));
+  const src = changed.filter((f) => /^src\//.test(f) && SOURCE_EXT.test(f));
+  const changedSpecs = new Set(changed.filter((f) => /^e2e\/.*\.spec\.js$/.test(f)).map((f) => basename(f)));
+  if (!src.length && !changedSpecs.size) return { picked: [], skipped: [], candidates: 0 };
+  const stems = src.map((f) => ({ id: basename(f).replace(/\.\w+$/, ""), words: new Set(words(basename(f))) }));
+  const rows = [];
+  for (const s of specs) {
+    const body = readFileSync(join(e2eDir, s), "utf8");
+    const head = body.slice(0, 1500).toLowerCase();
+    const nameWords = new Set(words(s.replace(".spec.js", "")));
+    let score = changedSpecs.has(s) ? 1000 : 0;
+    for (const st of stems) {
+      if (body.includes(st.id)) score += 5;
+      score += 3 * [...st.words].filter((w) => nameWords.has(w)).length;
+      const hw = [...st.words].filter((w) => head.includes(w));
+      if (st.words.size >= 2 && hw.length === st.words.size) score += 1;
+    }
+    if (score > 0) rows.push({ spec: `e2e/${s}`, score });
+  }
+  rows.sort((a, b) => b.score - a.score || a.spec.localeCompare(b.spec));
+  return { picked: rows.slice(0, max).map((r) => r.spec), skipped: rows.slice(max).map((r) => r.spec), candidates: rows.length };
+}
+
+async function runE2e(specs) {
+  const t0 = Date.now();
+  const sh = (cmd, a, o = {}) => new Promise((res) => { const p = spawn(cmd, a, { cwd: REPO, stdio: ["ignore", "pipe", "pipe"], ...o }); let out = ""; p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d)); p.on("close", (code) => res({ code, out })); });
+  const b = await sh("npm", ["run", "build"]);
+  if (b.code !== 0) return { label: "browser specs (build)", code: 1, out: b.out, secs: Math.round((Date.now() - t0) / 1000) };
+  const prev = spawn("npx", ["vite", "preview", "--port", "4173", "--strictPort"], { cwd: REPO, stdio: "ignore", detached: true });
+  try {
+    for (let i = 0; i < 30; i++) { try { const r = await fetch("http://localhost:4173/"); if (r.ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 1000)); }
+    const chrome = ["/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"].find(existsSync);
+    const env = { ...process.env, BASE_URL: "http://localhost:4173", ...(chrome && !process.env.PW_CHROME ? { PW_CHROME: chrome } : {}) };
+    const r = await sh("npx", ["playwright", "test", ...specs, "--project=chromium", "--no-deps", "--workers=4", "--reporter=line"], { env });
+    return { label: `browser specs (${specs.length})`, code: r.code, out: r.out, secs: Math.round((Date.now() - t0) / 1000) };
+  } finally { try { process.kill(-prev.pid); } catch { /* already gone */ } }
+}
+
 function run(label, cmd, argv) {
   return new Promise((resolve) => {
     const t0 = Date.now();
@@ -96,7 +151,12 @@ async function main() {
   const changed = changedFiles({ base: opt("--base") || "origin/main", files });
   const sel = selectTests(changed);
   console.log(`precheck: ${changed.length} changed file(s) → ${sel.tests.length} unit test file(s) selected (of ${readdirSync(join(REPO, "test")).filter((f) => f.endsWith(".test.js")).length}).`);
-  if (flag("--select-only")) { for (const t of sel.tests) console.log(`  ${t}  ← ${sel.reasons.get(t)}`); return; }
+  if (flag("--select-only")) {
+    for (const t of sel.tests) console.log(`  ${t}  ← ${sel.reasons.get(t)}`);
+    const e = selectE2e(changed, { max: Number(opt("--e2e-max")) || 16 });
+    console.log(`browser specs picked (${e.picked.length} of ${e.candidates}): ${e.picked.join(" ")}\nskipped: ${e.skipped.join(" ") || "none"}`);
+    return;
+  }
 
   const jobs = [];
   jobs.push(run("static lane (lint + guards)", "node", ["scripts/ci-parity.mjs", "--lane", "static", "--skip-install"]));
@@ -105,6 +165,13 @@ async function main() {
   if (!flag("--full") && sel.related.length) jobs.push(run("tests importing changed source", "npx", ["vitest", "related", "--run", ...sel.related]));
 
   const results = await Promise.all(jobs);
+  if (!flag("--no-e2e") && !flag("--full")) {
+    const e = selectE2e(changed, { max: Number(opt("--e2e-max")) || 16 });
+    if (e.picked.length) {
+      console.log(`\nbrowser specs: running ${e.picked.length} of ${e.candidates} name-matched (cap ${Number(opt("--e2e-max")) || 16}); NOT run: ${e.skipped.length ? e.skipped.join(", ") : "none"}`);
+      results.push(await runE2e(e.picked));
+    }
+  }
   let bad = 0;
   for (const r of results) {
     console.log(`\n${r.code === 0 ? "PASS" : "FAIL"}  ${r.label}  (${r.secs}s)`);
