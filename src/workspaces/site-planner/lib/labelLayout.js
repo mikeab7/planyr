@@ -14,6 +14,7 @@
 
 import { labelForms, interiorFitter } from "./labelFitLadder.js";
 import { boundedCache } from "./pureCache.js";
+import { pointInPoly } from "../../../shared/markup/geometry.js";
 
 // Axis-aligned box from a centre + size (screen px). x/y are the top-left corner.
 export const boxOf = (cx, cy, w, h) => ({ x: cx - w / 2, y: cy - h / 2, w, h });
@@ -22,6 +23,21 @@ export const boxOf = (cx, cy, w, h) => ({ x: cx - w / 2, y: cy - h / 2, w, h });
 export const boxesOverlap = (a, b, pad = 0) =>
   a.x - pad < b.x + b.w && a.x + a.w + pad > b.x &&
   a.y - pad < b.y + b.h && a.y + a.h + pad > b.y;
+
+// Does an axis-aligned box touch a polygon (its area, not its bounding box)?
+export const boxHitsRing = (b, ring) => {
+  if (!ring || ring.length < 3) return false;
+  if (pointInPoly({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, ring)) return true;
+  return ring.some((p, i) => {
+    const q = ring[(i + 1) % ring.length], dx = q.x - p.x, dy = q.y - p.y;
+    let t0 = 0, t1 = 1; // clip the edge to the box; anything left of it is inside
+    for (const [d, near, far] of [[dx, b.x - p.x, b.x + b.w - p.x], [dy, b.y - p.y, b.y + b.h - p.y]]) {
+      if (d === 0) { if (near > 0 || far < 0) return false; continue; }
+      t0 = Math.max(t0, Math.min(near / d, far / d)); t1 = Math.min(t1, Math.max(near / d, far / d));
+    }
+    return t0 <= t1;
+  });
+};
 
 // Level-of-detail. `lines` are ordered HIGHEST priority first (index 0 = name = last to
 // drop; the trailing lines — dimensions — drop first). Keep as many leading lines as fit
@@ -76,6 +92,22 @@ const widthOf = (lines, it) => {
   }));
 };
 
+// A stack's height: even lines (`lh` each), or `lineHs` when the lines differ in size (a building's name over its facts).
+// Lines only ever drop from the END for such an item, so the first n heights are the ones still showing.
+const stackH = (lines, it) => (it.lineHs ? it.lineHs.slice(0, lines.length).reduce((h, v) => h + v, 0) : lines.length * it.lh);
+
+// Offsets from the centre that keep `lines` (drawn at `rot`) inside a rectangle: across it first, then along it.
+const slideSpots = (it, lines, rot) => {
+  if (!it.slide) return [];
+  const { long, short, deg } = it.slide, q = (deg * Math.PI) / 180, t = ((rot - deg) * Math.PI) / 180;
+  const ct = Math.abs(Math.cos(t)), st = Math.abs(Math.sin(t)), w = widthOf(lines, it), h = stackH(lines, it);
+  const out = [];
+  for (const [room, x, y] of [[(short - (w * st + h * ct)) / 2, -Math.sin(q), Math.cos(q)], [(long - (w * ct + h * st)) / 2, Math.cos(q), Math.sin(q)]]) {
+    if (room > 0) for (const f of [-0.5, 0.5, -1, 1]) out.push({ x: x * room * f, y: y * room * f });
+  }
+  return out;
+};
+
 // Greedy collision + level-of-detail layout with a narrow-shape escape hatch (B121).
 // Each item: { id, cx, cy, lines, lh, charW, halfW, halfH, importance }
 //   - halfW/halfH: the shape's on-screen bounding half-extents (px). `maxH` is still accepted
@@ -88,6 +120,12 @@ const widthOf = (lines, it) => {
 //     box, and the label may slide inside that interior to dodge an obstacle. A bounding box
 //     overstates the room an irregular pond has, which is how a label that could not fit was
 //     told it fitted (NEW-1).
+//   - slide (optional, no ring): { long, short, deg }, the usable rectangle in px and its long axis: when the centre is
+//     taken the label slides across it, then along it, staying inside.
+//   - outside (optional): the caller already knows the label does not fit; go straight to the outside rung.
+//   - tidyOutside (optional): the outside rung stays level and close by, and never lands on one of `opts.bodies`
+//     (`[{ id, ring }]`, the other buildings in px), where it would name the wrong building. It tries the whole label,
+//     then its first line alone; with no clear spot nearby the label waits for a closer zoom.
 //   - mustLabel (optional): this element may never end the frame unlabelled. The ladder always
 //     ends in a leadered `outside` rung, so a FIT failure can never blank any label; mustLabel
 //     additionally refuses to let a COLLISION blank it — it walks the outside placement further
@@ -124,7 +162,7 @@ export const layoutLabelsSolve = (items, opts = {}) => {
     const rot = it.rot || 0;
     const rad = (rot * Math.PI) / 180, ca = Math.abs(Math.cos(rad)), sa = Math.abs(Math.sin(rad));
     const screenSize = (lines) => {
-      const w0 = widthOf(lines, it), h0 = lines.length * it.lh;
+      const w0 = widthOf(lines, it), h0 = stackH(lines, it);
       return { w: ca * w0 + sa * h0, h: sa * w0 + ca * h0 };
     };
     const free = (box) => !placed.some((p) => boxesOverlap(p, box, pad));
@@ -135,10 +173,11 @@ export const layoutLabelsSolve = (items, opts = {}) => {
     const fitter = it.ring ? interiorFitter(it.ring) : null;
     const ppf = it.ringPpf, org = it.ringOrigin;
     const usableInterior = fitter && ppf > 0 && org;
-    const interiorSpots = (w, h, want) => {
+    const interiorSpots = (w, h, want, lines) => {
       if (!usableInterior) {
-        // No ring (a rect element): the bounding box IS the interior, and the only spot is centre.
-        return w <= halfW * 2 && h <= halfH * 2 ? [{ x: it.cx, y: it.cy }] : [];
+        // No ring (a rect element): the bounding box IS the interior, and the only spot is centre, plus, with a
+        // `slide` frame, the spots across and along the shape (tried only when the centre is taken).
+        return w <= halfW * 2 && h <= halfH * 2 ? [{ x: it.cx, y: it.cy }, ...slideSpots(it, lines, rot).map((o) => ({ x: it.cx + o.x, y: it.cy + o.y }))] : [];
       }
       return fitter.spots(w / ppf, h / ppf, want)
         .map((s) => ({ x: it.cx + (s.x - org.x) * ppf, y: it.cy + (s.y - org.y) * ppf }));
@@ -184,7 +223,7 @@ export const layoutLabelsSolve = (items, opts = {}) => {
     // `fittedSomewhere` records that the interior had room at some rung even if every position
     // was contested — i.e. this label lost a COLLISION, not a fit.
     let chosen = null, overflow = null, fittedSomewhere = false;
-    for (const cand of candidates) {
+    if (!it.outside || it.noLeader) for (const cand of candidates) {
       const { w, h } = screenSize(cand.lines);
       if (it.noLeader) {
         // Strip labels never leader out. Some legacy callers allow controlled overflow in place;
@@ -207,7 +246,7 @@ export const layoutLabelsSolve = (items, opts = {}) => {
         }
         continue;
       }
-      const spots = interiorSpots(w, h, 5);
+      const spots = interiorSpots(w, h, 5, cand.lines);
       if (spots.length) fittedSomewhere = true;  // there WAS room; anything below is a collision
       for (const s of spots) {
         const box = boxOf(s.x, s.y, w, h);
@@ -223,7 +262,19 @@ export const layoutLabelsSolve = (items, opts = {}) => {
     // correct (B121/B951) — unless it is `mustLabel`, which may never go silent at all.
     // It uses the FULLEST (inline) form — out on the paper there is no width to conserve — and
     // walks outward, and for a `mustLabel` element around the shape, until it clears.
-    if (!chosen && !it.noLeader && (!fittedSomewhere || it.mustLabel)) {
+    if (!chosen && it.tidyOutside && !it.noLeader) {
+      const clear = (box) => free(box) && !(opts.bodies || []).some((b) => b.id !== it.id && boxHitsRing(box, b.ring));
+      const full = forms[0].lines;
+      search: for (const lines of full.length > 1 ? [full, full.slice(0, 1)] : [full]) {
+        const w = widthOf(lines, it), h = stackH(lines, it);
+        // each pass steps one label height further off; above, below, beside, then above / below pushed toward one side (`s`, a share of the label's own width)
+        for (const off of [0, 1, 2]) for (const [dx, dy, s] of [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, -0.45], [0, -1, 0.45], [0, 1, -0.45], [0, 1, 0.45]]) {
+          const x = it.cx + dx * (halfW + w / 2 + gap + off * h) + s * w, y = it.cy + dy * (halfH + h / 2 + gap + off * h);
+          const box = boxOf(x, y, w, h);
+          if (clear(box)) { chosen = { box, lines, x, y, leader: { x: it.cx, y: it.cy }, rung: "outside", rot: 0 }; break search; }
+        }
+      }
+    } else if (!chosen && !it.noLeader && (!fittedSomewhere || it.mustLabel)) {
       const lines = fitLines(forms[0].lines, it.lh, Infinity);
       const { w, h } = screenSize(lines);
       const anchor = { x: it.cx, y: it.cy };
@@ -248,7 +299,7 @@ export const layoutLabelsSolve = (items, opts = {}) => {
     if (!chosen) chosen = overflow;             // undefined for hideOverflow; otherwise controlled overflow in place
     // `box` (the committed screen rect) is returned too so the dimension-callout layer (B121 r3) can
     // test itself against the placed labels and hide any red dimension that would overprint one.
-    if (chosen) { placed.push(chosen.box); out.set(it.id, { lines: chosen.lines, x: chosen.x, y: chosen.y, leader: chosen.leader, rot, box: chosen.box, rung: chosen.rung }); }
+    if (chosen) { placed.push(chosen.box); out.set(it.id, { lines: chosen.lines, x: chosen.x, y: chosen.y, leader: chosen.leader, rot: chosen.rot ?? rot, box: chosen.box, rung: chosen.rung }); }
   }
   return out;
 };
@@ -325,7 +376,7 @@ const itemSig = (it) => [
   /* B548818 — measured widths are an INPUT to placement, so they belong in the memo key: two
      frames with identical text but different measured widths must not be merged. */
   it.textW ? Object.entries(it.textW).map(([k, v]) => `${k}=${v}`).join("|") : "-",
-  it.rot || 0, it.oneLine || "-", it.noSpill ? 1 : 0, it.strip ? `${it.strip.long},${it.strip.short}` : "-", it.noLeader ? 1 : 0, it.hideOverflow ? 1 : 0, it.mustLabel ? 1 : 0, Number.isInteger(it.keepLine) ? it.keepLine : "-", it.importance,
+  it.rot || 0, it.lineHs ? it.lineHs.join(",") : "-", it.outside ? 1 : 0, it.tidyOutside ? 1 : 0, it.slide ? `${it.slide.long},${it.slide.short},${it.slide.deg}` : "-", it.oneLine || "-", it.noSpill ? 1 : 0, it.strip ? `${it.strip.long},${it.strip.short}` : "-", it.noLeader ? 1 : 0, it.hideOverflow ? 1 : 0, it.mustLabel ? 1 : 0, Number.isInteger(it.keepLine) ? it.keepLine : "-", it.importance,
   ringToken(it.ring), it.ringPpf, it.ringOrigin ? `${it.ringOrigin.x},${it.ringOrigin.y}` : "-",
   (it.lines || []).map(lineSig).join(""),
 ].join("");
@@ -333,7 +384,7 @@ const itemSig = (it) => [
 const layoutSignature = (items, opts) => {
   const head = `${opts.pad == null ? 2 : opts.pad}${opts.gap == null ? 4 : opts.gap}`;
   const obs = (opts.obstacles || []).map((o) => (o ? `${o.x},${o.y},${o.w},${o.h}` : "-")).join("");
-  return `${head}${obs}${(items || []).map(itemSig).join("")}`;
+  return `${head}${obs}${(opts.bodies || []).map((b) => `${b.id}:${b.ring.map((p) => `${p.x},${p.y}`).join(" ")}`).join(";")}${(items || []).map(itemSig).join("")}`;
 };
 
 /* Two live signatures in the steady state (measure chips + element labels). The cap is generous
@@ -374,23 +425,6 @@ export const suppressedDimIds = (dimItems, labelBoxes, pad = 2) => {
     if (!d || !d.box) continue;
     if ((labelBoxes || []).some((lb) => lb && boxesOverlap(d.box, lb, pad))) out.add(d.id);
   }
-  return out;
-};
-
-// B123 — the building label as a priority-ordered stack (highest priority first, matching
-// fitLines/layoutLabels which drop from the END): name → square footage → dimensions. So on
-// zoom-out the dimensions drop first, leaving the square footage and finally just the name.
-// NEW-1 (owner, 2026-10-11): the "(incl. N bump-outs)" line is GONE for every count. The sf
-// number still folds the bump-out area in (the caller passes it); only the wording was removed,
-// and it is not moved elsewhere on the canvas. `bumpCount` is accepted and ignored so callers
-// need no change.
-// NEW-1 (2026-10-30): a graded plan adds "FFE 790.3" UNDER the dimensions (`ffe` is the finished line, null = none). It is the
-// lowest-priority line, so on zoom-out it drops before the dimensions do.
-export const buildingLabelLines = ({ name, sqft, dims, ffe }) => {
-  const out = [name];
-  if (sqft) out.push(sqft); // B121: omitted when the "Show areas" toggle is off (sqft passed null)
-  if (dims) out.push(dims);
-  if (ffe) out.push(ffe);
   return out;
 };
 

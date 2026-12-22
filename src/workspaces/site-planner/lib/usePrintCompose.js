@@ -98,7 +98,7 @@ export function usePrintHandlers({ setPrintPaper, printMemoRestored, setPrintMem
       memoRestoredRef.current = false; setPrintMemoRestored(false);
     }
     setPrintOverlay(hasPrintableOverlay(sheetOverlays)); // default "Print overlay" to match on-screen visibility (WYSIWYG)
-    preCanvasDisplayRef.current = { showDims: settings.showDims !== false, showAreas: settings.showAreas !== false };
+    preCanvasDisplayRef.current = { showDims: settings.showDims !== false, showAreas: settings.showAreas !== false, showClearHeight: !!settings.showClearHeight };
     setPrintMode(true); setComposeMode(false); setExportMenu(false); setSel(null);
     import("../components/PrintCompose.jsx").catch(() => {}); // warm the compose chunk while the frame is being positioned — Continue shouldn't wait on a cold fetch
   };
@@ -183,7 +183,7 @@ export function usePrintHandlers({ setPrintPaper, printMemoRestored, setPrintMem
   // through the printFrame update the effect above already made.
   const composeKey = composeMode && printFrame
     ? [printPaper, printOrient, printFrame.cx, printFrame.cy, printFrame.wFt, printFrame.hFt,
-      settings.showDims !== false, settings.showAreas !== false, showAerial, printOverlay, printMapLayers, settings.printPreparedBy || "", settings.printMetricsBand !== false,
+      settings.showDims !== false, settings.showAreas !== false, !!settings.showClearHeight, showAerial, printOverlay, printMapLayers, settings.printPreparedBy || "", settings.printMetricsBand !== false,
       settings.printBuildingsTable !== false, settings.printScaleBar !== false,
       composePageOverride ? `${composePageOverride.w}x${composePageOverride.h}` : ""].join("|")
     : null;
@@ -245,7 +245,7 @@ export function usePrintHandlers({ setPrintPaper, printMemoRestored, setPrintMem
     // whether that's a Cancel or a completed Download.
     const pre = preCanvasDisplayRef.current;
     if (pre) {
-      setSettings((s) => (s.showDims === pre.showDims && s.showAreas === pre.showAreas) ? s : { ...s, showDims: pre.showDims, showAreas: pre.showAreas });
+      setSettings((s) => (s.showDims === pre.showDims && s.showAreas === pre.showAreas && !!s.showClearHeight === pre.showClearHeight) ? s : { ...s, showDims: pre.showDims, showAreas: pre.showAreas, showClearHeight: pre.showClearHeight });
       preCanvasDisplayRef.current = null;
     }
   };
