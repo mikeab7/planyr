@@ -44,6 +44,31 @@ export function printDashScale(sheetScale) {
   return PRINT_WEIGHTS.objectPt / (PRINT_WEIGHTS.refSw * s * PT_PER_CENTI_INCH);
 }
 
+/* 2026-12-22 (owner: "the striping on streets gets too thin, or like too finely spaced") — a ROAD's painted lines on the sheet.
+ * The retarget in exportSheet multiplies every dash by `printDashScale` and every width by `printStrokeWidth`, i.e. one AUTHORED unit prints
+ * `objectPt / refSw` points long whatever the zoom or paper. The road's lines were authored in label px × the label frame's `k`, which is itself
+ * (live zoom ÷ sheet scale), so they were scaled for paper TWICE and shrank further the more the plan was zoomed out: dots, not dashes.
+ * These author them so they print at a physical size: `sheetPt(pt)` is the number to author for `pt` points on paper. */
+export const sheetPt = (pt) => (pt * PRINT_WEIGHTS.refSw) / PRINT_WEIGHTS.objectPt;
+export const LANE_LINE_PRINT = { widthPt: 0.6, dashPt: 6, gapPt: 4.5, minDashFt: 10 };
+/** A lane line's authored { width, dash } on the sheet. The dash is the screen's own (8 px on, 6 px off at 96 px/in = 6 and 4.5 pt), and on a close-in
+ *  sheet it grows with the drawing so it is never shorter than a real 10 ft lane stripe. `ppf` = the sheet's px per foot (label frame). Given the line's
+ *  length `runFt`, the gap gives or takes a little so the line STARTS AND ENDS on a whole dash, never on a leftover dot at the mouth of a junction. */
+export function lanePrintStyle(ppf, runFt = 0) {
+  const { widthPt, dashPt, gapPt, minDashFt } = LANE_LINE_PRINT;
+  const on = Math.max(dashPt, Number(ppf) > 0 ? minDashFt * Number(ppf) * 0.75 : 0);
+  let gap = on * (gapPt / dashPt);
+  const runPt = runFt > 0 && Number(ppf) > 0 ? runFt * Number(ppf) * 0.75 : 0;
+  if (runPt > 0) {
+    const fit = (n) => (n > 0 ? (runPt - on) / n - on : runPt);        // n = gaps in the run; none = one dash
+    const n = Math.max(0, Math.round((runPt - on) / (on + gap)));
+    gap = fit(n) >= gap / 2 ? fit(n) : fit(n - 1);
+  }
+  return { width: sheetPt(widthPt), dash: `${sheetPt(on)} ${sheetPt(gap)}` };
+}
+/** Any other road line authored in screen px (the right-of-way line): the same dash, in points. */
+export const sheetDash = (...px) => px.map((v) => sheetPt(v * 0.75)).join(" ");
+
 // The sheet-fit scale (centi-inches per viewBox unit) a clone of viewBox `w×h` gets
 // when nested into a plan box of `planW×planH` (centi-inches) with preserveAspectRatio
 // "meet". `min` because "meet" fits the limiting dimension. Pure → testable, and the
