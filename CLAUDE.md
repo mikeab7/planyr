@@ -1,7 +1,7 @@
 # CLAUDE.md — Planyr Project Handoff
 
 The always-loaded core: standing rules, how to talk to Michael, owner constraints, named engineering rules,
-workflow. Covers the mature **Site Planner** and the **Document Review** module. Last updated 2026-11-23.
+workflow. Covers the mature **Site Planner** and the **Document Review** module.
 
 > **🗂 SLIMMED 2026-11-23 (audit batch H, owner-approved). NO RULE WAS REMOVED OR WEAKENED.** Every rule, constraint and
 > named rule below is still in force, in one to three sentences with the owner's own words where they define it. The
@@ -264,7 +264,7 @@ were split out of this file.
 76. **(2026-12-18) A road MEDIAN ends ROUND, with a grey curb.** <!--constraint:76-->
 77. **(2026-12-18) Measurement ENDS are a 45° slash, never a cross bar** (every measurement): `dimensionTicks.js`. <!--constraint:77-->
 78. **(2026-12-21) Overlays NEVER say if they are scaled:** no map badge, no row line, no panel box, in any state. <!--constraint:78-->
-79. **(2026-12-21) Comp pins: fill = % leased; barricade rim = building.** <!--constraint:79-->
+79. **(2026-12-21) Comp pins: fill = % leased; rim = building; same-spot comps side by side, no count.** <!--constraint:79-->
 80. **(2026-12-21) Street classes HOLD their curves (a point stops at the limit); aisles and truck drives stay free.** <!--constraint:80-->
 
 ## Grading model (owner-only; constraint #25)

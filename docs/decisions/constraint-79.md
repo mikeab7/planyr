@@ -37,3 +37,12 @@ Colour directions A, C, D. A striped or hatched construction FILL. The little fl
 `src/shared/comps/lib/compMarkerIcon.js` (`compPinState`, `compMarkerSvg`, `PIN`, `PIN_LEGEND`), `src/shared/comps/components/CompPinGlyph.jsx`, the pin key in `LayerPanel.jsx` (`SimpleCheckRow` `pinKey`). Tests: `test/compMarkerIcon.test.js`.
 
 **Pin key button (2026-12-21):** the ⓘ on the Comps row takes the row caret's box (`ROW_END_BTN` in `LayerPanel.jsx`) so the Map landing surface stays inside its control-signature budget; do not give it its own padding or height.
+
+## Amended 2026-12-21 (later): records on one spot sit side by side, no count badge (B2671434)
+
+Michael, after seeing the new pins live: "I don't like the 2 on the map … It just kind of throws everything off. And really, you could just put them next to each other because they're really not any different from like a zoomed out lens."
+
+- A stack made ONLY of comp / supply records draws as a tight row centred on the true point (`rowOffset`, `ROW_STEP`, at most `ROW_MAX` across, then a second line). Every member is visible and clickable; no count badge, no fan, no tether.
+- This relaxes B2671329's "every pin on its own coordinate" for comps only: the row is one pin-width per step, so the drift against the aerial is about half a pin (the 2026-11-24 complaint was a 38 px nudge).
+- A stack that holds a site pin or a note keeps the count badge and the fan: those pins are several times bigger and would cover each other in a row. Not asked for, not changed.
+- Code: `src/workspaces/site-planner/lib/pinCluster.js` (`isCompRow`, `rowOffset`, `pinPlacement`). Guard: `test/pinCluster.test.js`.
