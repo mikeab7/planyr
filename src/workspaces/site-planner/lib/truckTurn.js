@@ -347,3 +347,17 @@ export function trailerStallsUnderTurns(trailer, els, layout, skip) {
   coveredCache.set(els, trailer.id, { trailer, sig, n });
   return n;
 }
+
+/** The on-canvas label size (px) for a truck circle of radius `rpx` px; below `TURN_LABEL_MIN_PX` (screen) it is hidden. */
+export const TURN_LABEL_MIN_PX = 6.5;
+export function turnLabelPx(rpx, sheet = false, lfK = 1) { return Math.min(13 * (sheet ? lfK : 1), rpx * 0.15); }
+/**
+ * Where the selected turn's move dot sits below the centre, in SCREEN px (straight down on screen, so rotation never matters):
+ * just under the label so it never covers a letter, never further out than 60% of the circle. 0 when the label is hidden.
+ * Dot radius 6 + a 4 px gap under the label's half-height.
+ */
+export function turnMoveDotDy(rpx) {
+  const fs = turnLabelPx(rpx);
+  if (fs < TURN_LABEL_MIN_PX) return 0;
+  return Math.min(fs * 0.5 + 10, rpx * 0.6);
+}
