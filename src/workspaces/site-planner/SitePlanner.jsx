@@ -347,7 +347,7 @@ import { buildingNumbers, buildingNumberHolder, renumberBuilding, isBuilding, ro
 import { roadCenterline, projectToRoadCenterline, insertRoadVertex, removeRoadVertex, canRemoveRoadVertex, curbStrokePx, findRoadConnect, planRoadConnect, fixRoadRadii, rectEdges, nearestRectEdge, rectContainsPoint, polygonEdges, polygonContainsPoint, roadRadiusConflicts, fitRoadCorners, cardinalTeePoint, roadBearingDeg, roadEdgeCrossing } from "./lib/roadGeometry.js";
 import { regionPathD, polylinesPathD, roadSurfaceRing } from "./lib/roadNetwork.js";
 import { splitEdgeByOwner } from "./lib/roadDeco.js";
-import { driveJunctionsOf, teeJunctionsOf, driveTargetKindOf } from "./lib/roadJunctions.js";
+import { driveJunctionsOf, teeJunctionsOf, driveTargetKindOf, drawnTeeNode } from "./lib/roadJunctions.js";
 import { seamElements } from "./lib/elsSeam.js";
 import { useLatestRender, useLatestEffect } from "./lib/useLatest.js";
 import { RAMP_DEFAULTS, DOOR_SIZES, newRampRecord, rampBox, rampSpan, refitRamps, wallFrame, dockHeightInOf, rampGeometry, reseatRamps, pickRampSpot, bumpSpansOnWall } from "./lib/driveInRamp.js";
@@ -8883,7 +8883,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const c = resolveEndpointConnect(fp, { id: el.id, index: d.idx }, ref);
         if (c) { connect = (e.shiftKey && cardinalTee(el, d.idx, c)) || c; P = { x: connect.pt.x, y: connect.pt.y }; }
       }
-      d.connect = connect; // stash for release
+      d.connect = connect; // stash for release (it keeps the STORED point on the host's centerline: what is saved)
+      /* 2026-12-22 — on a long curve the road you SEE is offset from the stored centerline the tee attaches to, so the ring and the dragged end showed the far lane.
+       * Display only: both move along the dragged road's own axis to where it meets the DRAWN line (the finished joint is built there too). Release still uses `d.connect`. */
+      let ringPt = connect ? { x: connect.pt.x, y: connect.pt.y } : null;
+      if (connect && connect.kind === "road" && connect.road && connect.road.kind === "interior" && ref) {
+        const host = els.find((x) => x.id === connect.road.roadId);
+        const dn = host && drawnTeeNode(host, connect.pt, { x: ref.x - connect.pt.x, y: ref.y - connect.pt.y }, settings, sharpFor(host));
+        if (dn) { ringPt = dn.node; P = { x: dn.node.x, y: dn.node.y }; }
+      }
       // Owner pick "A · Stops at the limit" (2026-12-21): a street class that HOLDS its curves stops
       // the point where a bend near it would fall short of the class radius (lib/roadCurveHold.js).
       // The fence is measured from where the drag STARTED, so a bend already short may improve but
@@ -8893,7 +8901,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const rule = curveRuleOf(roadClassOf(settings, el.roadClass || DEFAULT_ROAD_CLASS));
         if (rule) { const f = fenceRoadVertex(d.pts0, el.vtx, d.idx, P, rule, { sharpAt: sharpFor(el) }); P = f.pt; held = f.stopped; }
       }
-      setRoadSnapTarget(connect ? { x: connect.pt.x, y: connect.pt.y, cardinal: !!connect.cardinal } : null);
+      setRoadSnapTarget(connect ? { x: ringPt.x, y: ringPt.y, cardinal: !!connect.cardinal } : null);
       // NEW-2 — the leg's live BEARING, because a few degrees is not eyeball-able and nothing anywhere
       // in the road tools reported one. `ref` is the vertex this leg swings about (the 45°-lock's own
       // reference), so the number always describes the leg the drag is actually aiming.
