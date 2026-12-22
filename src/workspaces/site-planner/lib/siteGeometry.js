@@ -86,7 +86,7 @@ export function carStalls(w, h, s) {
   if (Array.isArray(s.splitBands)) {
     /* The pieces of a split field joined back into one (lib/parkStack.js): the rows sit where the pieces are, not where the module maths would put them. */
     const isl = s.splitIslands && s.splitIslands.size ? s.splitIslands : null;
-    const sb = s.splitBands.map((b) => ({ y: b.y, depth: b.depth, n: perRow, pitch, slantDx, dir: b.dir, ...(isl ? { islands: isl } : {}) }));
+    const sb = s.splitBands.map((b) => ({ y: b.y, depth: b.depth, n: perRow, pitch, slantDx, dir: b.dir, ...(isl ? { islands: isl } : {}), ...(b.ext ? { ext: b.ext } : {}) }));
     const cn = joined(sb, (s.splitAisles || []).map((a) => ({ ...a })), s.splitIslandSpec, { fronts: s.splitBands.map((b) => b.front) });
     if (cn) return cn;
     return { count: sb.length * (perRow - (isl ? isl.size : 0)), bands: sb, aisles: (s.splitAisles || []).map((a) => ({ ...a })), fronts: s.splitBands.map((b) => b.front), pitch, rowDepth, angle: ang, ...(isl ? { islands: isl } : {}) };

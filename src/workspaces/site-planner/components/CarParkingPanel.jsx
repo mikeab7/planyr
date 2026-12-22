@@ -5,6 +5,7 @@ import { TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { commaInt as f0 } from "../../../shared/units/numberFormat.js";
 import Collapse from "./Collapse.jsx";
 import { ROAD_SELECT_STYLE } from "./PropFields.jsx";
+import { ParkConnectRows } from "./ParkConnectRows.jsx";
 import { MAX_DIM } from "../lib/plannerConstants.js";
 import { Row, Head, Box, ParkingStats, PANEL_VALUE_W, unitStyle, linkBtn } from "./parkingPanelParts.jsx";
 
@@ -31,7 +32,7 @@ const checkLabel = { display: "flex", alignItems: "center", gap: SPACE.sm, fontS
 
 export const ISLAND_KIND_LABEL = { spacing: ["Most stalls in a run", ""], perRow: ["Islands per row", ""], percent: ["Islands as % of lot", "%"] };
 
-export function CarParkingPanel({ stats, stalls, nearEdge, islands, overall, grade, appearance, footer }) {
+export function CarParkingPanel({ stats, stalls, nearEdge, islands, connect, overall, grade, appearance, footer }) {
   const isl = islands;
   const islLab = isl.kind !== "none" ? ISLAND_KIND_LABEL[isl.kind] : null;
   return (
@@ -39,7 +40,7 @@ export function CarParkingPanel({ stats, stalls, nearEdge, islands, overall, gra
       <ParkingStats countLabel="Stalls" count={stats.count} areaSf={stats.areaSf}
         rows={stats.rows} minRows={stats.minRows ?? 1} onRows={stats.onRows} testidPrefix="park" />
 
-      <Head section="stalls" right={<button type="button" style={linkBtn} title="Make this lot's stall depth, stall width and drive aisle the plan standard for new parking" onClick={stalls.onSetStandard}>Set as standard</button>}>Stalls</Head>
+      <Head section="stalls" right={<button type="button" style={linkBtn} title="Make this lot's stall depth, stall width, drive aisle, row ends and cross aisles the plan standard for new parking" onClick={stalls.onSetStandard}>Set as standard</button>}>Stalls</Head>
       <Row name="Stall depth" unit="ft" testid="stall-depth">
         <Box testid="park-stall-depth" ariaLabel="Stall depth" value={stalls.stallDepth} min={8} max={60} step={1} coarse={5} onCommit={stalls.onStallDepth} />
       </Row>
@@ -83,6 +84,8 @@ export function CarParkingPanel({ stats, stalls, nearEdge, islands, overall, gra
           <span><b>{isl.pctOfLot}%</b> of lot</span>
         </div>
       )}
+
+      {connect && <ParkConnectRows {...connect} />}
 
       <Head section="size">Overall</Head>
       <Row name="Length" unit="ft" testid="length">

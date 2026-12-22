@@ -28,6 +28,8 @@ export const SHORT_LOT_FT = 150;           // no longer than this ⇒ a back-out
 export const MIN_GROUP_COLS = 4;           // fewest stall columns between two drives
 export const END_KINDS = ["drive", "backout", "none"];
 export const CONNECT_DEFAULT = Object.freeze({ ends: "drive", every: CROSS_EVERY_DEFAULT_FT });
+/** a piece of a split lot nudged no further than this from its neighbour is still part of the lot (lib/parkStack.js) */
+export const SPLIT_GAP_FT = 2;
 const EPS = 0.01;
 
 /** the lot's setting, cleaned; null ⇒ none stored (the lot keeps the old layout) */
@@ -45,11 +47,11 @@ export const slotX0 = (b, k) => (b.slots ? b.slots[k].x0 : k * b.pitch);
 export const slotX1 = (b, k) => (b.slots ? b.slots[k].x1 : (k + 1) * b.pitch);
 
 /** the drive aisles a set of rows leaves: the ones between rows, plus a lane at the lot's own edge when it is a full aisle wide */
-function lanesOf(bands, h, A) {
+function lanesOf(bands, h, A, tol = EPS) {
   const rows = bands.map((b) => [b.y, b.y + b.depth]).sort((a, b) => a[0] - b[0]), out = [];
   let at = 0;
-  for (const [y0, y1] of rows) { if (y0 - at >= A - EPS) out.push({ y0: at, y1: y0 }); at = Math.max(at, y1); }
-  if (h - at >= A - EPS) out.push({ y0: at, y1: h });
+  for (const [y0, y1] of rows) { if (y0 - at >= A - tol) out.push({ y0: at, y1: y0 }); at = Math.max(at, y1); }
+  if (h - at >= A - tol) out.push({ y0: at, y1: h });
   return out;
 }
 
@@ -66,7 +68,7 @@ export function effectiveEnds(spec, { lanes, rows, w }) {
 export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
   const spec = connectSpec(s), A = +aisle;
   if (!spec || !(A > 0) || !bands.length) return null;
-  const lanes = lanesOf(bands, h, A);
+  const lanes = lanesOf(bands, h, A, s.splitBands ? SPLIT_GAP_FT + EPS : EPS);
   let ends = effectiveEnds(spec, { lanes: lanes.length, rows: bands.length, w });
   const isl = islandSpec(s);
   const capped = !!(isl && isl.ends);                                      // the person's own row-end islands
@@ -134,9 +136,11 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
         at += wide;
       }
     }
+    /* a piece of a split lot that was slid or shortened has no stall past its own ends; the lot's drives still pass there */
+    if (b.ext) for (const q of slots) if (q.kind !== "cross" && (q.x0 < b.ext[0] - 0.5 || q.x1 > b.ext[1] + 0.5)) q.kind = "void";
     b.slots = slots; b.n = slots.length;
     b.islands = new Set(slots.flatMap((q, k) => (q.kind === "island" ? [k] : [])));
-    b.cross = new Set(slots.flatMap((q, k) => (q.kind === "cross" ? [k] : [])));
+    b.cross = new Set(slots.flatMap((q, k) => (q.kind === "cross" || q.kind === "void" ? [k] : [])));
     count += slots.filter((q) => q.kind === "stall").length;
   });
   return {
@@ -144,4 +148,14 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
     islands: new Set(bands.flatMap((b) => [...b.islands])),
     crosses: zones.filter((z) => z.kind === "drive").map((z) => ({ x0: z.x0, x1: z.x1, y0: top, y1: bot, end: z.end })),
   };
+}
+
+/** one short line for the panel when the lot can't take what was picked (never a silent no-op); "" when it did. `L` = the lot's carStalls layout, `w` its length */
+export function connectNote(s, L, w) {
+  const spec = connectSpec(s);
+  if (!spec || !L || (spec.ends === "none" && !spec.every)) return "";
+  if (L.angle !== 90) return "Angled stalls can't be joined yet.";
+  if (L.bands.length < 2) return "A single row has no aisles to join.";
+  if (spec.ends !== "drive" || (L.connect && L.connect.ends === "drive")) return "";
+  return L.aisles.length < 2 ? "One aisle: a back-out space at each end." : w <= SHORT_LOT_FT ? "Short lot: a back-out space at each end." : "Too tight for end drives: a back-out space.";
 }

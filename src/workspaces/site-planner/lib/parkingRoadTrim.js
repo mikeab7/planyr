@@ -122,7 +122,7 @@ export function stallFieldLayout(el, settings) {
   for (const [y0, y1] of spans) { if (y0 - at >= MIN_AISLE_GAP_FT) aisles.push({ y0: at, y1: y0 }); at = Math.max(at, y1); }
   if (el.h - at >= MIN_AISLE_GAP_FT) aisles.push({ y0: at, y1: el.h });
   const aisleW = car ? (+s.aisle || 24) : (+s.trailerAisle || 0) || 60;
-  return { kind: car ? "car" : "trailer", count: L.count, pitch, aisleW, cells, aisles, ...(L.connect ? { connect: L.connect } : {}) };
+  return { kind: car ? "car" : "trailer", count: L.count, pitch, aisleW, cells, aisles, ...(L.connect ? { connect: L.connect } : {}), ...(L.connect && s.splitParts ? { parts: s.splitParts } : {}) };
 }
 
 /* ---------------- Clipper plumbing (local feet ↔ integer paths) ---------------- */
@@ -317,7 +317,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
   }
   if (!keepOuts.length) return null;
 
-  const rectP = [toPath(rectRing(0, 0, w, h))];
+  const rectP = groundOf(lay, w, h);
   const bufferPaths = union(keepOuts.flatMap((k) => k.paths));
   /* A piece of the field the road cuts off is part of the lot only if it is a real parking area of its own: at least a short row of whole stalls AND at
    * least SPLIT_PIECE_SHARE of the biggest piece's. A pocket of a few stalls stranded across the road (reached only past the field's end) is dropped — a civil
@@ -510,7 +510,7 @@ function softLineTurns(lines, r) {
  * row-end caps are planted, and the dashed lines join them. `connectTrimOf` is the answer for a lot no road trims; cached on the lot's own shape and setting, so
  * moving the lot (or anything else on the plan) costs nothing. */
 const connectCache = boundedCache(64);
-const CONNECT_KEYS = ["stallW", "stallDepth", "aisle", "parkAngle", "flipDepth", "islands", "connect"];
+const CONNECT_KEYS = ["stallW", "stallDepth", "aisle", "parkAngle", "flipDepth", "islands", "connect", "splitBands", "splitAisles", "splitIslandSpec", "splitParts"];
 export function connectTrimOf(el, settings, openings) {
   if (!isRectStallField(el) || el.type !== "parking") return null;
   const s = el.cfg ? { ...settings, ...el.cfg } : settings || {};
@@ -520,9 +520,14 @@ export function connectTrimOf(el, settings, openings) {
   if (connectCache.has(key)) return connectCache.get(key);
   const lay = stallFieldLayout(el, settings), w = el.w, h = el.h;
   if (!lay || !lay.connect) return connectCache.set(key, null);
-  const openP = [toPath(rectRing(0, 0, w, h))];
+  const openP = groundOf(lay, w, h);
   const t = driveTrimOf({ lay, w, h, bufferPaths: [], openP, openRings: openP.map(fromPath), touched: new Set(), along: false, open });
   return connectCache.set(key, t ? { roadIds: [], bufferPaths: [], ...t } : null);
+}
+/** the ground a lot covers: its rectangle, or — for a split lot with a piece slid or shortened — its pieces, plus the lot's own drives, which pass a short piece's end */
+function groundOf(lay, w, h) {
+  const box = (r) => toPath(rectRing(r.x0, r.y0, r.x1, r.y1));
+  return lay.parts ? clean(union([...lay.parts, ...lay.connect.crosses].map(box))) : [box({ x0: 0, y0: 0, x1: w, y1: h })];
 }
 /** the strips (world rings) a drive cuts from the lot's edge to its aisle, as local paths */
 function openingPaths(el, openings) {
@@ -662,6 +667,7 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   // paved: the kept stalls, every live aisle run (from its way in to the drive), and the live drive pieces
   const aisleP = [];
   for (const o of runs) for (const r of o.runs) if (r.ok) aisleP.push(toPath(rectRing(r.xa, o.aisle.y0, r.xb, o.aisle.y1)));
+  for (const q of lay.parts || []) if (!q.row) for (const [x0, x1] of [[q.x0, 0], [w, q.x1]]) if (x1 - x0 > 0.5) aisleP.push(toPath(rectRing(x0, q.y0, x1, q.y1)));   // an aisle reaching past the lot's end is paved all the way
   const driveLive = driveAll.filter((p) => !ClipperLib.Clipper.Orientation(p) || live.some((piece) => insideRings(fromPath(p)[0], piece)));
   const driveP = own.length ? clean(union(driveLive, own.flatMap((c) => c.path))) : driveLive;
   const lotRaw = clean(meet(union([...kept.map(cellPath), ...opened, ...aisleP, ...driveP]), openP));

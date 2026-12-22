@@ -22,6 +22,7 @@ import ClipperLib from "clipper-lib";
 import { carStalls, carBandFronts } from "./siteGeometry.js";
 import { isParkAisle } from "./parkAisle.js";
 import { rot2 } from "./siteGeometry.js";
+import { SPLIT_GAP_FT } from "./parkingConnect.js";
 
 const EPS = 0.5;             // flush / same extent, ft (as parking.freeParkStack)
 const BAND_TOL = 3;          // a band this close to its piece's edge opens on that edge (an angled row is shallower than the stall depth its piece was cut to)
@@ -34,6 +35,7 @@ const sameAngle = (a, b) => { const d = Math.abs(norm(a) - norm(b)); return Math
 const ROLE = ["truckCourt", "forCourt", "forTrailer", "wallCourt", "dogEar", "oppSide", "sidewalkSide"];
 const looseAisle = (e) => e.type === "paving" && !e.attachedTo && !Number.isFinite(e.sideParkPiece) && !ROLE.some((k) => e[k]);
 const tagged = (e) => Number.isFinite(e.sideParkPiece);
+const connects = (e) => !!(e.cfg && e.cfg.connect);
 const cfgOf = (e, settings) => (e.cfg ? { ...settings, ...e.cfg } : settings || {});
 
 /** the flush chains of split pieces on a plan: [[{ el, row, lo, hi, x0, x1 }]] in local order (lo = top edge, x along the rows, both in the chain's own frame) */
@@ -54,7 +56,8 @@ function chainsOf(els) {
     rows.sort((a, b) => a.lo - b.lo);
     const at = rows.findIndex((r) => r.el.id === seed.id);
     let i0 = at, i1 = at;
-    const flush = (a, b) => Math.abs(b.lo - a.hi) <= EPS;
+    const tol = connects(seed) ? SPLIT_GAP_FT : EPS;              // a connected lot survives a nudge
+    const flush = (a, b) => Math.abs(b.lo - a.hi) <= tol;
     while (i0 > 0 && flush(rows[i0 - 1], rows[i0])) i0--;
     while (i1 + 1 < rows.length && flush(rows[i1], rows[i1 + 1])) i1++;
     // an untagged paving rect is an aisle only between two stall rows of its own width
@@ -113,6 +116,17 @@ function backOn(m, n, side, views) {
   return band < 0 ? null : { id: n.el.id, y: side === "bottom" ? 0 : m.el.h, x: n.x0 - m.x0, band, layout: L };
 }
 
+/** the ends most of a run's depth shares: the lot's own ends, which a slid or shortened piece then misses or overshoots */
+function extentOf(run) {
+  const groups = [];
+  for (const m of run) {
+    const g = groups.find((q) => Math.abs(q.m.x0 - m.x0) < EPS && Math.abs(q.m.x1 - m.x1) < EPS), d = m.hi - m.lo;
+    if (g) g.d += d; else groups.push({ m, d });
+  }
+  const best = groups.reduce((a, b) => (b.d > a.d + 1e-6 ? b : a)).m;
+  return [best.x0, best.x1];
+}
+
 const cache = new WeakMap();
 /**
  * ⛔ THE ONE ANSWER to "which pieces on this plan are one split parking field?" → {
@@ -130,12 +144,13 @@ export function joinSplitFields(els, settings) {
     chain.forEach((m, i) => views.set(m.el.id, pieceView(m, chain[i - 1] || null, chain[i + 1] || null, settings)));
     chain.forEach((m, i) => { if (!m.row) views.get(m.el.id).backs = [backOn(m, chain[i - 1], "bottom", views), backOn(m, chain[i + 1], "top", views)].filter(Boolean); });
     let run = [], key = null;
+    const joinedLot = chain.some((m) => m.row && connects(m.el));   // its pieces may have uneven ends: a row slid or shortened stays in the lot
     const close = () => { if (run.length > 1) addRun(run); run = []; key = null; };
     for (const m of chain) {
       const L = m.row ? views.get(m.el.id).layout : null;
-      const k = L ? `${L.pitch}|${L.angle}|${islandKey(L)}` : null;
+      const k = L ? `${L.pitch}|${L.angle}|${joinedLot ? JSON.stringify([m.el.cfg && m.el.cfg.connect, m.el.cfg && m.el.cfg.islands]) : islandKey(L)}` : null;
       const first = run[0];
-      if (first && (Math.abs(first.x0 - m.x0) >= EPS || Math.abs(first.x1 - m.x1) >= EPS || (k != null && key != null && k !== key))) close();
+      if (first && ((!joinedLot && (Math.abs(first.x0 - m.x0) >= EPS || Math.abs(first.x1 - m.x1) >= EPS)) || (k != null && key != null && k !== key))) close();
       run.push(m);
       if (k != null) key = k;
     }
@@ -144,30 +159,34 @@ export function joinSplitFields(els, settings) {
   function addRun(run) {
     const f = run[0], l = run[run.length - 1], lead = run.find((m) => m.row);
     if (!lead) return;
-    const h = l.hi - f.lo, off = rot2(0, (f.lo + l.hi) / 2 - (f.lo + f.hi) / 2, f.el.rot || 0);
+    const [X0, X1] = extentOf(run), w = X1 - X0, uneven = run.some((m) => Math.abs(m.x0 - X0) >= EPS || Math.abs(m.x1 - X1) >= EPS);
+    const h = l.hi - f.lo, off = rot2((X0 + X1) / 2 - (f.x0 + f.x1) / 2, (f.lo + l.hi) / 2 - (f.lo + f.hi) / 2, f.el.rot || 0);
     const splitBands = [], members = [];
     let islands = null;
     run.forEach((m, i) => {
       const y0 = m.lo - f.lo, v = views.get(m.el.id), band0 = splitBands.length;
       if (m.row) {
-        v.layout.bands.forEach((b, bi) => splitBands.push({ y: y0 + b.y, depth: b.depth, dir: b.dir, front: v.layout.fronts[bi] }));
+        v.layout.bands.forEach((b, bi) => splitBands.push({ y: y0 + b.y, depth: b.depth, dir: b.dir, front: v.layout.fronts[bi], ...(uneven ? { ext: [m.x0 - X0, m.x1 - X0] } : {}) }));
         if (v.layout.islands) islands = v.layout.islands;
         const prev = run[i - 1], next = run[i + 1];
         v.joinTop = !!(prev && prev.row && v.edges[0] === false);
         v.joinBottom = !!(next && next.row && v.edges[2] === false);
       }
-      members.push({ id: m.el.id, el: m.el, y0, y1: y0 + m.el.h, band0, bandN: splitBands.length - band0 });
+      members.push({ id: m.el.id, el: m.el, y0, y1: y0 + m.el.h, dx: m.x0 - X0, band0, bandN: splitBands.length - band0 });
       v.y0 = y0; v.fieldH = h;
     });
+    /* The strip of the lot each piece paints: its own depth, less a hair of overlap or plus a hair of gap where it was nudged. */
+    members.forEach((m, i) => { m.c0 = i ? members[i - 1].c1 : m.y0; m.c1 = members[i + 1] ? Math.max(m.y1, members[i + 1].y0) : m.y1; });
+    const parts = uneven ? members.map((m, i) => ({ row: run[i].row, x0: m.dx, x1: m.dx + m.el.w, y0: m.c0, y1: m.c1 })) : undefined;
     const id = `split:${f.el.id}`;
     const splitAisles = run.map((m, i) => (views.get(m.el.id).centre ? { y0: members[i].y0, y1: members[i].y1 } : null)).filter(Boolean);
-    const field = { ...lead.el, id, type: "parking", cx: f.el.cx + off.x, cy: f.el.cy + off.y, w: f.el.w, h, rot: f.el.rot || 0, cfg: { ...(lead.el.cfg || {}), islands: undefined, splitBands, splitAisles, splitIslands: islands, splitIslandSpec: (lead.el.cfg || {}).islands } };
+    const field = { ...lead.el, id, type: "parking", cx: f.el.cx + off.x, cy: f.el.cy + off.y, w, h, rot: f.el.rot || 0, cfg: { ...(lead.el.cfg || {}), islands: undefined, splitBands, splitAisles, splitIslands: islands, splitIslandSpec: (lead.el.cfg || {}).islands, ...(parts ? { splitParts: parts } : {}) } };
     /* The run's aisles CONNECT as one lot (lib/parkingConnect.js): each row takes its own share of that layout, drives, planted corners and all. A piece pulled away
      * leaves the run, and what is left connects as the smaller lot it now is. */
     const F = field.cfg.connect ? carStalls(field.w, field.h, cfgOf(field, settings)) : null;
     if (F && F.connect) for (const m of members) {
       if (!m.bandN) continue;
-      const v = views.get(m.id), bands = F.bands.slice(m.band0, m.band0 + m.bandN).map((b) => ({ ...b, y: b.y - m.y0 }));
+      const v = views.get(m.id), bands = F.bands.slice(m.band0, m.band0 + m.bandN).map((b) => ({ ...b, y: b.y - m.y0, slots: b.slots.map((q) => ({ ...q, x0: q.x0 - m.dx, x1: q.x1 - m.dx })) }));
       Object.assign(v.layout, { bands, connect: F.connect, islandSpec: F.islandSpec, islands: new Set(bands.flatMap((b) => [...b.islands])), count: bands.reduce((t, b) => t + b.slots.filter((q) => q.kind === "stall").length, 0) });   // in place: an aisle's `backs` hold this same layout
     }
     runs.set(id, { field, members });
@@ -221,13 +240,13 @@ function cutToDepth(a, b, y0, y1) {
 }
 /** the parts of polylines inside a piece (with the seam pad), in the piece's own frame, chained back into polylines so corners still join */
 export function sliceLines(lines, m) {
-  const out = [];
+  const out = [], dx = m.dx || 0, c0 = m.c0 ?? m.y0, c1 = m.c1 ?? m.y1;
   for (const line of lines || []) {
     let cur = null;
     for (let i = 0; i + 1 < line.length; i++) {
-      const s = cutToDepth(line[i], line[i + 1], m.y0 - SEAM_PAD, m.y1 + SEAM_PAD);
+      const s = cutToDepth(line[i], line[i + 1], c0 - SEAM_PAD, c1 + SEAM_PAD);
       if (!s) { cur = null; continue; }
-      const a = { x: s[0].x, y: s[0].y - m.y0 }, b = { x: s[1].x, y: s[1].y - m.y0 };
+      const a = { x: s[0].x - dx, y: s[0].y - m.y0 }, b = { x: s[1].x - dx, y: s[1].y - m.y0 };
       const last = cur && cur[cur.length - 1];
       if (last && Math.hypot(last.x - a.x, last.y - a.y) < 1e-6) cur.push(b); else { cur = [a, b]; out.push(cur); }
     }
@@ -241,27 +260,28 @@ const toPath = (ring) => ring.map((p) => ({ X: Math.round(p.x * SC), Y: Math.rou
  *  line (never the cut), so nothing marks the seam between two pieces. `piece: true` tells the renderer to draw `islandLines` / `outline` instead of ring strokes. */
 export function sliceTrim(trim, m, w) {
   if (!trim) return null;
-  const slab = [toPath([{ x: -10, y: m.y0 }, { x: w + 10, y: m.y0 }, { x: w + 10, y: m.y1 }, { x: -10, y: m.y1 }])];
+  const dx = m.dx || 0, c0 = m.c0 ?? m.y0, c1 = m.c1 ?? m.y1, far = w + 1e4;
+  const slab = [toPath([{ x: -far, y: c0 }, { x: far, y: c0 }, { x: far, y: c1 }, { x: -far, y: c1 }])];
   const cut = (rings) => {
     if (!rings.length) return { rings: [], area: 0 };
     const c = new ClipperLib.Clipper(), out = new ClipperLib.Paths();
     c.AddPaths(rings.map(toPath), ClipperLib.PolyType.ptSubject, true);
     c.AddPaths(slab, ClipperLib.PolyType.ptClip, true);
     c.Execute(ClipperLib.ClipType.ctIntersection, out, ClipperLib.PolyFillType.pftEvenOdd, ClipperLib.PolyFillType.pftNonZero);
-    return { rings: out.filter((p) => p.length >= 3).map((p) => p.map((q) => ({ x: q.X / SC, y: q.Y / SC - m.y0 }))), area: Math.abs(out.reduce((s, p) => s + ClipperLib.Clipper.Area(p), 0)) / (SC * SC) };
+    return { rings: out.filter((p) => p.length >= 3).map((p) => p.map((q) => ({ x: q.X / SC - dx, y: q.Y / SC - m.y0 }))), area: Math.abs(out.reduce((s, p) => s + ClipperLib.Clipper.Area(p), 0)) / (SC * SC) };
   };
   const paved = cut(trim.paved), lot = cut(trim.lot), islands = cut(trim.islands);
   const lines = [];
   for (const [a, b] of trim.lines) {
-    const s = cutToDepth(a, b, m.y0, m.y1);
-    if (s) lines.push([{ x: s[0].x, y: s[0].y - m.y0 }, { x: s[1].x, y: s[1].y - m.y0 }, s[2] * Math.hypot(b.x - a.x, b.y - a.y)]);   // [2] = how far along the whole line this part starts (its dashes run on)
+    const s = cutToDepth(a, b, c0, c1);
+    if (s) lines.push([{ x: s[0].x - dx, y: s[0].y - m.y0 }, { x: s[1].x - dx, y: s[1].y - m.y0 }, s[2] * Math.hypot(b.x - a.x, b.y - a.y)]);   // [2] = how far along the whole line this part starts (its dashes run on)
   }
   return {
     piece: true, roadIds: trim.roadIds, crosses: [], removed: trim.removed.filter((r) => r.band >= m.band0 && r.band < m.band0 + m.bandN).map((r) => ({ band: r.band - m.band0, k: r.k })),
     paved: paved.rings, lot: lot.rings, islands: islands.rings, lines,
     islandLines: sliceLines(trim.islands.map(ringLine), m), outline: sliceLines(trim.lot.map(ringLine), m),
-    islandTrees: (trim.islandTrees || []).filter((c) => { const y = (c.y0 + c.y1) / 2; return y >= m.y0 && y < m.y1; }).map((c) => ({ ...c, y0: c.y0 - m.y0, y1: c.y1 - m.y0 })),
-    bufferPaths: trim.bufferPaths.map((p) => p.map((q) => ({ X: q.X, Y: q.Y - Math.round(m.y0 * SC) }))),
+    islandTrees: (trim.islandTrees || []).filter((c) => { const y = (c.y0 + c.y1) / 2; return y >= c0 && y < c1; }).map((c) => ({ ...c, x0: c.x0 - dx, x1: c.x1 - dx, y0: c.y0 - m.y0, y1: c.y1 - m.y0 })),
+    bufferPaths: trim.bufferPaths.map((p) => p.map((q) => ({ X: q.X - Math.round(dx * SC), Y: q.Y - Math.round(m.y0 * SC) }))),
     pavedArea: paved.area, lotArea: lot.area,
   };
 }
