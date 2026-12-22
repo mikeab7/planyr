@@ -234,7 +234,8 @@ describe("both clusters are wired to it, and to the RENDER view AND the canvas w
 
   it("both render groups carry the opacity, so neither can pop while the other fades", () => {
     // 2026-12-22: the truck court's turnaround "+" (turnHandleNodes) fades with the same zoom answer, a third group
-    expect((body.match(/opacity=\{featEditOpacity\}/g) || []).length).toBe(3);
+    // (4th: the truck turn "−", 2026-12-22 — fades with the court like its "+")
+    expect((body.match(/opacity=\{featEditOpacity\}/g) || []).length).toBe(4);
   });
 
   it("B225's container gate is still there — this ADDS a question, it does not replace one", () => {

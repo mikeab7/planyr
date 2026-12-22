@@ -2214,9 +2214,15 @@ function App() {
   const indentSelectionByIds = useCallback((taskIds) => {
     setData(d => {
       const pid = d.aPid;
-      const newTasks = indentSelection(d.projects[pid].tasks, taskIds);
+      // The ids the grid shows right now (Focus hides rows): "the row above" means above ON SCREEN.
+      const newTasks = indentSelection(d.projects[pid].tasks, taskIds, (flatTasksRef.current || []).map(t => t.id));
       if (!newTasks) return d;
-      return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sortByVisualOrder(newTasks)))}}};
+      const sorted = sortByVisualOrder(newTasks);
+      // Ids are positions, so the reorder just renumbered the rows: keep the selection ON THE ROW THAT MOVED (like a drag
+      // does) — otherwise it silently points at whichever row now holds the old number, often a Focus-hidden one.
+      const at = sorted.findIndex(t => t.id === taskIds[0]);
+      if (at >= 0) moveSelectRef.current = at + 1;
+      return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sorted))}}};
     });
   }, []);
 
@@ -2225,7 +2231,12 @@ function App() {
       const pid = d.aPid;
       const newTasks = outdentSelection(d.projects[pid].tasks, taskIds);
       if (!newTasks) return d;
-      return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sortByVisualOrder(newTasks)))}}};
+      const sorted = sortByVisualOrder(newTasks);
+      // Ids are positions, so the reorder just renumbered the rows: keep the selection ON THE ROW THAT MOVED (like a drag
+      // does) — otherwise it silently points at whichever row now holds the old number, often a Focus-hidden one.
+      const at = sorted.findIndex(t => t.id === taskIds[0]);
+      if (at >= 0) moveSelectRef.current = at + 1;
+      return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sorted))}}};
     });
   }, []);
 
