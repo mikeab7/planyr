@@ -1207,8 +1207,8 @@ export const ElNode = memo(function ElNode({ el, f2p, isSel, tool, settings, H, 
  * neighbour created later (a truck court over the building, a trailer row past the court) painted over that half and the
  * owner saw a hook instead of a slash ("what is wrong with the measurement indicators", 2026-12-21). The group carries
  * the element's own `data-feature` (same key: COUNT-EVERY-KIND counts DISTINCT keys) and the element's rotation, so the
- * hit resolver, the double-click body test (data-el-dim) and the editable PDF (a member of the element's annotation)
- * all read it exactly as before.
+ * hit resolver and the double-click body test (data-el-dim) read it exactly as before; `data-el-dim-pass` tells the
+ * editable PDF to lift it as its own annotation above the elements, never as part of the element's stacking.
  */
 export function renderElDim(el, f2p, isSel, tool, settings, nb, startDimMove, onDimNumberDown, dimHidden, lf = null) {
   if (!el || !settings || el.points || el.noLabel || el.type === "driveInRamp" || isCenterlineRoad(el)) return null;

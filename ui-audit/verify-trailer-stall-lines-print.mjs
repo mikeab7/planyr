@@ -75,7 +75,7 @@ try {
     check(share.Tfree === 1, `[${tag}] probe is aligned: the row with no truck court reads full depth (${share.Tfree})`);
     for (const r of SCENE_ROWS) if (r.id !== "Tfree") check(share[r.id] === 1, `[${tag}] ${r.id}: every stall line runs front to back (${share[r.id] == null ? "row not drawn" : Math.round(share[r.id] * 100) + "% of the depth"})`);
     // constraint #73: the line where a row meets its truck court is "barely there"
-    if (flatten) for (const r of SCENE_ROWS) if (r.court != null && at[r.id]) { const s = edgeShade(img, at[r.id].edge.map((e) => ({ on: px(e.on), paved: px(e.paved), out: px(e.out) })), at[r.id].lines.map((l) => ({ a: px(l.a), b: px(l.b) }))); check(s <= EDGE_MAX, `[${tag}] ${r.id}: the line at the truck court is faint (${Math.round(s * 100)}% of a stall line)`); }
+    for (const r of SCENE_ROWS) if (r.court != null && at[r.id]) { const s = edgeShade(img, at[r.id].edge.map((e) => ({ on: px(e.on), paved: px(e.paved), out: px(e.out) })), at[r.id].lines.map((l) => ({ a: px(l.a), b: px(l.b) }))); check(s <= EDGE_MAX, `[${tag}] ${r.id}: the line at the truck court is faint (${Math.round(s * 100)}% of a stall line)`); }
   }
 } finally { await browser.close(); }
 console.log(fail ? `FAILED: ${fail}` : "ALL PASS");
