@@ -10,7 +10,7 @@ import {
 import { teeJunctionsOf, driveJunctionsOf } from "./roadJunctions.js";
 import { roadTapersOf, taperJointCover } from "./roadTaper.js";
 import { fieldInsidesOf } from "./parkingApproach.js";
-import { rowRingOf } from "./parkingRoadTrim.js";
+import { rowRingOf, ringMinusTrim, fieldFrame } from "./parkingRoadTrim.js";
 import { junctionMouthCuts, stripeRunsNearOutline, trimPolylineOutsideRings, snapPieceEnd } from "./roadDeco.js";
 import { roadRowGeometry } from "./roadRowBand.js";
 import {
@@ -157,10 +157,18 @@ export function* roadNetSteps(inp) {
   };
   const padCut = new Map();
   for (const dj of driveJunctions) {
-    const ring = padRingOf((els || []).find((e) => e.id === dj.targetId));
+    const tEl = (els || []).find((e) => e.id === dj.targetId);
+    const ring = padRingOf(tEl);
     if (!ring) continue;
     if (!padCut.has(dj.sideId)) padCut.set(dj.sideId, []);
-    padCut.get(dj.sideId).push(ring);
+    /* A road-traced field is its rectangle MINUS the road's keep-out: cutting the cluster by the FULL rectangle (which reaches under the boulevard / the road beside it)
+     * ate their pavement (cream patch, a missing sliver) the moment a drive connected. Cut by the field's real outline instead. */
+    const tr = inside.get(dj.targetId) && inside.get(dj.targetId).trim;
+    if (tr && tEl && typeof tEl.cx === "number" && tEl.w > 0 && tEl.h > 0) {
+      const F = fieldFrame(tEl);
+      const local = [{ x: 0, y: 0 }, { x: tEl.w, y: 0 }, { x: tEl.w, y: tEl.h }, { x: 0, y: tEl.h }];
+      for (const piece of ringMinusTrim(local, tr)) if (piece.length >= 3) padCut.get(dj.sideId).push(piece.map(F.toWorld));
+    } else padCut.get(dj.sideId).push(ring);
     if (dj.keepOut) padCut.get(dj.sideId).push(dj.keepOut);   // NEW-1 — and nothing of the drive runs on past the face plane beside the field (roadJunctions `keepOut`)
   }
   /* NEW-1 — a drive running ALONG a field's aisle-mouth face is cut against that field exactly like a drive that ends at one: its pavement stops at the face, and its
