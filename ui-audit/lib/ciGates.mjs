@@ -176,15 +176,22 @@ export const REQUIRED_NOTES_GATES = [
 ];
 /** The extra lane also builds the app first (it has no build-app lane in front of it), so `Build` is part of its setup. */
 export const EXTRA_SETUP_PREFIXES = [...BROWSER_SETUP_PREFIXES, "Build"];
-/** Rough seconds per browser gate (main run #44539206677, 19 Nov; unlisted = DEFAULT). Only used to balance shards — a wrong
- *  weight makes a shard slower, never a gate skipped, and test/ciGates.test.js proves every gate runs in exactly one shard. */
+/** Seconds per browser gate, MEASURED on a PR run's four browser jobs (PR 3316, 2026-12-22; shard 2 had been taking ~8 min while
+ *  the others took 2.5-4 because these weights were the stale 19 Nov guesses). Only used to balance shards — a wrong weight makes
+ *  a shard slower, never a gate skipped, and test/ciGates.test.js proves every gate runs in exactly one shard. First prefix
+ *  match wins, so the specific Notes gates sit above the generic "Notes " fallback. Re-measure when a gate is added or changes. */
 export const BROWSER_WEIGHTS_S = [
-  ["Parcels list layout", 166],
-  ["Signature-budget gate", 120],
-  ["Critical interaction lane", 120],
+  ["Notes clipboard regression bank", 229],
+  ["Parcels list layout", 173],
+  ["Signature-budget gate", 127],
+  ["App-shell width sweep", 94],
   ["Visual regression baselines", 86],
-  ["App-shell width sweep", 60],
-  ["Planner per-pointer-move rule", 30],
+  ["Notes placement surface", 86],
+  ["Notes box copy vs text copy", 78],
+  ["Notes overlap rule", 39],
+  ["Critical interaction lane", 38],
+  ["Notes Ctrl+A scope", 37],
+  ["Planner per-pointer-move rule", 20],
   ["Notes ", 85],
 ];
 export const BROWSER_WEIGHT_DEFAULT_S = 90;
