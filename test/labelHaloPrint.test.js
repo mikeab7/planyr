@@ -3,7 +3,7 @@
 // a trailer label's halo printed at under half its screen share of the letters, a pond label's at about a third.
 // A haloed label now stamps its halo as a fraction of its own font size and the print pass rebuilds it from that.
 import { describe, it, expect } from "vitest";
-import fs from "node:fs";
+import { srcRead } from "./helpers/srcRead.js";
 import { haloEm, haloWidthForPrint } from "../src/workspaces/site-planner/lib/labelHalo.js";
 import { printStrokeWidth } from "../src/workspaces/site-planner/lib/exportStyle.js";
 import { trailerLabelHalo } from "../src/workspaces/site-planner/lib/trailerLabelHalo.js";
@@ -35,7 +35,8 @@ describe("haloEm / haloWidthForPrint", () => {
 
 describe("wiring", () => {
   it("the print pass rebuilds a stamped halo before the drafting-weight retarget", () => {
-    const src = fs.readFileSync("src/workspaces/site-planner/lib/exportSheet.js", "utf8");
+    // source-scan: the retarget runs inside buildExportSvg on a live DOM clone; the ORDER (stamp before retarget) is the guard
+    const src = srcRead("src/workspaces/site-planner/lib/exportSheet.js");
     const iStamp = src.indexOf('getAttribute("data-halo-em")');
     const iRetarget = src.indexOf("printStrokeWidth(parseFloat(cur), sheetScale)");
     expect(iStamp).toBeGreaterThan(0);
