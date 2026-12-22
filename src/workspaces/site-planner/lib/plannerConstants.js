@@ -577,7 +577,7 @@ export const DEFAULT_SETTINGS = {
   // B121 label-legibility toggles (default ON): the red edge-dimension callouts, and the sf/acreage
   // line on centred element labels — let a crowded layout shed either tier. Read via `!== false` so a
   // project saved before these keys existed still shows both.
-  showDims: true, showAreas: true,
+  showDims: true, showAreas: true, showClearHeight: false,
   // B783280 — the designated ROW boundary lines + label on a banded road. Read via `!== false` so a
   // project saved before this key existed still shows them.
   showRowLines: true,

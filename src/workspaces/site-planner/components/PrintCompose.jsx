@@ -103,7 +103,7 @@ export default function PrintCompose({
   siteLabel, planLabel, dateStr,
   preparedBy, onPreparedBy,
   showDims, onToggleDims,
-  showAreas, onToggleAreas,
+  showAreas, onToggleAreas, showClearHeight, onToggleClearHeight,
   overlayPrintable, printOverlay, onTogglePrintOverlay,
   mapLayersPrintable, printMapLayers, onToggleMapLayers,
   showMetricsBand, onToggleMetricsBand,
@@ -196,6 +196,7 @@ export default function PrintCompose({
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 12 }}>
               <ContentToggle label="Dimensions" checked={showDims} onChange={onToggleDims} />
               <ContentToggle label="Square feet labels" checked={showAreas} onChange={onToggleAreas} />
+              <ContentToggle label="Clear height" checked={!!showClearHeight} onChange={onToggleClearHeight} />
               <ContentToggle label="Scale bar" checked={showScaleBar} onChange={onToggleScaleBar} />
               {mapLayersPrintable && <ContentToggle label="Map layers" checked={printMapLayers} onChange={onToggleMapLayers} />}
               {overlayPrintable && <ContentToggle label="Overlay" checked={printOverlay} onChange={onTogglePrintOverlay} />}

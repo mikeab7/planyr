@@ -4,20 +4,20 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ffeLineText, buildingFfeFt } from "../src/workspaces/site-planner/lib/buildingFfeLabel.js";
-import { buildingLabelLines } from "../src/workspaces/site-planner/lib/labelLayout.js";
+import { buildingLabelRows } from "../src/workspaces/site-planner/lib/buildingLabel.js";
 import { plannerSource } from "./helpers/plannerSource.js";
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 const bldg = { id: "b1", type: "building", w: 1566, h: 650 };
-const label = (el, ctx) => buildingLabelLines({ name: "Building 1", sqft: "928,850 SF", dims: "1,566′ × 650′", ffe: ffeLineText(buildingFfeFt(el, ctx)) });
+const label = (el, ctx) => buildingLabelRows({ name: "Building 1", sqft: "928,850 SF", size: "1,566′ × 650′", ffe: ffeLineText(buildingFfeFt(el, ctx)) }).map((r) => r.t);
 
 describe("the building label's FFE line", () => {
   it("graded: name · sf · dimensions · FFE — the FFE under the dimensions", () => {
-    expect(label(bldg, { grOn: true, autoFfe: new Map([["b1", 790.31]]) })).toEqual(["Building 1", "928,850 SF", "1,566′ × 650′", "FFE 790.3"]);
+    expect(label(bldg, { grOn: true, autoFfe: new Map([["b1", 790.31]]) })).toEqual(["BUILDING 1", "928,850 SF", "1,566′ × 650′", "FFE 790.3"]);
   });
   it("grading off: exactly the label it was (nothing to show)", () => {
-    expect(label(bldg, { grOn: false, autoFfe: new Map([["b1", 790.3]]) })).toEqual(["Building 1", "928,850 SF", "1,566′ × 650′"]);
-    expect(label({ ...bldg, padElevFt: 800 }, { grOn: false })).toEqual(["Building 1", "928,850 SF", "1,566′ × 650′"]);
+    expect(label(bldg, { grOn: false, autoFfe: new Map([["b1", 790.3]]) })).toEqual(["BUILDING 1", "928,850 SF", "1,566′ × 650′"]);
+    expect(label({ ...bldg, padElevFt: 800 }, { grOn: false })).toEqual(["BUILDING 1", "928,850 SF", "1,566′ × 650′"]);
     expect(label(bldg, undefined)).toHaveLength(3);
   });
   it("a TYPED finish elevation wins over the suggestion, and changing it changes the line", () => {
@@ -56,13 +56,10 @@ describe("the building label's FFE line", () => {
 describe("wiring: one label path carries it (and so both PDF modes)", () => {
   const src = plannerSource().replace(/\/\*[\s\S]*?\*\//g, "");
   it("SitePlanner reads the FFE from the one helper over the live grading model — never a stored copy", () => {
-    expect(src).toMatch(/const ffeText = ffeLineText\(buildingFfeFt\(el, \{ grOn, autoFfe: grModel && grModel\.autoFfe \}\)\)/);
-    expect(src).toMatch(/buildingLabelLines\(\{ name, sqft:[^\n]*ffe: ffeText \}\)/);
-    expect(src).toMatch(/if \(ffeText\) lines\.push\(ffeText\)/);
+    expect(src).toMatch(/ffe: ffeLineText\(buildingFfeFt\(el, \{ grOn, autoFfe: grModel && grModel\.autoFfe \}\)\)/);
   });
-  it("the label is ONE <text> whose lines are tspans, and the PDF extractor takes the whole [data-label-for] group with its element", () => {
-    expect(src).toMatch(/lines\.map\(\(t, i\) => <tspan key=\{i\}/);
-    const ext = read("../src/workspaces/site-planner/lib/annotationExtract.js");
-    expect(ext).toMatch(/data-label-for/);
+  it("every line is drawn inside the [data-label-for] group, which the PDF extractor takes whole with its element", () => {
+    expect(src).toMatch(/data-label-for=\{d\.lid\}[\s\S]*<BuildingLabel rows=\{d\.bldg\.rows\}/);
+    expect(read("../src/workspaces/site-planner/lib/annotationExtract.js")).toMatch(/data-label-for/);
   });
 });

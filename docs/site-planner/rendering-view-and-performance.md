@@ -277,6 +277,11 @@ _Moved verbatim out of `src/workspaces/site-planner/CLAUDE.md` (audit batch H, 2
   Guards: the repo-root `test/` suite **geometryLod** (incl. source guards on both call sites and on the
   rejected door half) and the ui-audit harness **verify-stall-lod-parity** (two real builds compared
   pixel by pixel via its own dependency-free PNG decoder, plus the exported sheet — PDF-PARITY).
+- `buildingLabel.js` + `components/BuildingLabel.jsx` — the building label (constraint #85): capitals name over smaller facts, ONE
+  letter size for every building (from the zoom or the sheet, never the building). A small building drops lines, then its label moves
+  outside. It passes the engine `lineHs` (lines of different heights), `slide` (dodge an acreage tag inside the building) and
+  `tidyOutside` (level, close by, never on another building in `opts.bodies`; no clear spot = wait for a closer zoom). Each line is
+  its own `<text>` with its own `data-halo-em`. Clear height is `settings.showClearHeight`, off by default (View menu + print screen).
 - `labelLayout.js` — LOD label tiering + the shared dimension-number zoom→font scale (`dimFontPx`, B911)
   + the quieter pond design-parameter tier (`pondParamLabelVisible`/`pondParamFontPx`, B1016 — the berm
   tag, floor/WS elevations and the rim-to-floor line reveal only when the band they measure reads on screen).

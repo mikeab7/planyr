@@ -270,6 +270,7 @@ were split out of this file.
 82. **(2026-12-22) Car and trailer parking panels open with ONE row: count · Area (AC / SF, one weight) · Rows − n +.** <!--constraint:82-->
 83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.** <!--constraint:83-->
 84. **(2026-12-22) Selected = blue tint (no fill = outline only), joined; locked = grey dashes.** <!--constraint:84-->
+85. **(2026-12-22) Building labels: name in CAPS leads, one letter size per plan.** <!--constraint:85-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).
@@ -333,7 +334,7 @@ server/                   # server-side code (see "Two backends")
   domain root too.
 
 ### Dependency notes (client bundle)
-Few, deliberate runtime deps. **No new dependency for "open an uploaded Excel in Spreadsheet"** (reuses ExcelJS, `fflate`, `xlsx` read client-side for old `.xls` only in the lazy parse worker). **`three` is pinned `0.170.0` exact and loaded ONLY by `lib/grading3d/threeScene.js` → the lazy `Grading3DViewer` chunk** (never statically import it; test **grading3dGate**, `node ui-audit/verify-grading-3d-bundle.mjs`). **`dxf-parser`** is parse-only, runs in the DXF worker behind a lazy `import()`. [full text](docs/decisions/dependency-notes.md)
+**No new dependency for "open an uploaded Excel in Spreadsheet"** (reuses ExcelJS, `fflate`, `xlsx` read client-side for old `.xls` only in the lazy parse worker). **`three` is pinned `0.170.0` exact and loaded ONLY by `lib/grading3d/threeScene.js` → the lazy `Grading3DViewer` chunk** (never statically import it; test **grading3dGate**, `node ui-audit/verify-grading-3d-bundle.mjs`). **`dxf-parser`** is parse-only, runs in the DXF worker behind a lazy `import()`. [full text](docs/decisions/dependency-notes.md)
 
 ## Workflow & deploy (operative rules; history in [docs/decisions/workflow-and-deploy.md](docs/decisions/workflow-and-deploy.md))
 <!--rule:WORKFLOW-DEPLOY-->
@@ -450,11 +451,9 @@ A chat brief may name a rule ("apply PDF-PARITY, LOUD-FAILURE"): treat it as if 
 ## What's not built yet — see `docs/ROADMAP.md`
 
 ## KNOWN ISSUES
-- Houston utilities ride on the City's `geogimstest` **TEST** host — works, but could
-  change without notice.
+- Houston utilities ride on the City's `geogimstest` **TEST** host; it could change without notice.
 - Storm-sewer service name still needs confirming once the COH services are up.
-- GIS layer status: honest per-layer status + ~45s self-heal re-probe; at last note
-  roughly 10 of 14 layers were live.
+- GIS layer status: honest per-layer status + ~45s self-heal re-probe.
 
 ## Two backends — don't conflate (full text: [docs/decisions/two-backends.md](docs/decisions/two-backends.md))
 1. **Supabase = data/auth/storage, LIVE.** The frontend talks to it directly with the RLS-protected anon key; it is the permanent home for user data (`doc_reviews`, the `doc-review-files` bucket, the Drive key↔file-id map and the file-facts index).
