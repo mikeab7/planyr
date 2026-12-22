@@ -53,7 +53,7 @@ import { bootFramingRemainingMs } from "./lib/bootFramingDeadline.js";
 import { extendMergeSelection } from "./lib/parcelSelect.js";
 import { measuresUnderPoint, nextMeasureSelection, measureGrabsInterior } from "./lib/measureHit.js";
 import { nearestBoundaryEdge, constrainToEdgeAngle, edgeLockTolFt } from "./lib/edgeConstrain.js";
-import { markupsUnderPoint, nextMarkupSelection, boxCorners } from "./lib/markupPick.js";
+import { markupsUnderPoint, nextMarkupSelection, boxCorners, grabsWholeBody } from "./lib/markupPick.js";
 import { CLOUD_ARC_DEFAULT_FT, cloudScallopPath, simplifyPath, cloudMetaDefaults, cloudArcPx, cloudDefaultArcFt } from "./lib/cloudGeometry.js";
 import { EMPTY_TAP, tapTime, stepDoubleTap, pairsWithLastTap, DBLTAP_PX, gripPressMayPair } from "./lib/doubleTap.js";
 import { DRAG_SLOP_PX, makeDragGate, stepDragGate, dragArmed } from "./lib/dragGate.js";
@@ -21766,7 +21766,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       {/* NEW-EASE-STYLE — encumbrance shares the easement appearance model
                           (fill/stroke/fillOpacity/hatch, editable in Properties); see
                           easements.js's encumbranceStyle/ENCUMBRANCE_DEFAULT header. */}
-                      <polygon data-testid={m.except ? "deed-except" : "deed-boundary"} points={ring} fill={`url(#${encumbrancePatternId(m)})`} stroke={gapSeg ? "none" : stroke} strokeWidth={strokeZoom(sw, zk)} strokeDasharray={da} pointerEvents="all" />
+                      <polygon data-testid={m.except ? "deed-except" : "deed-boundary"} points={ring} fill={`url(#${encumbrancePatternId(m)})`} stroke={gapSeg ? "none" : stroke} strokeWidth={strokeZoom(sw, zk)} strokeDasharray={da} pointerEvents={grabsWholeBody(encumbranceStyle(m)) ? "all" : "stroke"} />
                       {/* 2026-11-24 — the deed's outline gets the SAME fat invisible grab band every other closed markup has (MK_HIT_PX): a
                           deed is drawn as a thin line, and a press a few pixels OUTSIDE it hit nothing, so a double-click "on the outline" opened nothing. */}
                       <polygon points={ring} fill="none" stroke="rgba(0,0,0,0.001)" strokeWidth={MK_HIT_PX} strokeLinejoin="round" pointerEvents="stroke" data-export="skip" />
@@ -21810,7 +21810,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     : (m.pts && m.pts.length >= 3 ? [...m.pts, m.pts[0]] : m.pts);
                   return (
                     <g key={m.id} data-markup={m.id} style={mkCursor} onPointerDown={(e) => startMoveMarkup(e, m.id)} onContextMenu={(e) => onMarkupContext(e, m.id)} onDoubleClick={(e) => onMarkupDouble(e, m.id)}>
-                      <polygon points={ring} fill={`url(#${easementPatternId(m)})`} stroke={ecol} strokeWidth={strokeZoom(isSel ? 2.4 : 1.8, zk)} strokeDasharray={proposed ? dashZoom("7 5", zk) : undefined} />
+                      <polygon points={ring} fill={`url(#${easementPatternId(m)})`} stroke={ecol} strokeWidth={strokeZoom(isSel ? 2.4 : 1.8, zk)} strokeDasharray={proposed ? dashZoom("7 5", zk) : undefined} pointerEvents={grabsWholeBody(est) ? "all" : "stroke"} />
+                      <polygon points={ring} fill="none" stroke="rgba(0,0,0,0.001)" strokeWidth={MK_HIT_PX} strokeLinejoin="round" pointerEvents="stroke" data-export="skip" />
                       {/* centerline shown for strip easements; flat-capped strip is the polygon above */}
                       {cen.length > 1 && <polyline points={cen.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={ecol} strokeWidth={strokeZoom(0.9, zk)} strokeDasharray={dashZoom("4 3", zk)} opacity={0.7} pointerEvents="none" />}
                       {/* ⛔ NEW-6 — the easement's centroid label is a FEATURE NAME and rides the shared
