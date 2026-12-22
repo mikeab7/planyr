@@ -50,8 +50,9 @@ test("car lot: the box takes any number, the count follows, undo, back to the st
   await type(page, "park-road-setback", 0);
   await expect.poll(n).toBeGreaterThan(std);
   const full = await n();
-  expect((await cfgOf(page, "P")).parkSetbackFt).toBe(0);
+  await expect.poll(async () => (await cfgOf(page, "P")).parkSetbackFt).toBe(0);
   await type(page, "park-road-setback", 40);
+  await expect(page.getByText("keyboard is still on the panel")).toHaveCount(0);   // Enter is a commit, not a refused Delete
   await expect.poll(n).toBeLessThan(std);
   await shot(page, "car");
   await type(page, "park-road-setback", 9999);                          // capped out loud, an empty lot, no crash
@@ -64,7 +65,7 @@ test("car lot: the box takes any number, the count follows, undo, back to the st
   await page.getByTestId("park-road-setback-standard").click();
   await expect(box).toHaveValue("5");
   await expect.poll(n).toBe(std);
-  expect("parkSetbackFt" in (await cfgOf(page, "P"))).toBe(false);
+  await expect.poll(async () => "parkSetbackFt" in (await cfgOf(page, "P"))).toBe(false);
   await box.blur();
   await page.keyboard.press("Control+z");                               // one step back: the lot's own 0
   await expect(box).toHaveValue("0");
