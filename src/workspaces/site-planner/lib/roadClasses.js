@@ -33,6 +33,16 @@ export const ROAD_CLASS_SEEDS = [
   { key: "fire",   label: "Fire lane",        defaultRadius: 50,  minRadius: 28 },
   // Custom: no threshold (the civil check is silent).
   { key: "custom", label: "Custom",           defaultRadius: 50,  minRadius: 0 },
+  // ── Streets that HOLD their curves while editing (owner pick "A · Stops at the limit",
+  // 2026-12-21; lib/roadCurveHold.js). Centerline radius + the straight required between two
+  // bends that turn opposite ways, from Baytown Code Sec. 109-76(c)(1)-(2) (local 300′, never
+  // under 150′; collector 800′; arterial 2,000′; reverse curves 100′ apart). Baytown's 800′
+  // collector clears TxDOT RDM Table 4-4's 762′ for a 40 mph low-speed urban street (normal
+  // crown), so it also covers a 40 mph posted boulevard. Parking aisles, truck drives and fire
+  // lanes above do NOT hold: they turn as tightly as they always have.
+  { key: "street_local",label: "Local street",            defaultRadius: 300,  minRadius: 300,  reverseTangent: 100, holdCurves: true },
+  { key: "street_collector",label: "Boulevard / collector",   defaultRadius: 800,  minRadius: 800,  reverseTangent: 100, holdCurves: true },
+  { key: "street_arterial",label: "Arterial",                defaultRadius: 2000, minRadius: 2000, reverseTangent: 100, holdCurves: true },
 ];
 
 // A drawn road defaults to a drive aisle — the most common on-site road; a straight road
@@ -43,7 +53,12 @@ export const DEFAULT_ROAD_CLASS = "aisle";
  * back to the seeds when unset (so existing sites work unchanged). */
 export function roadClassesOf(settings) {
   const list = settings && Array.isArray(settings.roadClasses) ? settings.roadClasses : null;
-  return list && list.length ? list : ROAD_CLASS_SEEDS;
+  if (!(list && list.length)) return ROAD_CLASS_SEEDS;
+  // A plan that edited its classes before a seed class existed still offers that class (its own
+  // values win for every key it already has).
+  const have = new Set(list.map((c) => c && c.key));
+  const missing = ROAD_CLASS_SEEDS.filter((c) => !have.has(c.key));
+  return missing.length ? [...list, ...missing] : list;
 }
 
 /* Look up one class config by key (falls back to the default class, then the first). */

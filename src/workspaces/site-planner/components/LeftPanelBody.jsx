@@ -16,7 +16,7 @@ import ActionLink from "./ActionLink.jsx";
 import WatchOutChip from "./WatchOutChip.jsx";
 import YieldFooterDisclaimer from "./YieldFooterDisclaimer.jsx";
 import Collapse from "./Collapse.jsx";
-import { roadClassesOf, classMinRadius, ROAD_CLASS_SEEDS } from "../lib/roadClasses.js";
+import { roadClassesOf, classMinRadius } from "../lib/roadClasses.js";
 import { PARK_SETBACK_DEFAULT_FT } from "../lib/parkingRoadTrim.js";
 import { SQFT_PER_ACRE } from "../lib/siteGeometry.js";
 import { costRollup } from "../lib/costTakeoff.js";
@@ -1025,7 +1025,7 @@ export const LeftPanelBody = memo(function LeftPanelBody({
             {/* Road classes — civil defaults + min-radius warning thresholds (B599/NEW-4). */}
             {(() => {
               const setRCC = (key, patch) => setSettings((s) => {
-                const list = (Array.isArray(s.roadClasses) && s.roadClasses.length ? s.roadClasses : ROAD_CLASS_SEEDS).map((c) => ({ ...c }));
+                const list = roadClassesOf(s).map((c) => ({ ...c }));
                 const i = list.findIndex((c) => c.key === key);
                 if (i >= 0) list[i] = { ...list[i], ...patch };
                 return { ...s, roadClasses: list };
@@ -1042,7 +1042,11 @@ export const LeftPanelBody = memo(function LeftPanelBody({
                         {c.designSpeed != null ? (
                           <label style={{ fontSize: 10.5, color: PAL.muted, display: "flex", alignItems: "center", gap: 4 }}>Design mph <NumInput style={{ ...numInput, width: 48 }} value={Math.round(c.designSpeed)} min={0} onCommit={(n) => setRCC(c.key, { designSpeed: n })} /></label>
                         ) : (
-                          <label style={{ fontSize: 10.5, color: PAL.muted, display: "flex", alignItems: "center", gap: 4 }}>Warn below R <NumInput style={{ ...numInput, width: 54 }} value={Math.round(c.minRadius ?? 0)} min={0} onCommit={(n) => setRCC(c.key, { minRadius: n })} /></label>
+                          <label style={{ fontSize: 10.5, color: PAL.muted, display: "flex", alignItems: "center", gap: 4 }}>{c.holdCurves ? "Min curve R" : "Warn below R"} <NumInput style={{ ...numInput, width: 54 }} value={Math.round(c.minRadius ?? 0)} min={0} onCommit={(n) => setRCC(c.key, { minRadius: n })} /></label>
+                        )}
+                        {/* Streets that hold their curves (lib/roadCurveHold.js): the straight required between two bends turning opposite ways. */}
+                        {c.holdCurves && (
+                          <label style={{ fontSize: 10.5, color: PAL.muted, display: "flex", alignItems: "center", gap: 4 }}>Straight between S-bends <NumInput style={{ ...numInput, width: 54 }} value={Math.round(c.reverseTangent ?? 0)} min={0} onCommit={(n) => setRCC(c.key, { reverseTangent: n })} /></label>
                         )}
                         <span style={{ fontSize: 10.5, color: PAL.muted }}>= {f0(classMinRadius(c))}′ min</span>
                       </div>

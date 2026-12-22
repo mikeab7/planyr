@@ -56,6 +56,11 @@ export const ROUNDABOUT_BANDS = {
   truck:  { min: 130, max: 180, note: "single-lane (WB-67)" },
   public: { min: 100, max: 180, note: "single-lane (urban collector)", fixed: 140 },
   custom: { min: 45,  max: 200, note: "custom" },
+  // Streets that hold their curves: their minRadius is a CURVE radius, never a turning radius,
+  // so the circle is a fixed single-lane size like `public`.
+  street_local: { min: 90,  max: 150, note: "single-lane (local street)", fixed: 110 },
+  street_collector: { min: 100, max: 180, note: "single-lane (urban collector)", fixed: 140 },
+  street_arterial: { min: 130, max: 180, note: "single-lane (arterial)", fixed: 160 },
 };
 const DEFAULT_BAND = { min: 45, max: 200, note: "custom" };
 
