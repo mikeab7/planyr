@@ -10834,7 +10834,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      access to either: reproduced live on the owner's report ("adding parking … is only adding
      parking but no aisles"). Insert the missing aisle first whenever the outer piece is a row. */
   /* A row added beyond a split stack takes the OUTERMOST ROW's settings (stall size, islands, how the aisles connect); the outermost piece is often an aisle, which carries none. */
-  const rowCfgOf = (stack) => { const r = [...stack].reverse().find((x) => x.type === "parking"); if (!r || !r.cfg) return {}; const { rowRev, ...cfg } = r.cfg; return { cfg }; };
+  const rowCfgOf = (stack) => { const r = [...stack].reverse().find((x) => x.type === "parking"); if (!r || !r.cfg) return {}; const cfg = { ...r.cfg }; delete cfg.rowRev; return { cfg }; };
   const addSideParkPieceBeyond = (b, side, outer) => {
     const isVert = side === "left" || side === "right";
     const depth = settings.stallDepth;                          // one stall row
