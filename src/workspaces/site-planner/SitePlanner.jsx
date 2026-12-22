@@ -23771,7 +23771,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 fitToFramePage={printFitToFramePage} onToggleFitToFramePage={setPrintFitToFramePageTouched}
                 scaleFtPerIn={printScale} onScale={setPrintScaleTouched} fitWarning={fitWarning}
                 previewSrc={composePreviewUrl} previewLoading={composePreviewLoading}
-                pageAspect={composeBoxIn ? composeBoxIn.pageW / composeBoxIn.pageH : (printOrient === "portrait" ? 8.5 / 11 : 11 / 8.5)}
+                pageWIn={composeBoxIn ? composeBoxIn.pageW : (printOrient === "portrait" ? 8.5 : 11)} pageHIn={composeBoxIn ? composeBoxIn.pageH : (printOrient === "portrait" ? 11 : 8.5)}
                 siteLabel={siteLabel} planLabel={planLabel} dateStr={composeTodayStamp()}
                 preparedBy={settings.printPreparedBy || ""} onPreparedBy={(v) => setSettings((s) => ({ ...s, printPreparedBy: v }))}
                 showDims={settings.showDims !== false} onToggleDims={(v) => setSettings((s) => ({ ...s, showDims: v }))}
