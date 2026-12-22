@@ -204,6 +204,22 @@ describe("dock marks on the canvas and in the editable PDF", () => {
     expect(door(null)).toContain('fill="none"');
     expect(door({ ppf: 0.3, k: 1, sheet: true, strokeZk: 1 })).toContain('fill="#eef1f4"');
   });
+  /* 2026-12-22: the tree gate and the trunk's minimum read the screen's zoom, so an export from far out dropped every tree (or painted it trunk-brown). */
+  it("island trees print the same whatever zoom the export was taken from", () => {
+    const lot = { id: "k1", type: "parking", cx: 0, cy: 0, w: 400, h: 200, rot: 0, cfg: { islands: { kind: "spacing", value: 10, ends: true } } };
+    const settings = { stallW: 9, stallDepth: 18, aisle: 24, parkAngle: 90 }, nb = resolveElNeighbors([lot], settings).get("k1");
+    const trees = (vppf, sheetPpf) => {
+      const f = (p) => ({ x: p.x * vppf + 700, y: p.y * vppf + 400 }), lf = sheetPpf ? { ppf: sheetPpf, k: vppf / sheetPpf, sheet: true, strokeZk: 1 } : null;
+      const svg = renderToStaticMarkup(createElement("svg", null, createElement(ElNode, { el: lot, f2p: f, isSel: false, tool: "select", settings, H, nb, dimHidden: false, roadNet: null, lf, editingCorners: false })));
+      return { n: (svg.match(/park-island-tree/g) || []).length, trunk: Math.max(0, ...[...svg.matchAll(/<circle[^>]* r="([\d.]+)" fill="#5e4b32"/g)].map((m) => +m[1] / vppf)) };
+    };
+    const near = trees(1.2, 0.2), far = trees(0.04, 0.2);
+    expect(near.n).toBeGreaterThan(0);
+    expect(far.n).toBe(near.n);
+    expect(far.trunk).toBeCloseTo(near.trunk, 4);
+    expect(far.trunk).toBeLessThan(3);           // feet: a trunk, not the whole canopy
+    expect(trees(0.04, null).n).toBe(0);         // the screen still drops specks
+  });
   it("draws nothing with docks hidden", () => {
     expect(render({ showDocks: false, showGrid: true })).not.toContain("data-dock-marks");
   });
