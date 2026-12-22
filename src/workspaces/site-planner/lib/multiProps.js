@@ -128,16 +128,25 @@ export function applyBulk(members, field, value, ops) {
   return { done, skippedLocked };
 }
 
-/** Total stalls across a multi-selection: { car, trailer } each { count, n, est } or null when none of that kind is selected.
+/** Total stalls across a multi-selection: { car, trailer } each { count, n, est, areaSf, rows } or null when none of that kind is
+ *  selected. `areaSf` / `rows` are summed only when the counter supplies `area` / `rows` (undefined otherwise); one member whose
+ *  rows are unknown (a polygon) makes `rows` null, so the stat row shows "—" instead of a short sum (owner 2026-12-22, #82).
  *  `ctx.carCount(el)` / `ctx.trailerCount(el)` return { count, est } for ONE member through the SAME counters the single-element
  *  panel and the on-plan label read, so the total can never disagree with the sum of what each row shows. Pure, recomputed per render. */
 export function stallTotals(members, ctx) {
   const tally = (type, counter) => {
     const ms = (members || []).filter((m) => m.type === type && !m.dogEar);
     if (!ms.length) return null;
-    let count = 0, est = false;
-    for (const m of ms) { const r = counter(m); count += r.count || 0; if (r.est) est = true; }
-    return { count, n: ms.length, est };
+    let count = 0, est = false, areaSf, rows;
+    for (const m of ms) {
+      const r = counter(m);
+      count += r.count || 0;
+      if (r.est) est = true;
+      if (Number.isFinite(r.area)) areaSf = (areaSf || 0) + r.area;
+      // rows: a member that cannot say (a drawn polygon lot) makes the total unknown (null), never a short sum
+      if ("rows" in r) rows = rows === null || !Number.isFinite(r.rows) ? null : (rows || 0) + r.rows;
+    }
+    return { count, n: ms.length, est, areaSf, rows };
   };
   return { car: tally("parking", ctx.carCount), trailer: tally("trailer", ctx.trailerCount) };
 }

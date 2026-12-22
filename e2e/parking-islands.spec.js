@@ -94,12 +94,12 @@ test("islands: off by default, a kind adds them, the count agrees, undo, resize,
   // wider field ⇒ more islands; narrower ⇒ fewer
   await openProps(page, id);
   const w0 = el.w;
-  await setRow(page, "Width", Math.round(w0 * 1.5));
+  await setRow(page, "Length", Math.round(w0 * 1.5));
   const wide = await page.locator('[data-testid="park-island"] rect').count();
   expect(wide).toBeGreaterThan(rects);
-  await setRow(page, "Width", Math.round(w0 * 0.6));
+  await setRow(page, "Length", Math.round(w0 * 0.6));
   expect(await page.locator('[data-testid="park-island"] rect').count()).toBeLessThan(rects);
-  await setRow(page, "Width", Math.round(w0));
+  await setRow(page, "Length", Math.round(w0));
 
   // rotation keeps the same count
   const before = await stallsShown(page);

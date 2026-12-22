@@ -241,7 +241,7 @@ async function drawFreestandingField(page, box) {
  * same down/up ×2 pattern as `openProperties` above, so pointer capture doesn't eat the dblclick. */
 async function selectAndOpenProperties(page, elId) {
   const box = await page.locator(`[data-el-id="${elId}"]`).first().boundingBox();
-  const x = box.x + Math.min(8, box.width / 2), y = box.y + Math.min(4, box.height / 2);
+  const x = box.x + Math.min(40, box.width / 3), y = box.y + box.height / 2; // the body, clear of the selected neighbour's corner grip
   await page.mouse.move(x, y);
   await page.mouse.down(); await page.mouse.up();
   await page.mouse.down(); await page.mouse.up();
@@ -296,10 +296,10 @@ test.describe("NEW-1 — a FREE-STANDING (not attached to a building) split fiel
     expect(field, "a freestanding field was drawn").toBeTruthy();
     const fieldId = field.id;
     await selectAndOpenProperties(page, fieldId);
-    await fieldInput(page, "Width").fill("200");
+    await fieldInput(page, "Length").fill("200");
+    await fieldInput(page, "Length").press("Enter");
+    await fieldInput(page, "Width").fill("60"); // exactly 2 rows: 2·18 + 24
     await fieldInput(page, "Width").press("Enter");
-    await fieldInput(page, "Depth").fill("60"); // exactly 2 rows: 2·18 + 24
-    await fieldInput(page, "Depth").press("Enter");
     await page.waitForTimeout(150);
     els = await readEls(page);
     field = els.find((e) => e.id === fieldId);
@@ -408,8 +408,8 @@ test.describe("NEW-1 — a FREE-STANDING (not attached to a building) split fiel
     const fieldId = els.find((e) => e.type === "parking" && !e.attachedTo).id;
 
     await selectAndOpenProperties(page, fieldId);
-    await fieldInput(page, "Depth").fill("42"); // 1 row: 18 + 24
-    await fieldInput(page, "Depth").press("Enter");
+    await fieldInput(page, "Width").fill("42"); // 1 row: 18 + 24
+    await fieldInput(page, "Width").press("Enter");
     await page.waitForTimeout(150);
 
     await selectAndOpenProperties(page, fieldId);

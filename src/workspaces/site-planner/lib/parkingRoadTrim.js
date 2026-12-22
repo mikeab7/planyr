@@ -427,6 +427,78 @@ function aisleCutBy(lay, w, openRings) {
  *   • the edge along the road is one straight (or curving, with the road) curb;
  *   • the same reachability, min-run and scrap rules as before: a kept stall faces an aisle that reaches a field end or a drive that does.
  * Derived at read time like everything else here; nothing is stored. Returns the roadTrimOf fields (minus roadIds / bufferPaths) or null. */
+/* The loop's turns are SOFTENED (owner 2026-12-22: "it literally hits … at hard ass angles … soften those. A little bit."): where the drive turns into an
+ * aisle or the cross aisle, the dashed centre line turns on a curve of radius LOOP_TURN_R and the paving's outer edge on one of LOOP_TURN_R plus half
+ * an aisle (the same curve, offset). A quadratic curve through the corner, tangent to both legs. */
+export const LOOP_TURN_R = 15;
+const MIN_SOFT_TURN = (8 * Math.PI) / 180;               // a kink of less than this reads as straight
+const quadPts = (a, v, b, n = 10) => Array.from({ length: n - 1 }, (_, i) => { const t = (i + 1) / n, u = 1 - t; return { x: u * u * a.x + 2 * u * t * v.x + t * t * b.x, y: u * u * a.y + 2 * u * t * v.y + t * t * b.y }; });
+const stepsFor = (turn) => Math.max(6, Math.ceil(turn / ((3 * Math.PI) / 180)));   // about 3° per step, so the curve reads smooth
+const unit = (dx, dy) => { const L = Math.hypot(dx, dy) || 1; return { x: dx / L, y: dy / L }; };
+const turnOf = (u1, u2) => Math.acos(Math.max(-1, Math.min(1, u1.x * u2.x + u1.y * u2.y)));
+// the point `d` along a ring from vertex i, walking backward (dir -1) or forward (+1)
+function alongRing(ring, i, dir, d) {
+  const n = ring.length;
+  let cur = ring[i], left = d;
+  for (let k = 1; k < n; k++) {
+    const nx = ring[(i + dir * k + n * 4) % n], L = Math.hypot(nx.x - cur.x, nx.y - cur.y);
+    if (L >= left) return { x: cur.x + ((nx.x - cur.x) * left) / L, y: cur.y + ((nx.y - cur.y) * left) / L };
+    left -= L; cur = nx;
+  }
+  return cur;
+}
+/** Caps to cut off the CONVEX corners of `rings` that `want(v, inward)` picks, so each corner becomes a curve of radius `r`. Paths (clipper units). */
+function softCornerCaps(rings, want, r) {
+  const caps = [];
+  for (const ring of rings) {
+    const n = ring.length;
+    if (n < 3) continue;
+    let area = 0;
+    for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; area += a.x * b.y - b.x * a.y; }
+    for (let i = 0; i < n; i++) {
+      const v = ring[i], pv = ring[(i - 1 + n) % n], nv = ring[(i + 1) % n];
+      const u1 = unit(v.x - pv.x, v.y - pv.y), u2 = unit(nv.x - v.x, nv.y - v.y);
+      const cross = u1.x * u2.y - u1.y * u2.x;
+      if (cross * area <= 0) continue;                                    // concave (or straight): not a corner to cut
+      const turn = turnOf(u1, u2);
+      if (turn < MIN_SOFT_TURN) continue;
+      const bis = unit(u2.x - u1.x, u2.y - u1.y);
+      if (!want(v, { x: v.x + bis.x * 2, y: v.y + bis.y * 2 })) continue;
+      // never cut past half the leg to the next corner either way (a short leg or a sharp tip keeps its shape instead of being torn)
+      const leg = (dir) => { let L = 0; for (let k = 1; k < n; k++) { const p0 = ring[(i + dir * (k - 1) + n * 4) % n], p1 = ring[(i + dir * k + n * 4) % n], p2 = ring[(i + dir * (k + 1) + n * 4) % n];
+        L += Math.hypot(p1.x - p0.x, p1.y - p0.y); if (turnOf(unit(p1.x - p0.x, p1.y - p0.y), unit(p2.x - p1.x, p2.y - p1.y)) >= MIN_SOFT_TURN) break; } return L; };
+      const t = Math.min(r * Math.tan(turn / 2), 0.45 * leg(-1), 0.45 * leg(1));
+      if (t < 0.5) continue;
+      const a = alongRing(ring, i, -1, t), b = alongRing(ring, i, 1, t);
+      caps.push(toPath([a, v, b, ...quadPts(a, v, b, stepsFor(turn)).reverse()]));
+    }
+  }
+  return caps;
+}
+/** Segments that meet end to end at a turn get the turn rounded: each is cut back and a curve of radius `r` joins them. */
+function softLineTurns(lines, r) {
+  const segs = lines.map(([a, b]) => [{ ...a }, { ...b }]);
+  const same = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 0.05;
+  const extra = [];
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+    for (const ei of [0, 1]) for (const ej of [0, 1]) {
+      const s1 = segs[i], s2 = segs[j];
+      if (!same(s1[ei], s2[ej])) continue;
+      const v = s1[ei], o1 = s1[1 - ei], o2 = s2[1 - ej];
+      const u1 = unit(v.x - o1.x, v.y - o1.y), u2 = unit(o2.x - v.x, o2.y - v.y);
+      const turn = turnOf(u1, u2);
+      if (turn < MIN_SOFT_TURN) continue;
+      const L1 = Math.hypot(v.x - o1.x, v.y - o1.y), L2 = Math.hypot(o2.x - v.x, o2.y - v.y);
+      const t = Math.min(r * Math.tan(turn / 2), 0.45 * L1, 0.45 * L2);
+      const a = { x: v.x - u1.x * t, y: v.y - u1.y * t }, b = { x: v.x + u2.x * t, y: v.y + u2.y * t };
+      const pts = [a, ...quadPts(a, { ...v }, b, stepsFor(turn)), b];
+      for (let k = 0; k + 1 < pts.length; k++) extra.push([pts[k], pts[k + 1]]);
+      s1[ei] = a; s2[ej] = b;
+    }
+  }
+  return [...segs, ...extra].filter(([a, b]) => Math.hypot(a.x - b.x, a.y - b.y) > 0.05);
+}
+
 function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   const A = lay.aisleW;
   if (!(A > 0)) return null;
@@ -536,8 +608,12 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   const outsideP = minus([toPath(rectRing(-1e4, -1e4, w + 1e4, h + 1e4))], openP);
   const plantedRaw = union(union(minus(openP, lotRaw), manualCells), outsideP);
   const planted = meet(grow(grow(plantedRaw, -ISLAND_NOSE_FT), ISLAND_NOSE_FT), openP);
-  const pavedP = clean(minus(openP, planted));
-  const islandsP = clean(meet(openP, planted));
+  // the paving's outer corners where the drive turns (its edge meeting the field edge or an aisle's edge) are softened; the cut-off sliver is planted
+  const driveNear = driveAll.map(fromPath);
+  const pavedHard = clean(minus(openP, planted));
+  const caps = softCornerCaps(pavedHard.filter((q) => ClipperLib.Clipper.Orientation(q)).map(fromPath), (v, inward) => insideRings(inward, driveNear), LOOP_TURN_R + A / 2);
+  const pavedP = caps.length ? clean(minus(pavedHard, caps)) : pavedHard;
+  const islandsP = clean(meet(openP, caps.length ? union(planted, caps) : planted));
   const paved = pavedP.map(fromPath), islands = islandsP.map(fromPath);
   const lotP = keepPiecesWith(clean(union(pavedP, islandsP)), kept);
   /* An aisle's centre line STOPS at the drive's NEAR EDGE (owner 2026-12-21: the dashed lines "intersect each other and go too far", then: the diagonal
@@ -567,7 +643,7 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   }
   return {
     removed, crosses: [], drives: driveRings,
-    lot: lotP.map(fromPath), paved, islands, lines,
+    lot: lotP.map(fromPath), paved, islands, lines: softLineTurns(lines, LOOP_TURN_R),
     islandTrees: manualKept.filter((c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, islands)),
     pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
   };

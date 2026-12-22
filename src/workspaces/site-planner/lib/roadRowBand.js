@@ -43,7 +43,7 @@ const overlaps = (a, b) => !(a.x1 < b.x0 || a.x0 > b.x1 || a.y1 < b.y0 || a.y0 >
  *   taperOf  — (road) → its taper plan or undefined
  *   pavingOf — (road) → its pavement (back-of-curb) ring, a cutter for OTHER roads' ROW lines
  * `lineL`/`lineR` are the whole unclipped lines (the drag grips and the band read them); `linesL`/`linesR` are what draws. */
-export function roadRowGeometry({ roads, denseOf, taperOf, pavingOf }) {
+export function roadRowGeometry({ roads, denseOf, taperOf, pavingOf, wedgesOf }) {
   const out = new Map();
   const list = Array.isArray(roads) ? roads : [];
   for (const r of list) {
@@ -62,11 +62,15 @@ export function roadRowGeometry({ roads, denseOf, taperOf, pavingOf }) {
   // Clip each road's lines against every OTHER road's ROW band and pavement that comes near it.
   const pav = new Map();
   for (const r of list) { const ring = pavingOf ? pavingOf(r) : null; if (ring && ring.length >= 3) pav.set(r.id, { ring, bb: bbox(ring) }); }
+  /* the curb-return wedges each road's junctions add are pavement too: a ROW line must stop at the return's curb, not run on across it (the stray dash, 2026-12-22) */
+  const wedgeRings = new Map();
+  for (const r of list) { const ws = wedgesOf ? wedgesOf(r) : null; if (ws && ws.length) wedgeRings.set(r.id, ws.filter((w) => w && w.length >= 3).map((w) => ({ ring: w, bb: bbox(w) }))); }
   for (const [id, g] of out) {
     const cutters = [];
     if (g.bb) {
       for (const [oid, o] of out) if (oid !== id && o.band && o.bb && overlaps(g.bb, o.bb)) cutters.push(o.band);
       for (const [oid, p] of pav) if (oid !== id && overlaps(g.bb, p.bb)) cutters.push(p.ring);
+      for (const [oid, ws] of wedgeRings) if (oid !== id) for (const w of ws) if (overlaps(g.bb, w.bb)) cutters.push(w.ring);
     }
     const clip = (line) => (!line ? [] : cutters.length ? clipPolylineOutside(line, cutters) : [line]);
     g.linesL = clip(g.lineL);

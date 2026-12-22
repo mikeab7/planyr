@@ -133,4 +133,11 @@ describe("stallTotals — total stalls across a multi-selection", () => {
     expect(stallTotals(three.slice(1), c).car.count).toBe(16);
     expect(stallTotals([], c)).toEqual({ car: null, trailer: null });
   });
+  it("sums area and rows when the counter gives them; one polygon makes rows unknown (null), never a short sum", () => {
+    const ca = { carCount: (el) => (el.points ? { count: 4, est: true, area: 1000, rows: null } : { count: el.n, area: el.w * el.h, rows: el.r }), trailerCount: () => ({ count: 0 }) };
+    const a = park("a", { n: 10, w: 100, h: 60, r: 2 }), b = park("b", { n: 20, w: 200, h: 60, r: 2 });
+    expect(stallTotals([a, b], ca).car).toEqual({ count: 30, n: 2, est: false, areaSf: 18000, rows: 4 });
+    expect(stallTotals([a, b, park("p", { points: [] })], ca).car).toEqual({ count: 34, n: 3, est: true, areaSf: 19000, rows: null });
+    expect(stallTotals([park("p", { points: [] }), a], ca).car.rows).toBe(null);
+  });
 });

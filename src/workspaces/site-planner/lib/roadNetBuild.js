@@ -10,6 +10,7 @@ import {
 import { teeJunctionsOf, driveJunctionsOf } from "./roadJunctions.js";
 import { roadTapersOf, taperJointCover } from "./roadTaper.js";
 import { fieldInsidesOf } from "./parkingApproach.js";
+import { sliceLines } from "./parkStack.js";
 import { rowRingOf, ringMinusTrim, fieldFrame } from "./parkingRoadTrim.js";
 import { junctionMouthCuts, stripeRunsNearOutline, trimPolylineOutsideRings, snapPieceEnd } from "./roadDeco.js";
 import { roadRowGeometry } from "./roadRowBand.js";
@@ -157,14 +158,15 @@ export function* roadNetSteps(inp) {
   };
   const padCut = new Map();
   for (const dj of driveJunctions) {
-    const tEl = (els || []).find((e) => e.id === dj.targetId);
+    const run = dj.fieldId ? inside.runs.get(dj.fieldId) : null;             // a split field is cut as the one field it reads as (lib/parkStack.js)
+    const tEl = run ? run.field : (els || []).find((e) => e.id === dj.targetId);
     const ring = padRingOf(tEl);
     if (!ring) continue;
     if (!padCut.has(dj.sideId)) padCut.set(dj.sideId, []);
     /* A road-traced field is its rectangle MINUS the road's keep-out: cutting the cluster by the FULL rectangle (which reaches under the boulevard / the road beside it)
      * ate their pavement (cream patch, a missing sliver) the moment a drive connected. Cut by the field's real outline instead. */
     const pieces = [];
-    const tr = inside.get(dj.targetId) && inside.get(dj.targetId).trim;
+    const tr = (run || inside.get(dj.targetId) || {}).trim;
     if (tr && tEl && typeof tEl.cx === "number" && tEl.w > 0 && tEl.h > 0) {
       const F = fieldFrame(tEl);
       const local = [{ x: 0, y: 0 }, { x: tEl.w, y: 0 }, { x: tEl.w, y: tEl.h }, { x: 0, y: tEl.h }];
@@ -182,8 +184,8 @@ export function* roadNetSteps(inp) {
   }
   /* NEW-1 — a drive running ALONG a field's aisle-mouth face is cut against that field exactly like a drive that ends at one: its pavement stops at the face, and its
    * outline / curb stripe is not ruled along it. At each aisle's opening the near curb stripe is also taken out (a curb CUT), so the aisle opens onto the drive. */
-  for (const [fid, r] of inside) {
-    const ring = padRingOf((els || []).find((e) => e.id === fid));
+  for (const [fid, r] of [...inside, ...inside.runs]) {
+    const ring = padRingOf(r.field || (els || []).find((e) => e.id === fid));
     for (const m of r.perimeter) {
       if (ring) { if (!padCut.has(m.roadId)) padCut.set(m.roadId, []); if (!padCut.get(m.roadId).includes(ring)) padCut.get(m.roadId).push(ring); }
       const depth = (m.half || 0) + 0.5, n = m.outN;
@@ -325,10 +327,11 @@ export function* roadNetSteps(inp) {
   // court is a different element with its own fill, so instead of merging we INTERRUPT the target's
   // outline where the drive's pavement crosses it. Map<targetId, cutter rings>.
   const outlineCuts = new Map();
+  const piecesOf = (dj) => { const run = dj.fieldId ? inside.runs.get(dj.fieldId) : null; return run ? run.members.map((m) => m.id) : [dj.targetId]; };   // a drive's mouth can span several pieces of a split field
   for (const dj of driveJunctions) {
     const cutters = fullRegions.filter((r) => r.ids.includes(dj.sideId)).map((r) => r.region.outer).filter(Boolean);
     if (!cutters.length) continue;
-    outlineCuts.set(dj.targetId, [...(outlineCuts.get(dj.targetId) || []), ...cutters]);
+    for (const id of piecesOf(dj)) outlineCuts.set(id, [...(outlineCuts.get(id) || []), ...cutters]);
   }
   /* NEW-1 (road → parking) — the cutters for the field's STALL-ROW band outlines are the PAINTED pavement (pad already subtracted), not the uncut dissolve above.
    * The uncut region carries the road strip's flat end cap, which at an OBLIQUE approach reaches a few feet INTO the field past its face; a band outline inside
@@ -339,7 +342,7 @@ export function* roadNetSteps(inp) {
   for (const dj of driveJunctions) {
     const cutters = regions.filter((r) => r.ids.includes(dj.sideId)).map((r) => r.region.outer).filter(Boolean);
     if (!cutters.length) continue;
-    bandCuts.set(dj.targetId, [...(bandCuts.get(dj.targetId) || []), ...cutters]);
+    for (const id of piecesOf(dj)) bandCuts.set(id, [...(bandCuts.get(id) || []), ...cutters]);
   }
   /* NEW-1 (B1783376 ×3) — the pad-face run each drive's pavement opens on the field it enters: between the two curb-return tangent points, which lie ON the field's edge.
    * The field's own ink (its outline and its stall rows' outlines) is cut by exactly this span (roadNetwork's `edgeInkPieces`), not by a polygon clip. Map<targetId, [{a,b}]>. */
@@ -347,8 +350,10 @@ export function* roadNetSteps(inp) {
   for (const dj of driveJunctions) {
     const [a, b] = (dj.geom && dj.geom.throughTangents) || [];
     if (!a || !b || !byId.has(dj.sideId)) continue;
-    if (!mouths.has(dj.targetId)) mouths.set(dj.targetId, []);
-    mouths.get(dj.targetId).push({ a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } });
+    for (const id of piecesOf(dj)) {
+      if (!mouths.has(id)) mouths.set(id, []);
+      mouths.get(id).push({ a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } });
+    }
     seams.push({ sideId: dj.sideId, a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } });
   }
   /* NEW-1 (road → parking) — THE FIELD'S OWN INSIDE (lib/parkingApproach.js): the stalls a drive takes, the field's outline where a road crosses it or runs along
@@ -358,6 +363,8 @@ export function* roadNetSteps(inp) {
   for (const [fid, r] of inside) {
     if (r.clip) stallClips.set(fid, r.clip);
     if (r.trim) parkTrims.set(fid, r.trim);   // NEW-1 (2026-11-24) — the field's road-traced edge, islands and the drive along the road (lib/parkingRoadTrim.js)
+  }
+  for (const [rid, r] of [...inside, ...inside.runs]) for (const fid of r.members ? r.members.map((m) => m.id) : [rid]) {
     if (r.through.length) {
       const cutters = fullRegions.filter((reg) => r.through.some((t) => reg.ids.includes(t.roadId))).map((reg) => reg.region.outer).filter(Boolean);
       outlineCuts.set(fid, [...(outlineCuts.get(fid) || []), ...cutters]);
@@ -367,6 +374,14 @@ export function* roadNetSteps(inp) {
       mouths.set(fid, [...(mouths.get(fid) || []), ...r.perimeter.map(({ a, b }) => ({ a, b }))]);
     }
   }
+  /* A split field a road trims: the lot's outline is worked out once for the whole field (its mouths cut out) and each piece draws the part that passes it. */
+  for (const r of inside.runs.values()) {
+    if (!r.trim) continue;
+    const F = fieldFrame(r.field), first = r.members[0].id, cuts = outlineCuts.get(first), ms = mouths.get(first);
+    if (!cuts && !(ms && ms.length)) continue;
+    const segs = r.trim.lot.flatMap((ring) => polygonOutlineCutSegments({ points: ring.map(F.toWorld) }, cuts || [], ms)).map((s) => s.map(F.toLocal));
+    for (const m of r.members) { const t = parkTrims.get(m.id); if (t) parkTrims.set(m.id, { ...t, outline: sliceLines(segs, m) }); }
+  }
   /* Owner, 2026-11-24 — each road's RIGHT-OF-WAY (lib/roadRowBand.js): its two lines (an uneven ROW keeps each side's own distance), the band between them the
    * planner paints as the ground under every road, and where ROWs meet each line stopped at the other road's band or pavement. Model + settings only. */
   const rows = roadRowGeometry({
@@ -374,6 +389,7 @@ export function* roadNetSteps(inp) {
     denseOf: (r) => roadDenseCenterline(r, settings, sharpFor(r), trimFor(r)),
     taperOf: (r) => { const t = trimFor(r); return t ? t.taper : undefined; },
     pavingOf: (r) => strip.get(r.id),
+    wedgesOf: (r) => extra.get(r.id),
   });
   yield;
   return { rows, regions, stripes, outlineCuts, bandCuts, stallClips, parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
