@@ -49,6 +49,7 @@ import { designatedRowFt, rowMarginFt } from "./roadCrossSection.js";
 
 export const TRIM_CUT_FRACTION = 0.15;    // a road "cuts" a field once it covers more than this of some stall (the old through-road removal rule)
 export const TRIM_TOUCH_FRACTION = 0.02;  // once it cuts, a stall it covers more than this of is dropped (whole stalls only)
+export const DRIVE_TOUCH_SQFT = 0.01;     // under the drive along the road, a stall reaching into the drive by more than this (a rounding sliver) is dropped
 export const MIN_AISLE_GAP_FT = 10;       // a stretch of the field's depth no stall row covers, at least this deep, is a drive aisle (as parkingApproach.aislesOf)
 export const MIN_RUN_CAR = 3;             // a trim-broken car row keeps a run only of at least this many stalls
 export const MIN_RUN_TRAILER = 2;         // …a trailer row, this many trailers
@@ -436,7 +437,9 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   const blocked = new Set(touched);
   for (const c of lay.cells) {
     if (blocked.has(key(c)) || c.x1 <= bx0 || c.x0 >= bx1 || c.y1 <= by0 || c.y0 >= by1) continue;
-    if (areaOf(meet([cellPath(c)], reachP)) / ((c.x1 - c.x0) * (c.y1 - c.y0) || 1) > TRIM_TOUCH_FRACTION) blocked.add(key(c));
+    // ANY reach into the drive (or the keep-out) drops the stall: a stall whose striping runs into the collector drive is not a stall (owner 2026-12-21,
+    // Goose Creek: "2 of the last parking spots shouldn't be parking spots … striping basically abutting … the collector aisle drive")
+    if (areaOf(meet([cellPath(c)], reachP)) > DRIVE_TOUCH_SQFT) blocked.add(key(c));
   }
   // which drive pieces connect to a way in (an aisle run that reaches a field end), and which aisle runs reach a way in
   const { list: runs, step } = aisleRunsOf(lay, w, openRings, []);
@@ -490,9 +493,10 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   const islandsP = clean(meet(openP, planted));
   const paved = pavedP.map(fromPath), islands = islandsP.map(fromPath);
   const lotP = keepPiecesWith(clean(union(pavedP, islandsP)), kept);
-  /* An aisle's centre line STOPS at the drive's centre line (owner 2026-12-21: the dashed lines "intersect each other and go too far"): it is clipped to the
-   * pavement minus the keep-out grown by half an aisle, i.e. minus the road-side half of the drive, so the two dashed lines meet in a T and never cross. */
-  const aisleLineRings = clean(minus(pavedP, grow(bufferPaths, A / 2))).map(fromPath);
+  /* An aisle's centre line STOPS at the drive's NEAR EDGE (owner 2026-12-21: the dashed lines "intersect each other and go too far", then: the diagonal
+   * drive "is effectively the collector … the striping shouldn't go all the way into the collector"): it is clipped to the pavement minus the keep-out
+   * grown by a whole aisle (the keep-out plus the drive), so no aisle line enters the drive at all. */
+  const aisleLineRings = clean(minus(pavedP, reachP)).map(fromPath);
   const lines = [];
   for (const a of lay.aisles) { const yc = (a.y0 + a.y1) / 2; lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, aisleLineRings)); }
   // the drive's centre line: the keep-out grown by half an aisle, kept only where it runs over the paved drive
