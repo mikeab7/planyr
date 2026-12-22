@@ -686,7 +686,11 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
       // plain click/select — bug C of NEW-1.
       revealRowIdx(idx);
     }
-    revealColKey(allCols[selectedColIdx]?.k);
+    // Hiding/showing a column (or any tasks-only commit) must leave the horizontal view alone: only a
+    // real selection move reveals its column, and a snap forced by the selected column being hidden
+    // is not a move the person made ("hid Cost and the screen jumped right").
+    const snappedByHide = selMoved && prevSel.id === selectedId && !colMasterIdxs.includes(prevSel.col);
+    if (selMoved && !snappedByHide) revealColKey(allCols[selectedColIdx]?.k);
   }, [selectedId, selectedColIdx, tasks]);
 
   // While reviewing, scroll the proposed/target row into view whenever the active target changes.
