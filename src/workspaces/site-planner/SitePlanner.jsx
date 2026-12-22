@@ -396,7 +396,7 @@ import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
 import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull } from "./lib/dockLayerPanel.js";
 import { pavingCarveOf, pavingOutlineOf } from "./lib/pavingCarve.js";
-import { allTurns, turnConflicts, endIsOpen, defaultTurn, turnAtPoint, clampTurnD, isTruckCourt, turnsOf, courtFrame, turnGeometry, courtTurnArea, TURN_CLEAR_FT } from "./lib/truckTurn.js";
+import { allTurns, turnConflicts, endIsOpen, defaultTurn, turnAtPoint, clampTurnD, isTruckCourt, turnsOf, courtFrame, turnGeometry, courtTurnArea, turnMoveDotDy, TURN_CLEAR_FT } from "./lib/truckTurn.js";
 import { wallRowPlan, KIND_LABEL, clampTrailerRows, trailerSpec, applyZonePatch, trailerPatchRows, trailerPatchRowDepth, trailerPatchAisle, zdAfterRowDepth, bumpEnds, areaWithBumps, planDockPieceRemoval, applyDockPieceRemoval, planTrailerRowAdd, inheritExtentFields } from "./lib/wallRows.js";
 import { computeBuildingGrid, resolveGridSettings } from "./lib/buildingGrid.js";
 import { convertBuildingToPolygon, dockLineAt, dockEdgeLine, projectOntoLine, frameBBox, translateDockLines } from "./lib/footprintEdit.js";
@@ -17025,7 +17025,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             </rect>
           ))}
           {!el.locked && (
-            <circle data-handle="turn-move" cx={c.x} cy={c.y} r={6} fill={SEL_BLUE} stroke={SEL_HANDLE_FILL} strokeWidth={1.5} style={{ cursor: "move" }} onPointerDown={(e) => startTurn(e, el.id, idx, "move")}>
+            <circle data-handle="turn-move" cx={c.x} cy={c.y + turnMoveDotDy(g.r * rppf)} r={6} fill={SEL_BLUE} stroke={SEL_HANDLE_FILL} strokeWidth={1.5} style={{ cursor: "move" }} onPointerDown={(e) => startTurn(e, el.id, idx, "move")}>
               <title>Drag to move the truck turn</title>
             </circle>
           )}

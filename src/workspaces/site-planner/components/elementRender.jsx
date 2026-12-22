@@ -21,6 +21,7 @@ import { MARKER_DEPTH_FT, rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, 
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
 import { byZ, elToRingFeet, elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
+import { turnLabelPx, TURN_LABEL_MIN_PX } from "../lib/truckTurn.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
 import { curbStrokePx, polylineLength } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
@@ -1430,8 +1431,8 @@ export const TruckTurnNode = memo(function TruckTurnNode({ court, idx, g, f2p, s
   const dash = sheet ? `${6 * ppf} ${4 * ppf}` : `${Math.max(4, 6 * ppf)} ${Math.max(3, 4 * ppf)}`;
   const ringW = Math.max(sheet ? 0.35 * lfK : 0.8, 0.35 * ppf);
   const A = f2p(g.diam[0]), B = f2p(g.diam[1]);
-  const fs = Math.min(13 * (sheet ? lfK : 1), rpx * 0.15);
-  const showLabel = fs >= (sheet ? 1.2 : 6.5);
+  const fs = turnLabelPx(rpx, sheet, lfK);
+  const showLabel = fs >= (sheet ? 1.2 : TURN_LABEL_MIN_PX);
   const flagged = flags && flags.length > 0;
   const cursor = tool === "select" ? (isSel && !court.locked ? "move" : "pointer") : "crosshair";
   return (

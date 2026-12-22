@@ -209,3 +209,16 @@ describe("truckTurn — other walls, counts, outline", () => {
   });
 });
 
+
+describe("move dot clears the label (2026-12-22)", () => {
+  it("sits under the label, inside the circle, at every size the label shows", async () => {
+    const { turnMoveDotDy, turnLabelPx, TURN_LABEL_MIN_PX } = await import("../src/workspaces/site-planner/lib/truckTurn.js");
+    for (const rpx of [44, 60, 90, 150, 400, 1200]) {
+      const fs = turnLabelPx(rpx), dy = turnMoveDotDy(rpx);
+      if (fs < TURN_LABEL_MIN_PX) { expect(dy).toBe(0); continue; }
+      expect(dy - 6).toBeGreaterThanOrEqual(fs * 0.5 + 3);   // the dot's top edge is below the letters
+      expect(dy + 6).toBeLessThan(rpx);                     // and the dot stays inside the circle
+    }
+    expect(turnMoveDotDy(20)).toBe(0);                      // label hidden: dot back at the centre
+  });
+});
