@@ -5,7 +5,7 @@ import { NOW } from "../../../../shared/schedule/engine/calendar.js";
 import { groupRowsByProject } from "../../../../shared/schedule/engine/tasks.js";
 import { durTooltip, fmtPreds, fmtTaskDuration, normPreds, parseDurationInput, taskDurUnit, taskDurValue } from "../../../../shared/schedule/engine/predecessors.js";
 import { ownerDisplayParts, ownerListOf } from "../../../../shared/schedule/engine/owners.js";
-import { ContactPicker, DepCell, HDARK, HEALTH, HK, NO_AUTOFILL, measuredColWidth, showToast, useAnchoredPopover } from "../common.jsx";
+import { ContactPicker, DepCell, HDARK, HEALTH, HK, NO_AUTOFILL, measuredColWidth, showToast, popStyle, useAnchoredPopover } from "../common.jsx";
 import { exposeToHarness } from "../harnessGlobals.js";
 
 const { useState, useEffect, useRef, useMemo } = React;
@@ -27,8 +27,14 @@ function HealthDropMenu({value, onSelect, onClose}) {
     document.addEventListener("mousedown", outside);
     return () => { document.removeEventListener("keydown", h, true); document.removeEventListener("mousedown", outside); };
   }, [idx, onSelect, onClose]);
-  return (
-    <div data-hmenu="1" style={{position:"absolute",top:"calc(100% + 2px)",left:0,width:"max-content",
+  // Its own portal, hung off the table cell it sits in: inside the cell it opened below the last visible row, out of sight.
+  const markRef = React.useRef(null), menuRef = React.useRef(null);
+  const cellRef = React.useMemo(() => ({ get current() { return markRef.current && markRef.current.parentElement; } }), []);
+  const pos = useAnchoredPopover(true, cellRef, r => ({top: r.bottom + 2, left: r.left}), onClose, {ref: menuRef});
+  return (<>
+    <span ref={markRef} hidden />
+    {pos && ReactDOM.createPortal(
+    <div ref={menuRef} data-hmenu="1" style={{...popStyle(pos),width:"max-content",
       background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:6,
       boxShadow:"0 4px 20px rgba(0,0,0,.15)",zIndex:9999,padding:"4px 0",userSelect:"none"}}>
       {/* ⛔ RULES-DECIDE (2026-08-25, owner correction): "Automatic" retired along with
@@ -42,8 +48,8 @@ function HealthDropMenu({value, onSelect, onClose}) {
           <span style={{fontSize:11,color:"var(--txt)",fontFamily:"'Inter',system-ui,sans-serif",whiteSpace:"nowrap"}}>{hh.label}</span>
         </div>
       ); })}
-    </div>
-  );
+    </div>, document.body)}
+  </>);
 }
 
 const MASTER_COL_DEFS = [
@@ -175,12 +181,18 @@ function useProjectOrder() {
 // The ⋯ menu on a project group header: Move to top / up / down / bottom. Module scope on purpose
 // (MODULE-SCOPE-COMPONENTS) — defined inside MasterView it would remount every render and drop its open state.
 function GroupOrderMenu({label, isFirst, isLast, onPick}) {
-  const [pos, setPos] = React.useState(null); // {top, right} while open (fixed — the table wrap clips absolute menus)
-  const btnRef = useRef(null);
+  const [isOpen, setIsOpen] = React.useState(false);
+  const btnRef = useRef(null), menuRef = useRef(null);
+  // fixed — the table wrap clips absolute menus
+  const pos = useAnchoredPopover(isOpen, btnRef, r => ({top: r.bottom + 4, left: r.right - (menuRef.current ? menuRef.current.offsetWidth : 170)}), () => setIsOpen(false), {ref: menuRef});
   useEffect(() => {
-    if (!pos) return;
-    const close = (e) => { if (e && e.type === "keydown" && e.key !== "Escape") return; setPos(null); };
-    const down = (e) => { if (!e.target.closest || !e.target.closest("[data-grp-menu]")) setPos(null); };
+    if (!isOpen) return;
+    const close = (e) => {
+      if (e && e.type === "keydown" && e.key !== "Escape") return;
+      if (e && e.type === "scroll" && menuRef.current && menuRef.current.contains(e.target)) return;
+      setIsOpen(false);
+    };
+    const down = (e) => { if (!e.target.closest || !e.target.closest("[data-grp-menu]")) setIsOpen(false); };
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("keydown", close, true);
     window.addEventListener("resize", close);
@@ -191,26 +203,21 @@ function GroupOrderMenu({label, isFirst, isLast, onPick}) {
       window.removeEventListener("resize", close);
       document.removeEventListener("scroll", close, true);
     };
-  }, [pos]);
-  const open = (e) => {
-    e.stopPropagation();
-    if (pos) { setPos(null); return; }
-    const r = btnRef.current.getBoundingClientRect();
-    setPos({top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right)});
-  };
+  }, [isOpen]);
+  const open = (e) => { e.stopPropagation(); setIsOpen(o => !o); };
   const item = (txt, to, disabled) => (
-    <button type="button" role="menuitem" disabled={disabled} onClick={() => { setPos(null); onPick(to); }}
+    <button type="button" role="menuitem" disabled={disabled} onClick={() => { setIsOpen(false); onPick(to); }}
       style={{display:"block",width:"100%",textAlign:"left",padding:"9px 14px",border:"none",background:"transparent",
         fontFamily:"inherit",fontSize:13,color:disabled?"var(--bd2)":"var(--txt)",cursor:disabled?"default":"pointer"}}>{txt}</button>
   );
   return (
     <span data-grp-menu="1" style={{display:"inline-flex"}}>
-      <button ref={btnRef} type="button" data-grp-menu-btn="1" onClick={open} aria-haspopup="menu" aria-expanded={!!pos}
+      <button ref={btnRef} type="button" data-grp-menu-btn="1" onClick={open} aria-haspopup="menu" aria-expanded={isOpen}
         title={`Order options for ${label}`} aria-label={`Order options for ${label}`}
         style={{width:30,height:30,borderRadius:6,border:"1px solid var(--bd2)",background:"var(--surf)",color:"var(--txt)",
           fontSize:16,lineHeight:1,cursor:"pointer",fontFamily:"inherit"}}>⋯</button>
       {pos && (
-        <div role="menu" style={{position:"fixed",top:pos.top,right:pos.right,zIndex:1000,minWidth:170,padding:"4px 0",
+        <div ref={menuRef} role="menu" style={{...popStyle(pos),zIndex:1000,minWidth:170,padding:"4px 0",
           background:"var(--surf)",border:"1px solid var(--bd2)",borderRadius:8,boxShadow:"0 6px 20px rgba(27,31,36,.18)"}}>
           {item("Move to top", "top", isFirst)}
           {item("Move up", "up", isFirst)}

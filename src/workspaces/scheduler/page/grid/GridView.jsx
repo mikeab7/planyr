@@ -2,6 +2,7 @@ import { GRID_SCROLL_MEMO, ROW_H, TL_H, rowWindow, rowWindowTop, emptyPadRows } 
 import { idPressMovesRows, parseFlexDate, rowDragArmed, rowDropIntent, rowFloatAtPointer, toShortDate } from "../../../../shared/schedule/engine/tasks.js";
 import { MULTI_SELECTION_MESSAGE, addRange, isMulti, makeSelection, rangesOf, selContains, selEdgesAt, selIsRange, selRowsOf, selTouchesCol, selTouchesRow, toggleCellOut, withActive } from "../../../../shared/selection/rangeSelection.js";
 import { HEALTH, NO_AUTOFILL, measuredColWidth, showToast } from "../common.jsx";
+import { markProgrammaticScroll } from "../../../../shared/ui/programmaticScroll.js";
 import { axisVelocity } from "../../../../shared/selection/edgeScroll.js";
 import { MEETING_BODY_INDEX } from "../../../../shared/schedule/engine/meetings.js";
 import { fmtPreds, normPreds, parseDurationInput, parsePredsChecked, rollForwardToWorkday, validatePredEdit } from "../../../../shared/schedule/engine/predecessors.js";
@@ -620,13 +621,15 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
   // ALSO reveal a cell that is not the selection: Ctrl+Shift+Arrow moves a range's far end (the selection itself
   // stays at the anchor), and asks for it via the "planar-reveal-cell" event. Bodies are the chase effect's own,
   // moved verbatim — row N's document top is TL_H + N*ROW_H (the sticky header holds TL_H).
+  // Marked as the app's own scroll: right-clicking a cut-off cell selects it, which reveals it, and that scroll used to
+  // close the row menu the same instant it opened.
   const revealRowIdx = idx => {
     const el = ref.current;
     if (!el || !(idx >= 0)) return;
     const rowTop = TL_H + idx * ROW_H, rowBottom = rowTop + ROW_H;
     const visTop = el.scrollTop + TL_H, visBottom = el.scrollTop + el.clientHeight;
-    if (rowTop < visTop)            el.scrollTop = rowTop - TL_H;
-    else if (rowBottom > visBottom) el.scrollTop = rowBottom - el.clientHeight;
+    const to = rowTop < visTop ? rowTop - TL_H : rowBottom > visBottom ? rowBottom - el.clientHeight : null;
+    if (to != null) { markProgrammaticScroll(el); el.scrollTop = to; }
   };
   const revealColKey = selKey => {
     const el = ref.current;
@@ -647,8 +650,8 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
       const selPinned = pin.l.includes(selKey) || pin.r.includes(selKey);
       const visLeft  = el.scrollLeft + pin.lw, visRight = el.scrollLeft + el.clientWidth - pin.rw;
       if (!selPinned) {
-        if (colLeft < visLeft)          el.scrollLeft = colLeft - pin.lw;
-        else if (colRight > visRight)   el.scrollLeft = colRight - (el.clientWidth - pin.rw);
+        const to = colLeft < visLeft ? colLeft - pin.lw : colRight > visRight ? colRight - (el.clientWidth - pin.rw) : null;
+        if (to != null) { markProgrammaticScroll(el); el.scrollLeft = to; }
       }
     }
   };

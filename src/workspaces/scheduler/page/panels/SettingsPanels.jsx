@@ -2,7 +2,7 @@ import { DEFAULT_HOLIDAYS, DEFAULT_SETTINGS, HOLIDAY_DEFS, buildHolidaySet, setH
 import { recomputeSchedule } from "../../../../shared/schedule/engine/cascade.js";
 import { activeProjectOf } from "../grid/columns.js";
 import { resolveLabelAlign, writeLabelAlign } from "../gantt/GanttView.jsx";
-import { HEALTH, HK, MENU_STOPS_GRID, NO_AUTOFILL, useAnchoredPopover } from "../common.jsx";
+import { HEALTH, HK, MENU_STOPS_GRID, NO_AUTOFILL, popStyle, useAnchoredPopover } from "../common.jsx";
 import { DEFAULT_HEALTH_RULES, RULE_FIELDS, RULE_FIELD_BY_K, getHealthRules, opsForField } from "../../../../shared/schedule/healthEngine.js";
 import { askConfirm } from "../dialogs/confirm.jsx";
 import { stripViewState } from "../viewState.js";
@@ -369,7 +369,7 @@ function RuleColorPicker({value, onChange}) {
   const [open, setOpen] = useState(false);
   const dotRef  = useRef(null);
   const menuRef = useRef(null);
-  const pos = useAnchoredPopover(open, dotRef, r => ({top: r.bottom + 4, left: r.right - 110}), () => setOpen(false));   // NEW-1
+  const pos = useAnchoredPopover(open, dotRef, r => ({top: r.bottom + 4, left: r.right - 110}), () => setOpen(false), {ref: menuRef});   // NEW-1
 
   useEffect(() => {
     if (!open) return;
@@ -392,7 +392,7 @@ function RuleColorPicker({value, onChange}) {
           display:"block",cursor:"pointer"}} />
       {open && pos && ReactDOM.createPortal(
         <div ref={menuRef} {...MENU_STOPS_GRID} data-rule-color-menu="1"
-          style={{position:"fixed",top:pos.top,left:pos.left,background:"var(--bg)",border:"1px solid var(--bd2)",
+          style={{...popStyle(pos),background:"var(--bg)",border:"1px solid var(--bd2)",
             borderRadius:6,padding:"4px",display:"flex",flexDirection:"column",gap:2,zIndex:10000,
             boxShadow:"0 4px 14px rgba(0,0,0,0.15)",minWidth:110}}>
           {HK.map(hk => { const h = HEALTH[hk]; return (
