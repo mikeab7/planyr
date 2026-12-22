@@ -343,6 +343,9 @@ _Moved verbatim out of `src/workspaces/site-planner/CLAUDE.md` (audit batch H, 2
   export read each SAVED site's remembered toggle, so one file varied with what someone had on
   screen when they last saved plan #3. `settings` is read there only for MODEL facts (door
   o.c./width, building rules) that determine where a thing physically is.
+  **The SITE BOUNDARY in both Google Earth files (this one and the Map's site-record export) is one heavy bright
+  yellow line** round the whole site, over light lot polygons, last in the file (constraint #88): style in
+  `src/shared/kml/siteBoundaryStyle.js`, outline from `lib/siteOutline.js`. It ignores the parcel's own plan colour.
   **⛔ AND DOCK DOORS ARE NOT AN OPTION — THEY ALWAYS EXPORT, as ONE RUN PER DOCK SIDE (a line
   carrying the door count and the o.c.), never a point per door.** Two owner decisions, and they are
   different from each other: the reported defect was the PIN PER DOOR (on his Bain plan, 209 of 261

@@ -1621,6 +1621,8 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
         name: p.addr || (parcelRows.length > 1 ? `${siteName} (parcel ${i + 1})` : siteName),
         acct: p.acct || null,
       })) : [];
+      // The outside of the whole site, drawn heavier than the lines between lots.
+      const outline = projPt ? (await import("./lib/siteOutline.js")).siteOutlineRings(parcelRows.map((p) => p.points)).map((ring) => ring.map(projPt)) : [];
 
       // Best-effort: the project's filed documents, listed by NAME only (never the file itself —
       // owner: "except for the full PDF file of course"). Signed-out / a failed read / no
@@ -1644,7 +1646,7 @@ function MapFinder({ visible, isActive = true, overlays, setOverlays, layerStatu
           county: site.county ? countyDisplayName(site.county) : null,
           origin: site.origin || null,
         },
-        boundary: { known: boundary.known, hasBoundary: boundary.hasBoundary, acres: boundary.acres, rings: parcelRings },
+        boundary: { known: boundary.known, hasBoundary: boundary.hasBoundary, acres: boundary.acres, rings: parcelRings, outline },
         comps: siblingComps,
         locationFor: (c) => locations.get(c.id),
         ratePeriod: compsRatePeriod,

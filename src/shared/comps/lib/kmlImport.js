@@ -25,6 +25,7 @@
  * never split into several rows the way a genuine per-line LIST would be. Every placemark
  * becomes one draft row for the caller to show and confirm.
  */
+import { isSiteBoundaryName } from "../../kml/siteBoundaryStyle.js";
 import { parseSingleRecord } from "./compParse.js";
 import { resolveImportTitle } from "./compDrafts.js";
 
@@ -171,7 +172,8 @@ export function placemarkToDraftRow(placemark, { sourceFile } = {}) {
 
 /** A whole KML document -> the array of draft rows ready for `compDraftsStore.insertDrafts`. */
 export function kmlToDraftRows(kmlText, opts) {
-  return parseKmlPlacemarks(kmlText).map((p) => placemarkToDraftRow(p, opts));
+  // The heavy outline line in Planyr's own export repeats a lot already in the file; it is not a record to log.
+  return parseKmlPlacemarks(kmlText).filter((p) => p.geometry || !isSiteBoundaryName(p.name)).map((p) => placemarkToDraftRow(p, opts));
 }
 
 /* ------------------------------- .kmz (zipped KML) ---------------------------- */
