@@ -30,7 +30,7 @@ test("multi-select shows total car and trailer stalls, live", async ({ page }) =
   await drag(page, 480, 250, 700, 420);
   await expect.poll(async () => (await ofType(page, "parking")).length).toBe(2);
   await page.getByRole("button", { name: "Parking type" }).click();
-  await page.getByRole("button", { name: "Trailer parking", exact: true }).click();
+  await page.getByRole("button", { name: /^Trailer parking/ }).click();
   await drag(page, 150, 520, 450, 600);
   await expect.poll(async () => (await ofType(page, "trailer")).length).toBe(1);
   await selectTool(page);

@@ -102,7 +102,7 @@ async function draw(page, type) {
     // B900416 — Car Parking and Trailer Parking merged into one "Parking" row; Trailer is now a
     // sub-option under its caret (car remains the row body's default arm).
     await page.getByRole("button", { name: "Parking type" }).click();
-    await page.getByRole("button", { name: "Trailer parking", exact: true }).click();
+    await page.getByRole("button", { name: /^Trailer parking/ }).click();
     await page.mouse.move(L, T);
     await page.mouse.down();
     await page.mouse.move(L + 60, T + 40, { steps: 5 });

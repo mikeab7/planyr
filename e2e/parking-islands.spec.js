@@ -52,6 +52,11 @@ test("islands: off by default, a kind adds them, the count agrees, undo, resize,
   await drawField(page);
   const id = (await readEls(page)).find((e) => e.type === "parking").id;
   await openProps(page, id);
+  // Constraint #83 (2026-12-22): a NEW lot now joins its aisles (end drives, cross aisles, planted corners) and draws its islands inside the
+  // joined layout's planted rings. This spec covers the islands themselves, so it puts the lot back on plain rows first.
+  await page.getByTestId("park-row-ends").selectOption("none");
+  await page.getByTestId("park-cross-aisles-off").click();
+  await page.waitForTimeout(150);
 
   const kind = page.getByTestId("park-islands-kind");
   await expect(kind).toHaveValue("none");

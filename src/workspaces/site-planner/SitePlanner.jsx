@@ -55,7 +55,7 @@ import { measuresUnderPoint, nextMeasureSelection, measureGrabsInterior } from "
 import { nearestBoundaryEdge, constrainToEdgeAngle, edgeLockTolFt } from "./lib/edgeConstrain.js";
 import { markupsUnderPoint, nextMarkupSelection, boxCorners } from "./lib/markupPick.js";
 import { CLOUD_ARC_DEFAULT_FT, cloudScallopPath, simplifyPath, cloudMetaDefaults, cloudArcPx, cloudDefaultArcFt } from "./lib/cloudGeometry.js";
-import { EMPTY_TAP, tapTime, stepDoubleTap, pairsWithLastTap, DBLTAP_PX } from "./lib/doubleTap.js";
+import { EMPTY_TAP, tapTime, stepDoubleTap, pairsWithLastTap, DBLTAP_PX, gripPressMayPair } from "./lib/doubleTap.js";
 import { DRAG_SLOP_PX, makeDragGate, stepDragGate, dragArmed } from "./lib/dragGate.js";
 import { GESTURE_SAVE_POLL_MS, deferSaveDecision } from "./lib/gestureSave.js";
 import { isDiagArmed } from "./lib/diagArm.js";
@@ -2942,6 +2942,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      began at 330969 — 307 ms of main-thread queueing against a 350 ms budget — so an ordinary
      150 ms double-click measured ~450 ms and was silently discarded. Do NOT raise DBLTAP_MS to
      "fix" that; see lib/doubleTap.js. */
+  const gripPressPairsSelect = (id) => gripPressMayPair(lastTapRef.current, id); // see startResize
   const isDoubleTap = (e, id, wasSel) => {
     const r = stepDoubleTap(lastTapRef.current, { id, t: tapTime(e), x: e.clientX, y: e.clientY, wasSel });
     lastTapRef.current = r.record;
@@ -11512,6 +11513,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (tool !== "select" || e.button !== 0) return; // NEW-1 (B1253248): matches every sibling handle starter
     e.stopPropagation();
     const el = els.find((x) => x.id === id);
+    /* CHROME-NEVER-EATS-A-PRESS — a resize grip exists only once the element is selected, so on a double-click near a
+       corner or side, press 1 selects and press 2 lands on the grip press 1 just created. Forward it to the element's own
+       double-tap (the same key startMoveEl uses) so the double-click opens Properties instead of starting a resize. Only when
+       press 1 was the SELECTING press (the grip did not exist yet): a grip that was already there when press 1 landed, or a
+       grab straight after a finished double-click, is a real resize. */
+    if (el && !el.groupId && gripPressPairsSelect(id) && isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "el", id }, e); return; }
     // fixed opposite corner in world feet
     const oppLocal = rot2(-sx * el.w / 2, -sy * el.h / 2, el.rot);
     const opp = { x: el.cx + oppLocal.x, y: el.cy + oppLocal.y };
@@ -11642,6 +11649,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (tool !== "select" || e.button !== 0) return;
     e.stopPropagation();
     const el = els.find((x) => x.id === id);
+    /* CHROME-NEVER-EATS-A-PRESS — a resize grip exists only once the element is selected, so on a double-click near a
+       corner or side, press 1 selects and press 2 lands on the grip press 1 just created. Forward it to the element's own
+       double-tap (the same key startMoveEl uses) so the double-click opens Properties instead of starting a resize. Only when
+       press 1 was the SELECTING press (the grip did not exist yet): a grip that was already there when press 1 landed, or a
+       grab straight after a finished double-click, is a real resize. */
+    if (el && !el.groupId && gripPressPairsSelect(id) && isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "el", id }, e); return; }
     // midpoint of the opposite edge stays fixed (world feet)
     const oppLocal = rot2(-nx * el.w / 2, -ny * el.h / 2, el.rot);
     const opp = { x: el.cx + oppLocal.x, y: el.cy + oppLocal.y };
