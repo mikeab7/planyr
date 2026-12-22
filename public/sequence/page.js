@@ -2434,8 +2434,9 @@
     walk(null, 0);
     return out;
   };
-  var indentSelection = (tasks, selectedIds) => {
-    const flatOrder = flatOrderWithLevel(tasks);
+  var indentSelection = (tasks, selectedIds, visibleIds = null) => {
+    const visSet = visibleIds && visibleIds.length ? new Set(visibleIds) : null;
+    const flatOrder = flatOrderWithLevel(tasks).filter((t) => !visSet || visSet.has(t.id));
     const posById = new Map(flatOrder.map((t, i) => [t.id, i]));
     const idSet = new Set(selectedIds.filter((id) => posById.has(id)));
     if (!idSet.size) return null;
@@ -21307,9 +21308,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     const indentSelectionByIds = useCallback2((taskIds) => {
       setData((d) => {
         const pid = d.aPid;
-        const newTasks = indentSelection(d.projects[pid].tasks, taskIds);
+        const newTasks = indentSelection(d.projects[pid].tasks, taskIds, (flatTasksRef.current || []).map((t) => t.id));
         if (!newTasks) return d;
-        return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sortByVisualOrder(newTasks))) } } };
+        const sorted = sortByVisualOrder(newTasks);
+        const at2 = sorted.findIndex((t) => t.id === taskIds[0]);
+        if (at2 >= 0) moveSelectRef.current = at2 + 1;
+        return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sorted)) } } };
       });
     }, []);
     const outdentSelectionByIds = useCallback2((taskIds) => {
@@ -21317,7 +21321,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         const pid = d.aPid;
         const newTasks = outdentSelection(d.projects[pid].tasks, taskIds);
         if (!newTasks) return d;
-        return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sortByVisualOrder(newTasks))) } } };
+        const sorted = sortByVisualOrder(newTasks);
+        const at2 = sorted.findIndex((t) => t.id === taskIds[0]);
+        if (at2 >= 0) moveSelectRef.current = at2 + 1;
+        return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sorted)) } } };
       });
     }, []);
     const moveSelectionByIds = useCallback2((taskIds, destParentId, insertAfterId) => {
