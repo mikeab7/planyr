@@ -17,7 +17,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { GRID_MIN_PPF, gridLinesVisible } from "../src/workspaces/site-planner/lib/buildingGrid.js";
+import { GRID_MIN_PPF, GRID_FULL_PPF, gridLinesVisible, gridLineFade } from "../src/workspaces/site-planner/lib/buildingGrid.js";
 import { plannerSource } from "./helpers/plannerSource.js";
 
 describe("gridLinesVisible — pure function of ppf alone", () => {
@@ -29,6 +29,16 @@ describe("gridLinesVisible — pure function of ppf alone", () => {
     expect(gridLinesVisible(GRID_MIN_PPF)).toBe(true);
     expect(gridLinesVisible(GRID_MIN_PPF - 0.001)).toBe(false);
     expect(gridLinesVisible(GRID_MIN_PPF + 0.001)).toBe(true);
+  });
+
+  // Owner, 2026-12-22: "I can't see the column grid … from this view", a whole 1.2M SF site at about 0.25 px/ft.
+  it("is on at a whole-site view, and gets lighter, never heavier, on the way out", () => {
+    for (const ppf of [0.28, 0.25, 0.2, 0.15]) expect(gridLinesVisible(ppf), `hidden at ${ppf}`).toBe(true);
+    expect(gridLinesVisible(0.08)).toBe(false);   // still off once a bay is a smear
+    let last = 0;
+    for (let ppf = GRID_MIN_PPF; ppf < 1; ppf += 0.01) { const f = gridLineFade(ppf); expect(f).toBeGreaterThanOrEqual(last); expect(f).toBeLessThanOrEqual(1); last = f; }
+    expect(gridLineFade(GRID_MIN_PPF)).toBeGreaterThan(0.4);
+    expect(gridLineFade(GRID_FULL_PPF)).toBe(1);
   });
 
   it("non-finite / missing ppf reads as hidden, never throws", () => {
