@@ -8587,8 +8587,101 @@ ${extraNote}` : list;
     barLabelText: [() => barLabelText]
   });
 
+  // src/workspaces/scheduler/page/gantt/todayFlag.js
+  var { useState: useState3, useRef: useRef3, useCallback: useCallback2, useEffect: useEffect2, useLayoutEffect } = React;
+  var TODAY_LINE_W = 2;
+  var SETTLE_MS = 120;
+  var ROOMY = 0;
+  var TIGHT = 1;
+  var COVERED = 2;
+  var overlap = (b, x0, y0, x1, y1) => Math.max(0, Math.min(b.x1, x1) - Math.max(b.x0, x0)) * Math.max(0, Math.min(b.y1, y1) - Math.max(b.y0, y0));
+  function chooseTodayFlag({ lineX, size, rowH, view, boxes, prev = null }) {
+    const lineSeen = lineX + TODAY_LINE_W > view.x0 && lineX < view.x1;
+    const span = (side) => side === "right" ? [lineX, lineX + size.w] : [lineX + TODAY_LINE_W - size.w, lineX + TODAY_LINE_W];
+    const near = boxes.filter((b) => b.x1 > lineX - size.w - 12 && b.x0 < lineX + size.w + 12);
+    const hits = (x0, y0, x1, y1, px, py) => near.some((b) => overlap(b, x0 - px, y0 - py, x1 + px, y1 + py) > 0);
+    const inView = (top, side) => {
+      const [x0, x1] = span(side);
+      return top >= view.y0 && top + size.h <= view.y1 && (!lineSeen || x0 >= view.x0 && x1 <= view.x1);
+    };
+    const tierOf = (top, side) => {
+      const [x0, x1] = span(side), y1 = top + size.h;
+      return !hits(x0, top, x1, y1, 10, rowH * 0.6) ? ROOMY : !hits(x0, top, x1, y1, 3, 0.5) ? TIGHT : COVERED;
+    };
+    const cands = [];
+    for (const side of ["right", "left"])
+      for (let r = Math.max(0, Math.floor(view.y0 / rowH)); r * rowH < view.y1; r++)
+        for (const dy of [(rowH - size.h) / 2, 1]) {
+          const top = r * rowH + dy;
+          if (inView(top, side)) cands.push({ top, side, rowH, tier: tierOf(top, side) });
+        }
+    if (!cands.length) return prev;
+    const tier = Math.min(...cands.map((c) => c.tier));
+    if (prev && prev.rowH === rowH && inView(prev.top, prev.side) && tierOf(prev.top, prev.side) === tier && tier !== COVERED)
+      return prev.tier === tier ? prev : { ...prev, tier };
+    if (tier !== COVERED) return cands.find((c) => c.tier === tier);
+    const covered = (c) => {
+      const [x0, x1] = span(c.side);
+      return near.reduce((s, b) => s + overlap(b, x0, c.top, x1, c.top + size.h), 0);
+    };
+    return cands.map((c) => [covered(c), c]).reduce((a, b) => b[0] < a[0] ? b : a)[1];
+  }
+  function curveBoxes(path, lineX, reach) {
+    const n = (path.getAttribute("d").match(/-?[\d.]+/g) || []).map(Number);
+    if (n.length !== 8) return [];
+    const [ax, ay, bx, by, cx, cy, dx, dy] = n;
+    if (Math.min(ax, bx, cx, dx) > lineX + reach || Math.max(ax, bx, cx, dx) < lineX - reach) return [];
+    const len = Math.hypot(bx - ax, by - ay) + Math.hypot(cx - bx, cy - by) + Math.hypot(dx - cx, dy - cy);
+    const steps = Math.min(600, Math.max(1, Math.ceil(len / 3))), out = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, u = 1 - t, k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t;
+      const x = k0 * ax + k1 * bx + k2 * cx + k3 * dx, y = k0 * ay + k1 * by + k2 * cy + k3 * dy;
+      if (Math.abs(x - lineX) <= reach) out.push({ x0: x - 1.5, y0: y - 1.5, x1: x + 1.5, y1: y + 1.5 });
+    }
+    return out;
+  }
+  function useTodayFlag({ paneRef, lineX, rowH, width, deps }) {
+    const bodyRef = useRef3(null), flagRef = useRef3(null);
+    const [spot, setSpot] = useState3(null);
+    const args = useRef3(null);
+    args.current = { lineX, rowH, width };
+    const look = useCallback2(() => {
+      const pane = paneRef.current, body = bodyRef.current, flag = flagRef.current;
+      if (!pane || !body || !flag) return;
+      const { lineX: lineX2, rowH: rowH2, width: width2 } = args.current;
+      const o = body.getBoundingClientRect(), p = pane.getBoundingClientRect(), z = o.width / width2;
+      if (!(z > 0) || !p.height) return;
+      const local = (r) => ({ x0: (r.left - o.left) / z, y0: (r.top - o.top) / z, x1: (r.right - o.left) / z, y1: (r.bottom - o.top) / z });
+      const v = local(p), f = flag.getBoundingClientRect(), size = { w: f.width / z, h: f.height / z };
+      const view = { x0: v.x0, y0: v.y0 + TL_H, x1: v.x1 - (pane.offsetWidth - pane.clientWidth), y1: v.y1 - (pane.offsetHeight - pane.clientHeight) };
+      const boxes = [...body.querySelectorAll("[data-gantt-row] *")].map((el) => local(el.getBoundingClientRect()));
+      body.querySelectorAll("[data-gantt-dep]").forEach((el) => boxes.push(...curveBoxes(el, lineX2, size.w + 12)));
+      setSpot((prev) => chooseTodayFlag({ lineX: lineX2, size, rowH: rowH2, view, boxes, prev }));
+    }, [paneRef]);
+    useLayoutEffect(look, [look, lineX, rowH, width, ...deps]);
+    useEffect2(() => {
+      const pane = paneRef.current;
+      if (!pane) return;
+      let timer = 0;
+      const settle = () => {
+        clearTimeout(timer);
+        timer = setTimeout(look, SETTLE_MS);
+      };
+      pane.addEventListener("scroll", settle, { passive: true });
+      const ro = typeof ResizeObserver === "function" ? new ResizeObserver(settle) : null;
+      if (ro) ro.observe(pane);
+      document.fonts?.ready.then(settle);
+      return () => {
+        clearTimeout(timer);
+        pane.removeEventListener("scroll", settle);
+        if (ro) ro.disconnect();
+      };
+    }, [look, paneRef]);
+    return { bodyRef, flagRef, spot };
+  }
+
   // src/workspaces/scheduler/page/gantt/GanttView.jsx
-  var { useState: useState3, useEffect: useEffect2, useRef: useRef3, useMemo: useMemo2 } = React;
+  var { useState: useState4, useEffect: useEffect3, useRef: useRef4, useMemo: useMemo2 } = React;
   var GANTT_INK = "#1a1a1a";
   var resolveLabelAlign = (proj) => {
     const a = proj && proj.labelAlign;
@@ -8716,8 +8809,8 @@ ${extraNote}` : list;
     return { x1, y1, x2, y2, down };
   };
   function GanttView({ tasks, updateTask, pxPerDay, onZoomChange, scrollRef, onScroll, rolledHealthMap, proj, onMouseEnter, selectedId, setSelectedId, settings, rowZoom = 1 }) {
-    const [winTop, setWinTop] = useState3(0);
-    const localRef = useRef3(null);
+    const [winTop, setWinTop] = useState4(0);
+    const localRef = useRef4(null);
     const ref = scrollRef || localRef;
     const ppd = pxPerDay || 22;
     const vh = (ref.current ? ref.current.clientHeight : window.innerHeight) - 80;
@@ -8881,6 +8974,7 @@ ${extraNote}` : list;
         setWinTop(rowWindowTop(el.scrollTop));
       }
     }, [ganttMemoKey]);
+    const todayFlag = useTodayFlag({ paneRef: ref, lineX: todayX, rowH: ROW_H, width: Math.max(totalW, 400), deps: [tasks, depLines, labelAlign, rowZoom] });
     const handleScroll = (e) => {
       if (ganttMemoKey != null) GANTT_SCROLL_MEMO.set(ganttMemoKey, e.currentTarget.scrollTop);
       setWinTop(rowWindowTop(e.currentTarget.scrollTop));
@@ -8891,14 +8985,14 @@ ${extraNote}` : list;
     const _zoom = (dir) => {
       if (onZoomChange) onZoomChange(dir > 0 ? Math.min(80, Math.ceil(ppd * 1.35)) : Math.max(1, Math.floor(ppd / 1.35)));
     };
-    useEffect2(() => {
+    useEffect3(() => {
       const el = ref.current;
       if (!el) return;
       const w = el.clientWidth || 800;
       el.scrollLeft = Math.max(0, todayX - w * 0.35);
     }, []);
-    const prevPpdRef = useRef3(ppd);
-    useEffect2(() => {
+    const prevPpdRef = useRef4(ppd);
+    useEffect3(() => {
       const el = ref.current;
       if (!el || prevPpdRef.current === ppd) return;
       const oldPpd = prevPpdRef.current;
@@ -8906,11 +9000,11 @@ ${extraNote}` : list;
       el.scrollLeft = Math.max(0, centerDayOffset * ppd - el.clientWidth / 2);
       prevPpdRef.current = ppd;
     }, [ppd]);
-    const isPanning = useRef3(false);
-    const panPin = useRef3(null);
-    const panOrigin = useRef3({ x: 0, y: 0, sl: 0, st: 0 });
-    const overscrollY = useRef3(0);
-    const animFrame = useRef3(null);
+    const isPanning = useRef4(false);
+    const panPin = useRef4(null);
+    const panOrigin = useRef4({ x: 0, y: 0, sl: 0, st: 0 });
+    const overscrollY = useRef4(0);
+    const animFrame = useRef4(null);
     const springBack = () => {
       const el = ref.current;
       if (!el) return;
@@ -8983,7 +9077,7 @@ ${extraNote}` : list;
       /* @__PURE__ */ React.createElement("div", { style: { position: "sticky", top: 0, zIndex: 10, height: TL_H, background: "var(--surf)", borderBottom: "2px solid var(--amber)", width: Math.max(totalW, 400) } }, years.map((y) => /* @__PURE__ */ React.createElement("div", { key: y.label, style: { position: "absolute", left: y.x0, width: y.w, height: 13, top: 0, borderRight: "1px solid var(--bd2)", borderBottom: "1px solid var(--bd)", display: "flex", alignItems: "center", padding: "0 6px", overflow: "hidden" } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 9, fontWeight: 700, color: "var(--txt)", fontFamily: "'Inter',system-ui,sans-serif", letterSpacing: ".04em", whiteSpace: "nowrap" } }, y.label))), months.map((m) => /* @__PURE__ */ React.createElement("div", { key: m.label + m.x0, style: { position: "absolute", left: m.x0, width: m.w, height: TL_H - 13, top: 13, borderRight: "1px solid var(--bd)", display: "flex", alignItems: "center", padding: "0 4px", overflow: "hidden" } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 9, fontWeight: 600, color: "var(--mut)", fontFamily: "'Inter',system-ui,sans-serif", textTransform: "uppercase", letterSpacing: ".04em", whiteSpace: "nowrap" } }, m.label)))),
       /* @__PURE__ */ React.createElement(
         "div",
-        { style: {
+        { ref: todayFlag.bodyRef, style: {
           position: "relative",
           height: (tasks.length + emptyPad) * ROW_H,
           width: Math.max(totalW, 400),
@@ -9001,19 +9095,28 @@ ${extraNote}` : list;
         /* month lines removed per user preference */
         false,
         years.map((y) => /* @__PURE__ */ React.createElement("div", { key: "yl" + y.x0, style: { position: "absolute", left: y.x0, top: 0, bottom: 0, width: 1, background: "rgba(0,0,0,0.07)", zIndex: 2 } })),
-        /* @__PURE__ */ React.createElement("div", { style: {
+        /* @__PURE__ */ React.createElement("div", { "data-gantt-today": "1", style: {
           position: "absolute",
           left: 0,
           top: 0,
           bottom: 0,
-          width: 2,
+          width: TODAY_LINE_W,
           background: "#ef4444",
           opacity: 0.9,
           zIndex: 4,
           pointerEvents: "none",
           transform: `translateX(${todayX}px)`,
           willChange: "transform"
-        } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", top: 0, left: -1, background: "#ef4444", borderRadius: "0 2px 2px 0", padding: "1px 4px", whiteSpace: "nowrap" } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 8, color: "#fff", fontFamily: "'Inter',system-ui,sans-serif", letterSpacing: ".06em", fontWeight: 700 } }, "TODAY"))),
+        } }, /* @__PURE__ */ React.createElement("div", { ref: todayFlag.flagRef, "data-gantt-today-flag": todayFlag.spot?.side || "right", style: {
+          position: "absolute",
+          top: todayFlag.spot?.top ?? 0,
+          ...todayFlag.spot?.side === "left" ? { right: 0, borderRadius: "2px 0 0 2px" } : { left: 0, borderRadius: "0 2px 2px 0" },
+          background: "#ef4444",
+          padding: "1px 4px",
+          lineHeight: 1.25,
+          fontSize: 8,
+          whiteSpace: "nowrap"
+        } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 8, color: "#fff", fontFamily: "'Inter',system-ui,sans-serif", letterSpacing: ".06em", fontWeight: 700 } }, "TODAY"))),
         /* @__PURE__ */ React.createElement("svg", { style: { position: "absolute", top: 0, left: 0, width: totalW, height: tasks.length * ROW_H, pointerEvents: "none", zIndex: 3, overflow: "visible" } }, depLines.filter((l) => l.srcIdx >= startIdx && l.srcIdx < endIdx && l.tgtIdx >= startIdx && l.tgtIdx < endIdx).map((l) => {
           const color = l.type === "SS" ? "#7c3aed" : l.type === "FF" ? "#0891b2" : l.type === "SF" ? "#be185d" : "#0969da";
           const dx = l.x2 - l.x1, dy = l.y2 - l.y1;
@@ -9026,6 +9129,7 @@ ${extraNote}` : list;
           return /* @__PURE__ */ React.createElement("g", { key: l.key }, /* @__PURE__ */ React.createElement(
             "path",
             {
+              "data-gantt-dep": l.key,
               d: `M${l.x1},${l.y1} C${c1x},${c1y} ${c2x},${c2y} ${l.x2},${l.y2}`,
               stroke: color,
               strokeWidth: "1.2",
@@ -9199,6 +9303,7 @@ ${extraNote}` : list;
     ganttMilestoneGeom: [() => ganttMilestoneGeom],
     ARROW_REACH: [() => ARROW_REACH],
     depAnchors: [() => depAnchors],
+    chooseTodayFlag: [() => chooseTodayFlag],
     GanttView: [() => GanttView]
   });
 
@@ -10552,17 +10657,17 @@ ${resizeScript}
   });
 
   // src/workspaces/scheduler/page/menus/popup.jsx
-  var { useState: useState4, useRef: useRef4, useEffect: useEffect3, useLayoutEffect } = React;
+  var { useState: useState5, useRef: useRef5, useEffect: useEffect4, useLayoutEffect: useLayoutEffect2 } = React;
   var inSchedMenu = (t) => !!(t && t.closest && t.closest("[data-sched-menu]"));
   function useCursorMenu(ref, x, y) {
-    const [box, setBox] = useState4(null);
-    const [, remeasure] = useState4(0);
-    useEffect3(() => {
+    const [box, setBox] = useState5(null);
+    const [, remeasure] = useState5(0);
+    useEffect4(() => {
       const again = () => remeasure((n) => n + 1);
       window.addEventListener("resize", again);
       return () => window.removeEventListener("resize", again);
     }, []);
-    useLayoutEffect(() => {
+    useLayoutEffect2(() => {
       const { w, h } = naturalSize(ref.current);
       const p = placeContextMenu({ cursorX: x, cursorY: y, menuW: w, menuH: h, viewportW: window.innerWidth, viewportH: window.innerHeight, margin: EDGE, gap: 0 });
       const next = { left: p.left, top: p.top, maxHeight: h > p.maxHeight ? p.maxHeight : void 0 };
@@ -10578,7 +10683,7 @@ ${resizeScript}
     ...box && box.maxHeight != null ? { maxHeight: box.maxHeight, overflowY: "auto", overscrollBehavior: "contain", boxSizing: "border-box" } : {}
   });
   function Flyout({ anchorRef, side = "below", cap, onGone, popRef, style, children }) {
-    const own = useRef4(null);
+    const own = useRef5(null);
     const ref = popRef || own;
     const pos = useAnchoredPopover(true, anchorRef, (r) => ({ top: r.bottom + 4, left: r.left }), onGone, { ref, side, cap });
     return ReactDOM.createPortal(
@@ -10607,7 +10712,7 @@ ${resizeScript}
   }
 
   // src/workspaces/scheduler/page/grid/headers.jsx
-  var { useState: useState5, useEffect: useEffect4, useRef: useRef5 } = React;
+  var { useState: useState6, useEffect: useEffect5, useRef: useRef6 } = React;
   var HEALTH_COL_STYLES = [
     { k: "stoplight", label: "Stoplight" },
     { k: "progressbar", label: "Progress bar" },
@@ -10626,11 +10731,11 @@ ${resizeScript}
     return null;
   }
   function HealthColHeader({ current, onChange }) {
-    const [open, setOpen] = useState5(false);
-    const ref = useRef5(null);
-    const anchorRef = useRef5(null);
+    const [open, setOpen] = useState6(false);
+    const ref = useRef6(null);
+    const anchorRef = useRef6(null);
     const pos = useAnchoredPopover(open, anchorRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false), { ref });
-    useEffect4(() => {
+    useEffect5(() => {
       if (!open) return;
       const down = (e) => {
         if (!ref.current?.contains(e.target)) setOpen(false);
@@ -10712,13 +10817,13 @@ ${resizeScript}
     { dot: "#4f46e5", bar: "#e0e7ff", dark: "#3730a3" }
   ];
   function StatusHeaderDropdown({ data, setData }) {
-    const [open, setOpen] = useState5(false);
-    const [adding, setAdding] = useState5(false);
-    const [newLabel, setNewLabel] = useState5("");
-    const [newColor, setNewColor] = useState5(STATUS_PALETTE[0].dot);
-    const [editing, setEditing] = useState5(null);
-    const ref = useRef5(null);
-    const menuRef = useRef5(null);
+    const [open, setOpen] = useState6(false);
+    const [adding, setAdding] = useState6(false);
+    const [newLabel, setNewLabel] = useState6("");
+    const [newColor, setNewColor] = useState6(STATUS_PALETTE[0].dot);
+    const [editing, setEditing] = useState6(null);
+    const ref = useRef6(null);
+    const menuRef = useRef6(null);
     const menuPos = useAnchoredPopover(
       open,
       ref,
@@ -10731,7 +10836,7 @@ ${resizeScript}
       },
       { ref: menuRef }
     );
-    useEffect4(() => {
+    useEffect5(() => {
       if (!open) return;
       const down = (e) => {
         if (!ref.current?.contains(e.target) && !menuRef.current?.contains(e.target)) {
@@ -11001,23 +11106,23 @@ ${resizeScript}
   }
   var NOTE_SIZES = [{ k: "sm", l: "Small", px: 11 }, { k: "md", l: "Medium", px: 13 }, { k: "lg", l: "Large", px: 15 }];
   function NotesColHeader({ data, setData }) {
-    const [open, setOpen] = useState5(false);
-    const [confirm, setConfirm] = useState5(null);
-    const [size, setSize] = useState5(() => {
+    const [open, setOpen] = useState6(false);
+    const [confirm, setConfirm] = useState6(null);
+    const [size, setSize] = useState6(() => {
       try {
         return localStorage.getItem("planar_noteSize") || "sm";
       } catch {
         return "sm";
       }
     });
-    const ref = useRef5(null);
-    const menuRef = useRef5(null);
+    const ref = useRef6(null);
+    const menuRef = useRef6(null);
     const menuPos = useAnchoredPopover(open, ref, (r) => ({ top: r.bottom + 4, left: r.left }), () => {
       setOpen(false);
       setConfirm(null);
     }, { ref: menuRef });
     const hasNotes = data ? Object.values(data.projects || {}).some((p) => (p.tasks || []).some((t) => (t.notes || []).length > 0)) : false;
-    useEffect4(() => {
+    useEffect5(() => {
       if (!open) {
         setConfirm(null);
         return;
@@ -11234,11 +11339,11 @@ ${resizeScript}
   }
   function FormulaColumnEditor({ mode, initLabel, initFormula, columnNames, existingLabels, preview, onSave, onDelete, onClose }) {
     const PF = window.PlanyrFormula;
-    const [label, setLabel] = useState5(initLabel || "");
-    const [formula, setFormula] = useState5(initFormula || "");
-    const [caret, setCaret] = useState5((initFormula || "").length);
-    const [sugIdx, setSugIdx] = useState5(0);
-    const taRef = useRef5(null);
+    const [label, setLabel] = useState6(initLabel || "");
+    const [formula, setFormula] = useState6(initFormula || "");
+    const [caret, setCaret] = useState6((initFormula || "").length);
+    const [sugIdx, setSugIdx] = useState6(0);
+    const taRef = useRef6(null);
     const FNS = PF && PF.FUNCTION_NAMES || [];
     const FN_HELP = PF && PF.FUNCTION_HELP || {};
     const ctxAt = (() => {
@@ -11445,23 +11550,23 @@ ${resizeScript}
   });
 
   // src/workspaces/scheduler/page/grid/pickers.jsx
-  var { useState: useState6, useEffect: useEffect5, useRef: useRef6 } = React;
+  var { useState: useState7, useEffect: useEffect6, useRef: useRef7 } = React;
   var PICKER_EVENT = "planar-picker-open";
   function HealthPicker({ value, onChange }) {
-    const [open, setOpen] = useState6(false);
-    const [hiIdx, setHiIdx] = useState6(-1);
-    const dotRef = useRef6(null);
-    const menuRef = useRef6(null);
-    const idRef = useRef6(`hp-${Math.random()}`);
+    const [open, setOpen] = useState7(false);
+    const [hiIdx, setHiIdx] = useState7(-1);
+    const dotRef = useRef7(null);
+    const menuRef = useRef7(null);
+    const idRef = useRef7(`hp-${Math.random()}`);
     const pos = useAnchoredPopover(open, dotRef, (r) => ({ top: r.bottom + 4, left: r.left + r.width / 2 - 10 }), () => setOpen(false), { ref: menuRef });
-    useEffect5(() => {
+    useEffect6(() => {
       const onOther = (e) => {
         if (e.detail !== idRef.current) setOpen(false);
       };
       document.addEventListener(PICKER_EVENT, onOther);
       return () => document.removeEventListener(PICKER_EVENT, onOther);
     }, []);
-    useEffect5(() => {
+    useEffect6(() => {
       if (!open) return;
       setHiIdx(-1);
       const handleDown = (e) => {
@@ -11471,7 +11576,7 @@ ${resizeScript}
       document.addEventListener("mousedown", handleDown);
       return () => document.removeEventListener("mousedown", handleDown);
     }, [open]);
-    useEffect5(() => {
+    useEffect6(() => {
       if (!open) return;
       const handleKey = (e) => {
         if (e.key === "Tab") {
@@ -11619,20 +11724,20 @@ ${resizeScript}
     ));
   }
   function StatusPicker({ value, onChange }) {
-    const [open, setOpen] = useState6(false);
-    const [hiIdx, setHiIdx] = useState6(-1);
-    const ref = useRef6(null);
-    const menuRef = useRef6(null);
-    const idRef = useRef6(`sp-${Math.random()}`);
+    const [open, setOpen] = useState7(false);
+    const [hiIdx, setHiIdx] = useState7(-1);
+    const ref = useRef7(null);
+    const menuRef = useRef7(null);
+    const idRef = useRef7(`sp-${Math.random()}`);
     const pos = useAnchoredPopover(open, ref, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false), { ref: menuRef });
-    useEffect5(() => {
+    useEffect6(() => {
       const onOther = (e) => {
         if (e.detail !== idRef.current) setOpen(false);
       };
       document.addEventListener(PICKER_EVENT, onOther);
       return () => document.removeEventListener(PICKER_EVENT, onOther);
     }, []);
-    useEffect5(() => {
+    useEffect6(() => {
       if (!open) return;
       setHiIdx(-1);
       const handleDown = (e) => {
@@ -11642,7 +11747,7 @@ ${resizeScript}
       document.addEventListener("mousedown", handleDown);
       return () => document.removeEventListener("mousedown", handleDown);
     }, [open]);
-    useEffect5(() => {
+    useEffect6(() => {
       if (!open) return;
       const handleKey = (e) => {
         if (e.key === "Tab") {
@@ -11776,8 +11881,8 @@ ${resizeScript}
     }).join(" · ");
   };
   function PredEditor({ seedVal, taskId, colKey, commit, commitAndAdvance, setEdit, tabStep }) {
-    const [hint, setHint] = useState6(() => predLagPlainEnglish(seedVal));
-    const [bad, setBad] = useState6("");
+    const [hint, setHint] = useState7(() => predLagPlainEnglish(seedVal));
+    const [bad, setBad] = useState7("");
     return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
       "input",
       {
@@ -12602,31 +12707,31 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   });
 
   // src/workspaces/scheduler/page/grid/GridView.jsx
-  var { useState: useState7, useEffect: useEffect6, useRef: useRef7, useMemo: useMemo3 } = React;
+  var { useState: useState8, useEffect: useEffect7, useRef: useRef8, useMemo: useMemo3 } = React;
   function GridView({ tasks, succMap, updateTask, deleteTask, getTaskName, proj, setData, setNotesCtx, edit, setEdit, editStartChar, selectedId, setSelectedId, selRange, setSelRange, selectedColIdx, setSelectedColIdx, goToFocus, setGoToFocus, scrollRef, onScroll, setTaskCtx, insertTask, insertTaskBelow, addTask, addSubtask, duplicateTask, rolledHealthMap, healthColStyle, setHealthColStyle, data, gridZoom = 1, setHoverZone, onColWidths, review, moveRows }) {
     const taskById = useMemo3(() => {
       const m = {};
       (proj?.tasks || []).forEach((t) => m[t.id] = t);
       return m;
     }, [proj?.tasks]);
-    const [winTop, setWinTop] = useState7(0);
-    const localRef = useRef7(null);
+    const [winTop, setWinTop] = useState8(0);
+    const localRef = useRef8(null);
     const ref = scrollRef || localRef;
     const vh = (ref.current?.clientHeight || window.innerHeight) - 80;
     const emptyPad = emptyPadRows(vh);
     const totalRows = tasks.length + emptyPad;
     const { startIdx, endIdx } = rowWindow(winTop, ref.current?.clientHeight || window.innerHeight, totalRows);
-    const isDraggingCells = useRef7(false);
-    const cellDragPin = useRef7(null);
-    const _healthClickSel = useRef7(null);
-    const colBtnRef = useRef7(null);
-    const rowDragRef = useRef7(null);
-    const rowDragCancelRef = useRef7(null);
-    useEffect6(() => () => {
+    const isDraggingCells = useRef8(false);
+    const cellDragPin = useRef8(null);
+    const _healthClickSel = useRef8(null);
+    const colBtnRef = useRef8(null);
+    const rowDragRef = useRef8(null);
+    const rowDragCancelRef = useRef8(null);
+    useEffect7(() => () => {
       rowDragCancelRef.current?.();
     }, []);
-    const dragLineRef = useRef7(null);
-    const dragNestRef = useRef7(null);
+    const dragLineRef = useRef8(null);
+    const dragNestRef = useRef8(null);
     const dragTargetIds = (anchorId) => {
       if (!selRange) return [anchorId];
       const r1 = Math.max(0, Math.min(selRange.r1, selRange.r2));
@@ -12810,7 +12915,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       document.addEventListener("keydown", onKey, true);
       window.addEventListener("blur", cancel);
     };
-    useEffect6(() => {
+    useEffect7(() => {
       const up = () => {
         isDraggingCells.current = false;
         if (cellDragPin.current) {
@@ -12821,7 +12926,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       document.addEventListener("mouseup", up);
       return () => document.removeEventListener("mouseup", up);
     }, []);
-    useEffect6(() => {
+    useEffect7(() => {
       const NAV = /* @__PURE__ */ new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "PageUp", "PageDown", "Home", "End", "Enter"]);
       const ptr = { x: null, y: null }, at2 = { x: null, y: null };
       const onKey = (e) => {
@@ -12858,9 +12963,9 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (ed.right && !(stripJoinsRange && ci === stripCi)) s.push("inset -2px 0 0 0 #2563eb");
       return s.join(",");
     };
-    const cellSessionRef = useRef7(null);
-    const skipColClickRef = useRef7(false);
-    const liveGridRef = useRef7({ tasks, allCols: [], gridZoom, stripCi: -1 });
+    const cellSessionRef = useRef8(null);
+    const skipColClickRef = useRef8(false);
+    const liveGridRef = useRef8({ tasks, allCols: [], gridZoom, stripCi: -1 });
     const beginCellDrag = (startEvent, { rowMode, apply, onEnd }) => {
       cellSessionRef.current?.stop("cancel");
       const el = ref.current;
@@ -12953,7 +13058,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       window.addEventListener("blur", onCancel);
       raf = requestAnimationFrame(tick);
     };
-    useEffect6(() => () => cellSessionRef.current?.stop("cancel"), []);
+    useEffect7(() => () => cellSessionRef.current?.stop("cancel"), []);
     const currentSelection = () => {
       if (selRange) return selRange;
       const ri0 = selectedId != null ? tasks.findIndex((t) => t.id === selectedId) : -1;
@@ -13061,12 +13166,12 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (setTaskCtx) setTaskCtx({ task, projId: proj?.id, x: e.clientX, y: e.clientY });
     };
     const hasRange = selIsRange(selRange);
-    const colWidthsRef = useRef7(null);
-    const pinRef = useRef7({ lw: 0, rw: 0, l: [], r: [], w: {} });
-    const expandAnchorRef = useRef7(null);
-    const suppressSelChaseRef = useRef7(false);
-    const heldListRef = useRef7(tasks);
-    const selChaseAllowedRef = useRef7(false);
+    const colWidthsRef = useRef8(null);
+    const pinRef = useRef8({ lw: 0, rw: 0, l: [], r: [], w: {} });
+    const expandAnchorRef = useRef8(null);
+    const suppressSelChaseRef = useRef8(false);
+    const heldListRef = useRef8(tasks);
+    const selChaseAllowedRef = useRef8(false);
     React.useLayoutEffect(() => {
       const el = ref.current;
       const prev = heldListRef.current;
@@ -13106,7 +13211,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       const delta = (now - anchorIdx) * ROW_H;
       if (delta) el.scrollTop = Math.max(0, st + delta);
     }, [tasks]);
-    const heldRowHRef = useRef7(ROW_H);
+    const heldRowHRef = useRef8(ROW_H);
     React.useLayoutEffect(() => {
       const el = ref.current;
       const prevRH = heldRowHRef.current;
@@ -13152,12 +13257,12 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
         }
       }
     };
-    const revealCellRef = useRef7(null);
+    const revealCellRef = useRef8(null);
     revealCellRef.current = (row, masterCol) => {
       revealRowIdx(row);
       revealColKey(allCols[masterCol]?.k);
     };
-    useEffect6(() => {
+    useEffect7(() => {
       const on = (e) => {
         const d = e.detail || {};
         if (revealCellRef.current) revealCellRef.current(d.row, d.col);
@@ -13165,9 +13270,9 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       document.addEventListener("planar-reveal-cell", on);
       return () => document.removeEventListener("planar-reveal-cell", on);
     }, []);
-    const chasedSelRef = useRef7({ id: selectedId, col: selectedColIdx });
-    const chasedColsRef = useRef7(null);
-    useEffect6(() => {
+    const chasedSelRef = useRef8({ id: selectedId, col: selectedColIdx });
+    const chasedColsRef = useRef8(null);
+    useEffect7(() => {
       const suppressSelChase = suppressSelChaseRef.current;
       suppressSelChaseRef.current = false;
       const prevSel = chasedSelRef.current;
@@ -13188,11 +13293,11 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (!colsChanged && !snappedByHide) revealColKey(allCols[selectedColIdx]?.k);
     }, [selectedId, selectedColIdx, tasks]);
     const rvAnchorId = review ? tasks.find((t) => t.__rvTarget)?.id ?? tasks.find((t) => t.__rvProposed)?.id ?? null : null;
-    const [rvEdit, setRvEdit] = useState7(null);
-    useEffect6(() => {
+    const [rvEdit, setRvEdit] = useState8(null);
+    useEffect7(() => {
       setRvEdit(null);
     }, [rvAnchorId]);
-    useEffect6(() => {
+    useEffect7(() => {
       if (!review || rvAnchorId == null) return;
       const el = ref.current;
       if (!el) return;
@@ -13203,7 +13308,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       }, 50);
       return () => clearTimeout(id);
     }, [rvAnchorId]);
-    useEffect6(() => {
+    useEffect7(() => {
       if (!goToFocus) return;
       const el = ref.current;
       if (!el) return;
@@ -13342,14 +13447,14 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     const colByK = useMemo3(() => Object.fromEntries(allCols.map((c) => [c.k, c])), [allCols]);
     const cfg = useMemo3(() => readGridCfg(proj, data), [proj?.colConfig, proj?.formulaCols, proj?.meetingBodies, proj?.tasks, data.gridColOrder, data.gridColWidths, pid]);
     const colOrder = cfg.visible;
-    useEffect6(() => {
+    useEffect7(() => {
       chasedColsRef.current = colOrder.join(",");
     }, [colOrder]);
     const formulaValues = useMemo3(
       () => computeFormulaValues(tasks, formulaCols, proj),
       [tasks, formulaCols, data.settings?.holidays, NOW]
     );
-    const [liveW, setLiveW] = useState7(null);
+    const [liveW, setLiveW] = useState8(null);
     const widthOf = (k) => liveW && liveW.k === k ? liveW.w : cfg.widths[k] ?? colByK[k]?.w ?? 100;
     const colWidths = useMemo3(() => {
       const o = {};
@@ -13359,13 +13464,13 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       return o;
     }, [cfg, liveW, allCols]);
     colWidthsRef.current = colWidths;
-    useEffect6(() => {
+    useEffect7(() => {
       if (onColWidths) onColWidths({ order: colOrder, widths: colWidths });
     }, [colWidths, colOrder]);
     const orderedCols = colOrder.map((k) => colByK[k]).filter(Boolean);
-    const [gridW, setGridW] = useState7(0);
-    const [scrollSide, setScrollSide] = useState7({ l: false, r: false });
-    useEffect6(() => {
+    const [gridW, setGridW] = useState8(0);
+    const [scrollSide, setScrollSide] = useState8({ l: false, r: false });
+    useEffect7(() => {
       const el = ref.current;
       if (!el) return;
       const measure = () => setGridW(Math.floor(el.getBoundingClientRect().width / (gridZoom || 1)));
@@ -13420,7 +13525,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       setScrollSide((p) => p.l === l && p.r === r ? p : { l, r });
     };
     const totalW = orderedCols.reduce((s, c) => s + dispW[c.k], 0);
-    useEffect6(() => {
+    useEffect7(() => {
       syncScrollSide(ref.current);
     }, [gridW, totalW, pinOn]);
     pinRef.current = { lw: pinLW, rw: pinRW, l: pinL, r: pinR, w: dispW };
@@ -13439,7 +13544,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       sh.push("inset -2px 0 0 0 #2563eb");
       return sh.join(",");
     };
-    useEffect6(() => {
+    useEffect7(() => {
       if (selectedId === null || !colMasterIdxs.length) return;
       if (colMasterIdxs.includes(selectedColIdx)) return;
       const target = colMasterIdxs.reduce(
@@ -13448,7 +13553,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       );
       if (target !== selectedColIdx) setSelectedColIdx(target);
     }, [colOrder, selectedColIdx, selectedId]);
-    const [formulaEditor, setFormulaEditor] = useState7(null);
+    const [formulaEditor, setFormulaEditor] = useState8(null);
     const saveFormulaCol = ({ colKey, label, formula }) => setData((d) => {
       const p = d.projects?.[pid];
       if (!p) return d;
@@ -13496,10 +13601,10 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       const res = PF.evaluateFormula(formula, { columns: colMap(sample), rows: aggRows, rowIndex: 0, calendar: formulaCalendar(), today: formulaToday(), formatDate: dateFmt });
       return { ...res, display: res.ok ? PF.formatValue(res.value, { formatDate: dateFmt }) : res.error, sampleName: sample.name || "Task " + sample.id };
     };
-    const [dragColKey, setDragColKey] = useState7(null);
-    const [dragOverKey, setDragOverKey] = useState7(null);
-    const [colMenuOpen, setColMenuOpen] = useState7(false);
-    const [hdrCtx, setHdrCtx] = useState7(null);
+    const [dragColKey, setDragColKey] = useState8(null);
+    const [dragOverKey, setDragOverKey] = useState8(null);
+    const [colMenuOpen, setColMenuOpen] = useState8(false);
+    const [hdrCtx, setHdrCtx] = useState8(null);
     const persistVisible = (visible) => writeGridCfg(setData, pid, { visible, widths: cfg.widths });
     const persistWidths = (widths) => writeGridCfg(setData, pid, { visible: colOrder, widths });
     const reorderCols = (fromKey, toKey) => {
@@ -15191,14 +15296,14 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   });
 
   // src/workspaces/scheduler/page/menus/ProjectMenus.jsx
-  var { useState: useState8, useEffect: useEffect7, useRef: useRef8 } = React;
+  var { useState: useState9, useEffect: useEffect8, useRef: useRef9 } = React;
   function ProjDropdown({ data, setData, addProject, setProjCtx, breadcrumb = false }) {
-    const [open, setOpen] = useState8(false);
-    const [editingId, setEditingId] = useState8(null);
-    const [editVal, setEditVal] = useState8("");
-    const editRef = useRef8(null);
-    const btnRef = useRef8(null);
-    const menuRef = useRef8(null);
+    const [open, setOpen] = useState9(false);
+    const [editingId, setEditingId] = useState9(null);
+    const [editVal, setEditVal] = useState9("");
+    const editRef = useRef9(null);
+    const btnRef = useRef9(null);
+    const menuRef = useRef9(null);
     const pos = useAnchoredPopover(open, btnRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false), { ref: menuRef });
     const projHealth = (p) => {
       if (!p.tasks.length) return "gray";
@@ -15208,7 +15313,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       return "gray";
     };
     const toggle = () => setOpen((o) => !o);
-    useEffect7(() => {
+    useEffect8(() => {
       if (!open) {
         setEditingId(null);
         return;
@@ -15219,7 +15324,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       document.addEventListener("mousedown", down);
       return () => document.removeEventListener("mousedown", down);
     }, [open]);
-    useEffect7(() => {
+    useEffect8(() => {
       if (editingId !== null) setTimeout(() => editRef.current?.focus(), 0);
     }, [editingId]);
     const cur = activeProjectOf(data);
@@ -15447,9 +15552,9 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     ));
   }
   function RenameModal({ name, onConfirm, onClose }) {
-    const [val, setVal] = useState8(name);
-    const inputRef = useRef8(null);
-    useEffect7(() => {
+    const [val, setVal] = useState9(name);
+    const inputRef = useRef9(null);
+    useEffect8(() => {
       inputRef.current?.select();
     }, []);
     const confirm = () => {
@@ -15497,8 +15602,8 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     );
   }
   function ProjContextMenu({ x, y, projId, canDelete, onRename, onDuplicate, onDelete, onClose }) {
-    const menuRef = useRef8(null);
-    useEffect7(() => {
+    const menuRef = useRef9(null);
+    useEffect8(() => {
       const down = (e) => {
         if (!menuRef.current?.contains(e.target)) onClose();
       };
@@ -15560,7 +15665,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   });
 
   // src/workspaces/scheduler/page/panels/SettingsPanels.jsx
-  var { useState: useState9, useEffect: useEffect8, useRef: useRef9 } = React;
+  var { useState: useState10, useEffect: useEffect9, useRef: useRef10 } = React;
   function SettingsPanel({ data, setData, onClose, openFile, fileLinked, initialSection, onOpenMeetingCalendars }) {
     const s = data.settings || DEFAULT_SETTINGS;
     const upd = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
@@ -15576,16 +15681,16 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       return { ...d, settings: { ...d.settings, holidays }, projects: newProjects };
     });
     const pinCount = Object.values(data.projects || {}).reduce((n, p) => n + (p.tasks || []).filter((t) => t.pinnedStart).length, 0);
-    const [open, setOpen] = useState9(() => ({ view: true, holidays: false, cf: false, backup: false, ...initialSection ? { [initialSection]: true } : {} }));
+    const [open, setOpen] = useState10(() => ({ view: true, holidays: false, cf: false, backup: false, ...initialSection ? { [initialSection]: true } : {} }));
     const tog = (k) => setOpen((p) => ({ ...p, [k]: !p[k] }));
-    useEffect8(() => {
+    useEffect9(() => {
       const onKey = (e) => {
         if (e.key === "Escape") onClose();
       };
       document.addEventListener("keydown", onKey);
       return () => document.removeEventListener("keydown", onKey);
     }, [onClose]);
-    useEffect8(() => {
+    useEffect9(() => {
       if (!initialSection) return;
       const el = document.querySelector(`[data-section="${initialSection}"]`);
       if (el) el.scrollIntoView({ block: "start" });
@@ -15809,7 +15914,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   function FormatPanel({ data, setData, onClose }) {
     const s = data.settings || {};
     const upd = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
-    useEffect8(() => {
+    useEffect9(() => {
       const onKey = (e) => {
         if (e.key === "Escape") onClose();
       };
@@ -15897,11 +16002,11 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     )), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "var(--mut)", marginTop: 6, lineHeight: 1.4 } }, "Task names sit beside the bar (Left / Right), on it (Center), or — when there's no room — above it, never on the fill. Saved per project, and used on screen and in the PDF exhibit. The small date/owner labels are set by the table above.")));
   }
   function RuleColorPicker({ value, onChange }) {
-    const [open, setOpen] = useState9(false);
-    const dotRef = useRef9(null);
-    const menuRef = useRef9(null);
+    const [open, setOpen] = useState10(false);
+    const dotRef = useRef10(null);
+    const menuRef = useRef10(null);
     const pos = useAnchoredPopover(open, dotRef, (r) => ({ top: r.bottom + 4, left: r.right - 110 }), () => setOpen(false), { ref: menuRef });
-    useEffect8(() => {
+    useEffect9(() => {
       if (!open) return;
       const onDown = (e) => {
         if (!dotRef.current?.contains(e.target) && !menuRef.current?.contains(e.target)) setOpen(false);
@@ -16171,7 +16276,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   });
 
   // src/workspaces/scheduler/page/panels/MeetingCalendars.jsx
-  var { useState: useState10, useEffect: useEffect9, useRef: useRef10 } = React;
+  var { useState: useState11, useEffect: useEffect10, useRef: useRef11 } = React;
   var MB_WD = [{ v: 0, l: "Sun" }, { v: 1, l: "Mon" }, { v: 2, l: "Tue" }, { v: 3, l: "Wed" }, { v: 4, l: "Thu" }, { v: 5, l: "Fri" }, { v: 6, l: "Sat" }];
   var MB_POSITIONS = [{ v: 1, l: "1st" }, { v: 2, l: "2nd" }, { v: 3, l: "3rd" }, { v: 4, l: "4th" }, { v: 5, l: "5th" }, { v: -2, l: "2nd-to-last" }, { v: -1, l: "Last" }];
   var MB_MONTHS = [{ v: 1, l: "Jan" }, { v: 2, l: "Feb" }, { v: 3, l: "Mar" }, { v: 4, l: "Apr" }, { v: 5, l: "May" }, { v: 6, l: "Jun" }, { v: 7, l: "Jul" }, { v: 8, l: "Aug" }, { v: 9, l: "Sep" }, { v: 10, l: "Oct" }, { v: 11, l: "Nov" }, { v: 12, l: "Dec" }];
@@ -16196,10 +16301,10 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   };
   var MB_ACTIVE_POPOVER_CLOSE = null;
   function MBMultiPick({ value, onChange, options, allValue, allRowLabel, allButtonLabel, formatSelected }) {
-    const [open, setOpen] = useState10(false);
-    const btnRef = useRef10(null), popRef = useRef10(null);
+    const [open, setOpen] = useState11(false);
+    const btnRef = useRef11(null), popRef = useRef11(null);
     const pos = useAnchoredPopover(open, btnRef, (r) => ({ top: r.bottom + 4, left: r.left }), () => setOpen(false), { ref: popRef });
-    useEffect9(() => {
+    useEffect10(() => {
       if (!open) return;
       const close = () => setOpen(false);
       MB_ACTIVE_POPOVER_CLOSE = close;
@@ -16267,7 +16372,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     ));
   }
   function MeetingImportPicker({ otherSchedules, existingBodies, onImport, onCancel }) {
-    const [picked, setPicked] = useState10(() => /* @__PURE__ */ new Set());
+    const [picked, setPicked] = useState11(() => /* @__PURE__ */ new Set());
     const toggle = (key) => setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -16299,13 +16404,13 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   }
   function MeetingCalendarsModal({ projName, bodies, otherSchedules = [], onChange, onClose }) {
     const initial = Array.isArray(bodies) ? bodies : [];
-    const [draft, setDraft] = useState10(() => JSON.parse(JSON.stringify(initial)));
-    const savedRef = useRef10(JSON.stringify(initial));
-    const [savedFlash, setSavedFlash] = useState10(false);
-    const [confirmClose, setConfirmClose] = useState10(false);
+    const [draft, setDraft] = useState11(() => JSON.parse(JSON.stringify(initial)));
+    const savedRef = useRef11(JSON.stringify(initial));
+    const [savedFlash, setSavedFlash] = useState11(false);
+    const [confirmClose, setConfirmClose] = useState11(false);
     const list = draft;
     const dirty = JSON.stringify(draft) !== savedRef.current;
-    const [selId, setSelId] = useState10(() => list[0] && list[0].id || null);
+    const [selId, setSelId] = useState11(() => list[0] && list[0].id || null);
     const sel = list.find((b) => b.id === selId) || null;
     const save = () => {
       onChange(JSON.parse(JSON.stringify(draft)));
@@ -16317,9 +16422,9 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       if (dirty) setConfirmClose(true);
       else onClose();
     };
-    const backdropRef = useRef10(null);
-    const downOnBackdropRef = useRef10(false);
-    useEffect9(() => {
+    const backdropRef = useRef11(null);
+    const downOnBackdropRef = useRef11(false);
+    useEffect10(() => {
       const onKey = (e) => {
         if (e.key !== "Escape") return;
         e.stopPropagation();
@@ -16350,7 +16455,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       setDraft((prev) => prev.filter((b) => b.id !== id));
       if (selId === id) setSelId(rest[0] && rest[0].id || null);
     };
-    const [importOpen, setImportOpen] = useState10(false);
+    const [importOpen, setImportOpen] = useState11(false);
     const importBodies = (sourceBodies) => {
       const { bodies: next, ids } = importMeetingBodies(draft, sourceBodies);
       setDraft(next);
@@ -16510,7 +16615,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
   }
 
   // src/workspaces/scheduler/page/panels/ContactsHistory.jsx
-  var { useState: useState11, useEffect: useEffect10 } = React;
+  var { useState: useState12, useEffect: useEffect11 } = React;
   function ContactsPanel({ data, setData, onClose }) {
     const contacts = data.settings?.contacts || [];
     const [editId, setEditId] = React.useState(null);
@@ -16740,13 +16845,13 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
     ))))));
   }
   function HistoryPanel({ data, setData, onClose, exportJSON, importJSON, applyLoadedData }) {
-    const [rows, setRows] = useState11(null);
-    const [previewRow, setPreviewRow] = useState11(null);
-    const [previewData, setPreviewData] = useState11(null);
-    const [busy, setBusy] = useState11(false);
-    const [more, setMore] = useState11(false);
-    const [loadFailed, setLoadFailed] = useState11(false);
-    const [loadingMore, setLoadingMore] = useState11(false);
+    const [rows, setRows] = useState12(null);
+    const [previewRow, setPreviewRow] = useState12(null);
+    const [previewData, setPreviewData] = useState12(null);
+    const [busy, setBusy] = useState12(false);
+    const [more, setMore] = useState12(false);
+    const [loadFailed, setLoadFailed] = useState12(false);
+    const [loadingMore, setLoadingMore] = useState12(false);
     const loadFirst = async () => {
       setRows(null);
       setLoadFailed(false);
@@ -16771,7 +16876,7 @@ Click to drop the duplicate lag (keeps the predecessor link and the meeting bind
       setRows((prev) => mergePage(prev || [], list));
       setMore(list.length === HISTORY_PAGE_SIZE);
     };
-    useEffect10(() => {
+    useEffect11(() => {
       loadFirst();
     }, []);
     const refresh = loadFirst;
@@ -17034,7 +17139,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   });
 
   // src/workspaces/scheduler/page/suggestions/SuggestionsView.jsx
-  var { useState: useState12, useEffect: useEffect11, useRef: useRef11 } = React;
+  var { useState: useState13, useEffect: useEffect12, useRef: useRef12 } = React;
   var SGQ_HEALTH = {
     gray: { label: "Not Started", dot: "#ffffff", bd: "1.5px solid #d1d5db" },
     yellow: { label: "In Progress", dot: "#c47b00", bd: "none" },
@@ -17187,8 +17292,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   }
   function InlineDate({ value, onCommit }) {
     const disp = value ? toShortDate(value) : "";
-    const [txt, setTxt] = useState12(disp);
-    useEffect11(() => {
+    const [txt, setTxt] = useState13(disp);
+    useEffect12(() => {
       setTxt(disp);
     }, [disp]);
     const commit = () => {
@@ -17239,21 +17344,21 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     return { body: tidy(head), quoted: qtext, hasQuoted: qtext.length > 0 };
   }
   function SuggestionsView({ data, updateTask, setData, rows, setRows, loading, onClose, gridProps, activeIdx, setActiveIdx }) {
-    const [edits, setEdits] = useState12({});
-    const [view, setView] = useState12("grid");
-    const [split, setSplit] = useState12(50);
-    const [toast, setToast] = useState12(null);
-    const [showPicker, setShowPicker] = useState12(false);
-    const [showQuoted, setShowQuoted] = useState12(false);
-    const bodyRef = useRef11(null), targetRef = useRef11(null), canvasRef = useRef11(null);
-    const toastTimer = useRef11(null), undoRef = useRef11(null);
-    const [mailReaderOpen, setMailReaderOpen] = useState12(false);
-    const [mailOverflow, setMailOverflow] = useState12(false);
-    const mailBodyRef = useRef11(null);
-    useEffect11(() => {
+    const [edits, setEdits] = useState13({});
+    const [view, setView] = useState13("grid");
+    const [split, setSplit] = useState13(50);
+    const [toast, setToast] = useState13(null);
+    const [showPicker, setShowPicker] = useState13(false);
+    const [showQuoted, setShowQuoted] = useState13(false);
+    const bodyRef = useRef12(null), targetRef = useRef12(null), canvasRef = useRef12(null);
+    const toastTimer = useRef12(null), undoRef = useRef12(null);
+    const [mailReaderOpen, setMailReaderOpen] = useState13(false);
+    const [mailOverflow, setMailOverflow] = useState13(false);
+    const mailBodyRef = useRef12(null);
+    useEffect12(() => {
       setActiveIdx((i) => Math.max(0, Math.min(i, rows.length - 1)));
     }, [rows.length]);
-    useEffect11(() => {
+    useEffect12(() => {
       setShowPicker(false);
       setShowQuoted(false);
       setMailReaderOpen(false);
@@ -17588,7 +17693,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     };
     const prev = () => setActiveIdx((i) => Math.max(0, i - 1));
     const next = () => setActiveIdx((i) => Math.min(rows.length - 1, i + 1));
-    useEffect11(() => {
+    useEffect12(() => {
       const h = (e) => {
         const t = e.target;
         if (mailReaderOpen) {
@@ -17632,7 +17737,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       window.addEventListener("keydown", h);
       return () => window.removeEventListener("keydown", h);
     });
-    useEffect11(() => {
+    useEffect12(() => {
       if (!matched) return;
       const id = setTimeout(() => {
         if (view === "grid" && targetRef.current) targetRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -17643,7 +17748,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }, 60);
       return () => clearTimeout(id);
     }, [activeIdx, view, matched, targetId]);
-    useEffect11(() => {
+    useEffect12(() => {
       if (!(matched && gridProps && gridProps.setSelectedId && targetId != null)) return;
       const id = setTimeout(() => gridProps.setSelectedId(targetId), 60);
       return () => clearTimeout(id);
@@ -17965,7 +18070,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   });
 
   // src/workspaces/scheduler/page/panels/NotesModal.jsx
-  var { useState: useState13, useEffect: useEffect12, useRef: useRef12 } = React;
+  var { useState: useState14, useEffect: useEffect13, useRef: useRef13 } = React;
   var SCHED_ACCENT = "#7F77DD";
   var SCHED_ACCENT_TEXT = "#534AB7";
   var NOTE_RAIL_W = 54;
@@ -18014,7 +18119,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     onCancel,
     onDelete
   }) {
-    const [hover, setHover] = useState13(false);
+    const [hover, setHover] = useState14(false);
     return /* @__PURE__ */ React.createElement(
       "div",
       {
@@ -18131,7 +18236,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     );
   }
   function AddNoteComposer({ text, onText, dateISO, onDate, onAdd, bodyRef }) {
-    const [dateEdit, setDateEdit] = useState13(false);
+    const [dateEdit, setDateEdit] = useState14(false);
     return /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 2px 12px" } }, /* @__PURE__ */ React.createElement("div", { style: { minWidth: NOTE_RAIL_W, flexShrink: 0, paddingTop: 6 } }, dateEdit ? /* @__PURE__ */ React.createElement(
       "input",
       {
@@ -18208,13 +18313,13 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     ))));
   }
   function NotesModal({ task, projectId, updateTask, onClose, initChar }) {
-    const [draftText, setDraftText] = useState13(() => initChar || "");
-    const [draftDate, setDraftDate] = useState13(() => NOW);
-    const [edit, setEdit] = useState13(null);
-    const [editText, setEditText] = useState13("");
-    const [editDate, setEditDate] = useState13("");
-    const [menuOpen, setMenuOpen] = useState13(false);
-    const [confirmClear, setConfirmClear] = useState13(false);
+    const [draftText, setDraftText] = useState14(() => initChar || "");
+    const [draftDate, setDraftDate] = useState14(() => NOW);
+    const [edit, setEdit] = useState14(null);
+    const [editText, setEditText] = useState14("");
+    const [editDate, setEditDate] = useState14("");
+    const [menuOpen, setMenuOpen] = useState14(false);
+    const [confirmClear, setConfirmClear] = useState14(false);
     const defSize = (() => {
       try {
         return localStorage.getItem("planar_noteSize") || "sm";
@@ -18223,14 +18328,14 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
     })();
     const noteFs = (n) => NOTE_SIZES.find((s) => s.k === (n.size || defSize))?.px ?? 13;
-    const taRef = useRef12(null);
-    const backdropRef = useRef12(null);
-    const downOnBackdropRef = useRef12(false);
-    const editRef = useRef12(null);
-    useEffect12(() => {
+    const taRef = useRef13(null);
+    const backdropRef = useRef13(null);
+    const downOnBackdropRef = useRef13(false);
+    const editRef = useRef13(null);
+    useEffect13(() => {
       editRef.current = edit;
     }, [edit]);
-    useEffect12(() => {
+    useEffect13(() => {
       const ta = taRef.current;
       if (ta) {
         const len = ta.value.length;
@@ -18238,7 +18343,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         ta.selectionStart = ta.selectionEnd = len;
       }
     }, []);
-    useEffect12(() => {
+    useEffect13(() => {
       const handler = (e) => {
         if (e.key !== "Escape") return;
         if (editRef.current) {
@@ -18507,7 +18612,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   });
 
   // src/workspaces/scheduler/page/panels/PDFExportModal.jsx
-  var { useState: useState14, useEffect: useEffect13, useRef: useRef13, useMemo: useMemo4 } = React;
+  var { useState: useState15, useEffect: useEffect14, useRef: useRef14, useMemo: useMemo4 } = React;
   var EXPORT_PREFS_KEY = "planar:exportPrefs:v1";
   var EXPORT_PERSIST_KEYS = ["orientation", "pageSize", "margins", "columns", "includeGantt", "showToday", "showArrows", "barNames", "labelAlign", "healthFilter", "exhibitLabel", "projectTitle", "preparedBy", "preparedFor", "confidential", "timeUnit", "zoomMul", "panFrac"];
   function loadExportPrefs() {
@@ -18534,7 +18639,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return out;
     }, []);
     const initPrefs = useMemo4(() => loadExportPrefs(), []);
-    const [cfg, setCfg] = useState14(() => {
+    const [cfg, setCfg] = useState15(() => {
       const base = {
         exhibitLabel: "",
         projectTitle: "",
@@ -18574,14 +18679,14 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return base;
     });
     const upd = (patch) => setCfg((c) => ({ ...c, ...patch }));
-    const cfgRef = useRef13(cfg);
-    useEffect13(() => {
+    const cfgRef = useRef14(cfg);
+    useEffect14(() => {
       cfgRef.current = cfg;
     }, [cfg]);
-    const [headerOpen, setHeaderOpen] = useState14(() => !!initPrefs.headerOpen);
-    const [secOpen, setSecOpen] = useState14(() => initPrefs.secOpen || {});
+    const [headerOpen, setHeaderOpen] = useState15(() => !!initPrefs.headerOpen);
+    const [secOpen, setSecOpen] = useState15(() => initPrefs.secOpen || {});
     const secIsOpen = (k) => secOpen[k] !== false;
-    useEffect13(() => {
+    useEffect14(() => {
       const out = {};
       EXPORT_PERSIST_KEYS.forEach((k) => {
         out[k] = cfg[k];
@@ -18590,8 +18695,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       out.headerOpen = headerOpen;
       saveExportPrefs(out);
     }, [cfg, secOpen, headerOpen]);
-    const [previewCfg, setPreviewCfg] = useState14(cfg);
-    useEffect13(() => {
+    const [previewCfg, setPreviewCfg] = useState15(cfg);
+    useEffect14(() => {
       const t = setTimeout(() => setPreviewCfg(cfg), 280);
       return () => clearTimeout(t);
     }, [cfg]);
@@ -18623,7 +18728,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     };
     const expandAll = () => setDetailLevel("all");
     const collapseAll = () => setDetailLevel("1");
-    useEffect13(() => {
+    useEffect14(() => {
       const onToggle = (e) => {
         if (e.origin !== window.location.origin) return;
         if (!e.data || e.data.type !== "planarToggleCollapse") return;
@@ -18637,7 +18742,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       window.addEventListener("message", onToggle);
       return () => window.removeEventListener("message", onToggle);
     }, []);
-    useEffect13(() => {
+    useEffect14(() => {
       const onResize = (e) => {
         if (e.origin !== window.location.origin) return;
         if (!e.data || e.data.type !== "planarColResize") return;
@@ -18662,18 +18767,18 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return n;
       });
     };
-    const [previewUrl, setPreviewUrl] = useState14(null);
-    useEffect13(() => {
+    const [previewUrl, setPreviewUrl] = useState15(null);
+    useEffect14(() => {
       const html = buildPDFHtml(previewCfg, data, true);
       const blob = new Blob([html], { type: "text/html" });
       const url = URL.createObjectURL(blob);
       setPreviewUrl(url);
       return () => URL.revokeObjectURL(url);
     }, [previewCfg]);
-    const previewPaneRef = useRef13(null);
-    const [paneW, setPaneW] = useState14(760);
-    const [_paneH, setPaneH] = useState14(520);
-    useEffect13(() => {
+    const previewPaneRef = useRef14(null);
+    const [paneW, setPaneW] = useState15(760);
+    const [_paneH, setPaneH] = useState15(520);
+    useEffect14(() => {
       const el = previewPaneRef.current;
       if (!el) return;
       const obs = new ResizeObserver(([e]) => {
@@ -18686,12 +18791,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     const _ps = PAGE_SIZES[cfg.pageSize] || PAGE_SIZES.letter;
     const pageW = Math.round((cfg.orientation === "landscape" ? _ps.h : _ps.w) * 96);
     const pageH = Math.round((cfg.orientation === "landscape" ? _ps.w : _ps.h) * 96);
-    const iframeRef = useRef13(null);
-    const [iframeH, setIframeH] = useState14(pageH);
-    useEffect13(() => {
+    const iframeRef = useRef14(null);
+    const [iframeH, setIframeH] = useState15(pageH);
+    useEffect14(() => {
       setIframeH(pageH);
     }, [pageH]);
-    useEffect13(() => {
+    useEffect14(() => {
       const handler = (e) => {
         if (e.origin !== window.location.origin) return;
         if (e.data?.type === "planarPreviewHeight") setIframeH(Math.max(pageH, e.data.h));
@@ -18700,7 +18805,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return () => window.removeEventListener("message", handler);
     }, [pageH]);
     const fitScale = Math.min(1, (paneW - 48) / pageW);
-    const [previewZoom, setPreviewZoom] = useState14(1);
+    const [previewZoom, setPreviewZoom] = useState15(1);
     const scale = fitScale * previewZoom;
     const zoomTo = (z) => setPreviewZoom(Math.min(4, Math.max(0.25, z)));
     const fitWidth = () => {
@@ -18709,11 +18814,11 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     };
     const setTimeUnit = (u) => upd({ timeUnit: u, zoomMul: 1, panFrac: 0 });
     const bumpScale = (f) => upd({ zoomMul: Math.min(12, Math.max(0.25, (cfg.zoomMul || 1) * f)) });
-    const [panMode, setPanMode] = useState14(false);
-    const panRef = useRef13(null);
-    const overlayRef = useRef13(null);
-    const flushRef = useRef13(0);
-    useEffect13(() => {
+    const [panMode, setPanMode] = useState15(false);
+    const panRef = useRef14(null);
+    const overlayRef = useRef14(null);
+    const flushRef = useRef14(0);
+    useEffect14(() => {
       const el = overlayRef.current;
       if (!el || !panMode) return;
       const pane = previewPaneRef.current;
@@ -19082,7 +19187,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   });
 
   // src/workspaces/scheduler/page/menus/TaskMenus.jsx
-  var { useState: useState15, useEffect: useEffect14, useLayoutEffect: useLayoutEffect2, useRef: useRef14 } = React;
+  var { useState: useState16, useEffect: useEffect15, useLayoutEffect: useLayoutEffect3, useRef: useRef15 } = React;
   var SwatchGrid = ({ current, onPick }) => /* @__PURE__ */ React.createElement("div", { style: { padding: "4px 5px", display: "grid", gridTemplateColumns: "repeat(10, 18px)", gap: 2, justifyContent: "start" } }, /* @__PURE__ */ React.createElement(
     "button",
     {
@@ -19158,7 +19263,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   var Group = ({ children, style }) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 1, padding: "3px 5px", justifyContent: "center", flexShrink: 0, ...style } }, children);
   var VRule = () => /* @__PURE__ */ React.createElement("div", { style: { width: 1, alignSelf: "stretch", background: "var(--bd2)", margin: "3px 0" } });
   var ColorCaret = ({ icon, current, title, onPick, open, onToggle, onGone, popRef }) => {
-    const ref = useRef14(null);
+    const ref = useRef15(null);
     return /* @__PURE__ */ React.createElement("div", { ref, style: { position: "relative", display: "flex", alignItems: "center", gap: 1 } }, /* @__PURE__ */ React.createElement(MiniBtn, { title, onClick: () => {
     }, w: 22 }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 1 } }, icon, /* @__PURE__ */ React.createElement("div", { style: { width: 13, height: 2.5, background: current || "transparent", border: current ? "none" : "1px dashed #c0c8d0", borderRadius: 1 } }))), /* @__PURE__ */ React.createElement(
       "button",
@@ -19174,9 +19279,9 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   };
   var FormatMiniToolbar = React.forwardRef(function FormatMiniToolbar2({ fmt, onSetBold, onSetItalic, onSetUnderline, onSetTextColor, onSetFill, onSetFontSize, onClearFormat, box, maxWidth }, ref) {
     const fb = fmt;
-    const [openCaret, setOpenCaret] = useState15(null);
-    const popRef = useRef14(null);
-    useEffect14(() => {
+    const [openCaret, setOpenCaret] = useState16(null);
+    const popRef = useRef15(null);
+    useEffect15(() => {
       if (!openCaret) return;
       const down = (e) => {
         if (popRef.current?.contains(e.target)) return;
@@ -19187,8 +19292,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return () => document.removeEventListener("mousedown", down, true);
     }, [openCaret]);
     const sizeDisplay = fb.size === "mixed" ? "" : fb.size != null ? String(fb.size) : "";
-    const [sizeText, setSizeText] = useState15(sizeDisplay);
-    useEffect14(() => {
+    const [sizeText, setSizeText] = useState16(sizeDisplay);
+    useEffect15(() => {
       setSizeText(sizeDisplay);
     }, [sizeDisplay]);
     const commitSize = (raw) => {
@@ -19204,7 +19309,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       onSetFontSize(Math.max(FONT_SIZE_MIN, Math.min(FONT_SIZE_MAX, Math.round(n * 2) / 2)));
     };
-    const sizeRef = useRef14(null);
+    const sizeRef = useRef15(null);
     const caret = (kind) => ({ popRef, open: openCaret === kind, onToggle: () => setOpenCaret((c) => c === kind ? null : kind), onGone: () => setOpenCaret(null) });
     return /* @__PURE__ */ React.createElement(
       "div",
@@ -19313,9 +19418,9 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     );
   });
   function TaskContextMenu({ x, y, task, projId, onInsertAbove, onInsertBelow, onAddSubtask, onDuplicate, onCutTask, onCopyTaskFull, onPasteTask, hasClipboard, onIndent, onOutdent, onMoveTo, canOutdent, meetingBodies = [], otherBodies = [], bindCount = 1, boundTasks = [], deadlineAnchorName = null, onBindMeeting, onUnbindMeeting, onImportBindMeeting, onAddDeadlineRow, onLinkAsDeadline, onUnlinkDeadline, onAddMeetingCalendar, onStepMeeting, onDelete, deleteCount = 1, onSetHealth, hasIcons = false, onSetIcon, onRemoveIcon, onSetRowColor, onSetBold, onSetItalic, onSetUnderline, onSetTextColor, onSetFontSize, onClearFormat, fmt, onClose }) {
-    const menuRef = useRef14(null);
-    const toolbarRef = useRef14(null);
-    useEffect14(() => {
+    const menuRef = useRef15(null);
+    const toolbarRef = useRef15(null);
+    useEffect15(() => {
       const down = (e) => {
         if (!inSchedMenu(e.target)) onClose();
       };
@@ -19337,8 +19442,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       };
     }, [onClose]);
     const mw = 220, barMax = Math.min(258, window.innerWidth - 16);
-    const [spot, setSpot] = useState15(null);
-    useLayoutEffect2(() => {
+    const [spot, setSpot] = useState16(null);
+    useLayoutEffect3(() => {
       const next = placeMenuWithBar({ x, y, menu: naturalSize(menuRef.current), bar: naturalSize(toolbarRef.current), view: { w: window.innerWidth, h: window.innerHeight } });
       setSpot((s) => s && JSON.stringify(s) === JSON.stringify(next) ? s : next);
     });
@@ -19385,8 +19490,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       scopeLabel: null
     };
     const Header = () => /* @__PURE__ */ React.createElement("div", { style: { padding: "5px 11px 4px", borderBottom: "1px solid var(--bd)", marginBottom: 2 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, color: "var(--mut)", fontFamily: "'Inter',system-ui,sans-serif", letterSpacing: ".06em", textTransform: "uppercase", marginBottom: 1 } }, "Task ", task.id), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, fontWeight: task.bold ? 700 : 500, fontStyle: task.italic ? "italic" : "normal", color: "var(--txt)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 200 } }, task.name || /* @__PURE__ */ React.createElement("span", { style: { color: "var(--mut)", fontStyle: "italic" } }, "New task")));
-    const [subMeet, setSubMeet] = useState15(false);
-    const meetRef = useRef14(null);
+    const [subMeet, setSubMeet] = useState16(false);
+    const meetRef = useRef15(null);
     const openMeet = (e) => {
       if (e.clientX !== x || e.clientY !== y) setSubMeet(true);
     };
@@ -19455,7 +19560,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   // src/workspaces/scheduler/page/main.jsx
   installPinSchedCursor();
   var REVIEW_SUGGESTIONS_ENABLED = false;
-  var { useState: useState16, useEffect: useEffect15, useRef: useRef15, useMemo: useMemo5, useCallback: useCallback2 } = React;
+  var { useState: useState17, useEffect: useEffect16, useRef: useRef16, useMemo: useMemo5, useCallback: useCallback3 } = React;
   function removeScheduleFromDoc(d, id) {
     if (!d || !d.projects || !d.projects[id]) return d;
     const newProjects = { ...d.projects };
@@ -19557,13 +19662,13 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
   };
   installRowPointerTypeListener();
   function App() {
-    const [data, setData] = useState16(null);
-    const dataRef = useRef15(null);
-    useEffect15(() => {
+    const [data, setData] = useState17(null);
+    const dataRef = useRef16(null);
+    useEffect16(() => {
       dataRef.current = data;
     }, [data]);
-    const rollToastRef = useRef15(null);
-    useEffect15(() => {
+    const rollToastRef = useRef16(null);
+    useEffect16(() => {
       if (rollToastRef.current) {
         showToast(rollToastRef.current);
         rollToastRef.current = null;
@@ -19581,55 +19686,55 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       return idxs;
     };
     const stepGridCol = (curIdx, dir) => stepVisibleColIdx(visibleColIdxs(), curIdx, dir);
-    const [successorPrompt, setSuccessorPrompt] = useState16(null);
-    const [successorPromptQueue, setSuccessorPromptQueue] = useState16([]);
-    useEffect15(() => {
+    const [successorPrompt, setSuccessorPrompt] = useState17(null);
+    const [successorPromptQueue, setSuccessorPromptQueue] = useState17([]);
+    useEffect16(() => {
       if (!successorPrompt && successorPromptQueue.length > 0) {
         setSuccessorPrompt(successorPromptQueue[0]);
         setSuccessorPromptQueue((q) => q.slice(1));
       }
     }, [successorPrompt, successorPromptQueue]);
-    const [notesCtx, setNotesCtx] = useState16(null);
-    const [isMobile, setIsMobile] = useState16(() => typeof window !== "undefined" && window.innerWidth < 768);
-    const [mobMenuOpen, setMobMenuOpen] = useState16(false);
-    useEffect15(() => {
+    const [notesCtx, setNotesCtx] = useState17(null);
+    const [isMobile, setIsMobile] = useState17(() => typeof window !== "undefined" && window.innerWidth < 768);
+    const [mobMenuOpen, setMobMenuOpen] = useState17(false);
+    useEffect16(() => {
       const h = () => setIsMobile(window.innerWidth < 768);
       window.addEventListener("resize", h);
       return () => window.removeEventListener("resize", h);
     }, []);
-    const [coarsePointer, setCoarsePointer] = useState16(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
-    useEffect15(() => {
+    const [coarsePointer, setCoarsePointer] = useState17(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    useEffect16(() => {
       if (typeof window === "undefined" || !window.matchMedia) return;
       const mq = window.matchMedia("(pointer: coarse)");
       const h = () => setCoarsePointer(mq.matches);
       mq.addEventListener ? mq.addEventListener("change", h) : mq.addListener(h);
       return () => mq.removeEventListener ? mq.removeEventListener("change", h) : mq.removeListener(h);
     }, []);
-    const [pdfExportOpen, setPdfExportOpen] = useState16(false);
-    const [projCtx, setProjCtx] = useState16(null);
-    const [taskCtx, setTaskCtx] = useState16(null);
-    const [iconPickerCtx, setIconPickerCtx] = useState16(null);
-    const clipboardRef = useRef15(null);
-    const pasteSelectRef = useRef15(null);
-    const [, setClipboardTick] = useState16(0);
-    const [renameModal, setRenameModal] = useState16(null);
-    const [deleteChoice, setDeleteChoice] = useState16(null);
-    const [moveToCtx, setMoveToCtx] = useState16(null);
-    const moveSelectRef = useRef15(null);
-    const [edit, setEdit] = useState16(null);
-    const editLiveRef = useRef15(null);
-    useEffect15(() => {
+    const [pdfExportOpen, setPdfExportOpen] = useState17(false);
+    const [projCtx, setProjCtx] = useState17(null);
+    const [taskCtx, setTaskCtx] = useState17(null);
+    const [iconPickerCtx, setIconPickerCtx] = useState17(null);
+    const clipboardRef = useRef16(null);
+    const pasteSelectRef = useRef16(null);
+    const [, setClipboardTick] = useState17(0);
+    const [renameModal, setRenameModal] = useState17(null);
+    const [deleteChoice, setDeleteChoice] = useState17(null);
+    const [moveToCtx, setMoveToCtx] = useState17(null);
+    const moveSelectRef = useRef16(null);
+    const [edit, setEdit] = useState17(null);
+    const editLiveRef = useRef16(null);
+    useEffect16(() => {
       editLiveRef.current = edit;
     }, [edit]);
-    const focusReselectRef = useRef15(null);
-    const [editStartChar, setEditStartChar] = useState16(null);
-    const [selectedId, setSelectedId] = useState16(null);
-    const [selRange, setSelRange] = useState16(null);
-    const [focusPins, setFocusPins] = useState16(() => /* @__PURE__ */ new Set());
-    const [selectedColIdx, setSelectedColIdx] = useState16(0);
-    const [, setTodayTick] = useState16(0);
-    const [, setHealthTick] = useState16(0);
-    useEffect15(() => {
+    const focusReselectRef = useRef16(null);
+    const [editStartChar, setEditStartChar] = useState17(null);
+    const [selectedId, setSelectedId] = useState17(null);
+    const [selRange, setSelRange] = useState17(null);
+    const [focusPins, setFocusPins] = useState17(() => /* @__PURE__ */ new Set());
+    const [selectedColIdx, setSelectedColIdx] = useState17(0);
+    const [, setTodayTick] = useState17(0);
+    const [, setHealthTick] = useState17(0);
+    useEffect16(() => {
       const refresh = () => {
         const t = fdLocal(/* @__PURE__ */ new Date());
         if (t !== NOW) {
@@ -19655,27 +19760,27 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         clearInterval(iv);
       };
     }, []);
-    const [goToFocus, setGoToFocus] = useState16(null);
-    const [offlineFallback, setOfflineFallback] = useState16(false);
-    const [authRequired, setAuthRequired] = useState16(false);
-    const [driftNotice, setDriftNotice] = useState16(null);
-    const [cyclePredNotice, setCyclePredNotice] = useState16(null);
-    const [ancestorPredNotice, setAncestorPredNotice] = useState16(null);
-    const [staleNotice, setStaleNotice] = useState16(false);
-    const didInitialLoad = useRef15(false);
-    const prevCoreRef = useRef15(null);
-    const [formatOpen, setFormatOpen] = useState16(false);
-    const [settingsOpen, setSettingsOpen] = useState16(false);
-    const [settingsSection, setSettingsSection] = useState16(null);
-    const [meetingCalOpen, setMeetingCalOpen] = useState16(false);
-    const [automationOpen, setAutomationOpen] = useState16(false);
-    const [contactsOpen, setContactsOpen] = useState16(false);
-    const [historyOpen, setHistoryOpen] = useState16(false);
-    const [reviewOpen, setReviewOpen] = useState16(false);
-    const [reviewRows, setReviewRows] = useState16([]);
-    const [reviewLoading, setReviewLoading] = useState16(true);
-    const [reviewIdx, setReviewIdx] = useState16(0);
-    useEffect15(() => {
+    const [goToFocus, setGoToFocus] = useState17(null);
+    const [offlineFallback, setOfflineFallback] = useState17(false);
+    const [authRequired, setAuthRequired] = useState17(false);
+    const [driftNotice, setDriftNotice] = useState17(null);
+    const [cyclePredNotice, setCyclePredNotice] = useState17(null);
+    const [ancestorPredNotice, setAncestorPredNotice] = useState17(null);
+    const [staleNotice, setStaleNotice] = useState17(false);
+    const didInitialLoad = useRef16(false);
+    const prevCoreRef = useRef16(null);
+    const [formatOpen, setFormatOpen] = useState17(false);
+    const [settingsOpen, setSettingsOpen] = useState17(false);
+    const [settingsSection, setSettingsSection] = useState17(null);
+    const [meetingCalOpen, setMeetingCalOpen] = useState17(false);
+    const [automationOpen, setAutomationOpen] = useState17(false);
+    const [contactsOpen, setContactsOpen] = useState17(false);
+    const [historyOpen, setHistoryOpen] = useState17(false);
+    const [reviewOpen, setReviewOpen] = useState17(false);
+    const [reviewRows, setReviewRows] = useState17([]);
+    const [reviewLoading, setReviewLoading] = useState17(true);
+    const [reviewIdx, setReviewIdx] = useState17(0);
+    useEffect16(() => {
       const openTo = (e) => {
         if ((e?.detail || null) === "meetings") {
           setMeetingCalOpen(true);
@@ -19691,18 +19796,18 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       document.addEventListener("planar-open-settings", openTo);
       return () => document.removeEventListener("planar-open-settings", openTo);
     }, []);
-    const [ganttPPD, setGanttPPD] = useState16(() => {
+    const [ganttPPD, setGanttPPD] = useState17(() => {
       const ganttW = window.innerWidth * 0.46;
       return Math.max(1, Math.floor(ganttW / 365));
     });
-    const [gridZoom, setGridZoom] = useState16(() => data?.gridZoom ?? 1);
-    useEffect15(() => {
+    const [gridZoom, setGridZoom] = useState17(() => data?.gridZoom ?? 1);
+    useEffect16(() => {
       if (data && typeof data.gridZoom === "number") setGridZoom(data.gridZoom);
     }, [data?.gridZoom]);
-    const hoverZoneRef = useRef15("gantt");
-    const fileHandleRef = useRef15(null);
-    const fileHtmlRef = useRef15(null);
-    useEffect15(() => {
+    const hoverZoneRef = useRef16("gantt");
+    const fileHandleRef = useRef16(null);
+    const fileHtmlRef = useRef16(null);
+    useEffect16(() => {
       const sb = window.__sb;
       if (!REVIEW_SUGGESTIONS_ENABLED || !sb) {
         setReviewLoading(false);
@@ -19742,19 +19847,19 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         }
       };
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       if (!reviewOpen || !data) return;
       const a = reviewRows[reviewIdx];
       if (a && a.project_id != null && data.aPid !== a.project_id && data.projects && data.projects[a.project_id]) setData((d) => ({ ...d, aPid: a.project_id }));
     }, [reviewOpen, reviewIdx, reviewRows, data?.aPid]);
-    const fileSaveTimer = useRef15(null);
-    const [fileLinked, setFileLinked] = useState16(false);
-    const [savePulse, setSavePulse] = useState16(false);
-    const [saveStatus, setSaveStatus] = useState16("saved");
-    const saveSeq = useRef15(0);
-    const latestData = useRef15(null);
-    const saveStatusRef = useRef15("saved");
-    useEffect15(() => {
+    const fileSaveTimer = useRef16(null);
+    const [fileLinked, setFileLinked] = useState17(false);
+    const [savePulse, setSavePulse] = useState17(false);
+    const [saveStatus, setSaveStatus] = useState17("saved");
+    const saveSeq = useRef16(0);
+    const latestData = useRef16(null);
+    const saveStatusRef = useRef16("saved");
+    useEffect16(() => {
       saveStatusRef.current = saveStatus;
     }, [saveStatus]);
     const attemptCloudSave = (d) => {
@@ -19766,14 +19871,14 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         if (saveSeq.current === seq) setSaveStatus("error");
       });
     };
-    const [dlOpen, setDlOpen] = useState16(false);
-    const history = useRef15([]);
-    const future = useRef15([]);
-    const prevData = useRef15(null);
-    const isUndoing = useRef15(false);
-    const isDerivedUpdate = useRef15(false);
-    const flatTasksRef = useRef15([]);
-    const lastSelIdxRef = useRef15(null);
+    const [dlOpen, setDlOpen] = useState17(false);
+    const history = useRef16([]);
+    const future = useRef16([]);
+    const prevData = useRef16(null);
+    const isUndoing = useRef16(false);
+    const isDerivedUpdate = useRef16(false);
+    const flatTasksRef = useRef16([]);
+    const lastSelIdxRef = useRef16(null);
     const viewportTopFlatIdx = (tasks) => {
       const g2 = document.querySelector('[data-grid-scroll="1"]');
       if (!g2) return null;
@@ -19788,12 +19893,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       return null;
     };
-    const projIdRef = useRef15(null);
-    const prevHolKey = useRef15(null);
-    const skipHolRecasc = useRef15(false);
-    const prevHealthKey = useRef15(null);
-    const trailRef = useRef15({ pid: null, rows: null, idx: 0, busy: false });
-    const [trailTick, setTrailTick] = useState16(0);
+    const projIdRef = useRef16(null);
+    const prevHolKey = useRef16(null);
+    const skipHolRecasc = useRef16(false);
+    const prevHealthKey = useRef16(null);
+    const trailRef = useRef16({ pid: null, rows: null, idx: 0, busy: false });
+    const [trailTick, setTrailTick] = useState17(0);
     const trailAvailable = () => {
       const t = trailRef.current;
       return !!(t.rows && t.idx < t.rows.length);
@@ -19835,7 +19940,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         setTrailTick((n) => n + 1);
       }
     };
-    useEffect15(() => {
+    useEffect16(() => {
       const pid = data && data.aPid;
       if (pid == null || !window.storage || !window.storage.scheduleRowsAuthoritative || !window.storage.getHistory) return;
       if (trailRef.current.pid === pid) return;
@@ -19869,7 +19974,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       isUndoing.current = true;
       setData(next);
     };
-    useEffect15(() => {
+    useEffect16(() => {
       if (!data) return;
       if (isUndoing.current) {
         isUndoing.current = false;
@@ -19891,10 +19996,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       prevData.current = data;
     }, [data]);
-    const applyLoadedDataRef = useRef15(null);
-    const [loadTick, setLoadTick] = useState16(0);
-    const loadAttemptRef = useRef15(0);
-    useEffect15(() => {
+    const applyLoadedDataRef = useRef16(null);
+    const [loadTick, setLoadTick] = useState17(0);
+    const loadAttemptRef = useRef16(0);
+    useEffect16(() => {
       let cancelled = false, retryTimer = null;
       (async () => {
         applyLoadedDataRef.current = (parsed) => {
@@ -20022,7 +20127,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         clearTimeout(retryTimer);
       };
     }, [loadTick]);
-    useEffect15(() => {
+    useEffect16(() => {
       if (!data) return;
       latestData.current = data;
       persistViewState(prevCoreRef.current, data);
@@ -20088,7 +20193,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         }, 700);
       }
     }, [data]);
-    useEffect15(() => {
+    useEffect16(() => {
       let t;
       const onSaved = () => {
         setSavePulse(true);
@@ -20102,7 +20207,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         clearTimeout(t);
       };
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       if (saveStatus !== "error") return;
       const retry = () => {
         if (latestData.current) attemptCloudSave(latestData.current);
@@ -20114,7 +20219,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         window.removeEventListener("online", retry);
       };
     }, [saveStatus]);
-    useEffect15(() => {
+    useEffect16(() => {
       let stopped = false;
       const check = async () => {
         if (stopped || !window.storage || !window.storage.checkRemote) return;
@@ -20153,12 +20258,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         document.removeEventListener("visibilitychange", check);
       };
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       const onStale = () => setStaleNotice(true);
       window.addEventListener("planar:stale", onStale);
       return () => window.removeEventListener("planar:stale", onStale);
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       const onMerged = (e) => {
         const merged = e && e.detail && e.detail.value;
         const anc = e && e.detail && e.detail.base;
@@ -20185,7 +20290,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       window.addEventListener("planar:merged", onMerged);
       return () => window.removeEventListener("planar:merged", onMerged);
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       const onBeforeUnload = (e) => {
         if (saveStatusRef.current === "saved") return;
         e.preventDefault();
@@ -20194,8 +20299,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       window.addEventListener("beforeunload", onBeforeUnload);
       return () => window.removeEventListener("beforeunload", onBeforeUnload);
     }, []);
-    const overlayOpenRef = useRef15(false);
-    useEffect15(() => {
+    const overlayOpenRef = useRef16(false);
+    useEffect16(() => {
       overlayOpenRef.current = !!(successorPrompt || notesCtx || projCtx || taskCtx || renameModal || deleteChoice || pdfExportOpen || formatOpen || settingsOpen || automationOpen || contactsOpen || historyOpen || reviewOpen || meetingCalOpen);
     }, [
       successorPrompt,
@@ -20213,15 +20318,15 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       reviewOpen,
       meetingCalOpen
     ]);
-    const overlayAtKeyStartRef = useRef15(false);
-    useEffect15(() => {
+    const overlayAtKeyStartRef = useRef16(false);
+    useEffect16(() => {
       const latch = () => {
         overlayAtKeyStartRef.current = overlayOpenRef.current;
       };
       window.addEventListener("keydown", latch, true);
       return () => window.removeEventListener("keydown", latch, true);
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       const onKey = (e) => {
         if (overlayOpenRef.current || overlayAtKeyStartRef.current) return;
         const tag = document.activeElement.tagName;
@@ -20520,9 +20625,9 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       if (!(row && row.isExpanded && row.hideableCount > 0))
         showToast(`Focus ${g2.focused ? "off" : "on"} for "${g2.name || "Untitled"}"` + (g2.isExpanded ? " — nothing to hide in it yet" : " — expand the group to see it"), { type: "success", duration: 2500 });
     };
-    const zoomRafRef = useRef15(null);
-    const zoomAccRef = useRef15(0);
-    useEffect15(() => {
+    const zoomRafRef = useRef16(null);
+    const zoomAccRef = useRef16(0);
+    useEffect16(() => {
       let armed = false;
       const arm = (on) => {
         if (on === armed) return;
@@ -20580,7 +20685,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         if (zoomRafRef.current) cancelAnimationFrame(zoomRafRef.current);
       };
     }, []);
-    const updateTask = useCallback2((taskId, updates, projId = null) => {
+    const updateTask = useCallback3((taskId, updates, projId = null) => {
       const updatesIn = updates;
       setData((d) => {
         const pid = projId ?? d.aPid;
@@ -20707,7 +20812,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         }
       }
     }, []);
-    const deleteTasks = useCallback2((taskIds) => {
+    const deleteTasks = useCallback3((taskIds) => {
       if (!taskIds || taskIds.length === 0) return;
       const pid = dataRef.current?.aPid;
       const all = dataRef.current?.projects?.[pid]?.tasks || [];
@@ -20750,7 +20855,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       return structuralTargets(anchorId);
     };
-    const requestDelete = useCallback2((taskIds) => {
+    const requestDelete = useCallback3((taskIds) => {
       if (!taskIds || taskIds.length === 0) return;
       const pid = dataRef.current?.aPid;
       const all = dataRef.current?.projects?.[pid]?.tasks || [];
@@ -20769,7 +20874,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       taskIds.forEach(mark);
       setDeleteChoice({ ids: taskIds, rowCount: taskIds.length, totalCount: del.size });
     }, [deleteTasks]);
-    const promoteAndDeleteTasks = useCallback2((taskIds) => {
+    const promoteAndDeleteTasks = useCallback3((taskIds) => {
       setData((d) => {
         const pid = d.aPid;
         const proj2 = d.projects[pid];
@@ -20933,8 +21038,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         scopeLabel: tgt.cells.length > 1 ? `${tgt.cells.length} cells` : "Cell"
       };
     };
-    const rowJumpRef = useRef15(false);
-    const goToTask = useCallback2((pid, taskId) => {
+    const rowJumpRef = useRef16(false);
+    const goToTask = useCallback3((pid, taskId) => {
       rowJumpRef.current = true;
       setData((d) => {
         const proj2 = d.projects[pid];
@@ -20964,9 +21069,9 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       setSelRange(null);
       setGoToFocus({ taskId, n: Date.now() });
     }, []);
-    const revealRef = useRef15(null);
-    const openNameEditOnReveal = useRef15(false);
-    const revealInserted = useCallback2(() => {
+    const revealRef = useRef16(null);
+    const openNameEditOnReveal = useRef16(false);
+    const revealInserted = useCallback3(() => {
       const shouldOpenEdit = openNameEditOnReveal.current;
       openNameEditOnReveal.current = false;
       requestAnimationFrame(() => {
@@ -21007,7 +21112,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       const last = vis.length ? vis[vis.length - 1] : null;
       return last ? last.parentId : null;
     };
-    const addTask = useCallback2(() => {
+    const addTask = useCallback3(() => {
       const sid = _mintTaskSid();
       pinNewRowChain(sid, lastVisualParentId());
       setData((d) => {
@@ -21035,7 +21140,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       });
       revealInserted();
     }, []);
-    const deleteTask = useCallback2((taskId) => {
+    const deleteTask = useCallback3((taskId) => {
       setData((d) => {
         const pid = d.aPid;
         const del = /* @__PURE__ */ new Set();
@@ -21048,7 +21153,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       });
       if (selectedId === taskId) setSelectedId(null);
     }, [selectedId]);
-    const insertAboveAnchor = useCallback2((anchorId) => {
+    const insertAboveAnchor = useCallback3((anchorId) => {
       const visibleIds = (flatTasksRef.current || []).map((t) => t.id);
       const sid = _mintTaskSid();
       setData((d) => {
@@ -21066,7 +21171,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       });
       revealInserted();
     }, []);
-    const insertTask = useCallback2(() => {
+    const insertTask = useCallback3(() => {
       const flat = flatTasksRef.current || [];
       let anchorId = selectedId;
       if (isMulti(selRange)) {
@@ -21079,7 +21184,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       insertAboveAnchor(anchorId);
     }, [selectedId, selRange]);
-    const insertTaskBelow = useCallback2((taskId) => {
+    const insertTaskBelow = useCallback3((taskId) => {
       const sid = _mintTaskSid();
       {
         const live = latestData.current;
@@ -21124,10 +21229,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       });
       revealInserted();
     }, []);
-    const insertTaskAbove = useCallback2((taskId) => {
+    const insertTaskAbove = useCallback3((taskId) => {
       insertAboveAnchor(taskId);
     }, []);
-    const addDeadlineTask = useCallback2((anchorId, projId = null) => {
+    const addDeadlineTask = useCallback3((anchorId, projId = null) => {
       setData((d) => {
         const pid = projId ?? d.aPid;
         const proj2 = d.projects[pid];
@@ -21144,7 +21249,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return { ...d, projects: { ...d.projects, [pid]: { ...proj2, tasks: renumberTasks(recomputeAfterStructureChange(tasks)) } } };
       });
     }, []);
-    const addSubtask = useCallback2((taskId) => {
+    const addSubtask = useCallback3((taskId) => {
       const sid = _mintTaskSid();
       pinNewRowChain(sid, taskId);
       setData((d) => {
@@ -21168,7 +21273,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       });
       revealInserted();
     }, []);
-    const duplicateTask = useCallback2((taskId) => {
+    const duplicateTask = useCallback3((taskId) => {
       const sid = _mintTaskSid();
       {
         const live = latestData.current;
@@ -21217,7 +21322,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       const byId = new Map(allTasks.map((t) => [t.id, t]));
       return taskIds.filter((id) => byId.has(id) && !idSet.has(byId.get(id).parentId));
     };
-    const copyTaskById = useCallback2((taskIds) => {
+    const copyTaskById = useCallback3((taskIds) => {
       const ids = Array.isArray(taskIds) ? taskIds : [taskIds];
       const pid = dataRef.current?.aPid;
       const tasks = dataRef.current?.projects?.[pid]?.tasks;
@@ -21231,7 +21336,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       const label = rootIds.length > 1 ? `${rootIds.length} tasks` : `“${subtree[0].name || "task"}”`;
       showToast(`Copied ${label}${extra > 0 ? ` + ${extra} subtask${extra > 1 ? "s" : ""}` : ""}`, { duration: 1800 });
     }, []);
-    const cutTaskById = useCallback2((taskIds) => {
+    const cutTaskById = useCallback3((taskIds) => {
       const ids = Array.isArray(taskIds) ? taskIds : [taskIds];
       const pid = dataRef.current?.aPid;
       const tasks = dataRef.current?.projects?.[pid]?.tasks;
@@ -21245,7 +21350,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       const label = rootIds.length > 1 ? `${rootIds.length} tasks` : `“${subtree[0].name || "task"}”`;
       showToast(`Cut ${label}${extra > 0 ? ` + ${extra} subtask${extra > 1 ? "s" : ""}` : ""} — paste to move`, { duration: 1800 });
     }, []);
-    const pasteTaskAfter = useCallback2((targetId) => {
+    const pasteTaskAfter = useCallback3((targetId) => {
       const cb = clipboardRef.current;
       if (!cb || targetId == null) return;
       const pastedOldIds = new Set(cb.tasks.map((t) => t.id));
@@ -21305,7 +21410,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         setClipboardTick((t) => t + 1);
       }
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       if (pasteSelectRef.current == null) return;
       const id = pasteSelectRef.current;
       pasteSelectRef.current = null;
@@ -21313,7 +21418,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       setSelRange(null);
       setSelectedColIdx(1);
     }, [data]);
-    const indentSelectionByIds = useCallback2((taskIds) => {
+    const indentSelectionByIds = useCallback3((taskIds) => {
       setData((d) => {
         const pid = d.aPid;
         const newTasks = indentSelection(d.projects[pid].tasks, taskIds, (flatTasksRef.current || []).map((t) => t.id));
@@ -21324,7 +21429,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sorted)) } } };
       });
     }, []);
-    const outdentSelectionByIds = useCallback2((taskIds) => {
+    const outdentSelectionByIds = useCallback3((taskIds) => {
       setData((d) => {
         const pid = d.aPid;
         const newTasks = outdentSelection(d.projects[pid].tasks, taskIds);
@@ -21335,7 +21440,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return { ...d, projects: { ...d.projects, [pid]: { ...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sorted)) } } };
       });
     }, []);
-    const moveSelectionByIds = useCallback2((taskIds, destParentId, insertAfterId) => {
+    const moveSelectionByIds = useCallback3((taskIds, destParentId, insertAfterId) => {
       setData((d) => {
         const pid = d.aPid;
         const proj2 = d.projects[pid];
@@ -21350,7 +21455,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return { ...d, projects: { ...d.projects, [pid]: { ...proj2, tasks: renumberTasks(recomputeAfterStructureChange(sorted)) } } };
       });
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       if (moveSelectRef.current == null) return;
       const id = moveSelectRef.current;
       moveSelectRef.current = null;
@@ -21358,7 +21463,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       setSelRange(null);
       setSelectedColIdx(1);
     }, [data]);
-    const addProject = useCallback2(async (opts) => {
+    const addProject = useCallback3(async (opts) => {
       const o = opts && typeof opts === "object" && !("nativeEvent" in opts) ? opts : {};
       const ownerKind = o.linkedSiteId != null ? OWNER_KIND_SITE : OWNER_KIND_ORG;
       if (window.storage && window.storage.scheduleRowsAuthoritative) {
@@ -21408,7 +21513,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return o.linkedSiteId != null ? withLastActiveSite(nd, o.linkedSiteId, id) : nd;
       });
     }, []);
-    const renameProject = useCallback2((id, name) => {
+    const renameProject = useCallback3((id, name) => {
       setData((d) => d && d.projects && d.projects[id] ? { ...d, editProjId: null, projects: { ...d.projects, [id]: { ...d.projects[id], name } } } : d);
     }, []);
     const buildDuplicateProject = (src, newId) => {
@@ -21434,7 +21539,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         meetingBodies: copiedBodies
       };
     };
-    const duplicateProject = useCallback2(async (id) => {
+    const duplicateProject = useCallback3(async (id) => {
       if (window.storage && window.storage.scheduleRowsAuthoritative) {
         const src = dataRef.current && dataRef.current.projects && dataRef.current.projects[id];
         if (!src) return;
@@ -21482,7 +21587,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return src.linkedSiteId != null ? withLastActiveSite(nd, src.linkedSiteId, newId) : nd;
       });
     }, []);
-    const deleteProject = useCallback2(async (id, { skipConfirm = false } = {}) => {
+    const deleteProject = useCallback3(async (id, { skipConfirm = false } = {}) => {
       if (!skipConfirm) {
         const d0 = latestData.current;
         const proj0 = d0?.projects?.[id];
@@ -21508,13 +21613,13 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       });
     }, []);
     const inShell = typeof window !== "undefined" && window.self !== window.top;
-    useEffect15(() => {
+    useEffect16(() => {
       if (!data) return;
       const pid = pickActivePid(data.projects, data.aPid);
       if (pid != null && pid !== data.aPid) setData((d) => d && d.aPid !== pid ? { ...d, aPid: pid } : d);
     }, [data && data.aPid, data && data.projects]);
-    const navSigRef = useRef15("");
-    useEffect15(() => {
+    const navSigRef = useRef16("");
+    useEffect16(() => {
       if (!inShell || !data) return;
       const rowLink = rowJumpRef.current;
       rowJumpRef.current = false;
@@ -21535,7 +21640,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       }
     }, [data, inShell]);
     const [, setSiteNamesTick] = React.useState(0);
-    useEffect15(() => {
+    useEffect16(() => {
       const onNames = (e) => {
         if (!e || e.origin !== window.location.origin) return;
         const m = e && e.data;
@@ -21547,7 +21652,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       window.addEventListener("message", onNames);
       return () => window.removeEventListener("message", onNames);
     }, []);
-    useEffect15(() => {
+    useEffect16(() => {
       if (!inShell) return;
       const onLoadMsg = (e) => {
         if (e.origin !== window.location.origin) return;
@@ -21562,7 +21667,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       window.addEventListener("message", onLoadMsg);
       return () => window.removeEventListener("message", onLoadMsg);
     }, [inShell]);
-    useEffect15(() => {
+    useEffect16(() => {
       if (!inShell) return;
       const onMsg = (e) => {
         if (e.origin !== window.location.origin) return;
@@ -21670,8 +21775,8 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       window.addEventListener("message", onMsg);
       return () => window.removeEventListener("message", onMsg);
     }, [inShell, addProject, renameProject, deleteProject, duplicateProject, goToTask]);
-    const tbSigRef = useRef15("");
-    useEffect15(() => {
+    const tbSigRef = useRef16("");
+    useEffect16(() => {
       if (!inShell || !data) return;
       const sec = data.section ?? "projects";
       const section2 = sec === "suggestions" ? "projects" : sec;
@@ -21726,7 +21831,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       historyOpen,
       trailTick
     ]);
-    useEffect15(() => {
+    useEffect16(() => {
       if (!inShell) return;
       const onCmd = (e) => {
         if (e.origin !== window.location.origin) return;
@@ -21906,10 +22011,10 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       const i = flatTasks.findIndex((t) => t.id === selectedId);
       if (i >= 0) lastSelIdxRef.current = i;
     }, [selectedId, flatTasks]);
-    useEffect15(() => {
+    useEffect16(() => {
       projIdRef.current = data?.aPid ?? null;
     }, [data]);
-    useEffect15(() => {
+    useEffect16(() => {
       if (!edit) setEditStartChar(null);
     }, [edit]);
     const succMap = useMemo5(() => {
@@ -21920,7 +22025,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
       }));
       return m;
     }, [proj]);
-    const getTaskName = useCallback2((id) => proj?.tasks.find((t) => t.id === id)?.name ?? `#${id}`, [proj]);
+    const getTaskName = useCallback3((id) => proj?.tasks.find((t) => t.id === id)?.name ?? `#${id}`, [proj]);
     const liveNotesTask = notesCtx ? data?.projects[notesCtx.projectId]?.tasks.find((t) => t.id === notesCtx.taskId) : null;
     const dl = (content, name, type) => {
       const a = document.createElement("a");
@@ -22873,24 +22978,24 @@ A backup snapshot of the current state is saved first.`,
   }
   function DesktopSplitView(props) {
     const settings = props.data?.settings || DEFAULT_SETTINGS;
-    const gridRef = useRef15(null);
-    const ganttRef = useRef15(null);
-    const [split, setSplit] = useState16(() => settings.defaultSplit || 60);
-    const containerRef = useRef15(null);
-    const divDragging = useRef15(false);
-    const [snapMode, setSnapMode] = useState16(() => settings.snapDefault !== false);
-    const [dragging, setDragging] = useState16(false);
-    const [_hintY, setHintY] = useState16(0);
-    const snapModeRef = useRef15(settings.snapDefault !== false);
-    useEffect15(() => {
+    const gridRef = useRef16(null);
+    const ganttRef = useRef16(null);
+    const [split, setSplit] = useState17(() => settings.defaultSplit || 60);
+    const containerRef = useRef16(null);
+    const divDragging = useRef16(false);
+    const [snapMode, setSnapMode] = useState17(() => settings.snapDefault !== false);
+    const [dragging, setDragging] = useState17(false);
+    const [_hintY, setHintY] = useState17(0);
+    const snapModeRef = useRef16(settings.snapDefault !== false);
+    useEffect16(() => {
       snapModeRef.current = snapMode;
     }, [snapMode]);
-    useEffect15(() => {
+    useEffect16(() => {
       const v = settings.snapDefault !== false;
       setSnapMode(v);
       snapModeRef.current = v;
     }, [settings.snapDefault]);
-    const echo = useRef15({ grid: null, gantt: null });
+    const echo = useRef16({ grid: null, gantt: null });
     const sync = (src) => (e) => {
       const st = e.currentTarget.scrollTop, dst = src === "grid" ? "gantt" : "grid";
       if (echo.current[src] === st) {
@@ -22910,7 +23015,7 @@ A backup snapshot of the current state is saved first.`,
         }));
       }
     };
-    const liveColWidths = useRef15(null);
+    const liveColWidths = useRef16(null);
     const onDividerDown = (e) => {
       e.preventDefault();
       divDragging.current = true;

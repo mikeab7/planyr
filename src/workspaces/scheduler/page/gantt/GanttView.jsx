@@ -5,6 +5,7 @@ import { HEALTH } from "../common.jsx";
 import { isCompleteTask, leafPercent } from "../../../../shared/schedule/healthEngine.js";
 import { GANTT_SCROLL_MEMO, ROW_H, TL_H, barLabelText, rowWindow, rowWindowTop, emptyPadRows } from "../layout.js";
 import { exposeToHarness } from "../harnessGlobals.js";
+import { TODAY_LINE_W, chooseTodayFlag, useTodayFlag } from "./todayFlag.js";
 
 const { useState, useEffect, useRef, useMemo } = React;
 
@@ -445,6 +446,9 @@ export function GanttView({tasks, updateTask, pxPerDay, onZoomChange, scrollRef,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ganttMemoKey]);
 
+  // The TODAY tag slides along its line to open space in the part of the chart on screen (todayFlag.js).
+  const todayFlag = useTodayFlag({ paneRef: ref, lineX: todayX, rowH: ROW_H, width: Math.max(totalW, 400), deps: [tasks, depLines, labelAlign, rowZoom] });
+
   const handleScroll = e => {
     if (ganttMemoKey != null) GANTT_SCROLL_MEMO.set(ganttMemoKey, e.currentTarget.scrollTop);
     setWinTop(rowWindowTop(e.currentTarget.scrollTop)); if (onScroll) onScroll(e);
@@ -563,7 +567,7 @@ export function GanttView({tasks, updateTask, pxPerDay, onZoomChange, scrollRef,
         </div>
 
         {/* Chart body — height matches GridView's emptyPad so scroll heights stay in sync */}
-        <div style={{position:"relative",
+        <div ref={todayFlag.bodyRef} style={{position:"relative",
           height:(tasks.length + emptyPad) * ROW_H,
           width:Math.max(totalW,400),
           background:"var(--bg)"}}>
@@ -579,9 +583,11 @@ export function GanttView({tasks, updateTask, pxPerDay, onZoomChange, scrollRef,
           {years.map(y => <div key={"yl"+y.x0} style={{position:"absolute",left:y.x0,top:0,bottom:0,width:1,background:"rgba(0,0,0,0.07)",zIndex:2}} />)}
 
           {/* Today line */}
-          <div style={{position:"absolute",left:0,top:0,bottom:0,width:2,background:"#ef4444",opacity:.9,zIndex:4,pointerEvents:"none",
+          <div data-gantt-today="1" style={{position:"absolute",left:0,top:0,bottom:0,width:TODAY_LINE_W,background:"#ef4444",opacity:.9,zIndex:4,pointerEvents:"none",
             transform:`translateX(${todayX}px)`,willChange:"transform"}}>
-            <div style={{position:"absolute",top:0,left:-1,background:"#ef4444",borderRadius:"0 2px 2px 0",padding:"1px 4px",whiteSpace:"nowrap"}}>
+            <div ref={todayFlag.flagRef} data-gantt-today-flag={todayFlag.spot?.side || "right"} style={{position:"absolute",top:todayFlag.spot?.top ?? 0,
+              ...(todayFlag.spot?.side === "left" ? {right:0,borderRadius:"2px 0 0 2px"} : {left:0,borderRadius:"0 2px 2px 0"}),
+              background:"#ef4444",padding:"1px 4px",lineHeight:1.25,fontSize:8,whiteSpace:"nowrap"}}>
               <span style={{fontSize:8,color:"#fff",fontFamily:"'Inter',system-ui,sans-serif",letterSpacing:".06em",fontWeight:700}}>TODAY</span>
             </div>
           </div>
@@ -607,7 +613,7 @@ export function GanttView({tasks, updateTask, pxPerDay, onZoomChange, scrollRef,
             const a1x = l.x2 - ux*6 - uy*3, a1y = l.y2 - uy*6 + ux*3, a2x = l.x2 - ux*6 + uy*3, a2y = l.y2 - uy*6 - ux*3;
             return (
               <g key={l.key}>
-                <path d={`M${l.x1},${l.y1} C${c1x},${c1y} ${c2x},${c2y} ${l.x2},${l.y2}`}
+                <path data-gantt-dep={l.key} d={`M${l.x1},${l.y1} C${c1x},${c1y} ${c2x},${c2y} ${l.x2},${l.y2}`}
                   stroke={color} strokeWidth="1.2" fill="none" strokeDasharray="4 3" opacity=".55" />
                 <path d={`M${l.x2},${l.y2} L${a1x},${a1y} L${a2x},${a2y}Z`} fill={color} opacity=".55" />
               </g>
@@ -801,5 +807,6 @@ exposeToHarness({
   ganttMilestoneGeom: [() => ganttMilestoneGeom],
   ARROW_REACH: [() => ARROW_REACH],
   depAnchors: [() => depAnchors],
+  chooseTodayFlag: [() => chooseTodayFlag],
   GanttView: [() => GanttView],
 });
