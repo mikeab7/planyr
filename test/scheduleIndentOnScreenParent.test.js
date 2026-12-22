@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { indentSelection, outdentSelection, sortByVisualOrder, renumberTasks } from "../src/shared/schedule/engine/tasks.js";
 
+// Live, real-mouse counterpart: ui-audit/verify-schedule-indent-hidden-rows.mjs (Grid + Split, drag, cut/paste, Move to, undo/redo).
 // Owner report (Grand Port, 2026-12-22): a row "just below Concrete" was indented and became a subtask of
 // CMT, a row he could not see (Focus hides finished children). Rule: indenting makes the row a child of the
 // nearest row above ON SCREEN at the same level, and no other row moves.
