@@ -374,6 +374,7 @@ export function* roadNetSteps(inp) {
     denseOf: (r) => roadDenseCenterline(r, settings, sharpFor(r), trimFor(r)),
     taperOf: (r) => { const t = trimFor(r); return t ? t.taper : undefined; },
     pavingOf: (r) => strip.get(r.id),
+    wedgesOf: (r) => extra.get(r.id),
   });
   yield;
   return { rows, regions, stripes, outlineCuts, bandCuts, stallClips, parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };

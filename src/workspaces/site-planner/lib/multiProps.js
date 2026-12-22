@@ -130,7 +130,7 @@ export function applyBulk(members, field, value, ops) {
 
 /** Total stalls across a multi-selection: { car, trailer } each { count, n, est, areaSf, rows } or null when none of that kind is
  *  selected. `areaSf` / `rows` are summed only when the counter supplies `area` / `rows` (undefined otherwise); one member whose
- *  rows are unknown (a polygon) makes `rows` null, so the stat row shows "—" instead of a short sum (owner 2026-12-22, #81).
+ *  rows are unknown (a polygon) makes `rows` null, so the stat row shows "—" instead of a short sum (owner 2026-12-22, #82).
  *  `ctx.carCount(el)` / `ctx.trailerCount(el)` return { count, est } for ONE member through the SAME counters the single-element
  *  panel and the on-plan label read, so the total can never disagree with the sum of what each row shows. Pure, recomputed per render. */
 export function stallTotals(members, ctx) {

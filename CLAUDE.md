@@ -266,7 +266,8 @@ were split out of this file.
 78. **(2026-12-21) Overlays NEVER say if they are scaled:** no map badge, no row line, no panel box, in any state. <!--constraint:78-->
 79. **(2026-12-21) Comp pins: fill = % leased; rim = building; same-spot comps side by side, no count.** <!--constraint:79-->
 80. **(2026-12-21) Street classes HOLD their curves (a point stops at the limit); aisles and truck drives stay free.** <!--constraint:80-->
-81. **(2026-12-22) Car and trailer parking panels open with ONE row: count · Area (AC / SF, one weight) · Rows − n +.** <!--constraint:81-->
+81. **(2026-12-22) A trailer row's label is edged in the colour the row really paints, whatever that colour is.** <!--constraint:81-->
+82. **(2026-12-22) Car and trailer parking panels open with ONE row: count · Area (AC / SF, one weight) · Rows − n +.** <!--constraint:82-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).

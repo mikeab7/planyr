@@ -1,4 +1,4 @@
-/* Constraint #81 (owner, 2026-12-22, artifact "Car parking panel: top three numbers", round 3 "ship everything else"):
+/* Constraint #82 (owner, 2026-12-22, artifact "Car parking panel: top three numbers", round 3 "ship everything else"):
  * the car AND trailer parking Properties panels open with ONE top row — count · Area · Rows — where Area is one line
  * "1.83 AC / 79,920 SF" in ONE weight, and Rows is the number by itself, centred, with square − / + beside it. The car
  * panel lists STALLS before OVERALL, has no Module or Stall rows line, puts ° outside the Rotation box, and its near-edge
@@ -12,7 +12,7 @@ import { ParkingStats, acresText } from "../src/workspaces/site-planner/componen
 import { CarParkingPanel } from "../src/workspaces/site-planner/components/CarParkingPanel.jsx";
 import { plannerSource } from "./helpers/plannerSource.js";
 
-// source-scan: #81 pins wiring (the ⚙ door, growParking by the difference, the neutral switch accent) that a render cannot see
+// source-scan: #82 pins wiring (the ⚙ door, growParking by the difference, the neutral switch accent) that a render cannot see
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), "utf8");
 const noop = () => {};
 const props = (over = {}) => ({
@@ -59,7 +59,7 @@ describe("ParkingStats — the shared top row", () => {
   });
 });
 
-describe("CarParkingPanel — layout (#81)", () => {
+describe("CarParkingPanel — layout (#82)", () => {
   const html = renderToStaticMarkup(h(CarParkingPanel, props()));
   const t = text(html);
   it("STALLS comes before OVERALL; no Module line, no Stall rows line, no Footprint/Acres columns, no basis line", () => {
@@ -101,7 +101,7 @@ describe("CarParkingPanel — layout (#81)", () => {
   });
 });
 
-describe("planner wiring (#81)", () => {
+describe("planner wiring (#82)", () => {
   const SP = plannerSource();
   it("the car parking branch renders CarParkingPanel, with the ⚙ beside ✕ going to the parking Standards", () => {
     expect(SP).toMatch(/selEl\.type === "parking" \? \(\(\) => \{[\s\S]{0,400}?Car parking Properties/);

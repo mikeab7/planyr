@@ -369,7 +369,7 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     // Recording each one filled all ten recents slots from a single drag. The live handlers must
     // therefore only NOTE the value; exactly one entry is recorded at the session boundary.
     expect(src).toMatch(/onChange: \(e\) => \{ if \(hist && !pickSnapRef\.current\).*notePick\(e\.target\.value\); \}/);
-    expect(src).toMatch(/onBlur:\s+\(e\) => \{ const v = e\.target\.value; commitPick\(\);/);
+    expect(src).toMatch(/onBlur:\s+\(e\) => \{ const v = e\.target\.value; colourHold\.current = false; commitPick\(\);/);
     expect(src).not.toMatch(/pushRecent\(e\.target\.value\)/);
     // NEW-2: every Standards swatch now writes the PENDING DRAFT, never `settings` directly — an
     // edit is not stored until one of the footer's three actions commits it. They still opt out of

@@ -9,7 +9,7 @@ import { MAX_DIM } from "../lib/plannerConstants.js";
 import { Row, Head, Box, ParkingStats, PANEL_VALUE_W, unitStyle, linkBtn } from "./parkingPanelParts.jsx";
 
 /* CarParkingPanel — the ONE Properties body for a rectangular car parking lot (owner, 2026-12-22, artifact "Car parking
- * panel: top three numbers", round 3, "ship everything else"; constraint #81). Same layout as TrailerPanel:
+ * panel: top three numbers", round 3, "ship everything else"; constraint #82). Same layout as TrailerPanel:
  *
  *   Stalls · Area · Rows (shared ParkingStats; Rows is the − n + counter, so there is no "Stall rows" line below) ·
  *   STALLS (Stall depth, Stall width, Drive aisle, the near-edge Stalls | Aisle switch, Islands) · OVERALL (Length,

@@ -3,7 +3,7 @@
  * straight and curved roads, either side and the end, rotation, moving the road / field (the trim recomputes), the right-of-way, trailers, the count, the area. */
 import { describe, it, expect } from "vitest";
 import { makeField, SETTINGS, netOf, fieldWorld } from "./helpers/driveMatrix.js";
-import { roadTrimOf, stallFieldLayout, rowRingOf, clipSegmentToRings, parkSetbackFor, PARK_SETBACK_DEFAULT_FT, TRIM_TOUCH_FRACTION, MIN_RUN_CAR } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
+import { roadTrimOf, stallFieldLayout, rowRingOf, clipSegmentToRings, parkSetbackFor, PARK_SETBACK_DEFAULT_FT, TRIM_TOUCH_FRACTION, MIN_RUN_CAR, DRIVE_CLEAR_FT } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
 import { roadStripRing } from "../src/workspaces/site-planner/lib/siteGeometry.js";
 import ClipperLib from "clipper-lib";
@@ -154,8 +154,14 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
       const aisleLines = trim.lines.filter(isAisle), driveLines = trim.lines.filter((l) => !isAisle(l));
       expect(aisleLines.length, `rot ${rot}: aisle lines`).toBeGreaterThan(0);
       expect(driveLines.length, `rot ${rot}: drive line`).toBeGreaterThan(0);
+      // where the drive TURNS INTO an aisle (owner 2026-12-22, the loop: "the striping should join"), that aisle's line runs on to the drive's centre line
+      // and ends exactly on one of its ends: one road, one corner
+      const driveEnds = driveLines.flat();
+      const joins = (e) => driveEnds.some((q) => Math.hypot(q.x - e.x, q.y - e.y) < 0.05);
+      let joined = 0;
       for (const [a, b] of aisleLines) {
         for (const [c, d] of driveLines) expect(crossesInside(a, b, c, d), `rot ${rot}: aisle line at y ${a.y.toFixed(1)} crosses the drive line`).toBe(false);
+        if (joins(a) || joins(b)) { joined++; continue; }
         // no part of the line runs inside the drive
         for (let t = 0.05; t < 1; t += 0.1) expect(inRings({ x: a.x + (b.x - a.x) * t, y: a.y }, trim.drives), `rot ${rot}: aisle line at y ${a.y.toFixed(1)} runs into the drive`).toBe(false);
         // each end is at the field's open end, at an island, or ON the drive's near edge (not short of it either)
@@ -167,16 +173,86 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
           expect(atEdge || onDrive || onIsland, `rot ${rot}: aisle line end (${e.x.toFixed(1)}, ${e.y.toFixed(1)}) stops in mid-pavement`).toBe(true);
         }
       }
+      expect(joined, `rot ${rot}: the drive's line joins the aisle it turns into`).toBeGreaterThan(0);
       // a stall whose striping would run into the drive is not a stall (owner 2026-12-21: "2 of the last parking spots shouldn't be parking spots")
       for (const k of keptCells(f, trim)) expect(overlapArea(cellRing(k), trim.drives), `rot ${rot}: stall ${k.band}:${k.k} reaches into the drive`).toBeLessThanOrEqual(0.01);
     }
   });
-  it("the drive spans the whole depth of the field, so the outer rows stop at the same curb as the rest (no stair-step beyond it)", async () => {
+  it("no planting is left where a whole stall would fit: a short group beside the drive is kept, not planted (owner 2026-12-22, \"you're not being cost efficient\")", async () => {
+    const slopes = [bend, (x) => -30 + (x - 300) * 0.6, (x) => 150 - (x - 150) * 0.6, (x) => -30 + (x - 300) * 1.2];
+    for (const fn of slopes) for (const rot of [0, 23, 90]) for (const cfg of [undefined, { islands: { kind: "spacing", value: 8, ends: true } }]) {
+      const f = makeField({ ...FIELD, rot, cfg }), { net } = await netOf([f, roadThrough(f, sample(fn, -80, 560))]);
+      const trim = net.parkTrims.get("F"); if (!trim?.drives?.length) continue;
+      const tag = `rot ${rot} islands ${cfg ? "on" : "off"}`;
+      const lay = stallFieldLayout(f, SETTINGS), gone = new Set(trim.removed.map((q) => `${q.band}:${q.k}`));
+      const roadPts = sample(fn, -80, 560, 2000);                         // the road's centre line, local feet (sample() is in the field's frame)
+      const clearOfRoad = (c) => roadPts.every((q) => Math.hypot(Math.max(c.x0 - q.x, 0, q.x - c.x1), Math.max(c.y0 - q.y, 0, q.y - c.y1)) > 13.5 + PARK_SETBACK_DEFAULT_FT + 0.5);
+      for (const c of lay.cells) {
+        if (!gone.has(`${c.band}:${c.k}`) || !clearOfRoad(c)) continue;  // a stall the road or its keep-back takes is not wasted
+        const ring = cellRing(c), cellA = (c.x1 - c.x0) * (c.y1 - c.y0);
+        expect(overlapArea(ring, trim.islands), `${tag}: removed stall ${c.band}:${c.k} sits wholly in a planting`).toBeLessThan(cellA - 0.5);
+      }
+      for (const k of keptCells(f, trim)) if (!k.island) expect(overlapArea(cellRing(k), trim.drives), `${tag}: stall ${k.band}:${k.k} reaches into the drive`).toBeLessThanOrEqual(0.01);
+    }
+  });
+  it("the drive runs from the outermost aisle on one side to the outermost aisle on the other and turns into each (owner 2026-12-22, the loop): it never runs off the field into a dead end", async () => {
     const steep = (x) => -30 + (x - 300) * 1.2;                           // crosses the field from its top face to its bottom face
     const f = makeField(FIELD), { net } = await netOf([f, roadThrough(f, sample(steep, 150, 560))]);
+    const lay = stallFieldLayout(f, SETTINGS);
     const ys = net.parkTrims.get("F").drives.flat().map((p) => p.y);
-    expect(Math.min(...ys)).toBeLessThan(0.5);
-    expect(Math.max(...ys)).toBeGreaterThan(FIELD.h - 0.5);
+    expect(Math.min(...ys)).toBeCloseTo(Math.min(...lay.aisles.map((a) => a.y0)), 1);
+    expect(Math.max(...ys)).toBeCloseTo(Math.max(...lay.aisles.map((a) => a.y1)), 1);
+  });
+  it("the loop's turns are soft (owner 2026-12-22, \"hard ass angles … soften those. A little bit.\"): no dashed line and no paving edge along the drive turns sharply, and no stall is lost to it", async () => {
+    const ang = (u, v) => Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y)))));
+    const cases = [[(x) => -30 + (x - 300) * 0.6, { w: 470, h: 120, cx: 235, cy: 60 }], [(x) => 330 + (x - 300) * -1.1, { w: 470, h: 240, cx: 235, cy: 120 }], [(x) => -30 + (x - 300) * 1.2, { w: 470, h: 120, cx: 235, cy: 60 }]];
+    for (const [fn, dims] of cases) for (const rot of [0, 23]) {
+      const f = makeField({ ...dims, rot }), { net } = await netOf([f, roadThrough(f, sample(fn, -80, 560))]);
+      const trim = net.parkTrims.get("F");
+      // dashed lines: wherever two lines meet end to end, they continue within a few degrees (the turn is spread along a curve)
+      const L = trim.lines;
+      let joins = 0;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) for (const ei of [0, 1]) for (const ej of [0, 1]) {
+        const v = L[i][ei];
+        if (Math.hypot(v.x - L[j][ej].x, v.y - L[j][ej].y) > 0.05) continue;
+        const o1 = L[i][1 - ei], o2 = L[j][1 - ej];
+        joins++;
+        expect(ang({ x: v.x - o1.x, y: v.y - o1.y }, { x: o2.x - v.x, y: o2.y - v.y }), `rot ${rot}: a hard turn in the dashed line at (${v.x.toFixed(1)}, ${v.y.toFixed(1)})`).toBeLessThan((10 * Math.PI) / 180);
+      }
+      expect(joins, `rot ${rot}: the loop's lines join`).toBeGreaterThan(0);
+      // paving: every corner of the pavement where the drive meets an edge turns softly too
+      for (const r of trim.paved.filter((q) => ClipperLib.Clipper.Orientation(toPath(q)))) {
+        for (let i = 0; i < r.length; i++) {
+          const pv = r[(i - 1 + r.length) % r.length], v = r[i], nv = r[(i + 1) % r.length];
+          const u1 = { x: v.x - pv.x, y: v.y - pv.y }, u2 = { x: nv.x - v.x, y: nv.y - v.y };
+          const t = ang(u1, u2), cross = u1.x * u2.y - u1.y * u2.x;
+          if (t < (15 * Math.PI) / 180 || cross <= 0 || Math.hypot(u1.x, u1.y) < 2 || Math.hypot(u2.x, u2.y) < 2) continue;   // a visible corner: both legs at least 2 ft
+          const bis = { x: u2.x / Math.hypot(u2.x, u2.y) - u1.x / Math.hypot(u1.x, u1.y), y: u2.y / Math.hypot(u2.x, u2.y) - u1.y / Math.hypot(u1.x, u1.y) }, bl = Math.hypot(bis.x, bis.y) || 1;
+          expect(inRings({ x: v.x + (bis.x / bl) * 2, y: v.y + (bis.y / bl) * 2 }, trim.drives), `rot ${rot}: a hard paving corner on the drive at (${v.x.toFixed(1)}, ${v.y.toFixed(1)})`).toBe(false);
+        }
+      }
+    }
+  });
+  it("where the drive reaches an END of the field it turns along that end as a cross aisle through to the last aisle, toward the stalls, and the lines meet at both corners", async () => {
+    const f = makeField({ w: 470, h: 240, cx: 235, cy: 120 });          // four aisles
+    const { net } = await netOf([f, roadThrough(f, sample((x) => 330 + (x - 300) * -1.1, 150, 560))]);   // enters the far end, leaves through the bottom side
+    const trim = net.parkTrims.get("F"), lay = stallFieldLayout(f, SETTINGS);
+    expect(trim).toBeTruthy();
+    const xs = trim.drives.flat().map((p) => p.x), ys = trim.drives.flat().map((p) => p.y);
+    expect(Math.max(...xs)).toBeCloseTo(f.w, 1);
+    expect(Math.min(...ys)).toBeCloseTo(Math.min(...lay.aisles.map((a) => a.y0)), 1);   // the cross aisle reaches the last aisle on the stall side
+    // every aisle connects: its centre line meets the drive or the cross aisle
+    const ycs = lay.aisles.map((a) => (a.y0 + a.y1) / 2);
+    for (const yc of ycs) {
+      let x = 1;
+      while (x < f.w && inRings({ x, y: yc }, trim.paved) && !inRings({ x, y: yc }, trim.drives)) x += 1;
+      expect(inRings({ x, y: yc }, trim.drives), `aisle at ${yc} reaches the drive / cross aisle`).toBe(true);
+    }
+    // the cross aisle's line starts ON the drive's line and ends ON the last aisle's line
+    const vertical = trim.lines.filter(([a, b]) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) > 1);
+    expect(vertical.length).toBe(1);
+    const ends = trim.lines.filter((l) => l !== vertical[0]).flat();
+    for (const e of vertical[0]) expect(ends.some((q) => Math.hypot(q.x - e.x, q.y - e.y) < 0.05), `cross-aisle line end (${e.x.toFixed(1)}, ${e.y.toFixed(1)}) meets another line`).toBe(true);
   });
   it("its width is one drive aisle", async () => {
     const f = makeField(FIELD), r = roadThrough(f, [{ x: 300, y: -120 }, { x: 300, y: 240 }]), { net } = await netOf([f, r]);

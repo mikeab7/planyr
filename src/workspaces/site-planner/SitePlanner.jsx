@@ -358,11 +358,14 @@ import { roundaboutDiameterFor, roundaboutBandFor, normalizeRoundaboutD, ROUNDAB
 import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
 import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
 import { labelHaloStyle } from "./lib/labelHalo.js";
+import { trailerLabelHalo, trailerRowPaint } from "./lib/trailerLabelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
+import { roadHandlePoints, roadHandlePoint, cornerForHandle } from "./lib/roadHandlePoints.js";
 import { islandSpec, islandAreaOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
+import { parcelAreaKey } from "./lib/parcelAreaKey.js";
 import { DOGEAR_W, DOGEAR_D, dogEarGeom, dogEarSize, sidewalkSpanForBumps, isDogEarSide, isFlushWallLayer, wallKidPerp, wallKidAlong, hostAxisExtents, bumpsOfHost, extentFieldsFor, sideParkStack, repackFlushLayers } from "./lib/dogEar.js";
 import { makeXSection, xsectionFromRoad, hasXSection, curbToCurbWidth, pavedWidth, designatedRowFt, rowWidth, designatedRowSides, withRowSide, withRowWidth, rowMarginFt } from "./lib/roadCrossSection.js";
 import { rowSideMinFt, rowSideCompass, signedOffsetFrom } from "./lib/roadRowBand.js";
@@ -2810,6 +2813,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const svgRef = useRef(null);
   useNoticeAnchor(svgRef); // floating banners centre on the drawing, not the window (owner, 2026-11-30)
   const drag = useRef(null);
+  const colourHold = useRef(false); // a native colour wheel is open: put the whole-plan autosave off until it closes (like a drag)
   /* Cursor convention (2026-10-20) — DURING A DRAG the cursor stays the drag's cursor for the whole gesture, even when the pointer
    * leaves the grip: while `drag.current` is live (and a button is down) one root-level override shows move / the grip's own resize
    * arrow / the rotate cursor / grabbing for a pan / crosshair for a draw. Cleared on every exit — pointerup, pointercancel, blur,
@@ -3214,7 +3218,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // Skip only the initial mount (whatever the state) — must run BEFORE the blank
     // check, or a fresh blank site keeps the flag and swallows its first real edit.
     if (firstSave.current) { firstSave.current = false; return; }
-    if (drag.current && deferSaveDecision(deferSaveSince.current, Date.now()) === "defer") {
+    if ((drag.current || colourHold.current) && deferSaveDecision(deferSaveSince.current, Date.now()) === "defer") {
       if (!deferSaveSince.current) deferSaveSince.current = Date.now();
       reconcileElems(true);
       setSaveStatus("saving");
@@ -3223,7 +3227,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         poll = setTimeout(() => {
           poll = null;
           if (deletedSelfRef.current) return;
-          if (drag.current && deferSaveDecision(deferSaveSince.current, Date.now()) === "defer") wait();
+          // A wheel whose input was unmounted (selection changed, panel closed) never fires its blur: no colour input has focus any more, so release the hold.
+          if (colourHold.current && !(document.activeElement && document.activeElement.type === "color")) colourHold.current = false;
+          if ((drag.current || colourHold.current) && deferSaveDecision(deferSaveSince.current, Date.now()) === "defer") wait();
           else setSaveTick((n) => n + 1);          // the gesture ended (or the deferral expired): run the ordinary save now
         }, GESTURE_SAVE_POLL_MS);
       };
@@ -8874,7 +8880,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // then targets the whole road rather than this dot — is now set by the shared drag gate the
       // moment the gesture arms. A press that never travels never reaches here at all.)
       const ref = d.idx > 0 ? el.pts[d.idx - 1] : el.pts[d.idx + 1]; // 45°-lock against the neighbour
-      let P = e.shiftKey && ref ? snapPt(snap45(ref, fp)) : snapPt(fp);
+      // 2026-12-22 — an INTERIOR dot sits on the drawn curve, not at the stored corner (on a long curve the
+      // corner is well outside the road). The pointer moves the DOT (keeping the grab offset, so nothing
+      // jumps at the press); the stored corner is solved so the drawn curve passes under the dot.
+      const isInterior = d.idx > 0 && d.idx < el.pts.length - 1;
+      const fpDot = isInterior && d.grab ? { x: fp.x + d.grab.x, y: fp.y + d.grab.y } : fp;
+      let P = e.shiftKey && ref ? snapPt(snap45(ref, fpDot)) : snapPt(fpDot);
+      const dotAt = P;
+      if (isInterior) P = cornerForHandle(el.pts, d.idx, P, (Q) => roadDenseCenterline({ ...el, pts: Q }, settings, sharpFor(el), roundTrim(el)));
       // B945/NEW-1 — snap-and-connect: dragging an ENDPOINT near another road's endpoint (T/Y its
       // centerline), OR (B955) a parking-drive / truck-court edge, engages a magnet — the ghost welds
       // to the target while within tolerance, finalized on release. NOT Snap-gated (B949); Alt bypasses.
@@ -8906,7 +8919,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // NEW-2 — the leg's live BEARING, because a few degrees is not eyeball-able and nothing anywhere
       // in the road tools reported one. `ref` is the vertex this leg swings about (the 45°-lock's own
       // reference), so the number always describes the leg the drag is actually aiming.
-      setRoadDragBearing(ref ? { deg: roadBearingDeg(ref, P), at: P, locked: !!(connect && connect.cardinal), held } : null);
+      setRoadDragBearing(ref ? { deg: roadBearingDeg(ref, P), at: held || !isInterior ? P : dotAt, locked: !!(connect && connect.cardinal), held } : null);
       setEls((arr) => arr.map((x) => {
         if (x.id !== d.id || !isCenterlineRoad(x)) return x;
         return reRoad({ ...x, pts: x.pts.map((p, i) => (i === d.idx ? P : p)) });
@@ -11693,7 +11706,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     setRoadVtxSel({ id, idx });
     // NEW-1 — remember where this vertex STARTED. When it is a tee endpoint the release path needs it to
     // recognise which junction node on the host road this drag is sliding (see planRoadConnect's fromPt).
-    drag.current = { mode: "roadVtx", id, idx, from: { x: el.pts[idx].x, y: el.pts[idx].y }, pts0: el.pts.map((p) => ({ x: p.x, y: p.y })), ...startGate(e, { rebase: false }) };
+    // The grab offset from the pointer to the dot (the dot sits on the drawn curve, see roadHandlePoints).
+    let grab = null;
+    if (idx > 0 && idx < el.pts.length - 1) {
+      const h = roadHandlePoint(el.pts, idx, roadDenseCenterline(el, settings, sharpFor(el), roundTrim(el)));
+      const p0 = p2f(e.clientX, e.clientY);
+      if (h && p0) grab = { x: h.x - p0.x, y: h.y - p0.y };
+    }
+    drag.current = { mode: "roadVtx", id, idx, grab, from: { x: el.pts[idx].x, y: el.pts[idx].y }, pts0: el.pts.map((p) => ({ x: p.x, y: p.y })), ...startGate(e, { rebase: false }) };
     svgRef.current.setPointerCapture(e.pointerId);
   };
   // Double-click an element: if it's in a group, "drill in" to edit just that member in
@@ -12009,7 +12029,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // NEW-4(c) — both are pure functions of `parcels` and NOTHING else (ear-clip triangulation +
   // Sutherland-Hodgman per overlapping pair, O(n²), no memo inside lib/polyClip.js). They used to
   // re-run on every render, including every frame of a vertex drag that never touched a parcel.
-  const parcelOverlapPairs = useMemo(() => overlappingParcelPairs(parcels), [parcels]);
+  /* Michael 2026-12-22 (slow setback colour wheel): the area math reads only each parcel's id / active / outline / holes, so it is
+     keyed on THAT (lib/parcelAreaKey.js), not on the `parcels` array — a colour or weight edit makes a new array every input event
+     and used to re-run the plan's whole road / parking geometry (siteMetrics) each time. `parcelsForArea` keeps the first array
+     seen for a given key; same key, same answer. */
+  const parcelKey = useMemo(() => parcelAreaKey(parcels), [parcels]);
+  const parcelsForAreaRef = useRef({ key: null, list: parcels });
+  if (parcelsForAreaRef.current.key !== parcelKey) parcelsForAreaRef.current = { key: parcelKey, list: parcels };
+  const parcelsForArea = parcelsForAreaRef.current.list;
+  const parcelOverlapPairs = useMemo(() => overlappingParcelPairs(parcelsForArea), [parcelsForArea]);
   /* NEW (site-metrics-extraction) — the yield/impervious/coverage numbers are ONE pure function
      now (lib/siteMetrics.js), so a future module (e.g. a financial model) can read the exact same
      numbers this panel does. Previously only `siteSqft` was memoized here; the rest of this block
@@ -12017,7 +12045,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      on every render (including every pan/zoom frame). Memoizing the call cannot change any value —
      the dependency array is exactly the function's own parameter list — and stops that redundant
      work when nothing about the model or settings changed. */
-  const metrics = useMemo(() => siteMetrics(els, parcels, parcelOverlapPairs, settings), [els, parcels, parcelOverlapPairs, settings]);
+  const metrics = useMemo(() => siteMetrics(els, parcelsForArea, parcelOverlapPairs, settings), [els, parcelsForArea, parcelOverlapPairs, settings]);
   // `metrics.far` (floor-area ratio, lib/siteMetrics.js) is not yet surfaced in this panel — no UI
   // change is in scope here — but is available to any future consumer via the `metrics` object.
   // `paving` / `parkArea` / `trailArea` / `impervious` feed `cov`/`impPct`/`detPct` inside
@@ -15972,11 +16000,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // B2671413 — a trailer candidate's font (sized for the ONE line it will show: the full message when there is one, not a
   // two-line stack), its along-the-row rotation, and, for a rectangular row, its OWN frame (length along, depth across) so
   // fit is judged at any rotation. A polygon zone keeps the axis-aligned test (strip null).
-  const trailerCandSetup = (el, flat, oneLine, poly, rppf) => ({
-    ...trailerLabelFont(el, oneLine ? [oneLine] : flat, poly),
-    rot: trailerLabelRot(el),
-    strip: poly ? null : { long: Math.max(el.w, el.h) * rppf, short: Math.min(el.w, el.h) * rppf },
-  });
+  // 2026-12-22 (owner pick "A · Paving halo") — plus the label's halo in the colour the row ACTUALLY paints, so the stall
+  // lines stop short of the letters whatever that colour is (lib/trailerLabelHalo.js); null = plain label.
+  const trailerCandSetup = (el, flat, oneLine, poly, rppf) => {
+    const font = trailerLabelFont(el, oneLine ? [oneLine] : flat, poly);
+    return {
+      ...font,
+      rot: trailerLabelRot(el),
+      strip: poly ? null : { long: Math.max(el.w, el.h) * rppf, short: Math.min(el.w, el.h) * rppf },
+      halo: trailerLabelHalo(trailerRowPaint(el, elNeighbors.get(el.id), settings), font.fs),
+    };
+  };
   // B195: a trailer-parking label is sized as a FRACTION of the strip's real-world extent (feet)
   // → screen px via view.ppf, so it scales WITH the area on zoom and stays inside the strip by
   // construction. (The screen-space `fs` below is floored at ls≥0.34, so it stayed ~constant while
@@ -16160,16 +16194,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const flat = inlineLines(lines); // plain strings for the two consumers that measure text directly
     // B2671413 — every trailer-only decision lives in trailerCandSetup (its own function) so this loop body gains no new
     // branches: react-hooks/rules-of-hooks walks every code path of the component, and each fork here multiplies them.
-    let stripFit = null, crot;
+    let stripFit = null, crot, tHalo = null;
     if (el.type === "trailer") {
-      ({ fs: cfs, lh: clh, charW: ccharW, strip: stripFit, rot: crot } = trailerCandSetup(el, flat, oneLine, poly, rppf)); noLeader = true;
+      ({ fs: cfs, lh: clh, charW: ccharW, strip: stripFit, rot: crot, halo: tHalo } = trailerCandSetup(el, flat, oneLine, poly, rppf)); noLeader = true;
     } else crot = stripLabelRot(el, flat, ccharW, rppf);
     // NEW-1 — a POLYGON element hands the shared fit ladder its real ring, so "does the label fit"
     // is answered against the interior that exists rather than a bounding box that overstates it,
     // and the label may slide within that interior to clear an obstacle. A pond is additionally
     // `mustLabel`: it may never end a frame unnamed (see lib/labelFitLadder's header).
     const ringOpts = poly ? { ring: el.points, ringOrigin: fc, ringPpf: rppf } : null;
-    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: crot, fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, noLeader, keepLine, strip: stripFit, noSpill: el.type === "trailer", hideOverflow: el.type === "trailer", carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
+    labelCands.push({ el, lid: el.id, c: f2p(fc), lines, importance: (bldgNo.has(el.id) ? 1e12 : 0) + area, halfW, halfH, rot: crot, fs: cfs, lh: clh, charW: ccharW, textW: textWidths(oneLine ? [...lines, oneLine] : lines, cfs), oneLine, trailerInfo, trailerHalo: tHalo, noLeader, keepLine, strip: stripFit, noSpill: el.type === "trailer", hideOverflow: el.type === "trailer", carto: el.type === "pond", ...ringOpts, mustLabel: el.type === "pond" });
     if (pondAdd) {
       // B157: the added-detention label, seated on the thickest part of the NEW ground.
       // Rides the SAME LOD/collision pool (its own label id) — not a parallel renderer.
@@ -16422,7 +16456,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const ink = carto ? "#0E2E36" : (leader ? PAL.ink : labelInk(elStyle(d.el, settings).fill));
     // 2026-11-26 — reverse halo over the aerial (white text, thin dark edge, like the road names),
     // thin white halo on plain paper; one answer for fill + halo (lib/labelHalo.js).
-    const hs = labelHaloStyle({ halo, onAerial: labelsOnAerial, ink, haloW: (carto ? 2.75 : 3) * dlsL });
+    // 2026-12-22 — a trailer row's label is edged in the row's own paving colour (lib/trailerLabelHalo.js).
+    const hs = d.trailerHalo || labelHaloStyle({ halo, onAerial: labelsOnAerial, ink, haloW: (carto ? 2.75 : 3) * dlsL });
+    const haloOn = halo || !!d.trailerHalo;
     // B875 — a pond's map label is a click target (a leadered pond label often sits away from the
     // basin, so it's a real second handle): a single click SELECTS, a double-click opens the
     // inspector.
@@ -16485,7 +16521,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         <text x={x} y={first} textAnchor="middle" fontSize={dfs}
           transform={rot ? `rotate(${rot} ${x} ${y})` : undefined}
           fontFamily={fam} fontVariantNumeric={TABULAR_NUMS} fill={hs.fill}
-          stroke={hs.stroke} strokeWidth={hs.strokeWidth} strokeLinejoin={halo ? "round" : undefined} paintOrder={halo ? "stroke" : undefined}
+          stroke={hs.stroke} strokeWidth={hs.strokeWidth} strokeOpacity={hs.strokeOpacity} strokeLinejoin={haloOn ? "round" : undefined} paintOrder={haloOn ? "stroke" : undefined}
           style={{ fontWeight: 600, letterSpacing: carto ? "0" : "0.02em" }}>
           {lines.map((t, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : dlh}>{t}</tspan>)}
         </text>
@@ -17007,8 +17043,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return (
         <g>
           {rowGrips}
-          {el.pts.map((p, i) => {
-            const m = f2p(p);
+          {(() => {
+            // 2026-12-22 — each dot sits ON the drawn centerline (nearest point to its stored corner), so on a
+            // long curve it is on the road, not out at the corner where the straight legs would meet.
+            const dots = roadHandlePoints(el.pts, roadDenseCenterline(el, settings, sharpFor(el), roundTrim(el)));
+            return el.pts.map((p, i) => {
+            const m = f2p(dots[i] || p);
             const isEnd = i === 0 || i === el.pts.length - 1;
             const selected = roadVtxSel && roadVtxSel.id === el.id && roadVtxSel.idx === i;
             return (
@@ -17019,7 +17059,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 <title>{isEnd ? "Drag to move this end" : "Drag to move · select it in the panel to set sharp / arc / smooth"}</title>
               </circle>
             );
-          })}
+            });
+          })()}
         </g>
       );
     }
@@ -20022,10 +20063,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * records exactly ONE entry, the one it settled on. `commit` is the caller's own end-of-session
    * hook (Standards uses it to promote the value to the account scope once, not per shade). */
   const livePick = (apply, hist = true, commit = null) => ({
-    onFocus: () => { commitPick(); pickSnapRef.current = false; },
+    onFocus: () => { commitPick(); pickSnapRef.current = false; colourHold.current = true; },
     onInput:  (e) => { if (hist && !pickSnapRef.current) { pushHistory(); pickSnapRef.current = true; } apply(e.target.value); notePick(e.target.value); },
     onChange: (e) => { if (hist && !pickSnapRef.current) { pushHistory(); pickSnapRef.current = true; } apply(e.target.value); notePick(e.target.value); },
-    onBlur:   (e) => { const v = e.target.value; commitPick(); if (commit) commit(v); },
+    onBlur:   (e) => { const v = e.target.value; colourHold.current = false; commitPick(); if (commit) commit(v); },
   });
   /* One color CONTROL = the current-colour chip, whose picker carries the palette, the recently
    * used colours and the "Custom…" wheel. `pick` drives that wheel; `onSwatch` is the discrete
@@ -20513,7 +20554,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       <section data-testid="parcel-style" style={{ borderTop: BORDER_1, paddingTop: 10, marginTop: 14 }}>
         <div style={{ fontSize: 10.5, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, marginBottom: 8 }}>Appearance</div>
         <ParcelStylePanel parcel={pc} workspace={userPrefs.parcelLook} themeHex={themeHex}
-          onEditDefault={editLookDefault} onEditParcel={editLookParcel} onBeginGesture={pushHistory}
+          onEditDefault={editLookDefault} onEditParcel={editLookParcel} onBeginGesture={pushHistory} onHold={(on) => { colourHold.current = on; }}
           onResetParcel={() => { pushHistory(); setSelParcel(parcelResetPatch()); }} />
         <PairedFieldHead left="Outline" right="Fill" />
         <PairedField label="Colour" left={<span />}
@@ -24391,7 +24432,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               [data-bottom-sheet="properties"] [data-field-group] { justify-content: flex-start !important; }
               /* NEW-1 — the desktop value column is a fixed compact width; the sheet's steppers are touch-sized, so its ceiling is higher (a phone-width sheet still fits: the grid is minmax(0, W) and shrinks). */
               [data-bottom-sheet="properties"] { --prop-value-w: 136px; }
-              /* 2026-12-22 (#81) — a BOXED number (NumberBox, the trailer / car parking panels) is a fixed-height frame around its
+              /* 2026-12-22 (#82) — a BOXED number (NumberBox, the trailer / car parking panels) is a fixed-height frame around its
                  input: the blanket touch floor above made the input taller than its frame, so the digits were cut off on a phone.
                  The frame grows to the touch height instead, its input fills it, and its ▲▼ stay stacked inside the frame. */
               [data-bottom-sheet="properties"] [data-numbox] { height: var(--control-h-touch) !important; }
@@ -24484,7 +24525,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 re-arm in isDoubleTap is deliberately generous) and misfire as another double-tap. */}
             {/* 2026-12-16 — the trailer parking panel's ONE way to its Standards (it replaces the "Standards ↗" links that used to
                 sit through the panel), beside ✕ as in the approved car-parking direction. */}
-            {/* 2026-12-22 — the car parking panel's ONE way to its Standards (replaces its old basis line + "Standards ↗"), constraint #81. */}
+            {/* 2026-12-22 — the car parking panel's ONE way to its Standards (replaces its old basis line + "Standards ↗"), constraint #82. */}
             {carParkPanelOn && <button type="button" data-testid="parking-standards" style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: FONT_SIZE.display, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }}
               title="Standards for new parking (stall size, aisle, colours)" aria-label="Parking standards" onClick={(e) => { e.stopPropagation(); jumpToStandards("parking"); }}>⚙</button>}
             {trailerPanelOn && <button type="button" data-testid="trailer-standards" style={{ border: "none", background: "transparent", color: PAL.muted, cursor: "pointer", fontSize: FONT_SIZE.display, fontFamily: "inherit", lineHeight: 1, padding: "0 2px" }}
@@ -24685,7 +24726,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               {(!selEl.points || selEl.footEdit) ? (
                 <>
                   {selEl.type === "parking" ? (() => {
-                    // Car parking Properties (owner 2026-12-22, round 3 "ship everything else"; constraint #81): the presentational
+                    // Car parking Properties (owner 2026-12-22, round 3 "ship everything else"; constraint #82): the presentational
                     // CarParkingPanel, same layout as TrailerPanel. Every number is computed here and every change goes through the
                     // planner's own writers (setParkCfg, growParking, resizeSelEl, rotateSelTo…), so history and sync are unchanged.
                     const pc = cfgOf(selEl);

@@ -263,7 +263,7 @@ describe("NEW-3 — every element panel takes layout A's control rules", () => {
     const body = SP.slice(SP.indexOf("const renderElAppearance = () => ("), SP.indexOf("const trailerStallsNode"));
     expect(body).toMatch(/<StdSubLabel section="appearance">Appearance<\/StdSubLabel>\s*<PairedFieldHead left="Outline" right="Fill" \/>/);
   });
-  it("the car-parking panel is its own approved layout (2026-12-22, #81): Stalls · Overall · Appearance, tagged as sections", () => {
+  it("the car-parking panel is its own approved layout (2026-12-22, #82): Stalls · Overall · Appearance, tagged as sections", () => {
     const CP = read("../src/workspaces/site-planner/components/CarParkingPanel.jsx");
     expect(SP).toMatch(/<CarParkingPanel\b/);
     expect(CP).toMatch(/<Head section="stalls"[\s\S]*?>Stalls<\/Head>/);

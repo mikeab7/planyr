@@ -116,9 +116,11 @@ test.describe("road → parking field, the real tools", () => {
     // column of every row (inside the 5 ft keep-back of a curb 1 ft off the face) goes. AMENDED 2026-12-21 (owner: "It should be B"): the
     // road cuts the aisles, so a DRIVE one aisle wide runs along the road for the field's FULL depth and every row ends at it: the first
     // four stalls of all four rows go (the old square connecting aisle crossed only the two inner rows). Nothing else may go: the far side stays whole.
+    // AMENDED 2026-12-22 (owner, the loop): the drive never runs past the outermost aisle on either side — it turns into it — so the two OUTER rows
+    // keep their stalls beside the drive's end (they open onto the outer aisle) and lose only the one stall the keep-back takes.
     const clip = await clipOf(page, field.id);
     expect(clip).toBeTruthy();
-    expect(clip.removed).toEqual(["0:0", "0:1", "0:2", "0:3", "1:0", "1:1", "1:2", "1:3", "2:0", "2:1", "2:2", "2:3", "3:0", "3:1", "3:2", "3:3"]);
+    expect(clip.removed).toEqual(["0:0", "1:0", "1:1", "1:2", "1:3", "2:0", "2:1", "2:2", "2:3", "3:0"]);
     expect(clip.count).toBe(clip.base - clip.removed.length);
   });
 

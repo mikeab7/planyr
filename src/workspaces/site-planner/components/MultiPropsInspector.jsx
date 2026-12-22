@@ -30,7 +30,7 @@ export const MultiPropsInspector = memo(function MultiPropsInspector({ members, 
   return (
     <Section title={null}>
       <div data-testid="multi-props" style={{ fontSize: FONT_SIZE.label, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 6 }}>{heading}</div>
-      {/* One kind of parking selected (owner 2026-12-22, #81): the SAME top row as the single panel, with totals (count · Area · Rows,
+      {/* One kind of parking selected (owner 2026-12-22, #82): the SAME top row as the single panel, with totals (count · Area · Rows,
           Rows a plain number; "—" when a drawn lot's rows are unknown). Car AND trailer together keep one total line per kind. */}
       {stallRows.length === 1 && stallRows[0].t.areaSf != null ? (() => {
         const { key, t } = stallRows[0];
