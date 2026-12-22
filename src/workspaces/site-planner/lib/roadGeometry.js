@@ -1897,6 +1897,9 @@ export function nodeJunction(params) {
       tMax = Math.max(0, Math.min((A.soft - alongA) * 0.9, (B.soft - alongB) * 0.9, R, SOFT_TANGENT_FT));
     }
     const phi = Math.acos(Math.max(-1, Math.min(1, dot(A.u, B.u))));
+    /* `ideal` — the radius this corner WANTS at full room: R on an open (≥ 90°) corner, R·tan(φ/2) on an acute one (its tangent length is what R caps).
+     * Callers compare `R / ideal` across the two corners of one mouth so neither is left square while the other keeps its full size (2026-12-22). */
+    const ideal = R > 0 && phi > 1e-3 && phi < Math.PI - 1e-3 ? (phi < Math.PI / 2 ? R * Math.tan(phi / 2) : R) : 0;
     let f = null;
     if (tMax > EPS && phi > 1e-3 && phi < Math.PI - 1e-3) {
       let Rc = R > 0 ? R : 0;
@@ -1904,7 +1907,7 @@ export function nodeJunction(params) {
       if (f && f.t > tMax) { Rc = tMax * Math.tan(phi / 2); f = rayFillet(corner, A.u, B.u, Rc, tessDeg); }
       if (f && !(Rc > EPS)) f = null;
     }
-    if (!f) { gaps.push({ a: A.i, b: B.i, corner, tanA: corner, tanB: corner, arc: [corner], R: 0 }); continue; }
+    if (!f) { gaps.push({ a: A.i, b: B.i, corner, tanA: corner, tanB: corner, arc: [corner], R: 0, ideal }); continue; }
     // The ADDITIVE wedge, thick into BOTH pavements — same shape and the same reason as teeGeometry's:
     // only the arc is a real boundary, and reaching well inside both strips bridges any tessellation
     // mismatch on a curved arm instead of leaving a hair-thin hole that strokes as a seam.
@@ -1940,7 +1943,7 @@ export function nodeJunction(params) {
     const heel = add(add(corner, mul(nA, -A.deep)), mul(nB, -B.deep));
     const poly = [...f.arc.map((p) => ({ x: p.x, y: p.y })), lipB, back2, heel, back1, lipA];
     if (poly.length >= 3) wedges.push(poly);
-    gaps.push({ a: A.i, b: B.i, corner, tanA: f.tan1, tanB: f.tan2, arc: f.arc, R: f.R });
+    gaps.push({ a: A.i, b: B.i, corner, tanA: f.tan1, tanB: f.tan2, arc: f.arc, R: f.R, ideal });
   }
   return { wedges, corners, gaps, R: gaps.reduce((m, g) => Math.max(m, g.R || 0), 0) };
 }

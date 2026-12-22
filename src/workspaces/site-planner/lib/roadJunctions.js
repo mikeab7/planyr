@@ -100,7 +100,10 @@ export function armStraightRun(el, i, step, settings, sharpAt) {
     if (turnDeg < STRAIGHT_THROUGH_DEG) continue;
     const row = rows.find((r) => r.i === k);
     const T = row && Number.isFinite(row.rendered) && row.tanHalf > 0 ? row.rendered * row.tanHalf : 0;
-    const cand = Math.max(0, Math.min(run.dist, acc - T));
+    /* a LONG arc (a boulevard's 800 ft bend) stays within a foot of its tangent for sqrt(2·R·1 ft) past its entry (~40 ft): a return may reach that far onto it, so a tee
+     * sitting a few feet before the arc starts is not left a few feet of "straight" (the lopsided mouth, 2026-12-22). Tight corners keep their old hard stop. */
+    const reachOn = row && row.rendered >= 100 ? Math.sqrt(2 * row.rendered) : 0;
+    const cand = Math.max(0, Math.min(run.dist, acc - T + reachOn, acc));
     if (hard == null) hard = cand;
     if (turnDeg > SOFT_BEND_DEG) { soft = cand; break; }
   }
@@ -353,7 +356,7 @@ export function teeJunctionsOf(els, settings) {
       // the node set is in REAL-vertex index space; a virtual splice at `gvi` shifts every real vertex from `gvi` on by one
       const gSharp = nodes.get(G.id) && gPts !== G.pts ? new Set([...nodes.get(G.id)].map((k) => (k >= gvi ? k + 1 : k))) : nodes.get(G.id);
       const backRun = armStraightRun(Gel, gvi, -1, settings, gSharp), fwdRun = armStraightRun(Gel, gvi, 1, settings, gSharp);
-      let a = backRun.far, b = fwdRun.far;
+          let a = backRun.far, b = fwdRun.far;
       let Pn = P, sideAvail = sideRun, backAvail = backRun, fwdAvail = fwdRun;
       if (curved) {
         Pn = curved.node;
@@ -379,17 +382,40 @@ export function teeJunctionsOf(els, settings) {
       const flare = teeOverride && teeOverride.flare > 0 ? teeOverride.flare : 0;
       const teeObstacle = buildingRunLimit(els, Pn, uT, nOpenT, R);
       const halfG = roadOuterHalf(G), halfS = roadOuterHalf(S);
-      const nj = nodeJunction({
+      const buildNode = (Rv, sideAv) => nodeJunction({
         // The through road's own corner at this node is FLATTENED (roadJunctionVerticesOf →
         // roadDenseCenterline's `sharpAt`) so its centerline passes through the node the branch is
         // welded to — the junction has to round that corner too, so `roundOwnCorner` is always on here.
-        node: { x: Pn.x, y: Pn.y }, R, flatDeg: 178, roundOwnCorner: true,
+        node: { x: Pn.x, y: Pn.y }, R: Rv, flatDeg: 178, roundOwnCorner: true,
         arms: [
           { dir: { x: a.x - Pn.x, y: a.y - Pn.y }, half: halfG, avail: Math.min(backAvail.dist, teeObstacle.neg), soft: Math.min(backAvail.soft, teeObstacle.neg), road: G.id, deep: halfG > 0.01 ? Math.min(halfG * 0.5, 12) : 0 },
           { dir: { x: b.x - Pn.x, y: b.y - Pn.y }, half: halfG, avail: Math.min(fwdAvail.dist, teeObstacle.pos), soft: Math.min(fwdAvail.soft, teeObstacle.pos), road: G.id, deep: halfG > 0.01 ? Math.min(halfG * 0.5, 12) : 0 },
-          { dir: sideDir, half: halfS + Math.max(0, flare), avail: sideAvail.dist, soft: sideAvail.soft, road: S.id, deep: Math.max(1, Math.min(halfS * 0.5, 12)) },
+          { dir: sideDir, half: halfS + Math.max(0, flare), avail: sideAv.dist, soft: sideAv.soft, road: S.id, deep: Math.max(1, Math.min(halfS * 0.5, 12)) },
         ],
       });
+      let nj = buildNode(R, sideAvail);
+      /* 2026-12-22 (Goose Creek) — the two corners of the side road's mouth must match. A slanted mouth puts the far corner out along the side road, so a bend a
+       * little further on left that corner little straight run: it shrank toward square while the near one kept its full radius, and the result moved with
+       * the control point. Each corner's fraction of what its width and angle call for (`R / ideal`) is compared:
+       *   1. if they differ, let the side road's run reach past a MILD bend (the bend gives up the room);
+       *   2. if they still differ (a sharp bend, or a point too close), scale the radius so BOTH corners take the same fraction — never one full, one square. */
+      const sideSpread = (j) => {
+        const f = j ? j.gaps.filter((g) => (g.a === 2 || g.b === 2) && g.ideal > 0).map((g) => g.R / g.ideal) : [];
+        return f.length === 2 ? { lo: Math.min(...f), hi: Math.max(...f) } : null;
+      };
+      let sp = sideSpread(nj);
+      if (nj && sp && sp.hi - sp.lo > 0.04) {
+        const alt = buildNode(R, { ...sideAvail, dist: Math.max(sideAvail.dist, sideAvail.soft) });
+        const sa = sideSpread(alt);
+        if (sa && sa.hi - sa.lo < sp.hi - sp.lo) { nj = alt; sp = sa; }
+        for (let it = 0, Rv = R; it < 6 && sp && sp.hi - sp.lo > 0.04; it++) {
+          Rv *= Math.max(0.05, sp.lo / Math.max(sp.hi, 1e-6) < 0.05 ? 0.5 : sp.lo / sp.hi * 0.999);
+          const eq = buildNode(Rv, nj === alt ? { ...sideAvail, dist: Math.max(sideAvail.dist, sideAvail.soft) } : sideAvail);
+          const se = sideSpread(eq);
+          if (!eq || !se) break;
+          nj = eq; sp = se;
+        }
+      }
       if (!nj) continue;
       // The THROAT on the through road — the span its near curb stripe must be interrupted across — is
       // between the tangent points the two side-arm corners left on the two THROUGH arms.
