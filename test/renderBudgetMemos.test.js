@@ -147,13 +147,15 @@ describe("NEW-4 — five memos, each with a provably complete input set", () => 
     expect(src.match(/\[\.\.\.drawEls\]\.sort\(byZ\)/g).length).toBe(1); // once, inside the memo
   });
 
-  it("(c) the O(n²) parcel overlap memoises on `parcels` alone; the dissolve rides the metrics memo", () => {
-    expect(src).toContain("const parcelOverlapPairs = useMemo(() => overlappingParcelPairs(parcels), [parcels]);");
+  it("(c) the O(n²) parcel overlap memoises on the parcel AREA facts (parcelAreaKey) alone; the dissolve rides the metrics memo", () => {
+    // 2026-12-22 (slow colour wheel): keyed on id/active/outline/holes (lib/parcelAreaKey.js), so a colour edit does not re-run the geometry.
+    expect(src).toContain("const parcelKey = useMemo(() => parcelAreaKey(parcels), [parcels]);");
+    expect(src).toContain("const parcelOverlapPairs = useMemo(() => overlappingParcelPairs(parcelsForArea), [parcelsForArea]);");
     // site-metrics-extraction (lib/siteMetrics.js) — `dissolvedParcelSqft` moved inside the pure
     // siteMetrics() function, called once per (els, parcels, parcelOverlapPairs, settings) change
     // via this memo, rather than in its own useMemo. The property is unchanged: parcels+overlapPairs
     // still gate it, just alongside the rest of the yield bundle instead of alone.
-    expect(src).toContain("const metrics = useMemo(() => siteMetrics(els, parcels, parcelOverlapPairs, settings), [els, parcels, parcelOverlapPairs, settings]);");
+    expect(src).toContain("const metrics = useMemo(() => siteMetrics(els, parcelsForArea, parcelOverlapPairs, settings), [els, parcelsForArea, parcelOverlapPairs, settings]);");
   });
 
   it("(d) the criteria record resolves once per (jurisdiction, overrides) — no call site rebuilds it", () => {
