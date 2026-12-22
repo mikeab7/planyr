@@ -1304,14 +1304,13 @@ export function teeGeometry(params) {
   const availNeg = Number.isFinite(throughAvailNeg) ? throughAvailNeg : throughAvail;
   // Fillet one corner: rays go ALONG the through edge away from the throat, and ALONG the side edge into
   // the body. Clamp R down so the tangent run fits tMax (acute angle → tiny arc, never a sweep).
-  const fillet = (corner, Rx) => {
-    const R = Rx != null ? Rx : params.R;
+  const fillet = (corner, Rx = R) => {
     const awaySign = Math.sign(dot(sub(corner, E0), u)) || 1;
     const awayThrough = mul(u, awaySign);
     // The corner already sits `along` feet toward that end of the through edge, so only what is LEFT
     // beyond it can carry the return's tangent run.
     const along = Math.abs(dot(sub(corner, E0), u));
-    const tMax = Math.max(0, Math.min(((awaySign > 0 ? availPos : availNeg) - along) * 0.9, sideAvail * 0.9, R > 0 ? R : 0));
+    const tMax = Math.max(0, Math.min(((awaySign > 0 ? availPos : availNeg) - along) * 0.9, sideAvail * 0.9, Rx > 0 ? Rx : 0));
     const cAng = Math.max(-1, Math.min(1, dot(awayThrough, d)));
     const phi = Math.acos(cAng);
     // No run left past the corner (the drive is as wide as the edge it lands on, or wider) → an honest
@@ -1326,7 +1325,7 @@ export function teeGeometry(params) {
     const sharp = along > availDir + EPS && Number.isFinite(availDir) ? add(E0, mul(awayThrough, Math.max(0, availDir))) : corner;
     if (!(tMax > EPS)) return { tan1: sharp, tan2: sharp, arc: [sharp], R: 0, t: 0, centre: null, u1: awayThrough };
     if (phi < 1e-3 || phi > Math.PI - 1e-3) return { tan1: corner, tan2: corner, arc: [corner], R: 0, t: 0, centre: null, u1: awayThrough };
-    let Rc = R > 0 ? R : 0;
+    let Rc = Rx > 0 ? Rx : 0;
     let f = rayFillet(corner, awayThrough, d, Rc, tessDeg);
     if (f && f.t > tMax && tMax > EPS) { Rc = tMax * Math.tan(phi / 2); f = rayFillet(corner, awayThrough, d, Rc, tessDeg); }
     if (!f || !(Rc > EPS)) return { tan1: corner, tan2: corner, arc: [corner], R: 0, t: 0, centre: null, u1: awayThrough }; // degenerate → sharp corner

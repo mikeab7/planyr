@@ -8,7 +8,6 @@ import ClipperLib from "clipper-lib";
 
 const HOLD = 6, R_TARGET = 45, SKEW_OK = 5, CORNER = 15, NOSE = 10, MIN_ISL = 8;
 const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const curbOf = (r) => (Number.isFinite(r.curb) ? r.curb : 0.5);
 
 /** the width profile: travel half-width at distance s from the lot's face */
 export function halfAt(a, hw, s) {
@@ -91,10 +90,9 @@ function shapeEnd(S, dj, T, settings, trim, mode, els0 = true) {
   const atStart = dj.endIdx === 0, pts = atStart ? S.pts : S.pts.slice().reverse(), vtx = (S.vtx || []).slice(); if (!atStart) vtx.reverse();
   let k = 1; const depth = (p) => (p.x - W.x) * N.x + (p.y - W.y) * N.y;
   while (k < pts.length - 1 && depth(pts[k]) < 75) k++;
-  const far = pts[k], v0 = { x: far.x - W.x, y: far.y - W.y }, l0 = Math.hypot(v0.x, v0.y);
-  const skew = (Math.acos(Math.max(-1, Math.min(1, (v0.x * N.x + v0.y * N.y) / l0))) * 180) / Math.PI;
+  const far = pts[k];
   let np, nv, turnR = null;
-  const dW = { x: W.x - pts[0].x, y: W.y - pts[0].y }, slide = hyp(W, dj.junctionPt) >= 1.5;
+  const slide = hyp(W, dj.junctionPt) >= 1.5;
   const sk0 = (() => { const v = { x: pts[1].x - pts[0].x, y: pts[1].y - pts[0].y }; return (Math.acos(Math.max(-1, Math.min(1, (v.x * N.x + v.y * N.y) / Math.hypot(v.x, v.y)))) * 180) / Math.PI; })();
   if (sk0 < SKEW_OK && (!slide || pts.length > 2)) { np = pts.slice(); np[0] = W; nv = vtx.slice(); if (slide) { const l = depth(pts[1]); np[1] = { x: W.x + N.x * l, y: W.y + N.y * l }; } }
   else {
@@ -152,9 +150,8 @@ export function entryInside(T, settings, js, trim, roads) {
     for (const [x0, x1, side] of [[manual(kL - 1) ? (kL - 1) * B.pitch : kL * B.pitch, c0, 1], [c1, manual(kR + 1) ? (kR + 2) * B.pitch : (kR + 1) * B.pitch, -1]]) {
       const w = x1 - x0, rc = Math.min(NOSE, w * 0.55), ro = Math.min(3, w * 0.3);   // big radius toward the drive, small on the stall side
       const ya = top ? y1 : y0, s = top ? -1 : 1, yo = top ? y0 : y1;               // ya = the aisle side
-      const arc = (cx, cy, r, a0, a1) => Array.from({ length: 9 }, (_, i) => { const t = a0 + ((a1 - a0) * i) / 8; return { x: cx + r * Math.cos(t), y: cy + r * Math.sin(t) }; });
       const xd = side === 1 ? x1 : x0, xo = side === 1 ? x0 : x1, H = Math.PI / 2;
-      const corner = (x, r, sx) => { const cx = x - sx * r, cy = ya + s * r; const from = Math.atan2(0, sx), to = -s * H; const pts = arc(cx, cy, r, 0, H).map((_, i) => { const t = (H * i) / 8; return { x: cx + sx * r * Math.cos(t), y: cy - s * r * Math.sin(t) }; }); return pts; };
+      const corner = (x, r, sx) => { const cx = x - sx * r, cy = ya + s * r; return Array.from({ length: 9 }, (_, i) => { const t = (H * i) / 8; return { x: cx + sx * r * Math.cos(t), y: cy - s * r * Math.sin(t) }; }); };
       isl.push([{ x: xd, y: yo }, ...corner(xd, rc, side), ...corner(xo, ro, -side).reverse(), { x: xo, y: yo }]);
       if (w >= 7) { const m = (x0 + x1) / 2; if (w < 15) { const q = Math.min(5, w / 2); trees.push({ x0: m - q, x1: m + q, y0, y1 }); } else for (const q of [0.27, 0.73]) trees.push({ x0: x0 + w * q - 5, x1: x0 + w * q + 5, y0, y1 }); }
     }
