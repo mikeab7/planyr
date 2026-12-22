@@ -1,4 +1,4 @@
-/* Parcel colour wheel (Michael 2026-12-22, "the colour wheel moves super slow"): dragging the native wheel on the
+/* Parcel colour wheel (timing harness: ui-audit/perf-parcel-colour-drag.mjs) (Michael 2026-12-22, "the colour wheel moves super slow"): dragging the native wheel on the
  * parcel Appearance panel fires an input event per shade. This proves, in a real browser:
  *   · the line previews every shade live
  *   · NO whole-plan save runs while the wheel is open (that was a store-wide write per event), and the FINAL shade

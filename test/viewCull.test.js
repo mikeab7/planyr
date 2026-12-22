@@ -137,7 +137,7 @@ describe("the export renders the COMPLETE model, whatever the view (hard constra
     // the whole promise of "hide never deletes" — never `drawEls`/`vis` (the culled/hidden-filtered
     // subsets). The `els.forEach` itself moved into siteMetrics(); asserted below that it iterates
     // exactly what it is handed, never a subset of its own choosing.
-    expect(SP).toMatch(/const metrics = useMemo\(\(\) => siteMetrics\(els, parcels, parcelOverlapPairs, settings\)/);
+    expect(SP).toMatch(/const metrics = useMemo\(\(\) => siteMetrics\(els, parcelsForArea, parcelOverlapPairs, settings\)/);
     const SM = readFileSync(fileURLToPath(new URL("../src/workspaces/site-planner/lib/siteMetrics.js", import.meta.url)), "utf8");
     expect(SM).toMatch(/const els = elements \|\| \[\];/);
     expect(SM).toMatch(/\n  els\.forEach\(\(e\) => \{[\s\S]{0,120}?const a = isCenterlineRoad\(e\)/);
