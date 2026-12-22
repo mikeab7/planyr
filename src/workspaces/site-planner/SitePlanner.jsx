@@ -358,7 +358,7 @@ import { TAPER_MAX_FT } from "./lib/roadTaper.js";
 import { roundaboutDiameterFor, roundaboutBandFor, normalizeRoundaboutD, ROUNDABOUT_MIN_D, ROUNDABOUT_MAX_D } from "./lib/roundabout.js";
 import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
 import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
-import { labelHaloStyle } from "./lib/labelHalo.js";
+import { labelHaloStyle, haloEm } from "./lib/labelHalo.js";
 import { trailerLabelHalo, trailerRowPaint } from "./lib/trailerLabelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
@@ -16526,6 +16526,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           transform={rot ? `rotate(${rot} ${x} ${y})` : undefined}
           fontFamily={fam} fontVariantNumeric={TABULAR_NUMS} fill={hs.fill}
           stroke={hs.stroke} strokeWidth={hs.strokeWidth} strokeOpacity={hs.strokeOpacity} strokeLinejoin={haloOn ? "round" : undefined} paintOrder={haloOn ? "stroke" : undefined}
+          // The halo's share of its own letters, as on SCREEN: a pond/leadered halo is authored in label space (× labelK
+          // to canvas px, 1 on screen), the trailer halo already in canvas px (lib/labelHalo.js haloEm).
+          data-halo-em={haloEm(haloOn, d.trailerHalo ? hs.strokeWidth : hs.strokeWidth * labelK, dfs)}
           style={{ fontWeight: 600, letterSpacing: carto ? "0" : "0.02em" }}>
           {lines.map((t, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : dlh}>{t}</tspan>)}
         </text>

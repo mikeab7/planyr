@@ -44,6 +44,7 @@ import { buildingSfRows } from "./buildingSfTable.js";
 import { buildSheetFurnitureSvg } from "./sheetFurnitureLayout.js";
 import { printSheetLayout, buildPrintSheetSvg, sheetFileName, formatDateStamp, pageSizeForFit } from "./printSheet.js";
 export { pageSizeForFit };
+import { haloWidthForPrint } from "./labelHalo.js";
 import { printStrokeWidth, printDashScale, sheetFitScale, overlayStrokeWidth, overlayPointRadius, overlayKeylineWidth, overlayPrintOpacity, overlayLabelFontSize, overlayLabelHalo } from "./exportStyle.js";
 import { sheetLabelPpf } from "./exportLabelScale.js";
 import { ROAD_NAMES_TILES } from "../../../shared/basemaps/basemaps.js";
@@ -566,6 +567,14 @@ export function createExportSheet(ctx) {
             }
           }
           return;
+        }
+        // A label HALO belongs to its letters, not to the line work (B2671435 recurrence, 2026-12-22): rebuild it from
+        // its stamped fraction of the font size, never retarget it to a drafting weight (that printed a trailer label's
+        // halo under half its screen width, so the stall lines ran through the letters on paper).
+        const haloEmAttr = node.getAttribute && node.getAttribute("data-halo-em");
+        if (haloEmAttr) {
+          const hw = haloWidthForPrint(haloEmAttr, parseFloat(node.getAttribute("font-size")));
+          if (hw != null) { node.setAttribute("stroke-width", r6(hw)); return; }
         }
         const cur = node.getAttribute && node.getAttribute("stroke-width");
         if (cur != null && cur !== "") {
