@@ -109,6 +109,8 @@ export const DECLARATIONS = Object.freeze([
   { name: "parkingAddNodes", verdict: U, why: "Same as sideAddNodes — hover/selection chrome, and neither state survives a hide." },
   { name: "handleNodes", verdict: U,
     why: "The handle layer renders from `sel`/`multi`, and hiding a group CLEARS any selection into it (B442688) — so the grips cannot outlive their object." },
+  { name: "elSelOutline", verdict: U,
+    why: "Same as handleNodes. Its buildings come from `els` on purpose: the paving's fill is cut by the same raw list (`resolveElNeighbors`), and the outline must match the fill even while buildings are hidden." },
   { name: "markupHandles", verdict: U, why: "Same as handleNodes — the handle layer renders from a selection a hide clears." },
   { name: "easeLabelHandles", verdict: U, why: "Same as markupHandles — the selected easement label's outline + rotate grip render from a selection a hide clears." },
   { name: "calloutHandles", verdict: U, why: "Same as handleNodes — the handle layer renders from a selection a hide clears." },
