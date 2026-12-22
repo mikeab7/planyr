@@ -397,7 +397,7 @@ import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
 import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull } from "./lib/dockLayerPanel.js";
 import { pavingCarveOf, pavingOutlineOf } from "./lib/pavingCarve.js";
-import { allTurns, turnConflicts, endIsOpen, defaultTurn, turnAtPoint, clampTurnD, isTruckCourt, turnsOf, courtFrame, turnGeometry, courtTurnArea, turnMoveDotDy, TURN_CLEAR_FT } from "./lib/truckTurn.js";
+import { allTurns, turnConflicts, endIsOpen, defaultTurn, turnAtPoint, clampTurnD, isTruckCourt, turnsOf, courtFrame, turnGeometry, courtTurnArea, turnMoveDotDy, TURN_HANDLES_MIN_PX, TURN_CLEAR_FT } from "./lib/truckTurn.js";
 import { wallRowPlan, KIND_LABEL, clampTrailerRows, trailerSpec, applyZonePatch, trailerPatchRows, trailerPatchRowDepth, trailerPatchAisle, zdAfterRowDepth, bumpEnds, areaWithBumps, planDockPieceRemoval, applyDockPieceRemoval, planTrailerRowAdd, inheritExtentFields } from "./lib/wallRows.js";
 import { computeBuildingGrid, resolveGridSettings } from "./lib/buildingGrid.js";
 import { convertBuildingToPolygon, dockLineAt, dockEdgeLine, projectOntoLine, frameBBox, translateDockLines } from "./lib/footprintEdit.js";
@@ -921,6 +921,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // `leftPanel`, which is not in that listener's dep list.
   const inspectorShowingRef = useRef(false);
   const multiRef = useRef(multi); multiRef.current = multi;
+  // Truck turnaround (lib/truckTurn.js) last pressed on the canvas, { id, idx } — Delete / Backspace then removes THAT turn, not its court
+  // (owner 2026-12-22: "I don't have a way to delete the truck turn once I add it"). Set by the canvas capture press; cleared when the
+  // selection leaves the court.
+  const selTurnRef = useRef(null);
+  if (selTurnRef.current && (sel?.kind !== "el" || sel.id !== selTurnRef.current.id)) selTurnRef.current = null;
   /* NEW-1 — THE KEYBOARD LATCH: has the user's last pointer press / focus move landed on the
    * drawing, or on chrome? `document.activeElement` cannot answer this — <body> is where focus
    * goes after ANY dismissal (a committed field, an Escape, a click on inert panel background),
@@ -6636,6 +6641,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // Delete with nothing selected never reached deleteSel at all, so it could not say so; and a
       // one-item `multi` with no `sel` DID reach it and died on the silent return inside. Now the key
       // always calls through, and deleteSel either removes something or explains why it didn't.
+      if ((e.key === "Delete" || e.key === "Backspace") && deleteSelTurnRef.current()) { e.preventDefault(); return; } // a truck turnaround picked on the canvas: remove just it
       if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSel(null, { entry: "key:delete" }); } // read live selection (refs) — not the listener's possibly-stale closure
     };
     const onKeyUp = (e) => { if (e.key === " " || e.code === "Space") { spaceRef.current = false; setSpacePan(false); } };
@@ -9855,6 +9861,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const gestureActionRef = useRef(null);
   const notePress = (e) => {
     if (!e) return;
+    noteTurnPress(e);   // the truck turnaround this press landed on, if any (Delete then removes just it)
     const action = !!(e.target && typeof e.target.closest === "function" && e.target.closest(`[${ACTION_ATTR}]`));
     /* NEW-1 — a press DELIVERED to identity-transparent stray chrome (the hover-armed acreage badge)
      * records what the resolver finds BENEATH it, read here in the capture phase before the chrome's
@@ -11801,6 +11808,25 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return rest;
     }));
   };
+  /* The turnaround a canvas press landed on (its body, a grip, the drag dot or its "−"), else null. */
+  const turnFromTarget = (t) => {
+    const n = t && t.closest ? t.closest("[data-turn-of],[data-truck-turn]") : null;
+    if (!n) return null;
+    const [id, idx] = (n.getAttribute("data-turn-of") || n.getAttribute("data-truck-turn") || "").split(":");
+    return id && Number.isFinite(+idx) ? { id, idx: +idx } : null;
+  };
+  const noteTurnPress = (e) => { selTurnRef.current = turnFromTarget(e.target); };
+  /* Delete / Backspace on a turnaround picked on the canvas: removes the turn, keeps the court. Locked court → false (falls through, as its grips do). */
+  const deleteSelTurn = () => {
+    const t = selTurnRef.current, s = selRef.current;
+    if (!t || s?.kind !== "el" || s.id !== t.id || multiRef.current.length > 1) return false;
+    const el = (stateRef.current.els || []).find((x) => x.id === t.id);
+    if (!el || el.locked || !turnsOf(el)[t.idx]) return false;
+    removeTurn(t.id, t.idx);
+    selTurnRef.current = null;
+    return true;
+  };
+  const deleteSelTurnRef = useRef(deleteSelTurn); deleteSelTurnRef.current = deleteSelTurn;
   const setTurnD = (courtId, idx, n) => {
     const d = clampTurnD(n);
     pushHistory();
@@ -11903,7 +11929,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // NEW-1 (2026-10-22) — a right-click along a road (or any polygon element's edge) carries the clicked edge point, so the
     // menu's two top rows ("Add control point", "Add a T-intersection here") act at the exact spot. Selected or not: same answer.
     const edge = contextEdgeFor({ kind: "el", id }, e);
+    const tp = turnFromTarget(e.target);   // a right-click ON a truck turnaround: the menu leads with "Delete truck turn"
+    if (tp && tp.id === id) selTurnRef.current = tp;
     setTypeMenu({ id, x: e.clientX, y: e.clientY, w, edge });
+    if (tp && tp.id === id) setTypeMenu((m) => (m && m.id === id ? { ...m, turn: tp.idx } : m));
   };
   /* NEW-2 — the `data-feature` key of the CURRENTLY SELECTED annotation, but only while it is in
      the behind-the-plan band. Anything else returns null, so the priority rule above cannot fire
@@ -17017,8 +17046,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const g = turnGeometry(el, idx, els);
       if (!g) return;
       const c = f2p(g.center), Rp = g.R * rppf;   // the grips sit on the paved edge; the selection outline (pavingOutlineOf) already traces it
+      if (Rp < TURN_HANDLES_MIN_PX) return;   // zoomed far out the grips, dot and "−" would pile onto one speck: show none (Delete still removes a picked turn)
       out.push(
-        <g key={`tsel${idx}`} data-turn-handles={idx}>
+        <g key={`tsel${idx}`} data-turn-handles={idx} data-turn-of={`${el.id}:${idx}`}>
           {!el.locked && [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([ux, uy], k) => (
             <rect key={k} data-handle="turn-size" x={c.x + ux * Rp - 5} y={c.y + uy * Rp - 5} width={10} height={10} fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
               style={{ cursor: ux ? "ew-resize" : "ns-resize" }} onPointerDown={(e) => startTurn(e, el.id, idx, "size")}>
@@ -17030,6 +17060,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               <title>Drag to move the truck turn</title>
             </circle>
           )}
+          {/* The red "−" (owner 2026-12-22: "I don't have a way to delete the truck turn once I add it"): the same glyph as every other
+              on-plan remove, just outside the circle on the diagonal pointing AWAY from the court, so it never sits on the label, the
+              drag dot, a grip or the court's "+". */}
+          {!el.locked && (() => {
+            const k = f2p({ x: el.cx, y: el.cy }), vx = c.x - k.x, vy = c.y - k.y;
+            const [dx, dy] = [[1, -1], [1, 1], [-1, 1], [-1, -1]].reduce((b, d) => (d[0] * vx + d[1] * vy > b[0] * vx + b[1] * vy ? d : b));
+            const off = (Rp + FEAT_CTRL_R + 3) * Math.SQRT1_2;
+            return <g data-turn-minus={idx} opacity={featEditOpacity}>{glyphMinus(c.x + dx * off, c.y + dy * off, FEAT_CTRL_R, "Remove this truck turn", () => { removeTurn(el.id, idx); selTurnRef.current = null; })}</g>;
+          })()}
         </g>,
       );
     });
@@ -26259,6 +26298,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       <div style={{ height: 1, background: PAL.panelLine, margin: "4px 0" }} />
                     </>
                   )}
+                  {/* ── 0b. A right-click on a TRUCK TURNAROUND (owner 2026-12-22): delete just the turn; the court's own Delete stays below. ── */}
+                  {typeMenu.turn != null && turnsOf(t)[typeMenu.turn] && !t.locked && (
+                    <>
+                      {miRow({ icon: <MenuDeleteIcon />, text: "Delete truck turn", hint: "Del", danger: true, testId: "el-menu-delete-truck-turn",
+                        title: "Remove this truck turnaround; the truck court stays",
+                        onClick: () => { const i = typeMenu.turn; setTypeMenu(null); removeTurn(t.id, i); selTurnRef.current = null; } })}
+                      <div style={{ height: 1, background: PAL.panelLine, margin: "4px 0" }} />
+                    </>
+                  )}
                   {/* ── 1. ELEMENT-SPECIFIC — the only section whose contents vary by type. ── */}
                   {(t.type === "sidewalk" || t.type === "landscape") && (
                     <>
@@ -26401,7 +26449,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {t.attachedTo
                     ? miRow({ icon: <DetachIcon />, text: "Detach", onClick: () => { detach(typeMenu.id); setTypeMenu(null); } })
                     : miRow({ icon: <AttachIcon />, text: "Attach to…", onClick: () => { setAttachFor(typeMenu.id); setTypeMenu(null); } })}
-                  {miRow({ icon: <MenuDeleteIcon />, text: "Delete", hint: "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {typeMenu.turn == null && miRow({ icon: <MenuDeleteIcon />, text: "Delete", hint: "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {typeMenu.turn != null && miRow({ icon: <MenuDeleteIcon />, text: "Delete truck court", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
                 </>
               );
             })()}
