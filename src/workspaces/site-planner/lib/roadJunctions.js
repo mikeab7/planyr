@@ -101,9 +101,9 @@ export function armStraightRun(el, i, step, settings, sharpAt) {
     if (turnDeg < STRAIGHT_THROUGH_DEG) continue;
     const row = rows.find((r) => r.i === k);
     const T = row && Number.isFinite(row.rendered) && row.tanHalf > 0 ? row.rendered * row.tanHalf : 0;
-    /* a LONG arc (a boulevard's 800 ft bend) stays within a foot of its tangent for sqrt(2·R·1 ft) past its entry (~40 ft): a return may reach that far onto it, so a tee
+    /* a LONG arc (a boulevard's 800 ft bend) stays within about 1.5 ft of its tangent for sqrt(2·R·1.5 ft) past its entry (~50 ft on an 800 ft arc): a return may reach that far onto it, so a tee
      * sitting a few feet before the arc starts is not left a few feet of "straight" (the lopsided mouth, 2026-12-22). Tight corners keep their old hard stop. */
-    const reachOn = row && row.rendered >= 100 ? Math.sqrt(2 * row.rendered) : 0;
+    const reachOn = row && row.rendered >= 100 ? Math.sqrt(2 * row.rendered * 1.5) : 0;
     const cand = Math.max(0, Math.min(run.dist, acc - T + reachOn, acc));
     if (hard == null) hard = cand;
     if (turnDeg > SOFT_BEND_DEG) { soft = cand; break; }
@@ -365,7 +365,7 @@ export function teeJunctionsOf(els, settings) {
       let Pn = P, sideAvail = sideRun, backAvail = backRun, fwdAvail = fwdRun;
       if (curved) {
         Pn = curved.node;
-        const L = 40;   // the return's reach: over this the drawn arc stays within a foot of its tangent
+        const L = 48;   // the return's reach: over this the drawn arc stays within about 1.5 ft of its tangent
         a = { x: Pn.x - curved.t.x * L, y: Pn.y - curved.t.y * L }; b = { x: Pn.x + curved.t.x * L, y: Pn.y + curved.t.y * L };
         backAvail = { dist: L, soft: L, far: a }; fwdAvail = { dist: L, soft: L, far: b };
         sideAvail = { ...sideRun, dist: Math.max(0, sideRun.dist - curved.along), soft: Math.max(0, sideRun.soft - curved.along) };
