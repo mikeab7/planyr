@@ -249,7 +249,8 @@ import { RailSplit, RailHeading } from "./components/RailSplit.jsx";
 import { roadPill, roadDrawSpec, roadDrawLabel, parkingPill, buildingPill, fmtStall, RAIL } from "./lib/toolRailModel.js";
 import { usePalette } from "../../shared/theme/ThemeProvider.jsx";
 import { NUM_FONT, TABULAR_NUMS } from "../../shared/theme/typography.js";
-import { pickInMarquee, hasSelMod, nextSelection } from "../../shared/markup/selection.js";
+import { hasSelMod, nextSelection } from "../../shared/markup/selection.js";
+import { selectableRefs, movableSet, calloutBoxBounds, unionBox, GROUP_HELD_MSG } from "./lib/planSelection.js";
 import SelectionChrome from "../../shared/markup/SelectionChrome.jsx";
 import { addCalloutLeader, removeCalloutLeader } from "../../shared/markup/markupModel.js";
 import { bestMeasurer } from "../../shared/markup/textWrap.js"; // B548818 — measured text width, never a char-count guess
@@ -941,7 +942,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // gives {A,B}, not just {B}. Only the multi-movable kinds (el/markup/measure) seed in; an
   // index-keyed measure `sel` is converted to its id-keyed multi ref so it actually participates. (B569)
   const seedMulti = (s) => {
-    if (s.length || !sel || !["el", "markup", "measure"].includes(sel.kind)) return s;
+    if (s.length || !sel || !["el", "markup", "measure", "callout"].includes(sel.kind)) return s;
     if (sel.kind === "measure") { const m = measures[sel.i]; return m ? [{ kind: "measure", id: m.id }] : s; }
     return [sel];
   };
@@ -6529,6 +6530,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); if (e.shiftKey) redo(); else if (!removeLastVertex()) undo(); return; } // Bluebeam: mid-draw Ctrl-Z peels the last placed vertex; only a no-draft Ctrl-Z does a global undo (matches Doc Review / Stitcher)
       if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y")) { e.preventDefault(); redo(); return; }
+      // Ctrl+A — the whole plan. A text field never reaches this line (FIELD scope), so there it still selects that text; a
+      // dialog keeps its own; and mid-drawing or mid-drag it does nothing rather than throw the work away.
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "a" || e.key === "A")) {
+        if (t && t.closest && t.closest('[role="dialog"]')) return;
+        e.preventDefault();
+        const drawing = drag.current || draftRect || mkRect || calloutDraft || resolveDraftStepBack({ tool, splitPath, measDraft, mkPoly, draftPoly, draftElPoly, draftRoadPts, easeDraft, easeEdges });
+        if (!drawing) selectAllOnPlan();
+        return;
+      }
       // NEW-6 — Ctrl+C/X now copy WHATEVER is selected (element, markup, measurement, callout,
       // parcel, or a mixed multi-selection), not just a single element. The overlay clipboard keeps
       // its own path because a backdrop copy has to clone the raster payload, not just geometry.
@@ -6716,22 +6726,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
     const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
     if (!dx && !dy) return;
+    // One rule with the group drag (lib/planSelection.js): a locked item is never nudged, and an all-locked
+    // selection says so instead of doing nothing (and burns no undo frame).
+    const go = movableSet(multi.length > 1 ? multi : sel ? [sel] : [], { els, markups, measures, callouts, parcels });
+    if (!go.count) { if (go.locked) flashWarn(GROUP_HELD_MSG); return; }
     pushHistory();
-    if (multi.length > 1) {
-      const elIds = new Set(); multi.filter((m) => m.kind === "el").forEach((m) => assemblyOf(m.id).forEach((x) => elIds.add(x.id)));
-      const mkIds = new Set(multi.filter((m) => m.kind === "markup").map((m) => m.id));
-      const measIds = new Set(multi.filter((m) => m.kind === "measure").map((m) => m.id));
-      const coIds = new Set(multi.filter((m) => m.kind === "callout").map((m) => m.id));   // NEW-6
-      const pcIds = new Set(multi.filter((m) => m.kind === "parcel").map((m) => m.id));    // NEW-6
-      setEls((a) => a.map((el) => elIds.has(el.id) ? shiftEl(el, dx, dy) : el));
-      setMarkups((a) => a.map((m) => mkIds.has(m.id) ? translateMarkup(m, dx, dy) : m));
-      if (measIds.size) setMeasures((a) => a.map((m) => measIds.has(m.id) ? translateMeasure(m, dx, dy) : m)); // B569
-      if (coIds.size) setCallouts((a) => a.map((c) => coIds.has(c.id) ? translateCalloutBy(c, dx, dy) : c));
-      if (pcIds.size) setParcels((a) => a.map((p) => pcIds.has(p.id) ? translateParcelBy(p, dx, dy) : p));
-    } else if (sel?.kind === "el") {
-      const ids = new Set(assemblyOf(sel.id).map((x) => x.id));
-      setEls((a) => a.map((el) => ids.has(el.id) ? shiftEl(el, dx, dy) : el));
-    }
+    if (go.els.size) setEls((a) => a.map((el) => go.els.has(el.id) ? shiftEl(el, dx, dy) : el));
+    if (go.markups.size) setMarkups((a) => a.map((m) => go.markups.has(m.id) ? translateMarkup(m, dx, dy) : m));
+    if (go.measures.size) setMeasures((a) => a.map((m) => go.measures.has(m.id) ? translateMeasure(m, dx, dy) : m)); // B569
+    if (go.callouts.size) setCallouts((a) => a.map((c) => go.callouts.has(c.id) ? translateCalloutBy(c, dx, dy) : c));
+    if (go.parcels.size) setParcels((a) => a.map((p) => go.parcels.has(p.id) ? translateParcelBy(p, dx, dy) : p));
   };
   // Translate a points element by (dx,dy). NEW-1/B872 — a reshaped building (footEdit) also carries its
   // dock-frame box (cx/cy) + pinned walls (dockLines), so copy/paste/duplicate keeps its dock frame in
@@ -6900,10 +6904,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const groupSel = () => {
     const refs = multiRef.current;
     if (refs.length < 2) return;
+    // Only elements and markups can carry a group; a text box or measurement in the set must not vanish from it silently.
+    const left = refs.filter((r) => r.kind !== "el" && r.kind !== "markup").length;
+    if (refs.length - left < 2) { flashWarn("A group needs at least two shapes. Text boxes and measurements can't be grouped."); return; }
     const gid = newGroupId();
     pushHistory();
     const elIds = new Set(refs.filter((m) => m.kind === "el").map((m) => m.id));
     const mkIds = new Set(refs.filter((m) => m.kind === "markup").map((m) => m.id));
+    if (left) flashWarn("Grouped the shapes. Text boxes and measurements can't join a group, so they stay separate.", 5000);
     setEls((a) => a.map((e) => elIds.has(e.id) ? { ...e, groupId: gid } : e));
     setMarkups((a) => a.map((m) => mkIds.has(m.id) ? { ...m, groupId: gid } : m));
     setDrillId(null); // selection stays as the new group (multi unchanged)
@@ -6963,6 +6971,25 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // switching measure tools doesn't register". While a Measure tool is armed a press is ALWAYS a point
   // (onBgDown); a measurement is picked in Select, or by right-click (`onMeasureContext`, which still
   // selects from any tool). The render's `canGrab` and this guard say the same thing.
+  // Shift / Ctrl-click adds or removes a measurement or text box, the rule elements and markups already follow (B740).
+  const toggleInMulti = (e, ref) => {
+    if (!hasSelMod(e)) return false;
+    const next = nextSelection(seedMulti(multi), ref, { toggle: true, add: false }, refEq);
+    setMulti(next);
+    const last = next.some((r) => refEq(r, ref)) ? ref : next[next.length - 1];
+    setSel(last ? measureSelRef(last) : null);
+    setDrillId(null); setSelVtx(null);
+    return true;
+  };
+  // The line and its label chip answer alike: a modifier toggles the measurement, a plain press on a member drags the set.
+  const pressMeasureInMulti = (e, i) => {
+    const m = measures[i];
+    if (!m || m.id == null) return false;
+    if (toggleInMulti(e, { kind: "measure", id: m.id })) return true;
+    if (!(multi.length > 1 && inMulti("measure", m.id))) return false;
+    startGroupMove(e, null, !!m.locked);
+    return true;
+  };
   const startMoveMeasure = (e, i) => {
     if (e.button !== 0) return;
     if (tool !== "select") return;
@@ -6979,6 +7006,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       featureDoubleAction({ kind: "measure", i: idx }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
+    if (pressMeasureInMulti(e, i)) return;
     setMulti([]); setSelVtx(null);
     setSel({ kind: "measure", i: idx });
     if (m.locked) return; // locked: select (so its Properties can open) but never drag
@@ -7008,6 +7036,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       featureDoubleAction({ kind: "measure", i }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
+    if (pressMeasureInMulti(e, i)) return;
     setMulti([]); setSelVtx(null);
     setSel({ kind: "measure", i });
     if (m.locked) return;
@@ -7930,7 +7959,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setDrillId(null);
       return;
     }
-    if (multi.length > 1 && inMulti("markup", id)) { startGroupMove(e); return; }
+    if (multi.length > 1 && inMulti("markup", id)) { startGroupMove(e, null, !!m?.locked); return; }
     // Persistent group: a single click selects & moves the whole group as one unit
     // (unless drilled into this member to edit it in place).
     if (m && m.groupId && drillId !== id) {
@@ -7978,17 +8007,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   };
   // Start moving a set of items together (respecting building assemblies). Uses an
   // explicit ref list when given (a persistent group click), else the temp multi-selection.
-  const startGroupMove = (e, explicitRefs = null) => {
+  const startGroupMove = (e, explicitRefs = null, grabbedLocked = false) => {
     const refs = explicitRefs || multi;
     const fp = p2f(e.clientX, e.clientY);
-    const elIds = new Set();
-    refs.filter((m) => m.kind === "el").forEach((m) => assemblyOf(m.id).forEach((x) => elIds.add(x.id)));
-    const mkIds = new Set(refs.filter((m) => m.kind === "markup").map((m) => m.id));
-    const measIds = new Set(refs.filter((m) => m.kind === "measure").map((m) => m.id));
+    // What travels is one shared rule (lib/planSelection.js): locked items stay put. A press ON a locked member moves
+    // nothing, like a locked item dragged on its own, and says why once the pointer really travels.
+    const go = movableSet(refs, { els, markups, measures, callouts });
+    if (grabbedLocked || !go.count) {
+      drag.current = { mode: "groupHeld", ...startGate(e, { hist: false }) };
+      svgRef.current.setPointerCapture(e.pointerId);
+      return;
+    }
     const orig = {
-      els: els.filter((x) => elIds.has(x.id)).map((x) => isCenterlineRoad(x) ? { id: x.id, pts: x.pts, cx: x.cx, cy: x.cy } : x.points ? { id: x.id, points: x.points, ...(x.footEdit ? { cx: x.cx, cy: x.cy, dockLines: x.dockLines } : {}) } : { id: x.id, cx: x.cx, cy: x.cy }),
-      markups: markups.filter((m) => mkIds.has(m.id)).map((m) => ({ ...m })),
-      measures: measures.filter((m) => measIds.has(m.id)).map((m) => ({ ...m })), // B569: measurements move with the set
+      els: els.filter((x) => go.els.has(x.id)).map((x) => isCenterlineRoad(x) ? { id: x.id, pts: x.pts, cx: x.cx, cy: x.cy } : x.points ? { id: x.id, points: x.points, ...(x.footEdit ? { cx: x.cx, cy: x.cy, dockLines: x.dockLines } : {}) } : { id: x.id, cx: x.cx, cy: x.cy }),
+      markups: markups.filter((m) => go.markups.has(m.id)).map((m) => ({ ...m })),
+      measures: measures.filter((m) => go.measures.has(m.id)).map((m) => ({ ...m })), // B569: measurements move with the set
+      callouts: callouts.filter((c) => go.callouts.has(c.id)).map((c) => ({ ...c })), // text boxes and callouts too, arrow tips included
     };
     drag.current = { mode: "groupMove", fx: fp.x, fy: fp.y, orig, canceler: stateRef.current, ...startGate(e) };
     svgRef.current.setPointerCapture(e.pointerId);
@@ -8167,6 +8201,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return;
     }
     const c = callouts.find((x) => x.id === id);
+    if (part === "box") {
+      if (toggleInMulti(e, { kind: "callout", id })) return;
+      if (multi.length > 1 && inMulti("callout", id)) { startGroupMove(e, null, !!c?.locked); return; } // drag a member → move the whole selection
+    }
+    if (multi.length) setMulti([]);
     setSel({ kind: "callout", id });
     if (c && c.locked) return; // LOCKED = select-only: the press selects (so Properties/Unlock stay reachable) but never starts a drag
     const fp = p2f(e.clientX, e.clientY);
@@ -8812,8 +8851,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const sids = new Set(d.orig.measures.map((o) => o.id));
         setMeasures((a) => a.map((m) => { if (!sids.has(m.id)) return m; const o = d.orig.measures.find((x) => x.id === m.id); return translateMeasure(o, dx, dy); }));
       }
+      if (d.orig.callouts?.length) {
+        const cids = new Map(d.orig.callouts.map((o) => [o.id, o]));
+        setCallouts((a) => a.map((c) => { const o = cids.get(c.id); return o ? translateCalloutBy(o, dx, dy) : c; }));
+      }
       return;
     }
+    if (d.mode === "groupHeld") { if (!d.told) { d.told = true; flashWarn(GROUP_HELD_MSG); } return; }
     if (d.mode === "mkDraw") {
       let b = snapPt(fp);
       if (e.shiftKey) {
@@ -9318,6 +9362,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (batch.timer) clearTimeout(batch.timer);
     batch.timer = setTimeout(() => flushToastBatch(batchKey), TOAST_BATCH_WINDOW_MS);
   };
+  // A text box as drawn, in feet: its size follows its text, so it is measured, never stored.
+  const calloutFtBox = (c) => { const { w, h } = calloutLayout(c, calloutStyle(c), view.ppf); return calloutBoxBounds(c, { w: w / view.ppf, h: h / view.ppf }); };
+  const pickable = (box = null) => selectableRefs({ els, markups, measures, callouts, parcels }, { box, hidden: hiddenGroups, bboxOf: featBBox, calloutBox: calloutFtBox });
+  // Ctrl+A: everything the box select could catch, wherever it is on the plan.
+  const selectAllOnPlan = () => {
+    const all = pickable();
+    if (tool !== "select") selectTool("select");
+    setMulti(all); setSel(all.length === 1 ? measureSelRef(all[0]) : null);
+    setDrillId(null); setSelVtx(null); setSelOverlay(null);
+    if (!all.length) flashWarn("Nothing on the plan to select yet.");
+  };
   const onUp = (e) => {
     if (e.pointerType === "touch" && touchCountRef.current >= 2) return; // pinch owns a 2-finger gesture (B555)
     // NEW-2 — a gesture that ends inside the same frame as its last move still has that move
@@ -9328,7 +9383,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const d = drag.current;
     if (d && d.mode === "marquee") {
       // Crossing/touch box-select via the shared selection model (B569/B570) — one box-test for
-      // every workspace. Covers drawn elements, markups, and measurements; parcels keep their own
+      // every workspace, and one "what can be picked" list with Ctrl+A (`pickable`). Covers drawn elements, markups, measurements and text boxes / callouts; parcels keep their own
       // merge interaction (the sanctioned divergence). featBBox returns {x0,y0,x1,y1}, a box form
       // normBox understands. A degenerate (zero-travel) marquee is treated as "clear" (empty box).
       const end = d.b ?? marquee?.b ?? d.a; // d.b is written by the last move itself; React state can lag a fast release
@@ -9339,11 +9394,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
          screen) and WRONG for hiding: dragging a box over a plan whose markups are hidden would
          hand back a selection of invisible objects, and the next Delete would take them. Hiding is
          a statement about what he is working on, so it scopes the gesture too. */
-      const picked = [
-        ...pickInMarquee(els, box, { bboxOf: featBBox, refOf: (el) => ({ kind: "el", id: el.id }), filter: (el) => !el.attachedTo && !el.dogEar && !elHidden(hiddenGroups, el) }),
-        ...(isHidden(hiddenGroups, "markups") ? [] : pickInMarquee(markups, box, { bboxOf: featBBox, refOf: (m) => ({ kind: "markup", id: m.id }) })),
-        ...(isHidden(hiddenGroups, "measures") ? [] : pickInMarquee(measures, box, { bboxOf: featBBox, refOf: (m) => ({ kind: "measure", id: m.id }) })),
-      ];
+      const picked = pickable(box);
       setMulti(picked);
       // A lone pick becomes the single `sel`; a measure must use its INDEX form (B569 — else its
       // delete/highlight/vertex-edit, all keyed on sel.i, silently no-op).
@@ -9353,7 +9404,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       try { svgRef.current.releasePointerCapture(e.pointerId); } catch (_) {}
       return;
     }
-    if (d && d.mode === "groupMove") { drag.current = null; flushElems(); try { svgRef.current.releasePointerCapture(e.pointerId); } catch (_) {} return; }
+    if (d && (d.mode === "groupMove" || d.mode === "groupHeld")) { drag.current = null; flushElems(); try { svgRef.current.releasePointerCapture(e.pointerId); } catch (_) {} return; }
     if (d && d.mode === "mkDraw" && mkRect) {
       const { a, b, kind } = mkRect;
       const minFt = 3 / view.ppf; // a deliberate ~3px drag, regardless of zoom — feet-based mins silently dropped real markups when zoomed in (B30)
@@ -11212,7 +11263,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setDrillId(null);
       return;
     }
-    if (multi.length > 1 && inMulti("el", id)) { startGroupMove(e); return; } // drag a member → move the current selection as a unit
+    if (multi.length > 1 && inMulti("el", id)) { startGroupMove(e, null, !!el.locked); return; } // drag a member → move the current selection as a unit
     // Persistent group (B261): a single click selects & moves the WHOLE group as one
     // unit — unless we've drilled into this exact member (double-click) to edit it in place.
     if (el.groupId && drillId !== id) {
@@ -22612,7 +22663,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       const o = m.kind === "measure" ? measures.find((x) => x.id === m.id)
                         : m.kind === "callout" ? callouts.find((x) => x.id === m.id)
                           : parcels.find((x) => x.id === m.id);
-                      const bb = o && (m.kind === "callout" ? clipboardBBox([{ kind: "callout", obj: o }], featBBox) : featBBox(o));
+                      const bb = o && (m.kind === "callout" ? unionBox(clipboardBBox([{ kind: "callout", obj: o }], featBBox), calloutFtBox(o)) : featBBox(o)); // a text box as drawn, not just its middle
                       if (!bb) return null;
                       const p0 = f2p({ x: bb.x0, y: bb.y0 }), p1 = f2p({ x: bb.x1, y: bb.y1 });
                       return <SelectionChrome key={`ms${m.kind}${m.id}`} x={Math.min(p0.x, p1.x) - 2} y={Math.min(p0.y, p1.y) - 2} w={Math.abs(p1.x - p0.x) + 4} h={Math.abs(p1.y - p0.y) + 4} casing={PAL.selCasing} line={PAL.selLine} grips />;
