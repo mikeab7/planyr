@@ -60,6 +60,7 @@ export const FIXTURE_FILES = {
    * polygon-cropped, knocked-out sheet overlay. The fixture the paste → move → resize edit-cycle
    * harness (perf-edit-cycle.mjs) drives. */
   goose2: "goose-creek-phase2-1-2m.json",
+  pii: "goose-creek-pii-walmart.json",
 };
 
 /** Resolve a short name (or a bare filename) to a parsed fixture. Throws NAMING the options,
