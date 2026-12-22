@@ -575,3 +575,23 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
 
 /** a trim's ring list as one SVG path `d`, mapping local feet → px with `toPx` */
 export const ringsPathD = (rings, toPx) => (rings || []).map((r) => r.map((p, i) => { const q = toPx(p); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + "Z").join("");
+
+/* PROTOTYPE — a field's trim with the entrance islands planted (or a plain field turned into one) */
+export function withIslands(el, settings, trim, ent) {
+  if (!trim && !ent.islands.length) return null;
+  const lay = stallFieldLayout(el, settings), rect = rectRing(0, 0, el.w, el.h);
+  const base = trim || { roadIds: [], bufferPaths: [], lot: [rect], paved: [rect], islands: [], islandTrees: [], lines: lay.aisles.map((a) => [{ x: 0, y: (a.y0 + a.y1) / 2 }, { x: el.w, y: (a.y0 + a.y1) / 2 }]) };
+  let isl = base.islands.map(toPath), trees = [...(base.islandTrees || [])];
+  if (!trim) {                                                    // the field's own manual islands, drawn by the trim path instead: joined, round-nosed
+    const byK = new Map();
+    lay.cells.filter((c) => c.island).forEach((c) => { trees.push(c); const blk = [...byK.values()].find((q) => q.x0 === c.x0 && Math.abs(q.y1 - c.y0) < 0.01); if (blk) blk.y1 = c.y1; else byK.set(`${c.band}:${c.k}`, { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 }); });
+    for (const b of byK.values()) { const p = [toPath(rectRing(b.x0, b.y0, b.x1, b.y1))]; const q = Math.min(4.6, (b.x1 - b.x0) / 2 - 0.4); isl.push(...grow(grow(p, -q), q)); }
+  }
+  const entP = ent.islands.map((r) => { const q = toPath(r); return ClipperLib.Clipper.Orientation(q) ? q : q.reverse(); });
+  const inEnt = (c) => ent.islands.some((r) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, [r]));
+  trees = [...trees.filter((c) => !inEnt(c)), ...ent.islandTrees];
+  const ex = ent.islands.length ? grow(entP, 0.6) : [];
+  const islP = clean(union(minus(union(isl), ex), entP));
+  const lotP = base.lot.map(toPath), pavedP = clean(minus(lotP, islP));
+  return { ...base, islands: islP.map(fromPath), paved: pavedP.map(fromPath), islandTrees: trees, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP) };
+}
