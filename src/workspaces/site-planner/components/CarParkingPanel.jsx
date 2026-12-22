@@ -7,13 +7,13 @@ import Collapse from "./Collapse.jsx";
 import { ROAD_SELECT_STYLE } from "./PropFields.jsx";
 import { ParkConnectRows } from "./ParkConnectRows.jsx";
 import { MAX_DIM } from "../lib/plannerConstants.js";
-import { Row, Head, Box, ParkingStats, PANEL_VALUE_W, unitStyle, linkBtn } from "./parkingPanelParts.jsx";
+import { Row, Head, Box, ParkingStats, SetbackRow, PANEL_VALUE_W, unitStyle, linkBtn } from "./parkingPanelParts.jsx";
 
 /* CarParkingPanel — the ONE Properties body for a rectangular car parking lot (owner, 2026-12-22, artifact "Car parking
  * panel: top three numbers", round 3, "ship everything else"; constraint #82). Same layout as TrailerPanel:
  *
  *   Stalls · Area · Rows (shared ParkingStats; Rows is the − n + counter, so there is no "Stall rows" line below) ·
- *   STALLS (Stall depth, Stall width, Drive aisle, the near-edge Stalls | Aisle switch, Islands) · OVERALL (Length,
+ *   STALLS (Stall depth, Stall width, Drive aisle, Setback from road, the near-edge Stalls | Aisle switch, Islands) · OVERALL (Length,
  *   Width, Rotation, with ° OUTSIDE the box like ft) · GRADE (folded, Slope) · APPEARANCE · Pin / Split rows / Delete.
  *
  * Gone on purpose: the "Module" line, the "Stall rows" line, the basis line + "Standards ↗" (a ⚙ beside ✕ replaces
@@ -32,7 +32,7 @@ const checkLabel = { display: "flex", alignItems: "center", gap: SPACE.sm, fontS
 
 export const ISLAND_KIND_LABEL = { spacing: ["Most stalls in a run", ""], perRow: ["Islands per row", ""], percent: ["Islands as % of lot", "%"] };
 
-export function CarParkingPanel({ stats, stalls, nearEdge, islands, connect, overall, grade, appearance, footer }) {
+export function CarParkingPanel({ stats, stalls, nearEdge, islands, connect, setback, overall, grade, appearance, footer }) {
   const isl = islands;
   const islLab = isl.kind !== "none" ? ISLAND_KIND_LABEL[isl.kind] : null;
   return (
@@ -40,7 +40,7 @@ export function CarParkingPanel({ stats, stalls, nearEdge, islands, connect, ove
       <ParkingStats countLabel="Stalls" count={stats.count} areaSf={stats.areaSf}
         rows={stats.rows} minRows={stats.minRows ?? 1} onRows={stats.onRows} testidPrefix="park" />
 
-      <Head section="stalls" right={<button type="button" style={linkBtn} title="Make this lot's stall depth, stall width, drive aisle, row ends and cross aisles the plan standard for new parking" onClick={stalls.onSetStandard}>Set as standard</button>}>Stalls</Head>
+      <Head section="stalls" right={<button type="button" style={linkBtn} title="Make this lot's stall depth, stall width, drive aisle, road setback, row ends and cross aisles the plan standard for new parking" onClick={stalls.onSetStandard}>Set as standard</button>}>Stalls</Head>
       <Row name="Stall depth" unit="ft" testid="stall-depth">
         <Box testid="park-stall-depth" ariaLabel="Stall depth" value={stalls.stallDepth} min={8} max={60} step={1} coarse={5} onCommit={stalls.onStallDepth} />
       </Row>
@@ -50,6 +50,7 @@ export function CarParkingPanel({ stats, stalls, nearEdge, islands, connect, ove
       <Row name="Drive aisle" unit="ft" testid="drive-aisle">
         <Box testid="park-drive-aisle" ariaLabel="Drive aisle" value={stalls.aisle} min={0} max={80} step={1} coarse={5} onCommit={stalls.onAisle} />
       </Row>
+      <SetbackRow {...setback} />
       <Row name={nearEdge.label} testid="near-edge" title={nearEdge.title}>
         <SegmentedControl aria-label={nearEdge.label} data-testid="park-near-edge" value={nearEdge.flipped ? "aisle" : "stalls"} onChange={(k) => nearEdge.onChange(k === "aisle")}
           accent="var(--surface-selected)" onAccent="var(--text-primary)"

@@ -10,7 +10,7 @@
  * WHAT THIS DECIDES, so nobody re-derives it:
  *   • WHICH ROADS TRIM. A centerline road whose ends are both away from the field (an end on / in the field is a drive JUNCTION — parkingApproach's corridors
  *     own that, and a driveway into the lot is its way in, never trimmed against) and whose KEEP-OUT reaches a stall. The keep-out is the road's pavement,
- *     joined with its right-of-way band when one is designated, grown by the plan's PARKING SETBACK (`parkSetbackFor`, below). A road with a setback trims
+ *     joined with its right-of-way band when one is designated, grown by the lot's PARKING SETBACK (`parkSetbackFor`, below). A road with a setback trims
  *     any field whose stalls fall inside it, even one it only runs alongside ("parking should never really be like right against the roads"). A road with
  *     none (an internal auto drive aisle) trims only when it really CUTS the field — covers more than TRIM_CUT_FRACTION (15%, the old through-road rule)
  *     of a stall — and a skim leaves the field byte-for-byte what it was.
@@ -66,13 +66,26 @@ const rad = (d) => (d * Math.PI) / 180;
 
 /* PARKING SETBACK FROM A ROAD (owner, 2026-11-24: "parking should never really be like right against the roads … you would have overhang";
  * 2026-11-25: "we don't even need multiple road types. We can just say keep parking 5 feet off of roads … a plan-wide setting. I don't want to
- * introduce too much complexity"). ONE plan-wide number, `settings.parkSetbackFt` (Standards → Roads, "Parking off road"), default 5 ft,
+ * introduce too much complexity"). ONE plan-wide number, `settings.parkSetbackFt` (Standards → Parking, "Setback from roads"), default 5 ft,
  * the same for every road: the planted strip between a road (its ROW line when one is set, else its back of curb) and the first stall. 0 = stalls may
- * come right up to the curb. No per-road or per-class value (both were built 2026-11-24 and retired the next day at his word). */
+ * come right up to the curb. No per-road or per-class value (both were built 2026-11-24 and retired the next day at his word).
+ * A LOT may carry its own number (owner, 2026-12-22: "I should be able to edit that more. And it should be like an input"): `el.cfg.parkSetbackFt`, typed in
+ * the lot's own panel. Absent = the lot follows the plan's number. It is the lot's answer to every road beside it, never one road's. */
 export const PARK_SETBACK_DEFAULT_FT = 5;
-export function parkSetbackFor(_road, settings) {
-  const v = settings && settings.parkSetbackFt != null && settings.parkSetbackFt !== "" ? +settings.parkSetbackFt : NaN;
-  return Number.isFinite(v) && v >= 0 ? v : PARK_SETBACK_DEFAULT_FT;
+export const PARK_SETBACK_MAX_FT = 500;
+const setbackIn = (o) => { const v = o && o.parkSetbackFt != null && o.parkSetbackFt !== "" ? +o.parkSetbackFt : NaN; return Number.isFinite(v) && v >= 0 ? v : null; };
+/** the lot's own number, or null when it follows the plan's */
+export const ownParkSetback = (el) => setbackIn(el && el.cfg);
+export function parkSetbackFor(el, settings) {
+  return ownParkSetback(el) ?? setbackIn(settings) ?? PARK_SETBACK_DEFAULT_FT;
+}
+/** `els` with the lots in `ids` given their own setback; `ft` null = back to the plan's number (the key goes away) */
+export function withParkSetback(els, ids, ft) {
+  return els.map((x) => {
+    if (!ids.has(x.id) || (x.type !== "parking" && x.type !== "trailer")) return x;
+    const { parkSetbackFt: _own, ...cfg } = x.cfg || {};
+    return { ...x, cfg: ft == null ? cfg : { ...cfg, parkSetbackFt: ft } };
+  });
 }
 
 /** a rect car-parking or trailer-parking field (a free-drawn ring has no stall layout) */
@@ -285,7 +298,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
   const cellPath = (c) => toPath(rectRing(c.x0, c.y0, c.x1, c.y1));
   const cellArea = (c) => (c.x1 - c.x0) * (c.y1 - c.y0) || 1;
 
-  const keepOuts = [];
+  const keepOuts = [], back = parkSetbackFor(el, settings);
   const touched = new Set();
   for (const r of roads || []) {
     if (!r || r.type !== "road" || !Array.isArray(r.pts) || r.pts.length < 2 || r.attachedTo) continue;
@@ -296,9 +309,7 @@ export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
     const rings = [strip, ...(row && row.length >= 3 ? [row] : [])].map((ring) => ring.map((p) => f.toLocal(p)));
     const xs = rings.flat().map((p) => p.x), ys = rings.flat().map((p) => p.y);
     const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
-    const pad = parkSetbackFor(r, settings);
-    if (bx1 + pad <= 0 || bx0 - pad >= w || by1 + pad <= 0 || by0 - pad >= h) continue;
-    const back = parkSetbackFor(r, settings);
+    if (bx1 + back <= 0 || bx0 - back >= w || by1 + back <= 0 || by0 - back >= h) continue;
     const kp0 = union(rings.map(toPath));
     const kp = back > 0 ? grow(kp0, back) : kp0;                   // the keep-out: pavement (+ ROW) + the road's parking setback
     let cuts = false;

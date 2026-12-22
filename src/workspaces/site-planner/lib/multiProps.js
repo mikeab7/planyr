@@ -13,6 +13,7 @@
  * landscape buffers and relabels, exactly as a single edit does. ONE undo frame is the planner's job
  * (`runBulk` in SitePlanner collapses the pushHistory calls of one bulk edit into one).
  */
+import { parkSetbackFor, PARK_SETBACK_MAX_FT } from "./parkingRoadTrim.js";
 import { footprintAxes, footprintDepth, footprintLength } from "./dockZones.js";
 
 const sig = (v) => (v == null ? null : typeof v === "number" ? Math.round(v * 1000) / 1000 : v);
@@ -67,10 +68,14 @@ const ROAD = [
   num("roadWidth", "Road width", "ft", { min: 1, max: 5000, step: 1, coarse: 10, applies: () => true, read: (el, ctx) => Math.round(ctx.roadTravel(el)), write: (ops, el, v) => ops.setRoadTravel(el, v) }),
 ];
 
+// The lot's own keep-back from the roads beside it (lib/parkingRoadTrim.js); a lot without one reads the plan's number.
+const ROAD_SETBACK = num("roadSetback", "Setback from road", "ft", { min: 0, max: PARK_SETBACK_MAX_FT, step: 1, coarse: 5, read: (el, ctx) => parkSetbackFor(el, ctx.cfgOf(el)), write: (ops, el, v) => ops.setParkSetback(el, v) });
+
 const PARKING = [
   WIDTH,
   num("stallDepth", "Stall depth", "ft", { min: 8, max: 60, step: 1, coarse: 2, read: (el, ctx) => ctx.cfgOf(el).stallDepth, write: (ops, el, v) => ops.setParkCfg(el, { stallDepth: v }) }),
   num("aisle", "Drive aisle", "ft", { min: 8, max: 80, step: 1, coarse: 2, read: (el, ctx) => ctx.cfgOf(el).aisle, write: (ops, el, v) => ops.setParkCfg(el, { aisle: v }) }),
+  ROAD_SETBACK,
   ROTATION,
 ];
 
@@ -91,6 +96,7 @@ const TRAILER = [
   num("trailerRows", "Rows", "", { min: 1, max: 12, step: 1, coarse: 1,
     read: (el, ctx) => { const sh = shapeOf(el, ctx); return sh ? sh.rows : undefined; },
     write: (ops, el, v) => ops.setTrailerShape && ops.setTrailerShape(el, { rows: v }) }),
+  ROAD_SETBACK,
   { id: "labelShown", label: "Label", kind: "toggle", applies: () => true, onText: "Shown on the plan", offText: "Hidden", read: (el) => !el.labelHidden,
     write: (ops, el, v) => { if (!el.labelHidden !== !!v) ops.toggleLabel(el.id); } },
   ROTATION,

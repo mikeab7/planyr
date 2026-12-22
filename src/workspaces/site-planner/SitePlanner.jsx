@@ -363,6 +363,7 @@ import { trailerLabelHalo, trailerRowPaint } from "./lib/trailerLabelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
 import { roadHandlePoints, roadHandlePoint, cornerForHandle } from "./lib/roadHandlePoints.js";
+import { parkSetbackFor, ownParkSetback, withParkSetback } from "./lib/parkingRoadTrim.js";
 import { islandSpec, islandAreaOf, islandCountOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
@@ -16919,6 +16920,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return side ? repackFlushBeyond(relayoutWallKids(next, host), host, side) : next;
     });
   };
+  // A lot's own setback from the roads beside it (lib/parkingRoadTrim.js); null = follow the plan's number. A SPLIT lot is one lot, so every row of it is written.
+  const lotIdsOf = (el) => { const J = joinSplitFields(els, settings), run = J.runs.get(J.fieldOf.get(el.id)); return new Set(run ? run.members.map((m) => m.id) : [el.id]); };
+  const setParkSetback = (el, ft) => { pushHistory(); const ids = lotIdsOf(el); setEls((a) => withParkSetback(a, ids, ft)); };
+  const setbackProps = (el) => ({ value: parkSetbackFor(el, settings), standard: parkSetbackFor(null, settings), own: ownParkSetback(el) != null, onCommit: (n) => setParkSetback(el, n), onStandard: () => setParkSetback(el, null) });
   // Per-element curb width (NEW-3): default 6" (0.5′) or a heavier 12" (1.0′) curb
   // for trailer-tire/dolly abuse. The property lives globally on any band; only
   // trailer parking surfaces the control for now.
@@ -19827,6 +19832,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     patch: (el, patch) => setEls((a) => a.map((x) => (x.id === el.id ? { ...x, ...patch } : x))),
     setRoadTravel: (el, v) => setRoadTravel(el, v),
     setParkCfg: (el, patch) => setParkCfg(el, patch),
+    setParkSetback: (el, v) => setParkSetback(el, v),
     setTrailerSpec: (id, key, v) => setTrailerSpec(id, key, v),
     setTrailerShape: (el, change) => setTrailerShape(el, change),
     toggleLabel: (id) => toggleElLabel(id),
@@ -24791,8 +24797,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           onStallW: (n) => setParkCfg(selEl, { stallW: n }),
                           onAisle: (n) => setParkCfg(selEl, { aisle: n }),
                           onSetStandard: () => {
-                            setSettings((st) => ({ ...st, stallW: pc.stallW, stallDepth: pc.stallDepth, aisle: pc.aisle, ...(conn ? { parkConnect: conn } : {}) }));
-                            flashWarn(conn ? "Saved to Standards — new parking starts with this stall width, depth & aisle, row ends and cross aisles." : "Saved to Standards — new parking starts with this stall width, depth & aisle.", 4000);
+                            setSettings((st) => ({ ...st, stallW: pc.stallW, stallDepth: pc.stallDepth, aisle: pc.aisle, parkSetbackFt: parkSetbackFor(selEl, st), ...(conn ? { parkConnect: conn } : {}) }));
+                            flashWarn(conn ? "Saved to Standards — new parking starts with this stall width, depth & aisle, road setback, row ends and cross aisles." : "Saved to Standards — new parking starts with this stall width, depth & aisle and road setback.", 4000);
                           },
                         }}
                         nearEdge={{
@@ -24826,6 +24832,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                             onApply: () => writeConnect({ ...CONNECT_DEFAULT }),
                           } : null,
                         }}
+                        setback={setbackProps(selEl)}
                         overall={{
                           length: selEl.w, width: selEl.h,
                           onLength: (n) => resizeSelEl({ w: n }),
@@ -24951,6 +24958,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           onLane: (n) => setTrailerShape(selEl, { lane: n }),
                           onRows: (n) => setTrailerShape(selEl, { rows: n }),
                         }}
+                        setback={setbackProps(selEl)}
                         overall={{
                           length: curLen,
                           maxLength: chain ? (i === 1 && !selEl.alongPast ? faceLen : undefined) : undefined,
