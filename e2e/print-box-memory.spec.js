@@ -20,7 +20,7 @@ async function loadPlan(page, memo = null) {
   await page.goto("/#/site");
   if (!(await canvas(page).isVisible().catch(() => false))) await page.getByText("Goose Creek", { exact: true }).first().click();
   await expect(canvas(page)).toBeVisible();
-  await expect.poll(async () => page.locator("[data-el-id]").count(), { timeout: 20_000 }).toBeGreaterThan(10);
+  await expect.poll(async () => page.locator("[data-el-id]").count(), { timeout: 20_000 }).toBeGreaterThan(10); // el-tier: readiness gate only
   await page.waitForTimeout(1000);
 }
 async function openFrame(page) {
