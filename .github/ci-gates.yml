@@ -363,7 +363,7 @@ jobs:
       # real interaction regression can no longer merge silently, closing the gap the reliability
       # brief exists to close. Deliberately narrow: the full Playwright e2e suite (playwright.config.js,
       # e2e.yml) stays OUT of the required build on purpose (see the Signature-budget gate's own
-      # comment above) — this is not that suite, it is two already-proven-reliable specs
+      # comment above) — this is not that suite, it is a few already-proven-reliable specs
       # (playwright.critical.config.js / e2e/critical-contracts.json name exactly which, and why).
       # Reuses the same preview server and Chromium install every gate above this one already paid
       # for. No signed-in dependency — both contracts run fully logged out.

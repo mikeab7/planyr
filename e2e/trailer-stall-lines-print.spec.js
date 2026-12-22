@@ -41,3 +41,24 @@ test("trailer stall lines go front to back on screen and in print, close in and 
   const big = await stallInkOfSvg(page, await printedSheetSvg(page, { paper: "tabloid", orient: "portrait" }), SCENE_ROWS);
   expect(big, "zoomed out: 11x17 portrait sheet").toEqual(full);
 });
+
+/* B2671446 — with "Flatten markups" off each object is its own annotation, painted in list order. A truck court showing its red dimension was listed at the
+ * DIMENSION's place (the last pass), so it printed over the trailer row beside it and the "barely there" line (constraint #73) came out full weight. */
+test("editable PDF: a truck court with a dimension is written before the trailer row above it, its dimension after both", async ({ page }) => {
+  test.setTimeout(60_000);
+  await armPlannerHooks(page);
+  await page.addInitScript(([id, rec]) => {
+    localStorage.setItem("planarfit:sites:v1", JSON.stringify({ [id]: rec }));
+    localStorage.setItem("planarfit:currentSite:v1", id);
+  }, [ID, scenePlan(ID)]);
+  await page.goto(`/#/project/${ID}/site`);
+  await expect(page.locator('[data-el-id="Tfree"]').first()).toBeAttached({ timeout: 30_000 });
+  await page.waitForTimeout(800);
+  const names = await page.evaluate(async () => (await window.__plannerExportComposed()).annots.map((a) => a.nm));
+  const at = (nm) => names.indexOf(nm);
+  for (const tag of ["0", "0up", "37", "90", "180", "270", "two", "deep", "bk"]) {
+    expect(at(`planyr-element-C${tag}`), `court ${tag} is lifted`).toBeGreaterThanOrEqual(0);
+    expect(at(`planyr-element-T${tag}`), `row ${tag} paints over its court`).toBeGreaterThan(at(`planyr-element-C${tag}`));
+  }
+  expect(at("planyr-dimension-C0"), "the court prints its dimension (else this test proves nothing), above the row").toBeGreaterThan(at("planyr-element-T0"));
+});

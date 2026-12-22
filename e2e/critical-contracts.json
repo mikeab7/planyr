@@ -54,6 +54,12 @@
       "file": "e2e/inspector-key-scope.spec.js",
       "item": "B1857905",
       "why": "a keystroke typed into an inspector field must never delete the plan; owner-reported and reproduced on his real rows (FM 359 / Concept A)."
+    },
+    {
+      "id": "REL-10-print-trailer-stalls",
+      "file": "e2e/trailer-stall-lines-print.spec.js",
+      "item": "B2671445",
+      "why": "the printed sheet must draw trailer stall lines front to back and stack truck courts under trailer rows, as the canvas does; owner-reported on an exhibit he had already printed (2026-12-22). Logged out, 8 local repeats, 0 flakes."
     }
   ]
 }

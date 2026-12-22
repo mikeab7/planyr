@@ -262,7 +262,7 @@ export function extractMarkupAnnotations(clone, ctx) {
   const groupOfEl = new Map(); // element id → group key
   for (const e of els) if (isBuilding(e)) { const bumps = bumpOutsOf(els, e); if (bumps.length) { groupOfEl.set(String(e.id), `b:${e.id}`); for (const b of bumps) groupOfEl.set(String(b.id), `b:${e.id}`); } }
 
-  const all = Array.from(clone.querySelectorAll("[data-feature],[data-overlay-id],[data-gis-front-band],[data-label-for],[data-road-cluster],[data-dock-marks]"));
+  const all = Array.from(clone.querySelectorAll("[data-feature],[data-overlay-id],[data-gis-front-band],[data-label-for],[data-road-cluster],[data-dock-marks],[data-el-dim-pass]"));
   // a road network: every road id in one `data-road-cluster` shares a group
   for (const n of all) {
     const rc = n.getAttribute("data-road-cluster");
@@ -295,6 +295,9 @@ export function extractMarkupAnnotations(clone, ctx) {
     // Dock door wall marks (constraint #70) paint after the whole site so the truck court never covers them: their own
     // "Dock doors" annotation, above the elements, never a member of the building (that would straddle the court).
     if (node.getAttribute("data-dock-marks") != null) { if (!inFeature(node)) stack.push({ node, fam: "dock", id: node.getAttribute("data-dock-marks"), annot: true, members: [node] }); continue; }
+    /* An element's red dimension is its own late pass (ElDimNode) under the element's feature key. It is NOT a stacking member of the element: counted as one,
+       it dragged the whole truck court up to the dimension's place, so the court painted over the trailer row beside it. Its own annotation, on top as on screen. */
+    if (node.getAttribute("data-el-dim-pass") != null) { if (!inFeature(node)) stack.push({ node, fam: "dim", id: node.getAttribute("data-el-dim-pass"), annot: true, members: [node] }); continue; }
     const rc = node.getAttribute("data-road-cluster");
     if (rc != null) { const ids = rc.split(",").filter(Boolean); if (ids.length && elById.has(ids[0])) { const e = elEntry(groupKey(ids[0]), ids[0]); e.members.push(node); ids.forEach((x) => e.ids.add(x)); } continue; }
     if (node.getAttribute("data-feature") == null) { if (!inFeature(node)) stack.push({ node, content: "reference" }); continue; }
@@ -415,6 +418,12 @@ export function extractMarkupAnnotations(clone, ctx) {
       const tree = domToTree(node, { measureText, patterns, root: clone });
       node.parentNode.removeChild(node);
       if (tree) descriptors.push({ family: "dock-doors", id, kind: "dock-doors", tree, meta: { subject: "Dock doors" } });
+      continue;
+    }
+    if (fam === "dim") {
+      const tree = domToTree(node, { measureText, patterns, root: clone });
+      node.parentNode.removeChild(node);
+      if (tree) descriptors.push({ family: "dimension", id, kind: "dimension", tree, meta: { subject: `${elementSubject(elById.get(id))} dimension` } });
       continue;
     }
     if (fam === "markup") {
