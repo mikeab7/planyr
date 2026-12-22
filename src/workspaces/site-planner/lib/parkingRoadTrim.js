@@ -49,7 +49,10 @@ import { designatedRowFt, rowMarginFt } from "./roadCrossSection.js";
 
 export const TRIM_CUT_FRACTION = 0.15;    // a road "cuts" a field once it covers more than this of some stall (the old through-road removal rule)
 export const TRIM_TOUCH_FRACTION = 0.02;  // once it cuts, a stall it covers more than this of is dropped (whole stalls only)
-export const DRIVE_TOUCH_SQFT = 0.01;     // under the drive along the road, a stall reaching into the drive by more than this (a rounding sliver) is dropped
+export const DRIVE_TOUCH_SQFT = 0.01;     // under the drive along the road, a stall reaching into the drive's clear zone by more than this (a rounding sliver) is dropped
+export const DRIVE_LOOP = true;           // the drive loops into the outer aisle / a cross aisle instead of running off the field (owner 2026-12-22)
+export const DRIVE_CLEAR_FT = 0;          // a clear zone beyond the drive (tried 3 ft 2026-12-22; the owner rejected the stalls it cost)
+export const DRIVE_MIN_RUN = 1;           // under the drive trim a group of whole, reachable stalls is kept however short
 export const MIN_AISLE_GAP_FT = 10;       // a stretch of the field's depth no stall row covers, at least this deep, is a drive aisle (as parkingApproach.aislesOf)
 export const MIN_RUN_CAR = 3;             // a trim-broken car row keeps a run only of at least this many stalls
 export const MIN_RUN_TRAILER = 2;         // …a trailer row, this many trailers
@@ -429,9 +432,48 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   if (!(A > 0)) return null;
   const key = (c) => `${c.band}:${c.k}`;
   const cellPath = (c) => toPath(rectRing(c.x0, c.y0, c.x1, c.y1));
-  const reachP = grow(bufferPaths, A);                                   // the keep-out plus the drive
-  const driveAll = clean(meet(minus(reachP, bufferPaths), openP));       // the drive band, on this side of the road only
-  const reachRings = reachP.map(fromPath);
+  const driveBand = clean(meet(minus(grow(bufferPaths, A), bufferPaths), openP));   // the drive band, on this side of the road only
+  /* LOOP (owner 2026-12-22): the drive is the lot's own circulation, so it never runs off into a dead end. Where it reaches a SIDE of the field (parallel
+   * to the aisles) it turns into the outermost aisle there and stops at that aisle's outer edge; where it reaches an END of the field (across the aisles)
+   * it turns along that end as a cross aisle through to the last aisle. */
+  const dpts = driveBand.flatMap((q) => fromPath(q));
+  const ays = lay.aisles.map((a) => [a.y0, a.y1]);
+  const yMinA = Math.min(...ays.map((a) => a[0])), yMaxA = Math.max(...ays.map((a) => a[1]));
+  let driveCut = driveBand;
+  const crossP = [];
+  const ac = (a) => (a.y0 + a.y1) / 2;
+  const aLo = lay.aisles.find((a) => a.y0 === yMinA), aHi = lay.aisles.find((a) => a.y1 === yMaxA);
+  // where the striping turns a corner: the drive's centre line meets the merged aisle's / the cross aisle's centre line at one point (owner 2026-12-22:
+  // "the striping should join")
+  const corners = { aisles: new Set(), driveClip: [toPath(rectRing(-1e4, -1e4, w + 1e4, h + 1e4))], cross: [] };
+  if (DRIVE_LOOP && ays.length) {
+    if (dpts.some((q) => q.y < 0.5)) { driveCut = meet(driveCut, [toPath(rectRing(-1e4, yMinA, w + 1e4, h + 1e4))]); corners.aisles.add(aLo); corners.driveClip = meet(corners.driveClip, [toPath(rectRing(-1e4, ac(aLo), w + 1e4, h + 1e4))]); }
+    if (dpts.some((q) => q.y > h - 0.5)) { driveCut = meet(driveCut, [toPath(rectRing(-1e4, -1e4, w + 1e4, yMaxA))]); corners.aisles.add(aHi); corners.driveClip = meet(corners.driveClip, [toPath(rectRing(-1e4, -1e4, w + 1e4, ac(aHi)))]); }
+    // the END the drive reaches is read after the side cut, so a sliver of drive running along a side never counts as reaching an end
+    const cutPts = clean(driveCut).flatMap((q) => fromPath(q));
+    for (const [end, x0, x1] of [[(q) => q.x < 0.5, 0, A], [(q) => q.x > w - 0.5, w - A, w]]) {
+      const at = cutPts.filter(end);
+      if (!at.length || at.some((q) => q.y < 0.5 || q.y > h - 0.5)) continue;   // it reaches the end AT a corner: the side merge already joins it
+      const cy0 = Math.min(...at.map((q) => q.y)), cy1 = Math.max(...at.map((q) => q.y));
+      // its inner edge snaps out to the stall grid, so no sliver of planting is left between the last whole stall and the cross aisle
+      const hit = lay.cells.filter((c) => c.x1 > x0 + 0.01 && c.x0 < x1 - 0.01);
+      const a0 = x0 === 0 ? 0 : Math.min(x0, ...hit.map((c) => c.x0)), a1 = x0 === 0 ? Math.max(x1, ...hit.map((c) => c.x1)) : w;
+      // it runs from the drive TOWARD THE STALLS (the side the road is not on), through to the last aisle there
+      const open = (y0, y1) => (y1 - y0 > 0.5 ? areaOf(meet(minus([toPath(rectRing(a0, y0, a1, y1))], union(bufferPaths, driveBand)), openP)) : 0);
+      const toHi = open(cy1, yMaxA) >= open(yMinA, cy0);
+      const far = toHi ? aHi : aLo, ylo = toHi ? cy0 : yMinA, yhi = toHi ? yMaxA : cy1;
+      if (open(ylo, yhi) < A * A) continue;                              // nothing on that side to serve
+      crossP.push(toPath(rectRing(a0, ylo, a1, yhi)));
+      const xm = (a0 + a1) / 2;
+      corners.aisles.add(far);
+      corners.cross.push({ xm, far, y0: toHi ? ylo : ac(far), y1: toHi ? ac(far) : yhi, keep: x0 === 0 ? [toPath(rectRing(xm, -1e4, w + 1e4, h + 1e4))] : [toPath(rectRing(-1e4, -1e4, xm, h + 1e4))] });
+      corners.driveClip = meet(corners.driveClip, corners.cross[corners.cross.length - 1].keep);
+    }
+  }
+  const driveAll = clean(meet(minus(union(clean(driveCut), crossP), bufferPaths), openP));
+  const reachP = union(bufferPaths, driveAll);                           // the keep-out plus the drive (and its cross aisle)
+  const clearP = DRIVE_CLEAR_FT > 0 ? grow(reachP, DRIVE_CLEAR_FT) : reachP;   // the drive's clear zone: no stall may reach into it
+  const reachRings = clearP.map(fromPath);
   const rx = reachRings.flat().map((p) => p.x), ry = reachRings.flat().map((p) => p.y);
   const bx0 = Math.min(...rx), bx1 = Math.max(...rx), by0 = Math.min(...ry), by1 = Math.max(...ry);
   const blocked = new Set(touched);
@@ -439,7 +481,9 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
     if (blocked.has(key(c)) || c.x1 <= bx0 || c.x0 >= bx1 || c.y1 <= by0 || c.y0 >= by1) continue;
     // ANY reach into the drive (or the keep-out) drops the stall: a stall whose striping runs into the collector drive is not a stall (owner 2026-12-21,
     // Goose Creek: "2 of the last parking spots shouldn't be parking spots … striping basically abutting … the collector aisle drive")
-    if (areaOf(meet([cellPath(c)], reachP)) > DRIVE_TOUCH_SQFT) blocked.add(key(c));
+    // Follow-up (owner 2026-12-22, "I still see this one"): a stall whose corner stops just short of the drive still leaves its stripe ending at the drive
+    // with a sliver of curb, so the clear zone is the drive plus DRIVE_CLEAR_FT; a run this leaves short is then planted by the min-run rule below.
+    if (areaOf(meet([cellPath(c)], clearP)) > DRIVE_TOUCH_SQFT) blocked.add(key(c));
   }
   // which drive pieces connect to a way in (an aisle run that reaches a field end), and which aisle runs reach a way in
   const { list: runs, step } = aisleRunsOf(lay, w, openRings, []);
@@ -448,17 +492,20 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
   const touchesPiece = (o, r, piece) => { const yc = (o.aisle.y0 + o.aisle.y1) / 2; return insideRings({ x: r.xa, y: yc }, piece) || insideRings({ x: r.xb, y: yc }, piece); };
   const live = drivePieces.filter((piece) => runs.some((o) => o.runs.some((r) => atEnd(r) && touchesPiece(o, r, piece))));
   for (const o of runs) for (const r of o.runs) r.ok = atEnd(r) || live.some((piece) => touchesPiece(o, r, piece));
+  const driveAllRings = driveAll.map(fromPath);
   const reachable = (c) => {
     const facing = runs.filter((o) => Math.abs(o.aisle.y0 - c.y1) < 0.01 || Math.abs(o.aisle.y1 - c.y0) < 0.01);
     if (!facing.length) return true;                                   // served from outside the field — not judged here
-    return facing.some((o) => o.runs.some((r) => r.ok && r.xa <= c.x0 + 0.01 && r.xb >= c.x1 - 0.01));
+    // a stall whose aisle-side edge opens straight onto the drive is reached from the drive (where the drive turns into the aisle)
+    const ontoDrive = (o) => { const y = o.aisle.y0 === c.y1 || Math.abs(o.aisle.y0 - c.y1) < 0.01 ? c.y1 + 0.5 : c.y0 - 0.5; return [c.x0 + 0.5, (c.x0 + c.x1) / 2, c.x1 - 0.5].every((x) => insideRings({ x, y }, driveAllRings)); };
+    return facing.some((o) => ontoDrive(o) || o.runs.some((r) => r.ok && r.xa <= c.x0 + 0.01 && r.xb >= c.x1 - 0.01));
   };
   const state = new Map();
   for (const c of lay.cells) {
     const onLot = insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings);
     state.set(key(c), c.island ? "manual" : blocked.has(key(c)) || !onLot || !reachable(c) ? "island" : "keep");
   }
-  const minRun = lay.kind === "car" ? MIN_RUN_CAR : MIN_RUN_TRAILER;
+  const minRun = DRIVE_MIN_RUN;                                         // under the drive every whole, reachable stall counts (owner 2026-12-22: "you're not being cost efficient")
   const byBand = new Map();
   for (const c of lay.cells) { if (!byBand.has(c.band)) byBand.set(c.band, []); byBand.get(c.band).push(c); }
   for (const cells of byBand.values()) {
@@ -498,13 +545,25 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched }) {
    * grown by a whole aisle (the keep-out plus the drive), so no aisle line enters the drive at all. */
   const aisleLineRings = clean(minus(pavedP, reachP)).map(fromPath);
   const lines = [];
-  for (const a of lay.aisles) { const yc = (a.y0 + a.y1) / 2; lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, aisleLineRings)); }
-  // the drive's centre line: the keep-out grown by half an aisle, kept only where it runs over the paved drive
+  /* …except where the drive TURNS INTO an aisle (the outermost aisle it merges with, and the last aisle the cross aisle reaches): there the lines are one
+   * road, so the aisle's line runs on to the drive's centre line / the cross aisle's centre line and they meet in a corner. */
+  const halfP = grow(bufferPaths, A / 2);
+  const cornerRings = (a) => {
+    let r = minus(pavedP, halfP);
+    for (const c of corners.cross) if (c.far === a) r = meet(r, c.keep);
+    return clean(r).map(fromPath);
+  };
+  for (const a of lay.aisles) { const yc = ac(a); lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, corners.aisles.has(a) ? cornerRings(a) : aisleLineRings)); }
+  // the drive's centre line: the keep-out grown by half an aisle, kept only where it runs over the paved drive, up to its corners
   const driveRings = driveP.map(fromPath);
-  for (const r of grow(bufferPaths, A / 2).map(fromPath)) {
+  const bendRings = clean(meet(driveP, corners.driveClip)).map(fromPath);
+  for (const r of halfP.map(fromPath)) {
     for (let i = 0; i < r.length; i++) {
-      for (const [a, b] of clipSegmentToRings(r[i], r[(i + 1) % r.length], driveRings)) lines.push(...clipSegmentToRings(a, b, paved));
+      for (const [a, b] of clipSegmentToRings(r[i], r[(i + 1) % r.length], bendRings)) lines.push(...clipSegmentToRings(a, b, paved));
     }
+  }
+  for (const c of corners.cross) {                                      // the cross aisle's centre line, from the drive's centre line to the last aisle's
+    lines.push(...clipSegmentToRings({ x: c.xm, y: c.y0 }, { x: c.xm, y: c.y1 }, clean(minus(pavedP, halfP)).map(fromPath)));
   }
   return {
     removed, crosses: [], drives: driveRings,
