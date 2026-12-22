@@ -365,6 +365,7 @@ import { roadHandlePoints, roadHandlePoint, cornerForHandle } from "./lib/roadHa
 import { islandSpec, islandAreaOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
+import { parcelAreaKey } from "./lib/parcelAreaKey.js";
 import { DOGEAR_W, DOGEAR_D, dogEarGeom, dogEarSize, sidewalkSpanForBumps, isDogEarSide, isFlushWallLayer, wallKidPerp, wallKidAlong, hostAxisExtents, bumpsOfHost, extentFieldsFor, sideParkStack, repackFlushLayers } from "./lib/dogEar.js";
 import { makeXSection, xsectionFromRoad, hasXSection, curbToCurbWidth, pavedWidth, designatedRowFt, rowWidth, designatedRowSides, withRowSide, withRowWidth, rowMarginFt } from "./lib/roadCrossSection.js";
 import { rowSideMinFt, rowSideCompass, signedOffsetFrom } from "./lib/roadRowBand.js";
@@ -2811,6 +2812,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const svgRef = useRef(null);
   useNoticeAnchor(svgRef); // floating banners centre on the drawing, not the window (owner, 2026-11-30)
   const drag = useRef(null);
+  const colourHold = useRef(false); // a native colour wheel is open: put the whole-plan autosave off until it closes (like a drag)
   /* Cursor convention (2026-10-20) — DURING A DRAG the cursor stays the drag's cursor for the whole gesture, even when the pointer
    * leaves the grip: while `drag.current` is live (and a button is down) one root-level override shows move / the grip's own resize
    * arrow / the rotate cursor / grabbing for a pan / crosshair for a draw. Cleared on every exit — pointerup, pointercancel, blur,
@@ -3215,7 +3217,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // Skip only the initial mount (whatever the state) — must run BEFORE the blank
     // check, or a fresh blank site keeps the flag and swallows its first real edit.
     if (firstSave.current) { firstSave.current = false; return; }
-    if (drag.current && deferSaveDecision(deferSaveSince.current, Date.now()) === "defer") {
+    if ((drag.current || colourHold.current) && deferSaveDecision(deferSaveSince.current, Date.now()) === "defer") {
       if (!deferSaveSince.current) deferSaveSince.current = Date.now();
       reconcileElems(true);
       setSaveStatus("saving");
@@ -3224,7 +3226,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         poll = setTimeout(() => {
           poll = null;
           if (deletedSelfRef.current) return;
-          if (drag.current && deferSaveDecision(deferSaveSince.current, Date.now()) === "defer") wait();
+          // A wheel whose input was unmounted (selection changed, panel closed) never fires its blur: no colour input has focus any more, so release the hold.
+          if (colourHold.current && !(document.activeElement && document.activeElement.type === "color")) colourHold.current = false;
+          if ((drag.current || colourHold.current) && deferSaveDecision(deferSaveSince.current, Date.now()) === "defer") wait();
           else setSaveTick((n) => n + 1);          // the gesture ended (or the deferral expired): run the ordinary save now
         }, GESTURE_SAVE_POLL_MS);
       };
@@ -12024,7 +12028,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // NEW-4(c) — both are pure functions of `parcels` and NOTHING else (ear-clip triangulation +
   // Sutherland-Hodgman per overlapping pair, O(n²), no memo inside lib/polyClip.js). They used to
   // re-run on every render, including every frame of a vertex drag that never touched a parcel.
-  const parcelOverlapPairs = useMemo(() => overlappingParcelPairs(parcels), [parcels]);
+  /* Michael 2026-12-22 (slow setback colour wheel): the area math reads only each parcel's id / active / outline / holes, so it is
+     keyed on THAT (lib/parcelAreaKey.js), not on the `parcels` array — a colour or weight edit makes a new array every input event
+     and used to re-run the plan's whole road / parking geometry (siteMetrics) each time. `parcelsForArea` keeps the first array
+     seen for a given key; same key, same answer. */
+  const parcelKey = useMemo(() => parcelAreaKey(parcels), [parcels]);
+  const parcelsForAreaRef = useRef({ key: null, list: parcels });
+  if (parcelsForAreaRef.current.key !== parcelKey) parcelsForAreaRef.current = { key: parcelKey, list: parcels };
+  const parcelsForArea = parcelsForAreaRef.current.list;
+  const parcelOverlapPairs = useMemo(() => overlappingParcelPairs(parcelsForArea), [parcelsForArea]);
   /* NEW (site-metrics-extraction) — the yield/impervious/coverage numbers are ONE pure function
      now (lib/siteMetrics.js), so a future module (e.g. a financial model) can read the exact same
      numbers this panel does. Previously only `siteSqft` was memoized here; the rest of this block
@@ -12032,7 +12044,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      on every render (including every pan/zoom frame). Memoizing the call cannot change any value —
      the dependency array is exactly the function's own parameter list — and stops that redundant
      work when nothing about the model or settings changed. */
-  const metrics = useMemo(() => siteMetrics(els, parcels, parcelOverlapPairs, settings), [els, parcels, parcelOverlapPairs, settings]);
+  const metrics = useMemo(() => siteMetrics(els, parcelsForArea, parcelOverlapPairs, settings), [els, parcelsForArea, parcelOverlapPairs, settings]);
   // `metrics.far` (floor-area ratio, lib/siteMetrics.js) is not yet surfaced in this panel — no UI
   // change is in scope here — but is available to any future consumer via the `metrics` object.
   // `paving` / `parkArea` / `trailArea` / `impervious` feed `cov`/`impPct`/`detPct` inside
@@ -20049,10 +20061,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * records exactly ONE entry, the one it settled on. `commit` is the caller's own end-of-session
    * hook (Standards uses it to promote the value to the account scope once, not per shade). */
   const livePick = (apply, hist = true, commit = null) => ({
-    onFocus: () => { commitPick(); pickSnapRef.current = false; },
+    onFocus: () => { commitPick(); pickSnapRef.current = false; colourHold.current = true; },
     onInput:  (e) => { if (hist && !pickSnapRef.current) { pushHistory(); pickSnapRef.current = true; } apply(e.target.value); notePick(e.target.value); },
     onChange: (e) => { if (hist && !pickSnapRef.current) { pushHistory(); pickSnapRef.current = true; } apply(e.target.value); notePick(e.target.value); },
-    onBlur:   (e) => { const v = e.target.value; commitPick(); if (commit) commit(v); },
+    onBlur:   (e) => { const v = e.target.value; colourHold.current = false; commitPick(); if (commit) commit(v); },
   });
   /* One color CONTROL = the current-colour chip, whose picker carries the palette, the recently
    * used colours and the "Custom…" wheel. `pick` drives that wheel; `onSwatch` is the discrete
@@ -20540,7 +20552,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       <section data-testid="parcel-style" style={{ borderTop: BORDER_1, paddingTop: 10, marginTop: 14 }}>
         <div style={{ fontSize: 10.5, color: PAL.muted, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700, marginBottom: 8 }}>Appearance</div>
         <ParcelStylePanel parcel={pc} workspace={userPrefs.parcelLook} themeHex={themeHex}
-          onEditDefault={editLookDefault} onEditParcel={editLookParcel} onBeginGesture={pushHistory}
+          onEditDefault={editLookDefault} onEditParcel={editLookParcel} onBeginGesture={pushHistory} onHold={(on) => { colourHold.current = on; }}
           onResetParcel={() => { pushHistory(); setSelParcel(parcelResetPatch()); }} />
         <PairedFieldHead left="Outline" right="Fill" />
         <PairedField label="Colour" left={<span />}
