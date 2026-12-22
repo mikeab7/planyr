@@ -101,6 +101,10 @@ test.describe("NEW-1 — File ▾ carries the Google Earth export", () => {
     expect(Number(m[1])).toBeLessThan(-90); // lon first
     expect(Number(m[2])).toBeGreaterThan(29); // then lat
     expect(text).toContain("Building 1");
+    // Constraint #88 — the site boundary is one heavy, bright yellow line (KML colour is aabbggrr).
+    expect(text).toMatch(/<name>Site boundary<\/name><styleUrl>#(s\d+)<\/styleUrl><LineString>/);
+    const sid = text.match(/<name>Site boundary<\/name><styleUrl>#(s\d+)</)[1];
+    expect(text).toMatch(new RegExp(`<Style id="${sid}"><LineStyle><color>ff00ffff</color><width>5</width>`));
     expect(await page.evaluate(() => window.__blobTypes)).toContain("application/vnd.google-earth.kmz");
     await expect(page.getByRole("button", { name: "Export PNG", exact: true })).toHaveCount(0); // menu closed after the pick
 

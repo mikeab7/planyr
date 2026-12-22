@@ -241,7 +241,7 @@ were split out of this file.
 <!--constraint:60-->
 60. **(2026-10-19/22, B2331664) Adding lots from the county NEVER auto-zooms, and county lot lines draw from FURTHER OUT, hiding only house-size lots** (`parcelWideLayer.js`, both surfaces, never a click-a-lot layer without `wide: true`; **addLotsOutlineZoom**).
 <!--constraint:61-->
-61. **(2026-11-24) An UNFILLED, UNHATCHED shape is clickable ONLY on its visible outline, and the click passes through to what is beneath** ("if something has no fill or hatch I shouldn't be able to click on it where fill / hatch would be, only on its visible part"). Any visible fill (however faint) or hatch keeps the interior clickable; hover and right-click follow the same rule; **locking no longer changes it** (supersedes the 2026-09-07 "or unlocked" interior grab, B920/NEW-1). One rule: `grabsWholeBody` (`lib/markupPick.js`), `measureGrabsInterior` (`lib/measureHit.js`); the canvas sets `pointerEvents` off the same predicates. `test/markupPick.test.js`, `test/measureHit.test.js` (B2671319).
+61. **(2026-11-24) An UNFILLED, UNHATCHED shape is clickable ONLY on its visible outline, and the click passes through to what is beneath** ("if something has no fill or hatch I shouldn't be able to click on it where fill / hatch would be, only on its visible part"). Any visible fill (however faint) or hatch keeps the interior clickable; hover and right-click follow the same rule; **locking no longer changes it** (supersedes the 2026-09-07 "or unlocked" interior grab, B920/NEW-1). One rule: `grabsWholeBody` (`lib/markupPick.js`), `measureGrabsInterior` (`lib/measureHit.js`). **2026-12-22: encumbrances and easements too.** `test/markupPick.test.js`, `test/measureHit.test.js` (B2671319).
 <!--constraint:62-->
 62. **(2026-11-24) The Dashboard is OWNER-ONLY** ("get rid of the dashboard for everyone else but me"): gated by the SAME `is_admin()` answer as the admin page (`useIsAdmin`, no new flag, no hardcoded email) through `src/shared/ui/dashboardAccess.js`; anyone else never sees it in the wordmark, breadcrumb root ("Map" instead), "Go to Dashboard" buttons, `#/` or `#/dashboard` (redirect to the Map, `#/site`), and the Dashboard never mounts, so no card data is fetched. Fails closed. `test/dashboardOwnerOnly.test.js`
 <!--constraint:63-->
@@ -273,6 +273,7 @@ were split out of this file.
 85. **(2026-12-22) Building labels: name in CAPS leads, one letter size per plan.** <!--constraint:85-->
 86. **(2026-12-22) Bump-outs draw as part of their building.** <!--constraint:86-->
 87. **(2026-12-22) Truck turns: drag the circle; paving follows.** <!--constraint:87-->
+88. **(2026-12-22) KMZ site boundary: always bright yellow, thick.** <!--constraint:88-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).
@@ -407,8 +408,6 @@ A chat brief may name a rule ("apply PDF-PARITY, LOUD-FAILURE"): treat it as if 
    with the pending live steps **and** a `V###` logged in `VERIFICATION.md`.
 8. **Committed and merged** ("commit" = shipped live via PR + merge — see Workflow & deploy).
 
-## What's already built — see `docs/SHIPPED.md`
-
 ## KEY DECISIONS (must persist; full text in `docs/decisions/key-decision-*.md`)
 <!--rule:KEY-DECISIONS-->
 - **Theming: Light / Dark / System (2026-06-21).** `data-theme` on `<html>` + CSS tokens in `src/index.css`, mirrored for SVG/canvas in `src/shared/theme/palette.js` (keep in sync). Chrome themes WITH the app; build hierarchy through weight, size and uppercase letter-spacing, NEVER by fading text; low-contrast gray body text is disallowed; new UI uses tokens never raw hex and clears WCAG AA 4.5:1 in both themes (`ui-audit/contrast-audit.mjs`, `test/contrast.test.js`); text on the accent fill uses `--on-accent`, saving/unsaved/offline labels `--warn-text`. The picker lives in the row-1 Settings gear. [full](docs/decisions/key-decision-theming.md)
@@ -431,8 +430,6 @@ A chat brief may name a rule ("apply PDF-PARITY, LOUD-FAILURE"): treat it as if 
   Planar_Fit→Planyr rename). Deferred because these are client-side storage keys:
   renaming them in code without a migration would orphan every existing user's saved
   sites/settings. Do it with a one-time read-old → write-new migration so nothing is lost.
-
-## What's not built yet — see `docs/ROADMAP.md`
 
 ## KNOWN ISSUES
 - Houston utilities ride on the City's `geogimstest` **TEST** host; it could change without notice.
