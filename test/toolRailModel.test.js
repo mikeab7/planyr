@@ -1,7 +1,7 @@
 /* NEW-1 (right tool rail) — the pure model behind the ▾ value pills and the heading spacing.
  * The pill, its hover tooltip and its screen-reader label are three renderings of ONE fact, so the
  * tests pin that they agree; the spacing test pins the owner's stated heading rule as numbers
- * (above ≈ 2× below; below a little LESS than the gap between two tools). */
+ * (above clearly more than below; below a little LESS than the gap between two tools). */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { plannerSource } from "./helpers/plannerSource.js";
@@ -55,10 +55,15 @@ describe("toolRailModel — values", () => {
 
 describe("toolRailModel — heading spacing", () => {
   const g = headingInkGaps();
-  it("above a heading is about twice the space below it", () => {
+  // Owner, 2026-12-22: the gap above a heading was wasteful; trim it, but keep the groups easy to tell apart.
+  it("above a heading is clearly more than below it, but not a wasted strip", () => {
     const ratio = g.above / g.below;
-    expect(ratio).toBeGreaterThan(1.8);
-    expect(ratio).toBeLessThan(2.2);
+    expect(ratio).toBeGreaterThan(1.3);
+    expect(ratio).toBeLessThan(1.6);
+    // Button edge to heading box: at least twice the gap between two buttons, never three times.
+    const box = RAIL.flexGap + RAIL.hdrMarginTop;
+    expect(box).toBeGreaterThanOrEqual(2 * RAIL.flexGap);
+    expect(box).toBeLessThan(3 * RAIL.flexGap);
   });
   it("below a heading is slightly LESS than the space between two tools (attached, not cramped)", () => {
     expect(g.below).toBeLessThan(g.toolToTool);
