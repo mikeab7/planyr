@@ -359,6 +359,7 @@ import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
 import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
 import { labelHaloStyle } from "./lib/labelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
+import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
 import { islandSpec, islandAreaOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
@@ -7512,10 +7513,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         // B945/NEW-1 — placing a point on/near another road's endpoint/centerline (or, B955, a
         // parking-drive / truck-court edge) welds it there so the drawn road connects cleanly.
         // finishRoad upgrades the FINAL point to a real merge/tee/drive. NOT Snap-gated (B949); Alt bypasses.
+        let welded = false;
         if (!altSnapOffRef.current) {
           const c = resolveEndpointConnect(fp, null, prev);
-          if (c) pt = { x: c.pt.x, y: c.pt.y };
+          if (c) { pt = { x: c.pt.x, y: c.pt.y }; welded = true; }
         }
+        // Drawing a branch of a street that holds its curves: the new point stops turning at the class
+        // limit (owner pick A, 2026-12-21; lib/roadCurveHold.js). A weld onto another road is not fenced.
+        const draftRule = !welded && curveRuleOf(roadClassOf(settings, (branchSeedRef.current && branchSeedRef.current.roadClass) || DEFAULT_ROAD_CLASS));
+        if (draftRule && draftRoadPts && draftRoadPts.length >= 2) pt = fenceDraftPoint(draftRoadPts, pt, draftRule).pt;
         setDraftRoadPts((a) => [...(a || []), pt]);
         return;
       }
@@ -8420,6 +8426,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (layer === "road") { // B718/NEW-1(B649504): any control point incl. an endpoint, never below 2 points (removeRoadVertex guards the floor); keep vtx in sync.
       const el = els.find((x) => x.id === id);
       if (!el || !isCenterlineRoad(el) || !canRemoveRoadVertex(el.pts, index)) { setSelVtx(null); setRoadVtxSel(null); return false; } // at the 2-pt floor / stale index → clear the armed point so Delete can't wedge, then fall through to whole-road delete
+      { // A street that holds its curves refuses a delete that would leave a bend short (owner pick A, 2026-12-21). Consume the key so the whole road is never deleted instead.
+        const cls = roadClassOf(settings, el.roadClass || DEFAULT_ROAD_CLASS);
+        const rule = curveRuleOf(cls);
+        if (rule && !removeHoldsCurves(el.pts, el.vtx, index, rule, { sharpAt: sharpFor(el) }).ok) {
+          flashWarn(`Can't remove that point: the bend left behind would be tighter than a ${cls.label.toLowerCase()} allows (${Math.round(rule.minRadius)}′ curve${rule.reverseTangent ? `, ${Math.round(rule.reverseTangent)}′ straight between S-bends` : ""}). Move the neighbouring points apart first, or change the road class.`, 7000);
+          return true;
+        }
+      }
       pushHistory();
       setEls((a) => a.map((x) => {
         if (x.id !== id || !isCenterlineRoad(x)) return x;
@@ -8870,11 +8884,20 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         if (c) { connect = (e.shiftKey && cardinalTee(el, d.idx, c)) || c; P = { x: connect.pt.x, y: connect.pt.y }; }
       }
       d.connect = connect; // stash for release
+      // Owner pick "A · Stops at the limit" (2026-12-21): a street class that HOLDS its curves stops
+      // the point where a bend near it would fall short of the class radius (lib/roadCurveHold.js).
+      // The fence is measured from where the drag STARTED, so a bend already short may improve but
+      // never get worse. A snap-connect weld is the person's explicit target and is not fenced.
+      let held = false;
+      if (!connect && d.pts0) {
+        const rule = curveRuleOf(roadClassOf(settings, el.roadClass || DEFAULT_ROAD_CLASS));
+        if (rule) { const f = fenceRoadVertex(d.pts0, el.vtx, d.idx, P, rule, { sharpAt: sharpFor(el) }); P = f.pt; held = f.stopped; }
+      }
       setRoadSnapTarget(connect ? { x: connect.pt.x, y: connect.pt.y, cardinal: !!connect.cardinal } : null);
       // NEW-2 — the leg's live BEARING, because a few degrees is not eyeball-able and nothing anywhere
       // in the road tools reported one. `ref` is the vertex this leg swings about (the 45°-lock's own
       // reference), so the number always describes the leg the drag is actually aiming.
-      setRoadDragBearing(ref ? { deg: roadBearingDeg(ref, P), at: P, locked: !!(connect && connect.cardinal) } : null);
+      setRoadDragBearing(ref ? { deg: roadBearingDeg(ref, P), at: P, locked: !!(connect && connect.cardinal), held } : null);
       setEls((arr) => arr.map((x) => {
         if (x.id !== d.id || !isCenterlineRoad(x)) return x;
         return reRoad({ ...x, pts: x.pts.map((p, i) => (i === d.idx ? P : p)) });
@@ -11661,7 +11684,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     setRoadVtxSel({ id, idx });
     // NEW-1 — remember where this vertex STARTED. When it is a tee endpoint the release path needs it to
     // recognise which junction node on the host road this drag is sliding (see planRoadConnect's fromPt).
-    drag.current = { mode: "roadVtx", id, idx, from: { x: el.pts[idx].x, y: el.pts[idx].y }, ...startGate(e, { rebase: false }) };
+    drag.current = { mode: "roadVtx", id, idx, from: { x: el.pts[idx].x, y: el.pts[idx].y }, pts0: el.pts.map((p) => ({ x: p.x, y: p.y })), ...startGate(e, { rebase: false }) };
     svgRef.current.setPointerCapture(e.pointerId);
   };
   // Double-click an element: if it's in a group, "drill in" to edit just that member in
@@ -19354,6 +19377,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         toast = roadSolveToast(cls, res, `Set to ${cls.label} —`);
       }
     }
+    // A street that holds its curves asks every bend for its radius at once (same undo step). Points
+    // never move; a bend whose legs are too short to hold it keeps the curve it can draw, unflagged.
+    const rule = curveRuleOf(cls);
+    if (rule && isCenterlineRoad(el)) patch = { ...patch, vtx: holdCurveVtx(patch.pts || el.pts, patch.vtx || el.vtx, rule.minRadius) };
     setEls((a) => a.map((x) => x.id === el.id ? reRoad({ ...x, ...patch }) : x));
     if (toast) flashWarn(toast, 7000);
   };
@@ -22908,6 +22935,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   const c = resolveEndpointConnect(cursor, null, draftRoadPts[draftRoadPts.length - 1]);
                   if (c) { live = { x: c.pt.x, y: c.pt.y }; magnet = c.pt; }
                 }
+                const draftCls = roadClassOf(settings, (branchSeedRef.current && branchSeedRef.current.roadClass) || DEFAULT_ROAD_CLASS);
+                const draftRule = curveRuleOf(draftCls);
+                if (live && !magnet && draftRule && draftRoadPts.length >= 2) live = fenceDraftPoint(draftRoadPts, live, draftRule).pt;
                 const all = live ? [...draftRoadPts, live] : draftRoadPts;
                 if (all.length < 2) {
                   const c0 = f2p(draftRoadPts[0]);
@@ -22921,7 +22951,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 const curb = +settings.roadCurb || CURB;
                 const drawSpec = roadDrawSpec({ roadWidth, xsection: roadXSection, curbToCurb: curbToCurbWidth, designatedRow: designatedRowFt });
                 const travelW = drawSpec.travelW;
-                const defR = classDefaultRadius(roadClassOf(settings, DEFAULT_ROAD_CLASS));
+                const defR = classDefaultRadius(draftCls);
                 const vtx = all.map((_, i) => (i === 0 || i === all.length - 1) ? {} : { treatment: "arc", radius: defR });
                 const dense = roadCenterline(all, vtx, { defaultRadius: defR });
                 const ring = bufferPolyline(dense, travelW + 2 * curb);
@@ -23063,10 +23093,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     Transient (drag only), so it costs the default view nothing. */}
                 {roadDragBearing && Number.isFinite(roadDragBearing.deg) && (() => {
                   const c = f2p(roadDragBearing.at);
-                  const txt = `${roadDragBearing.deg.toFixed(1)}°`;
+                  const txt = `${roadDragBearing.deg.toFixed(1)}°${roadDragBearing.held ? " · curve limit" : ""}`;
                   const w = 20 + txt.length * 8;
                   return (
-                    <g pointerEvents="none" data-road-bearing={roadDragBearing.locked ? "locked" : "free"}>
+                    <g pointerEvents="none" data-road-bearing={roadDragBearing.locked ? "locked" : "free"} data-curve-held={roadDragBearing.held ? "1" : undefined}>
                       <rect x={c.x + 16} y={c.y - 30} width={w} height={20} rx={5}
                         fill="rgba(17,24,39,0.82)" stroke={SEL_BLUE} strokeWidth={roadDragBearing.locked ? 1.75 : 1} />
                       <text x={c.x + 16 + w / 2} y={c.y - 15.5} textAnchor="middle" fontSize={12}

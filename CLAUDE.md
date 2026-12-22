@@ -265,6 +265,7 @@ were split out of this file.
 77. **(2026-12-18) Measurement ENDS are a 45° slash, never a cross bar** (every measurement): `dimensionTicks.js`. <!--constraint:77-->
 78. **(2026-12-21) Overlays NEVER say if they are scaled:** no map badge, no row line, no panel box, in any state. <!--constraint:78-->
 79. **(2026-12-21) Comp pins: fill = % leased; barricade rim = building.** <!--constraint:79-->
+80. **(2026-12-21) Street classes HOLD their curves (a point stops at the limit); aisles and truck drives stay free.** <!--constraint:80-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).
@@ -309,16 +310,16 @@ planner's map; an engineer's drawing overlays the planner's layout).
 ## Repository layout
 ```
 src/
-  main.jsx                # renders the shell
-  index.css               # global styles
+  main.jsx
+  index.css
   app/
     Shell.jsx             # shell: lazy workspace registry + header switcher
   workspaces/
-    site-planner/         # Site Planner code
-      SitePlannerApp.jsx  # was App.jsx
+    site-planner/
+      SitePlannerApp.jsx
       MapFinder.jsx, SitePlanner.jsx, components/, lib/
     doc-review/
-      DocReview.jsx       # the Review workspace
+      DocReview.jsx
   shared/
     coordinates/          # EPSG:2278 projection (see Architecture)
 server/                   # server-side code (see "Two backends")
