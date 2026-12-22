@@ -14,7 +14,7 @@
 
 import { labelForms, interiorFitter } from "./labelFitLadder.js";
 import { boundedCache } from "./pureCache.js";
-import { pointInPoly } from "../../../shared/markup/geometry.js";
+import { pointInRing } from "./ringMath.js";
 
 // Axis-aligned box from a centre + size (screen px). x/y are the top-left corner.
 export const boxOf = (cx, cy, w, h) => ({ x: cx - w / 2, y: cy - h / 2, w, h });
@@ -27,7 +27,7 @@ export const boxesOverlap = (a, b, pad = 0) =>
 // Does an axis-aligned box touch a polygon (its area, not its bounding box)?
 export const boxHitsRing = (b, ring) => {
   if (!ring || ring.length < 3) return false;
-  if (pointInPoly({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, ring)) return true;
+  if (pointInRing({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, ring)) return true;
   return ring.some((p, i) => {
     const q = ring[(i + 1) % ring.length], dx = q.x - p.x, dy = q.y - p.y;
     let t0 = 0, t1 = 1; // clip the edge to the box; anything left of it is inside
