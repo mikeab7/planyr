@@ -19294,6 +19294,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
 
   // src/workspaces/scheduler/page/main.jsx
   installPinSchedCursor();
+  var REVIEW_SUGGESTIONS_ENABLED = false;
   var { useState: useState15, useEffect: useEffect14, useRef: useRef14, useMemo: useMemo5, useCallback: useCallback2 } = React;
   function removeScheduleFromDoc(d, id) {
     if (!d || !d.projects || !d.projects[id]) return d;
@@ -19543,7 +19544,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     const fileHtmlRef = useRef14(null);
     useEffect14(() => {
       const sb = window.__sb;
-      if (!sb) {
+      if (!REVIEW_SUGGESTIONS_ENABLED || !sb) {
         setReviewLoading(false);
         return;
       }
@@ -21576,6 +21577,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
             if (m.view) setData((d) => d ? { ...d, view: m.view } : d);
             break;
           case "planar:review-toggle": {
+            if (!REVIEW_SUGGESTIONS_ENABLED) break;
             const opening = !reviewOpen;
             if (opening && reviewRows.length && data && data.projects) {
               const a = reviewRows[Math.min(reviewIdx, reviewRows.length - 1)];
@@ -22190,7 +22192,7 @@ A backup snapshot of the current state is saved first.`,
         },
         label
       );
-    })), section === "projects" && /* @__PURE__ */ React.createElement(
+    })), REVIEW_SUGGESTIONS_ENABLED && section === "projects" && /* @__PURE__ */ React.createElement(
       "button",
       {
         onClick: () => {
@@ -22498,7 +22500,7 @@ A backup snapshot of the current state is saved first.`,
         },
         onCancel: () => setMoveToCtx(null)
       }
-    ), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "hidden", display: "flex" } }, /* @__PURE__ */ React.createElement(ErrorBoundary, { key: data.view }, section === "projects" && !reviewOpen && (data.view ?? "grid") === "grid" && /* @__PURE__ */ React.createElement(GridView, { ...shared }), section === "projects" && !reviewOpen && (data.view ?? "grid") === "gantt" && /* @__PURE__ */ React.createElement(GanttView, { tasks: flatTasks, updateTask, pxPerDay: ganttPPD, onZoomChange: setGanttPPD, rolledHealthMap, proj, onMouseEnter: () => setHoverZone("gantt"), selectedId, setSelectedId, settings: data.settings }), section === "projects" && !reviewOpen && data.view === "split" && /* @__PURE__ */ React.createElement(SplitView, { ...shared }), section === "reports" && /* @__PURE__ */ React.createElement(MasterView, { data, setData, updateTask, setNotesCtx, goToTask }), section === "projects" && reviewOpen && /* @__PURE__ */ React.createElement(SuggestionsView, { data, updateTask, setData, rows: reviewRows, setRows: setReviewRows, loading: reviewLoading, onClose: () => setReviewOpen(false), gridProps: shared, activeIdx: reviewIdx, setActiveIdx: setReviewIdx }))), liveNotesTask && /* @__PURE__ */ React.createElement(NotesModal, { task: liveNotesTask, projectId: notesCtx.projectId, initChar: notesCtx?.initChar || null, updateTask, onClose: () => setNotesCtx(null) }), pdfExportOpen && /* @__PURE__ */ React.createElement(PDFExportModal, { data, activePid: data.aPid, setData, onClose: () => setPdfExportOpen(false) }), iconPickerCtx && /* @__PURE__ */ React.createElement(TaskIconPickerHost, { ctx: iconPickerCtx, tasks: (data.projects[iconPickerCtx.projId] || {}).tasks || [], updateTask, onClose: () => setIconPickerCtx(null) }), taskCtx && /* @__PURE__ */ React.createElement(
+    ), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "hidden", display: "flex" } }, /* @__PURE__ */ React.createElement(ErrorBoundary, { key: data.view }, section === "projects" && !reviewOpen && (data.view ?? "grid") === "grid" && /* @__PURE__ */ React.createElement(GridView, { ...shared }), section === "projects" && !reviewOpen && (data.view ?? "grid") === "gantt" && /* @__PURE__ */ React.createElement(GanttView, { tasks: flatTasks, updateTask, pxPerDay: ganttPPD, onZoomChange: setGanttPPD, rolledHealthMap, proj, onMouseEnter: () => setHoverZone("gantt"), selectedId, setSelectedId, settings: data.settings }), section === "projects" && !reviewOpen && data.view === "split" && /* @__PURE__ */ React.createElement(SplitView, { ...shared }), section === "reports" && /* @__PURE__ */ React.createElement(MasterView, { data, setData, updateTask, setNotesCtx, goToTask }), REVIEW_SUGGESTIONS_ENABLED && section === "projects" && reviewOpen && /* @__PURE__ */ React.createElement(SuggestionsView, { data, updateTask, setData, rows: reviewRows, setRows: setReviewRows, loading: reviewLoading, onClose: () => setReviewOpen(false), gridProps: shared, activeIdx: reviewIdx, setActiveIdx: setReviewIdx }))), liveNotesTask && /* @__PURE__ */ React.createElement(NotesModal, { task: liveNotesTask, projectId: notesCtx.projectId, initChar: notesCtx?.initChar || null, updateTask, onClose: () => setNotesCtx(null) }), pdfExportOpen && /* @__PURE__ */ React.createElement(PDFExportModal, { data, activePid: data.aPid, setData, onClose: () => setPdfExportOpen(false) }), iconPickerCtx && /* @__PURE__ */ React.createElement(TaskIconPickerHost, { ctx: iconPickerCtx, tasks: (data.projects[iconPickerCtx.projId] || {}).tasks || [], updateTask, onClose: () => setIconPickerCtx(null) }), taskCtx && /* @__PURE__ */ React.createElement(
       TaskContextMenu,
       {
         x: taskCtx.x,

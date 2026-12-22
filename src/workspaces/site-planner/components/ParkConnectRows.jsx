@@ -14,7 +14,7 @@ import { Row, Box, PANEL_VALUE_W, linkBtn } from "./parkingPanelParts.jsx";
 const WIDE_W = PANEL_VALUE_W + 30;
 const small = { fontSize: FONT_SIZE.label, color: "var(--text-secondary)", margin: `${SPACE.xxs}px 0 ${SPACE.xs}px`, fontVariantNumeric: TABULAR_NUMS };
 
-function ConnectOffer({ now, signature, compute, onApply }) {
+function ConnectOffer({ now, signature, action, compute, onApply }) {
   const [next, setNext] = useState(null);
   useEffect(() => {                                   // worked out once the lot sits still, never on a drag move
     setNext(null);
@@ -25,7 +25,7 @@ function ConnectOffer({ now, signature, compute, onApply }) {
   return (
     <div data-testid="park-connect-offer" style={{ ...small, display: "flex", justifyContent: "space-between", gap: SPACE.md }}>
       <span>{f0(now)} stalls now, <b style={{ color: "var(--text-primary)" }}>{f0(now + next)}</b> joined</span>
-      <button type="button" data-testid="park-connect-apply" style={linkBtn} title="Join the aisles at both ends, with a cross aisle where the rows run long" onClick={onApply}>Join the aisles</button>
+      <button type="button" data-testid="park-connect-apply" style={linkBtn} title="Join the aisles at both ends, with a cross aisle where the rows run long" onClick={onApply}>{action}</button>
     </div>
   );
 }

@@ -8,6 +8,8 @@
  *   · Lines, measurements, clouds, easements, text boxes keep their own shape (`itemOutline`): a line becomes a capsule
  *     round itself, a measurement takes in its number, a text box takes in its arrows, a cloud keeps its scallops.
  *   · A building brings everything attached to it, because that is what moves. A court picked on its own is just the court.
+ *   · A drawn shape with nothing inside it (no fill, no hatch) gets the outline only (`hollow`): tinting it reads as a fill
+ *     nobody gave it (owner, 2026-12-22). Same "is there anything inside" answer as clicking it (constraint #61).
  *   · Locked things are kept apart (`held`), so they can be drawn as "stays put" instead of "comes along".
  *
  * Only `itemShapes` / `itemOutline` and the "too small to see" padding depend on the zoom (text and line weights have a
@@ -22,6 +24,9 @@ import { elHeld } from "./planSelection.js";
 import { selectionRingFeet } from "./multiStyle.js";
 import { calloutLayout } from "./calloutLayout.js";
 import { calloutStyle } from "./calloutStyle.js";
+import { easementStyle, encumbranceStyle } from "./easements.js";
+import { grabsWholeBody } from "./markupPick.js";
+import { measureGrabsInterior } from "./measureHit.js";
 import { cloudArcPx, cloudScallopRing } from "./cloudGeometry.js";
 import { MK_BOX_KINDS, SEL_OUTLINE_GAP_PX } from "./plannerConstants.js";
 
@@ -167,11 +172,20 @@ function measureShape(m, tag, ppf) {
   return { rings: [...area, ...(chip ? [chip] : [])], lines: own.closed ? [] : [own.pts], halfPx: 1 };
 }
 
+/** A closed drawn shape, an easement or an area measurement with no visible fill and no hatch. */
+const isHollow = (o, kind) => {
+  if (kind === "measure") return o.mode === "area" && !measureGrabsInterior(o);
+  if (kind !== "markup") return false;
+  if (o.kind === "easement") return !grabsWholeBody(easementStyle(o));
+  if (o.kind === "encumbrance") return !grabsWholeBody(encumbranceStyle(o));
+  return ["cloud", "polygon", ...MK_BOX_KINDS].includes(o.kind) && !grabsWholeBody(o);
+};
+
 /**
  * Everything in the selection that is not a site piece, at one zoom.
  * @param ctx  { markups, measures, callouts, parcels, ppf, tags } — `tags` maps a measurement id to its drawn number's box,
  *             `{ x, y (feet, centre), w, h (screen) }`.
- * @returns [{ id, kind, held, thin, rings?, lines?, halfPx?, grow?, square? }] in feet
+ * @returns [{ id, kind, held, thin, hollow, rings?, lines?, halfPx?, grow?, square? }] in feet
  */
 export function itemShapes(refs, { markups, measures, callouts, parcels, ppf, tags }) {
   const index = (a) => new Map((a || []).map((o) => [o.id, o]));
@@ -182,7 +196,7 @@ export function itemShapes(refs, { markups, measures, callouts, parcels, ppf, ta
     if (!o) continue;
     const s = ref.kind === "markup" ? markupShape(o, ppf) : ref.kind === "callout" ? calloutShape(o, ppf)
       : ref.kind === "measure" ? measureShape(o, tags?.get(o.id), ppf) : { rings: [o.points] };
-    if (s) out.push({ id: o.id, kind: ref.kind, held: !!o.locked, thin: !!(s.lines && s.lines.length), ...s });
+    if (s) out.push({ id: o.id, kind: ref.kind, held: !!o.locked, thin: !!(s.lines && s.lines.length), hollow: isHollow(o, ref.kind), ...s });
   }
   return out;
 }

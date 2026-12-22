@@ -1,4 +1,4 @@
-# Constraint 85: a bump-out draws as part of its building (2026-12-22)
+# Constraint 86: a bump-out draws as part of its building (2026-12-22)
 
 Owner, on Goose Creek (PIII - Walmart): **"I'm not sure why the bump out has separate outlines and has a shadow on it … it's got a
 thicker outline. It should match the rest of the building in terms of its outline, and it should look more seamless. I don't know

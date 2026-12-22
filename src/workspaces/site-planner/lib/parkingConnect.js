@@ -43,6 +43,21 @@ export function connectSpec(s) {
 /** what a lot drawn NOW is stamped with: the plan's own standard when one was saved, else both end drives and a cross aisle every 400 ft */
 export const newLotConnect = (settings) => ({ ...(connectSpec({ connect: settings && settings.parkConnect }) || CONNECT_DEFAULT) });
 
+/** the panel's Cross aisles switch. The first time a saved lot is given cross aisles it JOINS, ends included: a cross aisle on its own left every aisle dead-ending at the
+ * lot's edge, and the loop he asked for never appeared (owner, 2026-12-22: "I thought it was supposed to loop up top"). A lot with a setting keeps its own row ends. */
+export function withCrossAisles(conn, on, settings) {
+  if (conn) return { ...conn, every: on ? newLotConnect(settings).every || CROSS_EVERY_DEFAULT_FT : 0 };
+  if (!on) return { ends: "none", every: 0 };
+  const std = newLotConnect(settings);
+  return { ends: std.ends === "none" ? CONNECT_DEFAULT.ends : std.ends, every: std.every || CROSS_EVERY_DEFAULT_FT };
+}
+
+/** what the panel offers a lot whose aisles still dead-end, or null: one never joined gets both; one with cross aisles but open row ends gets the end drives, at its own distance */
+export function connectOffer(conn) {
+  if (!conn) return { ...CONNECT_DEFAULT };
+  return conn.ends === "none" && conn.every > 0 ? { ...conn, ends: "drive" } : null;
+}
+
 export const slotX0 = (b, k) => (b.slots ? b.slots[k].x0 : k * b.pitch);
 export const slotX1 = (b, k) => (b.slots ? b.slots[k].x1 : (k + 1) * b.pitch);
 
