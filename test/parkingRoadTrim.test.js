@@ -142,8 +142,7 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
       expect(trim.islands.length).toBeGreaterThan(0);
     }
   });
-  it("an aisle's dashed line STOPS at the drive's dashed line (a T, never a cross; owner 2026-12-21: they \"intersect each other and go too far\")", async () => {
-    const segDist = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
+  it("an aisle's dashed line STOPS at the drive's near edge and never enters the collector drive (owner 2026-12-21), and no kept stall reaches into the drive", async () => {
     const crossesInside = (a, b, c, d) => { const den = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x); if (Math.abs(den) < 1e-12) return false;
       const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / den, u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / den; return t > 0.01 && t < 0.99 && u > 0.01 && u < 0.99; };
     const cases = [[bend, 0], [(x) => -30 + (x - 300) * 0.6, 0], [(x) => -30 + (x - 300) * 0.6, 23], [(x) => 150 - (x - 150) * 0.6, 0], [(x) => -30 + (x - 300) * 1.2, 90], [bend, 200]];
@@ -157,14 +156,19 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
       expect(driveLines.length, `rot ${rot}: drive line`).toBeGreaterThan(0);
       for (const [a, b] of aisleLines) {
         for (const [c, d] of driveLines) expect(crossesInside(a, b, c, d), `rot ${rot}: aisle line at y ${a.y.toFixed(1)} crosses the drive line`).toBe(false);
-        // each end is at the field's open end or ON the drive's line (not short of it either)
+        // no part of the line runs inside the drive
+        for (let t = 0.05; t < 1; t += 0.1) expect(inRings({ x: a.x + (b.x - a.x) * t, y: a.y }, trim.drives), `rot ${rot}: aisle line at y ${a.y.toFixed(1)} runs into the drive`).toBe(false);
+        // each end is at the field's open end, at an island, or ON the drive's near edge (not short of it either)
         for (const e of [a, b]) {
           const atEdge = e.x < 0.5 || e.x > f.w - 0.5;
-          const onDrive = driveLines.some(([c, d]) => segDist(e, c, d) < 0.3);
+          const out = e === a ? -0.5 : 0.5;
+          const onDrive = inRings({ x: e.x + out, y: e.y }, trim.drives);
           const onIsland = !inRings({ x: e.x + (e === a ? -0.5 : 0.5), y: e.y }, trim.paved);   // a run that ends at a planted island, not at the drive
           expect(atEdge || onDrive || onIsland, `rot ${rot}: aisle line end (${e.x.toFixed(1)}, ${e.y.toFixed(1)}) stops in mid-pavement`).toBe(true);
         }
       }
+      // a stall whose striping would run into the drive is not a stall (owner 2026-12-21: "2 of the last parking spots shouldn't be parking spots")
+      for (const k of keptCells(f, trim)) expect(overlapArea(cellRing(k), trim.drives), `rot ${rot}: stall ${k.band}:${k.k} reaches into the drive`).toBeLessThanOrEqual(0.01);
     }
   });
   it("the drive spans the whole depth of the field, so the outer rows stop at the same curb as the rest (no stair-step beyond it)", async () => {
