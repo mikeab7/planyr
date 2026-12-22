@@ -360,6 +360,7 @@ import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
 import { labelHaloStyle } from "./lib/labelHalo.js";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
+import { roadHandlePoints, roadHandlePoint, cornerForHandle } from "./lib/roadHandlePoints.js";
 import { islandSpec, islandAreaOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
@@ -8873,7 +8874,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // then targets the whole road rather than this dot — is now set by the shared drag gate the
       // moment the gesture arms. A press that never travels never reaches here at all.)
       const ref = d.idx > 0 ? el.pts[d.idx - 1] : el.pts[d.idx + 1]; // 45°-lock against the neighbour
-      let P = e.shiftKey && ref ? snapPt(snap45(ref, fp)) : snapPt(fp);
+      // 2026-12-22 — an INTERIOR dot sits on the drawn curve, not at the stored corner (on a long curve the
+      // corner is well outside the road). The pointer moves the DOT (keeping the grab offset, so nothing
+      // jumps at the press); the stored corner is solved so the drawn curve passes under the dot.
+      const isInterior = d.idx > 0 && d.idx < el.pts.length - 1;
+      const fpDot = isInterior && d.grab ? { x: fp.x + d.grab.x, y: fp.y + d.grab.y } : fp;
+      let P = e.shiftKey && ref ? snapPt(snap45(ref, fpDot)) : snapPt(fpDot);
+      const dotAt = P;
+      if (isInterior) P = cornerForHandle(el.pts, d.idx, P, (Q) => roadDenseCenterline({ ...el, pts: Q }, settings, sharpFor(el), roundTrim(el)));
       // B945/NEW-1 — snap-and-connect: dragging an ENDPOINT near another road's endpoint (T/Y its
       // centerline), OR (B955) a parking-drive / truck-court edge, engages a magnet — the ghost welds
       // to the target while within tolerance, finalized on release. NOT Snap-gated (B949); Alt bypasses.
@@ -8905,7 +8913,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // NEW-2 — the leg's live BEARING, because a few degrees is not eyeball-able and nothing anywhere
       // in the road tools reported one. `ref` is the vertex this leg swings about (the 45°-lock's own
       // reference), so the number always describes the leg the drag is actually aiming.
-      setRoadDragBearing(ref ? { deg: roadBearingDeg(ref, P), at: P, locked: !!(connect && connect.cardinal), held } : null);
+      setRoadDragBearing(ref ? { deg: roadBearingDeg(ref, P), at: held || !isInterior ? P : dotAt, locked: !!(connect && connect.cardinal), held } : null);
       setEls((arr) => arr.map((x) => {
         if (x.id !== d.id || !isCenterlineRoad(x)) return x;
         return reRoad({ ...x, pts: x.pts.map((p, i) => (i === d.idx ? P : p)) });
@@ -11692,7 +11700,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     setRoadVtxSel({ id, idx });
     // NEW-1 — remember where this vertex STARTED. When it is a tee endpoint the release path needs it to
     // recognise which junction node on the host road this drag is sliding (see planRoadConnect's fromPt).
-    drag.current = { mode: "roadVtx", id, idx, from: { x: el.pts[idx].x, y: el.pts[idx].y }, pts0: el.pts.map((p) => ({ x: p.x, y: p.y })), ...startGate(e, { rebase: false }) };
+    // The grab offset from the pointer to the dot (the dot sits on the drawn curve, see roadHandlePoints).
+    let grab = null;
+    if (idx > 0 && idx < el.pts.length - 1) {
+      const h = roadHandlePoint(el.pts, idx, roadDenseCenterline(el, settings, sharpFor(el), roundTrim(el)));
+      const p0 = p2f(e.clientX, e.clientY);
+      if (h && p0) grab = { x: h.x - p0.x, y: h.y - p0.y };
+    }
+    drag.current = { mode: "roadVtx", id, idx, grab, from: { x: el.pts[idx].x, y: el.pts[idx].y }, pts0: el.pts.map((p) => ({ x: p.x, y: p.y })), ...startGate(e, { rebase: false }) };
     svgRef.current.setPointerCapture(e.pointerId);
   };
   // Double-click an element: if it's in a group, "drill in" to edit just that member in
@@ -17006,8 +17021,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return (
         <g>
           {rowGrips}
-          {el.pts.map((p, i) => {
-            const m = f2p(p);
+          {(() => {
+            // 2026-12-22 — each dot sits ON the drawn centerline (nearest point to its stored corner), so on a
+            // long curve it is on the road, not out at the corner where the straight legs would meet.
+            const dots = roadHandlePoints(el.pts, roadDenseCenterline(el, settings, sharpFor(el), roundTrim(el)));
+            return el.pts.map((p, i) => {
+            const m = f2p(dots[i] || p);
             const isEnd = i === 0 || i === el.pts.length - 1;
             const selected = roadVtxSel && roadVtxSel.id === el.id && roadVtxSel.idx === i;
             return (
@@ -17018,7 +17037,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 <title>{isEnd ? "Drag to move this end" : "Drag to move · select it in the panel to set sharp / arc / smooth"}</title>
               </circle>
             );
-          })}
+            });
+          })()}
         </g>
       );
     }
