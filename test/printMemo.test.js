@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { mergeHeader } from "../src/workspaces/site-planner/lib/headerMerge.js";
 import { buildPrintMemo, usablePrintMemo } from "../src/workspaces/site-planner/lib/printMemo.js";
 
 const frame = { cx: 100, cy: 100, wFt: 400, hFt: 300 };
@@ -24,5 +25,16 @@ describe("printMemo — remember the last downloaded PDF box", () => {
     expect(usablePrintMemo(undefined, ext)).toBe(null);
     expect(usablePrintMemo({}, ext)).toBe(null);
     expect(usablePrintMemo(buildPrintMemo({ frame }), null)).toBe(null);
+  });
+  it("two tabs: a download in one never overwrites another tab's newer setting (and vice versa) — per-key header merge", () => {
+    const m = buildPrintMemo({ frame });
+    const base = { settings: { setback: 25 } };
+    // I downloaded (printMemo added); the other tab changed setback meanwhile
+    const r = mergeHeader(base, { settings: { setback: 25, printMemo: m } }, { settings: { setback: 40 } });
+    expect(r.merged.settings).toEqual({ setback: 40, printMemo: m });
+    expect(r.conflicts).toEqual([]);
+    // the other tab downloaded, I changed setback
+    const r2 = mergeHeader(base, { settings: { setback: 30 } }, { settings: { setback: 25, printMemo: m } });
+    expect(r2.merged.settings).toEqual({ setback: 30, printMemo: m });
   });
 });
