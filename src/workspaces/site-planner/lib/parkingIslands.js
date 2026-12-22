@@ -87,7 +87,15 @@ export function islandSpans(slots) {
 /** the planted area a `carStalls` layout's islands take (sq ft): every island slot in every row; 0 when it has none */
 export function islandAreaOf(L) {
   if (!L || !L.islands || !L.islands.size) return 0;
+  if (L.connect) return L.bands.reduce((t, b) => t + b.slots.reduce((u, q) => u + (q.kind === "island" ? (q.x1 - q.x0) * b.depth : 0), 0), 0);
   return L.islands.size * L.bands.length * L.pitch * L.rowDepth;
+}
+
+/** how many islands a layout has, one per row (the panel's readout); a planted corner or back-out cap is not one of the person's islands */
+export function islandCountOf(L) {
+  if (!L || !L.islands) return 0;
+  if (L.connect) return L.bands.reduce((t, b) => t + b.slots.filter((q) => q.kind === "island" && !q.corner && !q.pad).length, 0);
+  return L.islands.size * L.bands.length;
 }
 
 /**

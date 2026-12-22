@@ -10,7 +10,7 @@ import {
 import { teeJunctionsOf, driveJunctionsOf } from "./roadJunctions.js";
 import { roadTapersOf, taperJointCover } from "./roadTaper.js";
 import { fieldInsidesOf } from "./parkingApproach.js";
-import { rowRingOf, ringMinusTrim, fieldFrame } from "./parkingRoadTrim.js";
+import { rowRingOf, ringMinusTrim, fieldFrame, connectTrimOf } from "./parkingRoadTrim.js";
 import { junctionMouthCuts, stripeRunsNearOutline, trimPolylineOutsideRings, snapPieceEnd } from "./roadDeco.js";
 import { roadRowGeometry } from "./roadRowBand.js";
 import {
@@ -99,7 +99,11 @@ export function* roadNetSteps(inp) {
    * is a different statement — a hidden road contributes nothing at all, including its junctions —
    * so it is filtered, and the two filters stay distinct. */
   const roads = (els || []).filter((x) => isCenterlineRoad(x) && !x.attachedTo && !elHidden(hiddenGroups, x));
-  if (!roads.length) return { rows: new Map(), regions: [], stripes: new Map(), outlineCuts: new Map(), bandCuts: new Map(), stallClips: new Map(), parkTrims: new Map(), mouths: new Map(), seams: [], memberIds: new Set(), decoDomains: new Map(), junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+  if (!roads.length) {
+    const parkTrims = new Map();                                           // a lot whose aisles connect (lib/parkingConnect.js) is painted from its rings with or without a road on the plan
+    for (const el of els || []) if (el && el.type === "parking" && el.cfg && el.cfg.connect && !elHidden(hiddenGroups, el)) { const t = connectTrimOf(el, settings); if (t) parkTrims.set(el.id, t); }
+    return { rows: new Map(), regions: [], stripes: new Map(), outlineCuts: new Map(), bandCuts: new Map(), stallClips: new Map(), parkTrims, mouths: new Map(), seams: [], memberIds: new Set(), decoDomains: new Map(), junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+  }
   const byId = new Map(roads.map((r) => [r.id, r]));
   /* NEW-1 (2026-11-10) — a taper narrows INTO the road it meets; a partner that is hidden is not on the drawing, so that end keeps its width. */
   const trimFor = (r) => {

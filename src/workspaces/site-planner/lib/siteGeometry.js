@@ -21,6 +21,7 @@ import { roadTapersOf, taperedStripRing, taperedOffset } from "./roadTaper.js";
 import { imperviousCorrectionWidths } from "./roadCrossSection.js";
 import { ringArea } from "./ringMath.js";
 import { islandSpec, islandSlotSet } from "./parkingIslands.js";
+import { connectLayout } from "./parkingConnect.js";
 import { SQFT_PER_ACRE } from "../../../shared/units/areaUnits.js";
 export { SQFT_PER_ACRE };
 
@@ -94,6 +95,11 @@ export function carStalls(w, h, s) {
   if (s.flipDepth) {
     bands.forEach((b) => { b.y = h - b.y - b.depth; });
     aisles.forEach((a) => { const y0 = h - a.y1, y1 = h - a.y0; a.y0 = y0; a.y1 = y1; });
+  }
+  // How the aisles connect (`s.connect`; lib/parkingConnect.js): end drives, cross aisles, back-out spaces, planted corners. Absent ⇒ nothing below changes.
+  if (s.connect && ang === 90 && perRow > 0 && bands.length) {
+    const cn = connectLayout({ w, h, s, bands, pitch, rowDepth, aisle: ai });
+    if (cn) return { count: cn.count, bands, aisles, pitch, rowDepth, angle: ang, islands: cn.islands, islandSpec: islandSpec(s), connect: cn };
   }
   // Parking islands (manual, `s.islands`; lib/parkingIslands.js): the SAME slots in every row become planted islands.
   // A band keeps its full `n` (slot k still sits at k·pitch) and carries `islands` (a Set of slots); `count` drops them.
