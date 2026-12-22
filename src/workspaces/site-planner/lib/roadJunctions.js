@@ -35,6 +35,7 @@ import {
 } from "./roadGeometry.js";
 import { isCenterlineRoad, roadCurbWidth, teeTargetPointOf, roadDefaultRadius, roadDenseCenterline } from "./siteGeometry.js";
 import { roadClassOf, classReturnRadius } from "./roadClasses.js";
+import { joinSplitFields, memberAt } from "./parkStack.js";
 
 import { DRIVE_TEE_SNAP_FT, driveTargetKindOf, drivePaveTargets, targetEdges, bestHitAgainst } from "./driveTarget.js";
 export { DRIVE_TEE_SNAP_FT, driveTargetKindOf };
@@ -161,8 +162,11 @@ function skimGeometry({ junctionPt: J, edge, sideU, halfS, run, runNeg, runPos }
  * el.driveTee when present (kind + any per-junction returnR/flare override survive); otherwise finds
  * the connect GEOMETRICALLY, the same way a road-to-road tee always has (B1703665 NEW-2 — see this
  * module's header). Returns [{ sideId, targetId, kind, geom }]. Pure over (els, settings). */
-export function driveJunctionsOf(els, settings) {
+export function driveJunctionsOf(planEls, settings) {
   const out = [];
+  /* A split parking field takes a drive as the ONE field it reads as (lib/parkStack.js): the entrance, its curb returns and the stalls it takes are the unsplit
+   * field's. `targetId` still names a real piece; `fieldId` names the joined field. */
+  const J = joinSplitFields(planEls, settings), els = J.els;
   const byId = new Map((els || []).map((e) => [e.id, e]));
   const paveTargets = drivePaveTargets(els);
   const nodes = teeNodeIndicesOf(els);
@@ -172,7 +176,7 @@ export function driveJunctionsOf(els, settings) {
      * parking fields — or a road tee'd to a road at one end and parked at the other — connected only one of them. The stored records are `driveTee` (the
      * historic one) and `driveTee2` (the other end's, when it names a different target); both are only the user's kind / radius choice — geometry decides
      * which end meets which field, exactly as before. If both ends meet the SAME target only the nearer one is kept (the old, single-junction behaviour). */
-    const records = [S.driveTee, S.driveTee2].filter((r) => r && r.targetId != null);
+    const records = [S.driveTee, S.driveTee2].filter((r) => r && r.targetId != null).map((r) => (J.fieldOf.has(r.targetId) ? { ...r, targetId: J.fieldOf.get(r.targetId), pieceId: r.targetId } : r));
     const ends = S.pts.length >= 2 ? [0, S.pts.length - 1] : [];
     const picks = [];
     for (const idx of ends) {
@@ -269,7 +273,8 @@ export function driveJunctionsOf(els, settings) {
         const c = (a, b) => ({ x: junctionPt.x + u.x * a + inN.x * b, y: junctionPt.y + u.y * a + inN.y * b });
         keepOut = [c(-lat, 0), c(lat, 0), c(lat, depth), c(-lat, depth)];
       }
-      out.push({ sideId: S.id, targetId: T.id, kind, geom, junctionPt: { x: junctionPt.x, y: junctionPt.y }, sideU: { x: sideDir.x / sL, y: sideDir.y / sL }, halfS: roadOuterHalf(S), endIdx: ei, keepOut });
+      const run = J.runs.get(T.id);
+      out.push({ sideId: S.id, targetId: run ? (rec && rec.pieceId) || memberAt(run, junctionPt).id : T.id, ...(run ? { fieldId: T.id } : {}), kind, geom, junctionPt: { x: junctionPt.x, y: junctionPt.y }, sideU: { x: sideDir.x / sL, y: sideDir.y / sL }, halfS: roadOuterHalf(S), endIdx: ei, keepOut });
     }
     }
   }

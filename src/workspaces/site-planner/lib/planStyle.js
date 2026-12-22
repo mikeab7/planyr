@@ -7,6 +7,7 @@
 // header) so these two imports create no cycle back into the canvas.
 import { roadCenterline } from "./roadGeometry.js";
 import { bufferPolyline } from "./metesAndBounds.js";
+import { isParkAisle } from "./parkAisle.js";
 
 // Architectural presentation palette — warm poché building, soft sage landscape,
 // muted desaturated water, and a DIFFERENTIATED set of surface colours so the
@@ -130,8 +131,9 @@ export const fillIsChosen = (type, fill) => {
 };
 
 export const elStyle = (el, settings) => {
-  const base = typeStyle(el.type, settings);
-  const flat = fillIsChosen(el.type, el.fill ?? base.fill);
+  const type = isParkAisle(el) ? "parking" : el.type;   // the drive aisle of a split parking field is parking-lot pavement
+  const base = typeStyle(type, settings);
+  const flat = fillIsChosen(type, el.fill ?? base.fill);
   return {
     label: base.label,
     fill: el.fill ?? base.fill,

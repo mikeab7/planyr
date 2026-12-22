@@ -70,7 +70,7 @@ async function drawFreestandingField(page, box) {
 
 async function selectAndOpenProperties(page, elId) {
   const box = await page.locator(`[data-el-id="${elId}"]`).first().boundingBox();
-  const x = box.x + Math.min(8, box.width / 2), y = box.y + Math.min(4, box.height / 2);
+  const x = box.x + Math.min(40, box.width / 3), y = box.y + box.height / 2; // the body, clear of the selected neighbour's corner grip
   await page.mouse.move(x, y);
   await page.mouse.down(); await page.mouse.up();
   await page.mouse.down(); await page.mouse.up();

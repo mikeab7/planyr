@@ -30,6 +30,7 @@ import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
 import { islandBlocks } from "../lib/parkingIslands.js";
 import { ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim.js";
+import { joinSplitFields } from "../lib/parkStack.js";
 import { roadTravelWidth } from "../lib/siteModel.js";
 import { roadRowLabelPlace } from "../lib/roadRowLabel.js";
 import { CURB_STROKE_MIN_PX, DOCK_MARK_INK, DOCK_STAIR_FILL, GRID_FLEX, GRID_LINE, GRID_WALL, INLINE_LABEL_SPACING, POND_ADD_FILL_DEFAULT, centroid, inlineLabelEls, labelPlaceOf, ringMinSpanFt } from "../lib/planRenderHelpers.jsx";
@@ -220,6 +221,7 @@ export function resolveElNeighbors(allEls, settings) {
   const out = new Map();
   const list = allEls || [];
   const wantDock = !!(settings && (settings.showDocks || settings.showGrid));
+  const split = joinSplitFields(list, settings);   // the rows and aisles of a split parking field read as one field (lib/parkStack.js)
   for (const el of list) {
     const dogEars = list.filter((x) => x.attachedTo === el.id && x.dogEar);
     const ramps = el.type === "building" ? list.filter((x) => x.attachedTo === el.id && x.type === "driveInRamp") : [];
@@ -233,6 +235,7 @@ export function resolveElNeighbors(allEls, settings) {
       curbEdges: curbEdgesOf(el, list),
       dogEars,
       dimSlide: dimSlideFor(el, list),
+      splitPiece: split.views.get(el.id) || null,
       carve: el.type === "paving" ? pavingCarveOf(el, list) : null,   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
       ...trailerCourtRecord(el, list),   // B2671421 — the truck court(s) a trailer row runs along, for its print look
       dockPlan: wantDock ? resolveDockPlan(el, settings, dogEars, ramps) : null,
@@ -374,7 +377,10 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // fill / stroke / opacity — a recoloured or faded building carries its bump-outs with it (owner
   // request). Falls back to the bump's own style if the host isn't in the list.
   const styleEl = (el.dogEar && nb && nb.styleEl) || el;
-  const st0 = elStyle(styleEl, settings);
+  /* One piece of a SPLIT parking field (lib/parkStack.js): the rows and aisles draw as the one field they were (owner 2026-12-22). An aisle saved before pieces were
+   * tagged still takes the parking colours here. */
+  const piece = (el.type === "parking" || el.type === "paving") && !el.points && nb ? nb.splitPiece || null : null;
+  const st0 = elStyle(piece && piece.kind === "aisle" && !Number.isFinite(el.sideParkPiece) ? { ...el, type: "parking" } : styleEl, settings);
   // B2671421/B2671422 — a trailer row draws in its truck court's paving colours, no hatch, on screen AND on the sheet (constraint #73).
   const tpl = el.type === "trailer" ? trailerPrintLook(st0, nb && nb.courtSides, nb && nb.courtEl, settings) : null;
   const st = tpl ? tpl.st : st0;
@@ -778,12 +784,13 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   const rectStrokeW = st.cartoWater ? cartoStrokeW : el.type === "road" ? (st.strokeWidthSet ?? curbStrokePx(roadCurbWidth(el), ppf, CURB_STROKE_MIN_PX * lfK)) /* B719: legacy rect road border to scale; NEW-8 an explicit outline width wins */ : (isSel ? st.weight + 0.75 : st.weight);
   /* NEW-1 (2026-11-24) — a car / trailer field a road CUTS is trimmed to the road (lib/parkingRoadTrim.js): its pavement, its planted islands and its outline are
    * the trim's rings (field-local feet, drawn in this branch's rotated frame), never the full rect. Untrimmed fields draw exactly as before. */
-  const roadTrim = (el.type === "parking" || el.type === "trailer") && roadNet && roadNet.parkTrims ? roadNet.parkTrims.get(el.id) : null;
+  const roadTrim = (el.type === "parking" || el.type === "trailer" || piece) && roadNet && roadNet.parkTrims ? roadNet.parkTrims.get(el.id) : null;
   const lpx = (p) => ({ x: tl.x + p.x * ppf, y: tl.y + p.y * ppf });
   /* A car field whose own edge IS a stall row's open front (a single-row field, or a leftover row facing out) draws no outline along that edge either: the stall
    * has no painted line across its front (owner 2026-12-18, constraint #72). [top, right, bottom, left] in the field's local frame; null = all four, as before. */
-  const carCs = el.type === "parking" && !el.points ? carStalls(el.w, el.h, cfgOf(el)) : null;
+  const carCs = el.type === "parking" && !el.points ? (piece && piece.layout) || carStalls(el.w, el.h, cfgOf(el)) : null;
   const fieldEdges = (() => {
+    if (piece) return piece.edges;   // no line where one piece of a split field meets the next
     if (!carCs || !carCs.bands.length) return null;
     const fronts = carBandFronts(carCs, cfgOf(el).flipDepth);
     const openTop = carCs.bands.some((b, i) => fronts[i] === "top" && Math.abs(b.y) < 0.01);
@@ -796,12 +803,25 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     if (edges[1]) d.push(`M${X1},${Y0}V${Y1}`);
     if (edges[2]) d.push(`M${X0},${Y1}H${X1}`);
     if (edges[3]) d.push(`M${X0},${Y0}V${Y1}`);
+    if (piece && piece.edgeSpans) for (const [spans, y] of [[piece.edgeSpans.top, Y0], [piece.edgeSpans.bottom, Y1]]) (spans || []).forEach(([a, b]) => d.push(`M${X0 + a * ppf},${y}H${X0 + b * ppf}`));
     return d.join("") || "M0,0";
   };
+  const linesPathD = (lines) => lines.map((l) => l.map((p, i) => { const q = lpx(p); return `${i ? "L" : "M"}${q.x},${q.y}`; }).join("")).join("") || "M0,0";
+  /* Two paved pieces that meet on a slant leave a hairline of the ground between them (each antialiases its own edge): a line of the piece's own colour closes it. */
+  const seamD = (rings) => {
+    if (!piece || waterOp < 1) return "";
+    const ys = [piece.seamTop ? 0 : null, piece.seamBottom ? el.h : null].filter((v) => v != null), d = [];
+    rings.forEach((r) => r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if (ys.some((y) => Math.abs(p.y - y) < 0.02 && Math.abs(q.y - y) < 0.02)) { const A = lpx(p), B = lpx(q); d.push(`M${A.x},${A.y}L${B.x},${B.y}`); } }));
+    return d.join("");
+  };
+  const seam = (key, rings, fill) => { const d = seamD(rings); if (d) parts.push(<path key={key} data-testid="park-seam" d={d} fill="none" stroke={fill} strokeWidth={1 * lfK} pointerEvents="none" />); };
   if (roadTrim) {
     const landStyle = elStyle({ type: "landscape" }, settings);
     parts.push(<path key="trimPave" data-testid="park-trim-paved" d={ringsPathD(roadTrim.paved, lpx)} fill={st.fill} fillOpacity={waterOp} fillRule="evenodd" stroke="none" />);
-    if (roadTrim.islands.length) parts.push(<path key="trimIsl" data-testid="park-trim-island" d={ringsPathD(roadTrim.islands, lpx)} fill={landStyle.fill} fillRule="evenodd" stroke={ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} />);
+    seam("trimSeam", roadTrim.paved, st.fill);
+    if (roadTrim.islands.length) parts.push(<path key="trimIsl" data-testid="park-trim-island" d={ringsPathD(roadTrim.islands, lpx)} fill={landStyle.fill} fillRule="evenodd" stroke={roadTrim.piece ? "none" : ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} />);
+    seam("trimIslSeam", roadTrim.islands, landStyle.fill);
+    if (roadTrim.piece && roadTrim.islandLines.length) parts.push(<path key="trimIslL" data-testid="park-trim-island-curb" d={linesPathD(roadTrim.islandLines)} fill="none" stroke={ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} pointerEvents="none" />);
     (roadTrim.islandTrees || []).forEach((cl, ti) => {   // a road-traced field still gets one tree per manual island cell, like an untrimmed one (constraint #72)
       const tr = Math.min((cl.y1 - cl.y0) * 0.4, (cl.x1 - cl.x0) * 1.15) * ppf;
       if (tr < 1.5) return;
@@ -809,7 +829,19 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       parts.push(...islandTree(q.x, q.y, tr, `trimTree${ti}`));
     });
     const mouthsT = roadNet.mouths && roadNet.mouths.get(el.id);
-    if (outlineCut || (mouthsT && mouthsT.length)) {
+    if (roadTrim.piece) {   // the whole field's outline, mouths already cut out, less any run along the field's own open front
+      const openY = [piece && !piece.edges[0] && piece.y0 < 0.01 && 0, piece && !piece.edges[2] && piece.y0 + el.h > piece.fieldH - 0.01 && el.h].filter((v) => v !== false && v != null);
+      const lines = roadTrim.outline.flatMap((l) => {
+        const runs = []; let cur = null;
+        for (let i = 0; i + 1 < l.length; i++) {
+          if (openY.some((y) => Math.abs(l[i].y - y) < 0.01 && Math.abs(l[i + 1].y - y) < 0.01)) { cur = null; continue; }
+          if (!cur) runs.push(cur = [l[i]]);
+          cur.push(l[i + 1]);
+        }
+        return runs;
+      });
+      if (lines.length) parts.push(<path key="trimOl" data-testid="park-trim-outline" d={linesPathD(lines)} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
+    } else if (outlineCut || (mouthsT && mouthsT.length)) {
       const f = (q) => { const r = (el.rot || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), dx = q.x - el.w / 2, dy = q.y - el.h / 2; return { x: el.cx + dx * cs - dy * sn, y: el.cy + dx * sn + dy * cs }; };
       const segs = roadTrim.lot.flatMap((ring) => polygonOutlineCutSegments({ points: ring.map(f) }, outlineCut || [], mouthsT));
       parts.push(
@@ -831,6 +863,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   } else {
     parts.push(<rect key="r" x={tl.x} y={tl.y} width={w} height={h} fill={ghostPath ? rectAddF : waterFill} fillOpacity={waterOp}
       stroke={outlineCut || fieldEdges ? "none" : st.stroke /* B619: no accent recolor on select */} strokeOpacity={st.strokeOpacity} strokeWidth={outlineCut || fieldEdges ? 0 : rectStrokeW} rx={rx} />);
+    seam("rSeam", [[{ x: 0, y: 0 }, { x: el.w, y: 0 }, { x: el.w, y: el.h }, { x: 0, y: el.h }]], st.fill);
     if (fieldEdges && !outlineCut) parts.push(<path key="rOpen" data-testid="park-outline-open-front" d={edgesPathD(fieldEdges)} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
     if (outlineCut) {
       // NEW-1 — rectOutlineCutSegments returns WORLD feet with el.rot ALREADY BAKED into the corners,
@@ -882,7 +915,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     );
   };
   if (el.type === "parking") {
-    const cs = carCs || carStalls(el.w, el.h, cfgOf(el));
+    const cs = carCs;
     const collapse = !stallStripesExplicit(cs.pitch * ppf, lfK);
     const segs = [];
     /* NEW-1 (road → parking) — the stalls a DRIVE takes (lib/parkingApproach.js: a road crossing a row to reach the aisle, a road crossing the field) are not drawn:
@@ -900,10 +933,17 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         const landStyle = elStyle({ type: "landscape" }, settings);
         const art = [];
         const curbW = Math.max(1.5, ISLAND_CURB_FT * ppf);   // the grey curb at true scale, never thinner than a hairline
-        islandBlocks(cs).forEach((bk, bi) => {
+        islandBlocks(cs, piece ? { top: piece.joinTop, bottom: piece.joinBottom } : undefined).forEach((bk, bi) => {
           const x = tl.x + bk.x0 * ppf, y = tl.y + bk.y0 * ppf, iw = (bk.x1 - bk.x0) * ppf, ih = (bk.y1 - bk.y0) * ppf;
           const rowH = ih / bk.rows;
-          art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={iw / 2} ry={iw / 2} fill={landStyle.fill} stroke={ISLAND_CURB} strokeWidth={curbW} />);   // a full round nose at each aisle end
+          if (bk.openTop || bk.openBottom) {   // half of an island shared with the next piece of a split field: a nose at the aisle end only, open where the two halves meet
+            const r = iw / 2, y1 = y + ih, x1 = x + iw;
+            const up = bk.openTop ? `V${y}` : `V${y + r}A${r},${r} 0 0 1 ${x + r},${y}A${r},${r} 0 0 1 ${x1},${y + r}`;   // left side up, over the top…
+            const d = bk.openTop && bk.openBottom ? `M${x},${y1}V${y}M${x1},${y}V${y1}`
+              : bk.openTop ? `M${x},${y}V${y1 - r}A${r},${r} 0 0 0 ${x + r},${y1}A${r},${r} 0 0 0 ${x1},${y1 - r}V${y}` : `M${x},${y1}${up}V${y1}`;
+            art.push(<path key={`isl${bi}f`} d={bk.openTop && bk.openBottom ? `M${x},${y}H${x1}V${y1}H${x}Z` : `${d}Z`} fill={landStyle.fill} stroke="none" />);
+            art.push(<path key={`isl${bi}`} d={d} fill="none" stroke={ISLAND_CURB} strokeWidth={curbW} />);
+          } else art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={iw / 2} ry={iw / 2} fill={landStyle.fill} stroke={ISLAND_CURB} strokeWidth={curbW} />);   // a full round nose at each aisle end
           for (let r = 0; r < bk.rows; r++) {   // one tree per row of stalls; the canopy may overhang the curb, as a real tree does
             const tr = Math.min(rowH * 0.4, iw * 1.15);
             if (tr >= 1.5) art.push(...islandTree(x + iw / 2, y + rowH * (r + 0.5), tr, `ist${bi}_${r}`));
@@ -948,9 +988,19 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     });
     if (segs.length) parts.push(<path key="bdiv" d={segmentsPath(segs)} fill="none" stroke={st.stroke} strokeWidth={0.5} />);
     if (islandsNode) parts.push(islandsNode);
-    if (roadTrim) roadTrim.lines.forEach(([a, b], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`a${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" />); });
+    if (roadTrim) roadTrim.lines.forEach(([a, b, off], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`a${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" strokeDashoffset={off ? off * ppf : undefined} />); });
     else cs.aisles.forEach((a, i) =>
       parts.push(<line key={`a${i}`} x1={tl.x} y1={tl.y + (a.y0 + a.y1) / 2 * ppf} x2={tl.x + w} y2={tl.y + (a.y0 + a.y1) / 2 * ppf} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" />));
+  }
+  if (piece && piece.kind === "aisle") {   // the aisle's own centre line, exactly where the unsplit field draws it
+    piece.backs.forEach((bk, bi) => {
+      const clip = roadNet && roadNet.stallClips && roadNet.stallClips.get(bk.id), taken = new Set(clip ? clip.set : []), b = bk.layout.bands[bk.band], y = tl.y + bk.y * ppf;
+      (bk.layout.islands || []).forEach((k) => taken.add(`${bk.band}:${k}`));
+      const d = (taken.size ? keptRuns(b.n, taken, bk.band) : [{ k0: 0, k1: b.n - 1 }]).map(({ k0, k1 }) => `M${tl.x + (bk.x + k0 * b.pitch) * ppf},${y}H${tl.x + (bk.x + (k1 + 1) * b.pitch) * ppf}`).join("");
+      if (d) parts.push(<path key={`bk${bi}`} data-testid="park-row-back" d={d} fill="none" stroke={st.stroke} strokeWidth={0.75} />);
+    });
+    if (roadTrim) roadTrim.lines.forEach(([a, b, off], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`a${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" strokeDashoffset={(off || 0) * ppf} />); });
+    else if (piece.centre) parts.push(<line key="a0" data-testid="park-aisle-line" x1={tl.x} y1={tl.y + h / 2} x2={tl.x + w} y2={tl.y + h / 2} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" />);
   }
   if (el.type === "trailer") {
     const ts = trailerStalls(el.w, el.h, el.cfg ? { ...settings, ...el.cfg } : settings);
@@ -1154,6 +1204,7 @@ export const ElNode = memo(function ElNode({ el, f2p, isSel, tool, settings, H, 
  */
 export function renderElDim(el, f2p, isSel, tool, settings, nb, startDimMove, onDimNumberDown, dimHidden, lf = null) {
   if (!el || !settings || el.points || el.noLabel || el.type === "driveInRamp" || isCenterlineRoad(el)) return null;
+  if ((!isSel || (lf && lf.sheet)) && nb && nb.splitPiece && nb.splitPiece.kind === "aisle") return null;   // an unsplit field prints no width on its aisles; a split one shows it on the aisle you pick (screen only)
   const lfPpf = lf && lf.ppf > 0 ? lf.ppf : null;
   const lfK = lf && lf.k > 0 ? lf.k : 1;
   const tl = f2p({ x: el.cx - el.w / 2, y: el.cy - el.h / 2 });
