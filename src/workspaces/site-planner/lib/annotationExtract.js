@@ -337,10 +337,14 @@ export function extractMarkupAnnotations(clone, ctx) {
      member node at ITS OWN position (a building's bump-outs, a road network's strips and surface). Labels are left out
      of this judgement: they paint above every element on screen and ride inside their own element's appearance. */
   const posOf = (n) => all.indexOf(n);
+  /* Red dimensions draw in their own pass above EVERYTHING on the canvas (`data-el-dim-pass`, B2671424 ×2). They ride inside their element's
+     annotation like its label, so their late position must not order or pin it: counted, an element with a dimension jumped above every
+     element without one, and the default PDF painted truck courts over the dock doors, drive-in ramps and bump-outs (owner, 2026-12-22). */
+  const bodyOf = (e) => { const m = e.members || [e.node], b = m.filter((n) => n.getAttribute("data-el-dim-pass") == null); return b.length ? b : m; };
   const shapeCache = new Map();
   const shapesOf = (e) => {
     if (!shapeCache.has(e)) {
-      const nodes = e.members || [e.node];
+      const nodes = bodyOf(e);
       shapeCache.set(e, nodes.map((n) => ({ shape: paintShapes(n, clone), pos: posOf(n) })).filter((b) => b.shape));
     }
     return shapeCache.get(e);
@@ -367,14 +371,14 @@ export function extractMarkupAnnotations(clone, ctx) {
     // Only a multi-member object (a building with bump-outs, a road network) can straddle, so one of each pair is one.
     again = false;
     const lifted = stack.filter((e) => !e.content && !e.pinned);
-    const multi = (e) => (e.members || []).length > 1;
+    const multi = (e) => bodyOf(e).length > 1;
     for (let a = 0; a < lifted.length; a++) for (let b = a + 1; b < lifted.length; b++) {
       const x = lifted[a], y = lifted[b];
       if ((multi(x) || multi(y)) && !x.pinned && !y.pinned && under(x, y) && under(y, x)) { pinIt(x, "straddle", y); pinIt(y, "straddle", x); again = true; }
     }
   }
   // Annotations paint in array order: a lifted object is ordered by its LAST member's paint position.
-  const lastPos = (e) => Math.max(...(e.members || [e.node]).map(posOf));
+  const lastPos = (e) => Math.max(...bodyOf(e).map(posOf));
   const liftOrder = stack.filter((e) => !e.content && !e.pinned).sort((a, b) => lastPos(a) - lastPos(b));
   const liftedEls = liftOrder.filter((e) => e.element);
 

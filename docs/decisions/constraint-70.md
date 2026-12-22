@@ -37,3 +37,16 @@ how dock stairs on industrial buildings work because you would lose more space t
 - The door count is unchanged: a stair still takes its door slot. With the default 9 ft doors at 12 ft on centre the gap between
   seals is 3 ft, too narrow for a stair, so it cannot slip between two doors. `lib/dockStairs.js` is untouched.
 - Geometry constant `DOCK_STAIR` in `lib/dockMarks.js`; guard `test/dockStairs.test.js` ("runs STRAIGHT OUT from the wall").
+
+## Amended 2026-12-22: doors must show on a print (B2671444)
+
+Owner: "we're not showing doors on print, like when we print."
+
+- Cause 1: a sheet judged the marks on the SCREEN's zoom tiers, so a whole-site Letter sheet drew the far-tier hairline, which lies on the
+  building's own outline. A print now keeps one mark per door until a door module is under `SHEET_FAR_PT` on paper.
+- Cause 2 (the default PDF, "Flatten markups" off): since the red dimensions got their own top pass (PR 3304) an element with a dimension was
+  ordered above everything without one, so truck courts were written over the dock doors, drive-in ramps and bump-outs. The dimension pass no
+  longer orders or pins its element (`bodyOf`, `lib/annotationExtract.js`).
+- True scale still holds on the SCREEN, unchanged. On PAPER ONLY two floors apply at small scales: the mark stands `SHEET_DEPTH_PT` off the
+  wall and leaves `SHEET_GAP_PT` to the next door; a sheet large enough prints true scale. A drive-in door marker uses the same depth floor.
+- Guards: `test/dockStairs.test.js`, `ui-audit/verify-print-dock-doors.mjs`.
