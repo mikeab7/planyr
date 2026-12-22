@@ -388,7 +388,7 @@ import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
 import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull } from "./lib/dockLayerPanel.js";
-import { pavingCarveOf } from "./lib/pavingCarve.js";
+import { pavingCarveOf, pavingOutlineOf } from "./lib/pavingCarve.js";
 import { wallRowPlan, KIND_LABEL, clampTrailerRows, trailerSpec, applyZonePatch, trailerPatchRows, trailerPatchRowDepth, trailerPatchAisle, zdAfterRowDepth, bumpEnds, areaWithBumps, planDockPieceRemoval, applyDockPieceRemoval, planTrailerRowAdd, inheritExtentFields } from "./lib/wallRows.js";
 import { computeBuildingGrid, resolveGridSettings } from "./lib/buildingGrid.js";
 import { convertBuildingToPolygon, dockLineAt, dockEdgeLine, projectOntoLine, frameBBox, translateDockLines } from "./lib/footprintEdit.js";
@@ -17092,6 +17092,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       );
     }
     const corners = elCorners(el).map(f2p);
+    const traced = pavingOutlineOf(el, els);
     const signs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     const topMid = f2p({ x: el.cx + rot2(0, -el.h / 2, el.rot).x, y: el.cy + rot2(0, -el.h / 2, el.rot).y });
     const cpx = f2p({ x: el.cx, y: el.cy });
@@ -17114,15 +17115,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         {/* side grips: drag one edge to expand/shrink that side (opposite side stays put) */}
         {[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([nx, ny], i) => {
           const o = rot2(nx * el.w / 2, ny * el.h / 2, el.rot);
-          const m = f2p({ x: el.cx + o.x, y: el.cy + o.y });
+          // constraint #69: on a side partly under a bump-out the grip rides the part that still shows
+          const m = f2p(traced?.edgeMid(nx, ny) || { x: el.cx + o.x, y: el.cy + o.y }), edge = f2p({ x: el.cx + o.x, y: el.cy + o.y });
           return (
             <rect key={`edge${i}`} x={m.x - 4.5} y={m.y - 4.5} width={9} height={9} rx={2}
               data-handle="edge" data-edge={`${nx},${ny}`}
               fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
-              style={{ cursor: resizeCursor(m.x - cpx.x, m.y - cpx.y) }}
+              style={{ cursor: resizeCursor(edge.x - cpx.x, edge.y - cpx.y) }}
               onPointerDown={(e) => startEdgeResize(e, el.id, nx, ny)} />
           );
         })}
+        {/* the points where the outline turns around a bump-out: marks, not grips (the bump-out owns that corner) */}
+        {traced?.turns.map((p, i) => { const c = f2p(p); return <circle key={`turn${i}`} data-sel-turn="1" cx={c.x} cy={c.y} r={3.5} fill={SEL_BLUE} stroke={SEL_HANDLE_FILL} strokeWidth={1} pointerEvents="none" />; })}
       </g>
     );
   })();
@@ -17346,6 +17350,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
        grips sit on, so the outline and the grips read as one shape. The B848720 outward gap made a second rectangle
        a few pixels outside the element with the grips hanging inside it; it stays for MARKUPS only (markupHandles),
        whose user-coloured outline it was made for. A multi-selection already hugs the footprint (selectionRingFeet). */
+    // 2026-12-22 — paving that reaches over a bump-out is traced AROUND it, the shape its fill really has (lib/pavingCarve.js).
+    const traced = pavingOutlineOf(el, els);
+    if (traced) {
+      return <g data-export="skip">{traced.rings.map((ring, i) => <polygon key={i} data-sel-outline="el" points={ring.map((q) => { const p = f2p(q); return `${p.x},${p.y}`; }).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />)}</g>;
+    }
     const pts = el.points ? el.points.map(f2p) : elCorners(el).map(f2p);
     if (!pts || pts.length < 2) return null;
     return <polygon data-export="skip" data-sel-outline="el" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
@@ -22573,7 +22582,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     }
                     const o = m.kind === "el" ? els.find((x) => x.id === m.id) : m.kind === "markup" ? markups.find((x) => x.id === m.id) : null;
                     const ring = ownRing || (o && selectionRingFeet(o, m.kind)); if (!ring || !ring.pts.length) return null;
-                    const pts = ring.pts.map((p) => { const s = f2p(p); return `${s.x},${s.y}`; }).join(" ");
+                    const traced = m.kind === "el" ? pavingOutlineOf(o, els) : null;   // constraint #69: around a bump-out, not across it
+                    const lines = (traced ? traced.rings : [ring.pts]).map((r) => r.map((p) => { const s = f2p(p); return `${s.x},${s.y}`; }).join(" "));
                     const Tag = ring.closed ? "polygon" : "polyline";
                     return (
                       // B227940 — stamped so a MULTI / GROUP selection is observable from the DOM.
@@ -22582,8 +22592,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       // element that selected correctly was indistinguishable from one that ignored
                       // the press — the owner's "no selection" symptom, invisible to any harness.
                       <g key={`ms${m.kind}${m.id}`} data-testid="selection-ring">
-                        <Tag points={pts} fill="none" stroke={PAL.selCasing} strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />
-                        <Tag points={pts} fill="none" stroke={PAL.selLine} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+                        {lines.map((pts, i) => <Tag key={`c${i}`} points={pts} fill="none" stroke={PAL.selCasing} strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />)}
+                        {lines.map((pts, i) => <Tag key={`l${i}`} points={pts} fill="none" stroke={PAL.selLine} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />)}
                       </g>
                     );
                   })}
