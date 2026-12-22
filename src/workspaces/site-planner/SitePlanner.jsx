@@ -24894,7 +24894,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           onCross: (on) => writeConnect(withCrossAisles(conn, on, settings)),
                           onEvery: (every) => writeConnect({ every }),
                           offer: joined && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
-                            text: conn ? "with a drive across both ends" : "joined", action: conn ? "Join the ends" : "Join the aisles",
+                            action: conn ? "Join the ends" : "Join the aisles",
                             now: runOf ? [...lotIds].reduce((t, id) => t + ((roadNet.stallClips && roadNet.stallClips.get(id)) || { count: 0 }).count, 0) || lotLayout.count : parkClipOf && parkClipOf.count != null ? parkClipOf.count : lotLayout.count,
                             signature: JSON.stringify([...lotIds].map((id) => els.find((x) => x.id === id)).map((x) => x && [x.id, x.cx, x.cy, x.w, x.h, x.rot, x.cfg])),
                             compute: () => lotStalls(withConnect(els, joined)) - lotStalls(els),
