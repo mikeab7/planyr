@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  parcelsOnTop, lineHostZ, CANVAS_Z, MAP_STACK,
+  parcelsOnTop, LINE_BAND_Z, PARCEL_PICK_Z, CANVAS_Z, MAP_STACK,
   PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, PARCEL_TIER_ATTR, PARCEL_TIER_SLOT_ATTR, PARCEL_PICK_BAND_ATTR,
 } from "../src/workspaces/site-planner/lib/mapStack.js";
 import { plannerSource } from "./helpers/plannerSource.js";
@@ -47,13 +47,10 @@ describe("NEW-1 — parcelsOnTop is the one decision", () => {
   });
 });
 
-describe("NEW-1 — the model keeps its order; only the line host moves, and only while the tool is up", () => {
-  it("lineHostZ: over the plan normally, DOWN at the backdrop's level while parcels are in front", () => {
-    expect(lineHostZ(false)).toBe(CANVAS_Z.gisLine);
-    expect(lineHostZ()).toBe(CANVAS_Z.gisLine);
-    expect(lineHostZ(true)).toBe(CANVAS_Z.basemap);
-    expect(lineHostZ(true)).toBeLessThan(CANVAS_Z.plan);
-    expect(lineHostZ(false)).toBeGreaterThan(CANVAS_Z.plan);
+describe("NEW-1 — the model keeps its order; only the line panes move, and only while the tool is up", () => {
+  it("line layers are over the plan normally, and under the county lots when they share a host (B2671441: never under the elements)", () => {
+    expect(CANVAS_Z.gisLine).toBeGreaterThan(CANVAS_Z.plan);
+    expect(PARCEL_PICK_Z).toBeGreaterThan(LINE_BAND_Z + 10); // clears the line band's label pane too
   });
   it("the fixed bottom→top stack is untouched — parcels in front is a mode-gated render move, not a new permanent tier", () => {
     expect(MAP_STACK.map((t) => t.id)).toEqual(["basemap", "reference", "gisArea", "parcel", "setback", "elements", "referenceFront", "gisAreaFront", "gisLine", "label", "handle"]);
@@ -73,8 +70,8 @@ describe("NEW-1 — the wiring (source guards; the browser spec proves it behave
   it("the planner asks the ONE function, once, and every consumer reads that boolean", () => {
     expect(planner.match(/parcelsOnTop\(/g)).toHaveLength(1);
     expect(planner).toContain("const parcelsFront = parcelsOnTop({ leftPanel, floating, identifyMode, tool, mergePick, boundaryEdit });");
-    expect(planner).toContain("lineHostZ(parcelsFront)");
-    expect(planner).not.toMatch(/zIndex:\s*CANVAS_Z\.gisLine\b/); // the line host's z comes from the model, never a literal
+    expect(planner).toContain("placeLineBand(geoMapRef.current, parcelsFront)");  // on every open / close
+    expect(planner).toContain("placeLineBand(map, parcelsFrontRef.current)");      // and on a map created while the tool is up
   });
 
   it("the plan's parcel + setback tree is built ONCE and rendered in exactly one of two places", () => {
@@ -89,7 +86,7 @@ describe("NEW-1 — the wiring (source guards; the browser spec proves it behave
   });
 
   it("the county lots on offer mount in the in-SVG host's panes, loudly falling back if the host is missing", () => {
-    expect(planner).toContain("mountBand(geoPickPaneRef.current, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, 380)");
+    expect(planner).toContain("mountBand(geoPickPaneRef.current, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, PARCEL_PICK_Z)");
     expect(planner).toContain("pane: PANE_PARCEL_PICK, labelPane: PANE_PARCEL_PICK_LABEL");
     expect(planner).toContain("the Parcels-in-front panes are missing"); // LOUD-FAILURE
     // the host carries the same two mirrored transforms as the other bands

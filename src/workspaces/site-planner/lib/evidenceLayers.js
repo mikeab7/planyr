@@ -57,18 +57,22 @@ export async function fetchOverpass(bounds, want, signal) {
   return j.elements || [];
 }
 
-function renderOverpass(els, group, opacity) {
+/* Where a shape draws: the band pane its layer belongs in (lib/mapStack.js), so these layers stack against the plan
+ * like every other layer. Not clickable on a surface without an identify (the planner), where the drawing owns the press. */
+const shapeAt = ({ pane, interactive = true } = {}) => (pane ? { pane, interactive } : { interactive });
+
+function renderOverpass(els, group, opacity, at) {
   const op = opacity ?? 0.9;
   els.forEach((el) => {
     const tags = el.tags || {};
     if (el.type === "way" && el.geometry) {
       const pts = el.geometry.map((g) => [g.lat, g.lon]);
       if (tags.power === "substation") {
-        L.polygon(pts, { color: COL.substation, weight: 1.5, opacity: op, fillColor: COL.substation, fillOpacity: op * 0.18 })
+        L.polygon(pts, { ...at, color: COL.substation, weight: 1.5, opacity: op, fillColor: COL.substation, fillOpacity: op * 0.18 })
           .bindPopup("Substation (OSM)").addTo(group);
       } else {
         const minor = tags.power === "minor_line";
-        L.polyline(pts, { color: minor ? COL.distribution : COL.transmission, weight: minor ? 1.6 : 2.6, opacity: op, dashArray: minor ? "5 4" : null })
+        L.polyline(pts, { ...at, color: minor ? COL.distribution : COL.transmission, weight: minor ? 1.6 : 2.6, opacity: op, dashArray: minor ? "5 4" : null })
           .bindPopup(`${minor ? "Distribution" : "Transmission"} line (OSM)${tags.voltage ? ` · ${tags.voltage} V` : ""}`).addTo(group);
       }
     } else if (el.type === "node" && el.lat != null) {
@@ -76,7 +80,7 @@ function renderOverpass(els, group, opacity) {
       const isSub = tags.power === "substation";
       const isTower = tags.power === "tower";
       const color = isHyd ? COL.hydrant : isSub ? COL.substation : COL.pole;
-      L.circleMarker([el.lat, el.lon], { radius: isHyd ? 4 : isTower ? 3.5 : 2.6, color, weight: 1.2, opacity: op, fillColor: color, fillOpacity: op * 0.85 })
+      L.circleMarker([el.lat, el.lon], { ...at, radius: isHyd ? 4 : isTower ? 3.5 : 2.6, color, weight: 1.2, opacity: op, fillColor: color, fillOpacity: op * 0.85 })
         .bindPopup(isHyd ? "Fire hydrant (OSM)" : isSub ? "Substation (OSM)" : isTower ? "Transmission tower (OSM)" : "Power pole (OSM)").addTo(group);
     }
   });
@@ -84,16 +88,16 @@ function renderOverpass(els, group, opacity) {
 
 /* A view-driven Overpass overlay. `want` selects feature kinds. `onStatus(state,
  * msg)` reports loading | loaded | empty | failed for the Layers panel. */
-export function overpassLayer(want, onStatus) {
-  const group = L.layerGroup();
+export function overpassLayer(want, onStatus, opts = {}) {
+  const group = L.layerGroup(), at = shapeAt(opts);
   let map = null, lastKey = null, opacity = 0.9, lastEls = [], ctrl = null;
   // Re-render at the new opacity so each feature keeps its RELATIVE fill (substations
   // faint, nodes solid) instead of being flattened to one uniform fillOpacity (B36b).
-  group.setOpacity = (o) => { opacity = o; group.clearLayers(); renderOverpass(lastEls, group, opacity); };
+  group.setOpacity = (o) => { opacity = o; group.clearLayers(); renderOverpass(lastEls, group, opacity, at); };
   // Render a result set and report status, carrying the data's age (`ts`) and whether
   // it's a stale/last-good copy so the Layers panel can show "refreshed 3m ago" (B75).
   const paint = (els, ts, opts = {}) => {
-    group.clearLayers(); renderOverpass(els, group, opacity); lastEls = els;
+    group.clearLayers(); renderOverpass(els, group, opacity, at); lastEls = els;
     const msg = opts.note || (els.length ? null : "No OSM features in view");
     onStatus && onStatus(els.length ? "loaded" : "empty", msg, { ts, stale: !!opts.stale });
   };
@@ -168,8 +172,8 @@ async function fetchMapillary(bounds, token, signal) {
   return pickDetections(j.data);
 }
 
-export function mapillaryLayer(onStatus) {
-  const group = L.layerGroup();
+export function mapillaryLayer(onStatus, opts = {}) {
+  const group = L.layerGroup(), at = shapeAt(opts);
   let map = null, lastKey = null, opacity = 0.95, ctrl = null;
   group.setOpacity = (o) => { opacity = o; group.eachLayer((l) => l.setStyle && l.setStyle({ opacity: o, fillOpacity: o })); };
   const refresh = async () => {
@@ -208,7 +212,7 @@ export function mapillaryLayer(onStatus) {
       const g = f.geometry; if (!g || !g.coordinates) return;
       const [lon, lat] = g.coordinates;
       const isHyd = /hydrant/i.test(f.object_value || "");
-      L.circleMarker([lat, lon], { radius: 4, color: COL.mly, weight: 1.4, opacity, fillColor: isHyd ? COL.hydrant : COL.mly, fillOpacity: opacity })
+      L.circleMarker([lat, lon], { ...at, radius: 4, color: COL.mly, weight: 1.4, opacity, fillColor: isHyd ? COL.hydrant : COL.mly, fillOpacity: opacity })
         .bindPopup(`${isHyd ? "Hydrant" : "Pole"} · crowdsourced detection (Mapillary)`).addTo(group);
     });
   };
@@ -223,13 +227,13 @@ export function mapillaryLayer(onStatus) {
 // loaded on first use so it never rides the boot bundle.
 const BEDROCK_TTL = 24 * 60 * 60 * 1000;
 
-function renderBedrock(polys, group, opacity) {
+function renderBedrock(polys, group, opacity, at) {
   const op = opacity ?? 0.55;
   for (const p of polys) {
     const inches = Math.round(p.depthCm / 2.54);
     const tip = `${p.muname || "Soil map unit"} · bedrock as shallow as ${inches} in (${(inches / 12).toFixed(1)} ft) in the shallowest soil of this unit (USDA SSURGO)`;
     for (const rings of p.polygons) {
-      L.polygon(rings.map((r) => r.map(([lng, lat]) => [lat, lng])), {
+      L.polygon(rings.map((r) => r.map(([lng, lat]) => [lat, lng])), { ...at,
         color: p.cls.color, weight: 0.8, opacity: Math.min(1, op + 0.2), fillColor: p.cls.color, fillOpacity: op * 0.7,
       }).bindPopup(tip).addTo(group);
     }
@@ -238,12 +242,12 @@ function renderBedrock(polys, group, opacity) {
 
 /* A view-driven shallow-rock overlay. `onStatus(state, msg, extra)` as for overpassLayer. A fetch that fails
  * reports "failed" — it never paints an empty (reads-as-clear) map. */
-export function bedrockLayer(onStatus) {
-  const group = L.layerGroup();
+export function bedrockLayer(onStatus, opts = {}) {
+  const group = L.layerGroup(), at = shapeAt(opts);
   let map = null, lastKey = null, opacity = 0.55, lastPolys = [], ctrl = null;
-  group.setOpacity = (o) => { opacity = o; group.clearLayers(); renderBedrock(lastPolys, group, opacity); };
+  group.setOpacity = (o) => { opacity = o; group.clearLayers(); renderBedrock(lastPolys, group, opacity, at); };
   const paint = (res, ts, opts = {}) => {
-    group.clearLayers(); renderBedrock(res.polys, group, opacity); lastPolys = res.polys;
+    group.clearLayers(); renderBedrock(res.polys, group, opacity, at); lastPolys = res.polys;
     const msg = opts.note
       || (res.capped ? "Showing the first 1,500 soil map units in view — zoom in for the rest"
         : res.polys.length ? null : "No soil in view with bedrock recorded within 5 ft — not proof there is none");

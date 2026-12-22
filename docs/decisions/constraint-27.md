@@ -10,3 +10,7 @@ _Backstory moved verbatim out of `/CLAUDE.md` (audit batch H, 2026-11-23). Nothi
 Michael: "I just filled a parcel and I tried putting some of my building elements above it, and the layering or ordering feature doesn't work with that. The parcel seems to take precedent in terms of order, regardless of whether I do Control Shift bracket."
 Cause: filling a parcel opens the Land panel, which turns `parcelsOnTop` on, and the whole parcel group (fill included) moved above every element, so Bring Forward on a building did nothing visible.
 Rule now: the colour fill is drawn by its own group (`parcelFillNodes`, `data-testid="parcel-fills"`) in the NORMAL slot under the setback ring and elements, in every mode. Only outline, casing, setback ring, grab strokes and the blue pick tint go to the top. Render order only; nothing stored.
+
+## AMENDED 2026-12-22 — a map layer treats the parcel fill like any other element (B2671441)
+Michael: "it's not about it being under the flood layer or above the flood layer. It should just be consistent with like other elements, right? It's just like another polygon effectively."
+Rule: a map layer is under the fill AND the elements, or over both; "Draw above plan" is the only switch. A split layer (FEMA zones + outlines) moves as a whole, and opening the Land panel no longer sinks line layers under the elements: they move just under the parcel lines instead. Known exception, from constraint #28: in the editable PDF the elements are annotations, which always paint above page content such as a lifted layer.
