@@ -21,6 +21,12 @@ What he approved, and what is built (`components/SelectionHighlight.jsx`, `lib/s
 - While a selected item's own colour is being changed, the tint steps aside so the true colour shows (constraint 71); selecting
   it again brings the tint back. (Added in the build, not on the page; told to him with the result.)
 
+**Amended the same day: a drawn shape with no fill gets the OUTLINE ONLY.** Owner, on a cloud at 0% fill: "now the cloud fill is
+throwing me off a little bit because it just looks so odd … maybe there's a way where it can just select the outline of the cloud
+as opposed to fill the cloud as well." Applies to clouds, polygons, rectangles, ellipses, area measurements and easements that
+have no visible fill and no hatch, alone or in a group (`isHollow`, the same "is there anything inside" answer clicking uses,
+constraint 61). Any fill or hatch, however faint, keeps the tint. Site pieces, lines and text boxes are unchanged.
+
 Not chosen: A glow round the outside edge, C blue outline on every piece, D spotlight (dim the rest).
 
 Speed: the site outline is built once per selection in plan feet and only its transform changes on a pan or zoom; a group drag

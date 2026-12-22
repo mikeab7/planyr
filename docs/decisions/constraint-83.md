@@ -16,6 +16,7 @@ As built (`lib/parkingConnect.js`; stored only as `el.cfg.connect = { ends, ever
 - **Where a drive does not fit** (one aisle, or a lot no longer than 150 ft) and for the "Back-out space" choice, the aisle runs at least 5 ft past the last stall (Angleton Sec. 28-101, Murphy Sec. 30.07.033 and Terrell, Texas: "minimum five-foot deep hammerhead back-up space").
 - **Panel** (STALLS, under Islands): Row ends (Drive across · Back-out space · Stalls to the edge), Cross aisles on/off, "At most every" in feet. "Set as standard" saves it for new lots (`settings.parkConnect`).
 - **A split lot connects as the one lot it is.** A piece nudged up to 2 ft, slid or shortened stays in the lot (the ends most of the rows share are the lot's ends); a piece pulled away leaves two lots. The setting is written to every row of the run.
+- **Switching Cross aisles On for a saved lot joins its ends too** (`withCrossAisles`; Michael, 2026-12-22 on PII and PIII - Walmart: "I don't understand what happened to our loop road … I thought it was supposed to loop up top here … those islands don't make sense"). It used to store `ends: "none"`, so only the middle joined. A lot already saved that way keeps its layout; the panel offers "Join the ends" with the stall change (`connectOffer`).
 - A single row with a lane beside it (the strip along a building) and 45/60 degree stalls are unchanged.
 - No code or design guide read sets a binding cross-aisle distance (Round Rock 300 ft, Albuquerque 400 ft, WSDOT 400 ft); 400 is the owner's default.
 

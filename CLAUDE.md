@@ -269,7 +269,7 @@ were split out of this file.
 81. **(2026-12-22) A trailer row's label is edged in the colour the row really paints, whatever that colour is.** <!--constraint:81-->
 82. **(2026-12-22) Car and trailer parking panels open with ONE row: count · Area (AC / SF, one weight) · Rows − n +.** <!--constraint:82-->
 83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.** <!--constraint:83-->
-84. **(2026-12-22) Selected = blue tint, touching pieces one shape; locked = grey dashes.** <!--constraint:84-->
+84. **(2026-12-22) Selected = blue tint (no fill = outline only), joined; locked = grey dashes.** <!--constraint:84-->
 85. **(2026-12-22) Building labels: name in CAPS leads, one letter size per plan.** <!--constraint:85-->
 
 ## Grading model (owner-only; constraint #25)

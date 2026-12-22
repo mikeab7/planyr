@@ -17,6 +17,8 @@
 import { useState, useRef } from "react";
 import AnchoredMenu from "../../../shared/ui/AnchoredMenu.jsx";
 import PriorityToolbar from "../../../shared/ui/PriorityToolbar.jsx";
+// PARKED 2026-12-22 (owner): keep equal to REVIEW_SUGGESTIONS_ENABLED in page/main.jsx (see docs/ROADMAP.md).
+const REVIEW_SUGGESTIONS_ENABLED = false;
 
 const ACCENT = "var(--accent-schedule-text)";
 
@@ -182,7 +184,7 @@ export function ScheduleActions({ toolbar, post }) {
       </div>
     ),
   });
-  if (showIf(projects)) {
+  if (REVIEW_SUGGESTIONS_ENABLED && showIf(projects)) {
     items.push({
       id: "inbox", label: "Review suggested updates", priority: 80, ghost: !projects, badge: toolbar.reviewCount, active: toolbar.reviewOpen,
       onSelect: () => post({ type: "planar:review-toggle" }),

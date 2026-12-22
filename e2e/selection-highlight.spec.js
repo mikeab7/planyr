@@ -33,12 +33,18 @@ const look = (page) => page.evaluate(() => {
 });
 const mid = (page, feature) => page.evaluate((f) => { const r = document.querySelector(`[data-feature="${f}"]`).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, feature);
 
-test.beforeEach(async ({ page }) => {
+const sq = (x, y) => [{ x: x - 60, y: y - 40 }, { x: x + 60, y: y - 40 }, { x: x + 60, y: y + 40 }, { x: x - 60, y: y + 40 }];
+const cloud = (id, x, y, more) => ({ id, kind: "cloud", pts: sq(x, y), arcFt: 4, stroke: "#2563eb", fill: "#2563eb", fillOpacity: 0, weight: 2, ...more });
+const CLOUDS = { ...SITE, els: [], measures: [], callouts: [], markups: [cloud("open", -200, 0), cloud("full", 0, 0, { fillOpacity: 0.3 }), cloud("lock", 200, 0, { locked: true }),
+  { id: "rr", kind: "rect", cx: -200, cy: 160, w: 120, h: 60, rot: 30, stroke: "#c00", fill: "#c00", fillOpacity: 0, weight: 2 }] };
+
+test.beforeEach(async ({ page }, info) => {
+  const clouds = info.title.startsWith("a cloud");
   await armPlannerHooks(page);
-  await page.addInitScript(([id, r]) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("planarfit:sites:v1", JSON.stringify({ [id]: r })); localStorage.setItem("planarfit:currentSite:v1", id); localStorage.setItem("planarfit:startHintDismissed", "1"); }, [ID, SITE]);
+  await page.addInitScript(([id, r]) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("planarfit:sites:v1", JSON.stringify({ [id]: r })); localStorage.setItem("planarfit:currentSite:v1", id); localStorage.setItem("planarfit:startHintDismissed", "1"); }, [ID, clouds ? CLOUDS : SITE]);
   await page.goto("/");
   await expect(page.getByTestId("planner-canvas")).toBeVisible();
-  await expect(page.locator('[data-feature="el:b1"]').first()).toBeVisible();
+  await expect(page.locator(clouds ? '[data-feature="markup:open"]' : '[data-feature="el:b1"]').first()).toBeVisible();
   await page.evaluate(() => window.__plannerView.centerOn(0, 80, 1));
   await page.waitForTimeout(300);
 });
@@ -115,4 +121,34 @@ test("changing a colour lifts the tint so the true colour shows; picking the sha
   const again = await at();
   await page.mouse.click(again.x, again.y);
   await expect.poll(async () => (await look(page)).tint).toBe("1");
+});
+
+test("a cloud with no fill is highlighted by its outline only, however it is picked, moved or turned", async ({ page }) => {
+  await expect.poll(() => page.evaluate(() => { window.__plannerView.centerOn(0, 80, 1); return new Promise((r) => setTimeout(() => r(Math.round(document.querySelector('[data-feature="markup:open"]').getBoundingClientRect().width / 10)), 300)); }), "wait out the opening view").toBeGreaterThan(11);
+  const o = await page.getByTestId("planner-canvas").boundingBox(), at = (x, y) => [o.x + o.width / 2 + x, o.y + o.height / 2 + y - 80];
+  const seen = () => page.evaluate(() => {
+    const d = (s) => document.querySelector(s)?.getAttribute("d") || "";
+    return { tints: (d('[data-sel-part="items-tint"]').match(/Z/g) || []).length, lines: (d('[data-sel-part="items"] path').match(/Z/g) || []).length,
+      held: document.querySelectorAll("[data-sel-held] path").length, d: d('[data-sel-part="items"] path') };
+  });
+  const is = (tints, lines, held = 0) => expect.poll(async () => { const s = await seen(); return [s.tints, s.lines, s.held]; }).toEqual([tints, lines, held]);
+  await page.mouse.click(...at(-200, 0)); await is(0, 0);            // empty inside: still not a click on the cloud
+  await page.mouse.click(...at(-200, -43)); await is(0, 1);          // its line picks it, outline only
+  await page.evaluate(() => window.__plannerView.centerOn(0, 80, 0.4)); await page.waitForTimeout(200); await is(0, 1);
+  await page.evaluate(() => window.__plannerView.centerOn(0, 80, 1)); await page.waitForTimeout(300);
+  const was = (await seen()).d;
+  await page.mouse.move(...at(-230, -43)); await page.mouse.down(); await page.mouse.move(...at(-220, -70), { steps: 4 }); await page.mouse.move(...at(-215, -90), { steps: 4 });
+  await is(0, 1);
+  expect((await seen()).d, "the outline moves with the cloud").not.toBe(was);
+  await page.mouse.up(); await is(0, 1);
+  await page.keyboard.press("Control+z"); await page.keyboard.press("Escape"); await is(0, 0);
+  await page.mouse.click(...at(0, 0)); await is(1, 1);               // a filled one keeps its tint
+  await page.keyboard.press("Escape");
+  await page.mouse.click(...at(200, -43)); await is(0, 0, 2);        // locked: grey dashes
+  await page.keyboard.press("Escape"); await is(0, 0);
+  await page.keyboard.press("Control+a"); await is(1, 3, 2);         // all four: only the filled one is tinted
+  await page.mouse.move(...at(0, 0)); await page.mouse.down(); await page.mouse.move(...at(30, 20), { steps: 4 }); await page.mouse.move(...at(50, 30), { steps: 4 });
+  await is(1, 3, 2);
+  await page.mouse.up(); await is(1, 3, 2);
+  await page.keyboard.press("Escape"); await is(0, 0);
 });
