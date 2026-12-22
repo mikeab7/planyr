@@ -104,6 +104,7 @@ import { overscanPx, keepBufferFor, retinaForZoom, tileWeight, tileCacheLimit } 
 import { preserveTilesAcrossSetView, announceSetView, boundTileCache, releaseLayer, throttleTilePruning, paceTileLoads, armBlankTileHeal } from "./lib/tileLifecycle.js";
 import { buildGhost } from "./lib/ghostSnapshot.js";
 import { cullRectFor, cullToView, shouldCull } from "./lib/viewCull.js";
+import { withBumpHosts } from "./lib/buildingOutline.js";
 /* NEW-1 — the View menu's content-visibility model. Applied ONLY at the five draw-set seams,
  * beside `cullToView`, because "drawn ≠ exists" is a rule this codebase already relies on and
  * hiding is that same rule with a different predicate. Read that module's header before adding a
@@ -15975,7 +15976,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
 
   const drawEls = useMemo(() => {
     const vis = hiddenGroups ? els.filter((el) => !elHidden(hiddenGroups, el)) : els;
-    const culled = cullToView(vis, cullRect, { enabled: !!cullRect, keep: cullKeep });
+    const culled = withBumpHosts(cullToView(vis, cullRect, { enabled: !!cullRect, keep: cullKeep }), vis);
     // B2095120: skip an element whose `type` is not in TYPE (legacy "line" setback markers) rather than let it
     // take the whole planner down — worldToScreen(view, undefined) → "reading 'x'".
     return culled.every((el) => TYPE[el.type]) ? culled : culled.filter((el) => TYPE[el.type]);

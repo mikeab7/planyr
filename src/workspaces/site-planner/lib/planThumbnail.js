@@ -42,6 +42,7 @@
  */
 import { parcelsOf, elementsOf } from "./siteModel.js";
 import { elToRingFeet, TYPE, elStyle, byZ } from "./planStyle.js";
+import { bumpOutPaintPlan } from "./buildingOutline.js";
 import { distToSegment as segDist } from "./ringMath.js";
 import { sortElsForPaint } from "./trailerOverRoads.js"; // NEW-1 (2026-11-05) — trailer parking always draws above roads, same as the canvas
 
@@ -166,8 +167,11 @@ export function planThumbnailSvg(model) {
     .map((p) => ({ p, ring: p.points.filter(finitePt) }))
     .filter((r) => r.ring.length >= 3);
 
-  const elRings = sortElsForPaint(elementsOf(model).filter(Boolean), byZ)
-    .map((el) => ({ el, ring: el && TYPE[el.type] ? elToRingFeet(el) : null }))
+  const elements = elementsOf(model).filter(Boolean);
+  const bumpPlan = bumpOutPaintPlan(elements, byZ, elToRingFeet); // a building and its bump-outs draw as one shape, same as the canvas
+  const elRings = sortElsForPaint(elements, byZ)
+    .filter((el) => bumpPlan.bumps.get(el.id) !== "merged")
+    .map((el) => ({ el, ring: bumpPlan.hosts.get(el.id) || (TYPE[el.type] ? elToRingFeet(el) : null) }))
     .filter((r) => Array.isArray(r.ring) && r.ring.length >= 3 && r.ring.every(finitePt));
 
   if (!boundaryRings.length && !elRings.length) return null;
@@ -220,7 +224,7 @@ export function planThumbnailSvg(model) {
       if (ringExtent(ring) < MIN_RING_EXTENT_UNITS) return; // smaller than a rendered pixel
       const st = elStyle(el, model.settings);
       const simple = simplifyRing(ring, tol);
-      parts.push(`<path d="${ringPathD(simple)}" fill="${xmlAttr(st.fill)}" fill-opacity="${xmlAttr(st.fillOpacity)}" stroke="${xmlAttr(st.stroke)}" stroke-width="0.75" />`);
+      parts.push(`<path d="${ringPathD(simple)}" fill="${xmlAttr(st.fill)}" fill-opacity="${xmlAttr(st.fillOpacity)}" stroke="${bumpPlan.bumps.has(el.id) ? "none" : xmlAttr(st.stroke)}" stroke-width="0.75" />`);
     });
     return parts.length
       ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VB_W} ${VB_H}">${parts.join("")}</svg>`
