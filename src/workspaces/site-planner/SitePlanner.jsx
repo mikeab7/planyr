@@ -63,7 +63,8 @@ import { noteEffectRun } from "../../app/renderLoopProbe.js";
 import { createViewChangeRecorder } from "./lib/viewChangeRecorder.js";
 import { createViewFramingGate } from "./lib/viewFramingGate.js";
 import { resolveDoubleClickTarget, gestureAnchorTarget, stackEntries, pressIsOverElementBody, stackHoldsFeature, parseFeatureKey, stackAtPoint, nextPickIndex, ACTION_ATTR, CHROME_ATTR, gestureAnchorKey, chromePressFacts } from "./lib/featureTarget.js";
-import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, explodeParkingBands, freeParkStack } from "./lib/parking.js";
+import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, freeParkStack } from "./lib/parking.js";
+import { splitPiecesOf, pieceLook, relinkDrive } from "./lib/parkStack.js";
 import { trailerRowLabel, trailerStackGroups, trailerStackLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
 import { openOverlayFile, rasterizePage, rasterizePageHiRes, isPdfFile, isDxfFile, rasterizeStoredPdf, rasterizeStoredDxf, baseRasterScale, chooseOverlayRasterScale, overlayRasterKey, HIRES_CACHE_PER_OVERLAY } from "./lib/overlayPdf.js";
 import { isDwgFile, convertDwgToDxf } from "./lib/convertClient.js";
@@ -16887,8 +16888,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // so the control only ever appears when it will produce real, separate elements.
   const explodePiecesOf = (el) => {
     if (!el || el.points || el.type !== "parking") return [];
-    const cfg = cfgOf(el);
-    return explodeParkingBands(el.h, cfg.stallDepth || settings.stallDepth, cfg.aisle ?? settings.aisle);
+    return splitPiecesOf(el, settings);
   };
   // EXPLODE a striped parking field into its individual constituent elements — every
   // STALL ROW (its own `parking` band) and every DRIVE AISLE (a plain `paving` lane)
@@ -16897,7 +16897,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // aisles between them. Destructive but cleanly UNDOABLE (pushHistory → Ctrl+Z
   // restores the parent — never vaporizes geometry). Child centres are derived from
   // the parent edges (rotated local offsets; depths sum to el.h) so there is NO
-  // coordinate drift, and the field's pavement + stall count are preserved. Surfaces
+  // coordinate drift, and the field's pavement + stall count are preserved. The pieces are taken
+  // from the field's own stall layout and keep its colours, its place in the stack and its drives,
+  // and lib/parkStack.js draws them as the one field they were (owner, 2026-12-22). Surfaces
   // a LOUD notice on a degenerate/empty field instead of a silent no-op.
   const splitParkingRows = (el) => {
     if (!el || el.points || el.type !== "parking") return;
@@ -16908,7 +16910,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     }
     pushHistory();
     let y = -el.h / 2;                                 // walk down the local depth axis
-    const newEls = [];
+    const newEls = [], look = pieceLook(el);
     for (const p of pieces) {
       const off = rot2(0, y + p.depth / 2, el.rot);    // piece centre in local depth
       /* NEW-1 — every piece keeps the SOURCE FIELD's full bond identity, not just `attachedTo`.
@@ -16921,13 +16923,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
          hand-picked subset is exactly what drifted. */
       const bond = { ...carryHostRoleTags(el), ...(el.attachedTo ? { attachedTo: el.attachedTo } : {}), sideParkPiece: newEls.length };
       if (p.kind === "aisle") {                        // a drive aisle → a plain paving lane
-        newEls.push({ id: uid(), type: "paving", cx: el.cx + off.x, cy: el.cy + off.y, w: el.w, h: p.depth, rot: el.rot, ...bond });
+        newEls.push({ ...look, id: uid(), type: "paving", cx: el.cx + off.x, cy: el.cy + off.y, w: el.w, h: p.depth, rot: el.rot, ...bond });
       } else {                                         // a stall row → a one-row parking band (inherits the field's striping cfg)
-        newEls.push({ id: uid(), type: "parking", cx: el.cx + off.x, cy: el.cy + off.y, w: el.w, h: p.depth, rot: el.rot, ...(el.cfg ? { cfg: el.cfg } : {}), ...bond });
+        newEls.push({ ...look, id: uid(), type: "parking", cx: el.cx + off.x, cy: el.cy + off.y, w: el.w, h: p.depth, rot: el.rot, ...(p.cfg ? { cfg: p.cfg } : {}), ...bond });
       }
       y += p.depth;
     }
-    setEls((a) => [...a.filter((x) => x.id !== el.id), ...newEls]);
+    setEls((a) => [...a.filter((x) => x.id !== el.id).map((x) => relinkDrive(x, el, newEls)), ...newEls]);
     tombstone(el.id); // B556/NEW-1 — the source field is gone (replaced by fresh-uid pieces); tombstone it so a merge can't resurrect it overlapping the split
     setSel({ kind: "el", id: newEls[0].id });
   };
