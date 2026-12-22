@@ -373,6 +373,12 @@ describe("LANES — which parallel job runs which gate (Batch C, 2026-11-23)", (
     for (const l of LANE_NAMES) for (const g of selectLane(gates(), l).selected) expect(extra, `${g.name} (${l})`).not.toContain(g.name);
   });
 
+  it("the four browser shards are balanced: no shard is more than 15% over the mean (a lopsided shard IS the PR's wait time)", () => {
+    const loads = [1, 2, 3, 4].map((i) => selectLane(gates(), "browser", { index: i, total: 4 }).load[i - 1]);
+    const mean = loads.reduce((a, b) => a + b, 0) / loads.length;
+    expect(Math.max(...loads), `loads ${loads.join("/")}`).toBeLessThanOrEqual(mean * 1.15);
+  });
+
   it("notes-extra builds the app itself and shards cleanly: every extra gate runs in exactly one of 3 shards", () => {
     const sel = (i) => selectLane(gates(), "notes-extra", { index: i, total: 3 }).selected.map((g) => g.name);
     const setup = (n) => n === SETUP_GATE || EXTRA_SETUP_PREFIXES.some((p) => n.startsWith(p));
