@@ -39,8 +39,9 @@ function Slider({ value, min, max, step, onChange, ariaLabel, testid, unit, show
   );
 }
 
-function Swatch({ value, fallback, onChange, ariaLabel, testid, inherited }) {
-  return <NativeColorInput value={normalizeHex(value) || normalizeHex(fallback) || value} aria-label={ariaLabel} data-testid={testid} data-inherited={inherited ? "1" : "0"} onChange={(e) => onChange(e.target.value)} style={swatch} />;
+function Swatch({ value, fallback, onChange, onHold, ariaLabel, testid, inherited }) {
+  return <NativeColorInput value={normalizeHex(value) || normalizeHex(fallback) || value} aria-label={ariaLabel} data-testid={testid} data-inherited={inherited ? "1" : "0"} onChange={(e) => onChange(e.target.value)}
+    onFocus={() => onHold && onHold(true)} onBlur={() => onHold && onHold(false)} style={swatch} />;
 }
 
 function Dashed({ checked, onChange, ariaLabel, testid }) {
@@ -52,7 +53,7 @@ function Dashed({ checked, onChange, ariaLabel, testid }) {
   );
 }
 
-export default function ParcelStylePanel({ parcel, workspace, themeHex, onEditDefault, onEditParcel, onBeginGesture, onResetParcel }) {
+export default function ParcelStylePanel({ parcel, workspace, themeHex, onEditDefault, onEditParcel, onBeginGesture, onHold, onResetParcel }) {
   const hasParcel = !!parcel;
   const [wantScope, setWantScope] = useState("parcel");
   const scope = hasParcel && wantScope === "parcel" ? "parcel" : "default";
@@ -77,12 +78,12 @@ export default function ParcelStylePanel({ parcel, workspace, themeHex, onEditDe
       {!hasParcel && <div style={{ ...labelStyle, marginTop: SPACE.sm }}>Select a parcel to style it on its own.</div>}
 
       <div style={{ ...eyebrow, marginTop: SPACE.xl, marginBottom: SPACE.xs }}>Boundary</div>
-      <Row label="Colour"><Swatch fallback={themeHex.ink} value={look.boundary.color} onChange={(v) => edit("boundary", "color", v)} ariaLabel="Boundary colour" testid="look-boundary-color" inherited={inh("boundary", "color")} /></Row>
+      <Row label="Colour"><Swatch onHold={onHold} fallback={themeHex.ink} value={look.boundary.color} onChange={(v) => edit("boundary", "color", v)} ariaLabel="Boundary colour" testid="look-boundary-color" inherited={inh("boundary", "color")} /></Row>
       <Row label="Weight"><Slider min={LOOK_LIMITS.weightPx.min} max={LOOK_LIMITS.weightPx.max} step={0.25} value={Math.min(LOOK_LIMITS.weightPx.max, Math.max(LOOK_LIMITS.weightPx.min, look.boundary.weightPx))} onChange={(v) => edit("boundary", "weightPx", v)} ariaLabel="Boundary weight" testid="look-boundary-weight" /></Row>
       <Row label="Line"><Dashed checked={look.boundary.dashed} onChange={(v) => edit("boundary", "dashed", v)} ariaLabel="Boundary dashed" testid="look-boundary-dashed" /></Row>
 
       <div style={{ ...eyebrow, marginTop: SPACE.xl, marginBottom: SPACE.xs }}>Setback line</div>
-      <Row label="Colour"><Swatch fallback={themeHex.ink} value={look.setback.color} onChange={(v) => edit("setback", "color", v)} ariaLabel="Setback line colour" testid="look-setback-color" inherited={inh("setback", "color")} /></Row>
+      <Row label="Colour"><Swatch onHold={onHold} fallback={themeHex.ink} value={look.setback.color} onChange={(v) => edit("setback", "color", v)} ariaLabel="Setback line colour" testid="look-setback-color" inherited={inh("setback", "color")} /></Row>
       <Row label="Weight"><Slider min={LOOK_LIMITS.weightPx.min} max={LOOK_LIMITS.weightPx.max} step={0.25} value={Math.min(LOOK_LIMITS.weightPx.max, Math.max(LOOK_LIMITS.weightPx.min, look.setback.weightPx))} onChange={(v) => edit("setback", "weightPx", v)} ariaLabel="Setback line weight" testid="look-setback-weight" /></Row>
       <Row label="Line"><Dashed checked={look.setback.dashed} onChange={(v) => edit("setback", "dashed", v)} ariaLabel="Setback line dashed" testid="look-setback-dashed" /></Row>
 
@@ -90,7 +91,7 @@ export default function ParcelStylePanel({ parcel, workspace, themeHex, onEditDe
       <Row label="Show">
         <Switch checked={look.labels.show} aria-label="Show dimension labels" data-testid="look-labels-show" accent="var(--accent-site)" onAccent="var(--on-accent-site)" onClick={() => edit("labels", "show", !look.labels.show)} />
       </Row>
-      <Row label="Colour"><Swatch fallback={themeHex.ink} value={look.labels.color} onChange={(v) => edit("labels", "color", v)} ariaLabel="Dimension label colour" testid="look-labels-color" inherited={inh("labels", "color")} /></Row>
+      <Row label="Colour"><Swatch onHold={onHold} fallback={themeHex.ink} value={look.labels.color} onChange={(v) => edit("labels", "color", v)} ariaLabel="Dimension label colour" testid="look-labels-color" inherited={inh("labels", "color")} /></Row>
       <Row label="Size"><Slider min={LOOK_LIMITS.sizePt.min} max={LOOK_LIMITS.sizePt.max} step={1} value={sizeShown ?? 11} shown={sizeShown == null ? "Auto" : sizeShown} unit={sizeShown == null ? "" : " pt"} onChange={(v) => edit("labels", "sizePt", v)} ariaLabel="Dimension label size" testid="look-labels-size" /></Row>
 
       {scope === "parcel" && (
