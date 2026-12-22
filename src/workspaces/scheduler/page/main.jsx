@@ -42,6 +42,7 @@ const REVIEW_SUGGESTIONS_ENABLED = false;
 import { NotesModal } from "./panels/NotesModal.jsx";
 import { PDFExportModal } from "./panels/PDFExportModal.jsx";
 import { TaskContextMenu } from "./menus/TaskMenus.jsx";
+import { markProgrammaticScroll } from "../../../shared/ui/programmaticScroll.js";
 import { exposeToHarness } from "./harnessGlobals.js";
 
 const { useState, useEffect, useRef, useMemo, useCallback } = React;
@@ -3881,6 +3882,7 @@ function DesktopSplitView(props) {
     echo.current[src] = null;
     const other = src === "grid" ? ganttRef.current : gridRef.current;
     if (!other || other.scrollTop === st) return;
+    markProgrammaticScroll(other);   // the other pane following is not the person scrolling away from an open menu
     other.scrollTop = st;
     const landed = other.scrollTop;
     if (landed === st) {                                                          // a scroll event WILL follow — recognise it

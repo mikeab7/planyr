@@ -1,9 +1,12 @@
-import { NO_AUTOFILL } from "../common.jsx";
+import { NO_AUTOFILL, naturalSize } from "../common.jsx";
 import { adjacentMeetingDate } from "../../../../shared/schedule/engine/meetings.js";
 import { FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_STEPS, ROW_COLORS, stepFontSize } from "../common/formatConsts.js";
+import { consumeProgrammaticScroll } from "../../../../shared/ui/programmaticScroll.js";
 import { exposeToHarness } from "../harnessGlobals.js";
+import { placeMenuWithBar } from "./menuFit.js";
+import { Flyout, inSchedMenu, menuBoxStyle } from "./popup.jsx";
 
-const { useState, useEffect, useRef } = React;
+const { useState, useEffect, useLayoutEffect, useRef } = React;
 
 
 // ── SwatchGrid / CaretPopover — shared by the format mini-toolbar's two color carets ──
@@ -28,14 +31,47 @@ const SwatchGrid = ({current, onPick}) => (
     ))}
   </div>
 );
-const CaretPopover = ({children, popRef, openLeft}) => (
-  <div ref={popRef} onMouseDown={e=>e.stopPropagation()}
-    style={{position:"absolute", top:"100%", marginTop:4, ...(openLeft?{right:0}:{left:0}),
-      background:"var(--bg)", border:"1px solid var(--bd2)", borderRadius:6,
-      boxShadow:"0 8px 24px rgba(0,0,0,0.18)", zIndex:10002}}>
-    {children}
-  </div>
+// A dropdown opened from the format bar (text size, text color, highlight). Placed by the shared Flyout, so it flips above
+// its button when the bar sits low in the window. The ▾ is found through the wrapper that holds it.
+const CaretPopover = ({children, popRef, anchorRef, onGone, cap}) => (
+  <Flyout anchorRef={anchorRef} popRef={popRef} onGone={onGone} cap={cap}>{children}</Flyout>
 );
+
+// Module scope, like everything the bar renders: defined inside it they would remount on every render, dropping an open palette.
+const MiniBtn = ({active, disabled, onClick, title, children, w = 20}) => (
+  <button title={title} onClick={disabled ? undefined : onClick} disabled={disabled} type="button"
+    style={{width:w,height:20,borderRadius:3,padding:0,cursor:disabled?"default":"pointer",flexShrink:0,
+      display:"inline-flex",alignItems:"center",justifyContent:"center",
+      color: disabled ? "#c0c8d0" : active ? "#fff" : "var(--txt)",
+      background: active ? "#4f46e5" : "transparent",
+      border: `1px solid ${active ? "#4338ca" : "transparent"}`,
+      opacity: disabled ? 0.5 : 1}}
+    onMouseEnter={e=>{ if(!disabled && !active) e.currentTarget.style.background="#e5e7eb"; }}
+    onMouseLeave={e=>{ if(!disabled && !active) e.currentTarget.style.background="transparent"; }}>
+    {children}
+  </button>
+);
+const Row = ({children}) => <div style={{display:"flex",alignItems:"center",gap:2,height:22}}>{children}</div>;
+const Group = ({children, style}) => <div style={{display:"flex",flexDirection:"column",gap:1,padding:"3px 5px",justifyContent:"center",flexShrink:0,...style}}>{children}</div>;
+const VRule = () => <div style={{width:1,alignSelf:"stretch",background:"var(--bd2)",margin:"3px 0"}} />;
+// Text-colour / highlight caret button: an icon over a colored bar (the color it will apply), with a caret that opens the
+// SAME 20-swatch palette.
+const ColorCaret = ({icon, current, title, onPick, open, onToggle, onGone, popRef}) => {
+  const ref = useRef(null);
+  return (
+    <div ref={ref} style={{position:"relative",display:"flex",alignItems:"center",gap:1}}>
+      <MiniBtn title={title} onClick={()=>{}} w={22}>
+        <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1}}>
+          {icon}
+          <div style={{width:13,height:2.5,background:current||"transparent",border:current?"none":"1px dashed #c0c8d0",borderRadius:1}} />
+        </div>
+      </MiniBtn>
+      <button data-caret-toggle title={`${title} options`} type="button" onClick={onToggle}
+        style={{width:11,height:20,border:"none",background:"transparent",cursor:"pointer",color:"var(--mut)",flexShrink:0,fontSize:8,padding:0}}>▾</button>
+      {open && <CaretPopover popRef={popRef} anchorRef={ref} onGone={onGone}><SwatchGrid current={current} onPick={onPick} /></CaretPopover>}
+    </div>
+  );
+};
 
 // ── FormatMiniToolbar ─────────────────────────────────────
 // NEW-1/NEW-2 (chat, 2026-09-11, owner-approved mock-up) — the Word-mini-toolbar-style
@@ -44,7 +80,7 @@ const CaretPopover = ({children, popRef, openLeft}) => (
 // no room, below) the command menu, and forwards its DOM ref so the menu's own outside-
 // click/Escape/scroll close logic can treat both as one unit (see TaskContextMenu below).
 const FormatMiniToolbar = React.forwardRef(function FormatMiniToolbar(
-  {fmt, onSetBold, onSetItalic, onSetUnderline, onSetTextColor, onSetFill, onSetFontSize, onClearFormat, top, left, maxWidth}, ref) {
+  {fmt, onSetBold, onSetItalic, onSetUnderline, onSetTextColor, onSetFill, onSetFontSize, onClearFormat, box, maxWidth}, ref) {
   const fb = fmt;
   const [openCaret, setOpenCaret] = useState(null); // 'size' | 'color' | 'fill' | null
   const popRef = useRef(null);
@@ -70,42 +106,12 @@ const FormatMiniToolbar = React.forwardRef(function FormatMiniToolbar(
     onSetFontSize(Math.max(FONT_SIZE_MIN, Math.min(FONT_SIZE_MAX, Math.round(n * 2) / 2)));
   };
 
-  const MiniBtn = ({active, disabled, onClick, title, children, w = 20}) => (
-    <button title={title} onClick={disabled ? undefined : onClick} disabled={disabled} type="button"
-      style={{width:w,height:20,borderRadius:3,padding:0,cursor:disabled?"default":"pointer",flexShrink:0,
-        display:"inline-flex",alignItems:"center",justifyContent:"center",
-        color: disabled ? "#c0c8d0" : active ? "#fff" : "var(--txt)",
-        background: active ? "#4f46e5" : "transparent",
-        border: `1px solid ${active ? "#4338ca" : "transparent"}`,
-        opacity: disabled ? 0.5 : 1}}
-      onMouseEnter={e=>{ if(!disabled && !active) e.currentTarget.style.background="#e5e7eb"; }}
-      onMouseLeave={e=>{ if(!disabled && !active) e.currentTarget.style.background="transparent"; }}>
-      {children}
-    </button>
-  );
-  const Row = ({children}) => <div style={{display:"flex",alignItems:"center",gap:2,height:22}}>{children}</div>;
-  const Group = ({children, style}) => <div style={{display:"flex",flexDirection:"column",gap:1,padding:"3px 5px",justifyContent:"center",flexShrink:0,...style}}>{children}</div>;
-  const VRule = () => <div style={{width:1,alignSelf:"stretch",background:"var(--bd2)",margin:"3px 0"}} />;
-  // Text-colour / highlight caret button: an icon over a colored bar (the color it will
-  // apply), with a caret that opens the SAME 20-swatch palette. (c) — same colours, same
-  // "none" option; only WHERE they live changed.
-  const ColorCaret = ({kind, icon, current, title, onPick}) => (
-    <div style={{position:"relative",display:"flex",alignItems:"center",gap:1}}>
-      <MiniBtn title={title} onClick={()=>{}} w={22}>
-        <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1}}>
-          {icon}
-          <div style={{width:13,height:2.5,background:current||"transparent",border:current?"none":"1px dashed #c0c8d0",borderRadius:1}} />
-        </div>
-      </MiniBtn>
-      <button data-caret-toggle title={`${title} options`} type="button" onClick={()=>setOpenCaret(c=>c===kind?null:kind)}
-        style={{width:11,height:20,border:"none",background:"transparent",cursor:"pointer",color:"var(--mut)",flexShrink:0,fontSize:8,padding:0}}>▾</button>
-      {openCaret===kind && <CaretPopover popRef={popRef}><SwatchGrid current={current} onPick={c=>{ onPick(c); setOpenCaret(null); }} /></CaretPopover>}
-    </div>
-  );
+  const sizeRef = useRef(null);
+  const caret = kind => ({popRef, open: openCaret===kind, onToggle: () => setOpenCaret(c => c===kind ? null : kind), onGone: () => setOpenCaret(null)});
 
   return (
-    <div ref={ref} onMouseDown={e=>e.stopPropagation()}
-      style={{position:"fixed",top,left,maxWidth,background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:8,
+    <div ref={ref} data-sched-menu="format" onMouseDown={e=>e.stopPropagation()}
+      style={{...box,width:"max-content",boxSizing:"border-box",maxWidth,background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:8,
         boxShadow:"0 6px 20px rgba(0,0,0,0.16)",display:"flex",flexWrap:"wrap",alignItems:"stretch",
         fontFamily:"'Inter',system-ui,sans-serif",zIndex:10001,padding:1}}>
       {/* Group 1 — size (type-in + caret + grow/shrink), then B / I / U */}
@@ -116,12 +122,12 @@ const FormatMiniToolbar = React.forwardRef(function FormatMiniToolbar(
             onKeyDown={e=>{ if(e.key==="Enter"){ e.preventDefault(); commitSize(e.target.value); e.currentTarget.blur(); } else if(e.key==="Escape"){ setSizeText(sizeDisplay); e.currentTarget.blur(); } }}
             placeholder="—" title="Text size" aria-label="Text size"
             style={{width:28,height:20,fontSize:11,border:"1px solid var(--bd2)",borderRadius:3,textAlign:"center",padding:0,fontFamily:"'Inter',system-ui,sans-serif"}} />
-          <div style={{position:"relative"}}>
-            <button data-caret-toggle title="Text size options" type="button" onClick={()=>setOpenCaret(c=>c==="size"?null:"size")}
+          <div ref={sizeRef}>
+            <button data-caret-toggle title="Text size options" type="button" onClick={caret("size").onToggle}
               style={{width:11,height:20,border:"none",background:"transparent",cursor:"pointer",color:"var(--mut)",flexShrink:0,fontSize:8,padding:0}}>▾</button>
             {openCaret==="size" && (
-              <CaretPopover popRef={popRef}>
-                <div style={{padding:"2px 0",minWidth:56,maxHeight:220,overflow:"auto"}}>
+              <CaretPopover popRef={popRef} anchorRef={sizeRef} onGone={()=>setOpenCaret(null)} cap={220}>
+                <div style={{padding:"2px 0",minWidth:56}}>
                   {FONT_SIZE_STEPS.map(v => (
                     <div key={v} onClick={()=>{ onSetFontSize(v); setOpenCaret(null); }}
                       style={{padding:"4px 10px",fontSize:11,cursor:"pointer",textAlign:"left",
@@ -144,19 +150,19 @@ const FormatMiniToolbar = React.forwardRef(function FormatMiniToolbar(
       {/* Group 2 — text colour, then highlight/fill; both open the same swatch palette */}
       <Group>
         <Row>
-          <ColorCaret kind="color" title="Text color" current={fb.color}
+          <ColorCaret {...caret("color")} title="Text color" current={fb.color}
             icon={<span style={{fontSize:11,fontWeight:800,lineHeight:1,fontFamily:"'Inter',system-ui,sans-serif"}}>A</span>}
-            onPick={onSetTextColor} />
+            onPick={c=>{ onSetTextColor(c); setOpenCaret(null); }} />
         </Row>
         <Row>
-          <ColorCaret kind="fill" title="Highlight / fill" current={fb.fill}
+          <ColorCaret {...caret("fill")} title="Highlight / fill" current={fb.fill}
             icon={
               <svg width="12" height="10" viewBox="0 0 24 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 11l8 8a2 2 0 0 0 2.8 0L22 10.5 12.5 1 4 9.5a2 2 0 0 0 0 2.8z" />
                 <path d="M5 9h13" />
               </svg>
             }
-            onPick={onSetFill} />
+            onPick={c=>{ onSetFill(c); setOpenCaret(null); }} />
         </Row>
       </Group>
       <VRule/>
@@ -190,42 +196,33 @@ export function TaskContextMenu({x, y, task, projId, onInsertAbove, onInsertBelo
   const toolbarRef = useRef(null);
 
   useEffect(() => {
-    const down = e => { if (!menuRef.current?.contains(e.target) && !toolbarRef.current?.contains(e.target)) onClose(); };
+    const down = e => { if (!inSchedMenu(e.target)) onClose(); };
     const key  = e => { if (e.key === "Escape") onClose(); };
     // (f) — scroll closes the whole group too, same as click-away/Escape/choosing a command.
-    // Registered on the capture phase so a scroll on any nested scrollable ancestor (the grid
-    // body, a submenu's own overflow:auto list) is caught — 'scroll' doesn't bubble on its own.
+    // Registered on the capture phase so a scroll of the grid body is caught — 'scroll' doesn't bubble on its own. A
+    // scroll INSIDE the menu family (the text-size list, a long calendar list, the menu itself in a short window) is use, not leaving.
+    // Nor is the grid bringing the right-clicked cell fully into view (or the chart following it).
+    const away = e => { if (!inSchedMenu(e.target) && !consumeProgrammaticScroll(e.target)) onClose(); };
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown",   key);
-    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("scroll", away, true);
     window.addEventListener("resize", onClose);   // NEW-1 — a resized window leaves the click point stale
     return () => {
       document.removeEventListener("mousedown", down);
       document.removeEventListener("keydown",   key);
-      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("scroll", away, true);
       window.removeEventListener("resize", onClose);
     };
   }, [onClose]);
 
-  const vw = window.innerWidth, vh = window.innerHeight;
-  // mh is an estimate of the menu's full rendered height; if y + mh would clip the
-  // bottom of the viewport, top shifts up so the menu stays fully visible. Recomputed
-  // when row padding changed below — better to slightly overestimate.
-  // NEW-1 shrank this considerably once the formatting strip + swatch rows moved out.
-  const mw = 220, mh = 460;
-  const left = x + mw > vw ? vw - mw - 8 : x;
-  const top  = y + mh > vh ? Math.max(8, vh - mh - 8) : y;
-
-  // (e) — the toolbar sits just above the menu with a small gap; if there isn't room above,
-  // it drops below the menu instead; either way it's clamped fully on screen. Because `top`
-  // (the menu's own placed top) is always at-or-above the row's actual click point `y` (the
-  // overflow branch above only ever shifts the menu UP), anchoring the toolbar above `top` —
-  // or, in the fallback, below the menu's full height — keeps it off the clicked row either way.
-  const TB_W = 258, TB_H = 54, TB_GAP = 6;
-  const tbMaxWidth = Math.min(TB_W, vw - 16);
-  let tbTop = top - TB_H - TB_GAP;
-  if (tbTop < 8) tbTop = Math.min(top + mh + TB_GAP, vh - TB_H - 8);
-  const tbLeft = Math.min(Math.max(8, left), vw - tbMaxWidth - 8);
+  // The menu and its format bar are placed together from their MEASURED sizes (menuFit.js): never a guessed height, never
+  // over each other, never past a window edge. Re-checked on every render; hidden for the one pre-paint measuring pass.
+  const mw = 220, barMax = Math.min(258, window.innerWidth - 16);
+  const [spot, setSpot] = useState(null);
+  useLayoutEffect(() => {
+    const next = placeMenuWithBar({ x, y, menu: naturalSize(menuRef.current), bar: naturalSize(toolbarRef.current), view: { w: window.innerWidth, h: window.innerHeight } });
+    setSpot(s => (s && JSON.stringify(s) === JSON.stringify(next) ? s : next));
+  });
 
   const Item = ({icon, label, hint, danger, disabled, onClick, children}) => (
     <div onClick={disabled ? undefined : onClick}
@@ -258,8 +255,11 @@ export function TaskContextMenu({x, y, task, projId, onInsertAbove, onInsertBelo
   // disables Outdent only when every targeted row is already at depth 0.
   // B844 — meeting-calendar flyout. Parent label reflects the row's CURRENT state (bound body /
   // deadline link / unbound); the flyout is one radio list ("— none —" + bodies, ✓ on the current
-  // choice) plus the deadline-row actions. Opens leftward when the menu is near the right edge.
+  // choice) plus the deadline-row actions. A Flyout: opens rightward, or leftward near the right edge, always fully on screen.
   const [subMeet, setSubMeet] = useState(false);
+  const meetRef = useRef(null);
+  // The menu slides to fit, so it can open with this row already under the resting pointer: wait for a real move.
+  const openMeet = e => { if (e.clientX !== x || e.clientY !== y) setSubMeet(true); };
   // NEW-1 (B<PENDING>, 2026-09-23) — a bound body can live on ANOTHER schedule (its id is globally
   // unique — B816; the date math already resolves it via MEETING_BODY_INDEX regardless of which
   // schedule it lives on). `meetingBodies` is only THIS schedule's own list, so a foreign binding
@@ -273,7 +273,6 @@ export function TaskContextMenu({x, y, task, projId, onInsertAbove, onInsertBelo
     : meetingBody ? (meetingBody.name || "Meeting body")
     : "⚠ calendar missing";
   const isDeadlineRow = task.deadlineForTaskId != null;
-  const subOpenLeft = left + mw + 210 > vw;
   // "step this bound row to the next/previous meeting" reads off the SAME resolver
   // (adjacentMeetingDate → meetingDatesInRange) the snap flyout below uses; shown only when
   // the row is actually bound to a body that resolves (meetingBody truthy), and disabled
@@ -287,11 +286,11 @@ export function TaskContextMenu({x, y, task, projId, onInsertAbove, onInsertBelo
 
   return ReactDOM.createPortal(
     <>
-      <FormatMiniToolbar ref={toolbarRef} fmt={fb} top={tbTop} left={tbLeft} maxWidth={tbMaxWidth}
+      <FormatMiniToolbar ref={toolbarRef} fmt={fb} box={menuBoxStyle(spot && spot.bar)} maxWidth={barMax}
         onSetBold={onSetBold} onSetItalic={onSetItalic} onSetUnderline={onSetUnderline}
         onSetTextColor={onSetTextColor} onSetFill={onSetRowColor} onSetFontSize={onSetFontSize}
         onClearFormat={onClearFormat} />
-      <div ref={menuRef} style={{position:"fixed",top,left,background:"var(--bg)",border:"1px solid var(--bd2)",
+      <div ref={menuRef} data-sched-menu="row" style={{...menuBoxStyle(spot && spot.menu),background:"var(--bg)",border:"1px solid var(--bd2)",
         borderRadius:6,padding:"3px 0",zIndex:9999,boxShadow:"0 4px 20px rgba(0,0,0,0.14)",minWidth:mw}}>
         <Header />
         <Item icon="ti-row-insert-top"    label="Insert Row Above"  hint="Ins"  onClick={onInsertAbove} />
@@ -311,7 +310,7 @@ export function TaskContextMenu({x, y, task, projId, onInsertAbove, onInsertBelo
             NEW-1 (B1824576) — a schedule with zero bodies of its own but bodies available on
             OTHER schedules still opens the flyout (not the flat "Add a meeting calendar…" row),
             so "From other schedules" is reachable; a schedule with neither keeps the old flat row. */}
-        <div style={{position:"relative"}} onMouseEnter={()=>setSubMeet(true)} onMouseLeave={()=>setSubMeet(false)}>
+        <div ref={meetRef} onMouseEnter={openMeet} onMouseMove={openMeet} onMouseLeave={()=>setSubMeet(false)}>
           {meetingBodies.length === 0 && otherBodies.length === 0 && !isDeadlineRow ? (
             <Item icon="ti-calendar-plus" label="Add a meeting calendar…" onClick={onAddMeetingCalendar} />
           ) : isDeadlineRow ? (
@@ -322,8 +321,7 @@ export function TaskContextMenu({x, y, task, projId, onInsertAbove, onInsertBelo
             <Item icon="ti-calendar-event" label={bindCount > 1 ? `Bind ${bindCount} rows to meeting calendar` : "Bind to meeting calendar"} hint="▸" />
           )}
           {subMeet && (meetingBodies.length > 0 || otherBodies.length > 0 || isDeadlineRow) && (
-            <div style={{position:"absolute", top:-4, ...(subOpenLeft ? {right:"100%"} : {left:"100%"}), minWidth:200, maxHeight:320, overflow:"auto",
-              background:"var(--bg)", border:"1px solid var(--bd2)", borderRadius:6, boxShadow:"0 8px 24px rgba(0,0,0,0.18)", padding:"3px 0", zIndex:10000}}>
+            <Flyout anchorRef={meetRef} side="beside" cap={320} onGone={()=>setSubMeet(false)} style={{minWidth:200,padding:"3px 0"}}>
               {isDeadlineRow ? (<>
                 <SubCaption>Deadline row for “{deadlineAnchorName || "missing task"}”</SubCaption>
                 <Item icon="ti-flag-off" label="Unlink (keep current date)" onClick={onUnlinkDeadline} />
@@ -362,7 +360,7 @@ export function TaskContextMenu({x, y, task, projId, onInsertAbove, onInsertBelo
               </>)}
               <Sep />
               <Item icon="ti-settings" label="Manage meeting calendars…" onClick={onAddMeetingCalendar} />
-            </div>
+            </Flyout>
           )}
         </div>
         <Sep />
