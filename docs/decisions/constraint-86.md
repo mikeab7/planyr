@@ -19,3 +19,5 @@ What is built (`lib/buildingOutline.js` `bumpOutPaintPlan`, drawn by `components
 
 Tests: `test/buildingOutline.test.js`, e2e **bump-out-seamless**, and real pixels at three zooms and in both PDF kinds with
 `ui-audit/verify-bump-out-seamless.mjs` (works against planyr.io signed out).
+
+**Editable PDF stacking (2026-12-22, B2671454 follow-up).** The building and its bump-outs are one annotation, so it has one place in the stack. A bump-out the building draws (`merged`) paints nothing and does not count toward that place; before, it carried the whole building up and the building printed a full wall line over a sidewalk or court that covers half of it on screen (older than PR 3360: the same on the build before it). A `raised` bump-out does count, so whatever was drawn between the building and it is cut out of the building's own drawing (`opaqueInk` in `lib/annotationExtract.js`). Checker, all 120 drawing orders in three layouts: `ui-audit/verify-pdf-stacking-parity.mjs [https://planyr.io]`.

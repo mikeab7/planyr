@@ -241,7 +241,10 @@ describe("dock marks on the canvas and in the editable PDF", () => {
       ...els.map((el) => createElement(ElDimNode, { key: `dim-${el.id}`, el, f2p, isSel: false, tool: "select", settings, H, nb: nb.get(el.id), dimHidden: false, lf: null }))));
     expect(svg).toContain('data-el-dim-pass="c1"'); // precondition: the court really has a late dimension
     const r = extractMarkupAnnotations(svgToFake(svg), { markups: [], els, f2p: (p) => p });
-    expect(r.descriptors.map((d) => `${d.family}:${d.id}`)).toEqual(["element:c1", "building:b1", "dock-doors:b1", "dimension:b1", "dimension:c1"]);
+    // The building paints first, as on screen: its bump-out is drawn by the building itself, so it no longer lifts the building over the court (B2671454).
+    // The court cannot hide the bump-out, because it is clipped back around the building and its bump-outs.
+    expect(r.descriptors.map((d) => `${d.family}:${d.id}`)).toEqual(["building:b1", "element:c1", "dock-doors:b1", "dimension:b1", "dimension:c1"]);
+    expect(svg).toMatch(/data-feature="el:c1"[\s\S]*?clip-path="url\(#/);
     expect(r.flattened).toEqual([]);
   });
   it("becomes a 'Dock doors' Stamp, after the building, never flattening anything", () => {
