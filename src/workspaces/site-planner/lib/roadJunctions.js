@@ -305,7 +305,7 @@ export function teeNodeIndicesOf(els) {
 /** A tee whose node lies where the through road's DRAWN line (arcs at its bends) is off its stored polyline by several feet: where the side road's own axis
  *  (from `far` through the stored node P, direction `sideDir` = P → far) meets the drawn line, with the drawn line's unit tangent there and `along` = how far
  *  that point is from P measured toward the side road's body (negative = beyond P). null when the drawn line passes (nearly) through P: every straight case. */
-function drawnTeeNode(G, P, sideDir, settings, sharpAt) {
+export function drawnTeeNode(G, P, sideDir, settings, sharpAt) {
   const L0 = Math.hypot(sideDir.x, sideDir.y);
   if (!(L0 > 1e-6)) return null;
   const u = { x: sideDir.x / L0, y: sideDir.y / L0 };

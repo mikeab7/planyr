@@ -27,3 +27,30 @@ describe("a tee inside a boulevard's arc", () => {
     expect(tj[0].T).toEqual({ x: 0, y: 500 });
   });
 });
+
+import { drawnTeeNode } from "../src/workspaces/site-planner/lib/roadJunctions.js";
+import { planRoadConnect, findRoadConnect } from "../src/workspaces/site-planner/lib/roadGeometry.js";
+
+describe("the drag preview of a connect (display only)", () => {
+  const B = () => mk("B", [{ x: 0, y: 0 }, { x: 0, y: 1000 }, { x: 600, y: 1700 }], { roadClass: "street_collector", travelW: 70 });
+  it("ring/end land on the DRAWN line, on the dragged road's own axis; straight hosts give none", () => {
+    const host = B(), stored = { x: 0, y: 900 }, other = { x: 300, y: 840 };
+    const dn = drawnTeeNode(host, stored, { x: other.x - stored.x, y: other.y - stored.y }, SETTINGS, undefined);
+    expect(dn).toBeTruthy();
+    expect(dist(dn.node, roadDenseCenterline(host, SETTINGS))).toBeLessThan(0.6);
+    // collinear with the drive's axis (stored point → other end)
+    const cr = (dn.node.x - stored.x) * (other.y - stored.y) - (dn.node.y - stored.y) * (other.x - stored.x);
+    expect(Math.abs(cr) / Math.hypot(other.x - stored.x, other.y - stored.y)).toBeLessThan(1e-6);
+    const straight = mk("S", [{ x: 0, y: 0 }, { x: 0, y: 1000 }], { roadClass: "street_collector", travelW: 70 });
+    expect(drawnTeeNode(straight, { x: 0, y: 500 }, { x: 300, y: 0 }, SETTINGS, undefined)).toBeNull();
+  });
+  it("what a release SAVES ignores where the preview drew the end: same plan whether the live end sat on the line or on the curve", () => {
+    const host = B(), cand = findRoadConnect({ x: 40, y: 900 }, null, [{ ...host, halfW: 35 }], { tolFt: 10, allowInterior: true });
+    expect(cand && cand.kind).toBe("interior");
+    const mk2 = (end) => ({ id: "D", pts: [{ x: 300, y: 840 }, end], vtx: [{}, {}], travelW: 26, curb: 0.5, roadClass: "aisle" });
+    const a = planRoadConnect(mk2({ x: 0, y: 900 }), 1, host, cand, 25, {});
+    const b = planRoadConnect(mk2({ x: 17, y: 905 }), 1, host, cand, 25, {});   // a displaced preview end
+    expect(b.moving).toEqual(a.moving);
+    expect(b.target).toEqual(a.target);
+  });
+});
