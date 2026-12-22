@@ -163,12 +163,21 @@ export function* roadNetSteps(inp) {
     if (!padCut.has(dj.sideId)) padCut.set(dj.sideId, []);
     /* A road-traced field is its rectangle MINUS the road's keep-out: cutting the cluster by the FULL rectangle (which reaches under the boulevard / the road beside it)
      * ate their pavement (cream patch, a missing sliver) the moment a drive connected. Cut by the field's real outline instead. */
+    const pieces = [];
     const tr = inside.get(dj.targetId) && inside.get(dj.targetId).trim;
     if (tr && tEl && typeof tEl.cx === "number" && tEl.w > 0 && tEl.h > 0) {
       const F = fieldFrame(tEl);
       const local = [{ x: 0, y: 0 }, { x: tEl.w, y: 0 }, { x: tEl.w, y: tEl.h }, { x: 0, y: tEl.h }];
-      for (const piece of ringMinusTrim(local, tr)) if (piece.length >= 3) padCut.get(dj.sideId).push(piece.map(F.toWorld));
-    } else padCut.get(dj.sideId).push(ring);
+      for (const piece of ringMinusTrim(local, tr)) if (piece.length >= 3) pieces.push(piece.map(F.toWorld));
+    } else pieces.push(ring);
+    /* …and never the paving of any OTHER road the field's rectangle merely overlaps (a road along its edge that does not trim it): the pad is cut from the drive's
+     * cluster, and that cluster includes the road the drive tees into. Their strips come out of the cutter. */
+    const others = roads.filter((r) => r.id !== dj.sideId).map((r) => strip.get(r.id)).filter((q) => q && q.length >= 3);
+    for (const piece of pieces) {
+      if (!others.length) { padCut.get(dj.sideId).push(piece); continue; }
+      const left = yield* dissolveRingsSteps([piece], { subtract: others });
+      for (const reg of left) if (reg.outer && reg.outer.length >= 3) padCut.get(dj.sideId).push(reg.outer);
+    }
     if (dj.keepOut) padCut.get(dj.sideId).push(dj.keepOut);   // NEW-1 — and nothing of the drive runs on past the face plane beside the field (roadJunctions `keepOut`)
   }
   /* NEW-1 — a drive running ALONG a field's aisle-mouth face is cut against that field exactly like a drive that ends at one: its pavement stops at the face, and its

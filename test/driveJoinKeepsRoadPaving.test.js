@@ -39,3 +39,20 @@ describe("a drive joining a road-traced field", () => {
     expect(after).toBeGreaterThan(before - 1);   // the drive adds paving there, never removes the boulevard's
   });
 });
+
+const ST0 = { ...SETTINGS, parkSetbackFt: 0 };   // keep-back 0: a lapping road trims nothing
+describe("a drive joining an UNTRIMMED field beside a road that overlaps its rectangle", () => {
+  it("leaves the road's paving over the rectangle's top edge (the missing patch on the north road)", async () => {
+    const f = makeField({ w: 300, h: 120, cx: 150, cy: 60 });
+    const W = fieldWorld(f);
+    const north = mk("N", [W(-60, -12.5), W(400, -12.5)], { travelW: 26 });           // its south edge laps into the field's top
+    const boulevard = mk("B", [W(-60, -100), W(-60, 240)], { travelW: 40 });
+    const drive = mk("D", [W(-60, 60), W(0, 60)], { travelW: 26, driveTee: { targetId: "F", kind: "parking", returnR: 15, flare: 0 } });
+    const rect = [[W(0, 0), W(300, 0), W(300, 120), W(0, 120)]];
+    const paved = (net) => net.regions.flatMap((r) => (r.region && r.region.outer ? [r.region.outer] : []));
+    const before = area(ClipperLib.ClipType.ctIntersection, paved((await netOf([f, north, boulevard], ST0)).net), rect);
+    const after = area(ClipperLib.ClipType.ctIntersection, paved((await netOf([f, north, boulevard, drive], ST0)).net), rect);
+    expect(before).toBeGreaterThan(20);
+    expect(after).toBeGreaterThan(before - 1);
+  });
+});
