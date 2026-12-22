@@ -8,7 +8,8 @@
  * on the building's outline. Seeds a THROWAWAY plan (signed out, browser storage only, removed at the end): a 1,885 ft cross-dock turned a
  * degree and a half, a dark building docked left and right, a blue building at 30 degrees with a corner bump-out, a reshaped building, two
  * drive-in ramps and a drive-in door on an end wall. For every sheet it samples the REAL pixels at 300 dpi:
- *   · ink on each door bracket AND a clear gap to the next door (so a long wall reads as doors, never one solid band);
+ *   · ink on each door bracket AND a clear gap to the next door, or a pale door face, (so a long wall reads as doors, never one solid band);
+ *   · on planyr.io (or locally with --aerial) two dock walls have no truck court, so their doors must read over the aerial photo;
  *   · every sheet carries the same number of doors, exported zoomed in or zoomed out;
  *   · a sheet too small to hold single doors falls back to one line, clear of the wall and broken at each stair;
  *   · the drive-in door marker stands clear of its wall;
@@ -80,8 +81,8 @@ function readable(png, r) {
     let ok = 0, n = 0;
     for (let i = 1; i < w.subs.length; i++) {
       const a = w.subs[i - 1], b = w.subs[i];
-      const ink = near(mid(a[1], a[2]), Math.min), gap = near(mid(a[2], b[1]), Math.max);
-      n++; if (gap - ink >= 50) ok++;
+      const ink = near(mid(a[1], a[2]), Math.min), gap = near(mid(a[2], b[1]), Math.max), door = near(mid(mid(a[0], a[3]), mid(a[1], a[2])), Math.max);
+      n++; if (Math.max(gap, door) - ink >= 50) ok++;   // over a dark aerial the gap is dark, so the pale door itself is what reads
     }
     return { b: w.b, doors: w.subs.length, share: n ? ok / n : 0 };
   });
@@ -99,7 +100,7 @@ const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"], 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, colorScheme: process.argv.includes("--dark") ? "dark" : "light" });
   await ctx.addInitScript(() => { window.__PLANYR_E2E = true; });
-  if (/127\.0\.0\.1|localhost/.test(BASE)) await ctx.route(/^https?:\/\//, (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()));
+  if (/127\.0\.0\.1|localhost/.test(BASE)) await ctx.route(/^https?:\/\//, (r) => (r.request().url().startsWith(BASE) || (process.argv.includes("--aerial") && /arcgisonline/.test(r.request().url())) ? r.continue() : r.abort()));
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(BASE, { waitUntil: "domcontentloaded" });

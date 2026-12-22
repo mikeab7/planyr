@@ -49,4 +49,5 @@ Owner: "we're not showing doors on print, like when we print."
   longer orders or pins its element (`bodyOf`, `lib/annotationExtract.js`).
 - True scale still holds on the SCREEN, unchanged. On PAPER ONLY two floors apply at small scales: the mark stands `SHEET_DEPTH_PT` off the
   wall and leaves `SHEET_GAP_PT` to the next door; a sheet large enough prints true scale. A drive-in door marker uses the same depth floor.
+- On paper a door is filled with the stairs' pale fill, so a dock wall with no truck court still reads over a dark aerial.
 - Guards: `test/dockStairs.test.js`, `ui-audit/verify-print-dock-doors.mjs`.
