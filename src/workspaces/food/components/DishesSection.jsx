@@ -28,6 +28,7 @@ import { dishRowsForTable, formatCents, formatScore, dishScoreTier, dishDate } f
 import { dishSections, dishSubline, dishHistoryEntries } from "../lib/restaurantPanel.js";
 import RatingSlider from "./RatingSlider.jsx";
 import { noAutofill } from "../lib/noAutofill.js";
+import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { suggestDishes, sameDishName } from "../lib/dishSuggest.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
@@ -171,7 +172,7 @@ function DishEditRow({ initial, mode = initial ? "edit" : "new", rows = [], open
   // Kept across the card remounting (rotate the phone — lib/draftStore.js); an explicit close/cancel/save-and-close clears it.
   const drafts = useDraftStore();
   const draftKey = `dish:${scope}:${mode}:${initial?.id || "new"}`;
-  const onCancel = () => { drafts?.clear(draftKey); onCancelRaw(); };
+  const onCancel = () => { dismissKeyboard(); drafts?.clear(draftKey); onCancelRaw(); };
   const [name, setName] = useDraftField(draftKey, "name", () => initial?.name || "");
   const [course, setCourse] = useDraftField(draftKey, "course", () => initial?.course || "");
   const [score, setScore] = useDraftField(draftKey, "score", () => (!isRerate && initial?.score != null ? Number(initial.score) : null)); // a re-rate starts UNSET: the new score is the point
@@ -195,6 +196,7 @@ function DishEditRow({ initial, mode = initial ? "edit" : "new", rows = [], open
   const committing = useRef(false); // a second tap while the first save is still in flight must never write a second rating
   const commit = async (andReopen) => {
     if (!name.trim() || committing.current) return;
+    if (!andReopen) dismissKeyboard(); // "save and add another" keeps the keyboard up on purpose: he is still typing dishes
     committing.current = true;
     let ok = false;
     try { ok = await onSave({ ...(isRerate ? { _rerate: true } : {}),

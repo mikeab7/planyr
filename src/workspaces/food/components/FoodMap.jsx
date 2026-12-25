@@ -60,6 +60,7 @@
  * ⛔ LOUD-FAILURE. If MapLibre cannot load, the map says "Imagery unavailable" instead of failing silently; if the vector
  * roads/names source cannot be reached the old raster road names are swapped in and "Crisp road labels unavailable" shows.
  */
+import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
 import { useEffect, useRef, useState } from "react";
 import { manualPinKey } from "../lib/foodStore.js";
 import { colorForRating } from "../lib/ratingColor.js";
@@ -437,7 +438,7 @@ export default function FoodMap({
       };
       map.on("mousemove", onMove);
       map.on("mouseout", () => setHoverTip(null));
-      map.on("movestart", () => setHoverTip(null));
+      map.on("movestart", (e) => { setHoverTip(null); if (e && e.originalEvent) dismissKeyboard(); /* a finger started dragging the map: typing is over (a fly-to has no originalEvent) */ });
 
       // The container's size changed (rotation, an iOS toolbar collapsing): the globe must still fit when fully zoomed out.
       if (typeof ResizeObserver !== "undefined") {

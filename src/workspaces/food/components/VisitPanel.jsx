@@ -56,6 +56,7 @@ import { cleanDraftDishes, newDraftDish } from "../lib/draftDishes.js";
 import { escapeBelongsToSearch } from "../lib/searchEscape.js";
 import { publishSideDockWidth } from "../../../shared/ui/bottomSheetTracker.js";
 import { noAutofill } from "../lib/noAutofill.js";
+import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { createDraftStore, DraftStoreContext, useDraftStore, useDraftField } from "../lib/draftStore.js";
 
@@ -176,7 +177,7 @@ function VisitForm({ onSubmit, onCancel, pending, onSaved, initial, knownRows, s
   // form): `useDraftField` is `useState` that reads/writes the panel's draft store. See lib/draftStore.js (V1476080 step 6).
   const drafts = useDraftStore();
   const draftKey = initial ? `edit:${initial.id}` : "new";
-  const cancel = () => { drafts?.clear(draftKey); onCancel?.(); }; // an explicit Cancel starts the next open fresh (never a stale draft)
+  const cancel = () => { dismissKeyboard(); drafts?.clear(draftKey); onCancel?.(); }; // an explicit Cancel starts the next open fresh (never a stale draft)
   const [rating, setRating] = useDraftField(draftKey, "rating", () => (initial?.rating != null ? Number(initial.rating) : null));
   const [ratingAmbiance, setRatingAmbiance] = useDraftField(draftKey, "ratingAmbiance", () => (initial?.rating_ambiance != null ? Number(initial.rating_ambiance) : null));
   const [cost, setCost] = useDraftField(draftKey, "cost", () => (initial?.cost != null ? String(initial.cost) : ""));
@@ -192,6 +193,7 @@ function VisitForm({ onSubmit, onCancel, pending, onSaved, initial, knownRows, s
 
   const submit = async (e) => {
     e.preventDefault();
+    dismissKeyboard(); // Log / Save pressed: typing is finished
     const fields = {
       rating,
       rating_ambiance: ratingAmbiance,

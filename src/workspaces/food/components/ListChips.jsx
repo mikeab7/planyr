@@ -6,6 +6,7 @@
  * The new-list name is an INLINE field (no dialog box) using the module's noAutofill tokens. */
 import { useEffect, useRef, useState } from "react";
 import { noAutofill } from "../lib/noAutofill.js";
+import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
 import { validateListName } from "../lib/foodLists.js";
 import { ToggleChip, SIZE } from "../../../shared/ui/controls.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
@@ -58,7 +59,7 @@ export default function ListChips({ lists, selectedId, onSelect, onCreate, style
           <input
             ref={inputRef} value={draft} data-testid="food-list-new-input" aria-label="New list label" placeholder="e.g. Lunch spots"
             onChange={(e) => { setDraft(e.target.value); setErr(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter") submit(); else if (e.key === "Escape") cancel(); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { if (draft.trim()) dismissKeyboard(); submit(); } else if (e.key === "Escape") cancel(); }}
             onBlur={() => { if (!draft.trim()) cancel(); }}
             {...noAutofill("list-label")} enterKeyHint="done"
             style={{
