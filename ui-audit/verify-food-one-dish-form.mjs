@@ -12,6 +12,7 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import { open, openPlace } from "./lib/foodIosPage.mjs";
+import { assertMeasurable } from "./lib/tabTiming.mjs";
 
 const SHOTS = (process.argv.find((a) => a.startsWith("--shots=")) || "").slice(8);
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -41,6 +42,7 @@ const blur = (page) => page.evaluate(() => document.activeElement?.blur?.());
 async function run(br, phone, scheme) {
   const tag = `[${phone} ${scheme}]`;
   const { ctx, page, errs, state } = await open(br, phone, "ios", { dishes: true });
+  await assertMeasurable(page, "verify-food-one-dish-form");
   const shot = async (n) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${phone.replace(/\W+/g, "")}-${scheme}-${n}.png` }); };
   const ourWrites = (m) => state.writes.filter((w) => w.table === "food_dishes" && (!m || w.method === m));
   try {
