@@ -226,6 +226,8 @@ export function driveJunctionsOf(planEls, settings) {
     const Rseed = storedReturnR > 0
       ? storedReturnR
       : (kind === "truckcourt" ? Math.max(Rclass, DRIVE_RETURN_SEED.truckcourt) : Rclass);
+    const ent = S._entry && S._entry.targetId === T.id && (S._entry.end === "s") === (ei === 0) ? S._entry : null;
+    const hS = ent ? ent.hwIn + roadCurbWidth(S) : roadOuterHalf(S);
     const flare = rec && rec.flare > 0 ? rec.flare : 0;
     const perpDepth = isPoly
       ? polygonDepthBehind(T.points, junctionPt, { x: -junctionEdge.outN.x, y: -junctionEdge.outN.y })
@@ -248,14 +250,14 @@ export function driveJunctionsOf(planEls, settings) {
     /* …or when the corner lies BEYOND THE DRIVE'S OWN FAR END (`hw / sin φ` > the run the drive has): a return built there is pavement past where the drive stops —
      * B1756546's "351 ft along the edge, 50 ft past the drive's own far end". A short drive at a moderate angle still gets its returns; a long thin skim does not. */
     const driveRun = Math.max(0, sideRun.dist - insideRunFt);
-    const cornerFt = roadOuterHalf(S) / Math.max(phiSin, 1e-6);
-    const geom = phiSin < SKIM_SIN || cornerFt > Math.max(driveRun, 2 * roadOuterHalf(S)) ? skimGeometry({
-      junctionPt, edge: junctionEdge, sideU: { x: sideDir.x / sideLenU, y: sideDir.y / sideLenU }, halfS: roadOuterHalf(S),
+    const cornerFt = hS / Math.max(phiSin, 1e-6);
+    const geom = phiSin < SKIM_SIN || cornerFt > Math.max(driveRun, 2 * hS) ? skimGeometry({
+      junctionPt, edge: junctionEdge, sideU: { x: sideDir.x / sideLenU, y: sideDir.y / sideLenU }, halfS: hS,
       run: Math.max(0, sideRun.dist - insideRunFt), runNeg: Math.max(0, Math.min(edgeRunNeg, obstacle.neg)), runPos: Math.max(0, Math.min(edgeRunPos, obstacle.pos)),
     }) : teeGeometry({
       T: { x: junctionPt.x, y: junctionPt.y }, throughDir: junctionEdge.dir, sideDir,
-      phT: 0, phS: roadOuterHalf(S),
-      R: Math.min(Rseed, Math.max(1, perpDepth)), flare, curbT: 0.5, curbS: roadCurbWidth(S),
+      phT: 0, phS: hS,
+      R: Math.min(Rseed, Math.max(1, perpDepth)), RA: ent ? ent.RA : undefined, RB: ent ? ent.RB : undefined, flare, curbT: 0.5, curbS: roadCurbWidth(S),
       throughAvailPos: Math.max(0, Math.min(edgeRunPos, obstacle.pos)),
       throughAvailNeg: Math.max(0, Math.min(edgeRunNeg, obstacle.neg)),
       sideAvail: Math.max(0, sideRun.dist - insideRunFt),
@@ -269,12 +271,12 @@ export function driveJunctionsOf(planEls, settings) {
        * at any approach and deep enough to cover the road's cap inside. */
       let keepOut = null;
       if (!geom.skim) {
-        const hwS = roadOuterHalf(S), lat = 3 * hwS + 8, depth = insideRunFt + hwS + 2, inN = { x: -junctionEdge.outN.x, y: -junctionEdge.outN.y }, u = junctionEdge.dir;
+        const hwS = hS, lat = 3 * hwS + 8, depth = insideRunFt + hwS + 2, inN = { x: -junctionEdge.outN.x, y: -junctionEdge.outN.y }, u = junctionEdge.dir;
         const c = (a, b) => ({ x: junctionPt.x + u.x * a + inN.x * b, y: junctionPt.y + u.y * a + inN.y * b });
         keepOut = [c(-lat, 0), c(lat, 0), c(lat, depth), c(-lat, depth)];
       }
       const run = J.runs.get(T.id);
-      out.push({ sideId: S.id, targetId: run ? (rec && rec.pieceId) || memberAt(run, junctionPt).id : T.id, ...(run ? { fieldId: T.id } : {}), kind, geom, junctionPt: { x: junctionPt.x, y: junctionPt.y }, sideU: { x: sideDir.x / sL, y: sideDir.y / sL }, halfS: roadOuterHalf(S), endIdx: ei, keepOut });
+      out.push({ sideId: S.id, targetId: run ? (rec && rec.pieceId) || memberAt(run, junctionPt).id : T.id, ...(run ? { fieldId: T.id } : {}), kind, geom, junctionPt: { x: junctionPt.x, y: junctionPt.y }, sideU: { x: sideDir.x / sL, y: sideDir.y / sL }, halfS: hS, endIdx: ei, keepOut });
     }
     }
   }

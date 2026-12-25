@@ -17,6 +17,7 @@ import { roadCenterline } from "./roadGeometry.js";
 import { trimPolylineEnds, roundaboutNodes, roundaboutGeometry, roundaboutDiameterFor, legTrimFor, roundaboutArea } from "./roundabout.js";
 import { bufferPolyline, offsetPolyline, offsetPolylineMiterLimit } from "./metesAndBounds.js";
 import { roadSurfaceRing } from "./roadNetwork.js";
+import { entryEnd, unionRing } from "./driveEntry.js";
 import { roadTapersOf, taperedStripRing, taperedOffset } from "./roadTaper.js";
 import { imperviousCorrectionWidths } from "./roadCrossSection.js";
 import { ringArea } from "./ringMath.js";
@@ -293,6 +294,7 @@ export const roadStripRing = (el, settings, sharpAt, trim) => {
   const width = Math.max(0, (+el.travelW || 0) + 2 * roadCurbWidth(el));
   /* NEW-1 (2026-11-10) — an end that meets a road of a different width narrows (or widens) into it: `trim.taper` is the derived
      plan (lib/roadTaper.js, delivered by `roundaboutsForSite` like the roundabout shortening). A road with none is byte-identical. */
+  if (el._entry) { const q = entryEnd(dense, el, roadCurbWidth(el)); if (q) return unionRing([[...q.left, ...q.right.slice().reverse()], roadSurfaceRing(q.body, width)]); }
   const tapered = trim && trim.taper ? taperedStripRing(dense, width, trim.taper) : null;
   return tapered || roadSurfaceRing(dense, width) || bufferPolyline(dense, width) || [];
 };
@@ -303,6 +305,10 @@ export const roadStripRing = (el, settings, sharpAt, trim) => {
 export const roadCurbLines = (el, settings, sharpAt, trim) => {
   const dense = roadDenseCenterline(el, settings, sharpAt, trim);
   const hw = Math.max(0, (+el.travelW || 0) / 2);
+  if (el._entry) {
+    const q = entryEnd(dense, el, 0);
+    if (q) { const o = (sg) => offsetPolylineMiterLimit(q.body.slice(1), sg * hw) || []; const a = [...q.left, ...o(1)], b = [...q.right, ...o(-1)]; return q.flip ? [b.reverse(), a.reverse()] : [a, b]; }
+  }
   const tp = trim && trim.taper;     // NEW-1 — the face-of-curb lines narrow with the pavement (lib/roadTaper.js)
   const side = (sign) => (tp && taperedOffset(dense, tp, hw, sign, "travelHalf")) || offsetPolylineMiterLimit(dense, sign * hw);
   return [side(1), side(-1)].filter(Boolean);

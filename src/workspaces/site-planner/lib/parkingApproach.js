@@ -21,11 +21,12 @@
  *   - A drive that lands on a face whose first band is an AISLE (flipDepth, or a single-loaded bay) removes none either — it has arrived.
  *   - A drive within ~10° of the face (a skim, roadJunctions SKIM_MAX_PHI_DEG) crosses nothing and removes nothing.
  */
+import { entryInside } from "./driveEntry.js";
 import { carStalls } from "./siteGeometry.js";
 import { pointInRing as pointInPoly } from "./ringMath.js";
 import { joinSplitFields, sliceClip, sliceTrim } from "./parkStack.js";
 import { slotX0, slotX1 } from "./parkingConnect.js";
-import { roadTrimOf, connectTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
+import { withIslands, roadTrimOf, connectTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
 
 export const AISLE_SNAP_EXTRA_FT = 6;      // a landing within (half the aisle + 6 ft) of an aisle's centreline snaps to it
 export const END_FACE_TOL_FT = 1.0;        // "on the end face": within this of local x = 0 or x = w
@@ -303,6 +304,14 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     const through = throughDrivesOf(T, settings, roads, stripOf);
     const perimeter = perimeterMouthsOf(T, settings, roads, halfOf);
     if (!js.length && !through.length && !perimeter.length && !trim) continue;
+    const ent = js.length && js.every((j) => (roads.find((r) => r.id === j.sideId) || {})._entry) ? entryInside(T, settings, js, trim, roads) : null;
+    if (ent) {
+      const set = new Set(), rem = [...(trim ? trim.removed : []), ...ent.removed].filter((r) => !set.has(`${r.band}:${r.k}`) && set.add(`${r.band}:${r.k}`));
+      const L = stallLayoutOf(T, settings);
+      const t2 = withIslands(T, settings, trim, ent);
+      out.set(T.id, { clip: { base: L.count, removed: rem, count: L.count - rem.length, set, corridors: [] }, through, perimeter, trim: t2 });
+      continue;
+    }
     const extra = trim ? [{ removed: trim.removed }] : [];
     const ans = { clip: js.length || through.length || trim ? stallClipOf(T, settings, js, [...through, ...extra]) : null, through, perimeter, trim };
     // an island slot the row-end islands along the road made spare is a stall again (lib/parkingRoadTrim.js rowEndIslands): the count gets it back

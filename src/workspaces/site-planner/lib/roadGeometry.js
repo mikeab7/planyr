@@ -1276,7 +1276,7 @@ export function teeGeometry(params) {
     // not academic: a drive meeting a parking field near the END of its edge has ~50 ft of edge one way
     // and a couple of feet the other, so a symmetric clamp let the short-side return sweep off the end
     // of the field and hang in open ground. Defaults keep the old symmetric behaviour for old callers.
-    throughAvailPos = undefined, throughAvailNeg = undefined,
+    throughAvailPos = undefined, throughAvailNeg = undefined, RA = undefined, RB = undefined,
   } = params || {};
   if (!T || !throughDir || !sideDir || !(phT >= 0) || !(phS >= 0)) return null;
   const u = unit(throughDir), d = unit(sideDir);
@@ -1304,13 +1304,13 @@ export function teeGeometry(params) {
   const availNeg = Number.isFinite(throughAvailNeg) ? throughAvailNeg : throughAvail;
   // Fillet one corner: rays go ALONG the through edge away from the throat, and ALONG the side edge into
   // the body. Clamp R down so the tangent run fits tMax (acute angle → tiny arc, never a sweep).
-  const fillet = (corner) => {
+  const fillet = (corner, Rx = R) => {
     const awaySign = Math.sign(dot(sub(corner, E0), u)) || 1;
     const awayThrough = mul(u, awaySign);
     // The corner already sits `along` feet toward that end of the through edge, so only what is LEFT
     // beyond it can carry the return's tangent run.
     const along = Math.abs(dot(sub(corner, E0), u));
-    const tMax = Math.max(0, Math.min(((awaySign > 0 ? availPos : availNeg) - along) * 0.9, sideAvail * 0.9, R > 0 ? R : 0));
+    const tMax = Math.max(0, Math.min(((awaySign > 0 ? availPos : availNeg) - along) * 0.9, sideAvail * 0.9, Rx > 0 ? Rx : 0));
     const cAng = Math.max(-1, Math.min(1, dot(awayThrough, d)));
     const phi = Math.acos(cAng);
     // No run left past the corner (the drive is as wide as the edge it lands on, or wider) → an honest
@@ -1325,14 +1325,14 @@ export function teeGeometry(params) {
     const sharp = along > availDir + EPS && Number.isFinite(availDir) ? add(E0, mul(awayThrough, Math.max(0, availDir))) : corner;
     if (!(tMax > EPS)) return { tan1: sharp, tan2: sharp, arc: [sharp], R: 0, t: 0, centre: null, u1: awayThrough };
     if (phi < 1e-3 || phi > Math.PI - 1e-3) return { tan1: corner, tan2: corner, arc: [corner], R: 0, t: 0, centre: null, u1: awayThrough };
-    let Rc = R > 0 ? R : 0;
+    let Rc = Rx > 0 ? Rx : 0;
     let f = rayFillet(corner, awayThrough, d, Rc, tessDeg);
     if (f && f.t > tMax && tMax > EPS) { Rc = tMax * Math.tan(phi / 2); f = rayFillet(corner, awayThrough, d, Rc, tessDeg); }
     if (!f || !(Rc > EPS)) return { tan1: corner, tan2: corner, arc: [corner], R: 0, t: 0, centre: null, u1: awayThrough }; // degenerate → sharp corner
     return { ...f, u1: awayThrough };
   };
-  const fA = fillet(cornerA);
-  const fB = fillet(cornerB);
+  const fA = fillet(cornerA, RA);
+  const fB = fillet(cornerB, RB);
   // ---- ADDITIVE curb-return WEDGES (NEW-1, supersedes the B1006 "mouth cover") -----------
   // Every cover shipped from B953 through B1006 was a patch PAINTED OVER the seam: a mouth polygon
   // whose base sat exactly ON the through road's near edge and whose top was a straight chord between
