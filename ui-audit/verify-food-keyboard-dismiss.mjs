@@ -13,6 +13,7 @@
  */
 import { webkit, chromium } from "playwright";
 import { open, searchBox } from "./lib/foodIosPage.mjs";
+import { assertMeasurable } from "./lib/tabTiming.mjs";
 
 const results = [];
 const check = (id, ok, d = "") => { results.push(!!ok); console.log(`${ok ? "PASS" : "FAIL"}  ${id}${d ? "  — " + d : ""}`); };
@@ -26,6 +27,7 @@ try {
   const { ctx, page } = await open(wk, "iPhone 15", "ios");
   const mq = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
   check("arm: phone emulation is a coarse pointer (known answer)", mq === true);
+  await assertMeasurable(page, "verify-food-keyboard-dismiss");
   const box = searchBox(page);
 
   await box.tap(); await page.keyboard.type("torchy", { delay: 20 }); await page.waitForTimeout(900);
