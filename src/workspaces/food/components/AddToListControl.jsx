@@ -35,7 +35,7 @@ export default function AddToListControl({ lists, onListIds, onToggle, onCreate,
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} disabled={disabled} data-testid="food-add-to-list-btn" data-chip=""
           aria-label={names.length ? `Lists: on ${names.join(", ")}` : "Add to a list"}
           style={{
-            ...chipBox(28, 10), flex: "none", gap: 4, margin: "8px 0 8px auto", // NEW-3: the same centred chip box as the score pills beside it
+            ...chipBox(28, 10), flex: "none", gap: 4, margin: "0 0 0 auto", // NEW-3: the same centred chip box as the score pills beside it; no vertical margin, or the row grows past its chips and doubles the gaps around it
             borderRadius: RADIUS.pill, border: "1px solid var(--border-default)", background: open ? "var(--chrome-muted)" : "transparent",
             color: "var(--text-primary)", font: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1,
           }}>

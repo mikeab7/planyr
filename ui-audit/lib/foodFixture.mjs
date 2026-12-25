@@ -11,7 +11,8 @@
  *   · Fadi's Mediterranean Grill — a snapshot restaurant he has NEVER saved, ~9 km from the map's start
  *   · Torchy's Tacos ×2 — a real chain: two genuinely different branches, must stay two rows
  */
-export const SUPABASE_HOST = "plnrtestfood123456.supabase.co";
+// FOOD_FIXTURE_HOST: point the same mock at a DEPLOYED bundle's Supabase host, so a cloud box with no test login can still drive the live build (every call is answered here).
+export const SUPABASE_HOST = process.env.FOOD_FIXTURE_HOST || "plnrtestfood123456.supabase.co";
 export const STORAGE_KEY = `sb-${SUPABASE_HOST.split(".")[0]}-auth-token`;
 export const FIXTURE_UID = "00000000-0000-4000-8000-00000000f00d";
 
@@ -85,6 +86,7 @@ export async function installFixture(page, state, { e2e = true } = {}) {
     const req = route.request();
     let u; try { u = new URL(req.url()); } catch (_) { return route.continue(); }
     if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return route.continue();
+    if (process.env.FOOD_FIXTURE_HOST && u.hostname === "planyr.io") return u.pathname.startsWith("/api/") ? route.abort() : route.continue(); // the deployed bundle itself; its server functions stay out of a mocked run
     if (u.hostname !== SUPABASE_HOST) return route.abort(); // tiles / GIS / fonts: blocked, deterministic
     const path = u.pathname;
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });

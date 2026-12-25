@@ -70,6 +70,9 @@ const SELECTED_ACCENT = "var(--accent-food)";
 const MOBILE_BREAKPOINT = "(max-width: 760px)";
 // NEW-1 (2026-08-27 owner block) — long enough to register as a real confirmation, short enough
 // to never feel like something that needs dismissing (it never does — no button, no modal).
+// The sticky header paints this far below its last line, over the top of whatever follows, so rows scrolling under it never touch the address. It takes no
+// layout space (an equal negative margin), so anything with its own box right under the header must start lower than this (2026-12-25: the save notice did not).
+const HEADER_SKIRT = 8;
 const SAVE_CONFIRMATION_MS = 7000; // long enough to reach the Edit button; still never needs dismissing (no modal)
 
 /** Scroll whichever ancestor is this panel's scroller (the sheet's list on a phone, the rail on desktop) back to its top. */
@@ -428,7 +431,7 @@ function ScorePills({ aggregates, listsControl }) {
  * ⛔ B1022960 (2026-09-01 owner report, verbatim: "log a visit should be the main button, not
  * want to try") — Log a visit is now ALWAYS the primary (full-width, filled) action; Want to try
  * is ALWAYS the secondary (outlined) one. `RADIUS.md` replaces the raw `10` literal. */
-function ActionsRow({ everVisited, onOpenForm, wishlisted, onToggleWishlist, wishlistDisabled }) {
+function ActionsRow({ rowRef, everVisited, onOpenForm, wishlisted, onToggleWishlist, wishlistDisabled }) {
   const base = {
     border: "1px solid var(--border-default)", borderRadius: RADIUS.md, cursor: "pointer",
     font: "inherit", fontWeight: 700, minHeight: 44,
@@ -461,7 +464,7 @@ function ActionsRow({ everVisited, onOpenForm, wishlisted, onToggleWishlist, wis
   );
 
   return (
-    <div data-testid="food-actions-row" data-sheet-sticky="bottom" data-hide-while-typing="" data-hide-while-form="" style={{
+    <div ref={rowRef} data-testid="food-actions-row" data-sheet-sticky="bottom" data-hide-while-typing="" data-hide-while-form="" style={{
       position: "sticky", bottom: 0, marginTop: "auto", display: "flex", gap: 8, padding: `10px ${COLUMN_X}px`,
       background: "var(--surface-raised)", borderTop: "1px solid var(--border-default)",
     }}>
@@ -553,7 +556,7 @@ function PastVisitsSection({ pastVisits, onDelete, onEditVisit, editingVisitId, 
 /* Empty state — never visited: no score pills, no "Visits · 0" header. Just the header, the actions row, and one line. */
 function EmptyStateNote() {
   return (
-    <div style={{ padding: `${ITEM_STEP}px ${COLUMN_X}px ${GROUP_STEP}px`, ...FOOD_TYPE.caption, color: "var(--text-secondary)" }}>
+    <div style={{ padding: `${ITEM_STEP * 3}px ${COLUMN_X}px ${GROUP_STEP}px`, ...FOOD_TYPE.caption, color: "var(--text-secondary)" }}>
       Shows as a hollow pin on the map until you log a visit here.
     </div>
   );
@@ -583,6 +586,7 @@ export default function VisitPanel({
   const handleOpenEdit = useCallback((id) => { drafts.clear("new"); drafts.clear(`edit:${id}`); setAdding(false); setEditingVisitId(id); }, [drafts]);
   const handleCloseEdit = useCallback(() => setEditingVisitId(null), []);
   const peekRef = useRef(null);
+  const barRef = useRef(null); // the pinned "Log a visit" bar
   const [peekHeight, setPeekHeight] = useState(140);
   // QA 2026-12-14 — the desktop right rail runs to the bottom-right corner, exactly where the global Help "?" sits, so the "?" lay on
   // top of the right end of "Log a visit" (a press there opened Help). The landscape card already tells the Help button its width so it
@@ -636,7 +640,9 @@ export default function VisitPanel({
   // is a no-op in React.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (peekRef.current) setPeekHeight(peekRef.current.offsetHeight);
+    // The pinned bar sits ON the sheet's bottom edge at every stop, so the lowest stop must leave room for it or it covers the score pills (2026-12-25).
+    const bar = barRef.current?.offsetHeight || 0;
+    if (peekRef.current) setPeekHeight(peekRef.current.offsetHeight + (bar ? bar + GROUP_STEP : 0));
   });
 
   // Opening the log-a-new-visit form also closes any in-progress edit — only one form is ever open at once.
@@ -646,7 +652,7 @@ export default function VisitPanel({
 
   const actionsRow = onSubmitVisit && !adding ? (
     <ActionsRow
-      everVisited={everVisited} onOpenForm={handleOpenForm}
+      rowRef={barRef} everVisited={everVisited} onOpenForm={handleOpenForm}
       wishlisted={wishlisted} onToggleWishlist={onToggleWishlist} wishlistDisabled={wishlistDisabled}
     />
   ) : null;
@@ -665,7 +671,7 @@ export default function VisitPanel({
       <div ref={peekRef}>
         {/* Sticky header (owner block, 2026-08-28). Wrapped INSIDE peekRef so the sheet's peek-height measurement still sees this
          * block's real height — position:sticky doesn't remove an element from normal flow. */}
-        <div data-sheet-sticky="top" style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--surface-raised)" }}>
+        <div data-sheet-sticky="top" style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--surface-raised)", paddingBottom: HEADER_SKIRT, marginBottom: -HEADER_SKIRT }}>
           <PanelHeader
             manualNameEditable={manualNameEditable} manualName={manualName} onManualNameChange={onManualNameChange}
             name={place?.name} category={place?.category} address={place?.address} lat={place?.lat} lon={place?.lon}
@@ -675,14 +681,14 @@ export default function VisitPanel({
         {showSaved && savedNotice && (
           // Inside peekRef's own measured div (not an overlay): never covers the close button or the title, and the sheet re-measures to it.
           <div role="status" data-testid="food-save-confirmation" style={{
-            margin: "0 16px 8px", padding: "7px 10px", borderRadius: 8,
+            margin: `${HEADER_SKIRT + ITEM_STEP}px ${COLUMN_X}px 0`, padding: "0 10px", minHeight: 36, borderRadius: RADIUS.md,
             background: "var(--success-bg)", color: "var(--success-text)", border: "1px solid var(--success-border)",
             ...FOOD_TYPE.caption, fontWeight: 700, display: "flex", alignItems: "center", gap: 6,
           }}>
             <span style={{ flex: 1, minWidth: 0 }}>{savedNotice.kind === "edit" ? "✓ Changes saved" : `✓ Visit saved${savedNotice.dishes ? ` · ${savedNotice.dishes} ${savedNotice.dishes === 1 ? "dish" : "dishes"}` : ""}`}</span>
             {savedNotice.kind !== "edit" && (
               <button type="button" data-testid="food-saved-edit-btn" onClick={() => { setShowSaved(false); handleOpenEdit(savedNotice.visitId); }} style={{
-                flex: "none", minHeight: 44, padding: "0 12px", border: "none", background: "none", color: "inherit", cursor: "pointer", font: "inherit", fontWeight: 700, textDecoration: "underline",
+                flex: "none", minHeight: 44, margin: "-5px -10px", padding: "0 12px", border: "none", background: "none", color: "inherit", cursor: "pointer", font: "inherit", fontWeight: 700, textDecoration: "underline",
               }}>Edit visit</button>
             )}
           </div>
