@@ -21,7 +21,7 @@ describe("NEW-1 — would I order it again (Yes / Maybe / No) on a dish in the v
   });
   it("the visit form renders the one OrderAgainControl on every dish row, and it offers Yes / Maybe / No", () => {
     const panel = read("components/VisitPanel.jsx");
-    expect(panel).toMatch(/<OrderAgainControl value=\{r\.order_again \?\? null\} onChange=\{\(order_again\) => update\(r\.key, \{ order_again \}\)\}/);
+    expect(panel).toMatch(/<DishFields\n[\s\S]{0,300}orderAgain=\{r\.order_again \?\? null\} onOrderAgain=/); // the one dish form carries it
     const dishes = read("components/DishesSection.jsx");
     expect(dishes).toMatch(/export function OrderAgainControl\(/);
     for (const v of ["yes", "maybe", "no"]) expect(dishes).toContain(`value: "${v}"`);

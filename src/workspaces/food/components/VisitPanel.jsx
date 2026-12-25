@@ -13,7 +13,7 @@
  *     row can never disagree ("Food 8.3" vs "8.25" was the shipped defect).
  *  3. THE DISH LIST IS THE ORDER (DishesSection.jsx): WHAT TO ORDER · MAYBE · "Skip · N dishes ▾" (collapsed), each by
  *     score; a row opens the DISH SHEET (DishSheet — back / Done, editable name, the one shared slider, Yes / Maybe / No,
- *     note, history only with 2+ ratings, Rate again + Delete at the bottom); "+ Add a dish" stays at the bottom.
+ *     note, history only with 2+ ratings, Delete at the bottom); "+ Add a dish" stays at the bottom.
  *  4. VISITS · N — one compact row per visit ("<date> · Food 8.25 · Ambiance 8.0" + chevron; "No date" when undated),
  *     newest first, two shown + "Show N more"; tap = edit inline (VisitForm, Delete inside it behind an inline confirm).
  *  5. "LOG A VISIT" — pinned to the bottom (the LAST thing in the body + sticky), always visible while the sheet scrolls.
@@ -37,7 +37,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import BottomSheet, { FORM_OPEN_CSS } from "./BottomSheet.jsx";
 import SideDock from "./SideDock.jsx";
 import { useLandscapePhone } from "../lib/phoneLayout.js";
-import DishesSection, { DishNameField, DishSheet } from "./DishesSection.jsx";
+import DishesSection, { DishFields, DishSheet } from "./DishesSection.jsx";
 import { computeVisitAggregates } from "../lib/visitAggregates.js";
 import { dishRowsForTable } from "../lib/dishAggregates.js";
 import { formatRating, PRICE_LEVELS, nextPriceLevel, headerSubline, visitRowLabel, visitRowParts, visitsToShow } from "../lib/restaurantPanel.js";
@@ -48,9 +48,7 @@ import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { FOOD_TYPE, COLUMN_X, GROUP_STEP, ITEM_STEP } from "../lib/foodType.js";
 import SectionLabel from "./SectionLabel.jsx";
-import ScoreMeter from "./ScoreMeter.jsx";
 import CloseX from "./CloseX.jsx";
-import { OrderAgainControl } from "./DishesSection.jsx";
 import RatingSlider from "./RatingSlider.jsx";
 import { cleanDraftDishes, newDraftDish } from "../lib/draftDishes.js";
 import { escapeBelongsToSearch } from "../lib/searchEscape.js";
@@ -118,8 +116,8 @@ function fieldStyle() {
  * restaurant takes dish ratings as part of the same flow (owner direction 2026-10-03: "adding a
  * restaurant should take dish ratings as part of it, and should NOT ask 'what did you eat'"), so
  * this block replaces the old free-text "What I had" box. Rows are drafts until Save; FoodApp's
- * submitVisit writes the visit and then each dish (a dish needs its visit's id). Each row's rating
- * is the same ScoreMeter the place-detail dish editor uses. */
+ * submitVisit writes the visit and then each dish (a dish needs its visit's id). Each row is the ONE
+ * dish form (DishesSection.DishFields), exactly what a dish added or edited on its own uses. */
 function DraftDishes({ rows, setRows, isMobile, knownRows = [] }) {
   const update = (key, patch) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   // Picking a dish already saved here fills the exact saved name (so the rating lands on it, never on a twin) and carries its note + eat-again forward.
@@ -129,26 +127,15 @@ function DraftDishes({ rows, setRows, isMobile, knownRows = [] }) {
       <div data-section-label="" style={FOOD_TYPE.label}>Dishes</div>
       {rows.map((r, i) => (
         <div key={r.key} data-testid="visit-dish-row" data-edit-card="" style={{
-          display: "flex", flexDirection: "column", gap: 8, padding: "10px 10px 12px", borderRadius: RADIUS.lg, minWidth: 0,
-          border: "1px solid var(--border-default)", background: "var(--surface-page)",
+          display: "flex", flexDirection: "column", gap: 10, padding: "10px 12px 12px", borderRadius: RADIUS.lg, minWidth: 0,
+          border: "1px solid var(--border-default)", background: "var(--surface-raised)",
         }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <DishNameField
-              value={r.name} onChange={(name) => update(r.key, { name })} rows={knownRows} onPick={(k) => pick(r.key, k)}
-              ariaLabel={`Dish ${i + 1}`} testId="visit-dish-name"
-              inputStyle={{ ...fieldStyle(), fontSize: INPUT_FONT_PX, minHeight: 44 }}
-            />
-            {rows.length > 1 && (
-              <CloseX onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} label={`Remove dish ${i + 1}`} testId="visit-dish-remove" />
-            )}
-          </div>
-          <ScoreMeter value={r.score} onChange={(score) => update(r.key, { score })} label="Dish score" isMobile={isMobile} />
-          <OrderAgainControl value={r.order_again ?? null} onChange={(order_again) => update(r.key, { order_again })} isMobile={isMobile} />
-          <input
-            type="text" value={r.note || ""} onChange={(e) => update(r.key, { note: e.target.value })}
-            placeholder="Note (optional) — e.g. ask for extra sauce" aria-label={`Note for dish ${i + 1}`} data-testid="visit-dish-note"
-            enterKeyHint="done" {...noAutofill("dish-remarks")}
-            style={{ ...fieldStyle(), fontSize: INPUT_FONT_PX, minHeight: 44 }}
+          <DishFields
+            name={r.name} onName={(name) => update(r.key, { name })} score={r.score} onScore={(score) => update(r.key, { score })}
+            orderAgain={r.order_again ?? null} onOrderAgain={(order_again) => update(r.key, { order_again })} note={r.note || ""} onNote={(note) => update(r.key, { note })}
+            isMobile={isMobile} rows={knownRows} onPick={(k) => pick(r.key, k)}
+            nameTestId="visit-dish-name" noteTestId="visit-dish-note" nameLabel={`Dish ${i + 1}`} noteLabel={`Note for dish ${i + 1}`}
+            trailing={rows.length > 1 && <CloseX onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} label={`Remove dish ${i + 1}`} testId="visit-dish-remove" />}
           />
         </div>
       ))}
@@ -662,7 +649,7 @@ export default function VisitPanel({
     // peek measurement still sees a real block.
     <div ref={peekRef}>
       <DishSheet
-        key={openDishRow.key} row={openDishRow} restaurantName={place?.name || manualName} visits={visits}
+        key={openDishRow.key} row={openDishRow} restaurantName={place?.name || manualName}
         onBack={closeDish} onSaveDish={onSaveDish} onDeleteDish={onDeleteDish} pending={dishPending} isMobile={narrowPhone || landscape}
       />
     </div>
