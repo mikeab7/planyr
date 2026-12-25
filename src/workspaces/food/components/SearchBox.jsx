@@ -35,6 +35,7 @@ import { mergeSearchRows, normalizeName } from "../lib/placeIdentity.js";
 import { rankByProximity } from "../lib/searchProximity.js";
 import { createSearchSession, carryOverRows } from "../lib/searchSession.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { SIZE, useListboxNav, listboxRowStyle } from "../../../shared/ui/controls.jsx";
 
 const DEBOUNCE_MS = 120; // NEW-1: was 220 — the server answers in tens of ms now, so the wait should not be the slow part
@@ -157,11 +158,13 @@ export default function SearchBox({
     onSelectPlace(place);
     onFlyTo({ lat: place.lat, lon: place.lon });
     setOpen(false);
+    dismissKeyboard(); // typing is finished: on a phone the keyboard must not cover the card that just opened
   };
   const selectManual = (pin) => {
     onSelectManualPin(pin);
     onFlyTo({ lat: pin.lat, lon: pin.lon });
     setOpen(false);
+    dismissKeyboard();
   };
   // Up/Down/Enter/Escape over the suggestion rows — the app's ONE shared list behaviour (shared/ui/controls.jsx (useListboxNav)).
   // The two action buttons under the rows (live search, drop a pin) stay mouse/Tab-reachable and are not suggestions.
@@ -172,6 +175,7 @@ export default function SearchBox({
   });
 
   const runLiveSearch = () => {
+    dismissKeyboard();
     setLiveState("pending");
     onRequestLiveSearch().finally(() => setLiveState("done"));
   };
@@ -182,7 +186,7 @@ export default function SearchBox({
         ref={inputRef}
         type="search" value={query} data-testid="food-search-box"
         onChange={(e) => { onQueryChange(e.target.value); setOpen(true); nav.reset(); }}
-        onKeyDown={(e) => { nav.onKeyDown(e); }}
+        onKeyDown={(e) => { nav.onKeyDown(e); if (e.key === "Enter") dismissKeyboard(); /* the Search key = typing finished; results stay on screen to tap */ }}
         {...nav.inputProps}
         onFocus={() => setOpen(true)}
         placeholder={view === "map" ? "Search restaurants…" : "Filter your visits…"}
@@ -282,7 +286,7 @@ export default function SearchBox({
                 No matches{liveState === "done" ? ", even live" : ""} for "{trimmed}".
               </div>
               <button
-                type="button" onClick={() => onStartDropPinFor(trimmed)} data-testid="food-search-drop-pin"
+                type="button" onClick={() => { dismissKeyboard(); onStartDropPinFor(trimmed); }} data-testid="food-search-drop-pin"
                 style={{
                   display: "block", width: "100%", textAlign: "left", border: "1px dashed var(--border-default)",
                   borderRadius: RADIUS.sm, padding: "7px 8px", cursor: "pointer", font: "inherit", fontSize: 12.5,

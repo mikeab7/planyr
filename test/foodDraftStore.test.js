@@ -74,9 +74,9 @@ describe("the Food forms actually use it (a refactor back to bare useState would
     expect(panel).toMatch(/const \[drafts\] = useState\(createDraftStore\)/);
   });
   it("an explicit Cancel and opening a form clear the draft — a draft never outlives a Cancel (the panel's own 'starts from the CURRENT saved row' contract)", () => {
-    expect(panel).toMatch(/const cancel = \(\) => \{ drafts\?\.clear\(draftKey\); onCancel\?\.\(\); \}/);
+    expect(panel).toMatch(/const cancel = \(\) => \{ (?:dismissKeyboard\(\); )?drafts\?\.clear\(draftKey\); onCancel\?\.\(\); \}/);
     expect(panel).toMatch(/drafts\.clear\("new"\); drafts\.clear\(`edit:\$\{id\}`\)/);
-    expect(dishes).toMatch(/const onCancel = \(\) => \{ drafts\?\.clear\(draftKey\); onCancelRaw\(\); \}/);
+    expect(dishes).toMatch(/const onCancel = \(\) => \{ (?:dismissKeyboard\(\); )?drafts\?\.clear\(draftKey\); onCancelRaw\(\); \}/);
   });
   it("the place-wide Dishes section and the one inside an editing visit are scoped apart", () => {
     expect(panel).toMatch(/scope=\{`visit:\$\{visit\.id\}`\}/);

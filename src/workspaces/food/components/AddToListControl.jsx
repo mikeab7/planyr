@@ -9,6 +9,7 @@ import { Button, SIZE } from "../../../shared/ui/controls.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { noAutofill } from "../lib/noAutofill.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { validateListName } from "../lib/foodLists.js";
 import { Swatch, IOS_NO_ZOOM, PANEL_SHADOW } from "./ListChips.jsx";
@@ -64,7 +65,7 @@ export default function AddToListControl({ lists, onListIds, onToggle, onCreate,
             <div style={{ padding: "6px 0" }}>
               <input autoFocus value={draft} data-testid="food-add-to-list-new-input" aria-label="New list label" placeholder="e.g. Lunch spots"
                 onChange={(e) => { setDraft(e.target.value); setErr(null); }}
-                onKeyDown={(e) => { if (e.key === "Enter") create(); else if (e.key === "Escape") { setCreating(false); setErr(null); } }}
+                onKeyDown={(e) => { if (e.key === "Enter") { if (draft.trim()) dismissKeyboard(); create(); } else if (e.key === "Escape") { setCreating(false); setErr(null); } }}
                 {...noAutofill("list-label")} enterKeyHint="done"
                 style={{ width: "100%", boxSizing: "border-box", height: SIZE.md.height, padding: SIZE.md.padding, borderRadius: RADIUS.md, border: "1px solid var(--border-default)", background: "var(--surface-page)", color: "var(--text-primary)", font: "inherit", ...IOS_NO_ZOOM }} />
               {err && <div role="alert" style={{ fontSize: FONT_SIZE.control, color: "var(--danger-text)", marginTop: 4 }}>{err}</div>}
