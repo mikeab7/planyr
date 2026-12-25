@@ -157,17 +157,21 @@ export default function BottomSheet({ open, onDismiss, initialSnap = "half", pee
   const handleRef = useRef(null);
   const sheetRef = useRef(null);
   const handleHeight = () => Math.max(0, (handleRef.current?.offsetHeight ?? 0) - HANDLE_OVERLAP_PX); // the LAYOUT height — the overlap belongs to the header
+  // Everything in the sheet's box that is not content: the handle plus the bottom safe area (the home-indicator strip, the sheet's own
+  // padding). Leaving the safe area out made the sheet exactly that much too short on a real iPhone, so the last row (the visit just
+  // logged) always sat behind the pinned bar (2026-12-25). Read from the element: env() has no other way out, and it is 0 with the keyboard up.
+  const chromeHeight = () => handleHeight() + (sheetRef.current ? parseFloat(getComputedStyle(sheetRef.current).paddingBottom) || 0 : 0);
   // The content's OWN height (the inner wrapper), never the scroller's scrollHeight: a scroller
   // reports max(content, its own box), so once the sheet had been pulled taller than its content the
   // "content height" grew with the box and the full stop ratcheted up by the overshoot (measured on
   // main: a second over-pull moved full from 575 to 595 — blank space under the content, permanently).
   const innerRef = useRef(null);
-  const contentHeight = () => (innerRef.current?.offsetHeight ?? contentRef.current?.scrollHeight ?? 0) + handleHeight();
+  const contentHeight = () => (innerRef.current?.offsetHeight ?? contentRef.current?.scrollHeight ?? 0) + chromeHeight();
 
   // Keyboard up -> always the "full" snap: the visible area is already short, so the content-
   // driven half/peek heights would leave the form cramped above the keyboard.
   const targetFor = useCallback((s) => heightForSnap(kbOpen ? "full" : s, {
-    contentHeight: contentHeight(), peekHeight: peekHeight + handleHeight(), viewportHeight: viewportHeight(), topInset: kbOpen ? 8 : TOP_INSET,
+    contentHeight: contentHeight(), peekHeight: peekHeight + chromeHeight(), viewportHeight: viewportHeight(), topInset: kbOpen ? 8 : TOP_INSET,
   // kbInset is read through viewportHeight(); re-derive when it changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [peekHeight, kbOpen, kbInset, vvBox?.height]);
@@ -517,7 +521,8 @@ export default function BottomSheet({ open, onDismiss, initialSnap = "half", pee
         transition: animated && !dragging ? `height ${TRANSITION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1), transform ${TRANSITION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)` : "none",
         // The home-indicator inset only matters when the sheet touches the screen bottom; with the
         // keyboard up the keyboard owns that edge.
-        paddingBottom: kbOpen ? 0 : "env(safe-area-inset-bottom)",
+        // The pinned bar brings 10 px of its own padding, so the inset gives that much back instead of stacking on it.
+        paddingBottom: kbOpen ? 0 : "max(0px, calc(env(safe-area-inset-bottom, 0px) - 10px))",
       }}
       onFocus={onFocusIn}
       onBlur={onFocusOut}

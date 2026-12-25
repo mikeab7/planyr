@@ -11,7 +11,8 @@
  *   · Fadi's Mediterranean Grill — a snapshot restaurant he has NEVER saved, ~9 km from the map's start
  *   · Torchy's Tacos ×2 — a real chain: two genuinely different branches, must stay two rows
  */
-export const SUPABASE_HOST = "plnrtestfood123456.supabase.co";
+// FOOD_FIXTURE_HOST: point the same mock at a DEPLOYED bundle's Supabase host, so a cloud box with no test login can still drive the live build (every call is answered here).
+export const SUPABASE_HOST = process.env.FOOD_FIXTURE_HOST || "plnrtestfood123456.supabase.co";
 export const STORAGE_KEY = `sb-${SUPABASE_HOST.split(".")[0]}-auth-token`;
 export const FIXTURE_UID = "00000000-0000-4000-8000-00000000f00d";
 

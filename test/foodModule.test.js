@@ -2115,7 +2115,7 @@ describe("BottomSheet.jsx — a generic drag-to-resize primitive, content-agnost
   });
 
   it("respects the iOS safe-area inset at the bottom", () => {
-    expect(sheet).toMatch(/paddingBottom:\s*kbOpen \? 0 : "env\(safe-area-inset-bottom\)"/); // NEW-1: the keyboard owns the bottom edge while it is up
+    expect(sheet).toMatch(/paddingBottom:\s*kbOpen \? 0 : "max\(0px, calc\(env\(safe-area-inset-bottom, 0px\) - 10px\)\)"/); // NEW-1: the keyboard owns the bottom edge while it is up
   });
 
   it("the drag handle's own hit area is at least 44 CSS px tall", () => {
@@ -2177,7 +2177,7 @@ describe("VisitPanel — responsive container: BottomSheet on mobile, the same r
 
   it("measures its own peek-zone height (header + score strip / empty-state note) and hands it to BottomSheet — BottomSheet itself stays content-agnostic", () => {
     expect(panel).toMatch(/const peekRef = useRef\(null\);/);
-    expect(panel).toMatch(/if \(peekRef\.current\) setPeekHeight\(peekRef\.current\.offsetHeight\);/);
+    expect(panel).toMatch(/if \(peekRef\.current\) setPeekHeight\(peekRef\.current\.offsetHeight \+ \(bar \? bar \+ GROUP_STEP : 0\)\);/); // + the pinned bar, which otherwise covers the score pills at the lowest stop (2026-12-25)
   });
 });
 
