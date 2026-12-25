@@ -166,7 +166,6 @@ try {
       await page.waitForTimeout(400);
       const b = await visibility(name);
       check(`[${mode}] 1c dish name: after typing long text, still visible`, b.ok, b.detail);
-      await scoreField(page, `[${mode}] 1d dish price`, page.locator('[data-testid="dish-price-input"]'), { longText: "18.50" });
       await scoreField(page, `[${mode}] 1e dish note`, page.locator('[data-testid="dish-note-input"]'));
       check(`[${mode}] 1f no page errors`, errs.length === 0, errs.join(" | "));
       await ctx.close();

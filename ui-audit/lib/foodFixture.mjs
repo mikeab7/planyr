@@ -150,7 +150,24 @@ export async function installFixture(page, state, { e2e = true } = {}) {
         return json([]);
       }
     }
-    if (path === "/rest/v1/food_dishes" && req.method() === "GET") return json(state.dishes || []);
+    // food_dishes: stateful (insert / id=eq.<id> and id=in.(…) edits and deletes), place_id filled from the visit like the DB trigger does.
+    if (path === "/rest/v1/food_dishes") {
+      state.dishes = state.dishes || [];
+      if (req.method() === "GET") return json(state.dishes);
+      const f = u.searchParams.get("id") || "";
+      const ids = f.startsWith("in.") ? f.slice(4, -1).split(",").map((x) => x.replace(/"/g, "")) : [f.replace(/^eq\./, "")];
+      const body = req.postData() ? JSON.parse(req.postData()) : {};
+      state.writes.push({ method: req.method(), table: "food_dishes", ids, body });
+      const now = new Date().toISOString();
+      const one = (rows) => json(/vnd\.pgrst\.object/.test(req.headers().accept || "") ? rows[0] : rows, req.method() === "POST" ? 201 : 200);
+      if (req.method() === "POST") {
+        const row = { id: `00000000-0000-4000-a000-${String(state.writes.length).padStart(12, "0")}`, user_id: FIXTURE_UID, course: null, score: null, order_again: null, price_cents: null, note: null, rated_on: null, created_at: now, updated_at: now, ...body, place_id: state.visits.find((v) => v.id === body.visit_id)?.place_id ?? null };
+        state.dishes = [...state.dishes, row];
+        return one([row]);
+      }
+      if (req.method() === "PATCH") { state.dishes = state.dishes.map((r) => (ids.includes(r.id) ? { ...r, ...body, updated_at: now } : r)); return one(state.dishes.filter((r) => ids.includes(r.id))); }
+      if (req.method() === "DELETE") { state.dishes = state.dishes.filter((r) => !ids.includes(r.id)); return json([]); }
+    }
     if (path.startsWith("/rest/v1/")) return json([]); // dish wishlist, place prefs: empty
     return json({});
   });
