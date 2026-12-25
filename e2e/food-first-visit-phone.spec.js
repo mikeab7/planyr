@@ -193,7 +193,7 @@ for (const { label, keyboard } of PHONES) {
         checkFields(dishFields, "add-a-dish");
         note(`PASS AutoFill attributes, add-a-dish (${dishFields.length} fields): ${JSON.stringify(dishFields.map((f) => ({ tid: f.tid, type: f.type, ac: f.ac, name: f.name, id: f.id, inputmode: f.inputmode })))}`);
         const dishSave = page.locator('[data-testid="dish-save-btn"]');
-        for (const tid of ["dish-name-input", "dish-price-input", "dish-note-input"]) {
+        for (const tid of ["dish-name-input", "dish-note-input"]) {
           await keyboardCheck(dishEdit.locator(`[data-testid="${tid}"]`), dishSave, `add-a-dish ${tid}`);
         }
         note("PASS keyboard: every add-a-dish field + its Save on screen");

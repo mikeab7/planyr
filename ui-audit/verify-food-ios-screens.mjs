@@ -335,10 +335,6 @@ try {
         await score(page, `${tagp} sheet at half, keyboard down`, shot("0-sheet-half"), { keyboardDown: true });
         await page.locator('[data-testid="food-add-dish-btn"]').tap();
         await score(page, `${tagp} 1a REPORTED add a dish → dish`, shot("1a-add-dish-name"), { typeText: "Torched salmon nigiri with yuzu kosho" });
-        await page.locator('[data-testid="dish-course-select"]').tap();
-        await score(page, `${tagp} 1b add a dish → course (picker)`, shot("1b-add-dish-course"));
-        await page.locator('[data-testid="dish-price-input"]').tap();
-        await score(page, `${tagp} 1c add a dish → price`, shot("1c-add-dish-price"), { typeText: "18.50" });
         await page.locator('[data-testid="dish-note-input"]').tap();
         await score(page, `${tagp} 1d add a dish → note`, shot("1d-add-dish-note"), { typeText: "ask for extra torch" });
         check(`${tagp} 1 no page errors`, errs.length === 0, errs.join(" | "));

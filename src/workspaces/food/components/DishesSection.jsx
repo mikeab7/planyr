@@ -12,8 +12,15 @@
  * left, Done (saves) on the right, the name as an editable title (the existing rename path — a rename reaches every
  * rating), SCORE (the one shared quarter-step slider), WOULD I EAT IT AGAIN (Yes / Maybe / No), NOTE ("How to order it
  * next time"), the rating history ONLY when there are two or more, and at the bottom the actions the kebab used to
- * hold: Rate again (a NEW rating dated today, history kept) and Delete (inline confirm, never a dialog).
+ * hold: Delete (inline confirm, never a dialog). NO "Rate again" here (owner, 2026-12-25: "I can't tell how to save the changes … it almost seems
+ * like to save the changes I have to rate it again"): this sheet only EDITS. A new rating of the same dish comes from logging a visit or "+ Add a dish"
+ * (pick its name); the earlier rating stays in the history.
  * Changing the eat-again answer moves the dish between sections the moment Done lands.
+ *
+ * ⛔ ONE DISH FORM (2026-12-25, owner: "the input, if it's in the overall restaurant like pill, is different than if it's solo").
+ * A dish is entered through `DishFields` and nowhere else: name, Score, Would I eat it again, Note, same order, same look, same words,
+ * whether it is a row in the visit form, "+ Add a dish" on the card, or the dish sheet (edit / rate again). Only what surrounds the
+ * fields differs. The add row's Course and Price boxes are gone: nothing in the app ever showed them; values already stored are kept.
  *
  * ⛔ INLINE EDITORS ONLY. "+ Add a dish" still expands IN PLACE into DishEditRow (unchanged add flow: name focused
  * first, saved-dish suggestions, score, eat-again, note; a new dish from the place page attaches to the MOST RECENT
@@ -24,9 +31,8 @@ import { useDraftField, useDraftStore } from "../lib/draftStore.js";
 import ScoreMeter from "./ScoreMeter.jsx";
 import CloseX from "./CloseX.jsx";
 import { formatVisitDate } from "../lib/dateFormat.js";
-import { dishRowsForTable, formatCents, formatScore, dishScoreTier, dishDate } from "../lib/dishAggregates.js";
+import { dishRowsForTable, formatScore, dishScoreTier, dishDate } from "../lib/dishAggregates.js";
 import { dishSections, dishSubline, dishHistoryEntries } from "../lib/restaurantPanel.js";
-import RatingSlider from "./RatingSlider.jsx";
 import { noAutofill } from "../lib/noAutofill.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { suggestDishes, sameDishName } from "../lib/dishSuggest.js";
@@ -34,15 +40,6 @@ import { RADIUS } from "../../../shared/ui/radius.js";
 import SectionLabel from "./SectionLabel.jsx";
 import { FOOD_TYPE, ITEM_STEP } from "../lib/foodType.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
-
-const COURSES = [
-  { value: "", label: "Course…" },
-  { value: "starter", label: "Starter" },
-  { value: "entree", label: "Entrée" },
-  { value: "side", label: "Side" },
-  { value: "dessert", label: "Dessert" },
-  { value: "drink", label: "Drink" },
-];
 
 const ORDER_AGAIN_OPTIONS = [
   { value: "yes", label: "Yes", glyph: "✓" },
@@ -87,7 +84,7 @@ const DASHED_BORDER = "1px dashed var(--border-default)";
  * NEW-1: now carries its own "ORDER IT AGAIN?" label (previously unlabeled — nothing said what
  * the three buttons answered) and every state uses the SAME accent fill when selected (previously
  * "maybe"/"no" used a neutral fill when active, which read as though only "yes" was a real answer). */
-export function OrderAgainControl({ value, onChange, isMobile, label = "Order it again?" }) {
+export function OrderAgainControl({ value, onChange, isMobile, label = "Would I eat it again" }) {
   const minH = isMobile ? 54 : 46;
   return (
     <div>
@@ -162,51 +159,74 @@ export function DishNameField({ value, onChange, rows, onPick, inputStyle, autoF
   );
 }
 
-/* The inline add/edit row — expands in place, never a dialog. Field order top to bottom (the
- * redesign's FIELD HIERARCHY): a "NEW DISH"/"EDIT DISH" label + close X, the dish name as the
- * page's one hero field, Course + Price sharing a row, the Score block, the Order-again block,
- * Note last. Enter commits (and, only when adding a NEW dish, reopens a blank row); Esc cancels. */
-function DishEditRow({ initial, mode = initial ? "edit" : "new", rows = [], openWishlistNames, onSave, onCancel: onCancelRaw, pending, isMobile, scope = "place" }) {
-  const isEdit = mode === "edit", isRerate = mode === "rerate";
+/* THE one dish form (see the header). Purely controlled: the caller owns the values, the draft keys and the buttons around it.
+ * `rows` + `onPick` switch on the saved-dish suggestions (adding); a rename passes none. `trailing` sits at the end of the name line. */
+const DISH_NAME_STYLE = {
+  width: "100%", boxSizing: "border-box", background: "transparent", border: "none", borderBottom: "1px solid var(--border-default)", borderRadius: 0, padding: "2px 0 6px", minHeight: 44,
+  font: "inherit", fontSize: 20, fontWeight: 700, color: "var(--text-primary)", // design-exempt: the dish's title — the one hero line, matching the restaurant name's size
+};
+const NO_ROWS = [];
+export function DishFields({
+  name, onName, score, onScore, orderAgain, onOrderAgain, note, onNote, isMobile,
+  rows = NO_ROWS, onPick, autoFocus = false, nameTestId, noteTestId, nameLabel = "Dish", noteLabel = "Note", trailing = null,
+}) {
+  return (
+    <>
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0 }}>
+        <DishNameField value={name} onChange={onName} rows={rows} onPick={onPick} autoFocus={autoFocus} testId={nameTestId} ariaLabel={nameLabel} inputStyle={DISH_NAME_STYLE} />
+        {trailing}
+      </div>
+      <ScoreMeter value={score} onChange={onScore} label="Dish score" isMobile={isMobile} />
+      <OrderAgainControl value={orderAgain} onChange={onOrderAgain} isMobile={isMobile} />
+      <div>
+        <span style={FIELD_LABEL_STYLE}>Note</span>
+        <textarea
+          value={note} onChange={(e) => onNote(e.target.value)} placeholder="How to order it next time" rows={2} aria-label={noteLabel} data-testid={noteTestId}
+          {...noAutofill("dish-remarks")} style={{ ...FILLED_FIELD_STYLE, display: "block", fontSize: 16, resize: "vertical" }} // design-exempt: iOS Safari zooms the page on a field under 16 px
+        />
+      </div>
+    </>
+  );
+}
+
+/* The inline "+ Add a dish" row — expands in place, never a dialog. `DishFields` plus its own buttons. Enter in the name commits and
+ * reopens a blank row; Esc cancels. (Editing and re-rating a saved dish is the DishSheet.) */
+function DishEditRow({ rows = NO_ROWS, openWishlistNames, onSave, onCancel: onCancelRaw, pending, isMobile, scope = "place" }) {
   // Kept across the card remounting (rotate the phone — lib/draftStore.js); an explicit close/cancel/save-and-close clears it.
   const drafts = useDraftStore();
-  const draftKey = `dish:${scope}:${mode}:${initial?.id || "new"}`;
+  const draftKey = `dish:${scope}:new`;
   const onCancel = () => { drafts?.clear(draftKey); onCancelRaw(); };
-  const [name, setName] = useDraftField(draftKey, "name", () => initial?.name || "");
-  const [course, setCourse] = useDraftField(draftKey, "course", () => initial?.course || "");
-  const [score, setScore] = useDraftField(draftKey, "score", () => (!isRerate && initial?.score != null ? Number(initial.score) : null)); // a re-rate starts UNSET: the new score is the point
-  const [orderAgain, setOrderAgain] = useDraftField(draftKey, "orderAgain", () => initial?.order_again || null);
-  const [price, setPrice] = useDraftField(draftKey, "price", () => (initial?.price_cents != null ? (initial.price_cents / 100).toFixed(2) : ""));
-  const [note, setNote] = useDraftField(draftKey, "note", () => initial?.note || "");
+  const [name, setName] = useDraftField(draftKey, "name", "");
+  const [score, setScore] = useDraftField(draftKey, "score", null);
+  const [orderAgain, setOrderAgain] = useDraftField(draftKey, "orderAgain", null);
+  const [note, setNote] = useDraftField(draftKey, "note", "");
   // Names he wants to try but has not had yet are offered too (struck done on save by FoodApp), after the dishes already saved.
   const pickRows = [...rows, ...openWishlistNames.filter((n) => !rows.some((r) => sameDishName(r.name, n))).map((n) => ({ key: `wish:${n}`, name: n, latestScore: null }))];
-  const pickRow = (r) => {
+  const pickRow = (r) => { // an already-saved dish carries its note + eat-again forward
     setName(r.name);
-    if (r.course != null || r.price_cents != null || r.note != null || r.order_again != null) { // an already-saved dish: carry its facts forward
-      if (!course) setCourse(r.course || "");
-      if (price === "") setPrice(r.price_cents != null ? (r.price_cents / 100).toFixed(2) : "");
-      if (!note) setNote(r.note || "");
-      if (!orderAgain) setOrderAgain(r.order_again || null);
-    }
+    if (!note) setNote(r.note || "");
+    if (!orderAgain) setOrderAgain(r.order_again || null);
   };
 
-  const reset = () => { setName(""); setCourse(""); setScore(null); setOrderAgain(null); setPrice(""); setNote(""); };
+  const reset = () => { setName(""); setScore(null); setOrderAgain(null); setNote(""); };
 
   const committing = useRef(false); // a second tap while the first save is still in flight must never write a second rating
   const commit = async (andReopen) => {
     if (!name.trim() || committing.current) return;
     committing.current = true;
+    const saved = rows.find((r) => sameDishName(r.name, name)); // re-rating a saved dish keeps the course / price it was stored with
     let ok = false;
-    try { ok = await onSave({ ...(isRerate ? { _rerate: true } : {}),
-      name: name.trim(),
-      course: course || null,
-      score,
-      order_again: orderAgain,
-      price_cents: price === "" ? null : Math.round(Number(price) * 100),
-      note: note || null,
+    try { ok = await onSave({
+      name: name.trim(), score, order_again: orderAgain, note: note.trim() || null,
+      course: saved?.course ?? null, price_cents: saved?.price_cents ?? null,
     }); } finally { committing.current = false; }
     if (ok && andReopen) reset(); // stay open, ready for the next dish — "save-and-add-another"
     else if (ok) onCancel();
+  };
+  const ready = !pending && !!name.trim();
+  const saveBtn = {
+    border: "none", borderRadius: RADIUS.md, padding: "0 12px", minHeight: 44, cursor: pending ? "default" : "pointer",
+    background: "var(--accent-food)", color: "var(--on-accent-food)", font: "inherit", fontSize: FONT_SIZE.display, fontWeight: 700, opacity: ready ? 1 : 0.6,
   };
 
   return (
@@ -214,102 +234,44 @@ function DishEditRow({ initial, mode = initial ? "edit" : "new", rows = [], open
       data-testid="dish-edit-row" data-edit-card="" data-sheet-form=""
       onKeyDown={(e) => {
         if (e.key === "Escape") { e.preventDefault(); onCancel(); }
-        if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") { e.preventDefault(); commit(!isEdit && !isRerate); }
+        if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); commit(true); }
       }}
-      style={{ display: "flex", flexDirection: "column", gap: 10, padding: "10px 12px", background: "var(--surface-raised)", border: "1px solid var(--accent-food)", borderRadius: RADIUS.lg, margin: "4px" }}
+      style={{ display: "flex", flexDirection: "column", gap: 10, padding: "10px 12px", background: "var(--surface-raised)", border: "1px solid var(--accent-food)", borderRadius: RADIUS.lg }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span style={FOOD_TYPE.label} data-testid="dish-edit-heading">
-          {isRerate ? "Rate again" : isEdit ? "Edit dish" : "New dish"}
-        </span>
+        <span style={FOOD_TYPE.label} data-testid="dish-edit-heading">New dish</span>
         <CloseX onClick={onCancel} label="Close" testId="dish-edit-close" size={44} />
       </div>
-
-      {/* Dish name — the editor's hero field: large, transparent, no box, a 2px accent underline only. A re-rate shows the name as
-          the title (it is the same dish); a new dish / an edit gets the field, name first, with saved-dish suggestions under it. */}
-      {isRerate ? (
-        <div data-testid="dish-rerate-name" style={{ fontSize: isMobile ? 20 : 19, fontWeight: 600, color: "var(--text-primary)", overflowWrap: "anywhere" }}>{name}</div>
-      ) : (
-        <DishNameField
-          value={name} onChange={setName} rows={isEdit ? [] : pickRows} onPick={pickRow} autoFocus
-          inputStyle={{
-            width: "100%", boxSizing: "border-box", background: "transparent", border: "none",
-            borderBottom: "2px solid var(--accent-food)", padding: "4px 2px",
-            font: "inherit", fontSize: isMobile ? 20 : 19, fontWeight: 600, color: "var(--text-primary)",
-          }}
-        />
-      )}
-
-      <div style={{ display: "flex", gap: 8 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <span style={FIELD_LABEL_STYLE}>Course</span>
-          <select value={course} onChange={(e) => setCourse(e.target.value)} style={FILLED_FIELD_STYLE} data-testid="dish-course-select">
-            {COURSES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
-        </div>
-        <div style={{ flex: "0 0 92px" }}>
-          <span style={FIELD_LABEL_STYLE}>Price</span>
-          <input
-            type="number" step="0.01" min="0" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
-            placeholder="$" style={FILLED_FIELD_STYLE} data-testid="dish-price-input" {...noAutofill("dish-price")}
-          />
-        </div>
-      </div>
-
-      <ScoreMeter value={score} onChange={setScore} label="Dish score" isMobile={isMobile} />
-
-      <OrderAgainControl value={orderAgain} onChange={setOrderAgain} isMobile={isMobile} />
-
-      <div>
-        <span style={FIELD_LABEL_STYLE}>Note</span>
-        <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" style={FILLED_FIELD_STYLE} data-testid="dish-note-input" {...noAutofill("dish-remarks")} enterKeyHint="done" />
-      </div>
+      <DishFields
+        name={name} onName={setName} score={score} onScore={setScore} orderAgain={orderAgain} onOrderAgain={setOrderAgain} note={note} onNote={setNote}
+        isMobile={isMobile} rows={pickRows} onPick={pickRow} autoFocus nameTestId="dish-name-input" noteTestId="dish-note-input"
+      />
 
       {isMobile ? (
         // Phone: pinned to the bottom of the editor, a narrow secondary action on the left and
         // the primary solid action wide on the right — no hint line, no room for it.
         <div data-testid="dish-edit-buttons" data-sheet-sticky="bottom" style={{ position: "sticky", bottom: 0, background: "var(--surface-raised)", paddingTop: 4, display: "flex", gap: 8 }}>
-          <button type="button" onClick={isEdit || isRerate ? onCancel : () => commit(false)} data-testid={isEdit || isRerate ? "dish-cancel-btn" : "dish-save-close-btn"} style={{
+          <button type="button" onClick={() => commit(false)} data-testid="dish-save-close-btn" style={{
             flex: "0 0 auto", border: "1px solid var(--border-default)", borderRadius: RADIUS.md, padding: "0 16px", minHeight: 44,
             background: "transparent", color: "var(--text-secondary)", cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: 600,
           }}>
-            {isEdit || isRerate ? "Cancel" : "Done"}
+            Done
           </button>
-          <button
-            type="button" onClick={() => commit(!isEdit && !isRerate)} disabled={pending || !name.trim()} data-testid="dish-save-btn"
-            style={{
-              flex: 1, border: "none", borderRadius: RADIUS.md, padding: "0 12px", minHeight: 44, cursor: pending ? "default" : "pointer",
-              background: "var(--accent-food)", color: "var(--on-accent-food)", font: "inherit", fontSize: 14, fontWeight: 700,
-              opacity: pending || !name.trim() ? 0.6 : 1,
-            }}
-          >
-            {isEdit || isRerate ? "Save" : "Save & add another"}
-          </button>
+          <button type="button" onClick={() => commit(true)} disabled={!ready} data-testid="dish-save-btn" style={{ ...saveBtn, flex: 1 }}>Save &amp; add another</button>
         </div>
       ) : (
         <div data-testid="dish-edit-buttons">
-          <button
-            type="button" onClick={() => commit(!isEdit && !isRerate)} disabled={pending || !name.trim()} data-testid="dish-save-btn"
-            style={{
-              width: "100%", border: "none", borderRadius: RADIUS.md, padding: "10px 0", minHeight: 44, cursor: pending ? "default" : "pointer",
-              background: "var(--accent-food)", color: "var(--on-accent-food)", font: "inherit", fontSize: FONT_SIZE.display, fontWeight: 700,
-              opacity: pending || !name.trim() ? 0.6 : 1,
-            }}
-          >
-            {isEdit || isRerate ? "Save" : "Save & add another"}
-          </button>
+          <button type="button" onClick={() => commit(true)} disabled={!ready} data-testid="dish-save-btn" style={{ ...saveBtn, width: "100%" }}>Save &amp; add another</button>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
             <span style={{ fontSize: FONT_SIZE.label, color: "var(--text-tertiary)", flex: "1 1 auto" }}>
-              Enter saves{!isEdit && !isRerate ? " · starts another" : ""} · Esc cancels
+              Enter saves · starts another · Esc cancels
             </span>
-            {!isEdit && !isRerate && (
-              <button type="button" onClick={() => commit(false)} data-testid="dish-save-close-btn" style={{
-                flex: "none", border: "1px solid var(--border-default)", borderRadius: RADIUS.md, padding: "6px 12px", minHeight: 32,
-                background: "transparent", color: "var(--text-primary)", cursor: "pointer", font: "inherit", fontSize: 12, fontWeight: 600,
-              }}>
-                Save & close
-              </button>
-            )}
+            <button type="button" onClick={() => commit(false)} data-testid="dish-save-close-btn" style={{
+              flex: "none", border: "1px solid var(--border-default)", borderRadius: RADIUS.md, padding: "6px 12px", minHeight: 32,
+              background: "transparent", color: "var(--text-primary)", cursor: "pointer", font: "inherit", fontSize: 12, fontWeight: 600,
+            }}>
+              Save & close
+            </button>
             <button type="button" onClick={onCancel} data-testid="dish-cancel-btn" style={{
               flex: "none", border: "none", background: "none", color: "var(--text-secondary)", cursor: "pointer",
               font: "inherit", fontSize: 12, padding: 0,
@@ -375,14 +337,13 @@ function DishDisplayRow({ row, section, onOpen }) {
 
 
 /* ── The dish sheet (NEW-2) ──────────────────────────────────────────────────────────────────────────────────────── */
-export function DishSheet({ row, restaurantName, visits, onBack, onSaveDish, onDeleteDish, pending, isMobile, scope = "place" }) {
+export function DishSheet({ row, restaurantName, onBack, onSaveDish, onDeleteDish, pending, isMobile, scope = "place" }) {
   const drafts = useDraftStore();
   const draftKey = `dish-sheet:${scope}:${row.key}`;
   const [name, setName] = useDraftField(draftKey, "name", () => row.name || "");
   const [score, setScore] = useDraftField(draftKey, "score", () => (row.latestScore != null ? Number(row.latestScore) : null));
   const [orderAgain, setOrderAgain] = useDraftField(draftKey, "orderAgain", () => row.order_again || null);
   const [note, setNote] = useDraftField(draftKey, "note", () => row.note || "");
-  const [rerate, setRerate] = useDraftField(draftKey, "rerate", false); // Rate again: Done writes a NEW rating (dated today) instead of editing the latest
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const committing = useRef(false);
   const history = dishHistoryEntries(row);
@@ -390,55 +351,31 @@ export function DishSheet({ row, restaurantName, visits, onBack, onSaveDish, onD
 
   const done = async () => {
     if (committing.current || !name.trim()) return;
-    if (rerate && score == null) return; // a new rating with no score is never written (B2671295 ×2: it left an unscored row behind)
     committing.current = true;
     let ok = false;
     try {
-      if (rerate) {
-        // The same rule the add flow uses: a page-made rating hangs off the most recent visit and is dated the day it was given.
-        ok = await onSaveDish({ name: name.trim(), course: row.course || null, price_cents: row.price_cents ?? null, score, order_again: orderAgain, note: note || null, visit_id: visits[0].id, rated_on: todayLocal() });
-      } else {
-        ok = await onSaveDish({ id: row.id, name: name.trim(), score, order_again: orderAgain, note: note || null });
-      }
+      ok = await onSaveDish({ id: row.id, name: name.trim(), score, order_again: orderAgain, note: note || null });
     } finally { committing.current = false; }
     if (ok) close();
   };
-  const startRerate = () => { setRerate(true); setScore(null); };
 
   const topBtn = { border: "none", background: "none", cursor: "pointer", font: "inherit", minHeight: 44, padding: "0 4px", color: "var(--accent-food)", fontSize: FONT_SIZE.display, fontWeight: 600, display: "flex", alignItems: "center", gap: 4, maxWidth: "70%" };
   return (
-    <div data-testid="dish-sheet" data-sheet-form="" data-edit-card="" data-dish-mode={rerate ? "rerate" : "edit"} style={{ display: "flex", flexDirection: "column", gap: 14, padding: "6px 16px 16px", minWidth: 0 }}>
+    <div data-testid="dish-sheet" data-sheet-form="" data-edit-card="" style={{ display: "flex", flexDirection: "column", gap: 14, padding: "6px 16px 16px", minWidth: 0 }}>
       <div data-sheet-grab="" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <button type="button" onClick={close} data-testid="dish-sheet-back" aria-label={`Back to ${restaurantName || "the restaurant"}`} style={topBtn}>
           <span aria-hidden="true" style={{ fontSize: 20, lineHeight: 1 }}>‹</span>{/* design-exempt: a chevron glyph, not text — drawn one step larger than the label beside it */}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{restaurantName}</span>
         </button>
-        <button type="button" onClick={done} disabled={pending || !name.trim() || (rerate && score == null)} data-testid="dish-sheet-done" style={{ ...topBtn, fontWeight: 700, opacity: pending || !name.trim() || (rerate && score == null) ? 0.6 : 1, maxWidth: "none" }}>
+        <button type="button" onClick={done} disabled={pending || !name.trim()} data-testid="dish-sheet-done" style={{ ...topBtn, fontWeight: 700, opacity: pending || !name.trim() ? 0.6 : 1, maxWidth: "none" }}>
           Done
         </button>
       </div>
       {/* The name is the title and is editable in place (the existing rename path: FoodApp.saveDish rewrites every rating row). */}
-      <input
-        type="text" value={name} onChange={(e) => setName(e.target.value)} aria-label="Dish" data-testid="dish-sheet-name"
-        enterKeyHint="done" autoCapitalize="words" {...noAutofill("dish-pick")}
-        style={{
-          width: "100%", boxSizing: "border-box", background: "transparent", border: "none", borderBottom: "1px solid var(--border-default)", padding: "2px 0 6px",
-          font: "inherit", fontSize: 20, fontWeight: 700, color: "var(--text-primary)", // design-exempt: the sheet's title — the one hero line, matching the restaurant name's size
-        }}
+      <DishFields
+        name={name} onName={setName} score={score} onScore={setScore} orderAgain={orderAgain} onOrderAgain={setOrderAgain} note={note} onNote={setNote}
+        isMobile={isMobile} nameTestId="dish-sheet-name" noteTestId="dish-sheet-note"
       />
-      {rerate && <div data-testid="dish-sheet-rerate-note" style={{ fontSize: FONT_SIZE.label, color: "var(--accent-food-text)", fontWeight: 700 }}>New rating · dated today · the earlier one stays in the history{score == null ? " · set a score to save it" : ""}</div>}
-      <div>
-        <span style={FIELD_LABEL_STYLE}>Score</span>
-        <RatingSlider value={score} onChange={setScore} label="Dish score" isMobile={isMobile} testIds={{ root: "dish-score-meter", slider: "dish-score-slider", readout: "dish-score-numeral", clear: "dish-score-clear" }} />
-      </div>
-      <OrderAgainControl value={orderAgain} onChange={setOrderAgain} isMobile={isMobile} label="Would I eat it again" />
-      <div>
-        <span style={FIELD_LABEL_STYLE}>Note</span>
-        <textarea
-          value={note} onChange={(e) => setNote(e.target.value)} placeholder="How to order it next time" rows={3} data-testid="dish-sheet-note"
-          {...noAutofill("dish-remarks")} style={{ ...FILLED_FIELD_STYLE, fontSize: 16, resize: "vertical" }} // design-exempt: iOS Safari zooms the page on a field under 16 px
-        />
-      </div>
       {history.length >= 2 && (
         <div data-testid="dish-sheet-history">
           <span style={FIELD_LABEL_STYLE}>History</span>
@@ -451,11 +388,6 @@ export function DishSheet({ row, restaurantName, visits, onBack, onSaveDish, onD
         </div>
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6, borderTop: "1px solid var(--border-default)", paddingTop: 12 }}>
-        {!rerate && (
-          <button type="button" onClick={startRerate} data-testid="dish-rate-again-btn" style={{
-            border: "1px solid var(--border-default)", borderRadius: RADIUS.md, minHeight: 44, background: "transparent", color: "var(--text-primary)", cursor: "pointer", font: "inherit", fontSize: FONT_SIZE.emphasis, fontWeight: 700,
-          }}>Rate again</button>
-        )}
         {confirmingDelete ? (
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <span style={{ flex: 1, fontSize: FONT_SIZE.control, color: "var(--text-secondary)" }}>Delete this dish and its {history.length || 1} rating{(history.length || 1) === 1 ? "" : "s"}?</span>
@@ -486,7 +418,7 @@ export default function DishesSection({ dishesWithDate, visits, onSaveDish, onDe
   if (!visits || !visits.length) return null; // a place with zero visits has nothing to have had dishes at
   const targetVisitId = visits[0].id; // most recent visit — see file header for why
   // A rating given from the PLACE page is dated today (`rated_on`); one made inside an editing visit belongs to that visit's own day.
-  const saveNew = (fields) => { const { _rerate, ...rest } = fields; return onSaveDish({ ...rest, visit_id: targetVisitId, ...(scope === "place" ? { rated_on: todayLocal() } : {}) }); };
+  const saveNew = (fields) => onSaveDish({ ...fields, visit_id: targetVisitId, ...(scope === "place" ? { rated_on: todayLocal() } : {}) });
   const open = (row) => onOpenDish?.(row.key);
 
   const list = (sectionRows, section) => sectionRows.map((row) => <DishDisplayRow key={row.key} row={row} section={section} onOpen={() => open(row)} />);
@@ -518,16 +450,11 @@ export default function DishesSection({ dishesWithDate, visits, onSaveDish, onDe
       {!hideAdd && (
         <div style={{ marginTop: ITEM_STEP * 2 }}>
           {addingNew ? (
-            <div style={{ border: "1px solid var(--border-default)", borderRadius: RADIUS.lg,
-              // clip, not hidden: `hidden` makes this box a scroll container, so the open form's sticky Save bar
-              // pinned to THIS box (it scrolled away with the form) instead of the bottom of the sheet (NEW-2).
-              overflow: "clip" }}>
-              <DishEditRow
-                rows={rows} openWishlistNames={openWishlistNames} pending={pending} isMobile={isMobile}
-                onCancel={() => setAddingNew(false)} scope={scope}
-                onSave={saveNew}
-              />
-            </div>
+            <DishEditRow
+              rows={rows} openWishlistNames={openWishlistNames} pending={pending} isMobile={isMobile}
+              onCancel={() => setAddingNew(false)} scope={scope}
+              onSave={saveNew}
+            />
           ) : (
             <button
               type="button" onClick={() => setAddingNew(true)} data-testid="food-add-dish-btn"

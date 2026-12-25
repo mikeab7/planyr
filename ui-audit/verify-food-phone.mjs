@@ -318,7 +318,6 @@ async function armFields(browser) {
     ].map(([id, sel, typed]) => ({ id, typed, sheet: true, open: async (page) => { await openExistingPanel(page); await page.locator('[data-testid="food-visit-card"]').first().tap(); await page.waitForTimeout(600); return { sel: `[data-testid="food-visit-card-editing"] ${sel}`, scrollSheet: true }; } })),
     ...[
       ["add a dish — name", '[data-testid="dish-name-input"]', true],
-      ["add a dish — price", '[data-testid="dish-price-input"]', "num"],
       ["add a dish — note", '[data-testid="dish-note-input"]', true],
     ].map(([id, sel, typed]) => ({ id, typed, open: async (page) => { await openExistingPanel(page); await page.locator('[data-testid="food-add-dish-btn"]').first().tap(); await page.waitForTimeout(600); return { sel, scrollSheet: true }; } })),
   ];

@@ -31,7 +31,7 @@ import {
 import ScoreMeter, {
   DISH_SCORE_MIN, DISH_SCORE_MAX, DISH_SCORE_STEP, DISH_SCORE_TICKS, clampScore,
 } from "../src/workspaces/food/components/ScoreMeter.jsx";
-import DishesSection from "../src/workspaces/food/components/DishesSection.jsx";
+import DishesSection, { DishFields } from "../src/workspaces/food/components/DishesSection.jsx";
 import { roundKey, queryFor, fromElement } from "../src/workspaces/food/lib/overpass.js";
 import { RATING_COLORS, RATING_TEXT, colorForRating, textColorForRating } from "../src/workspaces/food/lib/ratingColor.js";
 import { formatCategory, formatAddress, formatCityFromAddress } from "../src/workspaces/food/lib/formatPlace.js";
@@ -3181,35 +3181,37 @@ describe("DishesSection — REDESIGN (NEW-1, 2026-09-28): field hierarchy, score
   it("Enter commits (and, only when adding a NEW dish, reopens a blank row); Escape cancels — unchanged by the redesign", () => {
     const editRow = section.slice(section.indexOf("function DishEditRow"), section.indexOf("function DishBadge"));
     expect(editRow).toMatch(/if \(e\.key === "Escape"\) \{ e\.preventDefault\(\); onCancel\(\); \}/);
-    expect(editRow).toMatch(/if \(e\.key === "Enter" && e\.target\.tagName !== "TEXTAREA"\) \{ e\.preventDefault\(\); commit\(!isEdit && !isRerate\); \}/);
+    expect(editRow).toMatch(/if \(e\.key === "Enter" && e\.target\.tagName === "INPUT"\) \{ e\.preventDefault\(\); commit\(true\); \}/);
     expect(editRow).toMatch(/if \(ok && andReopen\) reset\(\);/);
   });
 
-  it("the dish name is the editor's HERO field — transparent background, no box, a 2px accent underline — never the same filled-grey box as every other field (the shipped defect)", () => {
-    const editRow = section.slice(section.indexOf("function DishEditRow"), section.indexOf("function DishBadge"));
-    const nameInput = editRow.slice(editRow.indexOf("<DishNameField"), editRow.indexOf("<DishNameField") + 900); // B2268434: the field now lives in DishNameField, styled by the editor
-    expect(nameInput).toMatch(/background: "transparent"/);
-    expect(nameInput).toMatch(/borderBottom: "2px solid var\(--accent-food\)"/);
-    expect(nameInput).toMatch(/fontWeight: 600/);
+  it("ONE dish form (2026-12-25, owner: 'the input … in the overall restaurant like pill, is different than if it's solo'): the visit form's rows, + Add a dish and the dish sheet all render DishFields, and nothing else draws a dish's name, score, eat-again or note", () => {
+    const panel = src("components/VisitPanel.jsx");
+    expect((panel.match(/<DishFields\b/g) || []).length).toBe(1);
+    expect((section.match(/<DishFields\b/g) || []).length).toBe(2);
+    const form = section.slice(section.indexOf("export function DishFields"), section.indexOf("function DishEditRow"));
+    for (const tag of ["<DishNameField", "<ScoreMeter", "<OrderAgainControl", "<textarea"]) {
+      expect(form.split(tag).length - 1, tag).toBe(1);
+      expect(section.split(tag).length - 1, `${tag} outside the one form`).toBe(1);
+    }
+    for (const tag of ["<DishNameField", "<ScoreMeter", "<OrderAgainControl"]) expect(panel).not.toContain(tag);
+    // the same markup wherever it sits: only ids / accessible names differ
+    const draw = (extra) => renderToStaticMarkup(createElement(DishFields, { name: "Roti", onName() {}, score: 8.25, onScore() {}, orderAgain: "yes", onOrderAgain() {}, note: "extra curry", onNote() {}, ...extra }))
+      .replace(/(data-testid|aria-label)="[^"]*"/g, "");
+    expect(draw({ nameTestId: "visit-dish-name", noteTestId: "visit-dish-note", nameLabel: "Dish 1", noteLabel: "Note for dish 1" })).toBe(draw({ nameTestId: "dish-sheet-name", noteTestId: "dish-sheet-note" }));
   });
 
   it("the dish name field suggests dishes already saved at this place AND open (not-done) wishlist names — our own list (misspelling-tolerant via dishSuggest), not a native <datalist> (B2268434)", () => {
     const editRow = section.slice(section.indexOf("function DishEditRow"), section.indexOf("function DishBadge"));
     expect(editRow).toMatch(/openWishlistNames\.filter/);
-    expect(editRow).toMatch(/<DishNameField/);
+    expect(editRow).toMatch(/rows=\{pickRows\} onPick=\{pickRow\}/);
     expect(editRow).not.toMatch(/<datalist/);
     expect(section).toMatch(/suggestDishes\(value, rows\)/);
   });
 
-  it("Course and Price share a row — Course flexes, Price is a fixed narrow field", () => {
-    const editRow = section.slice(section.indexOf("function DishEditRow"), section.indexOf("function DishBadge"));
-    expect(editRow).toMatch(/flex: 1, minWidth: 0[\s\S]{0,80}?Course/);
-    expect(editRow).toMatch(/flex: "0 0 92px"[\s\S]{0,80}?Price/);
-  });
-
-  it("price is entered in dollars and stored as ROUNDED integer cents", () => {
-    const editRow = section.slice(section.indexOf("function DishEditRow"), section.indexOf("function DishBadge"));
-    expect(editRow).toMatch(/price_cents: price === "" \? null : Math\.round\(Number\(price\) \* 100\),/);
+  it("no Course or Price box (nothing in the app ever showed them), but re-rating a saved dish keeps what it was stored with", () => {
+    expect(section).not.toMatch(/dish-course-select|dish-price-input/);
+    expect(section).toMatch(/course: saved\?\.course \?\? null, price_cents: saved\?\.price_cents \?\? null/);
   });
 
   it("⛔ every field label is small-caps, 10px (FONT_SIZE.micro), letter-spaced, in the secondary text token", () => {
@@ -3220,7 +3222,7 @@ describe("DishesSection — REDESIGN (NEW-1, 2026-09-28): field hierarchy, score
 
   it("Order it again — now carries its own label (the shipped defect: three buttons with nothing saying what they answer), and EVERY selected state uses the SAME accent fill (previously only 'yes' got the real fill)", () => {
     const control = section.slice(section.indexOf("const ORDER_AGAIN_OPTIONS"), section.indexOf("export function todayLocal"));
-    expect(control).toMatch(/label = "Order it again\?"/); // the dish sheet reuses the control as "Would I eat it again"
+    expect(control).toMatch(/label = "Would I eat it again"/); // one wording everywhere
     expect(control).toMatch(/glyph: "✓"/);
     expect(control).toMatch(/glyph: "~"/);
     expect(control).toMatch(/glyph: "✕"/);
@@ -3229,10 +3231,9 @@ describe("DishesSection — REDESIGN (NEW-1, 2026-09-28): field hierarchy, score
     expect(control).toMatch(/minHeight: minH/); // >= 46 desktop / 54 phone, computed once
   });
 
-  it("the buttons row: ADD mode gets 'Save & add another' (primary) + 'Save & close' + Cancel; EDIT mode gets only 'Save' (primary) + Cancel — an owner decision, not a guess", () => {
+  it("the add row's buttons: 'Save & add another' (primary) + 'Save & close' + Cancel", () => {
     const editRow = section.slice(section.indexOf("function DishEditRow"), section.indexOf("function DishBadge"));
-    expect(editRow).toMatch(/\{isEdit \|\| isRerate \? "Save" : "Save & add another"\}/);
-    expect(editRow).toMatch(/!isEdit && !isRerate && \(/); // "Save & close" only renders when adding
+    expect(editRow).toMatch(/Save &amp; add another/);
     expect(editRow).toMatch(/data-testid="dish-save-close-btn"/);
     expect(editRow).toMatch(/data-testid="dish-cancel-btn"/);
   });
@@ -3292,23 +3293,21 @@ describe("DishesSection — REDESIGN (NEW-1, 2026-09-28): field hierarchy, score
       expect(displayRow).toMatch(/\{CHEVRON\}/);
     });
 
-    it("the sheet: '‹ <restaurant>' back + Done, the name as an editable title, the ONE shared slider, Yes/Maybe/No as 'Would I eat it again', a note with the placeholder 'How to order it next time', history only with 2+ ratings, Rate again at the bottom", () => {
+    it("the sheet: '‹ <restaurant>' back + Done, the name as an editable title, the ONE shared slider, Yes/Maybe/No as 'Would I eat it again', a note with the placeholder 'How to order it next time', history only with 2+ ratings", () => {
       expect(sheet).toMatch(/data-testid="dish-sheet-back"/);
       expect(sheet).toMatch(/data-testid="dish-sheet-done"/);
-      expect(sheet).toMatch(/data-testid="dish-sheet-name"/);
-      expect(sheet).toMatch(/<RatingSlider value=\{score\} onChange=\{setScore\}/);
-      expect(sheet).toMatch(/label="Would I eat it again"/);
-      expect(sheet).toMatch(/placeholder="How to order it next time"/);
+      expect(sheet).toMatch(/nameTestId="dish-sheet-name"/);
+      expect(sheet).toMatch(/score=\{score\} onScore=\{setScore\}/);
+      expect(section).toMatch(/placeholder="How to order it next time"/);
       expect(sheet).toMatch(/const history = dishHistoryEntries\(row\);/);
       expect(sheet).toMatch(/\{history\.length >= 2 && \(/);
-      expect(sheet).toMatch(/data-testid="dish-rate-again-btn"/);
+      expect(sheet).not.toMatch(/rate-again/);
       expect(sheet).toMatch(/data-sheet-form=""/); // an open sheet hides "Log a visit" like any form
     });
 
-    it("Done on an existing rating EDITS it (id, name, score, eat-again, note); after Rate again, Done writes a NEW rating dated today on the most recent visit", () => {
+    it("Done on an existing rating EDITS it (id, name, score, eat-again, note)and never writes a new rating", () => {
       expect(sheet).toMatch(/onSaveDish\(\{ id: row\.id, name: name\.trim\(\), score, order_again: orderAgain, note: note \|\| null \}\)/);
-      expect(sheet).toMatch(/visit_id: visits\[0\]\.id, rated_on: todayLocal\(\)/);
-      expect(sheet).toMatch(/const startRerate = \(\) => \{ setRerate\(true\); setScore\(null\); \};/); // a re-rate starts unset
+      expect(sheet).not.toMatch(/visit_id/);
     });
   });
 
