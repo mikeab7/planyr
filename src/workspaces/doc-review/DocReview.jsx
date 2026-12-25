@@ -2978,7 +2978,7 @@ export default function DocReview({
           </div>
 
           {/* tool rail (B330) — drawing/measure tools + zoom, flush to the canvas */}
-          <ToolRail items={railItems} footer={railFooter} accent={MODULE_ACCENT["doc-review"]} data-testid="markup-rail" />
+          <ToolRail items={railItems} footer={railFooter} accent={MODULE_ACCENT["doc-review"]} cornerRight data-testid="markup-rail" />
 
           {/* takeoff — collapsible (B330); a thin re-open tab when hidden */}
           {takeoffOpen ? (
