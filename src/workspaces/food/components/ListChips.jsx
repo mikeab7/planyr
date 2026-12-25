@@ -6,7 +6,7 @@
  * The new-list name is an INLINE field (no dialog box) using the module's noAutofill tokens. */
 import { useEffect, useRef, useState } from "react";
 import { noAutofill } from "../lib/noAutofill.js";
-import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { validateListName } from "../lib/foodLists.js";
 import { ToggleChip, SIZE } from "../../../shared/ui/controls.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";

@@ -28,7 +28,7 @@ import { dishRowsForTable, formatCents, formatScore, dishScoreTier, dishDate } f
 import { dishSections, dishSubline, dishHistoryEntries } from "../lib/restaurantPanel.js";
 import RatingSlider from "./RatingSlider.jsx";
 import { noAutofill } from "../lib/noAutofill.js";
-import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { suggestDishes, sameDishName } from "../lib/dishSuggest.js";
 import { RADIUS } from "../../../shared/ui/radius.js";

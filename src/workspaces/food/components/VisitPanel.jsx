@@ -56,7 +56,7 @@ import { cleanDraftDishes, newDraftDish } from "../lib/draftDishes.js";
 import { escapeBelongsToSearch } from "../lib/searchEscape.js";
 import { publishSideDockWidth } from "../../../shared/ui/bottomSheetTracker.js";
 import { noAutofill } from "../lib/noAutofill.js";
-import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { createDraftStore, DraftStoreContext, useDraftStore, useDraftField } from "../lib/draftStore.js";
 

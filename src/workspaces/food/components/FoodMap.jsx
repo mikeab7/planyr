@@ -60,7 +60,7 @@
  * ⛔ LOUD-FAILURE. If MapLibre cannot load, the map says "Imagery unavailable" instead of failing silently; if the vector
  * roads/names source cannot be reached the old raster road names are swapped in and "Crisp road labels unavailable" shows.
  */
-import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { useEffect, useRef, useState } from "react";
 import { manualPinKey } from "../lib/foodStore.js";
 import { colorForRating } from "../lib/ratingColor.js";

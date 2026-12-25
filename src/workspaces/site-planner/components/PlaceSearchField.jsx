@@ -29,7 +29,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RADIUS, nestedIn } from "../../../shared/ui/radius.js";
 import { suggestPlaces } from "../lib/placeSuggest.js";
-import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { buildPlaceRows, resolvePlaceEnter, resolvePlaceRowCommit } from "../lib/placeSuggestRows.js";
 import { useListboxNav, listboxRowStyle } from "../../../shared/ui/controls.jsx";
 

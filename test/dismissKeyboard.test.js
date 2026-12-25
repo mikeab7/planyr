@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { opensKeyboardEl, dismissKeyboard } from "../src/shared/ui/dismissKeyboard.js";
+import { opensKeyboardEl, dismissKeyboard } from "../src/shared/ui/coarsePointer.js";
 
 const el = (tagName, extra = {}) => ({ tagName, blur: vi.fn(), ...extra });
 const withCoarse = (coarse) => vi.stubGlobal("window", { matchMedia: () => ({ matches: coarse }) });
