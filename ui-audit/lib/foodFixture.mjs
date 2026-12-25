@@ -86,6 +86,7 @@ export async function installFixture(page, state, { e2e = true } = {}) {
     const req = route.request();
     let u; try { u = new URL(req.url()); } catch (_) { return route.continue(); }
     if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return route.continue();
+    if (process.env.FOOD_FIXTURE_HOST && u.hostname === "planyr.io") return u.pathname.startsWith("/api/") ? route.abort() : route.continue(); // the deployed bundle itself; its server functions stay out of a mocked run
     if (u.hostname !== SUPABASE_HOST) return route.abort(); // tiles / GIS / fonts: blocked, deterministic
     const path = u.pathname;
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });

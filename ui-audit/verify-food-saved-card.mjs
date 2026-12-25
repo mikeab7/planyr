@@ -15,6 +15,7 @@
  * Usage: build with the fixture env (ui-audit/lib/foodFixture.mjs), `npx vite preview --port 4180`, then
  *   node ui-audit/verify-food-saved-card.mjs [baseUrl] [--shots=<dir>]
  *   --live [baseUrl]: the DEPLOYED site as the test account; every row it writes is deleted at the end.
+ *   FOOD_FIXTURE_HOST=<the live Supabase host> node … https://planyr.io : the DEPLOYED bundle with every data call mocked (no login needed, nothing written).
  */
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
