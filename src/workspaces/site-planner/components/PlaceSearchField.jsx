@@ -29,6 +29,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RADIUS, nestedIn } from "../../../shared/ui/radius.js";
 import { suggestPlaces } from "../lib/placeSuggest.js";
+import { dismissKeyboard } from "../../../shared/ui/dismissKeyboard.js";
 import { buildPlaceRows, resolvePlaceEnter, resolvePlaceRowCommit } from "../lib/placeSuggestRows.js";
 import { useListboxNav, listboxRowStyle } from "../../../shared/ui/controls.jsx";
 
@@ -99,6 +100,7 @@ export default function PlaceSearchField({
     else if (action.type === "dropPin") onDropPinHere && onDropPinHere();
     setOpen(false);
     nav.reset();
+    dismissKeyboard(); // picked a place / pressed Enter: typing is finished (touch only)
   };
 
   // ONE shared list behaviour (shared/ui/controls.jsx (useListboxNav) — the same hook every suggestion list uses): Up/Down move a
