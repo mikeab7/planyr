@@ -305,6 +305,7 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     if (!js.length && !through.length && !perimeter.length && !trim) continue;
     const extra = trim ? [{ removed: trim.removed }] : [];
     const ans = { clip: js.length || through.length || trim ? stallClipOf(T, settings, js, [...through, ...extra]) : null, through, perimeter, trim };
+    if (trim && trim.extraStalls && ans.clip) ans.clip = { ...ans.clip, count: ans.clip.count + trim.extraStalls.length };
     // an island slot the row-end islands along the road made spare is a stall again (lib/parkingRoadTrim.js rowEndIslands): the count gets it back
     if (ans.clip && trim && trim.restored && trim.restored.length) ans.clip = { ...ans.clip, count: ans.clip.count + trim.restored.filter((k) => !ans.clip.set.has(k)).length };
     const run = J.runs.get(T.id);

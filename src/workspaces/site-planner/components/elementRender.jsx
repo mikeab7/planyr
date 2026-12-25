@@ -1033,6 +1033,10 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     });
     if (segs.length) parts.push(<path key="bdiv" d={segmentsPath(segs)} fill="none" stroke={st.stroke} strokeWidth={0.5} />);
     if (islandsNode) parts.push(islandsNode);
+    if (roadTrim && roadTrim.extraStalls) {
+      parts.push(<path key="xs" data-testid="xs-stall" d={roadTrim.extraStalls.map((q) => { const P = q.map(lpx); return `M${P[0].x},${P[0].y}L${P[3].x},${P[3].y}L${P[2].x},${P[2].y}L${P[1].x},${P[1].y}`; }).join("")} fill="none" stroke={st.stroke} strokeWidth={0.6} />);
+      roadTrim.extraIsl.forEach((q, i) => { const p = lpx(q); parts.push(...islandTree(p.x, p.y, 7.2 * ppf, `xt${i}`)); });
+    }
     if (roadTrim) roadTrim.lines.forEach(([a, b, off], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`a${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" strokeDashoffset={off ? off * ppf : undefined} />); });
     else cs.aisles.forEach((a, i) =>
       parts.push(<line key={`a${i}`} x1={tl.x} y1={tl.y + (a.y0 + a.y1) / 2 * ppf} x2={tl.x + w} y2={tl.y + (a.y0 + a.y1) / 2 * ppf} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="6 5" />));
