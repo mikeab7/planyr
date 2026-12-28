@@ -18,10 +18,12 @@ function saveExportPrefs(obj){ try { localStorage.setItem(EXPORT_PREFS_KEY, JSON
 export function PDFExportModal({data, activePid, onClose, setData}) {
   const projs = Object.values(data.projects);
   const now = new Date();
+  // Groups start open or closed exactly as the grid shows them, on every open. Same test as the grid's own walk
+  // (`if (t.isExpanded)`), so a group with no saved value is closed here too, not only an explicit `false`.
   const seedCollapsed = useMemo(() => {
     const out = [];
     Object.values(data.projects).forEach(p => p.tasks.forEach(t => {
-      if (p.tasks.some(x => x.parentId === t.id) && t.isExpanded === false) out.push(p.id + ":" + t.id);
+      if (p.tasks.some(x => x.parentId === t.id) && !t.isExpanded) out.push(p.id + ":" + t.id);
     }));
     return out;
   }, []);
@@ -329,7 +331,7 @@ export function PDFExportModal({data, activePid, onClose, setData}) {
                   onMouseEnter={e=>e.currentTarget.style.background="var(--surf)"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>{lbl}</span>
               ))}
             </div>
-            <div style={{fontSize:9.5,color:"var(--mut)",lineHeight:1.45,padding:"3px 0 1px"}}>Tip: click \u25BE on a row in the preview to open or collapse that branch. This only affects the exhibit \u2014 your live schedule stays as-is.</div>
+            <div style={{fontSize:9.5,color:"var(--mut)",lineHeight:1.45,padding:"3px 0 1px"}}>Matches your schedule to start. Click ▾ in the preview to change only the printout.</div>
             <Row label="Gantt"><Toggle on={cfg.includeGantt} onChange={v=>upd({includeGantt:v})} /></Row>
             {cfg.includeGantt && (
               <Row label="Today line"><Toggle on={cfg.showToday!==false} onChange={v=>upd({showToday:v})} /></Row>
