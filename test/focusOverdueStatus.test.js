@@ -1,3 +1,4 @@
+// source-scan: the anti-drift block pins that flatTasks and the engine read the one classifier; the behaviour is tested above it
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
