@@ -1,3 +1,4 @@
+// source-scan: the defect is a spelling in JSX source that no unit render of one component would catch app-wide
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
