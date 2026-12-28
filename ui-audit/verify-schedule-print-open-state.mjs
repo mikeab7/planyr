@@ -4,7 +4,8 @@
  * For Grid, Split and Gantt it compares the rows a person sees on the schedule with the rows in the preview, after:
  * a mix of open and closed groups (two levels, plus a group with NO saved open/closed value, which the grid shows closed),
  * closing and reopening the print screen after changing the schedule, and after leaving it on Expand all / a Detail level
- * (which must not be remembered). It also asserts the preview's arrows, Expand all, Collapse all and Detail never change the
+ * (which must not be remembered). Then Focus (the filter on a group that hides its finished / paused / not-started tasks):
+ * on in two groups, on and off in others, off everywhere; Hide / Show, Expand all and Tasks = Done with it on; Gantt off. It also asserts the preview's arrows, Expand all, Collapse all and Detail never change the
  * schedule, that the printed page has the preview's rows, and that no raw \\u code shows in the panel.
  *
  * Run: node ui-audit/verify-schedule-print-open-state.mjs [baseUrl]
@@ -44,9 +45,9 @@ const task = (id, name, parentId, more = {}) => ({ id, name, parentId, start: "2
   predecessors: [], health: "yellow", percentComplete: 0, responsibleParty: "", notes: [], isExpanded: true, ...more });
 const never = task(8, "Charlie", null); delete never.isExpanded;
 const TASKS = [
-  task(1, "Alpha", null), task(2, "Alpha Sub", 1, { isExpanded: false }), task(3, "Alpha Sub Leaf", 2), task(4, "Alpha Leaf", 1),
-  task(5, "Bravo", null, { isExpanded: false }), task(6, "Bravo Sub", 5), task(7, "Bravo Sub Leaf", 6),
-  never, task(9, "Charlie Leaf", 8), task(10, "Delta", null),
+  task(1, "Alpha", null), task(2, "Alpha Sub", 1, { isExpanded: false }), task(3, "Alpha Sub Leaf", 2), task(4, "Alpha Leaf", 1, { health: "green", percentComplete: 100 }),
+  task(5, "Bravo", null, { isExpanded: false }), task(6, "Bravo Sub", 5), task(7, "Bravo Sub Leaf", 6, { health: "paused" }),
+  never, task(9, "Charlie Leaf", 8, { health: "gray", start: "2031-01-06", end: "2031-01-10" }), task(10, "Delta", null),
 ];
 const FIXTURE = { aPid: 1, nPid: 2, nTid: 1000, view: "grid", section: "projects", projects: { 1: { id: 1, name: "ZZ Print Fixture", tasks: TASKS } } };
 const NAMES = TASKS.map(t => t.name);
@@ -132,6 +133,46 @@ async function run(cfg) {
   await open(); await same("reopens as the schedule is shown now", now); await close();
   await toggleLive("Alpha"); await toggleLive("Charlie"); now = await live();
   await open(); await same("reopens after opening groups again", now); await close();
+
+  // ── Focus ──
+  const focus = async name => {
+    if (cfg.view === "Gantt") await setView("Split");
+    await page.locator("[data-grid-scroll] [data-task-row]").filter({ has: page.getByText(name, { exact: true }) }).first().locator("[data-focus-chip]").click();
+    await pacedWait(page, 250);
+    if (cfg.view === "Gantt") await setView("Gantt");
+  };
+  const printsLikePreview = async (what, want) => {
+    const [w] = await Promise.all([page.waitForEvent("popup", { timeout: 8000 }), page.getByRole("button", { name: /Print \/ Save as PDF/ }).click()]);
+    await w.waitForSelector(".pl-name", { state: "attached", timeout: 8000 });
+    const got = (await w.locator(".pl-name").allInnerTexts()).map(x => x.trim()).join(" | ");
+    ok(`${at}: ${what}`, got === want, `want ${want}  ·  page: ${got}`); await w.close();
+  };
+  const hiddenRow = () => page.getByText(/^Hidden tasks \(\d+\)$/);
+  const toggle = async label => page.getByText(label, { exact: true }).last().locator("xpath=following-sibling::*[1]").click();
+  const full = await live();
+  await focus("Alpha"); await focus("Bravo"); now = await live();
+  ok(`${at}: Focus hides on the schedule`, now === "Alpha | Alpha Sub | Bravo | Charlie | Charlie Leaf | Delta", now);
+  await open(); await same("Focus: opens with the same tasks hidden", now);
+  ok(`${at}: Focus: says how many are hidden`, (await hiddenRow().innerText()) === "Hidden tasks (2)");
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/focus-${cfg.view}${cfg.dark ? "-dark" : ""}.png` });
+  await printsLikePreview("Focus: printed page hides them too", now);
+  await toggle("Gantt"); await same("Focus: hidden with the Gantt off", now); await toggle("Gantt");
+  await press("Show"); await same("Focus: Show brings them back", full);
+  await printsLikePreview("Focus: printed page shows them after Show", full);
+  await press("Hide"); await same("Focus: Hide hides them again", now);
+  await press("Expand all"); await same("Focus: Expand all opens groups, hidden stay hidden", "Alpha | Alpha Sub | Alpha Sub Leaf | Bravo | Charlie | Charlie Leaf | Delta");
+  await press("Done"); await same("Focus: Tasks = Done still lists finished tasks", "Alpha Leaf");
+  ok(`${at}: Focus: no Hide/Show while Tasks is Done`, (await hiddenRow().count()) === 0);
+  await page.getByText("Tasks", { exact: true }).last().locator("xpath=following-sibling::*[1]/*[1]").click();
+  await press("Show"); await pacedWait(page, 400); await close();
+  ok(`${at}: Focus: the schedule did not change`, (await live()) === now, await live());
+  await open(); await same("Focus: Show is not remembered on reopening", now); await close();
+  await focus("Alpha"); await focus("Charlie"); now = await live();
+  ok(`${at}: Focus: changed both ways`, now === "Alpha | Alpha Sub | Alpha Leaf | Bravo | Charlie | Delta", now);
+  await open(); await same("Focus: reopens with the new set", now); await close();
+  await focus("Bravo"); await focus("Charlie");
+  await open(); await same("Focus: all off prints everything", full);
+  ok(`${at}: Focus: no Hide/Show when nothing is hidden`, (await hiddenRow().count()) === 0); await close();
   ok(`${at}: no page errors`, !errs.length, errs.join(" · "));
   await ctx.close();
 }

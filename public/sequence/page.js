@@ -2075,6 +2075,8 @@
     HEALTH_PRIO: () => HEALTH_PRIO,
     computeDisplayHealth: () => computeDisplayHealth,
     computeRolledHealth: () => computeRolledHealth,
+    focusHiddenIds: () => focusHiddenIds,
+    focusHideStatus: () => focusHideStatus,
     reconcileNeedsAttention: () => reconcileNeedsAttention
   });
   var computeDisplayHealth = (task, settings, taskById) => {
@@ -2158,6 +2160,39 @@
       if (all.some((c) => c.parentId === t.id)) map[t.id] = rollup(t.id, /* @__PURE__ */ new Set());
     });
     return map;
+  };
+  var focusHideStatus = (tasks, settings) => {
+    const byId = {}, kidsBy = /* @__PURE__ */ new Map();
+    (tasks || []).forEach((t) => {
+      byId[t.id] = t;
+      if (!kidsBy.has(t.parentId)) kidsBy.set(t.parentId, []);
+      kidsBy.get(t.parentId).push(t);
+    });
+    const memo = {};
+    const rolledStatus = (id) => {
+      if (memo[id] !== void 0) return memo[id];
+      const kids = kidsBy.get(id) || [];
+      let res;
+      if (kids.length === 0) {
+        const h = computeDisplayHealth(byId[id], settings, byId);
+        res = h === "green" ? "done" : h === "gray" ? "upcoming" : h === "paused" ? "paused" : "active";
+      } else {
+        const ss = kids.map((k) => rolledStatus(k.id));
+        res = ["done", "upcoming", "paused"].find((st) => ss.every((s) => s === st)) || "active";
+      }
+      memo[id] = res;
+      return res;
+    };
+    return (id) => {
+      const s = rolledStatus(id);
+      return s === "active" ? null : s;
+    };
+  };
+  var focusHiddenIds = (tasks, settings, pins) => {
+    const on = new Set((tasks || []).filter((t) => t.focused).map((t) => t.id));
+    if (!on.size) return [];
+    const hideStatusOf = focusHideStatus(tasks, settings);
+    return tasks.filter((t) => on.has(t.parentId) && !(pins && pins.has(t._sid)) && hideStatusOf(t.id)).map((t) => t.id);
   };
 
   // src/shared/schedule/engine/tasks.js
@@ -9708,10 +9743,12 @@ ${rowBands.join("")}${gridRules}${leftEdge}${todayLine}${arrows}${barLayer.join(
       return Math.min(dep, 3);
     };
     const collapsedSet = new Set(cfg.collapsedIds || []);
+    const focusHidden = new Set(cfg.showFocusHidden || cfg.healthFilter !== "all" ? [] : cfg.focusHidden || []);
     const visibleTasks = (proj) => proj.tasks.filter((t) => {
+      if (focusHidden.has(proj.id + ":" + t.id)) return false;
       let pid = t.parentId;
       while (pid != null) {
-        if (collapsedSet.has(proj.id + ":" + pid)) return false;
+        if (collapsedSet.has(proj.id + ":" + pid) || focusHidden.has(proj.id + ":" + pid)) return false;
         const par = proj.tasks.find((x) => x.id === pid);
         pid = par ? par.parentId : null;
       }
@@ -18633,7 +18670,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
     } catch (_) {
     }
   }
-  function PDFExportModal({ data, activePid, onClose, setData }) {
+  function PDFExportModal({ data, activePid, focusPins, onClose, setData }) {
     const projs = Object.values(data.projects);
     const now = /* @__PURE__ */ new Date();
     const seedCollapsed = useMemo4(() => {
@@ -18643,6 +18680,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }));
       return out;
     }, []);
+    const seedFocusHidden = useMemo4(() => Object.values(data.projects).flatMap((p) => focusHiddenIds(p.tasks, data.settings, focusPins).map((id) => p.id + ":" + id)), []);
     const initPrefs = useMemo4(() => loadExportPrefs(), []);
     const [cfg, setCfg] = useState15(() => {
       const base = {
@@ -18670,6 +18708,8 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         healthFilter: "all",
         confidential: "",
         collapsedIds: seedCollapsed,
+        focusHidden: seedFocusHidden,
+        showFocusHidden: false,
         detailLevel: seedCollapsed.length ? "custom" : "all",
         // B392 — per-column width overrides from dragging a column edge in the preview.
         colWidths: data.exportColWidths || {},
@@ -18683,6 +18723,17 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       });
       return base;
     });
+    const focusHiddenCount = useMemo4(() => {
+      const hidden = new Set(cfg.focusHidden), closed = new Set(cfg.collapsedIds);
+      return Object.values(data.projects).filter((p) => cfg.selProjects.includes(String(p.id))).reduce((n, p) => {
+        const byId = new Map(p.tasks.map((t) => [t.id, t]));
+        const inClosed = (t) => {
+          for (let q = byId.get(t.parentId); q; q = byId.get(q.parentId)) if (closed.has(p.id + ":" + q.id)) return true;
+          return false;
+        };
+        return n + p.tasks.filter((t) => hidden.has(p.id + ":" + t.id) && !inClosed(t)).length;
+      }, 0);
+    }, [data.projects, cfg.focusHidden, cfg.collapsedIds, cfg.selProjects]);
     const upd = (patch) => setCfg((c) => ({ ...c, ...patch }));
     const cfgRef = useRef14(cfg);
     useEffect14(() => {
@@ -18999,7 +19050,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
             onBlur: (e) => e.target.style.borderColor = "var(--bd2)"
           },
           Object.entries(PAGE_SIZES).map(([k, ps]) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, ps.label))
-        )), /* @__PURE__ */ React.createElement(Row, { label: "Orientation" }, /* @__PURE__ */ React.createElement(SegBtn, { small: true, options: [{ l: "Landscape", v: "landscape" }, { l: "Portrait", v: "portrait" }], value: cfg.orientation, onChange: (v) => upd({ orientation: v }) })), /* @__PURE__ */ React.createElement(Row, { label: "Tasks" }, /* @__PURE__ */ React.createElement(SegBtn, { small: true, options: [{ l: "All", v: "all" }, { l: "Active", v: "active" }, { l: "Done", v: "complete" }], value: cfg.healthFilter, onChange: (v) => upd({ healthFilter: v }) })), /* @__PURE__ */ React.createElement(Row, { label: /* @__PURE__ */ React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 5 } }, "Detail", cfg.detailLevel === "custom" && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 8, fontWeight: 700, color: "#4f46e5", background: "#eef0fe", padding: "1px 5px", borderRadius: 99, letterSpacing: ".03em" } }, "CUSTOM")) }, /* @__PURE__ */ React.createElement(SegBtn, { small: true, options: [{ l: "All", v: "all" }, { l: "L1", v: "1" }, { l: "1–2", v: "2" }, { l: "1–3", v: "3" }], value: cfg.detailLevel, onChange: setDetailLevel })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 6, padding: "3px 0 1px" } }, [["Expand all", expandAll], ["Collapse all", collapseAll]].map(([lbl, fn]) => /* @__PURE__ */ React.createElement(
+        )), /* @__PURE__ */ React.createElement(Row, { label: "Orientation" }, /* @__PURE__ */ React.createElement(SegBtn, { small: true, options: [{ l: "Landscape", v: "landscape" }, { l: "Portrait", v: "portrait" }], value: cfg.orientation, onChange: (v) => upd({ orientation: v }) })), /* @__PURE__ */ React.createElement(Row, { label: "Tasks" }, /* @__PURE__ */ React.createElement(SegBtn, { small: true, options: [{ l: "All", v: "all" }, { l: "Active", v: "active" }, { l: "Done", v: "complete" }], value: cfg.healthFilter, onChange: (v) => upd({ healthFilter: v }) })), cfg.healthFilter === "all" && focusHiddenCount > 0 && /* @__PURE__ */ React.createElement(Row, { label: `Hidden tasks (${focusHiddenCount})` }, /* @__PURE__ */ React.createElement(SegBtn, { small: true, options: [{ l: "Hide", v: false }, { l: "Show", v: true }], value: cfg.showFocusHidden, onChange: (v) => upd({ showFocusHidden: v }) })), /* @__PURE__ */ React.createElement(Row, { label: /* @__PURE__ */ React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 5 } }, "Detail", cfg.detailLevel === "custom" && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 8, fontWeight: 700, color: "#4f46e5", background: "#eef0fe", padding: "1px 5px", borderRadius: 99, letterSpacing: ".03em" } }, "CUSTOM")) }, /* @__PURE__ */ React.createElement(SegBtn, { small: true, options: [{ l: "All", v: "all" }, { l: "L1", v: "1" }, { l: "1–2", v: "2" }, { l: "1–3", v: "3" }], value: cfg.detailLevel, onChange: setDetailLevel })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 6, padding: "3px 0 1px" } }, [["Expand all", expandAll], ["Collapse all", collapseAll]].map(([lbl, fn]) => /* @__PURE__ */ React.createElement(
           "span",
           {
             key: lbl,
@@ -21927,25 +21978,7 @@ A backup snapshot will be saved — you can restore it from Version History.`,
         kidsBy.get(t.parentId).push(t);
       });
       const kidsOf = (id) => kidsBy.get(id) || [];
-      const statusMemo = {};
-      const rolledStatus = (id) => {
-        if (statusMemo[id] !== void 0) return statusMemo[id];
-        const kids = kidsOf(id);
-        let res;
-        if (kids.length === 0) {
-          const h = computeDisplayHealth(byId[id], settings, byId);
-          res = h === "green" ? "done" : h === "gray" ? "upcoming" : h === "paused" ? "paused" : "active";
-        } else {
-          const ss = kids.map((k) => rolledStatus(k.id));
-          res = ss.every((s) => s === "done") ? "done" : ss.every((s) => s === "upcoming") ? "upcoming" : ss.every((s) => s === "paused") ? "paused" : "active";
-        }
-        statusMemo[id] = res;
-        return res;
-      };
-      const hideStatusOf = (id) => {
-        const s = rolledStatus(id);
-        return s === "active" ? null : s;
-      };
+      const hideStatusOf = focusHideStatus(proj.tasks, settings);
       const costMemo = {};
       const costOf = (id) => {
         if (id in costMemo) return costMemo[id];
@@ -22776,7 +22809,7 @@ A backup snapshot of the current state is saved first.`,
         },
         onCancel: () => setMoveToCtx(null)
       }
-    ), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "hidden", display: "flex" } }, /* @__PURE__ */ React.createElement(ErrorBoundary, { key: data.view }, section === "projects" && !reviewOpen && (data.view ?? "grid") === "grid" && /* @__PURE__ */ React.createElement(GridView, { ...shared }), section === "projects" && !reviewOpen && (data.view ?? "grid") === "gantt" && /* @__PURE__ */ React.createElement(GanttView, { tasks: flatTasks, updateTask, pxPerDay: ganttPPD, onZoomChange: setGanttPPD, rolledHealthMap, proj, onMouseEnter: () => setHoverZone("gantt"), selectedId, setSelectedId, settings: data.settings }), section === "projects" && !reviewOpen && data.view === "split" && /* @__PURE__ */ React.createElement(SplitView, { ...shared }), section === "reports" && /* @__PURE__ */ React.createElement(MasterView, { data, setData, updateTask, setNotesCtx, goToTask }), REVIEW_SUGGESTIONS_ENABLED && section === "projects" && reviewOpen && /* @__PURE__ */ React.createElement(SuggestionsView, { data, updateTask, setData, rows: reviewRows, setRows: setReviewRows, loading: reviewLoading, onClose: () => setReviewOpen(false), gridProps: shared, activeIdx: reviewIdx, setActiveIdx: setReviewIdx }))), liveNotesTask && /* @__PURE__ */ React.createElement(NotesModal, { task: liveNotesTask, projectId: notesCtx.projectId, initChar: notesCtx?.initChar || null, updateTask, onClose: () => setNotesCtx(null) }), pdfExportOpen && /* @__PURE__ */ React.createElement(PDFExportModal, { data, activePid: data.aPid, setData, onClose: () => setPdfExportOpen(false) }), iconPickerCtx && /* @__PURE__ */ React.createElement(TaskIconPickerHost, { ctx: iconPickerCtx, tasks: (data.projects[iconPickerCtx.projId] || {}).tasks || [], updateTask, onClose: () => setIconPickerCtx(null) }), taskCtx && /* @__PURE__ */ React.createElement(
+    ), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, overflow: "hidden", display: "flex" } }, /* @__PURE__ */ React.createElement(ErrorBoundary, { key: data.view }, section === "projects" && !reviewOpen && (data.view ?? "grid") === "grid" && /* @__PURE__ */ React.createElement(GridView, { ...shared }), section === "projects" && !reviewOpen && (data.view ?? "grid") === "gantt" && /* @__PURE__ */ React.createElement(GanttView, { tasks: flatTasks, updateTask, pxPerDay: ganttPPD, onZoomChange: setGanttPPD, rolledHealthMap, proj, onMouseEnter: () => setHoverZone("gantt"), selectedId, setSelectedId, settings: data.settings }), section === "projects" && !reviewOpen && data.view === "split" && /* @__PURE__ */ React.createElement(SplitView, { ...shared }), section === "reports" && /* @__PURE__ */ React.createElement(MasterView, { data, setData, updateTask, setNotesCtx, goToTask }), REVIEW_SUGGESTIONS_ENABLED && section === "projects" && reviewOpen && /* @__PURE__ */ React.createElement(SuggestionsView, { data, updateTask, setData, rows: reviewRows, setRows: setReviewRows, loading: reviewLoading, onClose: () => setReviewOpen(false), gridProps: shared, activeIdx: reviewIdx, setActiveIdx: setReviewIdx }))), liveNotesTask && /* @__PURE__ */ React.createElement(NotesModal, { task: liveNotesTask, projectId: notesCtx.projectId, initChar: notesCtx?.initChar || null, updateTask, onClose: () => setNotesCtx(null) }), pdfExportOpen && /* @__PURE__ */ React.createElement(PDFExportModal, { data, focusPins, activePid: data.aPid, setData, onClose: () => setPdfExportOpen(false) }), iconPickerCtx && /* @__PURE__ */ React.createElement(TaskIconPickerHost, { ctx: iconPickerCtx, tasks: (data.projects[iconPickerCtx.projId] || {}).tasks || [], updateTask, onClose: () => setIconPickerCtx(null) }), taskCtx && /* @__PURE__ */ React.createElement(
       TaskContextMenu,
       {
         x: taskCtx.x,
