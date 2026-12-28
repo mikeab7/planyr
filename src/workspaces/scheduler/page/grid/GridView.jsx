@@ -831,7 +831,16 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
       else if (unknownIds.length) showToast(`No task ${unknownIds.join(", ")} in this project — ignored.`);
       updateTask(id, {predecessors: preds});
     }
-    else if (col==="health"||col==="status") { updateTask(id,{health:val}); }
+    else if (col==="health"||col==="status") {
+      updateTask(id,{health:val});
+      // LOUD-FAILURE: the colour rules (overdue = Needs Attn.) outrank a picked status, by owner rule, so say
+      // WHY the pick did not show instead of looking like the control is stuck.
+      const t0 = taskById[id];
+      if (t0 && !t0.hasChildren && val !== "red") {
+        const shown = computeDisplayHealth({ ...t0, health: val }, data.settings, taskById);
+        if (shown === "red") showToast(`Still Needs Attn.: the finish date${t0.end ? ` (${toShortDate(t0.end)})` : ""} has passed. Change the dates or mark it Complete.`, { type: "warn", duration: 6000 });
+      }
+    }
     else if (col==="cost"||col==="budget"||col==="actualCost") { const n=String(val).replace(/[^0-9.]/g,""); updateTask(id,{[col]: n==="" ? "" : (parseFloat(n)||0)}); }
     else updateTask(id,{[col]:val});
   };
