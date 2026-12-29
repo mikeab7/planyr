@@ -28,7 +28,7 @@ test("beside the corner it carries the loop drive on: aisle-wide, its outer curb
   const m = await mouth(page);
   expect(m.length).toBe(2);
   expect(m[1] - m[0]).toBeCloseTo(24, 0);
-  expect(m[0]).toBeGreaterThan(-150.1); expect(m[0]).toBeLessThan(-148.9);
+  expect(m[0]).toBeCloseTo(-150.25, 1);   // half a curb out: the lot's own curb lies along the outside of its edge, so the two are one line
 });
 
 test("dragging its end along the lot and past the corner re-aims it every time; Ctrl+Z puts it back exactly", async ({ page }) => {
@@ -42,7 +42,7 @@ test("dragging its end along the lot and past the corner re-aims it every time; 
     await page.mouse.move(to.x - 6, to.y, { steps: 5 }); await page.mouse.move(to.x, to.y, { steps: 3 }); await page.mouse.up();
     await page.waitForTimeout(350);
     const m = await mouth(page);
-    if (m.length) { expect(m[0]).toBeGreaterThan(-150.1); expect(m[1] - m[0]).toBeCloseTo(24, 0); }
+    if (m.length) { expect(m[0]).toBeGreaterThan(-150.3); expect(m[1] - m[0]).toBeCloseTo(24, 0); }
     seen.push(m.map((v) => v.toFixed(1)).join());
   }
   expect(new Set(seen).size, "it really moved").toBeGreaterThan(2);
