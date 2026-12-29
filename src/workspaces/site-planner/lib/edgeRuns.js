@@ -66,7 +66,12 @@ export function edgeRuns(points, tolDeg = 8) {
   const n = points ? points.length : 0;
   if (n < 2) return [];
   const bearings = [];
-  for (let i = 0; i < n; i++) bearings.push(segBearing(points[i], points[(i + 1) % n]));
+  for (let i = 0; i < n; i++) { const a = points[i], b = points[(i + 1) % n]; bearings.push(Math.hypot(b.x - a.x, b.y - a.y) < 0.05 ? null : segBearing(a, b)); }
+  /* B2671480 — a zero-length edge (a repeated corner point) has no bearing: it takes the one before
+   * it so it neither breaks a side in two nor stacks a second dimension label. */
+  { const k0 = bearings.findIndex((v) => v != null);
+    if (k0 >= 0) { let last = bearings[k0]; for (let j = 1; j <= n; j++) { const i = (k0 + j) % n; if (bearings[i] == null) bearings[i] = last; else last = bearings[i]; } }
+    else for (let i = 0; i < n; i++) bearings[i] = 0; }
 
   // For a 2-point "ring" there's a single edge (the back edge is degenerate); 1 run.
   const edgeCount = n === 2 ? 1 : n;
