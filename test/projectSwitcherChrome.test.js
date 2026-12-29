@@ -183,3 +183,23 @@ describe("project switcher — no full-page scrim", () => {
     expect(menu).toMatch(/e\.key === "Escape"/);
   });
 });
+
+/* Owner pick "A" (2026-12-29, constraint #89): "it shouldn't be so much vertically … not an efficient use of space". */
+describe("project switcher — one flat list, the company is a one-line row", () => {
+  it("no gray gutter and no separate raised cards", () => {
+    expect(crumb).not.toMatch(/\bCARD\b/);
+    expect(crumb).toMatch(/const switcherPanel = \{[^}]*background: "var\(--surface-raised\)"/);
+  });
+  it("the company row takes the SAME height as a project row, tight for a mouse and unchanged on touch", () => {
+    expect(crumb).toMatch(/const ROW_H = \(\) => \(isCoarsePointer\(\) \? 38 : 32\)/);
+    expect((crumb.match(/height: ROW_H\(\)/g) || []).length).toBe(2);
+    expect(crumb).not.toMatch(/minHeight: 52/);
+  });
+  it("New project and Recently deleted share the one footer line", () => {
+    const footer = crumb.slice(crumb.indexOf('testId="project-footer"'), crumb.indexOf("</MenuFooter>"));
+    expect(footer).toMatch(/justifyContent: "space-between"/);
+    expect(footer).not.toMatch(/flexDirection: "column"/);
+    expect(footer).toContain('data-testid="project-new"');
+    expect(footer).toContain('data-testid="project-bin-toggle"');
+  });
+});

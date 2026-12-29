@@ -89,7 +89,7 @@ export function carStalls(w, h, s) {
     const sb = s.splitBands.map((b) => ({ y: b.y, depth: b.depth, n: perRow, pitch, slantDx, dir: b.dir, ...(isl ? { islands: isl } : {}), ...(b.ext ? { ext: b.ext } : {}) }));
     const cn = joined(sb, (s.splitAisles || []).map((a) => ({ ...a })), s.splitIslandSpec, { fronts: s.splitBands.map((b) => b.front) });
     if (cn) return cn;
-    return { count: sb.length * (perRow - (isl ? isl.size : 0)), bands: sb, aisles: (s.splitAisles || []).map((a) => ({ ...a })), fronts: s.splitBands.map((b) => b.front), pitch, rowDepth, angle: ang, ...(isl ? { islands: isl } : {}) };
+    return { count: sb.length * (perRow - (isl ? isl.size : 0)), bands: sb, aisles: (s.splitAisles || []).map((a) => ({ ...a })), fronts: s.splitBands.map((b) => b.front), pitch, rowDepth, angle: ang, ...(isl ? { islands: isl, islandSpec: islandSpec({ islands: s.splitIslandSpec }) } : {}) };
   }
   let count = 0;
   const bands = [], aisles = [];
@@ -134,12 +134,15 @@ export function carStalls(w, h, s) {
 // drive lane (~60′) so tractors can back trailers in — not a solid pack.
 export function trailerStalls(w, h, s) {
   const tl = s.trailerL, tw = s.trailerW, ai = Math.max(0, s.trailerAisle || 0);
-  const perRow = tw > 0 ? Math.max(0, Math.floor(w / tw)) : 0;
+  // B2671XXX (2026-12-29) — `colPhase`: where this row's first stall starts along its length. A row that touches another trailer row takes its stall
+  // lines from the row it touches (lib/trailerAlign.js stamps it), so the lines meet at the shared edge. Absent / 0 = from the row's own left end, as ever.
+  const ph = tw > 0 && Number.isFinite(+s.colPhase) && +s.colPhase > 0 && +s.colPhase < tw ? +s.colPhase : 0;
+  const perRow = tw > 0 ? Math.max(0, Math.floor((w - ph) / tw)) : 0;
   // Single striped row (e.g. trailer parking flush against a wall): one band
   // filling the strip depth, columns every tw.
   if (s.single) {
     const bands = perRow > 0 ? [{ y: 0, depth: h, n: perRow }] : [];
-    return { count: perRow, bands, aisles: [], cols: perRow, tw, tl };
+    return { count: perRow, bands, aisles: [], cols: perRow, tw, tl, x0: ph };
   }
   // Building panel v3 (NEW-5) — each row may carry its OWN depth (`trailerRowDepths`, row 1 nearest the court).
   // Same band · aisle · band pattern (one aisle per facing PAIR), each band at its own depth; the stall count
@@ -166,11 +169,11 @@ export function trailerStalls(w, h, s) {
       bandsV.forEach((b) => { b.y = h - b.y - b.depth; });
       aislesV.forEach((a) => { const y0 = h - a.y1, y1 = h - a.y0; a.y0 = y0; a.y1 = y1; });
     }
-    return { count: countV, bands: bandsV, aisles: aislesV, cols: perRow, tw, tl };
+    return { count: countV, bands: bandsV, aisles: aislesV, cols: perRow, tw, tl, x0: ph };
   }
   const mod = tl * 2 + ai;
   // Same freeze guard as carStalls: 0 trailer-length + 0 aisle would loop forever.
-  if (!(mod > 0)) return { count: 0, bands: [], aisles: [], cols: perRow, tw, tl };
+  if (!(mod > 0)) return { count: 0, bands: [], aisles: [], cols: perRow, tw, tl, x0: ph };
   const mods = Math.max(0, Math.floor(h / mod));
   let count = 0;
   const bands = [], aisles = [];
@@ -186,7 +189,7 @@ export function trailerStalls(w, h, s) {
     bands.push({ y: used, depth: tl, n: perRow });
     count += perRow;
   }
-  return { count, bands, aisles, cols: perRow, tw, tl };
+  return { count, bands, aisles, cols: perRow, tw, tl, x0: ph };
 }
 // Area-based stall estimates for irregular (polygon) fields — gross sf per stall
 // including its share of drive aisle, with an efficiency factor for edge loss.
