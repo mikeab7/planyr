@@ -276,7 +276,7 @@ describe("two clients, one delete — the live repro (NEW-1)", () => {
     expect(server.rows.has("sms3z8jwlyf0")).toBe(true);
 
     server.rows.get("sms3z8jwlyf0").deleted_at = new Date(Date.now() - 31 * 86400000).toISOString();
-    const purged = await purgeExpiredDeletedProjects();
+    const purged = await purgeExpiredDeletedProjects({ force: true }); // the first sweep set the 10-minute gap
     expect(purged.ok).toBe(true);
     expect(purged.purged).toBe(1);
     expect(server.rows.has("sms3z8jwlyf0")).toBe(false); // now the cascade is correct
