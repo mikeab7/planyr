@@ -19,6 +19,7 @@ import { rowRingOf, ringMinusTrim, fieldFrame } from "./parkingRoadTrim.js";
 import { junctionMouthCuts } from "./roadDeco.js";
 import { cornerPatches, teeCorners, driveCorners, driveRunIn, growRing } from "./roadCorners.js";
 import { ringArea } from "./ringMath.js";
+import { slantOf, edgeAt } from "./lotShape.js";
 import { roadRowGeometry } from "./roadRowBand.js";
 import {
   isCenterlineRoad, curbWidthOf, curbEdgesOf, roadCurbWidth, roadStripRing, roadDenseCenterline, TEE_COINCIDE_FT, roadJunctionVerticesOf,
@@ -354,13 +355,25 @@ export function* roadNetSteps(inp) {
     wedgesOf: (r) => extra.get(r.id),
   });
   yield;
-  const lotCurbs = lotCurbsOf(els, driveJunctions.filter((dj) => byId.has(dj.sideId)).map((dj) => ({ sideId: dj.sideId, ids: piecesOf(dj) })), mouths, parkTrims);
+  const lotCurbs = lotCurbsOf(els, driveJunctions.filter((dj) => byId.has(dj.sideId)).map((dj) => { const run = dj.fieldId ? inside.runs.get(dj.fieldId) : null; return { sideId: dj.sideId, ids: piecesOf(dj), at: dj.junctionPt, field: run ? run.field : (els || []).find((e) => e.id === dj.targetId), trim: (run || inside.get(dj.targetId) || {}).trim }; }), mouths, parkTrims);
   return { lotCurbs, rows, regions, outlineCuts, bandCuts, stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
 }
 /** Constraint #91 — the curb along the side of a car lot a road opens on, from the road's own curb to the lot's corner. The ROAD draws it (its colour, its weight, over its
  *  pavement), so the curve and the lot's edge are one curb; the lot leaves that side to it. `rings` [{ sideId, width, ring }] world feet; `sides` Set of "lotId|axis|sign". */
 export function lotCurbsOf(els, drives, mouths, parkTrims) {
   const rings = [], sides = new Set(), lots = new Map((els || []).map((e) => [e.id, e]));
+  /* a slanted side of a lot shaped by its own points has no band of its own: the whole side, less every opening on it */
+  for (const { sideId, ids, at, field, trim } of drives) {
+    const F = field && field.type === "parking" && slantOf(field) ? fieldFrame(field) : null, E = F && edgeAt(trim && trim.lot, F.toLocal(at));
+    if (!E || Math.abs(E.u.x) > 0.9999 || Math.abs(E.u.y) > 0.9999) continue;
+    const key = `${field.id}|${Math.round(E.a.x)},${Math.round(E.a.y)}`, width = curbWidthOf(field), p = (s, d) => F.toWorld({ x: E.a.x + E.u.x * s + E.out.x * d, y: E.a.y + E.u.y * s + E.out.y * d });
+    if (sides.has(key)) continue;
+    sides.add(key);
+    const along = (q) => { const l = F.toLocal(q), dx = l.x - E.a.x, dy = l.y - E.a.y; return Math.abs(dx * E.out.x + dy * E.out.y) < 0.6 ? dx * E.u.x + dy * E.u.y : null; };
+    const gaps = [...new Set(ids)].flatMap((id) => mouths.get(id) || []).map((m) => [along(m.a), along(m.b)]).filter((g) => g[0] != null && g[1] != null).map((g) => [Math.min(...g), Math.max(...g)]).sort((a, b) => a[0] - b[0]);
+    let from = 0;
+    for (const [a, b] of [...gaps, [E.len, E.len]]) { if (a - from > 0.05) rings.push({ sideId, width, ring: [p(from, 0), p(a, 0), p(a, width), p(from, width)] }); from = Math.max(from, b); }
+  }
   for (const { sideId, ids } of drives) for (const id of ids) {
     const el = lots.get(id), ms = mouths.get(id);
     if (!el || el.type !== "parking" || el.points || !ms) continue;

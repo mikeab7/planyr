@@ -161,3 +161,32 @@ describe("the lot's curb on from the road's own (constraint #91, lotCurbsOf)", (
     expect(run(lot, []).sides.size).toBe(0);
   });
 });
+
+describe("a road entering a lot shaped by its own points (constraints #90 and #91)", () => {
+  const SHAPES = {
+    slant: [[90, 0], [320, 0], [320, 164], [0, 164]], point: [[70, 0], [320, 0], [320, 164], [40, 164], [0, 90]], cut: [[0, 0], [320, 0], [320, 80], [190, 164], [0, 164]],
+  };
+  const scene = (name, edge, t, ang, o = {}) => {
+    const pts = SHAPES[name].map(([x, y]) => ({ x, y })), T = lot({ w: 320, h: 164, rot: o.rot || 0, cfg: { shape: { w: 320, h: 164, pts }, ...(o.joined ? { connect: { ends: "drive", every: 400 } } : {}) } });
+    const a = pts[edge], b = pts[(edge + 1) % pts.length], L = Math.hypot(b.x - a.x, b.y - a.y), u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L }, n = { x: u.y, y: -u.x }, q = (ang * Math.PI) / 180, fr = rectFrame(T);
+    const p = { x: a.x + u.x * L * t, y: a.y + u.y * L * t }, d = { x: n.x * Math.cos(q) - n.y * Math.sin(q), y: n.x * Math.sin(q) + n.y * Math.cos(q) };
+    return { T, a, u, n, L, fr, R: { ...road(lot(), "x0", 60, 0), travelW: o.w || 30, pts: [fr.toWorld(p), fr.toWorld({ x: p.x + d.x * 220, y: p.y + d.y * 220 })] } };
+  };
+  it("arrives square to its side at the aisle's width, stays between the side's two points, and has one curb each way", async () => {
+    for (const [name, edges] of [["slant", [3, 2]], ["point", [3, 4]], ["cut", [2, 0]]]) for (const edge of edges) for (const joined of [false, true]) for (const rot of [0, 33]) for (const t of [0.04, 0.3, 0.5, 0.95]) for (const ang of [-45, 0, 40]) for (const w of [20, 40]) {
+      const label = `${name}/${edge} joined=${joined} rot=${rot} t=${t} ang=${ang} w=${w}`, { T, R, a, u, n, L, fr } = scene(name, edge, t, ang, { joined, rot, w });
+      const sh = roadShapesOf([T, R], S), end = endOf(sh);
+      expect(end, label).toBeTruthy();
+      const en = sh.trims.get("R").entry, W = fr.toLocal(en.pts[0]), s = (W.x - a.x) * u.x + (W.y - a.y) * u.y, off = (W.x - a.x) * n.x + (W.y - a.y) * n.y;
+      expect(Math.abs(off), `${label}: on the side`).toBeLessThan(0.3);
+      expect(end.hwIn, label).toBeLessThanOrEqual(12.01);
+      expect(s - end.hwIn, `${label}: off the first point`).toBeGreaterThan(-0.6);
+      expect(s + end.hwIn, `${label}: off the second point`).toBeLessThan(L + 0.6);
+      if (end.bend) { const N = fr.dirToLocal(end.bend.N); expect(N.x * n.x + N.y * n.y, `${label}: square`).toBeGreaterThan(0.9999); }
+      const net = driveSteps(roadNetSteps(await roadNetInputs([T, R], S))), lines = net.regions.filter((r) => r.ids.includes("R")).flatMap((r) => r.edge);
+      const at = lines.flatMap((l) => [l[0], l[l.length - 1]]).map((p) => fr.toLocal(p)).filter((p) => Math.abs((p.x - a.x) * n.x + (p.y - a.y) * n.y) < 1);
+      expect(at.length, `${label}: one curb arrives on each side`).toBe(2);
+      expect(Math.max(...net.lotCurbs.rings.flatMap((r) => r.ring).map((p) => fr.toLocal(p)).map((p) => (p.x - a.x) * u.x + (p.y - a.y) * u.y), 0), `${label}: the lot's curb stops at its corner`).toBeLessThan(L + 1);
+    }
+  }, 60000);
+});

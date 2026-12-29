@@ -263,7 +263,7 @@ export function driveJunctionsOf(planEls, settings, shape) {
       ? polygonEdgeRunFrom(edges, junctionEdgeIdx, junctionPt, -1)
       : (junctionPt.x - junctionEdge.a.x) * junctionEdge.dir.x + (junctionPt.y - junctionEdge.a.y) * junctionEdge.dir.y;
     const obstacle = buildingRunLimit(els, junctionPt, junctionEdge.dir, junctionEdge.outN, Rseed);   // NEW-4 — never under a building
-    const drawn = shape && shape.faceRuns && !isPoly ? shape.faceRuns(T, junctionPt, junctionEdge.dir) : null;
+    const drawn = shape && shape.faceRuns && (!isPoly || T.type === "parking") ? shape.faceRuns(T, junctionPt, junctionEdge.dir) : null;
     if (drawn) { obstacle.pos = Math.min(obstacle.pos, drawn.pos); obstacle.neg = Math.min(obstacle.neg, drawn.neg); }
     const sideLenU = Math.hypot(sideDir.x, sideDir.y) || 1;
     const phiSin = Math.abs((sideDir.x / sideLenU) * junctionEdge.dir.y - (sideDir.y / sideLenU) * junctionEdge.dir.x);

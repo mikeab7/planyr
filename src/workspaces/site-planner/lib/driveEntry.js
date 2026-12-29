@@ -7,6 +7,7 @@
  *   · a drive that already runs across the lot there (the loop along its end, a cross aisle) → the opening carries that drive straight on;
  *   · the lot's end, where the aisles open → the nearest aisle, or the end drive when there is room to round both corners;
  *   · a row of stalls → whole stalls give way, with an island each side of the opening;
+ *   · a slanted side of a lot shaped by its own points (#90) → square to that side, where the road was drawn; the lot opens its own way in to the first drive;
  *   · within an island's width of the lot's corner → the road's outer curb runs on in line with the lot's edge. It never passes the corner.
  * A corner is rounded only where there is pavement to turn into. Everything is DERIVED at read time from the stored road and lot (nothing is saved), so undo, a drag and a
  * saved plan all just follow. `roadShapesOf` is the one door: the drawing (roadNetBuild), the Yield total (siteMetrics) and the PDF read the same answer.
@@ -18,7 +19,7 @@ import { rectFrame, stallLayoutOf, aislesOf, isRectParking } from "./parkingAppr
 import { roadTrimOf, connectTrimOf, rowRingOf } from "./parkingRoadTrim.js";
 import { slotX0, slotX1 } from "./parkingConnect.js";
 import { joinSplitFields } from "./parkStack.js";
-import { slantOf } from "./lotShape.js";
+import { slantOf, edgeAt } from "./lotShape.js";
 import { roadCornerRadii } from "./roadGeometry.js";
 import { entryEnds } from "./driveEntryShape.js";
 import { elHidden } from "./contentVisibility.js";
@@ -26,12 +27,14 @@ import { isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline
 
 export const MIN_ISLAND_FT = 8;            // the narrowest island beside an opening
 export const CORNER_R_FT = 15;             // a rounded corner, when the road carries no curb return of its own
+const CORNER_R_MIN = 6;
 export const SHIFT_TO_DRIVE = 1.5;         // an opening this many aisle widths or less from a drive across the lot lines up with it
 const STRAIGHT_IN_FT = 6;                  // least straight curb at the lot before the turn may start
 const TURN_MIN = 0.14;                     // rad: a flatter turn is eased over a long run instead of drawn as an arc
 const SQUARE_DEG = 5;                      // already this close to square: keep the road's own bend
 const INSIDE_R = 45, INSIDE_R_MIN = 14;    // the inside curb's radius, as large as fits
 const DRAWN_R_MIN = 8, DRAWN_STRAIGHT_FT = 2, DRAWN_OUT_FT = 6;   // …unless they drew a tighter corner right at the lot: theirs is kept rather than the road moved, and a road that would have to stand more than DRAWN_OUT_FT further off the lot keeps its plain end
+const S_BEND_FT = 12;                      // …and a bend that would make an S with the turn is run straight past when that moves the road no more than this
 const RUN_PER_FT = 30;                     // a straight-in road narrows this many feet of length for each foot a curb moves
 
 const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -58,7 +61,7 @@ function lotView(T, settings, trim) {
     if (!trim && L.bands[bi].islands && [...L.bands[bi].islands].some((k) => p.x > slotX0(L.bands[bi], k) && p.x < slotX1(L.bands[bi], k))) return false;
     return !stalls[bi].some((s) => p.x > s.x0 && p.x < s.x1);
   };
-  return { L, trim, stalls, onLot, open, bandAt, aisles: aislesOf(L, T.h) };
+  return { L, trim, shaped: !!slantOf(T), stalls, onLot, open, bandAt, aisles: aislesOf(L, T.h) };
 }
 
 /** one side of the lot as a line you can walk: `at(s, d)` = the local point `s` along the face and `d` feet inside it */
@@ -70,8 +73,16 @@ function faceOf(T, J) {
   return {
     name, end, far, len: end ? T.h : T.w, s: end ? J.y : J.x,
     at: (s, dd) => (end ? { x: far ? T.w - dd : dd, y: s } : { x: s, y: far ? T.h - dd : dd }),
-    out: end ? { x: far ? 1 : -1, y: 0 } : { x: 0, y: far ? 1 : -1 },
+    out: end ? { x: far ? 1 : -1, y: 0 } : { x: 0, y: far ? 1 : -1 }, u: end ? { x: 0, y: 1 } : { x: 1, y: 0 },
   };
+}
+/** where a road lands: the side, and how far the lot's drawn edge runs along it → { F, run } or null. A lot shaped by its own points answers with its own side, slanted or not. */
+function landing(T, V, J) {
+  if (!V.shaped) { const F = faceOf(T, J), run = F && edgeRun(V, F, F.s); return run ? { F, run } : null; }
+  const E = edgeAt(V.trim && V.trim.lot, J); if (!E) return null;
+  const flat = Math.abs(E.u.x) > 0.9999 || Math.abs(E.u.y) > 0.9999, F = flat ? faceOf(T, J) : null;
+  if (F && Math.abs(F.u.x * E.u.x + F.u.y * E.u.y) > 0.9999) { const q = [E.a, E.b].map((p) => (F.end ? p.y : p.x)); return { F, run: { lo: Math.min(...q), hi: Math.max(...q) } }; }
+  return { F: { name: "slant", slant: true, end: false, far: false, len: E.len, s: E.s, u: E.u, out: E.out, at: (s, d) => ({ x: E.a.x + E.u.x * s - E.out.x * d, y: E.a.y + E.u.y * s - E.out.y * d }) }, run: { lo: 0, hi: E.len } };
 }
 
 /** the stretch of the face that is really the lot's edge around `s` (a road-traced lot stops short of its rectangle); null = the lot is not there */
@@ -96,18 +107,18 @@ function placeOpening(T, V, F, run, { aisleW, hwRoad, flare, cornerR }) {
   let hwIn = Math.min(aisleW / 2 + flare, Math.max(hwRoad, aisleW / 2)), s = F.s;
   if (run.hi - run.lo < 2 * hwIn) { hwIn = (run.hi - run.lo) / 2; if (hwIn < 5) return null; }
   const flush = (v) => { const a = run.lo + hwIn, b = run.hi - hwIn, q = clamp(v, a, b); return q - a < MIN_ISLAND_FT ? a : b - q < MIN_ISLAND_FT ? b : q; };
-  const band = F.end ? -1 : V.bandAt(F.at(0, 1).y);
-  if (F.end || band < 0) {
+  const band = F.end || F.slant ? -1 : V.bandAt(F.at(0, 1).y);
+  if (band < 0) {
     const clear = (v) => v > run.lo && v < run.hi && V.open(F.at(v, 3)) && V.open(F.at(v, 14));
     const roomy = [-1, -0.5, 0, 0.5, 1].every((k) => clear(s + k * (hwIn + (F.end ? cornerR : 0))));
     if (F.end) {
       const mouths = V.aisles.map((a) => (a.y0 + a.y1) / 2).filter((m) => m > run.lo && m < run.hi && V.open(F.at(m, 3)));
       const near = mouths.reduce((b, m) => (b == null || Math.abs(m - s) < Math.abs(b - s) ? m : b), null);
-      if (near == null && !roomy) return null;
+      if (near == null && !roomy && !V.shaped) return null;
       if (near != null && !(roomy && Math.abs(near - s) > aisleW / 2 + 6)) s = near;
     }
     s = flush(s);
-    const r = (sg) => (clear(s + sg * (hwIn + 6)) && clear(s + sg * (hwIn + cornerR)) ? cornerR : 0);
+    const r = (sg) => { for (let q = cornerR; q >= CORNER_R_MIN; q--) if (clear(s + sg * (hwIn + 6)) && clear(s + sg * (hwIn + q))) return q; return 0; };   // near the lot's corner, as much of a curve as there is edge for
     return { s, hwIn, rLo: r(-1), rHi: r(1), row: null };
   }
   /* a row of stalls stands between the road and the first aisle */
@@ -172,6 +183,13 @@ function aimEnd(S, { pts, vtx, idx }, W, N, hwIn, straight, nodes, settings) {
     /* It turns to face the lot near where the person drew the road: the leg it hangs from starts as close to the lot as it can, and a corner they drew there keeps
      * its distance from the lot (a road that hugs a building and turns in at its end was swung 40 ft off its line). */
     let near = 1, run = hyp(W, pts[1]); while (!tied(near) && run < 75) { run += hyp(pts[near], pts[near + 1]); near++; }
+    /* A bend they drew that turns the other way from the turn into the lot would leave an S: the road runs straight past it when that moves it only a little. */
+    const V0 = { x: W.x + N.x * 40, y: W.y + N.y * 40 }, turn = (u, v) => Math.sign(u.x * v.y - u.y * v.x);
+    while (!tied(near) && run < 150) {
+      const in_ = vec(V0, pts[near]), on = vec(pts[near], pts[near + 1]), all = vec(V0, pts[near + 1]);
+      if (turn(in_, on) !== -turn(N, in_) || Math.abs(in_.x * all.y - in_.y * all.x) / Math.hypot(all.x, all.y) > S_BEND_FT) break;
+      run += hyp(pts[near], pts[near + 1]); near++;
+    }
     let last2 = near; while (!tied(last2) && depth(pts[last2]) < 75) last2++;
     for (let k = near; k <= last2 && !np; k++) {
       const far = pts[k], drawn = k > 1 ? Math.max(...pts.slice(1, k).map(depth)) : Infinity;
@@ -181,11 +199,12 @@ function aimEnd(S, { pts, vtx, idx }, W, N, hwIn, straight, nodes, settings) {
         let D = 30, th = 0, V = null;
         for (let i = 0; i < 40 && D < 400; i++) { V = { x: W.x + N.x * D, y: W.y + N.y * D }; th = angle(vec(V, far)); D += 0.6 * ((th > TURN_MIN ? st0 + insetOf(th) + Rin * Math.tan(th / 2) : 45) - D); }
         const tn = Math.tan(th / 2), out = th > TURN_MIN ? D + insetOf(th) - st0 + hwRoad * tn : 45;
-        fits = D <= drawn + 1;                                    // no further out than their own corner
         if (th > 1.9 || !(D < 400) || !(hyp(V, far) > out + (st0 < straight ? 8 : 15)) || D > drawn + DRAWN_OUT_FT) return;
         np = [W, V, ...pts.slice(k)]; nv = [{}, { treatment: "arc", radius: th > TURN_MIN ? (D - st0) / tn : 40 / Math.max(tn, 0.01) }, ...vtx.slice(k)]; ni = [idx[0], -1, ...idx.slice(k)]; st = st0;
+        fits = D <= drawn + 1;                                    // no further out than their own corner
       };
       for (let Rin = INSIDE_R; Rin >= INSIDE_R_MIN && !fits; Rin -= 1) turnAt(Rin, straight);
+      for (let q = straight - 1; q >= STRAIGHT_IN_FT && !np; q -= 1) turnAt(INSIDE_R_MIN, q);   // short of room: a smaller corner at the lot before a tighter turn
       if (!fits) for (let Rin = INSIDE_R_MIN; Rin >= DRAWN_R_MIN && !fits; Rin -= 1) turnAt(Rin, DRAWN_STRAIGHT_FT);
     }
     if (!np) return null;
@@ -195,7 +214,7 @@ function aimEnd(S, { pts, vtx, idx }, W, N, hwIn, straight, nodes, settings) {
   const tangent = (i) => { const r = rows.find((q) => q.i === i); return r && Number.isFinite(r.rendered) ? r.rendered * r.tanHalf : 0; };
   if (np.length > 2) {
     const V = np[1], l = hyp(np[2], V), U = { x: (np[2].x - V.x) / l, y: (np[2].y - V.y) / l }, th = angle(U), D = hyp(V, W);
-    if (th > TURN_MIN) { const tn = Math.tan(th / 2), in_ = insetOf(th), r0 = tangent(1) / tn; return { pts: np, vtx: nv, idx: ni, tight: st < straight, bend: { W, N, V, U, th, d0: Math.max(st, Math.min(D - in_ - INSIDE_R_MIN * tn, D - in_ - Math.max(INSIDE_R, r0 - hwRoad) * tn)) } }; }
+    if (th > TURN_MIN) { const tn = Math.tan(th / 2), in_ = insetOf(th), r0 = tangent(1) / tn; return { pts: np, vtx: nv, idx: ni, st, bend: { W, N, V, U, th, d0: Math.max(st, Math.min(D - in_ - INSIDE_R_MIN * tn, D - in_ - Math.max(INSIDE_R, r0 - hwRoad) * tn)) } }; }
   }
   const l = hyp(np[0], np[1]), U = { x: (np[1].x - W.x) / l, y: (np[1].y - W.y) / l }, delta = Math.abs(hwRoad - hwIn), th = angle(U);
   if (delta < 0.05 && th < 0.01) return { pts: np, vtx: nv, idx: ni, bend: null };
@@ -205,8 +224,9 @@ function aimEnd(S, { pts, vtx, idx }, W, N, hwIn, straight, nodes, settings) {
 
 /** The entry of one junction: { fieldId, face, hwIn, RA, RB, inside, bend } plus the road's re-aimed line, or null (the end keeps its plain shape). */
 function entryFor(S, line, dj, T, view, settings, nodes) {
-  const f = rectFrame(T), F = faceOf(T, f.toLocal(dj.junctionPt)), run = F && edgeRun(view, F, F.s);
-  if (!run) return null;
+  const f = rectFrame(T), on = landing(T, view, f.toLocal(dj.junctionPt));
+  if (!on) return null;
+  const { F, run } = on;
   const rec = [S.driveTee, S.driveTee2].find((r) => r && (r.targetId === dj.targetId || r.targetId === T.id));
   const aisleW = +(T.cfg && T.cfg.aisle) || +settings.aisle || 24, hwRoad = S.travelW / 2, cornerR = rec && rec.returnR > 0 ? rec.returnR : CORNER_R_FT;
   const at = placeOpening(T, view, F, run, { aisleW, hwRoad, flare: rec && rec.flare > 0 ? rec.flare : 0, cornerR });
@@ -214,8 +234,9 @@ function entryFor(S, line, dj, T, view, settings, nodes) {
   const pl = F.at(at.s, 0), W = f.toWorld(pl), o = f.toWorld({ x: pl.x + F.out.x, y: pl.y + F.out.y }), N = { x: o.x - W.x, y: o.y - W.y };
   const aimed = aimEnd(S, line, W, N, at.hwIn, Math.max(STRAIGHT_IN_FT, at.rLo + 2, at.rHi + 2), nodes, settings);
   if (!aimed) return null;
-  const nl = f.dirToLocal({ x: -N.y, y: N.x }), aHi = F.end ? nl.y > 0 : nl.x > 0;      // teeGeometry's corner A is on the +normal side of the road's outward direction
-  return { line: aimed, end: { fieldId: T.id, face: F.name, hwIn: at.hwIn, RA: aimed.tight ? 0 : aHi ? at.rHi : at.rLo, RB: aimed.tight ? 0 : aHi ? at.rLo : at.rHi, inside: null, bend: aimed.bend }, row: at.row && { ...at.row, F, s: at.s, hwIn: at.hwIn } };
+  const nl = f.dirToLocal({ x: -N.y, y: N.x }), aHi = nl.x * F.u.x + nl.y * F.u.y > 0;      // teeGeometry's corner A is on the +normal side of the road's outward direction
+  const cut = (r) => { const q = aimed.st == null ? r : Math.min(r, aimed.st - 2); return q < 4 ? 0 : q; };   // a corner is no longer than the straight curb it rounds into
+  return { line: aimed, end: { fieldId: T.id, face: F.name, hwIn: at.hwIn, RA: cut(aHi ? at.rHi : at.rLo), RB: cut(aHi ? at.rLo : at.rHi), inside: null, bend: aimed.bend }, row: at.row && !view.shaped && { ...at.row, F, s: at.s, hwIn: at.hwIn } };
 }
 
 /* ---------------- the one door ---------------- */
@@ -242,16 +263,16 @@ function compute(els, settings) {
     if (!views.has(T.id)) views.set(T.id, lotView(T, settings, trimmed(T, [])));
     return views.get(T.id);
   };
-  const faceRuns = (T, pt, dir) => {
-    const view = fields.has(T.id) ? viewOf(T) : null, f = view && view.trim ? rectFrame(T) : null, F = f && faceOf(T, f.toLocal(pt)), run = F && edgeRun(view, F, F.s);
-    if (!run) return null;
-    const d = f.dirToLocal(dir), up = (F.end ? d.y : d.x) > 0, hi = Math.max(0, run.hi - F.s), lo = Math.max(0, F.s - run.lo);
+  const faceRuns = (lot, pt, dir) => {
+    const T = fields.get(lot.id), view = T ? viewOf(T) : null, f = view && view.trim ? rectFrame(T) : null, on = f && landing(T, view, f.toLocal(pt));
+    if (!on) return null;
+    const { F, run } = on, d = f.dirToLocal(dir), up = d.x * F.u.x + d.y * F.u.y > 0, hi = Math.max(0, run.hi - F.s), lo = Math.max(0, F.s - run.lo);
     return up ? { pos: hi, neg: lo } : { pos: lo, neg: hi };
   };
   const base = driveJunctionsOf(els, settings, { faceRuns }), entries = new Map(), nodes = teeNodeIndicesOf(els), none = new Set(), rows = new Map();
   for (const dj of base) {
     const S = byId.get(dj.sideId), T = fields.get(dj.fieldId || dj.targetId);
-    if (!S || !T || !(S.travelW > 0) || dj.geom.skim || slantOf(T)) continue;   // a lot shaped by its own points opens its own way in (parkingRoadTrim openEntries)
+    if (!S || !T || !(S.travelW > 0) || dj.geom.skim) continue;
     const trim = trimOf(S), atStart = dj.endIdx === 0;
     if (trim && (atStart ? trim.start : trim.end) > 0) continue;                        // a roundabout owns this end
     if (trim && trim.taper && trim.taper[atStart ? "s" : "e"]) continue;

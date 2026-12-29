@@ -37,3 +37,8 @@ road-traced lot against the live app before drawing anything here more finely.
 
 **The lot's side of the join (2026-12-29).** The lot's own curb is a paler band than a road's, so even one unbroken curb line looked as if it stopped where it met the lot. The side of a
 car lot a road opens on is now drawn by the road, in the road's curb colour and weight, on to the lot's corner (`roadNetBuild.lotCurbsOf`); the lot leaves that side to it. Its other sides are unchanged.
+
+**Lots shaped by their own points (2026-12-29, #90; Michael: "you understand the issue with it expanding the road the way it did, right?").** The first version left a shaped lot on the plain opening, so
+a 40 ft road met the side at an angle, spread to about 50 ft and ran into the corner point. A shaped lot now gets the same entrance on any of its sides, slanted or not: square to that side
+(`lotShape.edgeAt`, `driveEntry.landing`), the aisle's width, kept off the corner points. A corner near a point keeps as much curve as there is edge for, and a drawn bend that would make an S with the
+turn is run straight past when that moves the road 12 ft or less.
