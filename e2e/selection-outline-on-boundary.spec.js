@@ -1,9 +1,8 @@
-/* B2671407 (owner 2026-12-16: "we can just use the boundary of the truck court … as opposed to creating a new outer rectangle") —
- * a selected site element's blue outline runs THROUGH ITS OWN CORNERS, the same points its corner grips sit on, for every
- * element type, square and rotated, after growing it, after shrinking it, and after Ctrl+Z. Before the fix the outline was a
- * ring grown 4 px outward (B848720), so each corner grip sat a few pixels INSIDE a second rectangle.
- * KNOWN-GOOD ARM: the markup rectangle keeps its outward gap (B848720), so its outline vertices must NOT meet its grips —
- * if this harness could not tell the two apart, that row would fail.
+/* Constraint #69 (B2671407, owner 2026-12-16: "we can just use the boundary of the truck court … as opposed to creating a new outer
+ * rectangle") and #84 (2026-12-29, "Points only"): what marks a selected thing sits ON ITS OWN CORNERS, the same points its corner
+ * grips sit on, for every element type and a drawn rectangle, square and turned, after growing it, after shrinking it, and after
+ * Ctrl+Z; and there is no outline anywhere.
+ * KNOWN-BAD ARM: the same probe asked about spots 4 px off the grips must answer "4 px off", or it could not see a gap.
  * Logged out. Run: npx playwright test e2e/selection-outline-on-boundary.spec.js --project=chromium --no-deps */
 import { test, expect } from "@playwright/test";
 import { armPlannerHooks, addWallLayer } from "./helpers.js";
@@ -29,17 +28,19 @@ async function selectEl(page, el, fx = 0.3, fy = 0) {
   await page.waitForTimeout(250);
 }
 
-/* Outline vertices vs corner-grip centres, both read from the SAME handle-layer group (SVG user units). */
-const geometry = (page, outlineSel, gripSel) => page.evaluate(([os, gs]) => {
-  const poly = document.querySelector(os);
-  const grips = [...document.querySelectorAll(gs)];
-  if (!poly || grips.length !== 4) return { ok: false, why: `outline ${!!poly}, grips ${grips.length}` };
-  const pts = poly.getAttribute("points").trim().split(/\s+/).map((s) => s.split(",").map(Number));
-  const cs = grips.map((g) => [Number(g.getAttribute("x")) + Number(g.getAttribute("width")) / 2, Number(g.getAttribute("y")) + Number(g.getAttribute("height")) / 2]);
-  const worst = Math.max(...cs.map(([x, y]) => Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y)))));
-  return { ok: true, n: pts.length, worst };
-}, [outlineSel, gripSel]);
-const elGeom = (page) => geometry(page, '[data-sel-outline="el"]', 'rect[data-handle="corner"]');
+/* Selection points vs corner-grip centres, both in screen px. `shift` moves the grips' answer, for the known-bad arm. */
+const geometry = (page, gripSel, shift = 0) => page.evaluate(([gs, sh]) => {
+  const path = document.querySelector('[data-testid="selection-highlight"] [data-sel-part="points"] path');
+  const grips = [...document.querySelectorAll(gs)].filter((g) => gs.includes("corner") || g.getAttribute("width") === "10");
+  if (!path || grips.length !== 4) return { ok: false, why: `points ${!!path}, grips ${grips.length}` };
+  const m = path.getCTM(), o = path.ownerSVGElement.getBoundingClientRect();
+  const pts = [...path.getAttribute("d").matchAll(/M(\S+) (\S+?)h0/g)].map(([, x, y]) => [m.a * x + m.c * y + m.e + o.x, m.b * x + m.d * y + m.f + o.y]);
+  const cs = grips.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2 + sh, r.y + r.height / 2]; });
+  const outlines = [...document.querySelectorAll('[data-handle-layer="1"] polygon, [data-handle-layer="1"] rect, [data-sel-live] path')]
+    .filter((n) => n.getAttribute("fill") === "none" && n.getAttribute("stroke") === "#2563eb" && !n.closest('[data-sel-part="points"]')).length;
+  return { ok: !outlines, why: `${outlines} outlines`, worst: Math.max(...cs.map(([x, y]) => Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))))) };
+}, [gripSel, shift]);
+const elGeom = (page) => geometry(page, 'rect[data-handle="corner"]');
 
 async function dragEdge(page, dirPx) {
   // the right-hand edge grip in the element's own frame is data-edge="1,0"
@@ -56,7 +57,7 @@ async function dragEdge(page, dirPx) {
 test.beforeEach(async ({ page }) => { await armPlannerHooks(page); });
 
 for (const deg of [0, 315]) {
-  test(`rot ${deg}: every element type's outline sits on its own corners — select, grow, shrink, undo`, async ({ page }) => {
+  test(`rot ${deg}: every element type's points sit on its own corners — select, grow, shrink, undo`, async ({ page }) => {
     test.setTimeout(240_000);
     await startBlank(page);
     await page.getByRole("button", { name: "Building", exact: true }).click();
@@ -103,7 +104,7 @@ for (const deg of [0, 315]) {
       await selectEl(page, el0, label === "building" ? 0.3 : 0.6, label === "building" ? 0.3 : 0);
       let g = await elGeom(page);
       expect(g.ok, `${label}: ${g.why || ""}`).toBe(true);
-      expect(g.worst, `${label} selected: outline corner off its grip`).toBeLessThan(0.75);
+      expect(g.worst, `${label} selected: a corner grip has no point under it`).toBeLessThan(0.75);
       // shrink first, then grow back: a wall layer may never run past its wall, so "grow first" can be a no-op on a full-wall row
       const before = (await els(page)).find((e) => e.id === el0.id);
       await dragEdge(page, -70);  // shrink
@@ -120,7 +121,7 @@ for (const deg of [0, 315]) {
       await selectEl(page, back, label === "building" ? 0.3 : 0.6, label === "building" ? 0.3 : 0);
       g = await elGeom(page); expect(g.worst, `${label} after undo`).toBeLessThan(0.75);
     }
-    // KNOWN-GOOD ARM — a markup rectangle keeps its outward gap, and this probe must SEE that gap.
+    // A drawn rectangle follows the same rule, and the probe must SEE a gap when there is one.
     await page.keyboard.press("Escape");
     await page.evaluate(([x, y]) => window.__plannerView.centerOn(x, y, 1), [host.cx, host.cy]);
     await page.getByRole("button", { name: /^Rectangle/ }).first().click();
@@ -128,14 +129,9 @@ for (const deg of [0, 315]) {
     await page.mouse.move(b.x + 60, b.y + 60); await page.mouse.down(); await page.mouse.move(b.x + 220, b.y + 160, { steps: 8 }); await page.mouse.up();
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     await page.mouse.click(b.x + 60, b.y + 110); await page.waitForTimeout(300);
-    const mk = await page.evaluate(() => {
-      const poly = [...document.querySelectorAll('[data-handle-layer="1"] polygon')].find((p) => p.getAttribute("stroke") === "#2563eb");
-      const grips = [...document.querySelectorAll('[data-handle-layer="1"] rect')].filter((r) => r.getAttribute("width") === "10");
-      if (!poly || grips.length !== 4) return null;
-      const pts = poly.getAttribute("points").trim().split(/\s+/).map((s) => s.split(",").map(Number));
-      return Math.min(...grips.map((g) => { const x = +g.getAttribute("x") + 5, y = +g.getAttribute("y") + 5; return Math.min(...pts.map(([a, c]) => Math.hypot(a - x, c - y))); }));
-    });
-    expect(mk, "known-good arm: the markup rectangle was selected and measured").not.toBeNull();
-    expect(mk, "known-good arm: the markup outline keeps its outward gap").toBeGreaterThan(3);
+    const mk = await geometry(page, '[data-handle-layer="1"] rect');
+    expect(mk.ok, `drawn rectangle: ${mk.why || ""}`).toBe(true);
+    expect(mk.worst, "drawn rectangle: points on its own corners").toBeLessThan(0.75);
+    expect((await geometry(page, '[data-handle-layer="1"] rect', 4)).worst, "known-bad arm: a 4 px gap reads as one").toBeGreaterThan(3);
   });
 }

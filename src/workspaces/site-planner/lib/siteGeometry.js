@@ -90,7 +90,7 @@ export function carStalls(w, h, s) {
     const sb = s.splitBands.map((b) => ({ y: b.y, depth: b.depth, n: perRow, pitch, slantDx, dir: b.dir, ...(isl ? { islands: isl } : {}), ...(b.ext ? { ext: b.ext } : {}) }));
     const cn = joined(sb, (s.splitAisles || []).map((a) => ({ ...a })), s.splitIslandSpec, { fronts: s.splitBands.map((b) => b.front) });
     if (cn) return cn;
-    return { count: sb.length * (perRow - (isl ? isl.size : 0)), bands: sb, aisles: (s.splitAisles || []).map((a) => ({ ...a })), fronts: s.splitBands.map((b) => b.front), pitch, rowDepth, angle: ang, ...(isl ? { islands: isl } : {}) };
+    return { count: sb.length * (perRow - (isl ? isl.size : 0)), bands: sb, aisles: (s.splitAisles || []).map((a) => ({ ...a })), fronts: s.splitBands.map((b) => b.front), pitch, rowDepth, angle: ang, ...(isl ? { islands: isl, islandSpec: islandSpec({ islands: s.splitIslandSpec }) } : {}) };
   }
   let count = 0;
   const bands = [], aisles = [];

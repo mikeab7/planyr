@@ -571,7 +571,7 @@ import { NumInput } from "./components/NumInput.jsx";
 import { ElNode, ElDimNode, DockMarksNode, TruckTurnNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
 import { bandSetter } from "./lib/bandSetter.js";
 import { FM_FILL_TYPES, ringHash, mitigationForFootprint, pondFloodFacts } from "./lib/floodFootprintMemo.js";
-import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, SEL_OUTLINE_GAP_PX, SEL_OUTLINE_W, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
+import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
 import { Section, ROAD_GUTTER_W, ROAD_SELECT_STYLE, Field, PairedField, PairedFieldHead, DockLayerPanel, TruckTurnFields, PercentField, AisleSideCard, StdSubLabel, RotationField, withoutStyleOverrides, LoadingWallPicker, InspectorMoreMenu, LineSample } from "./components/PropFields.jsx";
 import { WallRows, PadElevRow } from "./components/WallRows.jsx";
 import { HatchPatternDef, ToolIcon, RailIcon } from "./components/PlannerIcons.jsx";
@@ -17463,8 +17463,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const rotPos = { x: topMid.x + ux * rotOff, y: topMid.y + uy * rotOff };
     return (
       <g data-export="skip">
-        {/* B619 — the thin blue bounding outline is drawn by elSelOutline (one place, so it also
-            covers locked + polygon elements); here we draw only the grips + rotate handle. */}
+        {/* Only the grips + rotate handle: the look of the selection itself is SelectionHighlight's (constraint #84). */}
         <line x1={topMid.x} y1={topMid.y} x2={rotPos.x} y2={rotPos.y} stroke={SEL_BLUE} strokeWidth={1.25} />
         <circle data-handle="rotate" cx={rotPos.x} cy={rotPos.y} r={6} fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
           style={{ cursor: ROTATE_CURSOR }} onPointerDown={(e) => startRotate(e, el.id)} />
@@ -17485,8 +17484,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               onPointerDown={(e) => startEdgeResize(e, el.id, nx, ny)} />
           );
         })}
-        {/* the points where the outline turns around a bump-out: marks, not grips (the bump-out owns that corner) */}
-        {traced?.turns.map((p, i) => { const c = f2p(p); return <circle key={`turn${i}`} data-sel-turn="1" cx={c.x} cy={c.y} r={3.5} fill={SEL_BLUE} stroke={SEL_HANDLE_FILL} strokeWidth={1} pointerEvents="none" />; })}
       </g>
     );
   })();
@@ -17683,28 +17680,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     return <g>{decimatedHandles(el.points, on).map((h) => vtxRect(`epv${h.i}`, { x: h.x, y: h.y }, on(h.i), "move", (e) => startElVertex(e, el.id, h.i)))}</g>;
   })();
 
-  // B619 — the blue line of ONE selected element, through the very corners its drag points sit on. The tint and the white
-  // edge under it are SelectionHighlight's (constraint #84), which also draws the whole outline for what this skips: a road
-  // (its real pavement edge) and a locked element (grey dashes). Never exported (data-export="skip").
-  const elSelOutline = (() => {
-    if (selHiddenNow || sel?.kind !== "el" || tool !== "select" || multi.length > 1) return null; // B740: multi is one merged highlight
-    const el = els.find((x) => x.id === sel.id);
-    if (!el || isCenterlineRoad(el) || elHeld(el, new Map(els.map((x) => [x.id, x])))) return null;
-    /* B2671407 (owner, 2026-12-16: "we can just use the boundary of the truck court … as opposed to creating a
-       new outer rectangle") — a selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, through the very corners its
-       grips sit on, so the outline and the grips read as one shape. The B848720 outward gap made a second rectangle
-       a few pixels outside the element with the grips hanging inside it; it stays for MARKUPS only (markupHandles),
-       whose user-coloured outline it was made for. */
-    // 2026-12-22 — paving that reaches over a bump-out is traced AROUND it, the shape its fill really has (lib/pavingCarve.js).
-    const traced = pavingOutlineOf(el, els);
-    if (traced) {
-      return <g data-export="skip">{traced.rings.map((ring, i) => <polygon key={i} data-sel-outline="el" points={ring.map((q) => { const p = f2p(q); return `${p.x},${p.y}`; }).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />)}</g>;
-    }
-    const pts = (el.points || (!isShapePiece(el) && editRing(el)) || elCorners(el)).map(f2p);
-    if (!pts || pts.length < 2) return null;
-    return <polygon data-export="skip" data-sel-outline="el" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
-  })();
-
   // Bluebeam-style editing chrome on a selected markup (select tool):
   //  • rect / ellipse → 4 corner + 4 edge resize grips + a rotate handle above the top edge
   //  • line / polyline / polygon → draggable vertex dots; ＋ on edges (poly) to add a point,
@@ -17722,17 +17697,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const topMid = at(0, -m.h / 2);
       let ux = topMid.x - cpx.x, uy = topMid.y - cpx.y; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
       const rotPos = { x: topMid.x + ux * 26, y: topMid.y + uy * 26 };
-      // B848720 — the outline is grown OUTWARD by a constant screen-px gap (converted to feet
-      // via rppf, then rotated through the same `at()` every handle uses) so it never lands on
-      // the exact path of the markup's own coloured stroke — the reported "blue line painted on
-      // an orange shape". Only the outline itself moves; the resize/rotate handles below stay at
-      // the markup's TRUE corners/edges, where a drag actually needs to grab.
-      const outlineGapFt = SEL_OUTLINE_GAP_PX / (rppf || 1);
       return (
         <g data-export="skip">
-          {/* B619/B848720 — thin blue bounding outline through the (rotated) corners, offset
-              outward so it can't repaint the markup's own outline colour. */}
-          <polygon points={corners.map(([sx, sy]) => { const p = at(sx * (m.w / 2 + outlineGapFt), sy * (m.h / 2 + outlineGapFt)); return `${p.x},${p.y}`; }).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1.25} pointerEvents="none" />
           <line x1={topMid.x} y1={topMid.y} x2={rotPos.x} y2={rotPos.y} stroke={SEL_BLUE} strokeWidth={1.25} />
           <circle cx={rotPos.x} cy={rotPos.y} r={6} fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
             style={{ cursor: ROTATE_CURSOR }} onPointerDown={(e) => startMarkupRotate(e, m.id)} />
@@ -18008,7 +17974,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const st = calloutStyle(c);
     const { w, h } = calloutLayout(c, st, rppf);
     const bp = f2p(c.box);
-    const cr = calloutCornerRadius(w, h);
     // NEW-2 (B1612641) — rotation. Every grip that belongs to the BOX (the outline, the width
     // grips, the elbow's default nearest-edge point) is positioned via `at(lx,ly)`: a LOCAL
     // (box-centred) px offset rotated by the callout's own `c.rot` and translated to `bp` — the
@@ -18036,10 +18001,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const rotPos = { x: topMid.x + ux * 26, y: topMid.y + uy * 26 };
     return (
       <g data-export="skip">
-        <g transform={rot ? `rotate(${rot} ${bp.x} ${bp.y})` : undefined}>
-          {/* B2671407 — the outline is the box's OWN edge (through its corner grips), not a ring grown around it. */}
-          <rect data-sel-outline="callout" x={bp.x - w / 2} y={bp.y - h / 2} width={w} height={h} rx={cr} ry={cr} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />
-        </g>
         {!c.locked && (<>
           <line x1={topMid.x} y1={topMid.y} x2={rotPos.x} y2={rotPos.y} stroke={SEL_BLUE} strokeWidth={1.25} />
           <circle data-handle="rotate" data-testid={`callout-handle-rotate-${c.id}`} cx={rotPos.x} cy={rotPos.y} r={6} fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
@@ -21420,10 +21381,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const selModel = useMemo(() => ({ els, markups, measures, callouts, parcels, settings }), [els, markups, measures, callouts, parcels, settings]);
   const selRoadCtx = useMemo(() => ({ roadNet, sharpFor, trimFor: roundTrim }), [roadNet, sharpFor, roundTrim]);
   const selElHidden = useCallback((e) => elHidden(hiddenGroups, e), [hiddenGroups]);
-  // Text boxes paint above everything, so their half of the highlight does too.
+  // `plan` sits under the measurements, `text` above everything (text boxes do too). A measurement is in both: its tint under
+  // its number, its points over its line's end marks.
   const selHighlightParts = useMemo(() => {
-    const text = selHighlightRefs.filter((r) => r.kind === "callout");
-    return { text, plan: text.length ? selHighlightRefs.filter((r) => r.kind !== "callout") : selHighlightRefs };
+    const of = (f) => { const a = selHighlightRefs.filter(f); return a.length === selHighlightRefs.length ? selHighlightRefs : a; };
+    return { text: of((r) => r.kind === "callout"), measure: of((r) => r.kind === "measure"), plan: of((r) => r.kind !== "callout" && r.kind !== "measure") };
   }, [selHighlightRefs]);
   // Each selected measurement's number, as drawn: centre in feet, size on screen, so its highlight takes the number in.
   const selMeasureTags = () => {
@@ -21431,13 +21393,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (ids.size) for (const d of measureChipDraw.values()) if (ids.has(d.m.id)) out.set(d.m.id, { x: (d.c.x - o.x) / rppf, y: (d.c.y - o.y) / rppf, w: d.boxW, h: d.boxH });
     return out;
   };
-  const selHighlight = (part) => {
+  const selHighlight = (part, show) => {
     if (!selHighlightParts[part].length) return null;
     const o = f2p({ x: 0, y: 0 });
     return (
       <SelectionHighlight refs={selHighlightParts[part]} alone={multi.length < 2} model={selModel} roadCtx={selRoadCtx} isHidden={selElHidden}
-        ppf={rppf} ox={o.x} oy={o.y} tags={part === "plan" ? selMeasureTags() : null}
-        drag={drag.current?.mode === "groupMove" ? drag.current.moved || null : null} ownLine={!!elSelOutline} />
+        ppf={rppf} ox={o.x} oy={o.y} tags={part === "measure" ? selMeasureTags() : null} within={cullRect} show={show}
+        drag={drag.current?.mode === "groupMove" ? drag.current.moved || null : null} />
     );
   };
   // Total car / trailer stalls across the selected fields, via the same counters the single panel and the on-plan label use.
@@ -21843,12 +21805,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 const sw = (m.weight ?? 2), da = dashZoom(dashArray(m.dash, sw), zk); // B880 — scale the dash period with zoom too (B617 scaled only the weight)
                 // B619: NEVER recolor a markup on select — every markup keeps its own authored stroke
                 // (so a live color-picker change shows instantly instead of hiding under an accent tint);
-                // selection is cued by the blue grips / halo, plus a faint width bump. (Generalizes the
+                // selection is cued by the points (constraint #84), and its line never gets thicker. (Generalizes the
                 // B567 neutral-markup choice to the semantic markups too — encumbrance/easement.)
                 const stroke = m.stroke;
                 const nStroke = m.stroke;
-                const nsw = sw + (isSel ? 1 : 0);
-                const vsw = strokeZoom(nsw, zk); // B617: on-screen weight held constant relative to the drawing
+                const vsw = strokeZoom(sw, zk); // B617: on-screen weight held constant relative to the drawing
                 // B922/NEW-3 — a LOCKED markup can't be moved or reshaped, so it must NOT wear the
                 // four-arrow "move" cursor (that false affordance is exactly what the owner hit: a
                 // locked shape shows "move" but nothing happens). It stays selectable (click → Unlock),
@@ -21899,7 +21860,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   const gapSeg = trace.gap ? { a: f2p(trace.gap.from), b: f2p(trace.gap.to) } : null;
                   return (
                     <g key={m.id} data-markup={m.id} style={mkCursor} onPointerDown={(e) => startMoveMarkup(e, m.id)} onContextMenu={(e) => onMarkupContext(e, m.id)}>
-                      {isSel && <polygon points={ring} fill="none" stroke={SEL_BLUE} strokeWidth={2} data-export="skip" pointerEvents="none" />}
                       {/* NEW-EASE-STYLE — encumbrance shares the easement appearance model
                           (fill/stroke/fillOpacity/hatch, editable in Properties); see
                           easements.js's encumbranceStyle/ENCUMBRANCE_DEFAULT header. */}
@@ -21947,7 +21907,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     : (m.pts && m.pts.length >= 3 ? [...m.pts, m.pts[0]] : m.pts);
                   return (
                     <g key={m.id} data-markup={m.id} style={mkCursor} onPointerDown={(e) => startMoveMarkup(e, m.id)} onContextMenu={(e) => onMarkupContext(e, m.id)} onDoubleClick={(e) => onMarkupDouble(e, m.id)}>
-                      <polygon points={ring} fill={`url(#${easementPatternId(m)})`} stroke={ecol} strokeWidth={strokeZoom(isSel ? 2.4 : 1.8, zk)} strokeDasharray={proposed ? dashZoom("7 5", zk) : undefined} pointerEvents={grabsWholeBody(est) ? "all" : "stroke"} />
+                      <polygon points={ring} fill={`url(#${easementPatternId(m)})`} stroke={ecol} strokeWidth={strokeZoom(1.8, zk)} strokeDasharray={proposed ? dashZoom("7 5", zk) : undefined} pointerEvents={grabsWholeBody(est) ? "all" : "stroke"} />
                       <polygon points={ring} fill="none" stroke="rgba(0,0,0,0.001)" strokeWidth={MK_HIT_PX} strokeLinejoin="round" pointerEvents="stroke" data-export="skip" />
                       {/* centerline shown for strip easements; flat-capped strip is the polygon above */}
                       {cen.length > 1 && <polyline points={cen.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={ecol} strokeWidth={strokeZoom(0.9, zk)} strokeDasharray={dashZoom("4 3", zk)} opacity={0.7} pointerEvents="none" />}
@@ -22931,11 +22891,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   </foreignObject>
                 </g>
               )}
-              {/* What is selected, tinted blue (constraint #84): one shape round every touching site piece, each line and
-                  measurement on its own shape, locked things in grey dashes. One thing selected gets the same highlight UNDER
-                  its own outline and drag points; several get no drag points (B740). Painted under the measurements, so their
-                  numbers stay readable; the text boxes' own half (`selHighlight("text")`) sits above them. */}
+              {/* What is selected (constraint #84): points on its corners and along its long sides, no outline, and a blue tint on
+                  anything with an inside; locked things in grey points. One thing selected gets the same UNDER its drag points;
+                  several get no drag points (B740). Painted under the measurements, so their numbers stay readable; text boxes
+                  and the measurements' own points are painted above them (`selHighlight("text")`). */}
               {selHighlight("plan")}
+              {selHighlight("measure", "tint")}
               {marquee && (() => { const a = f2p(marquee.a), b = f2p(marquee.b); return <SelectionChrome x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)} w={Math.abs(b.x - a.x)} h={Math.abs(b.y - a.y)} casing={PAL.selCasing} line={PAL.selLine} fill />; })()}
               {/* persistent GROUP outline (B261): a dashed enclosing box that reads "these
                   stay together" — a pure indicator, NO resize handles (a group never scales
@@ -23478,9 +23439,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {parcelEdgeHighlight}
                 {parcelEdgeLabels}
                 {selHighlight("text")}
-                {/* B2671407 — the outline now runs THROUGH the corner/edge grips (it sits on the element's own
-                    boundary), so it paints BEFORE them: each grip stays a clean white square on top of the line. */}
-                {elSelOutline}
+                {selHighlight("measure", "points")}
                 {lotShapeNode}
                 {handleNodes}
                 {/* B945/NEW-1 — the engaged road-connect magnet: a glowing ring on the target the
@@ -25106,7 +25065,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     // field; nothing reads a city rule. One box whose label and unit follow the kind, an ends checkbox, and a readout.
                     const isl = islandSpec(pc);
                     const writeIslands = (next) => { pushHistory(); setEls((a) => a.map((x) => x.id === selEl.id ? { ...x, cfg: { ...(x.cfg || {}), islands: next || undefined } } : x)); };
-                    const nIsl = islandCountOf(stallsInfo);
+                    const planting = roadNet.parkTrims && roadNet.parkTrims.get(selEl.id) && roadNet.parkTrims.get(selEl.id).planting;   // what a road or the lot's own drives left of them
+                    const nIsl = planting ? planting.count : islandCountOf(stallsInfo);
                     /* How the aisles connect (owner 2026-12-22; lib/parkingConnect.js). A piece of a SPLIT lot sets it for every row of its run, because the run connects as one lot. */
                     const split = joinSplitFields(els, settings), runOf = split.runs.get(split.fieldOf.get(selEl.id));
                     const lot = runOf ? runOf.field : selEl, lotCfg = cfgOf(lot), lotIds = new Set(runOf ? runOf.members.map((m) => m.id) : [selEl.id]);
@@ -25114,7 +25074,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const withConnect = (list, connect) => list.map((x) => (lotIds.has(x.id) && x.type === "parking" ? { ...x, cfg: { ...(x.cfg || {}), connect } } : x));
                     const writeConnect = (patch) => { pushHistory(); const next = { ends: "none", every: 0, ...(conn || {}), ...patch }; setEls((a) => withConnect(a, next)); };
                     const lotStalls = (list) => siteMetrics(list, [], [], settings).stalls;
-                    const islSf = islandAreaOf(stallsInfo);
+                    const islSf = planting ? planting.sf : islandAreaOf(stallsInfo);
                     const g = selEl.grading || {};
                     const clsId = classifyGradeElement({ type: "parking", dockStack: null, accessible: !!g.accessible });
                     const rule = clsId ? GRADING_RULES[clsId] : null;
@@ -25167,7 +25127,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           onCross: (on) => writeConnect(withCrossAisles(conn, on, settings)),
                           onEvery: (every) => writeConnect({ every }),
                           offer: joined && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
-                            action: conn ? "Join the ends" : "Join the aisles",
+                            action: conn ? "Add end drive aisles" : "Connect the aisles",
                             now: runOf ? [...lotIds].reduce((t, id) => t + ((roadNet.stallClips && roadNet.stallClips.get(id)) || { count: 0 }).count, 0) || lotLayout.count : parkClipOf && parkClipOf.count != null ? parkClipOf.count : lotLayout.count,
                             signature: JSON.stringify([...lotIds].map((id) => els.find((x) => x.id === id)).map((x) => x && [x.id, x.cx, x.cy, x.w, x.h, x.rot, x.cfg])),
                             compute: () => lotStalls(withConnect(els, joined)) - lotStalls(els),

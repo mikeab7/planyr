@@ -79,11 +79,7 @@ describe("offsetPolygon (parcel setback ring geometry)", () => {
 });
 
 /* B848720 — outsetPolygon is offsetPolygon's mirror: it must always GROW the ring (never
- * clamp back to the source boundary the way an inward offset does), because this is what the
- * selection outline on a box-kind markup / a selected site element draws OUTSIDE the feature's
- * own boundary, so the outline can never land on the exact same path as the feature's own
- * (possibly user-recoloured) stroke. See SitePlanner.jsx SEL_OUTLINE_GAP_PX / markupHandles /
- * elSelOutline for the two call sites this exists for. */
+ * clamp back to the source boundary the way an inward offset does). */
 describe("outsetPolygon (the selection-outline halo geometry, B848720)", () => {
   it("grows a square uniformly outward by a scalar distance", () => {
     const o = outsetPolygon(SQ, 10);

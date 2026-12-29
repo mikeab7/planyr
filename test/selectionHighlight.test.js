@@ -1,8 +1,8 @@
-/* The shapes behind the blue selection highlight (constraint #84). Drawn result: e2e/selection-highlight.spec.js. */
+/* The shapes and points behind a selection (constraint #84). Drawn result: e2e/selection-highlight.spec.js. */
 // source-scan: "never exported, never catches a press" are attributes on the drawn group; e2e covers the behaviour
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { siteShapes, siteOutline, smallIds, itemShapes, itemOutline, paintSignature, selectionCountText } from "../src/workspaces/site-planner/lib/selectionHighlight.js";
+import { siteShapes, siteOutline, outlineLoops, itemShapes, itemTint, selectionPoints, paintSignature, selectionCountText } from "../src/workspaces/site-planner/lib/selectionHighlight.js";
 import { cloudScallopRing, cloudScallopPath } from "../src/workspaces/site-planner/lib/cloudGeometry.js";
 
 const loops = (d) => d.split("Z").filter(Boolean).map((s) => s.slice(1).split("L").map((p) => p.trim().split(" ").map(Number)));
@@ -63,42 +63,48 @@ describe("site pieces", () => {
     const both = siteShapes([el("r"), el("lot")], { els: [road, lot], settings: {}, roadNet }).live;
     expect(loops(siteOutline(both)).length).toBe(3);
   });
-  it("only something tiny on screen depends on the zoom", () => {
-    const shapes = siteShapes([el("b"), el("f")], { els }).live;
-    expect(smallIds(shapes, 0.5)).toBe("");
-    expect(smallIds(shapes, 0.06)).toBe("b,c,f");
-    expect(area(loops(siteOutline(shapes, { small: "f", padFt: 40 }))[1])).toBeGreaterThan(6000 * 2);
-  });
 });
 
 describe("lines, measurements, text, clouds", () => {
   const line = { id: "l", kind: "line", a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, weight: 2 };
-  it("a line becomes a capsule that is the same width on screen at every zoom", () => {
-    for (const ppf of [0.1, 1, 4]) {
-      const [, y0, , y1] = loops(itemOutline(one("markup", line, ppf), ppf)).flat().reduce(([a, c, d, e], [x, y]) => [Math.min(a, x), Math.min(c, y), Math.max(d, x), Math.max(e, y)], [1e9, 1e9, -1e9, -1e9]);
-      expect((y1 - y0) * ppf).toBeCloseTo(10, 0);
+  const dots = (s, ppf = 1, within) => selectionPoints(s.lines, ppf, within);
+  const near = (list, x, y, by = 0.01) => list.some((p) => Math.hypot(p.x - x, p.y - y) <= by);
+  it("a line has its points on its own two ends and no tint, whatever its weight", () => {
+    for (const weight of [1, 12, 40]) for (const ppf of [0.4, 1, 1.3]) {
+      const s = one("markup", { ...line, weight }, ppf), d = dots(s, ppf);
+      expect(itemTint(s, ppf)).toBe("");
+      expect([near(d, 0, 0), near(d, 100, 0), d.every((p) => p.y === 0)]).toEqual([true, true, true]);
     }
   });
-  it("a rectangle or ellipse is traced just outside its own line", () => {
-    const r = { id: "r", kind: "rect", cx: 0, cy: 0, w: 100, h: 60, weight: 2 };
-    expect(box(itemOutline(one("markup", r), 1))).toEqual([-54, -34, 54, 34]);
-    const e = area(loops(itemOutline(one("markup", { ...r, kind: "ellipse" }), 1))[0]);
-    expect(e).toBeGreaterThan(Math.PI * 50 * 30); expect(e).toBeLessThan(110 * 70 * 0.85);
+  it("a filled shape's tint reaches the outside of its line as drawn at that zoom, never further", () => {
+    const r = { id: "r", kind: "rect", cx: 0, cy: 0, w: 100, h: 60, weight: 12, fill: "#c00", fillOpacity: 1 };
+    for (const [ppf, drawn] of [[0.07, 2.4], [0.35, 12], [0.7, 24], [3.5, 42]]) {    // the drawn weight: strokeZoom(12, ppf / 0.35)
+      const [x0, y0, x1, y1] = box(itemTint(one("markup", r, ppf), ppf)), g = drawn / 2 / ppf;
+      for (const [got, want] of [[x0, -50 - g], [y0, -30 - g], [x1, 50 + g], [y1, 30 + g]]) expect(Math.abs(got - want)).toBeLessThan(1);
+    }
   });
-  it("a measurement takes in its number; a count takes in every numbered dot", () => {
-    const m = { id: "m", mode: "line", pts: [{ x: 0, y: 0 }, { x: 200, y: 0 }] };
-    const tags = new Map([["m", { x: 100, y: 0, w: 60, h: 24 }]]);
-    const l = loops(itemOutline(one("measure", m, 1, { tags }), 1));
-    expect(l.length).toBe(1);
-    expect(box(itemOutline(one("measure", m, 1, { tags }), 1)).slice(1)).toEqual([-15, 205, 15]);
-    expect(loops(itemOutline(one("measure", { id: "m", mode: "count", pts: [{ x: 0, y: 0 }, { x: 90, y: 0 }, { x: 0, y: 90 }] }), 1)).length).toBe(3);
+  it("a deed's boundary and an easement are closed shapes: points on every side, the closing one too", () => {
+    const pts = [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 400 }, { x: 0, y: 400 }];
+    for (const o of [{ id: "t", kind: "encumbrance", pts, weight: 12, fillOpacity: 0, hatch: "none" }, { id: "e", kind: "easement", type: "utility", pts, fillOpacity: 0, hatch: "none" }]) {
+      const s = one("markup", o), d = dots(s);
+      expect(s.hollow).toBe(true); expect(itemTint(s, 1)).toBe("");
+      expect(d.filter((p) => p.x === 0 && p.y > 0 && p.y < 400).length, `${o.kind}: the side back to the start`).toBeGreaterThan(0);
+      expect(d.every((p) => [0, 400].includes(p.x) || [0, 400].includes(p.y))).toBe(true);
+    }
   });
-  it("a callout takes in its arrow, bend and all", () => {
-    const c = { id: "c", text: "Hi", box: { x: 0, y: 0 }, tip: { x: 300, y: 200 }, elbow: { x: 300, y: 0 } };
-    const d = itemOutline(one("callout", c), 1);
-    expect(loops(d).length).toBe(1);
-    expect(box(d)[2]).toBeGreaterThanOrEqual(300); expect(box(d)[3]).toBeGreaterThanOrEqual(200);
-    expect(box(itemOutline(one("callout", { ...c, noLeader: true }), 1))[3]).toBeLessThan(100);
+  it("a measurement tints its number and has points on its corners only; a count has four round each number", () => {
+    const m = { id: "m", mode: "line", pts: [{ x: 0, y: 0 }, { x: 900, y: 0 }] }, tags = new Map([["m", { x: 450, y: 0, w: 60, h: 24 }]]);
+    const s = one("measure", m, 1, { tags });
+    expect(box(itemTint(s, 1))).toEqual([417, -15, 483, 15]);
+    expect(dots(s)).toEqual([{ x: 0, y: 0 }, { x: 900, y: 0 }]);
+    const c = one("measure", { id: "m", mode: "count", pts: [{ x: 0, y: 0 }, { x: 90, y: 0 }, { x: 0, y: 90 }] });
+    expect([dots(c).length, loops(itemTint(c, 1)).length]).toEqual([12, 3]);
+  });
+  it("a text box is tinted, its arrow is not, and the arrow has a point at its head and its bend", () => {
+    const c = { id: "c", text: "Hi", box: { x: 0, y: 0 }, tip: { x: 300, y: 200 }, elbow: { x: 300, y: 0 } }, s = one("callout", c), d = dots(s);
+    expect(box(itemTint(s, 1))[2]).toBeLessThan(150);
+    expect([near(d, 300, 200), near(d, 300, 0)]).toEqual([true, true]);
+    expect(dots(one("callout", { ...c, noLeader: true })).every((p) => p.x < 150)).toBe(true);
   });
   it("a cloud's ring follows the very scallops the cloud draws", () => {
     for (const pts of [[{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 60 }, { x: 0, y: 60 }], [{ x: 0, y: 60 }, { x: 100, y: 60 }, { x: 100, y: 0 }, { x: 0, y: 0 }]]) {
@@ -124,6 +130,50 @@ describe("lines, measurements, text, clouds", () => {
   it("a locked thing is marked as staying put", () => {
     expect(one("markup", { ...line, locked: true }).held).toBe(true);
     expect(one("markup", line).held).toBe(false);
+    const r = { id: "r", kind: "rect", cx: 0, cy: 0, w: 100, h: 60, fill: "#c00", fillOpacity: 1 };
+    expect([itemTint(one("markup", r), 1) !== "", itemTint(one("markup", { ...r, locked: true }), 1)]).toEqual([true, ""]);
+  });
+});
+
+describe("where the points go", () => {
+  const sq = (r) => [{ x: 0, y: 0 }, { x: r, y: 0 }, { x: r, y: r }, { x: 0, y: r }];
+  const at = (pts, ppf, more = {}, within) => selectionPoints([{ pts, closed: true, ...more }], ppf, within);
+  it("corners always, and more along a side as it gets longer on screen", () => {
+    expect(at(sq(100), 1).length).toBe(4);
+    expect(at(sq(200), 1).length).toBe(8);
+    expect(at(sq(500), 1).length).toBe(4 + 4 * 3);
+    expect(at(sq(500), 1, { ends: true }).length).toBe(4);
+  });
+  it("zooming in adds points and never moves one", () => {
+    let last = at(sq(500), 0.2);
+    for (const ppf of [0.4, 0.8, 1.6, 3.2]) {
+      const now = at(sq(500), ppf);
+      expect(now.length).toBeGreaterThanOrEqual(last.length);
+      for (const p of last) expect(now.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 0.01)).toBe(true);
+      last = now;
+    }
+  });
+  it("never crowds: tiny on screen is one point, and two points of a shape keep their distance", () => {
+    expect(at(sq(100), 0.05).length).toBe(1);
+    const saw = Array.from({ length: 200 }, (_, i) => ({ x: i * 5, y: i % 2 ? 5 : 0 })), d = selectionPoints([{ pts: saw, closed: false }], 1);
+    for (let i = 0; i < d.length; i++) for (let j = i + 1; j < d.length; j++) expect(Math.hypot(d[i].x - d[j].x, d[i].y - d[j].y)).toBeGreaterThanOrEqual(26);
+    expect(d.some((p) => p.x === 0) && d.some((p) => p.x === 995)).toBe(true);
+  });
+  it("a curve is one side, evenly spaced; an oval has eight", () => {
+    const bend = Array.from({ length: 41 }, (_, i) => ({ x: 400 * Math.sin((i / 40) * 1.5), y: 400 * (1 - Math.cos((i / 40) * 1.5)) }));
+    expect(selectionPoints([{ pts: bend, closed: false }], 1).length).toBe(2 + 7);
+    const oval = Array.from({ length: 48 }, (_, i) => ({ x: 100 * Math.cos((i / 24) * Math.PI), y: 60 * Math.sin((i / 24) * Math.PI) }));
+    expect(at(oval, 1).length).toBe(8);
+  });
+  it("a deep zoom only makes the points near the view", () => {
+    const within = { minX: -100, minY: -100, maxX: 300, maxY: 300 }, all = at(sq(5000), 5), some = at(sq(5000), 5, {}, within);
+    expect(all.length).toBeGreaterThan(500);
+    expect(some.length).toBeGreaterThan(5); expect(some.length).toBeLessThan(60);
+  });
+  it("reads a site outline back, holes and all, and shrugs off nothing", () => {
+    const ring = outlineLoops(siteOutline([{ id: "a", rings: [sq(100)], holes: [sq(50).map((p) => ({ x: p.x + 25, y: p.y + 25 }))] }]));
+    expect(ring.map((l) => l.pts.length)).toEqual([4, 4]);
+    expect([outlineLoops(""), selectionPoints([], 1), selectionPoints([{ pts: [] }], 1)]).toEqual([[], [], []]);
   });
 });
 

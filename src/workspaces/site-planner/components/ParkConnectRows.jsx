@@ -24,8 +24,8 @@ function ConnectOffer({ now, signature, action, compute, onApply }) {
   if (next == null || next === 0) return null;
   return (
     <div data-testid="park-connect-offer" style={{ ...small, display: "flex", justifyContent: "space-between", gap: SPACE.md }}>
-      <span>{f0(now)} stalls now, <b style={{ color: "var(--text-primary)" }}>{f0(now + next)}</b> joined</span>
-      <button type="button" data-testid="park-connect-apply" style={linkBtn} title="Join the aisles at both ends, with a cross aisle where the rows run long" onClick={onApply}>{action}</button>
+      <span>{f0(now)} stalls now, <b style={{ color: "var(--text-primary)" }}>{f0(now + next)}</b> with them</span>
+      <button type="button" data-testid="park-connect-apply" style={linkBtn} title="Add a drive aisle across both ends of the rows, so no aisle dead-ends, and a cross aisle where the rows run long" onClick={onApply}>{action}</button>
     </div>
   );
 }
@@ -35,7 +35,7 @@ export function ParkConnectRows({ ends, every, disabled, note, offer, onEnds, on
     <>
       <Row name="Row ends" testid="row-ends" title="What sits at the two ends of the rows">
         <select data-testid="park-row-ends" aria-label="Row ends" disabled={disabled} style={{ ...ROAD_SELECT_STYLE, width: WIDE_W, flex: "0 0 auto" }} value={ends} onChange={(e) => onEnds(e.target.value)}>
-          <option value="drive">Drive across</option>
+          <option value="drive">Drive aisle</option>
           <option value="backout">Back-out space</option>
           <option value="none">Stalls to the edge</option>
         </select>

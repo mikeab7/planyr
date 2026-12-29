@@ -19,7 +19,7 @@
  * Pure. `connectLayout` is called by `siteGeometry.carStalls` itself, so the drawing, the count, the Yield total, the PDF and the road trims read one answer; the
  * paving, planting and centre lines come from `parkingRoadTrim.js`. Slots carry their own x here (`b.slots`), because a drive is not a whole number of stalls.
  * Tests: test/parkingConnect.test.js. */
-import { islandSpec, islandSlotSet } from "./parkingIslands.js";
+import { islandSpec, islandSlotSet, islandStarts } from "./parkingIslands.js";
 
 export const CROSS_EVERY_DEFAULT_FT = 400;
 export const CROSS_EVERY_MIN_FT = 60;
@@ -110,7 +110,7 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
    * the lot has nothing planted to take it. */
   const inPads = ends !== "drive" && !capped, inIslands = !inPads && capped;
   const nDrives = (ends === "drive" ? 2 : 0) + mids;
-  const pad = p.endW + (inPads ? p.slack / 2 : 0), grow = inIslands ? p.slack / 2 : 0, driveW = A + (!inPads && !inIslands ? p.slack / nDrives : 0);
+  const pad = p.endW + (inPads ? p.slack / 2 : 0), extra = inIslands ? p.slack / groups : 0, driveW = A + (!inPads && !inIslands ? p.slack / nDrives : 0);
   const sizes = Array.from({ length: groups }, (_, i) => Math.floor(((i + 1) * cols) / groups) - Math.floor((i * cols) / groups));
   /* the zones along the row, in order: what every row looks like, and what an outer row does where a drive passes */
   const zones = [];
@@ -118,7 +118,7 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
   const put = (kind, width, extra) => { zones.push({ kind, x0: x, x1: x + width, ...extra }); x += width; };
   if (ends === "drive") put("drive", driveW, { end: 0 }); else if (inPads && pad > EPS) put("pad", pad);
   sizes.forEach((n, i) => {
-    put("group", n * pitch + (i === 0 ? grow : 0) + (i === groups - 1 ? grow : 0), { n, i });
+    put("group", n * pitch + extra, { n, i });
     if (i < mids) put("drive", driveW, { end: null });
   });
   if (ends === "drive") put("drive", w - x, { end: 1 }); else if (inPads && w - x > EPS) put("pad", w - x);
@@ -129,10 +129,23 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
    * And obviously that should get factored into the island requirement and reduce it"). With islands on, a lot looped at both ends lays them out as if "Island at each row
    * end" were ticked, so they count toward the setting; otherwise only the stall against the drive is planted. */
   const looped = ends === "drive", spec1 = isl && looped ? { ...isl, ends: true } : isl;
-  const slotsIn = (n) => {
-    if (!isl) return new Set();
-    const share = isl.kind === "perRow" ? { ...spec1, value: Math.max(spec1.ends ? 2 : 0, Math.round(isl.value / groups)) } : spec1;   // "per row" stays per row, not per group
-    return islandSlotSet(n, share, isl.width * pitch * rowDepth * bands.length, (w * h * n) / cols);
+  const colArea = isl ? isl.width * pitch * rowDepth * bands.length : 0;
+  /* a stretch between two drives has its own ends: an island wherever it meets a drive (and at the lot's edge when row-end islands are on), the rest even between them */
+  const slotsIn = (n, l, r) => {
+    if (!isl) return new Set([...(l ? [0] : []), ...(r ? [n - 1] : [])]);
+    const sides = { l: l || spec1.ends, r: r || spec1.ends }, nEnds = (sides.l ? 1 : 0) + (sides.r ? 1 : 0);
+    const share = isl.kind === "perRow" ? { ...spec1, value: Math.max(nEnds, Math.round(isl.value / groups)) } : spec1;   // "per row" stays per row, not per group
+    return islandSlotSet(n, share, colArea, (w * h * n) / cols, sides);
+  };
+  /* An OUTER row is not cut by the cross aisles, so it is one stretch from end to end. A planted corner IS its end island (owner, 2026-12-29: "why do those north
+   * islands take up 2 spaces?"), so no second one is put beside it. */
+  const plantOuter = (slots) => {
+    if (!isl) return;
+    const open = slots.flatMap((q, k) => (q.kind === "stall" ? [k] : [])), n = open.length, W = isl.width;
+    if (!n) return;
+    const capped0 = slots[0].corner, area = w * h;
+    const starts = capped0 ? islandStarts(n + 2 * W, { ...isl, ends: true }, colArea, area).map((k) => k - W).filter((k) => k >= 0 && k < n) : islandStarts(n, spec1, colArea, area);
+    for (const k of starts) for (let j = 0; j < W && k + j < n; j++) slots[open[k + j]].kind = "island";
   };
   let count = 0;
   bands.forEach((b) => {
@@ -148,15 +161,15 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
         for (let j = 0; j < m; j++) slots.push({ x0: z.x0 + j * pw, x1: z.x0 + (j + 1) * pw, kind: "stall" });
         continue;
       }
-      const planted = slotsIn(z.n);
-      if (inner && zones[i - 1]?.kind === "drive") planted.add(0);
-      if (inner && zones[i + 1]?.kind === "drive") planted.add(z.n - 1);
+      const planted = inner ? slotsIn(z.n, zones[i - 1]?.kind === "drive", zones[i + 1]?.kind === "drive") : new Set();
+      for (let k = 0; k < z.n; k++) slots.push({ zone: z, kind: planted.has(k) ? "island" : "stall" });
+    }
+    if (!inner) plantOuter(slots);
+    /* the leftover under one stall is shared by the stretch's islands, so no single island reads as two stalls deep; a stretch with none shares it among its stalls */
+    for (const z of zones) {
+      const mine = slots.filter((q) => q.zone === z), beds = mine.filter((q) => q.kind === "island").length;
       let at = z.x0;
-      for (let k = 0; k < z.n; k++) {
-        const wide = pitch + (k === 0 && z.i === 0 ? grow : 0) + (k === z.n - 1 && z.i === groups - 1 ? grow : 0);
-        slots.push({ x0: at, x1: at + wide, kind: planted.has(k) ? "island" : "stall" });
-        at += wide;
-      }
+      for (const q of mine) { q.x0 = at; at += pitch + (beds ? (q.kind === "island" ? extra / beds : 0) : extra / mine.length); q.x1 = at; delete q.zone; }
     }
     /* a piece of a split lot that was slid or shortened has no stall past its own ends; the lot's drives still pass there */
     if (b.ext) for (const q of slots) if (q.kind !== "cross" && (q.x0 < b.ext[0] - 0.5 || q.x1 > b.ext[1] + 0.5)) q.kind = "void";

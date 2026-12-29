@@ -1,5 +1,5 @@
 /* Owner 2026-12-22: a bump-out "should match the rest of the building in terms of its outline, and it should look more seamless. I don't know why it's
- * casting a shadow on the building." The building and its bump-outs are ONE drawn outline; adding, resizing the building, undoing and deleting keep it so,
+ * casting a shadow on the building." 2026-12-29: "you've even eliminated the column line", so the column line across each opening is counted too. The building and its bump-outs are ONE drawn outline; adding, resizing the building, undoing and deleting keep it so,
  * and the bump-out is still its own thing to click. Pixels, zooms and both PDF kinds: ui-audit/verify-bump-out-seamless.mjs.
  * Run: BASE_URL=http://localhost:4173 npx playwright test e2e/bump-out-seamless.spec.js --project=chromium --no-deps */
 import { test, expect } from "@playwright/test";
@@ -12,7 +12,7 @@ const plan = (page) => page.evaluate(() => {
 });
 const drawn = (page) => page.evaluate(() => {
   const u = [...document.querySelectorAll('[data-testid="building-union"]')], b = [...document.querySelectorAll("[data-bump-paint]")];
-  return { corners: u.map((p) => p.getAttribute("d").split("L").length), bumps: b.length,
+  return { corners: u.map((p) => p.getAttribute("d").split("L").length), bumps: b.length, columnLines: document.querySelectorAll('[data-testid="bump-seam-line"]').length,
     ownInk: b.filter((r) => r.getAttribute("fill") !== "none" || r.getAttribute("stroke") !== "none" || r.closest("[data-el-id]").hasAttribute("filter")).length };
 });
 
@@ -29,7 +29,7 @@ for (const deg of [0, 33, 270]) test(`rot ${deg} · a building and its bump-outs
   await page.mouse.dblclick(box.x + 410, box.y + 330);
   await expect(page.getByTestId("building-header")).toBeVisible();
   if (deg) { const f = page.getByLabel("Rotation in degrees"); await f.fill(String(deg)); await f.press("Enter"); }
-  expect(await drawn(page)).toEqual({ corners: [], bumps: 0, ownInk: 0 });
+  expect(await drawn(page)).toEqual({ corners: [], bumps: 0, columnLines: 0, ownInk: 0 });
   // every corner in turn: one more notch in the ONE outline each time
   const n = await page.getByTestId("picker-corner-add").count();
   expect(n).toBeGreaterThan(1);
@@ -39,6 +39,7 @@ for (const deg of [0, 33, 270]) test(`rot ${deg} · a building and its bump-outs
     await expect.poll(async () => (await drawn(page)).bumps).toBe(i + 1);
     want.push(await drawn(page));
     expect(want[i].corners).toEqual([4 + 2 * (i + 1)]);
+    expect(want[i].columnLines, "the column line stays where each bump-out joins the building").toBe(i + 1);
     expect(want[i].ownInk, "a bump-out draws no outline, fill or shadow of its own").toBe(0);
   }
   const len = page.getByLabel(/^Length/).first();
