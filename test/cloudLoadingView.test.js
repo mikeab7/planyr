@@ -1,3 +1,4 @@
+// source-scan: wiring pin only — the overlay JSX and the pre-remount flush live in a component that cannot render in node; the rule itself (loadingNoticeKind) is tested as a pure function.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { loadingNoticeKind } from "../src/workspaces/site-planner/lib/cloudLoadingView.js";
