@@ -20,6 +20,8 @@ What is built:
   road the lot grew OVER is cut back to the edge however far that is. A road meets the PAVEMENT, which the setback may hold back from the outline (`pavedEdgeOf`).
 - **Split rows** keep the whole lot's outline, so splitting changes no stall. A split lot has no points; Reshape on any row or aisle makes one lot of them first and
   says so.
+- **While it is selected** its real points are the only squares on it, joined by a thin dashed guide. The guide is not a selection outline (#84 has none): pressing it adds
+  a point, and at a road the pavement stops short of it, so without it the points float in the grass beside look-alike marks on the paving.
 - **Attached to a building:** no point crosses the wall and at least one stays on it (the along-the-wall heal reads the rectangle).
 - **A free-drawn car lot** is now laid out for real, rows along its longest side. One saved before this keeps its estimate and offers "Lay out stalls".
 - A drag costs no layout: components/LotShapeHandles.jsx keeps the moving outline to itself and asks the plan once, on release (NO-PER-MOVE-WORK).

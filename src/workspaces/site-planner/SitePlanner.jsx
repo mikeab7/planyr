@@ -22895,7 +22895,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   anything with an inside; locked things in grey points. One thing selected gets the same UNDER its drag points;
                   several get no drag points (B740). Painted under the measurements, so their numbers stay readable; text boxes
                   and the measurements' own points are painted above them (`selHighlight("text")`). */}
-              {selHighlight("plan")}
+              {selHighlight("plan", lotShapeNode ? "tint" : undefined)}{/* a shaped lot shows its own drag points, so no look-alike marks beside them */}
               {selHighlight("measure", "tint")}
               {marquee && (() => { const a = f2p(marquee.a), b = f2p(marquee.b); return <SelectionChrome x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)} w={Math.abs(b.x - a.x)} h={Math.abs(b.y - a.y)} casing={PAL.selCasing} line={PAL.selLine} fill />; })()}
               {/* persistent GROUP outline (B261): a dashed enclosing box that reads "these

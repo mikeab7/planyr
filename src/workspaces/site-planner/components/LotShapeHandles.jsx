@@ -64,6 +64,8 @@ export function LotShapeHandles({ el, pts, line, f2p, p2f, snapPt, ppf, selected
   return (
     <g data-export="skip" data-testid="lot-shape-handles">
       {live && <polygon data-testid="lot-shape-live" points={px.map((p) => `${p.x},${p.y}`).join(" ")} fill={SEL_BLUE} fillOpacity={0.08} stroke={SEL_BLUE} strokeWidth={1.75} strokeDasharray="7 4" pointerEvents="none" />}
+      {/* the outline is something to press (it adds a point) and the pavement stops short of it at a road, so it has to be seen: a thin dashed guide */}
+      {!live && <polygon data-testid="lot-shape-guide" points={px.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={1} strokeDasharray="5 4" pointerEvents="none" />}
       {/* the edges and points keep the keys they had when the press began, so the one that holds the pointer is never unmounted mid-drag */}
       {pts.map((p, i) => { const a = f2p(toWorld(el, p)), b = f2p(toWorld(el, pts[(i + 1) % pts.length])); return (
         <line key={`e${i}`} data-testid={`lot-shape-edge-${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={EDGE_HIT} pointerEvents="stroke" style={{ cursor: "copy" }}

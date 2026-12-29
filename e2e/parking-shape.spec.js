@@ -37,6 +37,8 @@ test("reshape from the menu, drag a corner, add and remove a point, undo, reset"
   await lotEl(page).click({ button: "right", force: true });
   await page.getByTestId("el-menu-reshape-lot").click();
   await expect(pts(page)).toHaveCount(4);
+  await expect(page.getByTestId("lot-shape-guide")).toHaveCount(1);
+  await expect(page.locator('[data-sel-part="points"]')).toHaveCount(0);   // no look-alike marks beside the real points
   const full = await total(page);
   await drag(page, 3, 0, -110);
   await expect.poll(() => total(page)).toBeLessThan(full);
