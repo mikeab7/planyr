@@ -36,7 +36,7 @@ import { roundKey, queryFor, fromElement } from "../src/workspaces/food/lib/over
 import { RATING_COLORS, RATING_TEXT, colorForRating, textColorForRating } from "../src/workspaces/food/lib/ratingColor.js";
 import { formatCategory, formatAddress, formatCityFromAddress } from "../src/workspaces/food/lib/formatPlace.js";
 import { computeVisitAggregates, orderAgainEntries } from "../src/workspaces/food/lib/visitAggregates.js";
-import { visitRowLabel, visitsToShow, headerSubline, nextPriceLevel } from "../src/workspaces/food/lib/restaurantPanel.js";
+import { visitRowLabel, visitsToShow, headerSubline } from "../src/workspaces/food/lib/restaurantPanel.js";
 import { formatCuisine } from "../src/workspaces/food/lib/formatPlace.js";
 import { formatVisitDate, formatRelativeDate, formatMonthYear } from "../src/workspaces/food/lib/dateFormat.js";
 import { preferAppleMaps, directionsUrl } from "../src/workspaces/food/lib/directions.js";
@@ -2432,7 +2432,7 @@ describe("VisitPanel — edit a past visit: reuses VisitForm, opens via card tap
 
 describe("VisitPanel — Header (block 1): wrapping name, category · city, a tappable directions link, a circular close button", () => {
   const panel = src("components/VisitPanel.jsx");
-  const headerBlock = panel.slice(panel.indexOf("function PriceLevelControl"), panel.indexOf("/* Score pills"));
+  const headerBlock = panel.slice(panel.indexOf("function PanelHeader"), panel.indexOf("/* Score pills"));
 
   it("the name wraps rather than truncates — no text-overflow:ellipsis / white-space:nowrap on it", () => {
     expect(headerBlock).not.toMatch(/textOverflow:\s*"ellipsis"/);
@@ -2440,9 +2440,9 @@ describe("VisitPanel — Header (block 1): wrapping name, category · city, a ta
     expect(headerBlock).toMatch(/overflowWrap:\s*"anywhere"/);
   });
 
-  it("line 2 is '<cuisine> · <city>' (restaurantPanel.headerSubline, the word Restaurant dropped) followed by the price-level control; the text is omitted when both are absent (a manual pin has neither)", () => {
+  it("line 2 is '<cuisine> · <city>' (restaurantPanel.headerSubline, the word Restaurant dropped) with no price level after it (removed 2026-12-29); the text is omitted when absent (a manual pin has neither)", () => {
     expect(headerBlock).toMatch(/const subline = headerSubline\(\{ cuisine: formatCuisine\(category\), city \}\);/);
-    expect(headerBlock).toMatch(/\{subline && <span>\{subline\}<\/span>\}/);
+    expect(headerBlock).toMatch(/\{subline && \(/);
     expect(headerSubline({ cuisine: "Japanese", city: "Houston" })).toBe("Japanese · Houston");
     expect(headerSubline({ cuisine: null, city: null })).toBe("");
     expect(formatCuisine("japanese_restaurant")).toBe("Japanese");
@@ -2457,15 +2457,8 @@ describe("VisitPanel — Header (block 1): wrapping name, category · city, a ta
     expect(addr).toMatch(/\{formattedAddress\} · <span[^>]*>Directions<\/span>/);
   });
 
-  it("the price level is four $ buttons (filled dark up to the level, the rest light grey; all grey when unset), tapping the current level clears it (restaurantPanel.nextPriceLevel)", () => {
-    expect(headerBlock).toMatch(/function PriceLevelControl/);
-    expect(headerBlock).toMatch(/PRICE_LEVELS\.map\(/);
-    expect(headerBlock).toMatch(/onChange\(nextPriceLevel\(set \? level : null, n\)\)/);
-    expect(headerBlock).toMatch(/color: filled \? "var\(--text-primary\)" : "var\(--text-tertiary\)"/);
-    expect(nextPriceLevel(null, 2)).toBe(2);
-    expect(nextPriceLevel(2, 3)).toBe(3);
-    expect(nextPriceLevel(3, 3)).toBe(null);
-    expect(nextPriceLevel(3, 9)).toBe(3);
+  it("no price level control exists any more (B2671470)", () => {
+    expect(panel).not.toMatch(/PriceLevelControl|PRICE_LEVELS|nextPriceLevel/);
   });
 
   it("the address is a tappable link that opens directions, only rendered when both an address AND coordinates exist", () => {

@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  formatRating, nextPriceLevel, priceLevelText, PRICE_LEVELS, headerSubline, dishSectionOf, dishSections, dishSubline,
+  formatRating, headerSubline, dishSectionOf, dishSections, dishSubline,
   visitRowLabel, visitsToShow, VISITS_SHOWN, dishHistoryEntries,
 } from "../src/workspaces/food/lib/restaurantPanel.js";
 import { formatScore, dishRowsForTable } from "../src/workspaces/food/lib/dishAggregates.js";
@@ -40,16 +40,7 @@ describe("one number, one precision — formatRating IS formatScore", () => {
   });
 });
 
-describe("price level — $ to $$$$, one per restaurant, tap the current one to clear", () => {
-  it("sets, changes, clears, ignores nonsense", () => {
-    expect(PRICE_LEVELS).toEqual([1, 2, 3, 4]);
-    expect(nextPriceLevel(null, 3)).toBe(3);
-    expect(nextPriceLevel(3, 2)).toBe(2);
-    expect(nextPriceLevel(2, 2)).toBe(null);
-    expect(nextPriceLevel(2, 7)).toBe(2);
-    expect(priceLevelText(3)).toBe("$$$");
-    expect(priceLevelText(null)).toBe("");
-  });
+describe("price level — hidden, stored column kept (B2671470)", () => {
   it("lives in food_place_prefs (owner-only RLS, 1-4 check, one row per restaurant), declared like every personal food column", () => {
     const sql = readFileSync(join(FOOD, "db/food_place_prefs.sql"), "utf8");
     expect(sql).toMatch(/price_level\s+smallint/);
@@ -69,14 +60,9 @@ describe("price level — $ to $$$$, one per restaurant, tap the current one to 
     expect(fn).toMatch(/\.update\(patch\)\.eq\("id", existing\.id\)/);
     expect(fn).toMatch(/\.insert\(\{ \.\.\.identity, \.\.\.patch, user_id: uid \}\)/);
   });
-  it("FoodApp writes it optimistically and REVERTS + says so on a failed write (LOUD-FAILURE)", () => {
-    const app = read("FoodApp.jsx");
-    expect(app).toMatch(/if \(err\) \{ setPlacePrefs\(before\); setError\(err\.message \|\| "Couldn't save the price level\."\); return false; \}/);
-    expect(app).toMatch(/onSetPriceLevel=\{accountActive && selectedPrefIdentity \? setPriceLevel : undefined\}/);
-  });
 });
 
-describe("header line 2 — '<cuisine> · <city>' then the price control", () => {
+describe("header line 2 — '<cuisine> · <city>'", () => {
   it("drops the word Restaurant from the category, keeps a bare 'restaurant'", () => {
     expect(formatCuisine("japanese_restaurant")).toBe("Japanese");
     expect(formatCuisine("bar_and_grill_restaurant")).toBe("Bar and Grill");
@@ -158,11 +144,11 @@ describe("the removed controls stay removed (source sweep)", () => {
       expect(dishes, String(bad)).not.toMatch(bad);
     }
   });
-  it("the header: name + plain CloseX on ONE line, cuisine · city · price control, grey address ending in Directions", () => {
+  it("the header: name + plain CloseX on ONE line, cuisine · city, grey address ending in Directions", () => {
     const hdr = panel.slice(panel.indexOf("function PanelHeader"), panel.indexOf("/* Score pills"));
     expect(hdr).toMatch(/justifyContent: "space-between", alignItems: manualNameEditable \? "center" : "flex-start"/); // NEW-2 (2026-10-23): the ✕ rides the title's FIRST line; the manual-pin name input keeps centring
     expect(hdr).toMatch(/<CloseX onClick=\{onClose\} label="Close" testId="food-panel-close" style=\{\{ margin: "-10px -8px -10px 0" \}\} \/>/); // the 44-square target overhangs the name row
-    expect(hdr).toMatch(/<PriceLevelControl level=\{priceLevel\} onChange=\{onSetPriceLevel\} \/>/);
+    expect(hdr).not.toMatch(/PriceLevelControl/);
     expect(hdr).toMatch(/· <span style=\{\{ fontWeight: 700 \}\}>Directions<\/span>/);
   });
   it("Log a visit is the LAST thing in the body and sticky — on every layout (no landscape-only placement left)", () => {

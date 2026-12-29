@@ -14,7 +14,7 @@ import { Row, Head, Box, ParkingStats, SetbackRow, PANEL_VALUE_W, unitStyle, lin
  *
  *   Stalls · Area · Rows (shared ParkingStats; Rows is the − n + counter, so there is no "Stall rows" line below) ·
  *   STALLS (Stall depth, Stall width, Drive aisle, Setback from road, the near-edge Stalls | Aisle switch, Islands) · OVERALL (Length,
- *   Width, Rotation, with ° OUTSIDE the box like ft) · GRADE (folded, Slope) · APPEARANCE · Pin / Split rows / Delete.
+ *   Width, Rotation, with ° OUTSIDE the box like ft) · GRADE (folded, Slope) · APPEARANCE · Pin / Reshape (or Reset to rectangle) / Split rows / Delete.
  *
  * Gone on purpose: the "Module" line, the "Stall rows" line, the basis line + "Standards ↗" (a ⚙ beside ✕ replaces
  * it), the "Standards → Colors" line, the ADA tick and Pad elevation (owner, 2026-11-24, "only Slope makes sense";
@@ -129,6 +129,9 @@ export function CarParkingPanel({ stats, stalls, nearEdge, islands, connect, set
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, marginTop: SPACE.xl, paddingTop: SPACE.lg, borderTop: "1px solid var(--border-default)" }}>
         <button type="button" data-testid="park-pin" aria-pressed={footer.pinned} onClick={footer.onPin} style={btn(false)} title="Pin in place: prevents accidental moves and edits">{footer.pinned ? "📌 Unpin" : "📌 Pin"}</button>
+        {footer.shaped
+          ? footer.onResetShape && <button type="button" data-testid="park-reset-shape" onClick={footer.onResetShape} style={btn(false)} title="Discard the shape and go back to a rectangle">Reset to rectangle</button>
+          : footer.onReshape && <button type="button" data-testid="park-reshape" onClick={footer.onReshape} style={btn(false)} title="Shape this lot with points you drag on the plan; its rows stay square">Reshape</button>}
         {footer.onSplit && <button type="button" data-testid="split-parking" onClick={footer.onSplit} style={btn(false)} title="Explode this lot into its individual stall rows and drive aisles">Split rows</button>}
         <button type="button" data-testid="park-delete" onClick={footer.onDelete} style={btn(true)}>Delete element</button>
       </div>

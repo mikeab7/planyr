@@ -48,6 +48,7 @@ import { islandsForRun, sharedEvenStarts } from "./parkingIslands.js";
 import { carStalls, trailerStalls, roadDenseCenterline } from "./siteGeometry.js";
 import { roadSurfaceRing } from "./roadNetwork.js";
 import { designatedRowFt, rowMarginFt } from "./roadCrossSection.js";
+import { slantOf, freeSides, distOutside } from "./lotShape.js";
 
 export const TRIM_CUT_FRACTION = 0.15;    // a road "cuts" a field once it covers more than this of some stall (the old through-road removal rule)
 export const TRIM_TOUCH_FRACTION = 0.02;  // once it cuts, a stall it covers more than this of is dropped (whole stalls only)
@@ -343,30 +344,29 @@ function aisleRunsOf(lay, w, openRings, crosses) {
  * Returns null when no road cuts the field (the field is untouched), else
  *   { roadIds, removed:[{band,k}], crosses:[{x0,x1}], lot:[ring], paved:[ring], islands:[ring], lines:[[a,b]], bufferPaths, pavedArea, lotArea } — rings in LOCAL feet.
  */
-export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings) {
+export function roadTrimOf(el, settings, roads, stripOf, rowOf, openings, entries) {
   /* ⛔ B2671462 — ASKED TWICE PER EDIT, ANSWERED ONCE. The drawing (roadNetBuild) and the Yield count (siteMetrics) both read this, each with its own closures, and
    * while a building (and the lot attached to it) was dragged each paid the whole ~100 ms trim every pointer move. The answer is a function of the field, the settings
    * and the road RINGS the trim actually looks at; so it is remembered per field object (the planner replaces objects wholesale, never mutates them) and per
    * settings object, keyed on a hash of those rings, so a neighbour road that moved, or any value that changed, is a new question, never a stale answer. */
-  if (!el || typeof el !== "object" || !stripOf) return roadTrimCompute(el, settings, roads, stripOf, rowOf, openings);
+  if (!el || typeof el !== "object" || !stripOf) return roadTrimCompute(el, settings, roads, stripOf, rowOf, openings, entries);
   const sMemo = new Map(), rMemo = new Map();
   const so = (r) => { if (!sMemo.has(r)) sMemo.set(r, stripOf(r)); return sMemo.get(r); };
   const ro = rowOf ? (r) => { if (!rMemo.has(r)) rMemo.set(r, rowOf(r)); return rMemo.get(r); } : rowOf;
-  const f = fieldFrame(el), w = el.w, h = el.h;
+  const f = fieldFrame(el), nearEnd = nearLot(el);
   const parts = [];
   for (const r of roads || []) {                                            // the same roads the trim itself considers (see roadTrimCompute)
     if (!r || r.type !== "road" || !Array.isArray(r.pts) || r.pts.length < 2 || r.attachedTo) continue;
     const a = f.toLocal(r.pts[0]), b = f.toLocal(r.pts[r.pts.length - 1]);
-    const nearP = (l) => l.x > -END_SNAP_FT && l.x < w + END_SNAP_FT && l.y > -END_SNAP_FT && l.y < h + END_SNAP_FT;
-    if (nearP(a) || nearP(b)) continue;
+    if (nearEnd(a) || nearEnd(b)) continue;
     parts.push(r.id, ringsSig(so(r)), ro ? ringsSig(ro(r)) : "-", r.parkSetbackFt == null ? "" : r.parkSetbackFt);
   }
-  parts.push(ringsSig(openings && openings.length ? openings.flat() : []), openings ? openings.length : 0);
+  parts.push(ringsSig(openings && openings.length ? openings.flat() : []), openings ? openings.length : 0, entries && entries.length ? JSON.stringify(entries) : "");
   const sig = parts.join("|");
   let slot = trimMemo.get(el);
   if (!slot || slot.settings !== settings) { slot = { settings, byRoads: new Map() }; trimMemo.set(el, slot); }
   if (slot.byRoads.has(sig)) return slot.byRoads.get(sig);
-  const out = roadTrimCompute(el, settings, roads, so, ro, openings);
+  const out = roadTrimCompute(el, settings, roads, so, ro, openings, entries);
   if (slot.byRoads.size >= 4) slot.byRoads.clear();
   slot.byRoads.set(sig, out);
   return out;
@@ -380,11 +380,94 @@ function ringsSig(rings) {
   if (Array.isArray(rings[0])) for (const ring of rings) walk(ring); else walk(rings);
   return `${n}:${a >>> 0}:${b >>> 0}`;
 }
-function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings) {
+/** is a point (the lot's own feet) on the lot or within a road end's snap of it? A shaped lot answers by its outline, not by the rectangle round it. */
+function nearLot(el) {
+  const shape = slantOf(el), w = el.w, h = el.h, E = END_SNAP_FT;
+  return (l) => l.x > -E && l.x < w + E && l.y > -E && l.y < h + E && (!shape || distOutside(l, shape) < E);
+}
+/* THE LOT'S OWN SHAPE AS KEEP-OUT (owner pick B, 2026-12-29; lib/lotShape.js). Everything beyond a slanted side is closed ground, exactly as if a road ran there, so
+ * the drive along the edge, the islands and the reachability rules below apply to it unchanged. A side that lies on the lot's rectangle closes nothing: the rows and
+ * drives there are the rectangle's own. Each free side gives a deep quad outward (run on past a corner it shares with a side on the rectangle), and the wedge
+ * outside a corner between two free sides. */
+export function shapeKeepOut(el) {
+  const whole = slantOf(el), w = el.w, h = el.h;
+  if (!whole) return [];
+  const solid = (r) => { const q = toPath(r); if (!ClipperLib.Clipper.Orientation(q)) q.reverse(); return q; };
+  const parts = clean(meet([solid(whole)], [toPath(rectRing(0, 0, w, h))]));   // a split lot's piece carries the whole lot's outline: only its own part counts
+  if (!parts.length) return [toPath(rectRing(-SHAPE_FAR_FT, -SHAPE_FAR_FT, w + SHAPE_FAR_FT, h + SHAPE_FAR_FT))];
+  const quads = [];
+  for (const path of parts) {
+    const pts = fromPath(path), n = pts.length, free = freeSides(pts, w, h), F = SHAPE_FAR_FT;
+    let area = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a.x * b.y - b.x * a.y; }
+    const sg = area > 0 ? 1 : -1, out = (u) => ({ x: u.y * sg, y: -u.x * sg });
+    for (let i = 0; i < n; i++) {
+      if (!free[i]) continue;
+      const a = pts[i], b = pts[(i + 1) % n], c = pts[(i + 2) % n], u = unit(b.x - a.x, b.y - a.y), o = out(u);
+      const pa = free[(i - 1 + n) % n] ? a : { x: a.x - u.x * F, y: a.y - u.y * F }, pb = free[(i + 1) % n] ? b : { x: b.x + u.x * F, y: b.y + u.y * F };
+      quads.push(solid([pa, pb, { x: pb.x + o.x * F, y: pb.y + o.y * F }, { x: pa.x + o.x * F, y: pa.y + o.y * F }]));
+      if (!free[(i + 1) % n]) continue;
+      const v = unit(c.x - b.x, c.y - b.y), m = out(v);
+      if ((u.x * v.y - u.y * v.x) * sg <= 0) continue;                                     // an inside corner has no wedge
+      quads.push(solid([b, { x: b.x + o.x * F, y: b.y + o.y * F }, { x: b.x + (o.x + m.x) * F, y: b.y + (o.y + m.y) * F }, { x: b.x + m.x * F, y: b.y + m.y * F }]));
+    }
+  }
+  return quads.length ? clean(minus(union(quads), parts)) : [];
+}
+const SHAPE_FAR_FT = 3000;
+
+/* THE WAY IN (a road that ends on a shaped lot's edge). It is paved, road-wide, from the edge through anything planted to the first drive or aisle; a stall it
+ * touches goes, and what is left of that stall is planted beside it. `entries` = [{ p, d, hw }] in the lot's own feet (d = unit, into the lot). */
+const ENTRY_REACH_FT = 60;
+function openEntries(res, entries, lay) {
+  if (!entries || !entries.length || !res.lot.length) return res;
+  const P = (rings) => rings.map(toPath), aisles = lay.aisles.length ? meet(lay.aisles.map((a) => toPath(rectRing(-1e4, a.y0, 1e4, a.y1))), P(res.paved)) : [];
+  const goal = union(aisles, P(res.drives || [])).map(fromPath), strips = [];
+  if (!goal.length) return res;
+  for (const { p, d, hw } of entries) {
+    const n = { x: -d.y, y: d.x }, hitAt = (s) => { for (let t = 0.5; t <= ENTRY_REACH_FT + hw; t += 0.5) if (insideRings({ x: p.x + n.x * s + d.x * t, y: p.y + n.y * s + d.y * t }, goal)) return t; return null; };
+    const reach = [-hw + 0.5, 0, hw - 0.5].map(hitAt), mid = reach[1];
+    if (mid == null || (mid <= 0.5 && reach[0] === 0.5 && reach[2] === 0.5)) continue;          // it already arrives on a drive
+    const L = Math.max(mid, ...reach.filter((t) => t != null && t < mid + 2 * hw)) + 1, at = (s, t) => ({ x: p.x + n.x * s + d.x * t, y: p.y + n.y * s + d.y * t });
+    const q = toPath([at(-hw, -2 * hw), at(hw, -2 * hw), at(hw, L), at(-hw, L)]); if (!ClipperLib.Clipper.Orientation(q)) q.reverse();
+    strips.push(q);
+  }
+  if (!strips.length) return res;
+  const lot0 = P(res.lot), strip = clean(meet(union(strips), lot0));
+  if (!strip.length) return res;
+  const cover = coverer(strip), gone = new Set(res.removed.map((r) => `${r.band}:${r.k}`)), back = new Set(res.restored || []), removed = [...res.removed], cut = [], lost = new Set();
+  for (const c of lay.cells) {
+    const k = `${c.band}:${c.k}`;
+    if (gone.has(k) || (c.island && !back.has(k)) || cover(c.x0, c.y0, c.x1, c.y1) <= DRIVE_TOUCH_SQFT) continue;
+    cut.push(toPath(rectRing(c.x0, c.y0, c.x1, c.y1)));
+    if (c.island) lost.add(k); else removed.push({ band: c.band, k: c.k });
+  }
+  const outside = minus([toPath(rectRing(-1e4, -1e4, 1e4, 1e4))], lot0);
+  const planted = union(minus(union(P(res.islands), cut), strip), outside);
+  const islandsP = clean(meet(minus(grow(grow(planted, -ISLAND_NOSE_FT), ISLAND_NOSE_FT), strip), lot0)), pavedP = clean(minus(lot0, islandsP));
+  const islands = islandsP.map(fromPath);
+  return {
+    ...res, removed, islands, paved: pavedP.map(fromPath), pavedArea: areaOf(pavedP),
+    ...(res.restored ? { restored: res.restored.filter((k) => !lost.has(k)) } : {}),
+    islandTrees: (res.islandTrees || []).filter((c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, islands)),
+  };
+}
+/** a shaped lot no stall fits in is still paved ground, not a hole */
+function bareShape(shape, bufferPaths, removed) {
+  const q = toPath(shape); if (!ClipperLib.Clipper.Orientation(q)) q.reverse();
+  const lotP = clean(minus([q], bufferPaths)), rings = lotP.map(fromPath);
+  return { removed, restored: [], crosses: [], drives: [], lot: rings, paved: rings, islands: [], lines: [], islandTrees: [], planting: { count: 0, sf: 0 }, pavedArea: areaOf(lotP), lotArea: areaOf(lotP) };
+}
+const allRemoved = (lay) => lay.cells.filter((c) => !c.island).map((c) => ({ band: c.band, k: c.k }));
+
+/** the answer for a shaped lot with no road round it (null for a plain rectangle); same rings, same memo */
+export const shapeTrimOf = (el, settings) => (slantOf(el) ? roadTrimOf(el, settings, [], () => null) : null);
+
+function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings, entries) {
+  const shape = slantOf(el);
   const lay = stallFieldLayout(el, settings);
-  if (!lay || !lay.cells.length) return null;
+  if (!lay || !lay.cells.length) return shape ? { roadIds: [], bufferPaths: [], ...bareShape(shape, [], []) } : null;
   const f = fieldFrame(el), w = el.w, h = el.h;
-  const near = (l) => l.x > -END_SNAP_FT && l.x < w + END_SNAP_FT && l.y > -END_SNAP_FT && l.y < h + END_SNAP_FT;
+  const near = nearLot(el);
   const cellPath = (c) => toPath(rectRing(c.x0, c.y0, c.x1, c.y1));
   const cellArea = (c) => (c.x1 - c.x0) * (c.y1 - c.y0) || 1;
 
@@ -421,7 +504,16 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings) {
     keepOuts.push({ roadId: r.id, paths: kp });
     hits.forEach((k) => touched.add(k));
   }
+  const closed = shape ? shapeKeepOut(el) : [];
+  if (closed.length) {
+    keepOuts.push({ roadId: null, paths: closed });
+    const cover = coverer(closed);
+    for (const c of lay.cells) if (cover(c.x0, c.y0, c.x1, c.y1) / cellArea(c) > TRIM_TOUCH_FRACTION) touched.add(`${c.band}:${c.k}`);
+  }
   if (!keepOuts.length) return null;
+  const roadIds = keepOuts.map((k) => k.roadId).filter((id) => id != null);
+  /* a shaped lot's last word: its entry roads opened up, and paved ground where no stall fits */
+  const finish = (r) => (closed.length ? openEntries(r.lot.length ? r : { ...r, ...bareShape(shape, bufferPaths, allRemoved(lay)) }, entries, lay) : r);
 
   const rectP = groundOf(lay, w, h);
   const bufferPaths = union(keepOuts.flatMap((k) => k.paths));
@@ -436,8 +528,8 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings) {
   /* A road that cuts across the drive aisles of a field with two or more of them gets a DRIVE ALONG THE ROAD (owner 2026-12-21, option B): see driveTrimOf. */
   const cut = aisleCutBy(lay, w, openRings);
   if (cut || lay.connect) {
-    const dt = driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along: cut, open: openingPaths(el, openings) });
-    if (dt) return { roadIds: keepOuts.map((k) => k.roadId), bufferPaths, ...dt };
+    const dt = driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along: cut, open: openingPaths(el, openings), shaped: closed.length > 0 });
+    if (dt) return finish({ roadIds, bufferPaths, ...dt });
   }
 
   const crosses = connectingAislesOf(lay, w, openRings);
@@ -447,6 +539,7 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings) {
   for (const x of crosses) { x.y0 = ay0; x.y1 = ay1; }
   const inCross = (c) => crosses.some((x) => c.x1 > x.x0 + 1e-6 && c.x0 < x.x1 - 1e-6 && c.y1 > x.y0 + 1e-6 && c.y0 < x.y1 - 1e-6);
   const { list: aisleRuns, step: aisleStep } = aisleRunsOf(lay, w, openRings, crosses);
+  if (closed.length) for (const o of aisleRuns) for (const r of o.runs) r.ok = true;   // a shaped lot is entered wherever its road arrives, not only at the rectangle's ends
   const reachable = (c) => {
     const facing = aisleRuns.filter((o) => Math.abs(o.aisle.y0 - c.y1) < 0.01 || Math.abs(o.aisle.y1 - c.y0) < 0.01);
     if (!facing.length) return true;                              // served from outside the field — not judged here
@@ -519,12 +612,12 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings) {
   const lines = [];
   for (const a of lay.aisles) { const yc = (a.y0 + a.y1) / 2; lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, paved)); }
   for (const x of crosses) { const xc = (x.x0 + x.x1) / 2; lines.push(...clipSegmentToRings({ x: xc, y: x.y0 }, { x: xc, y: x.y1 }, paved)); }
-  return {
-    roadIds: keepOuts.map((k) => k.roadId), removed, restored, planting: plantedTally(manualKept, [], lay.islandSpec ? lay.islandSpec.width : 1), crosses: crosses.map(({ x0, x1, y0, y1 }) => ({ x0, x1, y0, y1 })),
+  return finish({
+    roadIds, removed, restored, planting: plantedTally(manualKept, [], lay.islandSpec ? lay.islandSpec.width : 1), crosses: crosses.map(({ x0, x1, y0, y1 }) => ({ x0, x1, y0, y1 })),
     lot: lotP.map(fromPath), paved, islands: islandsP.map(fromPath), lines,
     islandTrees: manualKept.filter((c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, islandsP.map(fromPath))),   // the owner's island cells that survive as planting (a connecting aisle or a cut-off piece can take one): the canvas plants one tree in each (constraint #72)
     bufferPaths, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
-  };
+  });
 }
 
 /* Does the trim cut across a drive aisle of a field that has two or more of them? (A field with one aisle has nothing to connect.) */
@@ -808,7 +901,7 @@ function spreadIslands({ lay, segs, state, key, endArea = 0 }) {
   }
 }
 
-function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along = true, open = [] }) {
+function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along = true, open = [], shaped = false }) {
   const A = lay.aisleW;
   if (!(A > 0)) return null;
   const key = (c) => `${c.band}:${c.k}`;
@@ -876,7 +969,7 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   const atEnd = (r) => r.xa <= step + 1e-6 || r.xb >= w - step - 1e-6;
   const drivePieces = driveAll.filter((p) => ClipperLib.Clipper.Orientation(p)).map((p) => grow([p], 1.5).map(fromPath));
   const touchesPiece = (o, r, piece) => { const yc = (o.aisle.y0 + o.aisle.y1) / 2; return insideRings({ x: r.xa, y: yc }, piece) || insideRings({ x: r.xb, y: yc }, piece); };
-  const live = drivePieces.filter((piece) => runs.some((o) => o.runs.some((r) => atEnd(r) && touchesPiece(o, r, piece))));
+  const live = drivePieces.filter((piece) => runs.some((o) => o.runs.some((r) => (shaped || atEnd(r)) && touchesPiece(o, r, piece))));   // a shaped lot may reach neither end of its rectangle: its edge drive is the way in
   for (const o of runs) for (const r of o.runs) r.ok = atEnd(r) || live.some((piece) => touchesPiece(o, r, piece));
   const driveAllRings = driveAll.map(fromPath);
   const reachable = (c) => {

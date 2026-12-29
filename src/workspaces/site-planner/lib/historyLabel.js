@@ -70,6 +70,7 @@ function diffCollection(before, after) {
 // entirely (a style/attribute-only edit).
 function describeElChange(before, after) {
   const noun = elNoun(after);
+  if (JSON.stringify(before.cfg && before.cfg.shape) !== JSON.stringify(after.cfg && after.cfg.shape)) return `Reshaped ${noun}`;   // a car lot's outline (lib/lotShape.js); its box follows
   const moved = before.cx !== after.cx || before.cy !== after.cy;
   const resized = before.w !== after.w || before.h !== after.h;
   const rotated = before.rot !== after.rot;

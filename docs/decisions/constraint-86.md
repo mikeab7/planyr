@@ -14,7 +14,12 @@ What is built (`lib/buildingOutline.js` `bumpOutPaintPlan`, drawn by `components
   keeps its own press target, so it is still selected, resized and deleted on its own. Nothing is stored.
 - When something other than paving was drawn between the two and really covers the bump-out, the bump-out repaints its own ground at
   its own place (`raised`), still with no seam and no shadow, so it is never lost (constraint #10). Paving is already cut around it.
-- The grey dock-wall line of the column grid is gone: it was thinner than the outline, dulled that wall and crossed every seam.
+- The grey dock-wall line of the column grid is gone: it was thinner than the outline and dulled that wall.
+- **The COLUMN LINE at the seam STAYS (owner 2026-12-29: "you've even eliminated the column line. That's not what you were supposed to do. Like
+  everything else is right except for the elimination").** Removing the dock-wall line also removed the only line between the bump-out and the
+  first bay. Seamless means no WALL and no shadow at the seam, never no column line: wherever a bump-out joins a building that shows its
+  column grid, an ordinary interior column line runs across the opening, on every wall, and it goes away with the grid (`bumpSeam` in
+  `components/elementRender.jsx`).
 - The Map's drawing of a plan and the plan thumbnails use the same rule. Google Earth (KMZ) still exports a bump-out as its own piece.
 
 Tests: `test/buildingOutline.test.js`, e2e **bump-out-seamless**, and real pixels at three zooms and in both PDF kinds with

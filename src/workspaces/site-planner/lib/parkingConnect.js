@@ -84,6 +84,7 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
   const spec = connectSpec(s), A = +aisle;
   if (!spec || !(A > 0) || !bands.length) return null;
   const lanes = lanesOf(bands, h, A, s.splitBands ? SPLIT_GAP_FT + EPS : EPS);
+  if (!lanes.length) return null;                                          // two rows back to back with every aisle deleted: nothing to connect
   let ends = effectiveEnds(spec, { lanes: lanes.length, rows: bands.length, w });
   const isl = islandSpec(s);
   const capped = !!(isl && isl.ends);                                      // the person's own row-end islands

@@ -1,4 +1,24 @@
-# Constraint 84: what is selected is tinted blue (2026-12-22)
+# Constraint 84: how anything selected looks (2026-12-22, amended 2026-12-29)
+
+## AMENDED 2026-12-29: POINTS ONLY, no outline. This section is the current rule; where the rest differs, this wins.
+
+Owner, 2026-12-22, on his selected Grand Port tract boundary (a heavy closed line): **"the select of this boundary is way too
+much. Like how big it ends up being, like something shows it selected on either side … It doesn't need to be that big."** He
+picked option C, "Points only", of four on a page drawn by the real app (A down the middle of the line, recommended; B a snug
+edge; D a soft glow), whose rule read "Small squares sit on corners and along long sides. No outline anywhere."
+
+- **One rule for every kind** (site pieces, drawn shapes, lines, deeds, easements, measurements, text boxes, lots), one or many:
+  small white squares with a blue edge ON the item's own line. So a selection is never bigger than the item, at any line weight
+  or zoom. The item's own line keeps its real weight: selecting it no longer thickens it.
+- Filled things still turn light blue; a shape with no fill and no hatch, and any open line, gets points and no tint.
+- **Locked = grey points, no tint** (was grey dashes). It still stays put in a group drag.
+- The squares are marks, not grips. One selected thing's real drag points are bigger and paint over them.
+- Points: every corner and open end, then a side is halved, quartered… as it gets longer on screen, so zooming adds points and
+  never slides one. A measurement has them on its corners only, because its side lengths are written along the sides.
+- Three faults of the old outline went with it: a deed was highlighted as an OPEN line (both sides, its closing side missing);
+  its gap used the typed line weight, though the drawn line thins as you zoom out; and up close it sat inside a thick line.
+
+## As first built, 2026-12-22 (blue tint)
 
 Owner, picking option B of four on an interactive page of the real app (Glow, Blue tint, Blue outline, Spotlight):
 **"And yeah, let's ship blue tent. Ship blue tent."** (Blue tint.) His report: select all drew "skeleton-looking pieces of,

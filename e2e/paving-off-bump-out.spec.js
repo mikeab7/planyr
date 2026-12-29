@@ -13,6 +13,16 @@ const plan = (page) => page.evaluate(() => {
 const hostOf = async (page) => (await plan(page)).find((e) => e.type === "building" && !e.dogEar);
 const carves = (page) => page.locator('[data-testid="paving-carve"]').count();
 
+/* The selected paving's own shape (its tint), corner count and how many corner grips are off it. */
+const tracedShape = (page) => page.evaluate(() => {
+  const ring = document.querySelector('[data-sel-part="site-tint"]'), grips = [...document.querySelectorAll('rect[data-handle="corner"]')];
+  if (!ring) return null;
+  const m = ring.getCTM(), o = ring.ownerSVGElement.getBoundingClientRect();
+  const pts = ring.getAttribute("d").slice(1).split("Z")[0].split("L").map((t) => t.split(" ").map(Number)).map(([x, y]) => [m.a * x + m.c * y + m.e + o.x, m.b * x + m.d * y + m.f + o.y]);
+  const off = grips.filter((g) => { const r = g.getBoundingClientRect(); return !pts.some(([x, y]) => Math.hypot(x - r.x - r.width / 2, y - r.y - r.height / 2) < 0.75); }).length;
+  return { points: pts.length, grips: grips.length, off };
+});
+
 for (const deg of [0, 315]) test(`rot ${deg} · a court dragged over a bump-out is cut around it`, async ({ page }) => {
   test.setTimeout(120_000);
   await armPlannerHooks(page);
@@ -54,14 +64,7 @@ for (const deg of [0, 315]) test(`rot ${deg} · a court dragged over a bump-out 
   expect(rect - cut, "area is less the bump-out footprint").toBeGreaterThan(1500);
   expect(rect - cut).toBeLessThanOrEqual(Math.round(bump1.w * bump1.h) + 20);
   // 2026-12-22 (constraint #69): the selected court's outline traces AROUND the bump-out, its corner grips stay on the rectangle
-  const outline = () => page.evaluate(() => {
-    const ring = document.querySelector('[data-sel-outline="el"]'), grips = [...document.querySelectorAll('rect[data-handle="corner"]')];
-    if (!ring) return null;
-    const pts = ring.getAttribute("points").trim().split(/\s+/).map((t) => t.split(",").map(Number));
-    const off = grips.filter((g) => !pts.some(([x, y]) => Math.hypot(x - +g.getAttribute("x") - 5, y - +g.getAttribute("y") - 5) < 0.75)).length;
-    return { points: pts.length, turns: document.querySelectorAll("[data-sel-turn]").length, grips: grips.length, off };
-  });
-  expect(await outline(), "past the bump-out: down its outside as well, every grip on the line").toEqual({ points: 8, turns: 4, grips: 4, off: 0 });
+  expect(await tracedShape(page), "past the bump-out: down its outside as well, every grip on it").toEqual({ points: 8, grips: 4, off: 0 });
   await page.reload();
   await expect.poll(() => carves(page), { timeout: 20000, message: "kept through a reload" }).toBeGreaterThan(0);
   // remove the bump-out: the cut goes with it; undo brings both back
@@ -109,13 +112,8 @@ for (const [deg, nth] of [[0, 0], [0, 1], [0, 2], [0, 3], [33, 0], [270, 3]]) te
   await dragWallLayerEnd(page, await hostOf(page), side, court, bump.dogEar.sign > 0 ? "plus" : "minus", -120);
   const len = page.getByLabel(/^Length/).first();   // then typed back to a foot past the bump-out's outer face, like the owner's plan
   await len.fill(String(Math.round(clear + reach + 1))); await len.press("Enter");
-  const outline = () => page.evaluate(() => {
-    const ring = document.querySelector('[data-sel-outline="el"]');
-    const pts = ring ? ring.getAttribute("points").trim().split(/\s+/).map((t) => t.split(",").map(Number)) : [];
-    const off = [...document.querySelectorAll('rect[data-handle="corner"]')].filter((g) => !pts.some(([x, y]) => Math.hypot(x - +g.getAttribute("x") - 5, y - +g.getAttribute("y") - 5) < 0.75)).length;
-    return { points: pts.length, turns: document.querySelectorAll("[data-sel-turn]").length, off };
-  });
-  const TRACED = { points: 6, turns: 3, off: 1 };   // one corner grip: the court's own corner, on the bump-out's outer corner
+  const outline = () => tracedShape(page);
+  const TRACED = { points: 6, grips: 4, off: 1 };   // one corner grip: the court's own corner, on the bump-out's outer corner
   await expect.poll(outline).toEqual(TRACED);
   await page.evaluate(([x, y]) => window.__plannerView.centerOn(x, y, 2), [bump.cx, bump.cy]);
   await page.waitForTimeout(500);
@@ -136,7 +134,7 @@ for (const [deg, nth] of [[0, 0], [0, 1], [0, 2], [0, 3], [33, 0], [270, 3]]) te
   await page.keyboard.press("Delete");
   await expect.poll(async () => (await plan(page)).some(isBump)).toBe(false);
   await selectCourt();
-  await expect.poll(outline).toEqual({ points: 4, turns: 0, off: 0 });
+  await expect.poll(outline).toEqual({ points: 4, grips: 4, off: 0 });
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await plan(page)).some(isBump)).toBe(true);
   await selectCourt();
@@ -146,7 +144,7 @@ for (const [deg, nth] of [[0, 0], [0, 1], [0, 2], [0, 3], [33, 0], [270, 3]]) te
   await page.waitForTimeout(300);
   const at = await page.evaluate((id) => { const r = document.querySelector(`[data-el-id="${id}"]`).querySelector("rect, path").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, b.id);
   await page.keyboard.down("Shift"); await page.mouse.click(at.x + 9, at.y + 14); await page.keyboard.up("Shift");
-  await expect.poll(() => page.evaluate(() => (document.querySelector('[data-testid="selection-ring"] [data-sel-part="site"] path')?.getAttribute("d").match(/M/g) || []).length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => (document.querySelector('[data-testid="selection-ring"] [data-sel-part="site-tint"]')?.getAttribute("d").match(/M/g) || []).length)).toBe(1);
   const c1 = (await plan(page)).find((e) => e.id === court.id);
   expect([c1.w, c1.h, c1.cx, c1.cy].map(Math.round), "the court's stored rectangle never moved").toEqual([c0.w, c0.h, c0.cx, c0.cy].map(Math.round));
 });

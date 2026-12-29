@@ -22,3 +22,7 @@ Guards: `test/pavingCarve.test.js`, `e2e/paving-off-bump-out.spec.js`.
 edge. Several selected elements are one merged tinted shape instead of an outline each. A locked element is grey dashes.
 CLAUDE.md's wording was shortened the same day; his full words were "we can just use the boundary of the truck court … as opposed
 to creating a new outer rectangle".
+
+**Amended 2026-12-29 (constraint 84, "Points only"):** the blue line itself is gone. What marks a selected element is a set of small
+points, and they sit on this same boundary: its own corners, around a bump-out. `elSelOutline`, the separate turn dots and the
+markups' outward gap (B848720) were removed; a drawn shape's points sit on its own line too, which never repaints its colour.

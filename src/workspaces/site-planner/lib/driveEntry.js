@@ -18,6 +18,7 @@ import { rectFrame, stallLayoutOf, aislesOf, isRectParking } from "./parkingAppr
 import { roadTrimOf, connectTrimOf, rowRingOf } from "./parkingRoadTrim.js";
 import { slotX0, slotX1 } from "./parkingConnect.js";
 import { joinSplitFields } from "./parkStack.js";
+import { slantOf } from "./lotShape.js";
 import { roadCornerRadii } from "./roadGeometry.js";
 import { entryEnds } from "./driveEntryShape.js";
 import { elHidden } from "./contentVisibility.js";
@@ -242,7 +243,7 @@ function compute(els, settings) {
   const base = driveJunctionsOf(els, settings, { faceRuns }), entries = new Map(), nodes = teeNodeIndicesOf(els), none = new Set(), rows = new Map();
   for (const dj of base) {
     const S = byId.get(dj.sideId), T = fields.get(dj.fieldId || dj.targetId);
-    if (!S || !T || !(S.travelW > 0) || dj.geom.skim) continue;
+    if (!S || !T || !(S.travelW > 0) || dj.geom.skim || slantOf(T)) continue;   // a lot shaped by its own points opens its own way in (parkingRoadTrim openEntries)
     const trim = trimOf(S), atStart = dj.endIdx === 0;
     if (trim && (atStart ? trim.start : trim.end) > 0) continue;                        // a roundabout owns this end
     if (trim && trim.taper && trim.taper[atStart ? "s" : "e"]) continue;

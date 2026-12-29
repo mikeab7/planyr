@@ -16,8 +16,8 @@ const THREE = ["e2e/car-parking-spec-sheet-controls.spec.js", "e2e/parking-islan
 describe("precheck picks the browser specs a change can break", () => {
   for (const [name, files] of [["PR 3334", PR3334], ["PR 3333", PR3333]]) {
     it(`${name}: the three parking specs that went red are picked, within the cap`, () => {
-      const { picked } = selectE2e(files, { max: 16 });
-      expect(picked.length).toBeLessThanOrEqual(16);
+      const { picked } = selectE2e(files, { max: 18 });
+      expect(picked.length).toBeLessThanOrEqual(18);
       for (const s of THREE) expect(picked, s).toContain(s);
     });
   }

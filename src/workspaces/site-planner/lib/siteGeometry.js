@@ -23,6 +23,7 @@ import { imperviousCorrectionWidths } from "./roadCrossSection.js";
 import { ringArea } from "./ringMath.js";
 import { islandSpec, islandSlotSet } from "./parkingIslands.js";
 import { connectLayout } from "./parkingConnect.js";
+import { groundRing } from "./lotShape.js";
 import { SQFT_PER_ACRE } from "../../../shared/units/areaUnits.js";
 export { SQFT_PER_ACRE };
 
@@ -40,7 +41,7 @@ export const elCorners = (el) => {
   });
 };
 export const polyArea = ringArea; // the one {x,y} shoelace (ringMath) — same arithmetic, same guard answer (audit I2)
-export const ringOf = (e) => (e.points ? e.points : elCorners(e));
+export const ringOf = (e) => (e.points ? e.points : (e.cfg && e.cfg.shape && groundRing(e)) || elCorners(e));   // a car lot shaped by its points covers its own outline, not its rectangle
 
 /* --------------------------- parking math -------------------------- */
 // Double-loaded modules (two stall rows + a drive aisle) filling a rectangle.
