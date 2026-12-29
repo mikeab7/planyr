@@ -17,7 +17,7 @@
  * its own row — the two dock walls of a cross-dock building too (NEW-1: the old linked "N·S dock" row and
  * its same/split toggle are gone; a stored `dockStacksLinked` on an old plan is simply ignored).
  * No React, no DOM, no host state. */
-import { dockSidesFor, dockSideCompassLabel, compassLabelForBearing, anchoredAlongSpan, normalizeAlongAnchor, spanPastWall } from "./dockZones.js";
+import { dockSidesFor, dockSideCompassLabel, compassLabelForBearing, anchoredAlongSpan, normalizeAlongAnchor } from "./dockZones.js";
 import { WALLS, OPPOSITE_WALL } from "./loadingWalls.js";
 
 /* ------------------------------------------------------------------ rows */
@@ -307,7 +307,8 @@ export function applyDockPieceRemoval(els, plan) {
 /** A layer's resolved { along, shift } — exactly what `layoutZoneByKind` will draw. The head (court) IS the chain span. */
 export function resolveLayerExtent(el, isHead, ctx) {
   if (isHead || !el) return { along: ctx.chainAlong, shift: ctx.chainShift || 0 };
-  return anchoredAlongSpan({ stored: el.alongLen, anchor: el.alongAnchor, off: el.alongOff, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong, beyond: !!el.alongPast });
+  if (!(Number(el.alongLen) > 0) && ctx.chainAlong > ctx.fullAlong) return { along: ctx.chainAlong, shift: ctx.chainShift || 0 };   // tracks a court that runs past the wall
+  return anchoredAlongSpan({ stored: el.alongLen, anchor: el.alongAnchor, off: el.alongOff, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong, limitAlong: ctx.limitAlong, limitShift: ctx.limitShift, beyond: !!el.alongPast });
 }
 /** The extent fields a NEW layer takes from the layer immediately before it (the one it sits outside of): the same
  *  length AND position along the wall. A previous layer that simply tracks the court (or is the court) hands over
@@ -316,8 +317,11 @@ export function inheritExtentFields(prev, isHead, ctx) {
   const r = resolveLayerExtent(prev, isHead, ctx);
   const sameLen = Math.abs(r.along - ctx.chainAlong) < 0.01, sameAt = Math.abs(r.shift - (ctx.chainShift || 0)) < 0.01;
   if (sameLen && sameAt) return {};
-  return { alongLen: Math.round(r.along * 100) / 100, alongAnchor: 0, alongOff: Math.round((r.shift - (ctx.chainShift || 0)) * 100) / 100 };
+  const f = { alongLen: Math.round(r.along * 100) / 100, alongAnchor: 0, alongOff: Math.round((r.shift - (ctx.chainShift || 0)) * 100) / 100 };
+  return prev.alongPast && reachesPast(r, ctx) ? { ...f, alongPast: true } : f;   // a row past the corner hands that on too, or the copy would be cut to the wall
 }
+/** Does a resolved { along, shift } reach outside the window its layer is clamped to (the wall; the clear face for a court)? */
+const reachesPast = (r, ctx) => Math.abs(r.shift - (ctx.limitShift || 0)) + r.along / 2 > (Number.isFinite(ctx.limitAlong) ? ctx.limitAlong : ctx.fullAlong) / 2 + 0.5;
 /** The zone patch (`undefined` drops a key) after editing ONE layer's extent: a typed length keeps the layer's anchor
  *  (a layer pulled in from one end keeps that end), an align (-1 start · 0 centre · 1 end) pins that end of the court's
  *  span, and `full` hands the layer back to tracking the court. Only that layer's keys — never a neighbour's. */
@@ -325,14 +329,15 @@ export function layerExtentPatch(el, { len, align, full } = {}, ctx) {
   const clear = { alongLen: undefined, alongAnchor: undefined, alongOff: undefined, alongPast: undefined };
   if (full) return clear;
   const cur = resolveLayerExtent(el, false, ctx);
-  const cap = Math.max(1, Number(ctx.fullAlong) || Number(ctx.chainAlong) || 1);
-  const length = len == null ? cur.along : Math.max(1, Math.min(Math.max(cap, Math.round(cur.along)), Math.round(Number(len))));   // a run already dragged past the corner is not cut back by a re-type
+  const length = len == null ? cur.along : Math.max(1, Math.round(Number(len)));   // owner 2026-12-29: "we don't need to have a largest allowed"
   const anchor = align == null ? normalizeAlongAnchor(el && el.alongAnchor) : normalizeAlongAnchor(align);
   const off = align == null ? (Number(el && el.alongOff) || 0) : 0;
-  if (align == null && Math.abs(length - ctx.chainAlong) < 0.01) return clear;                      // typed the court's own length ⇒ track the court again
-  if (anchor === 0 && Math.abs(off) < 0.01 && Math.abs(length - ctx.chainAlong) < 0.01) return clear;
-  // Owner 2026-12-16 — a length still reaching past the building's corner keeps its `alongPast` stamp; one that fits drops it.
-  const past = !!(el && el.alongPast) && spanPastWall({ len: length, anchor, off, chainAlong: ctx.chainAlong, chainShift: ctx.chainShift || 0, fullAlong: ctx.fullAlong });
+  // Typed the length it would have anyway (the box shows whole feet) and it sits where it would anyway ⇒ track the court again.
+  if ((anchor === 0 || align == null) && Math.abs(off) < 0.01 && Math.abs(length - ctx.chainAlong) <= 0.5) return clear;
+  // `alongPast` = keep it as entered, past the building's corner: a length longer than its window, or a layer already out there that
+  // still reaches past (sliding it back onto the wall would move an end nobody touched). One that fits drops the stamp.
+  const next = { along: length, shift: (ctx.chainShift || 0) + anchor * (ctx.chainAlong / 2) + off - anchor * (length / 2) };
+  const past = align == null && reachesPast(next, ctx) && (length > (Number.isFinite(ctx.limitAlong) ? ctx.limitAlong : ctx.fullAlong) || reachesPast(cur, ctx));
   return { alongLen: length, alongAnchor: anchor, alongOff: off, alongPast: past || undefined };
 }
 

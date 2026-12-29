@@ -46,10 +46,8 @@ export function TrailerPanel({ stats, shape, stalls, setback, overall, details, 
       <SetbackRow {...setback} testidPrefix="trailer" />
 
       <Head section="size">Overall</Head>
-      <Row name={overall.isFull != null ? <>Length{" "}{overall.isFull
-        ? <span style={{ ...unitStyle }}>· full wall</span>
-        : <button type="button" data-testid="trailer-full-wall" style={linkBtn} onClick={overall.onFullWall}>· full wall</button>}</> : "Length"} unit="ft" testid="length">
-        <Box testid="trailer-length" ariaLabel="Length" value={Math.round(overall.length)} min={1} max={overall.maxLength || MAX_DIM} step={1} coarse={10} onCommit={overall.onLength} />
+      <Row name="Length" unit="ft" testid="length">
+        <Box testid="trailer-length" ariaLabel="Length" keepBelowMin value={Math.round(overall.length)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={overall.onLength} />
       </Row>
       {overall.rotation && (
         <Row name="Rotation" unit="°" testid="rotation">

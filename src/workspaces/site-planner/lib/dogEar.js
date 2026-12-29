@@ -136,9 +136,9 @@ export function wallStripBox(b, side, bumps = [], depth) {
 export const hasWallExtent = (k) => !!k && Number(k.alongLen) > 0;
 /** A layer's resolved { run, alongShift } against the wall span `{ run, alongShift }`. */
 export function wallKidExtent(kid, span, { beyond = false } = {}) {
-  // `beyond` (owner 2026-12-16): a FLUSH layer on a rear / end wall (trailer parking, truck court, road) that the user DRAGGED
-  // past the building's corner carries `alongPast` and keeps that run unclamped. Strips (walk / buffer) never do; without the
-  // stamp the clamp window is the extended wall, so a host that shrinks under a stored length still pulls it in.
+  // `beyond` (owner 2026-12-16, every layer since 2026-12-29 "we don't need to have a largest allowed"): a layer the user dragged or
+  // TYPED past the building's corner carries `alongPast` and keeps that run unclamped. Without the stamp the clamp window is
+  // the extended wall, so a host that shrinks under a stored length still pulls it in.
   const e = anchoredAlongSpan({ stored: kid && kid.alongLen, anchor: kid && kid.alongAnchor, off: kid && kid.alongOff,
     chainAlong: span.run, chainShift: span.alongShift || 0, fullAlong: span.run,
     limitAlong: span.run, limitShift: span.alongShift || 0,   // the clamp window IS the extended wall, wherever its centre sits
@@ -180,12 +180,15 @@ export function wallExtentAfter(cur, change, span) {
   const ss = Number(span.alongShift) || 0, sStart = ss - span.run / 2;
   if (change.full) return { run: span.run, alongShift: ss };
   const a = layerAlignOf(cur, span);
-  const run = change.len == null ? Math.min(span.run, cur.run) : Math.max(1, Math.min(span.run, Math.round(Number(change.len))));
+  // Owner 2026-12-29 — a TYPED length has no largest allowed: it may run past the wall (only an Align is held to it).
+  const run = change.len == null ? Math.min(span.run, cur.run) : Math.max(1, Math.round(Number(change.len)));
   let sh;
   if (change.align != null) sh = change.align < 0 ? sStart + run / 2 : change.align > 0 ? ss + span.run / 2 - run / 2 : ss;
   else if (a.start) sh = sStart + run / 2;
   else if (a.end) sh = ss + span.run / 2 - run / 2;
   else sh = cur.alongShift;
+  const wasPast = Math.abs(cur.alongShift - ss) + cur.run / 2 > span.run / 2 + EXT_TOL;
+  if (change.align == null && (run > span.run || wasPast)) return { run, alongShift: sh };   // past the wall: held where it is, never slid back onto it
   const lim = Math.max(0, (span.run - run) / 2);
   return { run, alongShift: Math.min(ss + lim, Math.max(ss - lim, sh)) };
 }
@@ -213,7 +216,7 @@ export function wallStripBoxFor(b, side, bumps, depth, kid, minInner = 0) {
   // B2268801 — a layer with its own along-wall extent (`alongLen`/`alongAnchor`/`alongOff`) runs THAT, resolved against
   // the extended-side span; a layer with none runs the whole span exactly as before.
   if (hasWallExtent(kid)) {
-    const e = wallKidExtent(kid, box);
+    const e = wallKidExtent(kid, box, { beyond: true });
     box = { ...wallKidBox(b, side, { depth, gap: 0, run: e.run, alongShift: e.alongShift }), run: e.run, alongShift: e.alongShift };
   }
   if (!isFlushWallLayer(kid) || !Number.isFinite(kid.cx) || !Number.isFinite(kid.cy)) return box;
@@ -485,6 +488,8 @@ export const localToWorld = (b, lx, ly) => { const o = rot2(lx, ly, b.rot || 0);
 
 // Which building side a bonded BOX child hugs, from its position alone (the tag-free fallback).
 export function sideOfBondedBox(b, kid) {
+  // A layer run well past the corner has its centre beyond that corner, where the position test below names the WRONG wall.
+  if (kid.alongPast && SIDE_N[kid.stackSide]) return kid.stackSide;
   const l = rot2(kid.cx - b.cx, kid.cy - b.cy, -(b.rot || 0));
   const outX = Math.abs(l.x) - b.w / 2, outY = Math.abs(l.y) - b.h / 2;
   return outY >= outX ? (l.y >= 0 ? "bottom" : "top") : (l.x >= 0 ? "right" : "left");

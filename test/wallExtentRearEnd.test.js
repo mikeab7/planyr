@@ -118,7 +118,7 @@ describe("the edit-box model: align, length, full — read off geometry, written
     expect(wallExtentAfter(start300, { align: 0 }, span)).toEqual({ run: 300, alongShift: 0 });
     expect(wallExtentAfter(start300, { full: true }, span)).toEqual({ run: 600, alongShift: 0 });
     expect(wallExtentAfter({ run: 200, alongShift: 40 }, { len: 80 }, span)).toEqual({ run: 80, alongShift: 40 });   // mid-wall keeps its centre
-    expect(wallExtentAfter(start300, { len: 99999 }, span).run).toBe(600);
+    expect(wallExtentAfter(start300, { len: 900 }, span)).toEqual({ run: 900, alongShift: 150 });   // no largest allowed (owner 2026-12-29); its start end stays put
   });
   it("editing one layer touches only that layer's keys (separate elements)", () => {
     const first = { id: "a", alongLen: 300, alongAnchor: -1, alongOff: 0 };
