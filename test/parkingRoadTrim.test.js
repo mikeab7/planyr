@@ -3,7 +3,7 @@
  * straight and curved roads, either side and the end, rotation, moving the road / field (the trim recomputes), the right-of-way, trailers, the count, the area. */
 import { describe, it, expect } from "vitest";
 import { makeField, SETTINGS, netOf, fieldWorld } from "./helpers/driveMatrix.js";
-import { roadTrimOf, stallFieldLayout, rowRingOf, clipSegmentToRings, parkSetbackFor, ownParkSetback, withParkSetback, PARK_SETBACK_DEFAULT_FT, PARK_SETBACK_MAX_FT, TRIM_TOUCH_FRACTION, MIN_RUN_CAR, DRIVE_CLEAR_FT } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
+import { roadTrimOf, stallFieldLayout, rowRingOf, clipSegmentToRings, parkSetbackFor, ownParkSetback, withParkSetback, END_ISLAND_SHARE, PARK_SETBACK_DEFAULT_FT, PARK_SETBACK_MAX_FT, TRIM_TOUCH_FRACTION, MIN_RUN_CAR, DRIVE_CLEAR_FT } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
 import { roadStripRing } from "../src/workspaces/site-planner/lib/siteGeometry.js";
 import { splitPiecesOf } from "../src/workspaces/site-planner/lib/parkStack.js";
@@ -194,7 +194,12 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
       for (const c of lay.cells) {
         if (!isKept(c)) continue;
         expect(overlapArea(cellRing(c), trim.drives), `${tag}: stall ${c.band}:${c.k} reaches into the drive`).toBeLessThanOrEqual(0.01);
-        for (const d of [-1, 1]) expect(onDrive(at.get(`${c.band}:${c.k + d}`)), `${tag}: stall ${c.band}:${c.k} ends its row against the drive`).toBe(false);
+        for (const d of [-1, 1]) {
+          if (!onDrive(at.get(`${c.band}:${c.k + d}`))) continue;
+          // the row ends in an island: at least END_ISLAND_SHARE of a stall of planting stands between it and the drive (owner 2026-12-29: one island, not two stalls' worth)
+          const e = d > 0 ? c.x1 : c.x0, bed = { x0: Math.min(e, e + d * END_ISLAND_SHARE * lay.pitch - 0.05 * d), x1: Math.max(e, e + d * END_ISLAND_SHARE * lay.pitch), y0: c.y0, y1: c.y1 };
+          expect(overlapArea(cellRing(bed), trim.drives), `${tag}: stall ${c.band}:${c.k} ends its row against the drive`).toBeLessThanOrEqual(0.05);
+        }
       }
       const roadPts = sample(fn, -80, 560, 2000);
       const clearOfRoad = (c) => roadPts.every((q) => Math.hypot(Math.max(c.x0 - q.x, 0, q.x - c.x1), Math.max(c.y0 - q.y, 0, q.y - c.y1)) > 13.5 + PARK_SETBACK_DEFAULT_FT + 0.5);
@@ -208,6 +213,9 @@ describe("the drive along the road (owner 2026-12-21: \"It should be B\")", () =
         // …or a stall with no paved aisle across its mouth (stranded beyond the drive: nothing drives up to it)
         const stranded = mouth.every((m) => overlapArea(cellRing(m), trim.paved) < 0.5 * (m.x1 - m.x0) * (m.y1 - m.y0));
         if (stranded) continue;
+const turnAt = (n) => n && !clearOfRoad(n), swing = mouth.some((m) => overlapArea(cellRing({ ...m, x0: m.x0 - MIN_RUN_CAR * lay.pitch, x1: m.x1 + MIN_RUN_CAR * lay.pitch }), trim.drives) > 0.01);
+        if (swing && [1, 2, 3].some((j) => turnAt(at.get(`${c.band}:${c.k - j}`)) || turnAt(at.get(`${c.band}:${c.k + j}`)))) continue;   // the corner stall of an outer row, where the loop turns in front of it (and a stub it leaves)
+        if (trim.islandTrees.some((t) => t.x0 === c.x0 && t.y0 === c.y0) && !nearEnd) continue;   // one of the person's islands, spread evenly over the row that is left
         expect(nearEnd || backOut, `${tag}: stall ${c.band}:${c.k} was planted away from any row end`).toBe(true);
         if (nearEnd) ends++;
       }
@@ -487,7 +495,8 @@ describe("a road-trimmed field still plants a tree in each of the owner's island
     expect(lay.cells.some((c) => c.island)).toBe(true);
     expect(trim.islandTrees.length).toBeGreaterThan(0);
     for (const t of trim.islandTrees) {
-      expect(lay.cells.some((c) => c.x0 === t.x0 && c.y0 === t.y0 && c.x1 === t.x1 && c.y1 === t.y1)).toBe(true);
+      // a stall's own slot, or the leftover ground beside the last stall when that alone is island-sized
+      expect(lay.cells.some((c) => c.x0 === t.x0 && c.y0 === t.y0 && c.x1 === t.x1 && c.y1 === t.y1) || (t.x1 - t.x0 >= END_ISLAND_SHARE * lay.pitch - 0.06 && t.x1 - t.x0 <= lay.pitch + 1e-6 && lay.cells.some((c) => c.y0 === t.y0 && (Math.abs(c.x1 - t.x0) < 1e-6 || Math.abs(c.x0 - t.x1) < 1e-6)))).toBe(true);
       expect(inRings({ x: (t.x0 + t.x1) / 2, y: (t.y0 + t.y1) / 2 }, trim.islands)).toBe(true);
     }
   });
@@ -497,7 +506,8 @@ describe("a road-trimmed field still plants a tree in each of the owner's island
     const trim = net.parkTrims.get("F"), gone = new Set(trim.removed.map((q) => `${q.band}:${q.k}`));
     const lay = stallFieldLayout(f, SETTINGS);
     for (const t of trim.islandTrees) {
-      const c = lay.cells.find((q) => q.x0 === t.x0 && q.y0 === t.y0);
+      const c = lay.cells.find((q) => q.x0 === t.x0 && q.y0 === t.y0 && q.x1 === t.x1);
+      if (!c) { expect(t.x1 - t.x0).toBeGreaterThanOrEqual(END_ISLAND_SHARE * lay.pitch - 0.06); continue; }   // the leftover ground is the island
       expect(gone.has(`${c.band}:${c.k}`)).toBe(true);
       expect(overlapArea(cellRing(c), trim.drives)).toBeLessThanOrEqual(0.01);
     }

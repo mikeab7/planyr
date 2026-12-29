@@ -1071,17 +1071,19 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     const segs = [], stallLines = [];
     // B2671421/B2671422 — where the row meets its truck court the dividing line is "barely there" (trailerDividerPx).
     const dividers = tpl ? tpl.sides.map((sd, i) => trailerDividerPx(`tdv${i}`, sd, tl, ppf, w, h, Math.max(rectStrokeW, tpl.courtWeight) * 1.3, tpl.courtFill, st.stroke, rectStrokeW * DIVIDER_W_K, DIVIDER_OPACITY)).filter(Boolean) : [];
-    const tClip = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;   // NEW-1 (2026-11-24) — the trailers a road trims out
+    const roadClip = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;
+    const turnClip = roadNet && roadNet.turnClips ? roadNet.turnClips.get(el.id) : null;   // 2026-12-29 — stalls a truck turnaround covers keep no stripes
+    const tClip = turnClip && turnClip.size ? new Set([...(roadClip || []), ...turnClip]) : roadClip;   // NEW-1 (2026-11-24) — the trailers a road trims out
     ts.bands.forEach((b, i) => {
       const runs = tClip && tClip.size ? keptRuns(b.n, tClip, i) : [{ k0: 0, k1: b.n - 1 }];
       runs.forEach(({ k0, k1 }, ri) => {
         if (k1 < k0) return;
-        const bandX = k0 * ts.tw, bandW = (k1 - k0 + 1) * ts.tw;
+        const bandX = (ts.x0 || 0) + k0 * ts.tw, bandW = (k1 - k0 + 1) * ts.tw;
         const key = runs.length === 1 && k0 === 0 ? `tb${i}` : `tb${i}r${ri}`;
         parts.push(bandOutline(key, { x: bandX, y: b.y, w: bandW, h: b.depth },
           <rect key={key} x={tl.x + bandX * ppf} y={tl.y + b.y * ppf} width={bandW * ppf} height={b.depth * ppf} fill="none" stroke={st.stroke} strokeWidth={0.75} />));
         for (let k = k0 + 1; k <= k1; k++) {
-          const x = tl.x + k * ts.tw * ppf;
+          const x = tl.x + ((ts.x0 || 0) + k * ts.tw) * ppf;
           const seg = [x, tl.y + b.y * ppf, x, tl.y + (b.y + b.depth) * ppf];
           if (collapse) segs.push(seg);
           else stallLines.push(<line key={`tb${i}d${k}`} x1={seg[0]} y1={seg[1]} x2={seg[2]} y2={seg[3]} stroke={st.stroke} strokeWidth={0.55} />);

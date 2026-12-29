@@ -58,6 +58,7 @@ test("a lot saved with cross aisles and open row ends is offered the end drives"
   await open(page, lot({ connect: { ends: "none", every: 300 } }));
   const before = await count(page), offer = page.getByTestId("park-connect-offer");
   await expect(offer).toContainText(`${before} stalls now`);
+  await expect(page.getByTestId("park-connect-apply")).toHaveText("Add end drive aisles");
   const promised = +(await offer.locator("b").textContent()).replace(/\D/g, "");
   await page.getByTestId("park-connect-apply").click();
   await expect(page.getByTestId("park-row-ends")).toHaveValue("drive");
