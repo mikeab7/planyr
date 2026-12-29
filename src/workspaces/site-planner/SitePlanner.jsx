@@ -25012,7 +25012,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     // field; nothing reads a city rule. One box whose label and unit follow the kind, an ends checkbox, and a readout.
                     const isl = islandSpec(pc);
                     const writeIslands = (next) => { pushHistory(); setEls((a) => a.map((x) => x.id === selEl.id ? { ...x, cfg: { ...(x.cfg || {}), islands: next || undefined } } : x)); };
-                    const nIsl = islandCountOf(stallsInfo);
+                    const planting = roadNet.parkTrims && roadNet.parkTrims.get(selEl.id) && roadNet.parkTrims.get(selEl.id).planting;   // what a road or the lot's own drives left of them
+                    const nIsl = planting ? planting.count : islandCountOf(stallsInfo);
                     /* How the aisles connect (owner 2026-12-22; lib/parkingConnect.js). A piece of a SPLIT lot sets it for every row of its run, because the run connects as one lot. */
                     const split = joinSplitFields(els, settings), runOf = split.runs.get(split.fieldOf.get(selEl.id));
                     const lot = runOf ? runOf.field : selEl, lotCfg = cfgOf(lot), lotIds = new Set(runOf ? runOf.members.map((m) => m.id) : [selEl.id]);
@@ -25020,7 +25021,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const withConnect = (list, connect) => list.map((x) => (lotIds.has(x.id) && x.type === "parking" ? { ...x, cfg: { ...(x.cfg || {}), connect } } : x));
                     const writeConnect = (patch) => { pushHistory(); const next = { ends: "none", every: 0, ...(conn || {}), ...patch }; setEls((a) => withConnect(a, next)); };
                     const lotStalls = (list) => siteMetrics(list, [], [], settings).stalls;
-                    const islSf = islandAreaOf(stallsInfo);
+                    const islSf = planting ? planting.sf : islandAreaOf(stallsInfo);
                     const g = selEl.grading || {};
                     const clsId = classifyGradeElement({ type: "parking", dockStack: null, accessible: !!g.accessible });
                     const rule = clsId ? GRADING_RULES[clsId] : null;
@@ -25073,7 +25074,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           onCross: (on) => writeConnect(withCrossAisles(conn, on, settings)),
                           onEvery: (every) => writeConnect({ every }),
                           offer: joined && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
-                            action: conn ? "Join the ends" : "Join the aisles",
+                            action: conn ? "Add end drive aisles" : "Connect the aisles",
                             now: runOf ? [...lotIds].reduce((t, id) => t + ((roadNet.stallClips && roadNet.stallClips.get(id)) || { count: 0 }).count, 0) || lotLayout.count : parkClipOf && parkClipOf.count != null ? parkClipOf.count : lotLayout.count,
                             signature: JSON.stringify([...lotIds].map((id) => els.find((x) => x.id === id)).map((x) => x && [x.id, x.cx, x.cy, x.w, x.h, x.rot, x.cfg])),
                             compute: () => lotStalls(withConnect(els, joined)) - lotStalls(els),
