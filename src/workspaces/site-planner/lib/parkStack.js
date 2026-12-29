@@ -23,6 +23,7 @@ import { carStalls, carBandFronts } from "./siteGeometry.js";
 import { isParkAisle } from "./parkAisle.js";
 import { rot2 } from "./siteGeometry.js";
 import { SPLIT_GAP_FT } from "./parkingConnect.js";
+import { lotShapeOf, shapeForPiece } from "./lotShape.js";
 
 const EPS = 0.5;             // flush / same extent, ft (as parking.freeParkStack)
 const BAND_TOL = 3;          // a band this close to its piece's edge opens on that edge (an angled row is shallower than the stall depth its piece was cut to)
@@ -181,6 +182,8 @@ export function joinSplitFields(els, settings) {
     const id = `split:${f.el.id}`;
     const splitAisles = run.map((m, i) => (views.get(m.el.id).centre ? { y0: members[i].y0, y1: members[i].y1 } : null)).filter(Boolean);
     const field = { ...lead.el, id, type: "parking", cx: f.el.cx + off.x, cy: f.el.cy + off.y, w, h, rot: f.el.rot || 0, cfg: { ...(lead.el.cfg || {}), islands: undefined, splitBands, splitAisles, splitIslands: islands, splitIslandSpec: (lead.el.cfg || {}).islands, ...(parts ? { splitParts: parts } : {}) } };
+    const outline = lotShapeOf(lead.el);                                   // the whole lot's outline, which every row carries in its own feet (lib/lotShape.js)
+    if (outline) field.cfg.shape = { ...shapeForPiece(outline, X0 - lead.x0, f.lo - lead.lo), w, h };
     /* The run's aisles CONNECT as one lot (lib/parkingConnect.js): each row takes its own share of that layout, drives, planted corners and all. A piece pulled away
      * leaves the run, and what is left connects as the smaller lot it now is. */
     const F = field.cfg.connect ? carStalls(field.w, field.h, cfgOf(field, settings)) : null;
@@ -298,7 +301,7 @@ export function splitPiecesOf(el, settings) {
   /* "% of lot" islands are worked out over the whole field; on a single row the same % lands somewhere else, so a row keeps the number of islands it has. */
   const isl = el.cfg && el.cfg.islands, spec = L.islandSpec;
   const islCfg = isl && isl.kind === "percent" && spec ? { islands: { ...isl, kind: "perRow", value: Math.round((L.islands ? L.islands.size : 0) / spec.width) } } : {};
-  const out = [];
+  const out = [], outline = lotShapeOf(el);
   let at = 0;
   const gap = (d) => {
     if (d <= 1e-6) return;
@@ -311,7 +314,7 @@ export function splitPiecesOf(el, settings) {
     gap(b.y - at);
     const lead = out[out.length - 1] && out[out.length - 1].kind === "sliver" ? out.pop().depth : 0;
     const rev = (fronts[i] === "top") !== !!s.flipDepth;
-    const cfg = { ...(el.cfg || {}), ...islCfg, ...(rev ? { rowRev: true } : {}) };
+    const cfg = { ...(el.cfg || {}), ...islCfg, ...(rev ? { rowRev: true } : {}), ...(outline ? { shape: shapeForPiece(outline, 0, at - lead) } : {}) };
     if (!rev) delete cfg.rowRev;
     out.push({ kind: "row", depth: b.depth + lead, ...(Object.keys(cfg).length ? { cfg } : {}) });
     at = b.y + b.depth;

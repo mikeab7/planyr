@@ -103,7 +103,7 @@ export function* roadNetSteps(inp) {
   if (!roads.length) {
     const parkTrims = new Map();                                           // a lot whose aisles connect (lib/parkingConnect.js) is painted from its rings with or without a road on the plan
     const stallClips = new Map();
-    if ((els || []).some((el) => el && el.type === "parking" && el.cfg && el.cfg.connect)) {
+    if ((els || []).some((el) => el && el.type === "parking" && el.cfg && (el.cfg.connect || el.cfg.shape))) {
       for (const [id, r] of fieldInsidesOf({ els, settings, junctions: [], roads: [], stripOf: () => null, halfOf: () => 0, isHidden: (T) => elHidden(hiddenGroups, T) })) { if (r.trim) parkTrims.set(id, r.trim); if (r.clip) stallClips.set(id, r.clip); }
     }
     return { rows: new Map(), regions: [], stripes: new Map(), outlineCuts: new Map(), bandCuts: new Map(), stallClips, parkTrims, mouths: new Map(), seams: [], memberIds: new Set(), decoDomains: new Map(), junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };

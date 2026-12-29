@@ -3,6 +3,7 @@
  * Split out of roadJunctions.js (B2498961) so `siteModel.js`'s bonded-child heal can ask the SAME two questions (to let a drive follow a field the heal re-seated —
  * lib/driveFollow.js) without importing the whole junction/fillet engine (and siteGeometry behind it) into the boot graph. roadJunctions.js re-exports both names, so
  * every existing importer is untouched; there is still exactly ONE target predicate and ONE touch test. Pure, depends only on roadGeometry.js. */
+import { lotRing } from "./lotShape.js";
 import { rectEdges, nearestRectEdge, polygonEdges, polygonContainsPoint } from "./roadGeometry.js";
 
 // Same coincidence tolerance `driveJunctionsOf` has always used for "is this endpoint on that edge."
@@ -29,10 +30,13 @@ export function drivePaveTargets(els) {
   return (els || []).filter((e) => driveTargetKindOf(e));
 }
 
+/** the outline a road meets when the target is not a plain rectangle: a free-drawn ring, or a car lot shaped by its own points (lib/lotShape.js); else null */
+export const padRingOf = (T) => (Array.isArray(T.points) ? (T.points.length >= 3 ? T.points : null) : lotRing(T));
+
 export function targetEdges(T) {
-  const isPoly = Array.isArray(T.points) && T.points.length >= 3;
+  const ring = padRingOf(T), isPoly = !!ring;
   if (!isPoly && !(typeof T.cx === "number" && T.w > 0 && T.h > 0)) return null;
-  const edges = isPoly ? polygonEdges(T.points) : rectEdges(T.cx, T.cy, T.w, T.h, T.rot || 0);
+  const edges = isPoly ? polygonEdges(ring) : rectEdges(T.cx, T.cy, T.w, T.h, T.rot || 0);
   return edges.length ? { isPoly, edges } : null;
 }
 
@@ -43,7 +47,7 @@ export function bestHitAgainst(S, T, onlyIdx) {
   const te = targetEdges(T);
   if (!te) return null;
   const { isPoly, edges } = te;
-  const containsPoint = (p) => (isPoly ? polygonContainsPoint(p, T.points) : rectContainsPointLocal(p, edges));
+  const containsPoint = (p) => (isPoly ? polygonContainsPoint(p, padRingOf(T)) : rectContainsPointLocal(p, edges));
   let best = null;
   for (const idx of onlyIdx == null ? [0, S.pts.length - 1] : [onlyIdx]) {
     const h = nearestRectEdge(S.pts[idx], edges, { facingOnly: false });
