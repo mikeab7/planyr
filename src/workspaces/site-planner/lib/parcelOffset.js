@@ -28,6 +28,8 @@ export function lineIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
   return { x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1) };
 }
 
+const MIN_EDGE_FT = 0.05; // an edge shorter than ~half an inch has no direction worth offsetting (B2671480)
+
 /* Per-edge normal-offset construction shared by offsetPolygon (inward) and outsetPolygon
  * (outward, B848720). Offsets each edge by its left normal × sign × d, then miter-joins
  * adjacent offset edges; where they don't intersect cleanly (concave spikes) it falls back
@@ -38,29 +40,74 @@ function buildOffsetRing(pts, d, sign) {
   const n = pts.length;
   const dist = (i) => (Array.isArray(d) ? (d[i] ?? 0) : d);
   const off = [];
+  /* B2671480 — a ZERO-LENGTH (or sub-inch) edge has no direction, so it can't be offset: it used to
+   * make the corner it sits on fall back to the two raw offset ENDPOINTS, which draws the neighbouring
+   * setback line straight past the cross line (a duplicated corner point, a split parcel's seam, a
+   * ring that repeats its first point). Such an edge is simply skipped: the corner is mitered between
+   * the two REAL edges on either side of it. Its own setback number is ignored (it has no length). */
+  const real = [];
   for (let i = 0; i < n; i++) {
     const a = pts[i], b = pts[(i + 1) % n];
     let ex = -(b.y - a.y), ey = b.x - a.x; // left normal of edge a→b
     const len = Math.hypot(ex, ey);
-    if (len === 0) { off.push(null); continue; }
+    if (len < MIN_EDGE_FT) { off.push(null); continue; }
     const k = (sign * dist(i)) / len;
-    off.push({ ax: a.x + ex * k, ay: a.y + ey * k, bx: b.x + ex * k, by: b.y + ey * k });
+    off.push({ ax: a.x + ex * k, ay: a.y + ey * k, bx: b.x + ex * k, by: b.y + ey * k, ux: ey / len, uy: -ex / len });
+    real.push(i);
   }
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const e1 = off[(i - 1 + n) % n], e2 = off[i];
-    if (!e1 && !e2) { out.push(pts[i]); continue; }
-    if (!e1) { out.push({ x: e2.ax, y: e2.ay }); continue; }
-    if (!e2) { out.push({ x: e1.bx, y: e1.by }); continue; }
+  if (real.length < 3) return null;
+  const out = [], dirs = [];
+  let maxD = 0;
+  for (let k = 0; k < real.length; k++) {
+    const i1 = real[(k - 1 + real.length) % real.length], i2 = real[k];
+    const e1 = off[i1], e2 = off[i2];
+    const d1 = dist(i1), d2 = dist(i2);
+    maxD = Math.max(maxD, Math.abs(d1), Math.abs(d2));
+    const dir2 = { x: e2.ux, y: e2.uy };
+    /* Two edges running the same way (a straight joint split into short pieces) with the same
+     * setback are ONE line: no corner, no bevel, no double point. */
+    const cross = e1.ux * e2.uy - e1.uy * e2.ux, dot = e1.ux * e2.ux + e1.uy * e2.uy;
+    if (Math.abs(cross) < 1e-4 && dot > 0 && Math.abs(d1 - d2) < 1e-9) { out.push({ x: (e1.bx + e2.ax) / 2, y: (e1.by + e2.ay) / 2 }); dirs.push(dir2); continue; }
     const p = lineIntersect(e1.ax, e1.ay, e1.bx, e1.by, e2.ax, e2.ay, e2.bx, e2.by);
     // Parallel / failed miter → bevel: use the two offset endpoints at this corner.
-    if (!p) { out.push({ x: e1.bx, y: e1.by }, { x: e2.ax, y: e2.ay }); continue; }
+    if (!p) { out.push({ x: e1.bx, y: e1.by }, { x: e2.ax, y: e2.ay }); dirs.push(null, dir2); continue; }
     // Reject a runaway spike (miter way past a sane bevel); bevel instead.
-    const lim = Math.max(Math.abs(dist(i)), Math.abs(dist((i - 1 + n) % n))) * 6 + 1;
-    if (Math.hypot(p.x - e1.bx, p.y - e1.by) > lim) out.push({ x: e1.bx, y: e1.by }, { x: e2.ax, y: e2.ay });
-    else out.push(p);
+    const lim = Math.max(Math.abs(d1), Math.abs(d2)) * 6 + 1;
+    if (Math.hypot(p.x - e1.bx, p.y - e1.by) > lim) { out.push({ x: e1.bx, y: e1.by }, { x: e2.ax, y: e2.ay }); dirs.push(null, dir2); }
+    else { out.push(p); dirs.push(dir2); }
   }
-  return out.length >= 3 ? out : null;
+  return out.length >= 3 ? dropInvertedEdges(out, dirs, maxD * 6 + 1) : null;
+}
+
+/* B2671480 — an edge SHORTER than the setback (the Goose Creek parcel has a 0.14 ft jog at its NE
+ * corner; a straight side split into short pieces) has its offset copy pushed past its own ends, so
+ * the ring runs BACKWARDS along it: the neighbouring setback line overshoots the cross line by the
+ * full setback and hooks back. The tell is exact: the ring edge now points the opposite way to the
+ * parcel edge it came from. Such an edge is replaced by the point where the two lines either side of
+ * it really meet. `dirs[j]` is the parcel edge direction of ring edge j → j+1 (null for the bevel
+ * step between two different setbacks, which is deliberately not along any edge). Pure; a ring with
+ * no inverted edge is returned untouched. */
+function dropInvertedEdges(ring, dirs, maxMiter) {
+  let r = ring, u = dirs;
+  for (let pass = 0; pass < 12 && r.length > 3; pass++) {
+    let hit = -1;
+    for (let j = 0; j < r.length; j++) {
+      const d = u[j];
+      if (!d) continue;
+      const a = r[j], b = r[(j + 1) % r.length];
+      if ((b.x - a.x) * d.x + (b.y - a.y) * d.y < -1e-6) { hit = j; break; }
+    }
+    if (hit < 0) break;
+    const n = r.length, a = r[(hit - 1 + n) % n], b = r[hit], c = r[(hit + 1) % n], d = r[(hit + 2) % n];
+    const x = lineIntersect(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y);
+    // Collapse the two end points to one: the real corner when the neighbours meet at a sane place,
+    // else their mid point (a knife-thin sliver, nothing sensible to mitre).
+    const pt = x && Math.hypot(x.x - b.x, x.y - b.y) <= maxMiter ? x : { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 };
+    const rot = r.slice(hit).concat(r.slice(0, hit)), rotU = u.slice(hit).concat(u.slice(0, hit));
+    r = [pt].concat(rot.slice(2));
+    u = [rotU[1]].concat(rotU.slice(2));
+  }
+  return r;
 }
 
 /* Inward offset of a polygon. Robust: offsets each edge by its left normal × sign; where
