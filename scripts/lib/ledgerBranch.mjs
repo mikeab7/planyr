@@ -84,7 +84,8 @@ export function syncCheckout(repo, { fetch = true, remote, allowStale = true } =
     if (!fetch) throw new LedgerError("no ledger checkout here — run: npm run ledger -- sync");
     const url = remoteOf(repo, remote);
     rmSync(dir, { recursive: true, force: true });
-    const r = git(repo, ["clone", "--depth", "1", "--single-branch", "--branch", LEDGER_BRANCH, "--quiet", url, dir], { check: false });
+    // --no-local: a path clone otherwise hardlinks the origin's object files, and dies if a parallel push is mid-write there
+    const r = git(repo, ["clone", "--no-local", "--depth", "1", "--single-branch", "--branch", LEDGER_BRANCH, "--quiet", url, dir], { check: false });
     if (r.status !== 0) {
       throw new LedgerError(`could not clone the \`${LEDGER_BRANCH}\` branch from ${url}: ${(r.stderr || "").trim()}`);
     }
