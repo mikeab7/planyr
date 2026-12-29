@@ -1,3 +1,5 @@
+import { curbStrokePx } from "./roadGeometry.js";
+
 // Export-time presentation tuning (NEW-2 / NEW-3, 2026-06-29).
 //
 // Why this exists: the live planner canvas authors element strokes in SCREEN pixels
@@ -65,6 +67,16 @@ export function lanePrintStyle(ppf, runFt = 0) {
     gap = fit(n) >= gap / 2 ? fit(n) : fit(n - 1);
   }
   return { width: sheetPt(widthPt), dash: `${sheetPt(on)} ${sheetPt(gap)}` };
+}
+/** B719 — a curb's line, drawn TO SCALE: its true width (6 in), never thinner than `CURB_LINE_MIN_PX`. On the sheet the floor is a physical size and the authored number is retargeted once
+ *  (2026-12-29: it carried the live zoom as well, so the same plan printed its curbs three times heavier exported zoomed in). `lf` = the label frame, `ppf` = canvas px
+ *  per foot, `set` = a line weight the person chose. Returns { w: the stroke-width to author, ft: how wide the line really comes out on the ground }. */
+export const CURB_LINE_MIN_PX = 0.75;
+export function curbLine(curbFt, ppf, lf, set = null) {
+  const sheet = lf && lf.sheet && lf.ppf > 0 ? lf.ppf : 0;
+  if (!sheet) { const w = set ?? curbStrokePx(curbFt, ppf, CURB_LINE_MIN_PX); return { w, ft: ppf > 0 ? w / ppf : 0 }; }
+  const w = set ?? sheetPt(curbStrokePx(curbFt, sheet, CURB_LINE_MIN_PX) * 0.75);
+  return { w, ft: printStrokeWidth(w, 1) * PT_PER_CENTI_INCH / (sheet * 0.75) };
 }
 /** Any other road line authored in screen px (the right-of-way line): the same dash, in points. */
 export const sheetDash = (...px) => px.map((v) => sheetPt(v * 0.75)).join(" ");

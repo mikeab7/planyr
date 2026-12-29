@@ -1,14 +1,13 @@
-/* junctionLineworkProbe — the junction-LINEWORK properties (B1783376 ×3 follow-on to junctionDecoProbe), as pure functions over `window.__plannerRoadNet()`
- * and a screenshot. Shared by e2e/road-junction-linework.spec.js (seeded, local) and ui-audit/verify-junction-linework-live.mjs (the deployed app, signed in),
- * so the two cannot disagree about what "one continuous curb line" means.
+/* junctionLineworkProbe — the junction-LINEWORK properties, as pure functions over `window.__plannerRoadNet()` and a screenshot. Shared by
+ * e2e/road-junction-linework.spec.js (seeded, local) and ui-audit/verify-junction-linework-live.mjs (the deployed app, signed in), so the two cannot disagree
+ * about what "one continuous curb line" means. Since constraint #90 a curb is drawn ONCE, along the edge of the finished pavement (`curbs`); there is no second line.
  *
- *   1. `stripesPerRoad`   — a drive's face-of-curb is ONE polyline per side (straight run + arc, joined), not a stripe + a separately offset arc stripe.
- *   2. `joinTurns`        — at the tangent the heading is continuous: the turn at the vertex where the straight run becomes the arc is under a degree.
- *   3. `maxTurn`          — and no vertex anywhere on a stripe turns more than one tessellation step (no jog, no kink).
- *   4. `padFaceCheck`     — the arc's pad end lies ON the pad face (within 0.1 ft) and no point of any stripe is inside the pad (the tick).
- *   5. `mouthDarkness`    — rendered pixels: along the pad face between the two curb-return tangents there is no run darker than BOTH the drive's fill and the pad's
- *                           fill, nor lighter than both (a stroked line across the mouth — dark ink on a light theme, light ink on a dark one). A blend of the two fills
- *                           is not a line; `excess` is how far outside the two fills' luminance range the face reads.
+ *   1. `cornerCurb`    — around a return ONE line runs from the side road's straight edge, round the curve, to the edge it lands on, and nowhere kinks.
+ *   2. `doubledCurb`   — no two curb lines run side by side (the old pair of offset lines).
+ *   3. `padFaceCheck`  — a drive's curbs END on the edge of the lot they enter, and no curb runs on inside it (the tick).
+ *   4. `mouthDarkness` — rendered pixels: along the pad face between the two curb-return tangents there is no run darker than BOTH the drive's fill and the pad's
+ *                        fill, nor lighter than both (a stroked line across the mouth). A blend of the two fills is not a line; `excess` is how far outside the two
+ *                        fills' luminance range the face reads.
  * Pure: world feet / decoded-PNG in, numbers out. */
 import { segDist, distToRings, inRing } from "./junctionDecoProbe.mjs";
 
@@ -18,41 +17,57 @@ export const turnDeg = (p, q, r) => {
   while (d < -180) d += 360;
   return Math.abs(d);
 };
-export const stripeLinesOf = (net, id) => ((net.stripes || []).find((s) => s.id === id) || { lines: [] }).lines;
+const gap = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+/** distance from `p` to a polyline's nearest segment */
+export const distToLine = (p, l) => Math.min(...l.slice(1).map((b, i) => segDist(p, l[i], b)));
+export const curbLinesOf = (net) => (net.curbs || []).flatMap((c) => c.lines);
 
-/** property 1 */
-export const stripesPerRoad = (net, id) => stripeLinesOf(net, id).length;
-
-/** property 2 — for each of a drive's returns, the turn at the stripe vertex a curb-width off its side tangent (the vertex where the straight run becomes the arc).
- *  `turn: null` = no such interior vertex exists (the straight stripe and the arc are separate polylines, or the join is not a vertex at all). */
-export function joinTurns(net, drive, cw = 0.5) {
-  const lines = stripeLinesOf(net, drive.sideId);
-  return drive.sideTangents.map((st, k) => {
-    for (const l of lines) for (let i = 1; i < l.length - 1; i++) {
-      if (Math.abs(Math.hypot(l[i].x - st.x, l[i].y - st.y) - cw) < 1e-3) return { k, turn: turnDeg(l[i - 1], l[i], l[i + 1]) };
-    }
-    return { k, turn: null };
+/** property 1 — for each return of a drive or a tee: `lines` = how many curb lines it takes to get from the side tangent to the through tangent (1 = one continuous line,
+ *  0 = there is a gap), `turn` = the sharpest corner on it between the two, read at steps of half a foot or more (a shorter one has no visible heading). A curb landing on a LOT stops where the curve has
+ *  come within a hair of the lot's own curb, a foot or so before the exact tangent point: hence the looser `tol` there. */
+export function cornerCurb(net, junction, tol = 0.35) {
+  return junction.sideTangents.map((st, k) => {
+    const tt = junction.throughTangents[k], l = curbLinesOf(net).find((q) => distToLine(st, q) < tol && distToLine(tt, q) < tol + 1.4);
+    if (!l) return { k, lines: 0, turn: null };
+    const pts = []; for (const p of l) if (!pts.length || gap(p, pts[pts.length - 1]) >= 0.5) pts.push(p);
+    const reach = gap(st, tt) / 2 + 2, mid = { x: (st.x + tt.x) / 2, y: (st.y + tt.y) / 2 };
+    let turn = 0;
+    for (let i = 1; i < pts.length - 1; i++) if (gap(pts[i], mid) < reach) turn = Math.max(turn, turnDeg(pts[i - 1], pts[i], pts[i + 1]));
+    return { k, lines: 1, turn };
   });
 }
 
-/** property 3 */
-export function maxTurn(net, id) {
-  let worst = 0;
-  for (const l of stripeLinesOf(net, id)) for (let i = 1; i < l.length - 1; i++) worst = Math.max(worst, turnDeg(l[i - 1], l[i], l[i + 1]));
-  return worst;
+/** property 2 — the length (ft) of curb that has ANOTHER stretch of curb running beside it within `near` ft: 0 when every curb is drawn once. */
+export function doubledCurb(net, near = 1.5, step = 2) {
+  const segs = curbLinesOf(net).flatMap((l, li) => {
+    let s = 0;
+    const out = l.slice(1).map((b, i) => { const a = l[i], o = { a, b, li, s, L: gap(a, b) }; s += o.L; return o; });
+    return out.map((o) => ({ ...o, total: s, closed: gap(l[0], l[l.length - 1]) < 1e-6 }));
+  });
+  let bad = 0;
+  for (const g of segs) for (let d = step; d < g.L; d += step) {
+    const p = { x: g.a.x + ((g.b.x - g.a.x) * d) / g.L, y: g.a.y + ((g.b.y - g.a.y) * d) / g.L };
+    const beside = segs.some((h) => {
+      if (h.L < 0.5 || h === g || segDist(p, h.a, h.b) >= near) return false;
+      const run = Math.abs(h.s + ((p.x - h.a.x) * (h.b.x - h.a.x) + (p.y - h.a.y) * (h.b.y - h.a.y)) / h.L - (g.s + d));
+      return h.li !== g.li || (g.closed ? Math.min(run, g.total - run) : run) > 6;      // farther along the same line than the corner it is turning
+    });
+    if (beside) bad += step;
+  }
+  return bad;
 }
 
-/** property 4 — `ends` are the distances from the pad ring of every stripe end lying within 3 ft of it (a drive has two: one per return); `deepest` is how far the
- *  most-inside stripe point (sampled every 0.25 ft) sits inside the pad. */
+/** property 3 — `ends` are the distances from the pad ring of every curb end lying within 3 ft of it (a drive has two: one per side); `deepest` is how far the
+ *  most-inside point of any curb (sampled every 0.25 ft) sits inside the pad. */
 export function padFaceCheck(net, drive) {
   const pad = (net.pads || []).find((p) => p.targetId === drive.targetId);
   if (!pad) return { ends: [], deepest: Infinity, noPad: true };
-  const lines = stripeLinesOf(net, drive.sideId), ring = pad.ring, ends = [];
+  const ring = pad.ring, ends = [];
   let deepest = 0;
-  for (const l of lines) {
+  for (const l of (net.curbs || []).filter((c) => c.ids.includes(drive.sideId)).flatMap((c) => c.lines)) {
     for (const e of [l[0], l[l.length - 1]]) { const d = distToRings(e, [ring]); if (d <= 3) ends.push(d); }
     for (let i = 0; i + 1 < l.length; i++) {
-      const a = l[i], b = l[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.25));
+      const a = l[i], b = l[i + 1], n = Math.max(1, Math.ceil(gap(a, b) / 0.25));
       for (let k = 0; k <= n; k++) {
         const p = { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n };
         if (inRing(p, ring)) deepest = Math.max(deepest, distToRings(p, [ring]));
@@ -96,6 +111,3 @@ export function mouthDarkness(img, view, dpr, drive) {
   const dark = lMin - Math.min(lRoad, lPad), light = lMax - Math.max(lRoad, lPad);
   return { lRoad, lPad, lMin, lMax, dark, light, excess: Math.max(-dark, light, 0), mins: mins.map((v) => Math.round(v)) };
 }
-
-/** distance from `p` to a polyline's nearest segment */
-export const distToLine = (p, l) => Math.min(...l.slice(1).map((b, i) => segDist(p, l[i], b)));

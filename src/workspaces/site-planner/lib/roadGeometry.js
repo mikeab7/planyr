@@ -27,6 +27,10 @@ import { distToSegment } from "./ringMath.js";
 
 
 export const DEFAULT_TESS_DEG = 6;       // ~1 tessellation point per 6° of arc / curve
+/* A DRAWN circular arc is finer than that (constraint #90: a road's bend read as straight pieces — on an 800′ boulevard a 6° step is an 84 ft chord, over a foot off the
+ * curve): never more than 2.5° a step, and never more than a fifth of an inch off the true curve. A caller that asks for something finer keeps it. */
+const ARC_STEP_DEG = 2.5, ARC_SAG_FT = 0.015;
+const arcStepDeg = (R, tessDeg) => Math.min(tessDeg > 0 ? tessDeg : DEFAULT_TESS_DEG, ARC_STEP_DEG, R > ARC_SAG_FT ? (2 * Math.acos(1 - ARC_SAG_FT / R) * 180) / Math.PI : ARC_STEP_DEG);
 export const DEFAULT_ARC_RADIUS = 50;    // ft — fallback Arc radius when none is supplied
 // NEW-3 — a connect that lands within this distance of an existing control point REUSES it instead of
 // appending a near-duplicate, and the load migration (dedupeRoadVertices) collapses stored near-dup
@@ -187,7 +191,7 @@ function arcCorner(A, P, C, radius, tessDeg, shareA = 0.5, shareC = 0.5) {
   let da = a1 - a0;
   while (da > Math.PI) da -= 2 * Math.PI;   // sweep the short way (|da| == theta)
   while (da < -Math.PI) da += 2 * Math.PI;
-  const n = Math.max(2, Math.ceil((Math.abs(da) * 180) / Math.PI / tessDeg));
+  const n = Math.max(2, Math.ceil((Math.abs(da) * 180) / Math.PI / arcStepDeg(R, tessDeg)));
   const pts = [];
   for (let k = 0; k <= n; k++) {
     const a = a0 + (da * k) / n;
@@ -1250,7 +1254,7 @@ function rayFillet(P, u1, u2, R, tessDeg) {
   let da = a1 - a0;
   while (da > Math.PI) da -= 2 * Math.PI;
   while (da < -Math.PI) da += 2 * Math.PI;
-  const n = Math.max(2, Math.ceil((Math.abs(da) * 180) / Math.PI / (tessDeg > 0 ? tessDeg : DEFAULT_TESS_DEG)));
+  const n = Math.max(2, Math.ceil((Math.abs(da) * 180) / Math.PI / arcStepDeg(R, tessDeg)));
   const arc = [];
   for (let k = 0; k <= n; k++) { const a = a0 + (da * k) / n; arc.push({ x: centre.x + R * Math.cos(a), y: centre.y + R * Math.sin(a) }); }
   return { R, t, tan1, tan2, arc, centre };
@@ -1511,6 +1515,7 @@ export function teeGeometry(params) {
     throughTangents: [fA.tan1, fB.tan1],
     sideTangents: [fA.tan2, fB.tan2],
     returns: [fA.arc, fB.arc],
+    radii: [fA.R, fB.R], flare: Math.max(0, flare),   // what lib/roadCorners.js rounds each corner by
     wedges,                            // ADDITIVE curb-return pavement — union these, don't overpaint
     coverPolys,                        // legacy (pre-union) cover — retained for old consumers
     cover: mouth,                      // legacy single-polygon field

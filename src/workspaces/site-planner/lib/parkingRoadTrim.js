@@ -157,11 +157,21 @@ const minus = (a, b) => (b.length ? boolOp(ClipperLib.ClipType.ctDifference, a, 
 const meet = (a, b) => boolOp(ClipperLib.ClipType.ctIntersection, a, b);
 const areaOf = (paths) => paths.reduce((s, p) => s + ClipperLib.Clipper.Area(p), 0) / (SC * SC);   // holes are negative → net area
 function grow(paths, ft) {
-  const co = new ClipperLib.ClipperOffset(2, 0.25 * SC);
+  const co = new ClipperLib.ClipperOffset(2, 0.03 * SC);
   co.AddPaths(paths, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
   const out = new ClipperLib.Paths();
   co.Execute(out, ft * SC);
   return out;
+}
+
+/** Islands without hairline strips: two islands on one edge of a lot came back joined by a strip an inch wide or less along it, which stroked as a curb across the opening between them (constraint #90). */
+function slim(paths) {
+  let q = paths;
+  for (const d of [-0.06, 0.06]) {
+    const co = new ClipperLib.ClipperOffset(8), out = new ClipperLib.Paths();
+    co.AddPaths(q, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon); co.Execute(out, d * SC); q = out;
+  }
+  return q;
 }
 
 /* ⛔ B2671462 (the 2026-12-22 22:20Z "slow" report, PII - Walmart): every stall asked Clipper "how much of me is inside this keep-out?" — ~2,000 clips per trim,
@@ -504,7 +514,7 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings) {
   const plantedRaw = union(minus(union(islandCells), crossP), outsideP);
   const planted = minus(grow(grow(plantedRaw, -ISLAND_NOSE_FT), ISLAND_NOSE_FT), crossP);
   const pavedP = clean(minus(lotP, planted));
-  const islandsP = clean(meet(lotP, planted));
+  const islandsP = slim(clean(meet(lotP, planted)));
   const paved = pavedP.map(fromPath);
   const lines = [];
   for (const a of lay.aisles) { const yc = (a.y0 + a.y1) / 2; lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, paved)); }
@@ -929,7 +939,7 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   const pavedHard = clean(minus(openP, planted));
   const caps = softCornerCaps(pavedHard.filter((q) => ClipperLib.Clipper.Orientation(q)).map(fromPath), (v, inward) => insideRings(inward, driveNear), LOOP_TURN_R + A / 2);
   const pavedP = caps.length ? clean(minus(pavedHard, caps)) : pavedHard;
-  const islandsP = clean(meet(openP, caps.length ? union(planted, caps) : planted));
+  const islandsP = slim(clean(meet(openP, caps.length ? union(planted, caps) : planted)));
   const paved = pavedP.map(fromPath), islands = islandsP.map(fromPath);
   const lotP = keepPiecesWith(clean(union(pavedP, islandsP)), kept);
   /* An aisle's centre line STOPS at the drive's NEAR EDGE (owner 2026-12-21: the dashed lines "intersect each other and go too far", then: the diagonal
@@ -980,7 +990,7 @@ function plantedTally(beds, endIslands, width = 1) {
 /** a trim's ring list as one SVG path `d`, mapping local feet → px with `toPx` */
 export const ringsPathD = (rings, toPx) => (rings || []).map((r) => r.map((p, i) => { const q = toPx(p); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + "Z").join("");
 
-/* A ROAD ENTERING THROUGH A ROW (constraint #89, lib/driveEntry.js): the lot's rings with each opening cut and an island planted either side of it. `insides` = the entries'
+/* A ROAD ENTERING THROUGH A ROW (constraint #90, lib/driveEntry.js): the lot's rings with each opening cut and an island planted either side of it. `insides` = the entries'
  * `inside` ({ removed, open, islands, trees }, local feet). A lot no road trims and whose aisles are not joined has no rings yet: it gets them here (its own rectangle, its
  * own islands), so an island beside the road is drawn and counted like any other. Remembered per lot, because the drawing and the Yield both ask. */
 const openMemo = new WeakMap();
@@ -998,10 +1008,16 @@ export function withOpenings(el, settings, trim, insides) {
   }
   const lotP = base.lot.map(toPath), opens = insides.map((q) => own(q.open)), add = insides.flatMap((q) => q.islands.map(own));
   // what was planted in the opening or under its new islands goes; anything left thinner than a curb with it
-  const old = minus(base.islands.map(toPath), union(opens, grow(add, 0.6))), islP = clean(meet(union(grow(grow(old, -0.5), 0.5), add), lotP));
+  const old = minus(base.islands.map(toPath), union(opens, grow(add, 0.6))), islP = clean(slim(meet(union(grow(grow(old, -0.5), 0.5), add), lotP)));
   const pavedP = clean(minus(lotP, islP)), islands = islP.map(fromPath), c0 = (c) => ({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 });
-  const mine = insides.flatMap((q) => q.islands), trees = [...(base.islandTrees || []).filter((c) => insideRings(c0(c), islands) && !mine.some((r) => insideRings(c0(c), [r]))), ...insides.flatMap((q) => q.trees).filter((c) => insideRings(c0(c), islands))];
-  const out = { ...base, islands, paved: pavedP.map(fromPath), islandTrees: trees, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP) };
+  const mine = insides.flatMap((q) => q.islands), planted = insides.flatMap((q) => q.islands.map((r) => Math.abs(areaOf([toPath(r)])))), trees = [...(base.islandTrees || []).filter((c) => insideRings(c0(c), islands) && !mine.some((r) => insideRings(c0(c), [r]))), ...insides.flatMap((q) => q.trees).filter((c) => insideRings(c0(c), islands))];
+  // an island slot the even spreading had made a stall again and the opening now takes: neither (it was never in the lot's own count)
+  const took = new Set(insides.flatMap((q) => q.removed.map((r) => `${r.band}:${r.k}`))), back = new Set(base.restored || []);
+  const wide = lay.islandSpec ? lay.islandSpec.width : 1, all = base.planting || plantedTally(base.islandTrees, [], wide), gone = plantedTally((base.islandTrees || []).filter((c) => !trees.includes(c)), [], wide);
+  const beds = { count: all.count - gone.count, sf: all.sf - gone.sf };
+  const out = { ...base, islands, paved: pavedP.map(fromPath), islandTrees: trees, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
+    opened: insides.flatMap((q) => q.removed).filter((r) => !back.has(`${r.band}:${r.k}`)), restored: (base.restored || []).filter((k) => !took.has(k)),
+    planting: { count: beds.count + planted.length, sf: beds.sf + planted.reduce((t, v) => t + v, 0) } };
   openMemo.set(at, { key, settings, out });
   return out;
 }

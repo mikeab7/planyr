@@ -54,7 +54,7 @@ describe("a ROW-SIDE drive removes exactly the stalls its opening and two island
       expect(clip).toBeTruthy();
       const base = carStalls(f.w, f.h, SETTINGS).count;
       expect(clip.base).toBe(base);
-      expect(clip.removed.length).toBe(5);            // the 24 ft aisle's width through 9 ft stalls, plus a planted island each side of it (constraint #89)
+      expect(clip.removed.length).toBe(5);            // the 24 ft aisle's width through 9 ft stalls, plus a planted island each side of it (constraint #90)
       expect(clip.count).toBe(base - clip.removed.length);
       expect(clip.removed.every((c) => c.band === 0)).toBe(true);       // only the row that backs onto the face
       // the Yield total is the same number

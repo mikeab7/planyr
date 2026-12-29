@@ -5,7 +5,7 @@ import { memo } from "react";
 import { endSlashTicks, DIM_SLASH_HALF } from "../../../shared/markup/dimensionTicks.js";
 import { taperedOffsetScaled } from "../lib/roadTaper.js";
 import { trailerCourtSides, trailerPrintLook, DIVIDER_W_K, DIVIDER_OPACITY } from "../lib/trailerPrintLook.js";
-import { rot2, elCorners, carStalls, carBandFronts, trailerStalls, CURB, curbEdgesOf, isCenterlineRoad, roadCurbWidth, roadDenseCenterline, roadStripRing, roadCurbLines } from "../lib/siteGeometry.js";
+import { rot2, elCorners, carStalls, carBandFronts, trailerStalls, CURB, curbEdgesOf, isCenterlineRoad, roadCurbWidth, roadDenseCenterline, roadStripRing } from "../lib/siteGeometry.js";
 import { dimCalloutVisible, detailLabelVisible, pondParamLabelVisible, pondParamFontPx, dimFontScale, stallStripesExplicit, segmentsPath } from "../lib/labelLayout.js";
 import { pondContours, contourLabelPoint } from "../lib/pondGeom.js";
 import { ringsArea } from "../lib/pondOffset.js";
@@ -23,10 +23,10 @@ import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "..
 import { byZ, elToRingFeet, elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
 import { turnLabelPx, TURN_LABEL_MIN_PX } from "../lib/truckTurn.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
-import { curbStrokePx, polylineLength } from "../lib/roadGeometry.js";
+import { polylineLength } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
 import { laneRunsInDomain } from "../lib/roadDeco.js";
-import { lanePrintStyle, sheetDash } from "../lib/exportStyle.js";
+import { curbLine, lanePrintStyle, sheetDash } from "../lib/exportStyle.js";
 import { rowSideLine } from "../lib/roadRowBand.js";
 import { offsetPolyline } from "../lib/metesAndBounds.js";
 import { roundedMedianRingsCached } from "../lib/medianNose.js";
@@ -38,7 +38,7 @@ import { connectTrimOf, ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim
 import { joinSplitFields } from "../lib/parkStack.js";
 import { roadTravelWidth } from "../lib/siteModel.js";
 import { roadRowLabelPlace } from "../lib/roadRowLabel.js";
-import { CURB_STROKE_MIN_PX, DOCK_MARK_INK, DOCK_STAIR_FILL, GRID_FLEX, GRID_LINE, GRID_WALL, INLINE_LABEL_SPACING, POND_ADD_FILL_DEFAULT, centroid, inlineLabelEls, labelPlaceOf, ringMinSpanFt } from "../lib/planRenderHelpers.jsx";
+import { DOCK_MARK_INK, DOCK_STAIR_FILL, GRID_FLEX, GRID_LINE, GRID_WALL, INLINE_LABEL_SPACING, POND_ADD_FILL_DEFAULT, centroid, inlineLabelEls, labelPlaceOf, ringMinSpanFt } from "../lib/planRenderHelpers.jsx";
 
 /* Stage-contour overlay for a detention pond (the "topographic" depth rings inside the
    basin). Each level's rings come from a ROBUST inward offset (pondContours → clipper-lib),
@@ -521,11 +521,11 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     // edge here: the network layer already painted the whole cluster as one region with one continuous
     // outline. Painting the strip again would put the butting cap and the through-curb line straight
     // back on top of the union. What stays per-road is the invisible HIT TARGET (so the road is still
-    // clickable/draggable — pointerEvents="all" hits an unpainted path), the texture overlay, and the
-    // trimmed inner curb stripes.
+    // clickable/draggable — pointerEvents="all" hits an unpainted path) and the texture overlay. Its curb
+    // is the network's own outline, drawn once (constraint #90).
     const inNetwork = !!(roadNet && roadNet.memberIds && roadNet.memberIds.has(el.id));
     /* B1788912 REGRESSION FIX — a road's decoration (band fills, lane striping, ROW lines, texture,
-       inner curb stripes, width dimension, inline label) is drawn ON its cluster's dissolved pavement,
+       width dimension, inline label) is drawn ON its cluster's dissolved pavement,
        so it must paint AFTER that composite. Elements stack in creation order (B1788912) and a cluster
        takes its NEWEST member's z, so a road's own node always paints at-or-before its cluster's fill
        and the fill buried every designed section ("the designed road sections just show as a single
@@ -551,7 +551,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         // floored), not a fixed pixel weight — so the road border reads as a thin curb at site zoom
         // and grows proportionally on zoom-in, instead of the old fat ~5–7px band. Selection is cued
         // by the blue vertex handles (B619), so no on-select weight bump here.
-        rparts.push(<path key="edge" d={dPath} fill="none" stroke={stroke} strokeWidth={curbStrokePx(roadCurbWidth(el), ppf, CURB_STROKE_MIN_PX * lfK)} />);
+        rparts.push(<path key="edge" d={dPath} fill="none" stroke={stroke} strokeWidth={curbLine(roadCurbWidth(el), ppf, lf).w} />);
       }
       if (texFill && decoD) rparts.push(<path key="tex" d={decoD} fill={texFill} fillRule="evenodd" stroke="none" pointerEvents="none" />);
       // NEW-1/NEW-3 — any road carrying an xsection at all (even the dialog's own single-band
@@ -580,8 +580,8 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         // el.travelW, which setRoadXSection keeps in sync as the sum of within-curb band widths — see
         // lib/roadCrossSection.js's header). Clipped to THIS road's own strip ring via an SVG clipPath
         // (the same idiom the overlay crop above already uses), so the decoration can never paint past
-        // the pavement even at a junction — a lighter-weight substitute for the precise per-neighbor
-        // trim the outer curb lines get (roadNet.stripes); stated as a known approximation for interior
+        // the pavement even at a junction — a lighter-weight substitute for a precise per-neighbor
+        // trim; stated as a known approximation for interior
         // decoration, not hidden — median-openings-at-junctions is its own filed follow-on (B768163).
         // ⛔ NEW-1 fix — GATED PER BAND / PER SEAM, never on the section's single narrowest band. The
         // pre-fix single `minBandFt * ppf >= 3` gate collapsed the WHOLE section — every fill AND
@@ -620,11 +620,12 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
             const rings = roundedMedianRingsCached(left, right, decoRings, e.band.w / 2);
             if (!rings.length) return null;
             const d = rings.map((rg) => rg.map((p, i) => { const q = f2p(p); return `${i ? "L" : "M"}${q.x},${q.y}`; }).join(" ") + "Z").join(" ");
-            return <path key={`xb${e.index}`} data-median-nose={el.id} d={d} fill={BAND_FILL_TOKEN[e.band.type]} fillOpacity={BAND_FILL_OPACITY[e.band.type]} stroke={stroke} strokeOpacity={st.strokeOpacity ?? 1} strokeWidth={curbStrokePx(roadCurbWidth(el), ppf, CURB_STROKE_MIN_PX * lfK)} strokeLinejoin="round" pointerEvents="none" />;
+            return <path key={`xb${e.index}`} data-median-nose={el.id} d={d} fill={BAND_FILL_TOKEN[e.band.type]} fillOpacity={BAND_FILL_OPACITY[e.band.type]} stroke={stroke} strokeOpacity={st.strokeOpacity ?? 1} strokeWidth={curbLine(roadCurbWidth(el), ppf, lf).w} strokeLinejoin="round" pointerEvents="none" />;
           };
           const bandFillsIn = xsLayout.edges.filter((e) => bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e))
-            .sort((a, b) => (a.band.type === "median") - (b.band.type === "median"))   // medians last, so no lane fill paints over their curb line
-            .map((e) => (e.band.type === "median" ? medianFor(e) : bandFillFor(e))).filter(Boolean);
+            .filter((e) => e.band.type !== "median").map(bandFillFor).filter(Boolean);
+          /* medians last, so no lane fill paints over their curb line, and OUTSIDE the clip below: they are already cut to the domain, and the clip shaved half the curb off a nose where it touches the opening */
+          const medians = xsLayout.edges.filter((e) => e.band.type === "median" && bandVisible(e)).map(medianFor).filter(Boolean);
           const bandFillsOut = xsLayout.edges.filter((e) => !bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
           /* A lane line STOPS at a junction throat as drawn geometry (`laneRunsInDomain`), never by the clip below alone: the editable PDF writes shapes.
              On a sheet its weight and dash are physical (`lanePrintStyle`). */
@@ -644,6 +645,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
               </g>,
             );
           }
+          if (medians.length) rparts.push(<g key="xsecMed">{medians}</g>);
           /* NEW-1 — an OUTSIDE-curb band (sidewalk / parkway / ditch) is not pavement: it must not paint over the dissolved surface it runs into at a junction
              (it ran on to the node, over the through road and the curb returns). Clip it to everything EXCEPT its cluster's region. */
           const outRegion = inNetwork ? roadNet.regions.find((rr) => rr.ids.includes(el.id)) : null;
@@ -704,14 +706,6 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
         }
       }
     }
-    // Curb stripe lines = the centerline offset by ±travelW/2 (the inner face-of-curb edges), TRIMMED
-    // against the rest of the cluster's pavement (roadNet.stripes) so a stripe stops at the junction
-    // instead of drawing a curb straight through the intersection.
-    const stripeLines = inNetwork ? (roadNet.stripes.get(el.id) || []) : roadCurbLines(el, settings, sharpFor(el), roadNet && roadNet.trims ? roadNet.trims.get(el.id) : undefined);
-    stripeLines.forEach((cl, i) => {
-      if (!cl || cl.length < 2) return;
-      rparts.push(<polyline key={`curb${i}`} points={cl.map((p) => { const q = f2p(p); return `${q.x},${q.y}`; }).join(" ")} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={st.strokeWidthSet ?? curbStrokePx(roadCurbWidth(el), ppf, CURB_STROKE_MIN_PX * lfK)} pointerEvents="none" />);
-    });
     // Travel-width dimension anchored to the CENTERLINE MIDPOINT (excludes the curb — reads the
     // true travel width). B149 detail tier (a road width hides at site-overview zoom); kept while
     // selected so the click-to-edit / drag handle never vanishes mid-edit.
@@ -786,7 +780,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // NEW-4 — a rect a drive tees into paints its FILL here but its OUTLINE as interrupted edges below,
   // so the entrance reads as one continuous curb instead of a line ruled across the opening.
   const outlineCut = roadNet && roadNet.outlineCuts ? roadNet.outlineCuts.get(el.id) : null;
-  const rectStrokeW = st.cartoWater ? cartoStrokeW : el.type === "road" ? (st.strokeWidthSet ?? curbStrokePx(roadCurbWidth(el), ppf, CURB_STROKE_MIN_PX * lfK)) /* B719: legacy rect road border to scale; NEW-8 an explicit outline width wins */ : (isSel ? st.weight + 0.75 : st.weight);
+  const rectStrokeW = st.cartoWater ? cartoStrokeW : el.type === "road" ? (st.strokeWidthSet ?? curbLine(roadCurbWidth(el), ppf, lf).w) /* B719: legacy rect road border to scale; NEW-8 an explicit outline width wins */ : (isSel ? st.weight + 0.75 : st.weight);
   /* NEW-1 (2026-11-24) — a car / trailer field a road CUTS is trimmed to the road (lib/parkingRoadTrim.js): its pavement, its planted islands and its outline are
    * the trim's rings (field-local feet, drawn in this branch's rotated frame), never the full rect. Untrimmed fields draw exactly as before. */
   const roadTrim = ((el.type === "parking" || el.type === "trailer" || piece) && roadNet && roadNet.parkTrims && roadNet.parkTrims.get(el.id))
@@ -1093,9 +1087,11 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     const bw = e.axis === "x" ? cpx : w, bh = e.axis === "y" ? cpx : h;
     // NEW-1 (B1783376 ×3) — a drive's mouth is a CURB CUT: the band is interrupted where the drive meets the field (otherwise its stroke ruled a line across the mouth)
     const mouths = outlineCut && roadNet.mouths ? roadNet.mouths.get(el.id) : null;
-    if (roadTrim) {   // NEW-1 (2026-11-24) — a trimmed field's curb stops where the road's keep-out begins
+    if (roadTrim) {   // NEW-1 (2026-11-24) — a trimmed field's curb stops where the road's keep-out begins (and at each drive's mouth, like any other lot's)
       const lw = bw / ppf, lh = bh / ppf, lx = (x - tl.x) / ppf, ly = (y - tl.y) / ppf;
-      const pieces = ringMinusTrim([{ x: lx, y: ly }, { x: lx + lw, y: ly }, { x: lx + lw, y: ly + lh }, { x: lx, y: ly + lh }], roadTrim);
+      const pieces = curbBandPieces(el, mouths, e.axis, e.sign).flatMap(([a, b]) => ringMinusTrim(e.axis === "y"
+        ? [{ x: a, y: ly }, { x: b, y: ly }, { x: b, y: ly + lh }, { x: a, y: ly + lh }]
+        : [{ x: lx, y: a }, { x: lx + lw, y: a }, { x: lx + lw, y: b }, { x: lx, y: b }], roadTrim));
       if (pieces.length) parts.push(<path key={`curb${i}`} d={ringsPathD(pieces, lpx)} fill="#aeb4bd" fillOpacity={0.9} stroke={st.stroke} strokeWidth={0.6} />);
       return;
     }
@@ -1168,7 +1164,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     // still come from plan.runs (dockDoorRun), so the panel count and the drawing cannot disagree.
   }
   if (el.type === "road") { // curb lines inside each long edge; pavement between
-    const cp = (el.curb ?? CURB) * ppf, cw = curbStrokePx(el.curb ?? CURB, ppf, CURB_STROKE_MIN_PX * lfK); // B719: curb stripe drawn to scale (true 6")
+    const cp = (el.curb ?? CURB) * ppf, cw = curbLine(el.curb ?? CURB, ppf, lf).w; // B719: curb stripe drawn to scale (true 6")
     if (el.w >= el.h) {
       parts.push(<line key="cu0" x1={tl.x} y1={tl.y + cp} x2={tl.x + w} y2={tl.y + cp} stroke={st.stroke} strokeWidth={cw} />);
       parts.push(<line key="cu1" x1={tl.x} y1={tl.y + h - cp} x2={tl.x + w} y2={tl.y + h - cp} stroke={st.stroke} strokeWidth={cw} />);

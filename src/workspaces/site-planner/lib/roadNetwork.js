@@ -26,8 +26,8 @@ import { pointInRing, ringArea, distToSegment as segDist } from "./ringMath.js";
 import { DEFAULT_TESS_DEG } from "./roadGeometry.js";
 import { boundedCache, pointsSignature } from "./pureCache.js";
 
-const SCALE = 100;            // feet → centi-feet (~1/8"), matching pondOffset.js / polyClip.js
-const CLEAN_DELTA = SCALE * 0.01;
+const SCALE = 1000;           // feet → thousandths of a foot: on a hundredth-foot grid a small corner's arc came back as a few straight pieces (constraint #90)
+const CLEAN_DELTA = SCALE * 0.001;
 
 const toPath = (ring) => ring.map((p) => ({ X: Math.round(p.x * SCALE), Y: Math.round(p.y * SCALE) }));
 const fromPath = (path) => path.map((c) => ({ x: c.X / SCALE, y: c.Y / SCALE }));
@@ -304,6 +304,7 @@ function* dissolveRingsUncachedSteps(rings, opts = {}) {
   const valid = (rings || []).filter(isRing);
   if (!valid.length) return [];
   if (valid.length === 1 && !(opts.subtract && opts.subtract.length)) return [{ outer: collapseRingSpikes(valid[0].map((p) => ({ x: p.x, y: p.y }))), holes: [] }];
+  const spike = { driftFt: opts.spikeFt };   // (undefined = the usual)
   const close = Number.isFinite(opts.close) ? opts.close : CLOSE_FT;
   try {
     const clip = new ClipperLib.Clipper();
@@ -352,12 +353,12 @@ function* dissolveRingsUncachedSteps(rings, opts = {}) {
     const walk = function* (node) {
       for (const child of node.Childs()) {
         if (child.IsHole()) continue;
-        const outer = collapseRingSpikes(fromPath(child.Contour()));
+        const outer = collapseRingSpikes(fromPath(child.Contour()), spike);
         yield;
         const holes = [];
         for (const h of child.Childs()) {
           if (!h.IsHole()) continue;
-          const hr = collapseRingSpikes(fromPath(h.Contour()));
+          const hr = collapseRingSpikes(fromPath(h.Contour()), spike);
           if (hr.length >= 3 && ringArea(hr) >= RING_MICRO_AREA_FLOOR_SQFT) holes.push(hr);
           yield;
           yield* walk(h); // an island inside the hole is its own region
@@ -408,7 +409,7 @@ export function resetRoadNetworkCaches() {
 export function* dissolveRingsSteps(rings, opts = {}) {
   roadNetworkStats.dissolveCalls++;
   const close = Number.isFinite(opts.close) ? opts.close : "d";
-  const key = `${close}#${ringsSig(rings)}#${ringsSig(opts.subtract)}`;
+  const key = `${close}#${opts.spikeFt ?? ""}#${ringsSig(rings)}#${ringsSig(opts.subtract)}`;
   const hit = dissolveCache.get(key);
   if (hit) { roadNetworkStats.dissolveHits++; return hit; }
   return dissolveCache.set(key, yield* dissolveRingsUncachedSteps(rings, opts));
@@ -623,7 +624,7 @@ const COINCIDENT_FT = 0.1;
 function dropCoincident(segs, cutters, tol = COINCIDENT_FT) {
   const rings = (cutters || []).filter(isRing);
   if (!rings.length) return segs;
-  const onBoundary = (p) => rings.some((r) => { for (let i = 0; i < r.length; i++) if (segDist(p, r[i], r[(i + 1) % r.length]) <= tol) return true; return false; });
+  const onBoundary = (p) => rings.some((r) => { for (let i = 0; i < r.length; i++) if (segDist(p, r[i], r[(i + 1) % r.length]) <= tol) return true; return pointInRing(p, r); });
   return segs.filter((seg) => {
     if (seg.length < 2) return true;
     const a = seg[0], b = seg[seg.length - 1];
@@ -711,7 +712,7 @@ export function clusterIds(ids, pairs) {
 export function regionEdgeSegments(region, cutters, tol = 0.15) {
   if (!region || !isRing(region.outer)) return [];
   const cut = (cutters || []).filter(isRing);
-  const onBoundary = (p) => cut.some((r) => { for (let i = 0; i < r.length; i++) if (segDist(p, r[i], r[(i + 1) % r.length]) <= tol) return true; return false; });
+  const onBoundary = (p) => cut.some((r) => { for (let i = 0; i < r.length; i++) if (segDist(p, r[i], r[(i + 1) % r.length]) <= tol) return true; return pointInRing(p, r); });
   const out = [];
   const walk = (ring) => {
     const n = ring.length;

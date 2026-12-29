@@ -5,18 +5,17 @@
  * on a straight line running ALONG the pavement; and on a road-to-road tee the face-of-curb stripe stopped dead at the fillet (only a drive-into-pad
  * junction continued it). B1958144 moved the decoration above the fill, which is what un-buried both.
  *
- * THE PROPERTIES, asked of the app's own geometry through `window.__plannerRoadNet()` (`deco` = where each road's decoration may paint, `stripes` = the
- * trimmed face-of-curb lines, `regions` = the dissolved pavement):
+ * THE PROPERTIES, asked of the app's own geometry through `window.__plannerRoadNet()` (`deco` = where each road's decoration may paint, `curbs` = the
+ * curb lines as drawn, `regions` = the dissolved pavement):
  *   1. every edge of a road's decoration domain is either ON the pavement's outline or LATERAL (across the road) — never a longitudinal edge running
  *      through the interior alongside the fillet. A road with a junction MUST have a domain at all (RED on the pre-fix build: none exists).
- *   2. every point of every face-of-curb stripe is within a curb-width of the outline — none runs on through the interior beside a fillet.
- *   3. around every tee / drive curb return a stripe FOLLOWS the arc, a curb-width inside the pavement (RED pre-fix: tees had none; drives' sat a curb
- *      width OUTSIDE the pavement).
- * Seeded (not drawn) with real designed cross-sections — WRONG-CASE: a plain road has no bands, so the plain scenes only exercise 2 and 3.
+ *   2. every curb is ONE line along the pavement's edge: no second line beside it (constraint #90).
+ * Seeded (not drawn) with real designed cross-sections — WRONG-CASE: a plain road has no bands, so the plain scenes only exercise 2.
  */
 import { test, expect } from "@playwright/test";
 import { armPlannerHooks } from "./helpers.js";
-import { decoSeamViolations, interiorStripePoints, arcsWithoutStripe } from "../ui-audit/lib/junctionDecoProbe.mjs";
+import { doubledCurb } from "../ui-audit/lib/junctionLineworkProbe.mjs";
+import { decoSeamViolations } from "../ui-audit/lib/junctionDecoProbe.mjs";
 
 const CG = { type: "curbGutter", w: 2 };
 const BANDS = [CG, { type: "travel", w: 10 }, { type: "median", w: 10 }, { type: "travel", w: 10 }, CG, { type: "sidewalk", w: 5 }];   // within-curb 34
@@ -51,28 +50,24 @@ const SCENES = [
     name: "tee — side AND through road carry a designed cross-section",
     els: () => [road("G", [P(-300, 0), P(0, 0), P(300, 0)], designed()), road("S", [P(0, -250), P(0, 0)], designed())],
     kind: "tees",
-    arcs: (n) => n.tees[0].arcs,
     designedIds: ["G", "S"],
   },
   {
     name: "tee — plain roads (no cross-section)",
     els: () => [road("G", [P(-300, 0), P(0, 0), P(300, 0)]), road("S", [P(0, -250), P(0, 0)])],
     kind: "tees",
-    arcs: (n) => n.tees[0].arcs,
     designedIds: [],
   },
   {
     name: "drive into a pad — designed side road",
     els: () => [{ id: "PAD", type: "paving", z: 0, cx: 0, cy: 100, w: 400, h: 200, rot: 0 }, road("S", [P(0, -300), P(0, 10)], designed())],
     kind: "drives",
-    arcs: (n) => n.drives[0].returns,
     designedIds: ["S"],
   },
   {
     name: "drive into a pad — plain side road",
     els: () => [{ id: "PAD", type: "paving", z: 0, cx: 0, cy: 100, w: 400, h: 200, rot: 0 }, road("S", [P(0, -300), P(0, 10)])],
     kind: "drives",
-    arcs: (n) => n.drives[0].returns,
     designedIds: [],
   },
 ];
@@ -88,10 +83,9 @@ test.describe("NEW-1 — a junction's paved surface has no line between the road
       for (const id of junctionRoads) expect((net.deco || []).some((d) => d.id === id), `road ${id}: decoration domain exists (bounded at the throat)`).toBe(true);
       if (!junctionRoads.length) expect(net.deco, "the build exposes the decoration domains").toBeTruthy();
       expect(decoSeamViolations(net, net.roads), "a decoration edge runs along the pavement").toEqual([]);
-      // 2. no face-of-curb stripe running through the interior
-      expect(interiorStripePoints(net), "a curb stripe runs through the interior of the pavement").toEqual([]);
-      // 3. the stripe follows the return(s), a curb-width inside the pavement
-      expect(arcsWithoutStripe(net, sc.arcs(net)), "a curb return carries no stripe").toEqual([]);
+      // 2. each curb is drawn once, along the pavement's own edge (constraint #90): no second line beside it or through the junction
+      expect(net.curbs.flatMap((c) => c.lines).length, "the pavement's edge is drawn").toBeGreaterThan(0);
+      expect(doubledCurb(net), "a second line runs beside a curb").toBe(0);
     });
   }
 
@@ -105,13 +99,13 @@ test.describe("NEW-1 — a junction's paved surface has no line between the road
       return ["G", "S"].map((id) => {
         const deco = document.querySelector(`[data-road-deco="${id}"]`);
         const clip = document.getElementById(`xsclip-${id}`);
-        return { id, after: !!deco && all.indexOf(deco) > all.indexOf(surface), fills: deco ? deco.querySelectorAll("polygon, path[data-median-nose]").length : 0, clipD: clip ? clip.querySelector("path").getAttribute("d") : null };
+        return { id, after: !!deco && all.indexOf(deco) > all.indexOf(surface), fills: deco ? deco.querySelectorAll("polygon, path[data-median-nose]").length : 0, clipped: deco ? deco.querySelectorAll("polygon").length : 0, clipD: clip ? clip.querySelector("path").getAttribute("d") : null };
       });
     });
     for (const m of r) {
       expect(m.after, `${m.id}: decoration paints after the fill`).toBe(true);
       expect(m.fills, `${m.id}: band fills drawn`).toBeGreaterThan(0);
-      expect(m.clipD, `${m.id}: bounded by a decoration domain`).toBeTruthy();
+      if (m.clipped) expect(m.clipD, `${m.id}: bounded by a decoration domain`).toBeTruthy();   // a median is cut to the domain as a shape and needs no clip
     }
   });
 });

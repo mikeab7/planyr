@@ -33,7 +33,7 @@ describe.each(["bolt-on", "richfield-concept-a-live"])("road warm-up on %s", (na
   it("the plan really has a road network (precondition — else every assertion below is vacuous)", async () => {
     const net = driveSteps(roadNetSteps(await roadNetInputs(P.els, P.settings)));
     expect(net.regions.length).toBeGreaterThan(0);
-    expect(net.stripes.size).toBeGreaterThan(0);
+    expect(net.regions.some((r) => r.edge.length)).toBe(true);
   });
 
   /* `calls - hits` also counts calls that never reach the cache (a stripe with no cutter near it returns early), so "no miss" is asserted as STEADY STATE: the render's first
@@ -61,7 +61,6 @@ describe.each(["bolt-on", "richfield-concept-a-live"])("road warm-up on %s", (na
     const first = await renderDelta(clone(P.els), P.settings);
     const steady = await renderDelta(clone(P.els), P.settings);
     expect(first.dissolve).toBeGreaterThan(0);
-    expect(first.clip).toBeGreaterThan(steady.clip);
   });
 
   it("warmed and cold runs give the same network", async () => {

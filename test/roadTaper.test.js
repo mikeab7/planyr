@@ -9,7 +9,7 @@
 import { describe, it, expect } from "vitest";
 import { roadNetInputs, roadNetSteps, driveSteps } from "../src/workspaces/site-planner/lib/roadNetBuild.js";
 import { roadTapersOf, TAPER_RATIO, TAPER_MIN_FT } from "../src/workspaces/site-planner/lib/roadTaper.js";
-import { roadStripRing, roadCurbLines, roadStripArea, roundaboutsForSite } from "../src/workspaces/site-planner/lib/siteGeometry.js";
+import { roadStripRing, roadStripArea, roundaboutsForSite } from "../src/workspaces/site-planner/lib/siteGeometry.js";
 import { pointInRing } from "../src/workspaces/site-planner/lib/ringMath.js";
 import ClipperLib from "clipper-lib";
 
@@ -124,17 +124,6 @@ describe("the pavement outline is ONE continuous piece (the pre-fix notch)", () 
     expect(halfWidthAt(ring, 199.5)).toBeCloseTo(OUT(24), 0);
     expect(halfWidthAt(ring, 200.5)).toBeCloseTo(OUT(24), 0);
   });
-  it("the face-of-curb lines taper to the narrow road's, and the dissolved stripes meet it", async () => {
-    const els = wideNarrow();
-    const trims = roundaboutsForSite(els, SETTINGS).trims;
-    const lines = roadCurbLines(els[0], SETTINGS, undefined, trims.get("W"));
-    expect(lines).toHaveLength(2);
-    for (const l of lines) {
-      expect(Math.abs(l[0].y)).toBeCloseTo(25, 5);                    // full face-of-curb width at the start
-      const last = l[l.length - 1];
-      expect(last.x).toBeCloseTo(200); expect(Math.abs(last.y)).toBeCloseTo(12, 5);   // the narrow road's face of curb at the joint
-    }
-  });
   it("opposite orientation (the wide road to the RIGHT of the joint) tapers the other way", async () => {
     const els = [road("N", [P(0, 0), P(200, 0)], 24), road("W", [P(200, 0), P(400, 0)], 50)];
     const { n } = await net(els);
@@ -142,7 +131,7 @@ describe("the pavement outline is ONE continuous piece (the pre-fix notch)", () 
     expect(halfWidthAt(ring, 100)).toBeCloseTo(OUT(24), 1);
     expect(halfWidthAt(ring, 360)).toBeCloseTo(OUT(50), 1);
     expect(halfWidthAt(ring, 199.5)).toBeCloseTo(OUT(24), 0);
-    expect(halfWidthAt(ring, 270)).toBeCloseTo((OUT(24) + OUT(50)) / 2, 0);   // halfway along the 130 ft taper
+    expect(halfWidthAt(ring, 265)).toBeCloseTo((OUT(24) + OUT(50)) / 2, 1);   // halfway along the 130 ft taper
   });
   it("a road with a taper at both ends is one outline narrowing at each", async () => {
     const els = [road("N1", [P(-200, 0), P(0, 0)], 24), road("W", [P(0, 0), P(400, 0)], 50), road("N2", [P(400, 0), P(600, 0)], 24)];

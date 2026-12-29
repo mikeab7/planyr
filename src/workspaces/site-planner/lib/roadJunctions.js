@@ -164,7 +164,7 @@ const entryAt = (entries, S, ei) => { const e = entries && entries.get(S.id); re
  * el.driveTee when present (kind + any per-junction returnR/flare override survive); otherwise finds
  * the connect GEOMETRICALLY, the same way a road-to-road tee always has (B1703665 NEW-2 — see this
  * module's header). Returns [{ sideId, targetId, kind, geom }]. Pure over (els, settings). */
-/* `shape` (optional, constraint #89; lib/driveEntry.js `roadShapesOf` supplies it): `entries` = Map<roadId, { s?, e? }>, with `planEls` already carrying those roads'
+/* `shape` (optional, constraint #90; lib/driveEntry.js `roadShapesOf` supplies it): `entries` = Map<roadId, { s?, e? }>, with `planEls` already carrying those roads'
  * re-aimed points: that end meets the lot at the entry's own width and rounds each corner by the entry's own radius. `faceRuns(T, pt, dir)` = how far the lot's DRAWN edge
  * runs each way from `pt` (a road-traced lot stops short of its rectangle), so no curb return is built past the lot's corner. */
 export function driveJunctionsOf(planEls, settings, shape) {
@@ -236,7 +236,7 @@ export function driveJunctionsOf(planEls, settings, shape) {
       : (kind === "truckcourt" ? Math.max(Rclass, DRIVE_RETURN_SEED.truckcourt) : Rclass);
     const flare = rec && rec.flare > 0 ? rec.flare : 0;
     const en = entryAt(entries, S, ei), ent = en && en.fieldId === T.id ? en : null;
-    const hS = ent ? ent.hwIn + roadCurbWidth(S) : roadOuterHalf(S);
+    const hS = ent ? ent.hwIn : roadOuterHalf(S);
     const perpDepth = isPoly
       ? polygonDepthBehind(T.points, junctionPt, { x: -junctionEdge.outN.x, y: -junctionEdge.outN.y })
       : (junctionEdge.axis === "y" ? T.h : T.w);
@@ -322,10 +322,33 @@ export function teeNodeIndicesOf(els) {
   return nodes;
 }
 
+const CURVE_REACH_FT = 48;   // a square junction's reach: over this a drawn arc stays within about 1.5 ft of its tangent
+const CURVE_REACH_MAX = 150;
+/** How far a drawn line goes on from its point nearest P, toward its start (`st` -1) or its end (+1), before it ends or turns a corner; and how much it bends on the way
+ *  over a return's reach (radians). */
+function smoothRun(dense, P, st) {
+  let k = 0, run = 0, turn = 0;
+  dense.forEach((p, i) => { if (Math.hypot(p.x - P.x, p.y - P.y) < Math.hypot(dense[k].x - P.x, dense[k].y - P.y)) k = i; });
+  for (let i = k; run < CURVE_REACH_MAX; i += st) {
+    const a = dense[i - 1], b = dense[i], c = dense[i + 1];
+    if (a && b && c) {
+      const t = Math.abs(Math.atan2((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)));
+      if (t > 0.12) return { run, turn };
+      if (run < CURVE_REACH_FT) turn += t;
+    }
+    const n = dense[i + st];
+    if (!n) return { run, turn };
+    run += Math.hypot(n.x - b.x, n.y - b.y);
+  }
+  return { run, turn };
+}
+
 /** A tee whose node lies where the through road's DRAWN line (arcs at its bends) is off its stored polyline by several feet: where the side road's own axis
  *  (from `far` through the stored node P, direction `sideDir` = P → far) meets the drawn line, with the drawn line's unit tangent there and `along` = how far
- *  that point is from P measured toward the side road's body (negative = beyond P). null when the drawn line passes (nearly) through P: every straight case. */
-export function drawnTeeNode(G, P, sideDir, settings, sharpAt) {
+ *  that point is from P measured toward the side road's body (negative = beyond P). null when the drawn line passes (nearly) through P: every straight case.
+ *  `tight` (constraint #90): the through road has almost no STRAIGHT run here; if that is because P is on a long gentle curve it has all the room in the world, and the
+ *  corners must not shrink to nothing for want of a straight edge (they are rounded on the curve itself, roadCorners.js). */
+export function drawnTeeNode(G, P, sideDir, settings, sharpAt, tight = false) {
   const L0 = Math.hypot(sideDir.x, sideDir.y);
   if (!(L0 > 1e-6)) return null;
   const u = { x: sideDir.x / L0, y: sideDir.y / L0 };
@@ -338,7 +361,8 @@ export function drawnTeeNode(G, P, sideDir, settings, sharpAt) {
     const t = Math.max(0, Math.min(1, ((P.x - a.x) * dx + (P.y - a.y) * dy) / l2));
     nearest = Math.min(nearest, Math.hypot(P.x - (a.x + dx * t), P.y - (a.y + dy * t)));
   }
-  if (!(nearest > 3)) return null;   // a few feet off is an ordinary aisle fillet the junction already copes with; the boulevard arcs are tens of feet
+  const back = smoothRun(dense, P, -1), fwd = smoothRun(dense, P, 1);
+  if (!(nearest > 3) && !(tight && back.run >= CURVE_REACH_FT && fwd.run >= CURVE_REACH_FT && back.turn + fwd.turn < 0.8)) return null;   // a few feet off is an ordinary aisle fillet the junction already copes with; the boulevard arcs are tens of feet
   let best = null;
   for (let i = 0; i + 1 < dense.length; i++) {
     const a = dense[i], b = dense[i + 1], dx = b.x - a.x, dy = b.y - a.y;
@@ -350,7 +374,7 @@ export function drawnTeeNode(G, P, sideDir, settings, sharpAt) {
     if (!best || Math.abs(s) < Math.abs(best.s)) { const l = Math.hypot(dx, dy); best = { s, node: { x: P.x + u.x * s, y: P.y + u.y * s }, t: { x: dx / l, y: dy / l } }; }
   }
   if (!best || Math.abs(best.s) > 150) return null;
-  return { node: best.node, t: best.t, along: best.s };
+  return { node: best.node, t: best.t, along: best.s, back: back.run, fwd: fwd.run };
 }
 
 export function teeJunctionsOf(els, settings) {
@@ -368,18 +392,20 @@ export function teeJunctionsOf(els, settings) {
       /* 2026-12-22 (Goose Creek) — a tee landing inside a long ARC of the through road (a boulevard's 800 ft bends): the drawn line is no longer the stored
        * polyline there (up to ~40 ft off), so a junction built at the stored point missed the pavement's edges (no returns, no opening). Build it on the DRAWN
        * line instead: where the side road's own axis meets it, with the drawn line's tangent there. The side road keeps its own direction. */
-      const curved = drawnTeeNode(G, P, sideDir, settings, nodes.get(G.id));
       const Gel = gPts === G.pts ? G : { ...G, pts: gPts };
       // the node set is in REAL-vertex index space; a virtual splice at `gvi` shifts every real vertex from `gvi` on by one
       const gSharp = nodes.get(G.id) && gPts !== G.pts ? new Set([...nodes.get(G.id)].map((k) => (k >= gvi ? k + 1 : k))) : nodes.get(G.id);
       const backRun = armStraightRun(Gel, gvi, -1, settings, gSharp), fwdRun = armStraightRun(Gel, gvi, 1, settings, gSharp);
-          let a = backRun.far, b = fwdRun.far;
+      const curved = drawnTeeNode(G, P, sideDir, settings, nodes.get(G.id), Math.min(backRun.dist, fwdRun.dist) < CURVE_REACH_FT);
+      let a = backRun.far, b = fwdRun.far;
       let Pn = P, sideAvail = sideRun, backAvail = backRun, fwdAvail = fwdRun;
       if (curved) {
         Pn = curved.node;
-        const L = 48;   // the return's reach: over this the drawn arc stays within about 1.5 ft of its tangent
+        const L = CURVE_REACH_FT, sl = Math.hypot(sideDir.x, sideDir.y), cos = Math.abs(sideDir.x * curved.t.x + sideDir.y * curved.t.y) / sl, sin = Math.max(0.35, Math.sqrt(Math.max(0, 1 - cos * cos)));
+        // a side road arriving on a slant puts its far corner well along the through road: its arc still needs its own length beyond that, where the road really has it
+        const need = (roadOuterHalf(S) + roadOuterHalf(G) * cos) / sin + 30, reach = (run) => Math.max(L, Math.min(need, run));
         a = { x: Pn.x - curved.t.x * L, y: Pn.y - curved.t.y * L }; b = { x: Pn.x + curved.t.x * L, y: Pn.y + curved.t.y * L };
-        backAvail = { dist: L, soft: L, far: a }; fwdAvail = { dist: L, soft: L, far: b };
+        backAvail = { dist: reach(curved.back), soft: reach(curved.back), far: a }; fwdAvail = { dist: reach(curved.fwd), soft: reach(curved.fwd), far: b };
         sideAvail = { ...sideRun, dist: Math.max(0, sideRun.dist - curved.along), soft: Math.max(0, sideRun.soft - curved.along) };
         sideDir = { x: sideRun.far.x - Pn.x, y: sideRun.far.y - Pn.y };
       }

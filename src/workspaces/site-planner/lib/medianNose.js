@@ -12,11 +12,11 @@
  * where it is still full width, which is where a real median nose sits. A piece shorter than its own width disappears.
  *
  * Pure: world feet in, rings in world feet out (outer rings; a median has no holes). The caller strokes the outline in the
- * road's own curb colour. clipper-lib on the same centi-foot grid as roadNetwork.js / buildingOutline.js. */
+ * road's own curb colour. clipper-lib on the same thousandth-of-a-foot grid as roadNetwork.js / buildingOutline.js. */
 import ClipperLib from "clipper-lib";
 
-const SCALE = 100;                 // feet → centi-feet
-const ARC_TOL_FT = 0.05;           // a nose is a true half-circle to within ~half an inch
+const SCALE = 1000;                // feet → thousandths of a foot
+const ARC_TOL_FT = 0.005;          // a nose is a true half-circle; it was drawn as ten straight pieces (constraint #90)
 const RADIUS_K = 0.995;            // a hair under the half-width, so rounding never erases a band that is exactly full width
 const MIN_HALF_FT = 0.5;           // a median narrower than a foot has no nose to draw
 

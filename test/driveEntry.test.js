@@ -1,11 +1,12 @@
-/* How a road enters a car lot (constraint #89, lib/driveEntry.js). A sweep, not an example: every side of the lot, angles, widths, a lot turned on the page, a road drawn either
+/* How a road enters a car lot (constraint #90, lib/driveEntry.js). A sweep, not an example: every side of the lot, angles, widths, a lot turned on the page, a road drawn either
  * way round, a plain lot, a joined lot (loop drives), a lot traced by another road, and landings dragged along and past both corners. Real pipeline throughout. */
 import { describe, it, expect } from "vitest";
 import { roadShapesOf, MIN_ISLAND_FT } from "../src/workspaces/site-planner/lib/driveEntry.js";
 import { roadNetInputs, roadNetSteps, driveSteps } from "../src/workspaces/site-planner/lib/roadNetBuild.js";
 import { rectFrame } from "../src/workspaces/site-planner/lib/parkingApproach.js";
+import { curbLinesOf, doubledCurb, turnDeg } from "../ui-audit/lib/junctionLineworkProbe.mjs";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
-import { roadCurbLines, roadStripRing } from "../src/workspaces/site-planner/lib/siteGeometry.js";
+import { roadStripRing } from "../src/workspaces/site-planner/lib/siteGeometry.js";
 
 const S = { stallW: 9, stallD: 18, aisle: 24 }, ISL = { ends: true, kind: "spacing", value: 12 };
 const lot = (o = {}) => ({ id: "F", type: "parking", z: 1, cx: 0, cy: 0, w: 300, h: 120, rot: 0, ...o, cfg: { stallW: 9, stallDepth: 18, aisle: 24, islands: ISL, ...o.cfg } });
@@ -19,9 +20,6 @@ const road = (f, face, s, ang, o = {}) => {
 const endOf = (sh, id = "R") => { const e = sh.trims.get(id)?.entry; return e && (e.s || e.e); };
 const inRing = (r, p) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i].y > p.y) !== (r[j].y > p.y) && p.x < ((r[j].x - r[i].x) * (p.y - r[i].y)) / (r[j].y - r[i].y) + r[i].x) c = !c; return c; };
 const inside = (rings, p) => rings.reduce((c, r) => c !== inRing(r, p), false);
-/** sharpest turn along a line, in degrees, ignoring steps too short to have a heading */
-const sharpest = (line) => { const q = line.filter((p, i) => !i || Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) > 0.05); let m = 0; for (let i = 1; i < q.length - 1; i++) { const a = Math.atan2(q[i].y - q[i - 1].y, q[i].x - q[i - 1].x), b = Math.atan2(q[i + 1].y - q[i].y, q[i + 1].x - q[i].x), t = Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); m = Math.max(m, t); } return (m * 180) / Math.PI; };
-
 /** every promise the entrance makes, checked on one scene; returns the entry */
 async function check(els, label, { id = "R", face, aisle = 24, visible } = {}) {
   const T = els[0], R = els.find((e) => e.id === id), sh = roadShapesOf(els, S), end = endOf(sh, id);
@@ -34,19 +32,27 @@ async function check(els, label, { id = "R", face, aisle = 24, visible } = {}) {
   expect(along - end.hwIn, `${label}: inside the lot's corner`).toBeGreaterThan(lo - 0.6);
   expect(along + end.hwIn, `${label}: inside the lot's corner`).toBeLessThan(hi + 0.6);
   for (const gap of [along - end.hwIn - lo, hi - along - end.hwIn]) expect(gap < 1.1 || gap > MIN_ISLAND_FT - 0.6, `${label}: no sliver at the corner (${gap})`).toBe(true);
-  const lines = roadCurbLines(R, S, undefined, trim);
-  expect(lines.length, label).toBe(2);
-  for (const c of lines) {
-    expect(sharpest(c), `${label}: smooth curb`).toBeLessThan(6);
-    const e = [c[0], c[c.length - 1]].map((p) => fr.toLocal(p)).find((p) => Math.abs(face[0] === "x" ? p.x - (face === "x1" ? T.w : 0) : p.y - (face === "y1" ? T.h : 0)) < 1);
-    expect(e, `${label}: each curb reaches the lot`).toBeTruthy();
+  // THE CURB (the owner's two close-ups, 2026-12-29): one line down each side of the road, smooth all the way, ending on the lot's own curb at the opening's two corners
+  const n = driveSteps(roadNetSteps(await roadNetInputs(els, S))), net = { curbs: n.regions.filter((r) => r.ids.includes(id)).map((r) => ({ ids: r.ids, lines: r.edge })) }, here = curbLinesOf(net);
+  const off = (p) => (face === "x0" ? -p.x : face === "x1" ? p.x - T.w : face === "y0" ? -p.y : p.y - T.h), run = (p) => (face[0] === "x" ? p.y : p.x);
+  const ends = here.flatMap((c) => [c[0], c[c.length - 1]]).map((p) => fr.toLocal(p)).filter((p) => Math.abs(off(p)) < 1 && Math.abs(run(p) - along) < end.hwIn + 40);
+  expect(ends.length, `${label}: one curb arrives on each side`).toBe(2);
+  for (const e of ends) expect(Math.abs(off(e) - 0.25), `${label}: it stops within the lot's own 6 in curb, not short of it and not past it`).toBeLessThan(0.28);
+  const [e0, e1] = ends.map(run).sort((a, b) => a - b);
+  expect(e1 - e0, `${label}: the opening`).toBeGreaterThan(2 * end.hwIn - 0.2);
+  if (!end.RA && !end.RB) expect(e1 - e0, `${label}: the opening`).toBeLessThan(2 * end.hwIn + 0.7);
+  expect(doubledCurb(net), `${label}: a second line beside a curb`).toBe(0);
+  for (const c of here) {
+    const q = [];
+    for (const p of c) if (!q.length || Math.hypot(p.x - q[q.length - 1].x, p.y - q[q.length - 1].y) >= 0.5) q.push(p);
+    for (let i = 1; i + 1 < q.length; i++) if (Math.hypot(q[i].x - W.x, q[i].y - W.y) < 90) expect(turnDeg(q[i - 1], q[i], q[i + 1]), `${label}: smooth curb`).toBeLessThan(9);
   }
   const dir = fr.dirToLocal({ x: next.x - W.x, y: next.y - W.y }), out = Math.atan2(Math.abs(dir.x * F.n[1] - dir.y * F.n[0]), dir.x * F.n[0] + dir.y * F.n[1]);
   if (en.pts.length > R.pts.length) expect(out, `${label}: arrives square`).toBeLessThan(0.01);
   // nothing the road paves stands on the lot
   for (const p of roadStripRing(R, S, undefined, trim)) { const q = fr.toLocal(p); expect(q.x > 0.15 && q.x < T.w - 0.15 && q.y > 0.15 && q.y < T.h - 0.15, `${label}: road stays off the lot`).toBe(false); }
   // the picture, the count and the Yield agree, and the opening is open
-  const n = driveSteps(roadNetSteps(await roadNetInputs(els, S))), lt = n.parkTrims.get("F"), clip = n.stallClips.get("F");
+  const lt = n.parkTrims.get("F"), clip = n.stallClips.get("F");
   const m = siteMetrics(els, [], [], S);
   if (clip) expect(m.stalls, `${label}: Yield = drawing`).toBe(clip.count);
   if (end.inside) {
@@ -60,7 +66,7 @@ async function check(els, label, { id = "R", face, aisle = 24, visible } = {}) {
 }
 
 const widths = [20, 24, 30, 40, 48], angs = [-55, -30, -12, 0, 12, 30, 55];
-describe("a road entering a car lot (constraint #89)", () => {
+describe("a road entering a car lot (constraint #90)", () => {
   for (const face of Object.keys(FACES)) for (const [kind, cfg] of [["plain", {}], ["joined", { connect: { ends: "drive", every: 400 } }]]) {
     it(`${face}, ${kind}: every angle and width narrows to the aisle, lands square and keeps off the corner`, async () => {
       const f = lot({ rot: face === "x0" ? 25 : 0, cfg }), mid = FACES[face].len(f) * 0.55;

@@ -351,9 +351,11 @@ import { RoadXSectionStrip, RoadStripCaption } from "./components/RoadPanelParts
 import OcrDeedTextarea from "./components/OcrDeedTextarea.jsx";
 import { formatAge } from "./lib/gisCache.js";
 import { buildingNumbers, buildingNumberHolder, renumberBuilding, isBuilding, roadTravelWidth, roadStripBBox, parcelDisplayInfo, lineageConflicts } from "./lib/siteModel.js";
-import { roadCenterline, projectToRoadCenterline, insertRoadVertex, removeRoadVertex, canRemoveRoadVertex, curbStrokePx, findRoadConnect, planRoadConnect, fixRoadRadii, rectEdges, nearestRectEdge, rectContainsPoint, polygonEdges, polygonContainsPoint, roadRadiusConflicts, fitRoadCorners, cardinalTeePoint, roadBearingDeg, roadEdgeCrossing } from "./lib/roadGeometry.js";
+import { roadCenterline, projectToRoadCenterline, insertRoadVertex, removeRoadVertex, canRemoveRoadVertex, findRoadConnect, planRoadConnect, fixRoadRadii, rectEdges, nearestRectEdge, rectContainsPoint, polygonEdges, polygonContainsPoint, roadRadiusConflicts, fitRoadCorners, cardinalTeePoint, roadBearingDeg, roadEdgeCrossing } from "./lib/roadGeometry.js";
 import { regionPathD, polylinesPathD, roadSurfaceRing } from "./lib/roadNetwork.js";
 import { splitEdgeByOwner } from "./lib/roadDeco.js";
+import { finishCurbs } from "./lib/roadCorners.js";
+import { curbLine } from "./lib/exportStyle.js";
 import { roadShapesOf } from "./lib/driveEntry.js";
 import { teeJunctionsOf, driveTargetKindOf, drawnTeeNode } from "./lib/roadJunctions.js";
 import { seamElements } from "./lib/elsSeam.js";
@@ -563,7 +565,7 @@ import { BuildingNumberConflict, BuildingFootprintSection, BuildingLoadingSectio
 import { EasementInspector, NeutralMarkupInspector } from "./components/MarkupInspector.jsx";
 import { DeedInspector } from "./components/DeedInspector.jsx";
 import { courseLabelLayout, nameAnchor, nameShown } from "./lib/deedCourses.js";
-import { CURB_STROKE_MIN_PX, INLINE_LABEL_SPACING, centroid, dist, inlineLabelEls, labelPlaceOf, ringMinSpanFt, ringSpanFt } from "./lib/planRenderHelpers.jsx";
+import { INLINE_LABEL_SPACING, centroid, dist, inlineLabelEls, labelPlaceOf, ringMinSpanFt, ringSpanFt } from "./lib/planRenderHelpers.jsx";
 import { NumInput } from "./components/NumInput.jsx";
 import { ElNode, ElDimNode, DockMarksNode, TruckTurnNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
 import { bandSetter } from "./lib/bandSetter.js";
@@ -12187,7 +12189,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // lib/siteGeometry.js's `roundaboutsForSite` (site-metrics-extraction) — SitePlanner and
   // lib/siteMetrics.js both call it, so the drawn roundabout and the paved-area number can never
   // describe two different circles.
-  const roundabouts = useMemo(() => roadShapesOf(els, settings), [els, settings]);   // …plus each road end that enters a car lot, narrowed to its aisle (constraint #89)
+  const roundabouts = useMemo(() => roadShapesOf(els, settings), [els, settings]);   // …plus each road end that enters a car lot, narrowed to its aisle (constraint #90)
   const roundTrim = useCallback((el) => (el && roundabouts.trims.get(el.id)) || undefined, [roundabouts]);
   const storedTrim = (el) => { const t = roundTrim(el); return t && t.entry ? { ...t, entry: undefined } : t; };   // the road on its STORED points: what a dragged corner is solved against
 
@@ -21387,15 +21389,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      re-deriving it. Keyed on `f2p` rather than `view`: the paths ARE in pixels, and `f2p`'s
      identity is exactly "the view a coordinate is baked at", which is what they depend on. */
   const roadRegionPaths = useMemo(
-    () => roadNet.regions.map(({ region, styleEl, ids, edge }, ri) => ({
-      ids,
-      d: regionPathD(region, f2p),
-      edgeD: edge ? polylinesPathD(edge, f2p) : null,
-      edges: roadEdgeOwners[ri] ? roadEdgeOwners[ri].map((o) => ({ id: o.id, el: o.el, st: o.st, d: polylinesPathD(o.lines, f2p) })).filter((e) => e.d) : null,
-      st: styleEl ? elStyle(styleEl, settings) : typeStyle("road", settings),
-      ppf: f2p({ x: 1, y: 0 }).x - f2p({ x: 0, y: 0 }).x,
-    })),
-    [roadNet, roadEdgeOwners, f2p, settings],
+    () => roadNet.regions.map(({ region, styleEl, ids, edge }, ri) => {
+      const ppf = f2p({ x: 1, y: 0 }).x - f2p({ x: 0, y: 0 }).x, seams = (roadNet.seams || []).filter((sm) => ids.includes(sm.sideId));
+      // the curb line's weight, and how it finishes at a lot at that weight (constraint #90, roadCorners `finishCurbs`)
+      const drawn = (lines, st, el) => {
+        const { w, ft } = curbLine(roadCurbWidth(el || {}), ppf, labelFrame, st.strokeWidthSet), f = finishCurbs(lines, seams, ft / 2);
+        return { w, d: polylinesPathD(f.lines, f2p), endD: f.ends.map((g) => `M${g.map((p) => { const q = f2p(p); return `${q.x},${q.y}`; }).join("L")}Z`).join("") || null };
+      };
+      const st = styleEl ? elStyle(styleEl, settings) : typeStyle("road", settings);
+      return {
+        ids, st, ppf,
+        d: regionPathD(region, f2p),
+        edge: edge ? drawn(edge, st, styleEl) : null,
+        edges: roadEdgeOwners[ri] ? roadEdgeOwners[ri].map((o) => ({ id: o.id, st: o.st, ...drawn(o.lines, o.st, o.el) })).filter((e) => e.d) : null,
+      };
+    }),
+    [roadNet, roadEdgeOwners, f2p, settings, labelFrame],
   );
   /* Owner, 2026-11-24 ("maybe it should be opaque up to the right-of-way boundary") — every road's RIGHT-OF-WAY BAND as ONE solid ground
      underlay, painted under every drawn element: the pavement, curb, markings and the dashed ROW line sit on it, and nothing you drew is
@@ -21429,15 +21438,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       <g key={`rn${i}-${r.ids[0]}`} data-road-cluster={r.ids.join(",")} pointerEvents="none">
         <path data-testid="road-network-surface" data-export="road-network" d={r.d} fillRule="evenodd"
           fill={r.st.fill} fillOpacity={r.st.fillOpacity ?? 1} stroke="none" />
-        {r.edges ? r.edges.map((e) => (
-          <path key={`edge-${e.id}`} data-testid="road-network-edge" data-edge-road={e.id} d={e.d} fillRule="evenodd" fill="none"
-            stroke={e.st.stroke} strokeOpacity={e.st.strokeOpacity} strokeWidth={e.st.strokeWidthSet ?? curbStrokePx(roadCurbWidth(e.el || {}), r.ppf, CURB_STROKE_MIN_PX * labelK)}
-            strokeLinejoin="round" />
-        )) : (
-          <path data-testid="road-network-edge" data-edge-road={styleEl ? styleEl.id : undefined} d={r.edgeD || r.d} fillRule="evenodd" fill="none"
-            stroke={r.st.stroke} strokeOpacity={r.st.strokeOpacity} strokeWidth={r.st.strokeWidthSet ?? curbStrokePx(roadCurbWidth(styleEl || {}), r.ppf, CURB_STROKE_MIN_PX * labelK)}
-            strokeLinejoin="round" />
-        )}
         {/* NEW-1 (B1783376 ×3) — the SEAM BRIDGE. The pavement is cut away where a pad begins, so the drive's fill and the pad's fill meet on ONE shared edge; two
             antialiased fills abutting on a slanted edge each cover only part of the pixel and the background shows through the rest (a faint dark hairline in the dark
             theme). A hairline of the pavement's own fill along the mouth — between the two curb-return tangents, nowhere else — closes it. Opaque fills only: a translucent
@@ -21447,6 +21447,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           return <path key={`seam${si}-${sm.sideId}`} data-testid="road-mouth-seam" data-export="road-network" d={`M${a.x},${a.y}L${b.x},${b.y}`}
             fill="none" stroke={r.st.fill} strokeWidth={1.25} strokeLinecap="butt" />;
         })}
+        {(r.edges || [{ id: styleEl ? styleEl.id : undefined, st: r.st, w: r.edge?.w ?? curbLine(roadCurbWidth(styleEl || {}), r.ppf, labelFrame).w, d: r.edge?.d || r.d, endD: r.edge?.endD }]).map((e, ei) => (
+          <Fragment key={`edge-${e.id ?? ei}`}>
+            <path data-testid="road-network-edge" data-edge-road={e.id} d={e.d} fillRule="evenodd" fill="none"
+              stroke={e.st.stroke} strokeOpacity={e.st.strokeOpacity} strokeWidth={e.w} strokeLinejoin="round" strokeLinecap="round" />
+            {e.endD && <path data-testid="road-curb-end" data-export="road-network" d={e.endD} fill={e.st.stroke} fillOpacity={e.st.strokeOpacity} stroke="none" />}
+          </Fragment>
+        ))}
         {/* NEW-5 — the CENTRAL ISLAND: a real hole in the dissolved region, not a disc drawn on
             top, so the landscaped surface shows THROUGH it — painted with this region's own group. */}
         {islands.map(({ node, geom }, gi) => (geom.island ? (

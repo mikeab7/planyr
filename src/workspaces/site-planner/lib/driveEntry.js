@@ -1,4 +1,4 @@
-/* lib/driveEntry.js — HOW A ROAD ENTERS A CAR LOT (constraint #89; owner 2026-12-21/29, Goose Creek: "its throat is bigger than even the drive islands, which obviously
+/* lib/driveEntry.js — HOW A ROAD ENTERS A CAR LOT (constraint #90; owner 2026-12-21/29, Goose Creek: "its throat is bigger than even the drive islands, which obviously
  * doesn't make a ton of sense … it needs to account for all the angles that it could come in at, and different drive aisle widths"; "it just doesn't look smooth"; "you zoom
  * into its attachment at the parking, it doesn't make any sense").
  *
@@ -88,12 +88,12 @@ function openRuns(V, y, lo, hi) {
   return out;
 }
 
-/** WHERE the opening sits and how wide it is: { s, hwIn, rLo, rHi, inside } — `inside` = what the row it passes through gives up (null on open pavement) */
+/** WHERE the opening sits and how wide it is: { s, hwIn, rLo, rHi, row } — `row` = the row it passes through and the slots it and its islands take there (null on open
+ * pavement). The lot is then laid out again AROUND those slots (its islands spread evenly on each side), and `rowOpening` reads what is really beside the opening. */
 function placeOpening(T, V, F, run, { aisleW, hwRoad, flare, cornerR }) {
   let hwIn = Math.min(aisleW / 2 + flare, Math.max(hwRoad, aisleW / 2)), s = F.s;
-  const curb = 0.5;
-  if (run.hi - run.lo < 2 * hwIn + 1) { hwIn = (run.hi - run.lo) / 2 - curb; if (hwIn < 5) return null; }
-  const flush = (v) => { const a = run.lo + hwIn + curb, b = run.hi - hwIn - curb, q = clamp(v, a, b); return q - a < MIN_ISLAND_FT ? a : b - q < MIN_ISLAND_FT ? b : q; };
+  if (run.hi - run.lo < 2 * hwIn) { hwIn = (run.hi - run.lo) / 2; if (hwIn < 5) return null; }
+  const flush = (v) => { const a = run.lo + hwIn, b = run.hi - hwIn, q = clamp(v, a, b); return q - a < MIN_ISLAND_FT ? a : b - q < MIN_ISLAND_FT ? b : q; };
   const band = F.end ? -1 : V.bandAt(F.at(0, 1).y);
   if (F.end || band < 0) {
     const clear = (v) => v > run.lo && v < run.hi && V.open(F.at(v, 3)) && V.open(F.at(v, 14));
@@ -106,13 +106,13 @@ function placeOpening(T, V, F, run, { aisleW, hwRoad, flare, cornerR }) {
     }
     s = flush(s);
     const r = (sg) => (clear(s + sg * (hwIn + 6)) && clear(s + sg * (hwIn + cornerR)) ? cornerR : 0);
-    return { s, hwIn, rLo: r(-1), rHi: r(1), inside: null };
+    return { s, hwIn, rLo: r(-1), rHi: r(1), row: null };
   }
   /* a row of stalls stands between the road and the first aisle */
   const B = V.L.bands[band], inner = F.far ? Math.max(-1, ...V.L.bands.filter((b) => b.n > 0 && b.y + b.depth < B.y - 1).map((b) => b.y)) : Math.min(1e9, ...V.L.bands.filter((b) => b.n > 0 && b.y > B.y + B.depth + 1).map((b) => b.y));
   const next = V.L.bands.find((b) => b.n > 0 && b.y === inner);
   const drives = openRuns(V, (next || B).y + (next || B).depth / 2, run.lo, run.hi).filter(([a, b]) => b - a >= aisleW - 3);
-  const lined = drives.map(([a, b]) => (b - a >= 2 * hwIn + 2 * curb ? clamp(s, a + hwIn + curb, b - hwIn - curb) : (a + b) / 2)).reduce((q, v) => (q == null || Math.abs(v - s) < Math.abs(q - s) ? v : q), null);
+  const lined = drives.map(([a, b]) => (b - a >= 2 * hwIn ? clamp(s, a + hwIn, b - hwIn) : (a + b) / 2)).reduce((q, v) => (q == null || Math.abs(v - s) < Math.abs(q - s) ? v : q), null);
   if (lined != null && Math.abs(lined - s) <= SHIFT_TO_DRIVE * aisleW) s = flush(lined);
   else {
     const slots = Array.from({ length: B.n }, (_, k) => [slotX0(B, k), slotX1(B, k)]), need = 2 * hwIn + 2 * MIN_ISLAND_FT;
@@ -125,7 +125,9 @@ function placeOpening(T, V, F, run, { aisleW, hwRoad, flare, cornerR }) {
     }
     s = flush(best != null && Math.abs(best - s) <= need / 2 ? best : s);
   }
-  return { s, hwIn, rLo: 0, rHi: 0, inside: rowOpening(V, band, F, run, s, hwIn, cornerR) };
+  const took = Array.from({ length: B.n }, (_, k) => k).filter((k) => slotX1(B, k) > s - hwIn - MIN_ISLAND_FT + 0.01 && slotX0(B, k) < s + hwIn + MIN_ISLAND_FT - 0.01);
+  const x0 = Math.min(s - hwIn - 1, ...took.map((k) => slotX0(B, k))), x1 = Math.max(s + hwIn + 1, ...took.map((k) => slotX1(B, k)));
+  return { s, hwIn, rLo: 0, rHi: 0, row: { band, cornerR, taken: [{ x: x0, y: B.y }, { x: x1, y: B.y }, { x: x1, y: B.y + B.depth }, { x: x0, y: B.y + B.depth }] } };
 }
 
 /** what a row gives up to an opening through it: { removed, open: ring, islands: [ring], trees: [cell] }, local feet */
@@ -156,7 +158,7 @@ function rowOpening(V, band, F, run, s, hwIn, cornerR) {
 
 /** Re-aim one end at the opening: { pts, vtx, idx, bend } or null when it cannot be done. `pts` etc. run from the lot outward; `nodes` = indices of points other roads join. */
 function aimEnd(S, { pts, vtx, idx }, W, N, hwIn, straight, nodes, settings) {
-  const hwRoad = S.travelW / 2, last = pts.length - 1, depth = (p) => (p.x - W.x) * N.x + (p.y - W.y) * N.y;
+  const hwRoad = S.travelW / 2 + roadCurbWidth(S), last = pts.length - 1, depth = (p) => (p.x - W.x) * N.x + (p.y - W.y) * N.y;
   const angle = (v) => Math.acos(clamp((v.x * N.x + v.y * N.y) / (Math.hypot(v.x, v.y) || 1), -1, 1)), vec = (a, b) => ({ x: b.x - a.x, y: b.y - a.y });
   const insetOf = (th) => Math.abs(hwRoad - hwIn * Math.cos(th)) / Math.sin(Math.max(th, 1e-3));   // how much nearer the lot one curb's corner sits than the centre line's (the inside curb, or the outside one of a road narrower than the aisle)
   const tied = (i) => i >= last || nodes.has(idx[i]);
@@ -204,7 +206,7 @@ function entryFor(S, line, dj, T, view, settings, nodes) {
   const aimed = aimEnd(S, line, W, N, at.hwIn, Math.max(STRAIGHT_IN_FT, at.rLo + 2, at.rHi + 2), nodes, settings);
   if (!aimed) return null;
   const nl = f.dirToLocal({ x: -N.y, y: N.x }), aHi = F.end ? nl.y > 0 : nl.x > 0;      // teeGeometry's corner A is on the +normal side of the road's outward direction
-  return { line: aimed, end: { fieldId: T.id, face: F.name, hwIn: at.hwIn, RA: aHi ? at.rHi : at.rLo, RB: aHi ? at.rLo : at.rHi, inside: at.inside, bend: aimed.bend } };
+  return { line: aimed, end: { fieldId: T.id, face: F.name, hwIn: at.hwIn, RA: aHi ? at.rHi : at.rLo, RB: aHi ? at.rLo : at.rHi, inside: null, bend: aimed.bend }, row: at.row && { ...at.row, F, s: at.s, hwIn: at.hwIn } };
 }
 
 /* ---------------- the one door ---------------- */
@@ -226,8 +228,9 @@ function compute(els, settings) {
   if (!roads.length || !(els || []).some(isRectParking)) return { ...plain, driveJunctions: driveJunctionsOf(els, settings) };
   const J = joinSplitFields(els, settings), fields = new Map(J.els.filter(isRectParking).map((T) => [T.id, T]));
   const sharp = roadJunctionVerticesOf(els), trimOf = (r) => rb.trims.get(r.id), views = new Map(), byId = new Map(roads.map((r) => [r.id, r]));
+  const trimmed = (T, openings) => roadTrimOf(T, settings, roads, (r) => roadStripRing(r, settings, sharp.get(r.id), trimOf(r)), (r) => rowRingOf(r, settings, sharp.get(r.id), trimOf(r)), openings) || (T.cfg && T.cfg.connect ? connectTrimOf(T, settings, openings) : null);
   const viewOf = (T) => {
-    if (!views.has(T.id)) views.set(T.id, lotView(T, settings, roadTrimOf(T, settings, roads, (r) => roadStripRing(r, settings, sharp.get(r.id), trimOf(r)), (r) => rowRingOf(r, settings, sharp.get(r.id), trimOf(r)), []) || (T.cfg && T.cfg.connect ? connectTrimOf(T, settings, []) : null)));
+    if (!views.has(T.id)) views.set(T.id, lotView(T, settings, trimmed(T, [])));
     return views.get(T.id);
   };
   const faceRuns = (T, pt, dir) => {
@@ -236,7 +239,7 @@ function compute(els, settings) {
     const d = f.dirToLocal(dir), up = (F.end ? d.y : d.x) > 0, hi = Math.max(0, run.hi - F.s), lo = Math.max(0, F.s - run.lo);
     return up ? { pos: hi, neg: lo } : { pos: lo, neg: hi };
   };
-  const base = driveJunctionsOf(els, settings, { faceRuns }), entries = new Map(), nodes = teeNodeIndicesOf(els), none = new Set();
+  const base = driveJunctionsOf(els, settings, { faceRuns }), entries = new Map(), nodes = teeNodeIndicesOf(els), none = new Set(), rows = new Map();
   for (const dj of base) {
     const S = byId.get(dj.sideId), T = fields.get(dj.fieldId || dj.targetId);
     if (!S || !T || !(S.travelW > 0) || dj.geom.skim) continue;
@@ -250,8 +253,15 @@ function compute(els, settings) {
     if (!got) continue;
     const next = { ...cur, ...turn({ pts: got.line.pts, vtx: got.line.vtx, idx: got.line.idx }), [atStart ? "s" : "e"]: got.end };
     const dense = roadDenseCenterline(S, settings, sharp.get(S.id), { ...trim, entry: next }), hw = S.travelW / 2, shaped = [next.s, next.e].some((e) => e && e.bend);
-    if (shaped && !(entryEnds(dense, next, hw, roadCurbWidth(S)) && entryEnds(dense, next, hw, 0))) continue;   // the road is too short to carry it
+    if (shaped && !entryEnds(dense, next, hw, roadCurbWidth(S))) continue;   // the road is too short to carry it
     entries.set(S.id, next);
+    if (got.row) rows.set(T.id, [...(rows.get(T.id) || []), { end: got.end, ...got.row }]);
+  }
+  for (const [id, list] of rows) {
+    const T = fields.get(id), f = rectFrame(T);
+    for (const q of list) q.end.taken = q.taken.map(f.toWorld);
+    const V = lotView(T, settings, trimmed(T, list.map((q) => q.end.taken)));
+    for (const { end, band, F, s, hwIn, cornerR } of list) end.inside = rowOpening(V, band, F, edgeRun(V, F, s), s, hwIn, cornerR);
   }
   if (!entries.size) return { ...plain, driveJunctions: base };
   const trims = new Map(rb.trims);

@@ -1,4 +1,4 @@
-/* A road entering a car lot (constraint #89, lib/driveEntry.js), in the running app: the owner's PII - Walmart case (a wide access road at an angle, landing beside the lot's
+/* A road entering a car lot (constraint #90, lib/driveEntry.js), in the running app: the owner's PII - Walmart case (a wide access road at an angle, landing beside the lot's
  * corner where its loop drive runs), dragged along the lot's edge and past the corner, undone, and printed both ways. The sweep over sides, angles and widths is the unit
  * suite test/driveEntry.test.js. */
 import { test, expect } from "@playwright/test";
@@ -20,7 +20,7 @@ async function open(page, els) {
 }
 const at = async (page, p) => { const b = await page.getByTestId("planner-canvas").boundingBox(), v = await page.evaluate(() => window.__plannerView.get()); return { x: b.x + v.offX + p.x * v.ppf, y: b.y + v.offY + p.y * v.ppf }; };
 /** where the road's two curbs meet the lot's bottom edge, left to right (world x) */
-const mouth = async (page) => { const n = await roadNetwork(page); return n.stripes.find((s) => s.id === "R").lines.flatMap((l) => [l[0], l[l.length - 1]]).filter((p) => Math.abs(p.y - 60) < 0.6 && p.x > -200).map((p) => p.x).sort((a, b) => a - b); };
+const mouth = async (page) => { const n = await roadNetwork(page); return n.curbs.find((s) => s.ids.includes("R")).lines.flatMap((l) => [l[0], l[l.length - 1]]).filter((p) => Math.abs(p.y - 60) < 0.6 && p.x > -200).map((p) => p.x).sort((a, b) => a - b); };
 const count = async (page) => (await roadNetwork(page)).stallClips.find((c) => c.id === "F")?.count;
 
 test("beside the corner it carries the loop drive on: aisle-wide, its outer curb in line with the lot's edge", async ({ page }) => {

@@ -5,7 +5,7 @@
 import { elHidden } from "./contentVisibility.js";
 import { weldCoverPolygon, rectEdges } from "./roadGeometry.js";
 import {
-  roadNetworkStats, dissolveRingsSteps, clipPolylineOutside, clusterIds, regionEdgeSegments, rectOutlineCutSegments, polygonOutlineCutSegments,
+  roadNetworkStats, dissolveRingsSteps, clusterIds, regionEdgeSegments, rectOutlineCutSegments, polygonOutlineCutSegments,
 } from "./roadNetwork.js";
 import { teeJunctionsOf } from "./roadJunctions.js";
 import { roadShapesOf } from "./driveEntry.js";
@@ -16,20 +16,23 @@ import { trailerStallsUnderTurnSet } from "./truckTurn.js";
 import { trailerStalls } from "./siteGeometry.js";
 import { sliceLines } from "./parkStack.js";
 import { rowRingOf, ringMinusTrim, fieldFrame } from "./parkingRoadTrim.js";
-import { junctionMouthCuts, stripeRunsNearOutline, trimPolylineOutsideRings, snapPieceEnd } from "./roadDeco.js";
+import { junctionMouthCuts } from "./roadDeco.js";
+import { cornerPatches, teeCorners, driveCorners, driveRunIn, growRing } from "./roadCorners.js";
+import { ringArea } from "./ringMath.js";
 import { roadRowGeometry } from "./roadRowBand.js";
 import {
-  isCenterlineRoad, roadCurbWidth, roadStripRing, roadCurbLines, roadDenseCenterline, TEE_COINCIDE_FT, roadJunctionVerticesOf, driveJunctionCurbStripes, teeJunctionCurbStripes,
+  isCenterlineRoad, curbWidthOf, roadCurbWidth, roadStripRing, roadDenseCenterline, TEE_COINCIDE_FT, roadJunctionVerticesOf,
 } from "./siteGeometry.js";
 
-/* how far from a return's tangent point a straight stripe's end may lie and still be the one that return continues (the wedge's backing can clip a stripe ~20 ft short of an acute approach's tangent) */
-const STRIPE_JOIN_REACH_FT = 80;
 // B960/NEW-2 — road↔road END-TO-END weld junctions for the seamless-weld render. A weld = one
 // road's ENDPOINT coincident with ANOTHER road's ENDPOINT (a plain weld or the two ends of a loop),
 // as opposed to a tee (endpoint on an interior vertex, handled by teeJunctionsOf). Each such join
 // otherwise shows a seam — two flat end caps butting, each drawing its back-of-curb edge stroke
 // across the join. Returns [{ ids, P, cover }] with an opaque cover patch (weldCoverPolygon) that
 // unifies the pavement. Pure over (els); memoized at the call site.
+/* (`spikeFt` below: at a lot the pavement steps in by half a curb where a corner meets the lot's own curb. That is real, so the ring clean-up may not iron it out.) */
+const EDGE_ON_LOT_FT = 0.03;     // the pavement edge this close to the lot it opens into IS the opening, not a curb; any looser and a corner's curb stops short of the lot it is tangent to
+const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const roadOuterHalf = (el) => Math.max(0, (+el.travelW || 0) / 2) + roadCurbWidth(el); // centerline → back-of-curb
 export function weldJunctionsOf(els) {
   const roads = (els || []).filter((x) => isCenterlineRoad(x) && !x.attachedTo);
@@ -73,13 +76,27 @@ export function weldJunctionsOf(els) {
   return out;
 }
 /* B2233521 (NEW-1, round 5) — THE DISSOLVED ROAD NETWORK, as steps. This is the body of SitePlanner's `roadNet` memo moved here VERBATIM (indent aside)
- * plus `yield;` between its units of work (one road's strip ring, one cluster's dissolve, one road's curb stripes). Two drivers, one body: the render's memo drives
+ * plus `yield;` between its units of work (one road's strip ring, one cluster's dissolve). Two drivers, one body: the render's memo drives
  * it to completion in one go (`driveSteps`), and the plan-open seed drives it in ~8 ms MessageChannel slices BEFORE the seed renders (`warmRoadNet`), so the
  * clipper work — ~130 ms of the first render of a plan this device has never drawn, ~330 of Richfield's — is already in the by-value caches
  * (`dissolveRings` / `clipPolylineOutside` / `roadSurfaceRing`) when the render asks. A warm that disagrees with the render only misses the cache; it can never
  * change an answer. Pure: nothing here reads component state. */
 /* read-only diagnostic: the by-value road caches' hit/miss counters (the plan-open harness reads them to prove the warm-up primed what the render asks) */
 if (typeof window !== "undefined") window.__roadNetStats = () => ({ ...roadNetworkStats });
+/** The two ends of a drive's opening on its lot's face: where the road's own two curb lines, as painted, arrive at it. */
+function openingOf(dj, regions) {
+  const [a, b] = (dj.geom && dj.geom.throughTangents) || [];
+  const L = a && b ? hyp(a, b) : 0;
+  if (!(L > 1e-6) || dj.geom.skim) return [a, b];
+  const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L }, slack = 6 + (dj.geom.R || 0);
+  let lo = Infinity, hi = -Infinity;
+  for (const r of regions) if (r.ids.includes(dj.sideId)) for (const l of r.edge) for (const p of [l[0], l[l.length - 1]]) {
+    const x = p.x - a.x, y = p.y - a.y, t = x * u.x + y * u.y;
+    if (Math.abs(x * u.y - y * u.x) > 0.6 || t < -slack || t > L + slack) continue;
+    lo = Math.min(lo, t); hi = Math.max(hi, t);
+  }
+  return hi - lo > 1 ? [lo, hi].map((t) => ({ x: a.x + u.x * t, y: a.y + u.y * t })) : [a, b];
+}
 export function* roadNetSteps(inp) {
   const { els, settings, hiddenGroups, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts } = inp;
   /* ⛔ B1788912 (NEW-1) — THE COMPOSITE'S ORDERING RULE, stated per NO-ONE-OWNS-A-COMPOSITE
@@ -110,7 +127,7 @@ export function* roadNetSteps(inp) {
     if ((els || []).some((el) => el && el.type === "parking" && el.cfg && el.cfg.connect)) {
       for (const [id, r] of fieldInsidesOf({ els, settings, junctions: [], roads: [], stripOf: () => null, halfOf: () => 0, isHidden: (T) => elHidden(hiddenGroups, T) })) { if (r.trim) parkTrims.set(id, r.trim); if (r.clip) stallClips.set(id, r.clip); }
     }
-    return { rows: new Map(), regions: [], stripes: new Map(), outlineCuts: new Map(), bandCuts: new Map(), stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths: new Map(), seams: [], memberIds: new Set(), decoDomains: new Map(), junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+    return { rows: new Map(), regions: [], outlineCuts: new Map(), bandCuts: new Map(), stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths: new Map(), seams: [], memberIds: new Set(), decoDomains: new Map(), junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
   }
   const byId = new Map(roads.map((r) => [r.id, r]));
   /* NEW-1 (2026-11-10) — a taper narrows INTO the road it meets; a partner that is hidden is not on the drawing, so that end keeps its width. */
@@ -129,34 +146,24 @@ export function* roadNetSteps(inp) {
   const inside = fieldInsidesOf({ els, settings, junctions: driveJunctions.filter((dj) => byId.has(dj.sideId)), roads, stripOf: (r) => strip.get(r.id), halfOf: roadOuterHalf, isHidden: (T) => elHidden(hiddenGroups, T), rowOf: (r) => rowRingOf(r, settings, sharpFor(r), trimFor(r)), trimOf: trimFor });
   // Extra pavement contributed by each junction, indexed by the road that owns the junction.
   const extra = new Map(roads.map((r) => [r.id, []]));
-  // Stripe-only cutters: regions that must INTERRUPT a curb stripe without adding pavement. The one
-  // case is the through road's near face-of-curb stripe, which otherwise draws a curb line straight
-  // across the throat between the two returns — the strip of the side road only covers the middle of
-  // that span, so clipping against pavement alone leaves a stub under each return.
-  const stripeCut = [];
+  const runIns = [];   // each drive's last stretch carried on into its lot (roadCorners `driveRunIn`): painted pavement only, the lot is cut out of it
   const pairs = [];
   const addExtra = (id, polys) => { const a = extra.get(id); if (a) for (const p of polys || []) if (p && p.length >= 3) a.push(p); };
-  /* The curb-return wedges each SIDE road's own junctions add. A wedge's thick backing reaches back along the side road's own edge past its tangent point (a drive's
-   * is a hull out to the road's end-cap corner — up to ~20 ft on an acute approach), so clipping the road's OWN face-of-curb stripe against its OWN wedges ended
-   * that stripe well short of the tangent its return continues from. They still clip every OTHER road's stripes; the road's own end at its tangent is made exact by
-   * the per-tangent cut (roadDeco) and the join (below). */
-  const ownWedges = new Map(roads.map((r) => [r.id, new Set()]));
+  /* Every corner is rounded on the pavement as it is really drawn (lib/roadCorners.js), at the radius its junction decided. A junction between two roads is only a
+   * junction while BOTH are on the drawing. */
   for (const tj of teeJunctions) {
-    /* A junction between two roads is only a junction while BOTH are on the drawing. `addExtra`
-     * already no-ops for a hidden side road (it has no `extra` entry), but `stripeCut` below is
-     * unconditional — leave it in and a visible road's curb stripe is interrupted by a road that
-     * is not there, which reads as a gap in the kerb for no visible reason. */
     if (!byId.has(tj.sideId) || !byId.has(tj.throughId)) continue;
-    addExtra(tj.sideId, tj.geom.wedges);
-    for (const w of tj.geom.wedges || []) ownWedges.get(tj.sideId).add(w);
+    /* A road that joins another INSIDE one of its bends is stored ending on the bend's control line, up to tens of feet off the drawn road: its pavement ends at the drawn
+     * junction, or its square end pokes out through the far curb. */
+    const S = byId.get(tj.sideId), P = S && [S.pts[0], S.pts[S.pts.length - 1]].reduce((a, b) => (hyp(a, tj.T) <= hyp(b, tj.T) ? a : b)), over = P ? hyp(P, tj.T) : 0;
+    if (over > 0.5 && tj.geom.sideU) {
+      const u = tj.geom.sideU, n = { x: -u.y, y: u.x }, w = roadOuterHalf(S) + over + 2, q = (a, b) => ({ x: tj.T.x + u.x * a + n.x * b, y: tj.T.y + u.y * a + n.y * b });
+      const left = (yield* dissolveRingsSteps([strip.get(S.id)], { subtract: [[q(0, w), q(-over - w, w), q(-over - w, -w), q(0, -w)]] })).filter((r) => r.outer.length >= 3).sort((a, b) => ringArea(b.outer) - ringArea(a.outer))[0];
+      if (left) strip.set(S.id, left.outer);
+    }
+    addExtra(tj.sideId, cornerPatches([strip.get(tj.sideId), strip.get(tj.throughId)], teeCorners(tj)));
     pairs.push([tj.sideId, tj.throughId]);
-    const G = byId.get(tj.throughId), n = tj.geom.nTee, [t1, t2] = tj.geom.throughTangents || [];
-    const depth = G ? roadOuterHalf(G) : 0;                 // back-of-curb → centerline: near stripe only
-    if (t1 && t2 && n && depth > 0) stripeCut.push([t1, t2, { x: t2.x - n.x * depth, y: t2.y - n.y * depth }, { x: t1.x - n.x * depth, y: t1.y - n.y * depth }]);
-  }
-  for (const dj of driveJunctions) {
-    addExtra(dj.sideId, dj.geom.wedges);   // target is a rect element, not a road
-    for (const w of dj.geom.wedges || []) if (ownWedges.has(dj.sideId)) ownWedges.get(dj.sideId).add(w);
+    yield;
   }
   /* 2026-09-22 — the pad a road tees into is SUBTRACTED from that road's cluster (see
      dissolveRings' `subtract`): the road's pavement ends at the court face instead of running
@@ -168,6 +175,7 @@ export function* roadNetSteps(inp) {
     return null;
   };
   const padCut = new Map();
+  const padEdge = new Map();   // the same lots out to the middle of their own curb: where a road's curb line ends
   for (const dj of driveJunctions) {
     const run = dj.fieldId ? inside.runs.get(dj.fieldId) : null;             // a split field is cut as the one field it reads as (lib/parkStack.js)
     const tEl = run ? run.field : (els || []).find((e) => e.id === dj.targetId);
@@ -191,19 +199,24 @@ export function* roadNetSteps(inp) {
       const left = yield* dissolveRingsSteps([piece], { subtract: others });
       for (const reg of left) if (reg.outer && reg.outer.length >= 3) padCut.get(dj.sideId).push(reg.outer);
     }
-    if (dj.keepOut) padCut.get(dj.sideId).push(dj.keepOut);   // NEW-1 — and nothing of the drive runs on past the face plane beside the field (roadJunctions `keepOut`)
+    const half = tEl && !tEl.points ? curbWidthOf(tEl) / 2 : 0, rims = pieces.map((q) => growRing(q, half)), runIn = driveRunIn(dj);
+    padEdge.set(dj.sideId, [...(padEdge.get(dj.sideId) || []), ...rims]);
+    if (runIn) runIns.push([dj.sideId, runIn]);
+    addExtra(dj.sideId, [...cornerPatches([strip.get(dj.sideId), runIn, ...rims], driveCorners(dj))]);
+    if (dj.keepOut) {   // NEW-1 — and nothing of the drive runs on past the face plane beside the field (roadJunctions `keepOut`); like the lot itself, never at another road's expense
+      const left = others.length ? yield* dissolveRingsSteps([dj.keepOut], { subtract: others }) : [{ outer: dj.keepOut }];
+      for (const reg of left) if (reg.outer && reg.outer.length >= 3) padCut.get(dj.sideId).push(reg.outer);
+    }
   }
   /* NEW-1 — a drive running ALONG a field's aisle-mouth face is cut against that field exactly like a drive that ends at one: its pavement stops at the face, and its
-   * outline / curb stripe is not ruled along it. At each aisle's opening the near curb stripe is also taken out (a curb CUT), so the aisle opens onto the drive. */
+   * curb is not ruled along it. */
   for (const [fid, r] of [...inside, ...inside.runs]) {
     const ring = padRingOf(r.field || (els || []).find((e) => e.id === fid));
     for (const m of r.perimeter) {
       if (ring) { if (!padCut.has(m.roadId)) padCut.set(m.roadId, []); if (!padCut.get(m.roadId).includes(ring)) padCut.get(m.roadId).push(ring); }
-      const depth = (m.half || 0) + 0.5, n = m.outN;
-      stripeCut.push([m.a, m.b, { x: m.b.x + n.x * depth, y: m.b.y + n.y * depth }, { x: m.a.x + n.x * depth, y: m.a.y + n.y * depth }]);
     }
   }
-  /* NEW-1 (2026-10-15) — where each road's decoration ENDS at a junction (roadDeco.js). Computed here because the stripes below honour the side-road cuts too. */
+  /* NEW-1 (2026-10-15) — where each road's decoration ENDS at a junction (roadDeco.js). */
   const mouth = junctionMouthCuts({ teeJunctions: teeJunctions.filter((tj) => byId.has(tj.sideId) && byId.has(tj.throughId)), driveJunctions, weldJunctions, halfOf: roadOuterHalf, byId });
   // NEW-5 — a roundabout's circulatory sectors + its curb returns are ADDITIVE pavement in exactly
   // the same sense a tee's wedges are, so they go through the SAME union: one region, one
@@ -225,7 +238,6 @@ export function* roadNetSteps(inp) {
   }
   const regions = [];
   const fullRegions = [];
-  const stripes = new Map();
   for (const ids of groups.values()) {
     const parts = [];
     for (const id of ids) { const s = strip.get(id); if (s && s.length >= 3) parts.push(s); parts.push(...extra.get(id)); }
@@ -248,77 +260,14 @@ export function* roadNetSteps(inp) {
     // UNCUT dissolve is kept only to interrupt the pad's own outline across the mouth (below).
     const subtract = ids.flatMap((id) => padCut.get(id) || []);
     const full = yield* dissolveRingsSteps(parts);
-    const painted = subtract.length ? yield* dissolveRingsSteps(parts, { subtract }) : full;
+    const painted = subtract.length ? yield* dissolveRingsSteps([...parts, ...runIns.filter(([id]) => ids.includes(id)).map(([, r]) => r)], { subtract, spikeFt: 0.03 }) : full;
     /* The roads of this cluster and the rings each owns (its strip + the wedges its junctions add): what a render needs to stroke each piece of the outline in the
      * style of the road it belongs to — only ever asked for when the members' edge styles differ (`splitEdgeByOwner`). References, nothing copied. */
     const members = ids.map((id) => byId.get(id)).filter(Boolean);
     const ownerRings = new Map(ids.map((id) => [id, { strip: strip.get(id) && strip.get(id).length >= 3 ? strip.get(id) : null, extra: extra.get(id) || [] }]));
-    for (const region of painted) regions.push({ region, styleEl, zKey, ids, members, ownerRings, edge: regionEdgeSegments(region, subtract) });
+    for (const region of painted) regions.push({ region, styleEl, zKey, ids, members, ownerRings, edge: regionEdgeSegments(region, [...subtract, ...ids.flatMap((id) => padEdge.get(id) || [])], EDGE_ON_LOT_FT) });
     for (const region of full) fullRegions.push({ region, ids });
-    // A road's inner curb stripes are trimmed against the OTHER pavement in its cluster, so a stripe
-    // ends where it runs into the junction instead of drawing a curb straight through the intersection.
-    const pieces = new Map();    // road id → its straight face-of-curb pieces
-    const arcJobs = [];          // the curb-return stripes, joined to those pieces once every road of the cluster has its own (below)
-    const fullRings = full.flatMap((q) => [q.outer, ...q.holes]);
-    for (const id of ids) {
-      const others = [];
-      for (const oid of ids) { if (oid === id) continue; const s = strip.get(oid); if (s && s.length >= 3) others.push(s); }
-      for (const oid of ids) others.push(...(oid === id ? extra.get(oid).filter((w) => !ownWedges.get(id).has(w)) : extra.get(oid)));
-      others.push(...stripeCut);
-      others.push(...(padCut.get(id) || []));   // a curb stripe stops at the court face too
-      /* NEW-1 — and a SIDE road's own face-of-curb stripes end where THEIR OWN return leaves the edge (the per-tangent throat cut). Left to run on, the straight
-       * stripe carried along the strip edge THROUGH the interior of the merged pavement beside the fillet — a line between the road's body and its curve. The
-       * return's own stripe (below) takes over from that point. (A through road's far stripe is NOT in this set — it runs on across the mouth.) */
-      others.push(...(mouth.side.get(id) || []));
-      pieces.set(id, roadCurbLines(byId.get(id), settings, sharpFor(byId.get(id)), trimFor(byId.get(id))).flatMap((cl) => clipPolylineOutside(cl, others)));
-      /* NEW-1 (B1783376 ×3) — the face of curb CONTINUES around every curb return (`siteGeometry.driveJunctionCurbStripes` / `teeJunctionCurbStripes`, see their
-       * header): a true-circle arc a curb-width inside the pavement, oriented side-road end first. A DRIVE's arc is cut exactly at the pad face (it used to run on
-       * one curb-width INTO the pad — the tick at the top of each arc); then, either way, only the runs a curb-width inside the pavement's OUTLINE are kept
-       * (see stripeRunsNearOutline). The joins to the straight stripes are made below, once every road of the cluster has its pieces. */
-      const cwId = roadCurbWidth(byId.get(id));
-      const pads = padCut.get(id) || [];
-      for (const arc of driveJunctionCurbStripes(driveJunctions.filter((dj) => dj.sideId === id), cwId)) {
-        arcJobs.push({ id, throughId: null, start: arc[0], end: arc[arc.length - 1], runs: trimPolylineOutsideRings(arc, pads).flatMap((r) => stripeRunsNearOutline(r, fullRings, cwId)) });
-      }
-      for (const tj of teeJunctions) {
-        if (tj.sideId !== id || !byId.has(tj.throughId)) continue;
-        for (const arc of teeJunctionCurbStripes([tj], cwId)) arcJobs.push({ id, throughId: tj.throughId, start: arc[0], end: arc[arc.length - 1], runs: stripeRunsNearOutline(arc, fullRings, cwId) });
-      }
-      yield;
-    }
-    /* THE JOIN. Each return's stripe starts EXACTLY on its side road's straight stripe (at the tangent point's own along-position) and — on a tee — ends exactly
-     * on the through road's. Bring each straight piece's end onto that point (trim what overshoots it, lengthen what stops short — whatever clipped it, a through
-     * road's throat cut or another road's wedge, stopped it somewhere near the tangent, not on it) and make the side road's piece + the arc ONE polyline, so a side of
-     * the curb is one line whose heading turns smoothly instead of a stripe, an arc and a hand-tuned overlap. The through road's piece is only snapped — it belongs to
-     * another road, with its own style. */
-    const nearestEnd = (list, pt) => {
-      let best = null;
-      list.forEach((pc, i) => [true, false].forEach((atStart) => {
-        const e = atStart ? pc[0] : pc[pc.length - 1], d = Math.hypot(e.x - pt.x, e.y - pt.y);
-        if (d <= STRIPE_JOIN_REACH_FT && (!best || d < best.d)) { const snapped = snapPieceEnd(pc, atStart, pt); if (snapped) best = { d, i, atStart, snapped }; }
-      }));
-      return best;
-    };
-    const lonely = new Map(ids.map((id) => [id, []]));   // arc runs that joined nothing
-    for (const job of arcJobs) {
-      const own = pieces.get(job.id), runs = job.runs;
-      const lastRun = runs[runs.length - 1];
-      const reachesFar = !!lastRun && Math.hypot(lastRun[lastRun.length - 1].x - job.end.x, lastRun[lastRun.length - 1].y - job.end.y) < 1e-6;
-      if (runs.length && Math.hypot(runs[0][0].x - job.start.x, runs[0][0].y - job.start.y) < 1e-6) {
-        const hit = nearestEnd(own, job.start);
-        if (hit) {
-          const straight = hit.atStart ? hit.snapped.slice().reverse() : hit.snapped;      // far from the junction → the tangent point
-          own[hit.i] = [...straight, ...runs[0].slice(1)];
-          runs.shift();
-        }
-      }
-      if (job.throughId && reachesFar) {
-        const thr = pieces.get(job.throughId), hit = thr && nearestEnd(thr, job.end);
-        if (hit) thr[hit.i] = hit.snapped;
-      }
-      lonely.get(job.id).push(...runs);
-    }
-    for (const id of ids) stripes.set(id, [...pieces.get(id), ...lonely.get(id)]);
+    yield;
   }
   regions.sort((a, b) => a.zKey - b.zKey);
   /* NEW-1 (2026-10-15) — WHERE EACH ROAD'S DECORATION MAY PAINT (see roadDeco.js): the road's own strip with the junction throats (and any pad it ends at)
@@ -327,7 +276,7 @@ export function* roadNetSteps(inp) {
   for (const r of roads) {
     const s = strip.get(r.id);
     const cut = [...(mouth.all.get(r.id) || []), ...(padCut.get(r.id) || [])], en = r.xsection && trimFor(r)?.entry;
-    if (en) cut.push(...narrowedRings(roadDenseCenterline(r, settings, sharpFor(r), trimFor(r)), en, r.travelW / 2, roadCurbWidth(r) + 0.1));   // constraint #89
+    if (en) cut.push(...narrowedRings(roadDenseCenterline(r, settings, sharpFor(r), trimFor(r)), en, r.travelW / 2, roadCurbWidth(r) + 0.1));   // constraint #90
     if (!cut.length || !s || s.length < 3) continue;
     const dom = yield* dissolveRingsSteps([s], { subtract: cut });
     decoDomains.set(r.id, dom.flatMap((d) => [d.outer, ...d.holes]));
@@ -360,8 +309,9 @@ export function* roadNetSteps(inp) {
    * The field's own ink (its outline and its stall rows' outlines) is cut by exactly this span (roadNetwork's `edgeInkPieces`), not by a polygon clip. Map<targetId, [{a,b}]>. */
   const mouths = new Map(), seams = [];
   for (const dj of driveJunctions) {
-    const [a, b] = (dj.geom && dj.geom.throughTangents) || [];
-    if (!a || !b || !byId.has(dj.sideId)) continue;
+    if (!byId.has(dj.sideId)) continue;
+    const [a, b] = openingOf(dj, regions);
+    if (!a || !b) continue;
     for (const id of piecesOf(dj)) {
       if (!mouths.has(id)) mouths.set(id, []);
       mouths.get(id).push({ a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } });
@@ -404,7 +354,7 @@ export function* roadNetSteps(inp) {
     wedgesOf: (r) => extra.get(r.id),
   });
   yield;
-  return { rows, regions, stripes, outlineCuts, bandCuts, stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+  return { rows, regions, outlineCuts, bandCuts, stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
 }
 /** Trailer id → Set of "band:k" stalls a truck turnaround on its court covers; the canvas draws no stripes for them (2026-12-29) and the counts already drop them. */
 export function turnClipsOf(els, settings, stallClips) {
@@ -425,7 +375,7 @@ export async function roadNetInputs(els, settings, tick = async () => {}) {
   const roadJunctionVerts = roadJunctionVerticesOf(els);
   const sharpFor = (el) => (el && el.id != null ? roadJunctionVerts.get(el.id) : undefined);
   const roundabouts = roadShapesOf(els, settings), { driveJunctions } = roundabouts; await tick();
-  const teeJunctions = teeJunctionsOf(roundabouts.els, settings); await tick();   // measured on the lines the roads are drawn on (constraint #89 re-aims an end that enters a car lot)
+  const teeJunctions = teeJunctionsOf(roundabouts.els, settings); await tick();   // measured on the lines the roads are drawn on (constraint #90 re-aims an end that enters a car lot)
   const weldJunctions = weldJunctionsOf(roundabouts.els); await tick();
   return { els, settings, hiddenGroups: settings.hidden, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts };
 }

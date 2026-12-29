@@ -1,4 +1,4 @@
-/* lib/driveEntryShape.js — the drawn SHAPE of a road's end where it enters a car lot (constraint #89; what decides it is lib/driveEntry.js).
+/* lib/driveEntryShape.js — the drawn SHAPE of a road's end where it enters a car lot (constraint #90; what decides it is lib/driveEntry.js).
  *
  * The way a civil dimension plan draws an entrance (Grand Port sheet C-12): the road bends outside the lot, arrives square to it, and each curb is a straight, ONE
  * arc, a straight. The two straights are already the opening's width apart at the lot and the road's width apart on the road, so all of the narrowing happens inside
@@ -19,7 +19,8 @@ function bendEnd(ent, dense, hw, extra) {
   const { W, N, V, U, th, d0, run } = ent.bend;
   const nN = { x: -N.y, y: N.x }, nU = { x: -U.y, y: U.x }, at = (k) => ({ x: V.x + U.x * k, y: V.y + U.y * k });
   const along = (p) => (p.x - V.x) * U.x + (p.y - V.y) * U.y;
-  const lotPt = (sg) => ({ x: W.x + sg * nN.x * (ent.hwIn + extra), y: W.y + sg * nN.y * (ent.hwIn + extra) });
+  /* the outer edge lands on the aisle's own edge, so the road's curb line runs on into the island's (never a curb-width beside it) */
+  const lotPt = (sg) => ({ x: W.x + sg * nN.x * ent.hwIn, y: W.y + sg * nN.y * ent.hwIn });
   if (run) {
     const curb = (sg) => {
       const e = at(run), p = lotPt(sg), q = { x: e.x + sg * nU.x * (hw + extra), y: e.y + sg * nU.y * (hw + extra) }, h = run * 0.45;
@@ -63,7 +64,7 @@ export function entryEnds(dense, entry, hw, extra) {
   return ends.s || ends.e ? { ends, body } : null;
 }
 
-const SC = 100;
+const SC = 1000;
 const toPath = (ring) => { const q = ring.map((p) => ({ X: Math.round(p.x * SC), Y: Math.round(p.y * SC) })); return ClipperLib.Clipper.Orientation(q) ? q : q.reverse(); };
 /** the outer ring of the union of `rings` (they overlap: one shape) */
 export function unionOuter(rings) {
@@ -85,13 +86,4 @@ export function narrowedRings(dense, entry, hw, extra) {
 /** the pavement ring of a shaped road; `ringOf(body)` = the plain strip of its middle */
 export function entryStripRing(q, ringOf) {
   return unionOuter([quad(q.ends.s), ringOf(q.body), quad(q.ends.e)]);
-}
-
-/** one curb line of a shaped road, first end to last. `sign` +1 = left of the road's own direction; `offsetOf(body, sign)` = the plain offset of its middle */
-export function entryCurbLine(q, sign, offsetOf) {
-  const { s, e } = q.ends;
-  const mid = offsetOf(q.body.slice(s ? 1 : 0, e ? -1 : undefined), sign) || [];   // the shaped edges end exactly where the overlap foot does
-  const head = s ? (sign > 0 ? s.left : s.right) : [];
-  const tail = e ? (sign > 0 ? e.right : e.left).slice().reverse() : [];           // the far end's sides are named from ITS lot outward
-  return [...head, ...mid, ...tail];
 }

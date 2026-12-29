@@ -193,14 +193,14 @@ export function usePlannerDiagnostics(p) {
       regions: roadNet.regions.map((r) => ({ ids: r.ids, outer: r.region.outer, holes: r.region.holes })),
       tees: teeJunctions.map((t) => ({ sideId: t.sideId, throughId: t.throughId, R: t.geom.R, wedges: t.geom.wedges.length, returns: t.geom.returns.map((a) => a.length), cornerR: t.geom.gaps.map((g) => g.R), arcs: t.geom.gaps.map((g) => (g.a === 2 || g.b === 2) && g.R > 0 ? g.arc.map((p) => ({ x: p.x, y: p.y })) : null) })),
       /* NEW-1/NEW-2 (2026-10-15) — what the junction-paint acceptance reads: where each road's decoration may paint (`deco`, rings in world feet) and the
-         trimmed face-of-curb stripes (`stripes`), against the dissolved `regions` above. */
+         curb lines as drawn (`curbs`), against the dissolved `regions` above. */
       roads: (els || []).filter((e) => isCenterlineRoad(e) && !e.attachedTo).map((e) => ({ id: e.id, pts: e.pts.map((p) => ({ x: p.x, y: p.y })) })),   // AFTER the load-time cleanup — what the geometry is really built from
       deco: [...(roadNet.decoDomains || [])].map(([id, rings]) => ({ id, rings })),
       /* NEW-1 (road → parking) — what each car field does about the roads around it: the stalls a drive took (`removed` = "band:column" cells, `count` = what the Yield
          reads) and the openings in its outline (`mouths`, world feet). Read-only; same E2E gate. */
       stallClips: [...(roadNet.stallClips || [])].map(([id, c]) => ({ id, base: c.base, count: c.count, removed: c.removed.map((r) => `${r.band}:${r.k}`) })),
       mouths: [...(roadNet.mouths || [])].map(([id, m]) => ({ id, mouths: m.map((x) => ({ a: { x: x.a.x, y: x.a.y }, b: { x: x.b.x, y: x.b.y } })) })),
-      stripes: [...(roadNet.stripes || [])].map(([id, lines]) => ({ id, lines })),
+      curbs: roadNet.regions.map((r) => ({ ids: r.ids, lines: r.edge })),
       // B<NEW-1> (2026-09-18) — the fillet's own CORNERS and TANGENT ARCS ride along too, so a live
       // harness can measure whether a curb return SURVIVED the dissolve rather than only that one was
       // requested. Six rounds of this item shipped green because every check read the requested arc

@@ -379,3 +379,12 @@ describe("per-field stall width (stallW override)", () => {
     expect(w10.pitch).toBe(10);
   });
 });
+
+describe("edgeAbutsPaving — a road drawn on a centre line is not its bounding box (constraint #90)", () => {
+  const lot = { id: "F", type: "parking", cx: 0, cy: 0, w: 200, h: 100, rot: 0 };
+  it("a road passing diagonally nearby leaves the lot its curb; a paved rectangle against the edge still opens it", () => {
+    const road = { id: "R", type: "road", cx: 0, cy: 100, w: 600, h: 300, rot: 0, pts: [{ x: -300, y: 60 }, { x: 300, y: 250 }] };
+    expect(edgeAbutsPaving(lot, "y", 1, [lot, road])).toBe(false);
+    expect(edgeAbutsPaving(lot, "y", 1, [lot, { id: "P", type: "paving", cx: 0, cy: 100, w: 200, h: 100, rot: 0 }])).toBe(true);
+  });
+});
