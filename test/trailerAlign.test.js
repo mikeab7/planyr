@@ -1,3 +1,4 @@
+// The live-browser twin of this test is ui-audit/verify-trailer-row-align.mjs (stripes on the long row's grid; none inside stalls a truck turn covers).
 import { describe, it, expect } from "vitest";
 import { alignTrailerRows, trailerColPhases } from "../src/workspaces/site-planner/lib/trailerAlign.js";
 import { trailerStalls } from "../src/workspaces/site-planner/lib/siteGeometry.js";
