@@ -9,6 +9,7 @@ import {
 } from "./roadNetwork.js";
 import { teeJunctionsOf } from "./roadJunctions.js";
 import { roadShapesOf } from "./driveEntry.js";
+import { narrowedRings } from "./driveEntryShape.js";
 import { roadTapersOf, taperJointCover } from "./roadTaper.js";
 import { fieldInsidesOf } from "./parkingApproach.js";
 import { sliceLines } from "./parkStack.js";
@@ -323,7 +324,8 @@ export function* roadNetSteps(inp) {
   const decoDomains = new Map();
   for (const r of roads) {
     const s = strip.get(r.id);
-    const cut = [...(mouth.all.get(r.id) || []), ...(padCut.get(r.id) || [])];
+    const cut = [...(mouth.all.get(r.id) || []), ...(padCut.get(r.id) || [])], en = r.xsection && trimFor(r)?.entry;
+    if (en) cut.push(...narrowedRings(roadDenseCenterline(r, settings, sharpFor(r), trimFor(r)), en, r.travelW / 2, roadCurbWidth(r) + 0.1));   // constraint #89
     if (!cut.length || !s || s.length < 3) continue;
     const dom = yield* dissolveRingsSteps([s], { subtract: cut });
     decoDomains.set(r.id, dom.flatMap((d) => [d.outer, ...d.holes]));

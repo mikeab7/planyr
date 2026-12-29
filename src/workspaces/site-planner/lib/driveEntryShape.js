@@ -75,9 +75,15 @@ export function unionOuter(rings) {
   return big.map((q) => ({ x: q.X / SC, y: q.Y / SC }));
 }
 
+const quad = (e) => (e ? [...e.left, ...e.right.slice().reverse()] : null);
+/** the pavement of each end that NARROWS, as rings: a median and lane lines drawn at the road's full width stop short of it, or the lanes beside them are squeezed */
+export function narrowedRings(dense, entry, hw, extra) {
+  const q = entryEnds(dense, entry, hw, extra);
+  return q ? ["s", "e"].flatMap((k) => (q.ends[k] && entry[k].hwIn < hw - 0.5 ? [quad(q.ends[k])] : [])) : [];
+}
+
 /** the pavement ring of a shaped road; `ringOf(body)` = the plain strip of its middle */
 export function entryStripRing(q, ringOf) {
-  const quad = (e) => (e ? [...e.left, ...e.right.slice().reverse()] : null);
   return unionOuter([quad(q.ends.s), ringOf(q.body), quad(q.ends.e)]);
 }
 

@@ -28,7 +28,8 @@ const road = (id, pts, o = {}) => ({
   cx: pts[0].x, cy: pts[0].y, w: 10, h: 10, rot: 0, ...o,
 });
 const P = (x, y) => ({ x, y });
-const PAD = (o = {}) => ({ id: "PAD", type: "parking", z: 0, cx: 0, cy: 100, w: 400, h: 200, rot: 0, ...o });
+// a paved pad: a road entering a car LOT rounds no corner beside a row of stalls (constraint #89, e2e/road-enters-car-lot.spec.js)
+const PAD = (o = {}) => ({ id: "PAD", type: "paving", z: 0, cx: 0, cy: 100, w: 400, h: 200, rot: 0, ...o });
 const rad = (d) => (d * Math.PI) / 180;
 // a pad rotated about its centre, and a road that meets the middle of its top face along the face's outward normal
 const rotatedScene = (deg) => {
@@ -38,16 +39,16 @@ const rotatedScene = (deg) => {
 };
 
 const DRIVE_SCENES = [
-  { name: "perpendicular drive into a parking pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)])] },
-  { name: "oblique drive (35°) into a parking pad", els: () => [PAD(), road("S", [P(-172, -235), P(0, 10)])] },
+  { name: "perpendicular drive into a pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)])] },
+  { name: "oblique drive (35°) into a pad", els: () => [PAD(), road("S", [P(-172, -235), P(0, 10)])] },
   { name: "drive into a pad rotated 20°", els: () => rotatedScene(20) },
   { name: "drive into a PAVING pad", els: () => [PAD({ type: "paving" }), road("S", [P(0, -300), P(0, 10)])] },
   // the owner's "pad and drive should read as ONE paved surface": a pad that shares the drive's fill leaves nothing but ink to show where they meet — and a paving pad's
   // derived curb band was drawing exactly that (a 0.6 px stroke along the face, measured ≈ −10 luminance against both fills on the untouched build)
   { name: "drive into a paving pad that shares the drive's fill", els: () => [PAD({ type: "paving", fill: "#9eabb7" }), road("S", [P(0, -300), P(0, 10)])] },
   { name: "drive into a POLYGON pad", els: () => [{ id: "PAD", type: "paving", z: 0, points: [P(-200, 0), P(200, 0), P(200, 200), P(-200, 200)] }, road("S", [P(0, -300), P(0, 10)])] },
-  { name: "designed cross-section drive into a parking pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 34, xsection: { bands: BANDS } })] },
-  { name: "narrow drive (24 ft) into a parking pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 24 })] },
+  { name: "designed cross-section drive into a pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 34, xsection: { bands: BANDS } })] },
+  { name: "narrow drive (24 ft) into a pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 24 })] },
 ];
 
 test.use({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 2 });
@@ -180,7 +181,7 @@ test.describe("NEW-1 — a drive entering a pad has ONE continuous curb line per
   });
 
   test("PDF/PNG parity — the export clone carries the band-outline cuts counter-rotated with the pad", async ({ page }) => {
-    await open(page, rotatedScene(20));
+    await open(page, rotatedScene(20).map((e) => (e.id === "PAD" ? { ...e, type: "parking" } : e)));
     const res = await page.evaluate(() => {
       const live = document.querySelector('[data-testid="planner-canvas"]');
       const clone = live.cloneNode(true);

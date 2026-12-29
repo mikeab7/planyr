@@ -25146,7 +25146,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       {/* B953/NEW-1 + B955/NEW-1 — clean-tee and road→drive params (curb return radius + throat flare),
                           shown ONLY when this road has a junction, collapsed by default. Seeded from the road class /
                           junction kind; the render re-solves live. */}
-                      {cl && (myTees.length > 0 || myDrives.length > 0) && <RoadIntersectionSection DRIVE_RETURN={DRIVE_RETURN} muted={muted} myDrives={myDrives} myTees={myTees} selEl={selEl} setRoadDrive={setRoadDrive} setRoadTee={setRoadTee} settings={settings} stepBox={stepBox} subHead={subHead} />}
+                      {cl && (myTees.length > 0 || myDrives.length > 0) && <RoadIntersectionSection roundTrim={roundTrim} DRIVE_RETURN={DRIVE_RETURN} muted={muted} myDrives={myDrives} myTees={myTees} selEl={selEl} setRoadDrive={setRoadDrive} setRoadTee={setRoadTee} settings={settings} stepBox={stepBox} subHead={subHead} />}
                       {/* NEW-1 (2026-11-10) — TAPER: only on a road that actually has a tapered joint (it meets a road of a different width end to
                           end). One line per tapered end; blank = the automatic length (10 ft per foot each edge steps in); the value drawn is
                           shortened to the road's last straight stretch. Its own section, so nothing crowds the cross-section button above. */}
