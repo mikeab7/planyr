@@ -218,12 +218,16 @@ export function memberAt(run, pt) {
 /* ---------------- handing the joined field's answer back to its pieces ---------------- */
 
 /** the stalls a road takes, for one stall-row piece: the joined field's clip in the piece's own band numbers */
-export function sliceClip(clip, m, perBand, L) {
+export function sliceClip(clip, m, perBand, L, restored) {
   if (!clip) return null;
   const removed = clip.removed.filter((r) => r.band >= m.band0 && r.band < m.band0 + m.bandN).map((r) => ({ band: r.band - m.band0, k: r.k }));
   const base = L && L.connect ? L.bands.slice(m.band0, m.band0 + m.bandN).reduce((t, b) => t + b.slots.filter((q) => q.kind === "stall").length, 0) : perBand * m.bandN;
-  return { base, removed, count: Math.max(0, base - removed.length), set: new Set(removed.map((r) => `${r.band}:${r.k}`)), corridors: clip.corridors };
+  const set = new Set(removed.map((r) => `${r.band}:${r.k}`)), back = sliceRestored(restored, m).filter((k) => !set.has(k)).length;
+  return { base, removed, count: Math.max(0, base - removed.length + back), set, corridors: clip.corridors };
 }
+
+/** the island slots the trim gave back to stalls ("band:k"), in the piece's own band numbers */
+const sliceRestored = (list, m) => (list || []).map((q) => q.split(":").map(Number)).filter(([b]) => b >= m.band0 && b < m.band0 + m.bandN).map(([b, k]) => `${b - m.band0}:${k}`);
 
 /** a segment cut to the depth range [y0, y1] → [a, b] | null */
 function cutToDepth(a, b, y0, y1) {
@@ -278,6 +282,7 @@ export function sliceTrim(trim, m, w) {
   }
   return {
     piece: true, empty: !trim.lot.length, roadIds: trim.roadIds, crosses: [], removed: trim.removed.filter((r) => r.band >= m.band0 && r.band < m.band0 + m.bandN).map((r) => ({ band: r.band - m.band0, k: r.k })),
+    restored: sliceRestored(trim.restored, m),
     paved: paved.rings, lot: lot.rings, islands: islands.rings, lines,
     islandLines: sliceLines(trim.islands.map(ringLine), m), outline: sliceLines(trim.lot.map(ringLine), m),
     islandTrees: (trim.islandTrees || []).filter((c) => { const y = (c.y0 + c.y1) / 2; return y >= c0 && y < c1; }).map((c) => ({ ...c, x0: c.x0 - dx, x1: c.x1 - dx, y0: c.y0 - m.y0, y1: c.y1 - m.y0 })),
