@@ -142,12 +142,12 @@ describe("highlightParts", () => {
   });
 });
 
-// NEW-2 (company workspace card) — pure rules for the card above the projects card.
+// NEW-2 (company workspace) — pure rules for the row above the projects card.
 import { companyCards, companyCardsFor, COMPANY_SUBTITLE } from "../src/shared/projects/projectSwitcherModel.js";
 describe("company cards", () => {
-  it("one card: the organization's own name on line one, 'Company workspace' on line two", () => {
-    expect(companyCards("Acme Industrial")).toEqual([{ id: "org:Acme Industrial", name: "Acme Industrial", subtitle: "Company workspace" }]);
-    expect(COMPANY_SUBTITLE).toBe("Company workspace");
+  it("one row: the organization's own name, tagged 'Company'", () => {
+    expect(companyCards("Acme Industrial")).toEqual([{ id: "org:Acme Industrial", name: "Acme Industrial", subtitle: "Company" }]);
+    expect(COMPANY_SUBTITLE).toBe("Company");
   });
   it("one card per organization when the account has several", () => {
     expect(companyCards(["Acme", "Beta LLC"]).map((c) => c.name)).toEqual(["Acme", "Beta LLC"]);

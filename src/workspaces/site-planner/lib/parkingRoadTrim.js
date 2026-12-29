@@ -44,6 +44,7 @@
  */
 import ClipperLib from "clipper-lib";
 import { boundedCache } from "./pureCache.js";
+import { islandsForRun, sharedEvenStarts } from "./parkingIslands.js";
 import { carStalls, trailerStalls, roadDenseCenterline } from "./siteGeometry.js";
 import { roadSurfaceRing } from "./roadNetwork.js";
 import { designatedRowFt, rowMarginFt } from "./roadCrossSection.js";
@@ -118,7 +119,7 @@ export function stallFieldLayout(el, settings) {
   const s = el.cfg ? { ...settings, ...el.cfg } : settings || {};
   const car = el.type === "parking";
   const L = car ? carStalls(el.w, el.h, s) : trailerStalls(el.w, el.h, s);
-  const pitch = car ? L.pitch : L.tw;
+  const pitch = car ? L.pitch : L.tw, x0p = car ? 0 : (L.x0 || 0);   // a trailer row's grid may start part-way along (lib/trailerAlign.js)
   if (!(pitch > 0)) return null;
   const cells = [];
   L.bands.forEach((b, band) => {
@@ -127,7 +128,7 @@ export function stallFieldLayout(el, settings) {
     for (let k = 0; k < (b.n || 0); k++) {
       if (b.cross && b.cross.has(k)) continue;
       const q = b.slots ? b.slots[k] : null;
-      cells.push({ band, k, x0: q ? q.x0 : k * pitch, x1: q ? q.x1 : (k + 1) * pitch, y0: b.y, y1: b.y + b.depth, ...(b.islands && b.islands.has(k) ? { island: true } : {}), ...(q && (q.pad || (q.corner && !L.connect.planted)) ? { bare: true } : {}) });
+      cells.push({ band, k, x0: q ? q.x0 : x0p + k * pitch, x1: q ? q.x1 : x0p + (k + 1) * pitch, y0: b.y, y1: b.y + b.depth, ...(b.islands && b.islands.has(k) ? { island: true } : {}), ...(q && (q.pad || (q.corner && !L.connect.planted)) ? { bare: true } : {}) });
     }
   });
   const spans = L.bands.filter((b) => b.n > 0).map((b) => [b.y, b.y + b.depth]).sort((a, b) => a[0] - b[0]);
@@ -460,11 +461,18 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings) {
     for (const c of cells) { if (state.get(`${c.band}:${c.k}`) === "keep") run.push(c); else flush(); }
     flush();
   }
-  const removed = [], islandCells = [], keptCells = [], kept = [], manualKept = [];
+  // the person's islands are spread again over whatever the road left of a row, as under a drive (owner 2026-12-29)
+  const keyOf = (c) => `${c.band}:${c.k}`, onLotAt = (c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings);
+  if (lay.kind === "car" && lay.islandSpec) {
+    const segs = stretchesOf({ lay, byBand, state, key: keyOf, usable: (c) => (c.island ? !touched.has(keyOf(c)) && !inCross(c) && onLotAt(c) && reachable(c) : state.get(keyOf(c)) === "keep"), opened: () => false });
+    spreadIslands({ lay, segs, state, key: keyOf });
+  }
+  const removed = [], restored = [], islandCells = [], keptCells = [], kept = [], manualKept = [];
   for (const c of lay.cells) {
-    const st = state.get(`${c.band}:${c.k}`);
-    if (st === "keep") { keptCells.push(cellPath(c)); kept.push(c); continue; }
-    if (st === "manual") {                                         // the owner's island: the layout already left it out of the count, so it is never `removed`
+    const st = state.get(keyOf(c));
+    if (st === "keep") { keptCells.push(cellPath(c)); kept.push(c); if (c.island) restored.push(keyOf(c)); continue; }
+    if (st === "placed") removed.push({ band: c.band, k: c.k });
+    if (st === "manual" || st === "placed") {                                         // the owner's island: the layout already left it out of the count, so it is never `removed`
       if (!touched.has(`${c.band}:${c.k}`) && insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings)) { keptCells.push(cellPath(c)); islandCells.push(cellPath(c)); manualKept.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }); }
       continue;
     }
@@ -502,7 +510,7 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings) {
   for (const a of lay.aisles) { const yc = (a.y0 + a.y1) / 2; lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, paved)); }
   for (const x of crosses) { const xc = (x.x0 + x.x1) / 2; lines.push(...clipSegmentToRings({ x: xc, y: x.y0 }, { x: xc, y: x.y1 }, paved)); }
   return {
-    roadIds: keepOuts.map((k) => k.roadId), removed, crosses: crosses.map(({ x0, x1, y0, y1 }) => ({ x0, x1, y0, y1 })),
+    roadIds: keepOuts.map((k) => k.roadId), removed, restored, planting: plantedTally(manualKept, [], lay.islandSpec ? lay.islandSpec.width : 1), crosses: crosses.map(({ x0, x1, y0, y1 }) => ({ x0, x1, y0, y1 })),
     lot: lotP.map(fromPath), paved, islands: islandsP.map(fromPath), lines,
     islandTrees: manualKept.filter((c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, islandsP.map(fromPath))),   // the owner's island cells that survive as planting (a connecting aisle or a cut-off piece can take one): the canvas plants one tree in each (constraint #72)
     bufferPaths, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
@@ -656,72 +664,138 @@ function noseCuts(lay, planted) {
 }
 
 /* ROW ENDS AT THE LOOP (owner 2026-12-22, Goose Creek PII: "against the loop road, there should just always be islands instead of parking spots. And obviously
- * that should get factored into the island requirement and reduce it."). This REPLACES the same night's "every whole reachable stall under the drive is kept".
- *   • a stall row never ENDS in a stall against the road's drive (or its cross aisle, or the road's keep-out): the last stall before the drive is planted, and
- *     it joins the leftover corner beside it, so a row ends in ONE island; back-to-back rows' end islands meet across their shared back line and read as one;
+ * that should get factored into the island requirement and reduce it."), AND WHAT GOES BETWEEN THEM (owner 2026-12-29: "why do those north islands take up 2
+ * spaces? … it should just be, you know, split evenly, with the ends being like the control for … the parking islands").
+ *   • a stall row never ENDS in a stall against the road's drive (or its cross aisle, or the road's keep-out). The end island is ONE stall deep: when the ground
+ *     left between the last whole stall and the drive is already island-sized (END_ISLAND_SHARE of a stall) that ground IS the island and the stall stays;
+ *     otherwise the last stall is planted and, where the drive runs square to the row, the sliver beside it is paved with the drive. Where the road is at an angle
+ *     the leftover corner stays planted and joins the island, and back-to-back rows' end islands read as one;
  *   • no stall whose back-out (the aisle in front of it) runs into the road's keep-out ("a truck backing up into it … would overhang into the street");
- *   • the lot's island setting (`cfg.islands`) counts these end islands: a column of the person's islands goes back to stalls (`restored`) when every row
- *     still meets the setting without it (spacing: no run longer than the number; per row: that many islands; percent: that much planted). The columns never
- *     move, so the islands stay lined up across the lot (#72). Never more islands than before.
- * Mutates `state`; returns { restored: ["band:k"], endIslands: [cell] } (an end island gets one tree, like the person's own islands, constraint #72). */
-function rowEndIslands({ lay, byBand, state, key, cellPath, reachable, blocked, loopReach, bufferPaths }) {
+ *   • with the ends settled, the lot's island setting is laid out again for every stretch a road or a drive in cut (`spreadIslands`). This REPLACES 2026-12-22's
+ *     "the person's columns never move".
+ * Mutates `state`; returns { endIslands: [rect], squares: [rect] (free-standing end islands, rounded like any island), slivers: [rect] (paved with the drive) }. */
+export const END_ISLAND_SHARE = 0.6;
+function rowEndIslands({ lay, byBand, state, key, usable, opened, blocked, loopReach, bufferPaths, reachPaths }) {
   const loopCover = coverer(loopReach), bufferCover = coverer(bufferPaths);
   const hitsLoop = (c) => blocked.has(key(c)) && loopCover(c.x0, c.y0, c.x1, c.y1) > DRIVE_TOUCH_SQFT;
-  const endIslands = [];
-  for (const cells of byBand.values()) {
-    const at = new Map(cells.map((c) => [c.k, c]));
-    const ends = cells.filter((c) => state.get(key(c)) === "keep" && [at.get(c.k - 1), at.get(c.k + 1)].some((n) => n && hitsLoop(n)));
-    for (const c of ends) { state.set(key(c), "island"); endIslands.push(c); }
-  }
-  // a stub of stalls squeezed between a row-end island and the next island is planted too, so the two read as one island (owner 2026-12-22: "that could all
-  // just be one island")
-  const endSet = new Set(endIslands.map(key));
-  for (const cells of byBand.values()) {
-    const sorted = [...cells].sort((p, q) => p.k - q.k), at = new Map(sorted.map((c) => [c.k, c]));
-    for (const e of sorted.filter((c) => endSet.has(key(c)))) {
-      for (const dir of [-1, 1]) {
-        const run = [];
-        let k = e.k + dir;
-        while (at.get(k) && state.get(key(at.get(k))) === "keep") { run.push(at.get(k)); k += dir; }
-        const stop = at.get(k);
-        if (run.length && run.length < MIN_RUN_CAR && stop && state.get(key(stop)) !== "keep") run.forEach((c) => state.set(key(c), "island"));
+  const plant = (c) => state.set(key(c), c.island ? "manual" : "island");
+  const segs = stretchesOf({ lay, byBand, state, key, usable, opened });
+  const endIslands = [], squares = [], slivers = [];
+  for (const g of segs) {
+    for (const [side, nb] of [["l", g.nl], ["r", g.nr]]) {
+      if (!nb || !g.cells.length) continue;
+      const c = side === "r" ? g.cells[g.cells.length - 1] : g.cells[0];
+      // an outer row's end stall with the loop turning in front of it is a corner stall: a car there would back into the turn
+      const inTurn = g.outer && blocked.has(key(nb)) && lay.aisles.some((a) => (Math.abs(a.y0 - c.y1) <= 0.01 || Math.abs(a.y1 - c.y0) <= 0.01) && loopCover(c.x0, a.y0, c.x1, a.y1) > DRIVE_TOUCH_SQFT);
+      if (!hitsLoop(nb) && !inTurn) continue;
+      const edge = side === "r" ? c.x1 : c.x0, dir = side === "r" ? 1 : -1;
+      const reach = meet([toPath(rectRing(nb.x0, nb.y0, nb.x1, nb.y1))], reachPaths), xs = reach.flatMap(fromPath).map((q) => (q.x - edge) * dir);
+      const pitch = nb.x1 - nb.x0, left = xs.length ? Math.max(0, Math.min(...xs)) : 0;
+      const square = Math.abs(areaOf(reach) - (pitch - left) * (c.y1 - c.y0)) < 0.02 * pitch * (c.y1 - c.y0);
+      const rect = (x0, x1) => ({ band: c.band, x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: c.y0, y1: c.y1 });
+      if (left >= END_ISLAND_SHARE * lay.pitch - 0.05) {
+        const bed = rect(edge, edge + dir * left);
+        endIslands.push(bed); if (square) squares.push(bed);
+      } else {
+        plant(c); endIslands.push(c); g.planted.add(c);
+        if (square) { squares.push(c); if (left > 0.05) slivers.push(rect(edge, edge + dir * left)); }
       }
+      g.ended = g.ended || {}; g.ended[side] = true;
+      // a stub of stalls squeezed between a row-end island and the next island is planted too, so the two read as one island (owner 2026-12-22: "that could all
+      // just be one island")
+      const free = g.cells.filter((q) => state.get(key(q)) === "keep");
+      if (free.length && free.length < MIN_RUN_CAR && (g.nl || g.hasL) && (g.nr || g.hasR)) free.forEach(plant);
     }
   }
-  for (const c of lay.cells) {                                         // the back-out swing: the aisle across the stall's mouth must stay clear of the street
-    if (state.get(key(c)) !== "keep") continue;
-    for (const a of lay.aisles) {
-      if (Math.abs(a.y0 - c.y1) > 0.01 && Math.abs(a.y1 - c.y0) > 0.01) continue;
-      if (bufferCover(c.x0, a.y0, c.x1, a.y1) > DRIVE_TOUCH_SQFT) { state.set(key(c), "island"); break; }
+  const backs = lay.cells.filter((c) => state.get(key(c)) === "keep" && lay.aisles.some((a) => (Math.abs(a.y0 - c.y1) <= 0.01 || Math.abs(a.y1 - c.y0) <= 0.01) && bufferCover(c.x0, a.y0, c.x1, a.y1) > DRIVE_TOUCH_SQFT));
+  backs.forEach(plant);                                                  // the back-out swing: the aisle across the stall's mouth must stay clear of the street
+  const endArea = endIslands.filter((c) => c.k == null).reduce((t, c) => t + (c.x1 - c.x0) * (c.y1 - c.y0), 0);
+  spreadIslands({ lay, segs, state, key, endArea });
+  return { endIslands, squares, slivers };
+}
+
+/* The stretches a car lot's rows are cut into: consecutive stalls and islands of one row, broken where a road or its drive takes the ground, where a drive comes in
+ * through the row, and at the lot's own drives. A stretch something cut (`cut`) is laid out again: the person's islands inside it go back to stalls, all but the one
+ * that closes the stretch at an end nothing cut, and `spreadIslands` places them afresh. A row back to back with a cut one is laid out with it, so the two line up. */
+function stretchesOf({ lay, byBand, state, key, usable, opened }) {
+  const segs = [], W = lay.islandSpec ? lay.islandSpec.width : 1;
+  for (const cells of byBand.values()) {
+    const sorted = [...cells].sort((p, q) => p.k - q.k);
+    const outer = sorted.length > 0 && sorted[sorted.length - 1].k - sorted[0].k + 1 === sorted.length;   // no drive of the lot's own passes through this row
+    let g = null, prev = null;
+    for (const c of sorted) {
+      const ok = usable(c) && !opened(c), next = prev && prev.k + 1 === c.k;
+      if (!ok) { if (g && next) g.nr = c; g = null; }
+      else {
+        if (!g || !next) { g = { band: c.band, outer, y0: c.y0, y1: c.y1, cells: [], nl: next && !g ? prev : null, nr: null, planted: new Set() }; segs.push(g); }
+        g.cells.push(c);
+      }
+      prev = c;
     }
   }
-  const restored = [];
+  for (const g of segs) { g.k0 = g.cells[0].k; g.k1 = g.cells[g.cells.length - 1].k; g.cut = !!(g.nl || g.nr); }
+  const backs = (p, q) => Math.abs(p.y1 - q.y0) < 0.01 || Math.abs(q.y1 - p.y0) < 0.01;
+  for (const g of segs) g.mates = segs.filter((q) => q !== g && backs(g, q) && q.k0 <= g.k1 && q.k1 >= g.k0);
+  for (const g of segs) g.relay = g.cut || g.mates.some((q) => q.cut);
+  for (const g of segs) {
+    g.had = g.cells.filter((c) => c.island).length / W;
+    const bed = (from, dir) => { const out = []; for (let i = from; g.cells[i] && g.cells[i].island && (out.length < W || g.cells[i].bare); i += dir) out.push(g.cells[i]); return out; };
+    const l = g.nl ? [] : bed(0, 1), r = g.nr ? [] : bed(g.cells.length - 1, -1);
+    g.hasL = l.length > 0; g.hasR = r.length > 0;
+    if (!g.relay || !lay.islandSpec) continue;
+    const fixed = new Set([...l, ...r]);
+    for (const c of g.cells) if (c.island && !fixed.has(c)) state.set(key(c), "keep");
+  }
+  return segs;
+}
+
+/* Every stretch that was cut gets the islands the setting asks for, spread evenly between its ends (lib/parkingIslands.js `sharedEvenStarts`).
+ *   spacing — the fewest that keep every run within the number; per row — the row's own number, the ends counted; percent — the stretch keeps the islands it had,
+ *   less those the end islands and planted corners made spare for the lot as a whole. A run is never cut below MIN_RUN_CAR stalls by the last two.
+ * A stall that becomes an island is marked "placed" (it leaves the count); an island that becomes a stall reads "keep" (it comes back). */
+function spreadIslands({ lay, segs, state, key, endArea = 0 }) {
   const spec = lay.islandSpec;
-  if (!endIslands.length || !spec || lay.parts) return { restored, endIslands };
-  /* the person's islands stay in the SAME columns across the lot (constraint #72, the lined-up civil look); a whole column goes back to stalls only when every
-   * row still meets the setting with the row-end islands counted. Tried nearest the road first. */
-  const rows = [...byBand.values()].map((cells) => ({ cells, at: new Map(cells.map((c) => [c.k, c])) }));
-  const isle = (st) => st === "manual" || st === "island";
-  const cols = [...new Set(lay.cells.filter((c) => state.get(key(c)) === "manual").map((c) => c.k))];
-  const interior = (k) => rows.every((r) => { const c = r.at.get(k); if (!c || state.get(key(c)) !== "manual") return true;
-    const keepAt = (j) => { const q = r.at.get(j); return q && state.get(key(q)) === "keep"; };
-    return keepAt(k - 1) && keepAt(k + 1) && !blocked.has(key(c)) && reachable(c); });
-  const endK = endIslands.map((c) => c.k), near = (k) => Math.min(...endK.map((e) => Math.abs(e - k)));
-  const runsOk = (r, S) => { let run = 0; for (const c of [...r.cells].sort((p, q) => p.k - q.k)) { const keep = state.get(key(c)) === "keep" && (run === 0 || r.at.get(c.k - 1)); run = keep ? run + 1 : state.get(key(c)) === "keep" ? 1 : 0; if (run > S) return false; } return true; };
-  const islandsIn = (r) => r.cells.filter((c) => isle(state.get(key(c))) && !blocked.has(key(c))).length;
-  const cellArea = (c) => (c.x1 - c.x0) * (c.y1 - c.y0);
-  const planted = () => lay.cells.reduce((t, c) => t + (isle(state.get(key(c))) && !blocked.has(key(c)) ? cellArea(c) : 0), 0);
-  const lotW = Math.max(...lay.cells.map((c) => c.x1)), lotH = Math.max(...lay.cells.map((c) => c.y1));
-  const meets = () => spec.kind === "spacing" ? rows.every((r) => runsOk(r, Math.max(1, Math.floor(spec.value))))
-    : spec.kind === "perRow" ? rows.every((r) => !r.cells.some((c) => state.get(key(c)) === "keep") || islandsIn(r) >= Math.round(spec.value))
-    : planted() >= (spec.value / 100) * lotW * lotH - 1e-6;
-  for (const k of cols.filter(interior).sort((p, q) => near(p) - near(q))) {
-    const flip = rows.map((r) => r.at.get(k)).filter((c) => c && state.get(key(c)) === "manual");
-    flip.forEach((c) => state.set(key(c), "keep"));
-    if (meets()) flip.forEach((c) => restored.push(key(c)));
-    else flip.forEach((c) => state.set(key(c), "manual"));
+  if (!spec) return;
+  const W = spec.width, groups = lay.connect ? lay.connect.groups.length : 1;
+  const runs = [];
+  for (const g of segs) {
+    if (!g.relay) continue;
+    let run = null;
+    for (const c of g.cells) {
+      if (state.get(key(c)) !== "keep") { run = null; continue; }
+      if (!run) { run = { seg: g, y0: g.y0, y1: g.y1, lo: c.k, hi: c.k, at: new Map() }; runs.push(run); }
+      run.hi = c.k; run.at.set(c.k, c);
+    }
   }
-  return { restored, endIslands };
+  const len = (r) => r.hi - r.lo + 1, room = (r) => Math.max(0, Math.floor((len(r) - MIN_RUN_CAR) / (MIN_RUN_CAR + W)));
+  for (const r of runs) {
+    const g = r.seg, ends = (g.hasL || g.nl ? 1 : 0) + (g.hasR || g.nr ? 1 : 0);
+    if (spec.kind === "spacing") r.need = Math.min(islandsForRun(len(r), spec), Math.floor((len(r) - 1) / (W + 1)));
+    else if (spec.kind === "perRow") r.need = Math.min(room(r), Math.max(0, (g.outer ? Math.round(spec.value) : Math.round(spec.value / groups)) - ends));
+    else r.need = Math.min(room(r), Math.max(0, Math.round(g.had) - (g.hasL ? 1 : 0) - (g.hasR ? 1 : 0)));
+  }
+  const pairs = [], done = new Set();                                    // a stretch and the one it backs onto share their columns
+  for (const r of runs) {
+    if (done.has(r)) continue;
+    const mate = runs.find((q) => q !== r && !done.has(q) && r.seg.mates.includes(q.seg) && q.lo <= r.hi && q.hi >= r.lo), g = mate ? [r, mate] : [r];
+    g.forEach((q) => done.add(q)); pairs.push(g);
+  }
+  const tight = (g) => Math.min(...g.filter((r) => r.need > 0).map((r) => len(r) / r.need));
+  if (spec.kind === "percent") {
+    const area = (c) => (c.x1 - c.x0) * (c.y1 - c.y0), lotW = Math.max(...lay.cells.map((c) => c.x1)), lotH = Math.max(...lay.cells.map((c) => c.y1));
+    const one = W * lay.pitch * (lay.cells[0].y1 - lay.cells[0].y0), want = (spec.value / 100) * lotW * lotH - 1e-6;
+    const onLot = new Set(segs.flatMap((g) => g.cells));
+    let have = endArea + lay.cells.reduce((t, c) => { const st = state.get(key(c)); return t + (onLot.has(c) && (st === "manual" || st === "island") ? area(c) : 0); }, 0) + runs.reduce((t, r) => t + r.need * one, 0);
+    for (;;) {                                                          // the rows that can best spare one give it up first, two rows back to back together
+      const g = pairs.filter((q) => q.some((r) => r.need > 0)).sort((p, q) => tight(p) - tight(q) || p[0].lo - q[0].lo)[0];
+      if (!g || have - g.filter((r) => r.need > 0).length * one < want) break;
+      for (const r of g) if (r.need > 0) { r.need--; have -= one; }
+    }
+  }
+  const most = spec.kind === "spacing" ? Math.max(1, Math.floor(spec.value)) : Infinity;
+  for (const group of pairs) {
+    sharedEvenStarts(group, W, most).forEach((starts, i) => starts.forEach((k0) => { for (let j = 0; j < W; j++) { const c = group[i].at.get(k0 + j); if (c) state.set(key(c), c.island ? "manual" : "placed"); } }));
+  }
 }
 
 function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along = true, open = [] }) {
@@ -818,14 +892,17 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
     for (const c of cells) { if (state.get(key(c)) === "keep") run.push(c); else flush(); }
     flush();
   }
-  const { restored, endIslands } = lay.kind === "car" ? rowEndIslands({ lay, byBand, state, key, cellPath, reachable, blocked, loopReach: loopP, bufferPaths }) : { restored: [], endIslands: [] };
-  const removed = [], kept = [], manualCells = [], manualKept = [...endIslands], opened = [], noses = [];
-  const openCover = coverer(open);
+  const openCover = coverer(open), inOpening = (c) => open.length > 0 && openCover(c.x0, c.y0, c.x1, c.y1) > TRIM_CUT_FRACTION * (c.x1 - c.x0) * (c.y1 - c.y0);   // a drive comes in through it
+  const usable = (c) => !blocked.has(key(c)) && insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings) && reachable(c);
+  const { endIslands, squares, slivers } = lay.kind === "car" ? rowEndIslands({ lay, byBand, state, key, usable, opened: inOpening, blocked, loopReach: loopP, bufferPaths, reachPaths: reachP }) : { endIslands: [], squares: [], slivers: [] };
+  const removed = [], restored = [], kept = [], manualCells = [], manualKept = [...endIslands], opened = [], noses = lay.connect ? [...squares] : [];
   for (const c of lay.cells) {
     const st = state.get(key(c));
-    if (st === "keep") { kept.push(c); continue; }
-    if (st === "manual") {                                              // the owner's island: never counted, never `removed`; planted when it stays on the lot
-      if (open.length && openCover(c.x0, c.y0, c.x1, c.y1) > TRIM_CUT_FRACTION * (c.x1 - c.x0) * (c.y1 - c.y0)) { opened.push(cellPath(c)); continue; }   // a drive comes in through it
+    if (st === "keep") { kept.push(c); if (c.island) restored.push(key(c)); continue; }
+    if (st === "placed") removed.push({ band: c.band, k: c.k });        // a stall that is now one of the evenly spread islands
+    if (st === "manual" || st === "placed") {                           // the owner's island: never counted, never `removed`; planted when it stays on the lot
+      if (inOpening(c)) { opened.push(cellPath(c)); continue; }
+      if (squares.includes(c)) { manualCells.push(cellPath(c)); continue; }
       if (!blocked.has(key(c)) && insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, openRings)) { manualCells.push(cellPath(c)); if (lay.connect) noses.push(c); if (!c.bare) manualKept.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }); }
       continue;
     }
@@ -837,14 +914,14 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   for (const q of lay.parts || []) if (!q.row) for (const [x0, x1] of [[q.x0, 0], [w, q.x1]]) if (x1 - x0 > 0.5) aisleP.push(toPath(rectRing(x0, q.y0, x1, q.y1)));   // an aisle reaching past the lot's end is paved all the way
   const driveLive = driveAll.filter((p) => !ClipperLib.Clipper.Orientation(p) || live.some((piece) => insideRings(fromPath(p)[0], piece)));
   const driveP = own.length ? clean(union(driveLive, own.flatMap((c) => c.path))) : driveLive;
-  const lotRaw = clean(meet(union([...kept.map(cellPath), ...opened, ...aisleP, ...driveP]), openP));
+  const lotRaw = clean(meet(union([...kept.map(cellPath), ...opened, ...slivers.map(cellPath), ...aisleP, ...driveP]), openP));
   /* Everything else on this side of the road is planted: the corner between a row's end and the drive, and anything stranded. The world outside the lot joins
    * it before the rounding so an island's edge ON the field edge stays straight; a manual island the person placed stays planted. */
   const outsideP = minus([toPath(rectRing(-1e4, -1e4, w + 1e4, h + 1e4))], openP);
   const plantedRaw = union(union(minus(openP, lotRaw), manualCells), outsideP);
   // a row-end island meeting the leftover corner or its neighbour's island reads as ONE island: its inside notches close up (owner 2026-12-22: "a little funky
   // of a joint … that could all just be one island"), never over a kept stall or the drive
-  const plantedJoined = endIslands.length ? union(plantedRaw, minus(grow(grow(plantedRaw, ISLAND_JOIN_FT), -ISLAND_JOIN_FT), union(kept.map(cellPath), driveAll))) : plantedRaw;
+  const plantedJoined = endIslands.length ? union(plantedRaw, minus(grow(grow(plantedRaw, ISLAND_JOIN_FT), -ISLAND_JOIN_FT), union([...kept, ...slivers].map(cellPath), driveAll))) : plantedRaw;
   const plantedSoft = meet(grow(grow(plantedJoined, -ISLAND_NOSE_FT), ISLAND_NOSE_FT), openP);
   const planted = noses.length ? minus(plantedSoft, noseCuts({ ...lay, w }, noses)) : plantedSoft;
   // the paving's outer corners where the drive turns (its edge meeting the field edge or an aisle's edge) are softened; the cut-off sliver is planted
@@ -887,11 +964,17 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
     lines.push(...clipSegmentToRings({ x: c.xm, y: c.y0 }, { x: c.xm, y: c.y1 }, clean(minus(pavedP, halfP)).map(fromPath)));
   }
   return {
-    removed, restored, crosses: [], drives: driveRings,
+    removed, restored, crosses: [], drives: driveRings, planting: plantedTally(manualKept, endIslands, lay.islandSpec ? lay.islandSpec.width : 1),
     lot: lotP.map(fromPath), paved, islands, lines: softLineTurns(lines, LOOP_TURN_R),
     islandTrees: manualKept.filter((c) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, islands)),
     pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
   };
+}
+
+/** the panel's island readout for a trimmed or connected lot: islands really planted, one per row (a two-stall-wide island is one), and the ground they take */
+function plantedTally(beds, endIslands, width = 1) {
+  const ends = new Set(endIslands), own = beds.filter((c) => !ends.has(c)), sf = (c) => (c.x1 - c.x0) * (c.y1 - c.y0);
+  return { count: endIslands.length + Math.round(own.length / width), sf: beds.reduce((t, c) => t + sf(c), 0) };
 }
 
 /** a trim's ring list as one SVG path `d`, mapping local feet → px with `toPx` */

@@ -1,5 +1,5 @@
-/* verify-project-switcher-cards — the breadcrumb project dropdown (grouped cards) + company workspace
- * card, measured in a real browser. NEW-1 / NEW-2 (this file replaces verify-project-switcher-cards,
+/* verify-project-switcher-cards — the breadcrumb project dropdown (ONE FLAT LIST, constraint #89) + the company
+ * row, measured in a real browser. NEW-1 / NEW-2 (this file replaces verify-project-switcher-cards,
  * which guarded the #1870 label-and-hover-pin design this work supersedes).
  *
  * Signed in against a STUB Supabase (lib/stubSupabase.mjs), 65 projects (six located, mixed statuses;
@@ -8,7 +8,7 @@
  * Checks (each PASS/FAIL): no section labels · ONE card, pinned first, rest newest-opened first · pin
  * icons (pinned always visible + green, unpinned hover-only) · panel surface/border/shadow ·
  * exactly one scrollable element, footer inside the visible panel · right-cluster columns share left x ·
- * company card (org name / 'Company workspace' / search hides it) · outside click closes (no scrim)
+ * company row (org name / 'Company' tag / same height as a project / search hides it) · outside click closes (no scrim)
  * falling through · company scope keeps the tab from every org-capable tab, no project id · Site tab at
  * company scope = map with a labelled pin per located project, tap a pin opens that project.
  * KNOWN-GOOD ARM: the run is VOID unless the stub's 65 projects and 57 deleted count are really seen.
@@ -164,12 +164,11 @@ const look = await page.evaluate(() => {
   const probe = document.createElement("i"); probe.style.background = "var(--chrome-bg)"; document.body.appendChild(probe);
   const chrome = getComputedStyle(probe).backgroundColor; probe.remove();
   return { panelBg: cs.backgroundColor, panelBorder: cs.borderTopWidth + " " + cs.borderTopStyle, shadow: cs.boxShadow, dim,
-    cardBg: getComputedStyle(card).backgroundColor, chrome, panelDarkerThanChrome: lum(cs.backgroundColor) < lum(chrome), cardLighterThanPanel: lum(getComputedStyle(card).backgroundColor) > lum(cs.backgroundColor) };
+    cardBg: getComputedStyle(card).backgroundColor, chrome };
 });
 ok(look.dim === 0, "the page is NOT dimmed behind the open dropdown (no full-page overlay)", String(look.dim));
 ok(/^1px solid/.test(look.panelBorder) && look.shadow !== "none", "thin border + drop shadow", `${look.panelBorder} · ${look.shadow.slice(0, 40)}`);
-if (THEME === "dark") ok(look.panelDarkerThanChrome, "dark: panel surface is darker than the header", `${look.panelBg} vs header ${look.chrome}`);
-ok(look.cardLighterThanPanel === (THEME === "dark" || true), "cards are raised against the panel", `${look.cardBg} on ${look.panelBg}`);
+ok(look.cardBg === "rgba(0, 0, 0, 0)", "the list is flat on the panel: no separate raised card", `${look.cardBg} on ${look.panelBg}`);
 
 console.log("\n4. Exactly one scrollable element; footer inside the visible panel");
 const scr = await page.evaluate(() => {
@@ -181,8 +180,8 @@ const scr = await page.evaluate(() => {
 ok(scr.scrollers.length === 1 && scr.scrollers[0] === "project-list-scroll" && !scr.panelScrolls, "one scroller: the list", scr.scrollers.join(","));
 const inside = (b) => b.top >= scr.panel.top - 0.5 && b.bottom <= scr.panel.bottom + 0.5 && b.bottom <= scr.vh;
 ok(inside(scr.nw) && inside(scr.bin), "New project and Recently deleted are inside the visible panel with 65 projects", `new bottom ${scr.nw.bottom.toFixed(0)} / panel ${scr.panel.bottom.toFixed(0)} / viewport ${scr.vh}`);
-const fullWidth = await page.evaluate(() => { const p = document.querySelector('[data-testid="project-footer"]').getBoundingClientRect(), b = document.querySelector('[data-testid="project-new"]').getBoundingClientRect(); return p.width - b.width; });
-ok(fullWidth < 24, "New project is a full-width card button", `${fullWidth.toFixed(0)} less than the footer`);
+const oneLine = await page.evaluate(() => { const m = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return (b.top + b.bottom) / 2; }; return Math.abs(m('[data-testid="project-new"]') - m('[data-testid="project-bin-toggle"]')); });
+ok(oneLine < 1, "New project and Recently deleted share one line", oneLine.toFixed(1));
 
 console.log("\n5. Right-cluster columns line up on every row");
 const cols = await page.evaluate(() => {
@@ -202,11 +201,13 @@ ok(cols.pin[0] < cols.cal[0] && cols.cal[0] < cols.time[0] && cols.time[0] < col
 const tcol = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="project-time-pj12"]')).color + "|" + getComputedStyle(document.documentElement).getPropertyValue("--text-secondary"));
 console.log(`  (time text colour ${tcol.split("|")[0]})`);
 
-console.log("\n6. Company card");
+console.log("\n6. Company row");
 await page.fill('[data-testid="project-search"]', "");
 const org = await page.evaluate(() => ({ name: document.querySelector('[data-testid="project-org-name"]')?.textContent, sub: document.querySelector('[data-testid="project-org-subtitle"]')?.textContent, text: document.querySelector('[data-testid="project-org"]')?.innerText, hasChevron: /[›>▸→]/.test(document.querySelector('[data-testid="project-org"]')?.innerText || "") }));
 ok(org.name === ORG_NAME, "line one is the organization's actual name from Settings", org.name);
-ok(org.sub === "Company workspace", "line two is 'Company workspace'", org.sub);
+ok(org.sub === "Company", "tagged 'Company' at the right end", org.sub);
+const hs = await page.evaluate(() => [document.querySelector('[data-testid="project-org"]'), document.querySelector('[data-testid="project-row-pj12"]')].map((e) => Math.round(e.getBoundingClientRect().height)));
+ok(hs[0] === hs[1] || Math.abs(hs[0] - hs[1]) <= 1, "the company row is one project row tall", hs.join(" / "));
 ok(!org.hasChevron && !/notes/i.test(org.text), "no chevron / arrow / destination text", JSON.stringify(org.text));
 await page.fill('[data-testid="project-search"]', "creek");
 await page.waitForTimeout(200);

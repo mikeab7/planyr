@@ -11,7 +11,8 @@
  *     percent — `value` = the islands' total area as a % of the field's footprint (Baytown writes its rule this way: 7% landscaped, half inside the lot)
  *     ends    — an island closes each row at both ends
  *     width   — island width in stalls (default 1)
- * Every stall row gets islands in the SAME columns, so a double-loaded bay's two rows line up across their aisle (the civil-plan look).
+ * A row's END islands are settled first and the rest are spread evenly between them (owner, 2026-12-29), stretch by stretch: a drive or a road that cuts a row starts
+ * a new stretch. Rows of the same length therefore line up; back-to-back rows share their columns even where a road ends one sooner (`sharedEvenStarts`).
  *
  * The islands are part of the stall LAYOUT itself (`carStalls` applies them), so the drawing, the stall count, the Yield total, the PDF and every
  * road/drive clip read one answer. Pure: no React, no DOM. Tests: test/parkingIslands.test.js.
@@ -38,39 +39,93 @@ export function islandSpec(s) {
  * @param spec     islandSpec(...) result
  * @param colArea  the area ONE island column takes across every row of the field (width·pitch·rowDepth·rows) — used by `percent` only
  * @param fieldArea the field's footprint (w·h) — used by `percent` only
+ * @param sides    { l, r } — which ends close in an island here, when it is not simply both or neither (a stretch between two drives)
  * @returns sorted array of island START slots; each island covers [start, start + spec.width - 1]
  */
-export function islandStarts(n, spec, colArea = 0, fieldArea = 0) {
+export function islandStarts(n, spec, colArea = 0, fieldArea = 0, sides = null) {
   if (!spec || !(n > 0)) return [];
   const W = spec.width;
   const out = [];
-  const endsFit = spec.ends && n >= 2 * W + 1;              // room for both end islands AND at least one stall
-  if (endsFit) out.push(0, n - W);
-  const lo = endsFit ? W : 0, hi = endsFit ? n - W - 1 : n - 1;
+  const want = sides || { l: spec.ends, r: spec.ends }, nEnds = (want.l ? 1 : 0) + (want.r ? 1 : 0);
+  const endsFit = nEnds > 0 && n >= nEnds * W + 1;           // room for the end islands AND at least one stall
+  if (endsFit && want.l) out.push(0);
+  if (endsFit && want.r) out.push(n - W);
+  const lo = endsFit && want.l ? W : 0, hi = endsFit && want.r ? n - W - 1 : n - 1;
   const m = hi - lo + 1;                                     // slots between the end islands
   if (m <= 0) return out.sort((a, b) => a - b);
   let k = 0;                                                 // interior islands
-  if (spec.kind === "spacing") {
-    const S = Math.max(1, Math.floor(spec.value));
-    while ((m - k * W) / (k + 1) > S + 1e-9 && k * W < m) k++;
-  } else if (spec.kind === "perRow") {
-    k = Math.max(0, Math.round(spec.value) - (endsFit ? 2 : 0));
+  if (spec.kind === "spacing") k = islandsForRun(m, spec);
+  else if (spec.kind === "perRow") {
+    k = Math.max(0, Math.round(spec.value) - (endsFit ? nEnds : 0));
   } else if (spec.kind === "percent") {
     const need = (spec.value / 100) * fieldArea;
-    const have = (endsFit ? 2 : 0) * colArea;
+    const have = (endsFit ? nEnds : 0) * colArea;
     k = colArea > 0 ? Math.max(0, Math.ceil((need - have) / colArea - 1e-9)) : 0;
   }
   k = Math.min(k, Math.floor((m - 1) / (W + 1)));            // every run keeps at least one stall
-  const free = m - k * W;
+  return [...out, ...evenStarts(lo, hi, k, W)].sort((a, b) => a - b);
+}
+
+/** the fewest islands that keep every run of a stretch of `m` slots within the "most stalls in a run" setting */
+export function islandsForRun(m, spec) {
+  const S = Math.max(1, Math.floor(spec.value)), W = spec.width;
+  let k = 0;
+  while ((m - k * W) / (k + 1) > S + 1e-9 && k * W < m) k++;
+  return k;
+}
+
+/** THE spacing rule (owner, 2026-12-29: "it should just be, you know, split evenly, with the ends being like the control for … the parking islands"): the ends of a
+ * stretch are settled first, then `k` islands go between them so the stall runs differ by no more than one. Slots lo…hi inclusive → island start slots. */
+export function evenStarts(lo, hi, k, W = 1) {
+  const free = hi - lo + 1 - k * W, out = [];
   for (let i = 1; i <= k; i++) out.push(lo + Math.round((i * free) / (k + 1)) + (i - 1) * W);
-  return out.sort((a, b) => a - b);
+  return out;
+}
+
+/** the stall runs that islands at `starts` leave in lo…hi */
+const runsBetween = (lo, hi, starts, W) => { const out = []; let at = lo; for (const p of starts) { out.push(p - at); at = p + W; } out.push(hi - at + 1); return out; };
+
+/** how uneven (stalls, longest run less shortest) a row may get so its islands line up with the row behind it; past that each row is simply even on its own */
+export const LINE_UP_SLACK = 4;
+
+/**
+ * Even spacing for stall rows that meet BACK TO BACK, whose ends may differ (a road cuts one shorter): each row gets exactly the islands it needs, spread evenly,
+ * in columns the two rows share wherever both can have them (so an island runs through both rows).
+ * @param rows [{ lo, hi, need }] — slots inclusive, and how many islands that row's stretch takes; `most` — the longest run allowed (Infinity when not a spacing rule)
+ * @returns one array of island start slots per row
+ */
+export function sharedEvenStarts(rows, W = 1, most = Infinity) {
+  const alone = rows.map((r) => evenStarts(r.lo, r.hi, r.need, W));
+  const K = Math.max(...rows.map((r) => r.need));
+  if (rows.length < 2 || !K) return alone;
+  const los = rows.map((r) => r.lo), his = rows.map((r) => r.hi);
+  const span = (list) => { const a = Math.min(...list), b = Math.min(Math.max(...list), a + 14); return Array.from({ length: b - a + 1 }, (_, i) => a + i).concat(Math.max(...list) > b ? [Math.max(...list)] : []); };
+  let best = null;
+  for (const lo of span(los)) for (const hi of span(his)) {
+    if (hi - lo + 1 <= K * W) continue;
+    const cols = evenStarts(lo, hi, K, W);
+    let score = 0;
+    const pick = rows.map((r) => {
+      let b = null;
+      for (let i = 0; i + r.need <= K; i++) {                    // the row's own share of the shared columns: a shorter row leaves out the ones past its end
+        const starts = cols.slice(i, i + r.need), runs = runsBetween(r.lo, r.hi, starts, W), mx = Math.max(...runs), mn = Math.min(...runs);
+        if (mx > most + 1e-9 || mn < 1 || (r.need && mx - mn > LINE_UP_SLACK)) continue;
+        const c = mx - mn + (mn < 3 && r.need ? 6 : 0);
+        if (!b || c < b.c) b = { c, starts };
+      }
+      if (b) score += b.c;
+      return b && b.starts;
+    });
+    if (pick.every(Boolean) && (!best || score < best.score)) best = { score, pick };
+  }
+  return best ? best.pick : alone;
 }
 
 /** the set of island SLOTS in a row (every slot each island covers) */
-export function islandSlotSet(n, spec, colArea, fieldArea) {
+export function islandSlotSet(n, spec, colArea, fieldArea, sides) {
   const set = new Set();
   if (!spec) return set;
-  for (const s0 of islandStarts(n, spec, colArea, fieldArea)) for (let j = 0; j < spec.width; j++) if (s0 + j < n) set.add(s0 + j);
+  for (const s0 of islandStarts(n, spec, colArea, fieldArea, sides)) for (let j = 0; j < spec.width; j++) if (s0 + j < n) set.add(s0 + j);
   return set;
 }
 

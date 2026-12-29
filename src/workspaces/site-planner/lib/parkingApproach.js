@@ -316,7 +316,7 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     if (!run) { out.set(T.id, ans); continue; }
     out.runs.set(T.id, { ...ans, field: T, members: run.members });
     const L = stallLayoutOf(T, settings), perBand = L.bands.length ? L.count / L.bands.length : 0;
-    for (const m of run.members) out.set(m.id, { clip: m.bandN ? sliceClip(ans.clip, m, perBand, L) : null, through: [], perimeter: [], trim: sliceTrim(trim, m, T.w) });
+    for (const m of run.members) out.set(m.id, { clip: m.bandN ? sliceClip(ans.clip, m, perBand, L, trim && trim.restored) : null, through: [], perimeter: [], trim: sliceTrim(trim, m, T.w) });
   }
   return out;
 }
