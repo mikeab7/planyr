@@ -339,6 +339,11 @@ export function resizedZoneAlongFit(prevBox, nextBox, { host, side = "bottom", c
  * projection that drifts by h·|sin θ| (≈1.3 ft on the reported building) plus the ±0.5 ft rounding
  * the stamp itself applies, and no owner sets a length within a few feet of the court's on purpose.
  */
+/** The same question for a whole layer. A length stamped since anchors exist was measured or typed exactly, so it carries intent
+ *  unless it is the chain's own length IN the chain's own place: "1910" typed beside a 1907 ft court is not an echo (2026-12-29). */
+export const layerIsChainEcho = (z, chainAlong) => (Number.isFinite(z && z.alongAnchor)
+  ? alongLenIsChainEcho(z.alongLen, chainAlong, 0.5) && Math.abs(Number(z.alongOff) || 0) < 0.5
+  : alongLenIsChainEcho(z && z.alongLen, chainAlong));
 export function alongLenIsChainEcho(stored, chainAlong, eps = 6) {
   const v = Number(stored), c = Number(chainAlong);
   if (!Number.isFinite(v) || v <= 0 || !Number.isFinite(c) || c <= 0) return false;

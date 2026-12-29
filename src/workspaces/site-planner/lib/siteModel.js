@@ -33,7 +33,7 @@ import { dogEarGeom, dogEarSize, isDogEarSide,
   SIDE_PARK_PIN_TOL_FT, isFlushPackLayer, repackAllFlushLayers } from "./dogEar.js";
 import { isBuilding } from "../../../shared/projects/projectModel.js";
 import { createIdMinter, randomIdSalt } from "../../../shared/ids.js";
-import { layoutZoneByKind, boxExtentAlong, zoneAlongExtent, zoneDepthExtent, alongLenIsChainEcho, usableCourtSpan, anchoredAlongSpan } from "./dockZones.js";
+import { layoutZoneByKind, boxExtentAlong, zoneAlongExtent, zoneDepthExtent, layerIsChainEcho, usableCourtSpan, anchoredAlongSpan } from "./dockZones.js";
 import { roadCenterline, dedupeRoadVertices, repairBakedRadii, simplifyRoadVertices, ROAD_SIMPLIFY_TOL_FT, ROAD_VERTEX_COLLAPSE_FT } from "./roadGeometry.js";
 import { bufferPolyline } from "./metesAndBounds.js";
 import { followDrives } from "./driveFollow.js";
@@ -1000,7 +1000,7 @@ export function normalizeZoneAlongLen(list, onHeal) {
       if (!chain.every(finiteBoxEl)) continue;
       const chainAlong = zoneAlongExtent(head, host.rot || 0, side);
       if (!Number.isFinite(chainAlong) || chainAlong <= 0) continue;
-      const echoes = chain.map((z, i) => i > 0 && alongLenIsChainEcho(z.alongLen, chainAlong));
+      const echoes = chain.map((z, i) => i > 0 && layerIsChainEcho(z, chainAlong));
       if (!echoes.some(Boolean)) continue;                     // nothing spurious on this side
       const [, ny] = SIDE_NORMAL[side];   // only the ACROSS component is read here (B1128 ratchet)
       const horiz = ny !== 0;
@@ -1031,7 +1031,7 @@ export function normalizeZoneAlongLen(list, onHeal) {
   if (!drop.size) return els;
   return els.map((e) => {
     if (!e || !drop.has(e.id)) return e;
-    const { alongLen: _dropped, alongAnchor: _dropA, alongOff: _dropO, ...rest } = e;
+    const { alongLen: _dropped, alongAnchor: _dropA, alongOff: _dropO, alongPast: _dropP, ...rest } = e;
     return { ...rest, ...(patch.get(e.id) || {}) };
   });
 }
@@ -1193,7 +1193,7 @@ export function normalizeHostRuns(list, onHeal) {
     if (!e || e.id == null) return e;
     if (!patch.has(e.id) && !dropAlongLen.has(e.id) && !dropStamp.has(e.id)) return e;
     const out = { ...e, ...(patch.get(e.id) || {}) };
-    if (dropAlongLen.has(e.id)) { delete out.alongLen; delete out.alongAnchor; delete out.alongOff; }
+    if (dropAlongLen.has(e.id)) { delete out.alongLen; delete out.alongAnchor; delete out.alongOff; delete out.alongPast; }
     if (dropStamp.has(e.id)) delete out.sideParkFit;
     return out;
   });

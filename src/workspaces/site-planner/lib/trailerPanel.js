@@ -14,6 +14,7 @@
 //    (`trailerL`, `trailerAisle`, `single`), drawn by siteGeometry.trailerStalls. Their writers return { h, cfg }.
 //
 // Pure — no React, no DOM — so every rule is unit-tested in Node (test/trailerPanel.test.js).
+import { STALL_FIT_EPS } from "./stallFit.js";
 import { trailerSpec, trailerPatchRows, trailerPatchAisle, zdAfterRowDepth, TRAILER_MAX_ROWS, TRAILER_MIN_ROW_DEPTH } from "./wallRows.js";
 
 /** The most rows the counter offers on a free / wall row (a dock-chain row keeps the building panel's own 1–4). */
@@ -30,8 +31,8 @@ export function rowsForDepth(h, stallDepth, lane) {
   const tl = num(stallDepth, 0), ai = Math.max(0, num(lane, 0)), H = num(h, 0);
   if (!(tl > 0) || !(H > 0)) return 1;
   const mod = 2 * tl + ai;
-  const mods = Math.floor((H + 1e-6) / mod);
-  const extra = H - mods * mod >= tl - 1e-6 ? 1 : 0;
+  const mods = Math.floor((H + STALL_FIT_EPS) / mod);
+  const extra = H - mods * mod >= tl - STALL_FIT_EPS ? 1 : 0;
   return Math.max(1, mods * 2 + extra);
 }
 

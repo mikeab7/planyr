@@ -677,6 +677,10 @@ select[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus {
 }
 [data-numbox]:focus-within { border-color: var(--accent) !important; box-shadow: 0 0 0 3px var(--focus-ring-soft); }
 [data-numbox]:has(input[aria-invalid="true"]) { border-color: var(--danger) !important; box-shadow: 0 0 0 3px var(--invalid-ring-soft); }
+/* A note under a number box makes its cell taller. The row's label, unit and any pill then line up with the NUMBER, never with the
+   middle of number + note (owner, 2026-12-29: the "ft" dropped below the box). Without a note every row is laid out as before. */
+[data-panel-row]:has([data-has-note]), [data-row-align]:has([data-has-note]), span:has(> [data-has-note]) { align-items: baseline !important; }
+[data-panel-row]:has([data-has-note]) > :last-child { position: relative; top: -1px; }   /* the smaller "ft" back to the exact spot it holds without a note */
 [data-numbox]:hover:not(:focus-within) { border-color: var(--text-tertiary); }
 [data-numbox] [data-num-stepper] button:hover:not(:disabled) { background: var(--hover-chrome); color: var(--text-primary); }
 

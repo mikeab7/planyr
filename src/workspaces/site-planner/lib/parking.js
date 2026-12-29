@@ -1,3 +1,4 @@
+import { STALL_FIT_EPS } from "./stallFit.js";
 // Pure parking-layout math (no React/DOM) — unit-tested in test/parking.test.js.
 //
 // A drive aisle is "double-loaded" when it has a stall row on BOTH sides, so a
@@ -14,8 +15,8 @@ export function parkDepthForRows(n, sd, ai) {
 export function parkRowsForDepth(h, sd, ai) {
   const mod = 2 * sd + ai;
   if (mod <= 0) return 1;                                     // a double-loaded module
-  const m = Math.floor((h + 1e-6) / mod), rem = h - m * mod;  // full modules + leftover
-  return Math.max(1, 2 * m + (rem >= sd - 1e-6 ? 1 : 0));     // a leftover row is single-loaded
+  const m = Math.floor((h + STALL_FIT_EPS) / mod), rem = h - m * mod;  // full modules + leftover
+  return Math.max(1, 2 * m + (rem >= sd - STALL_FIT_EPS ? 1 : 0));     // a leftover row is single-loaded
 }
 
 // B1790017 (NEW-2) — whether flipping cfg.flipDepth (mirroring the field's bands across its own

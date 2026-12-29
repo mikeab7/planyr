@@ -90,10 +90,10 @@ export function CarParkingPanel({ stats, stalls, nearEdge, islands, connect, set
 
       <Head section="size">Overall</Head>
       <Row name="Length" unit="ft" testid="length">
-        <Box testid="park-length" ariaLabel="Length" value={Math.round(overall.length)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={overall.onLength} />
+        <Box testid="park-length" ariaLabel="Length" keepBelowMin value={Math.round(overall.length)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={overall.onLength} />
       </Row>
       <Row name="Width" unit="ft" testid="width">
-        <Box testid="park-width" ariaLabel="Width" value={Math.round(overall.width)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={overall.onWidth} />
+        <Box testid="park-width" ariaLabel="Width" keepBelowMin value={Math.round(overall.width)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={overall.onWidth} />
       </Row>
       <Row name="Rotation" unit="°" testid="rotation">
         {overall.rotation.disabled

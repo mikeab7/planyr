@@ -21,7 +21,7 @@ import { MARKER_DEPTH_FT, rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, 
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
 import { byZ, elToRingFeet, elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
-import { turnLabelPx, TURN_LABEL_MIN_PX } from "../lib/truckTurn.js";
+import { turnLabelPx, turnFillRings, TURN_LABEL_MIN_PX } from "../lib/truckTurn.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
 import { polylineLength } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
@@ -1459,7 +1459,10 @@ export const TruckTurnNode = memo(function TruckTurnNode({ court, idx, g, f2p, s
       onContextMenu={(e) => { if (onCtx) onCtx(e, court.id); }}>
       {flagged && <path data-export="skip" d={runD(g.curbs)} fill="none" stroke="var(--danger)" strokeWidth={curbW * 2 + 4} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
       {g.curbs.length > 0 && <path data-turn-curb="1" d={runD(g.curbs)} fill="none" stroke={TURN_CURB_INK} strokeWidth={curbW * 2} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
-      {g.fillRings.length > 0 && <path data-turn-fill="1" d={ringD(g.fillRings)} fill={st.fill} fillOpacity={st.fillOpacity} fillRule="nonzero" stroke="none" />}
+      {/* Owner 2026-12-29 ("get rid of the line that goes through the truck turn"): the turn is ONE paved piece, so an opaque court colour fills
+          the WHOLE turn, over the court's own end edge and the trailer/court seam (a fill that stopped a little inside the court left those
+          strokes showing once zoomed out). A see-through court colour keeps the old cut so the overlap never paints darker. */}
+      {(() => { const rings = turnFillRings(g, st); return rings.length > 0 && <path data-turn-fill="1" d={ringD(rings)} fill={st.fill} fillOpacity={st.fillOpacity} fillRule="nonzero" stroke="none" />; })()}
       {/* the part over the court itself only catches the press (the court already paints it) */}
       <path d={ringD(g.pave)} fill="transparent" stroke="none" data-export="skip" />
       <circle data-turn-ring="1" cx={c.x} cy={c.y} r={rpx} fill="none" stroke={TURN_RING_INK} strokeWidth={ringW} strokeDasharray={dash} pointerEvents="none" />

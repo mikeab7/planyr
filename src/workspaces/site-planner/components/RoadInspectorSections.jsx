@@ -22,7 +22,7 @@ export const RoadSizeSection = memo(function RoadSizeSection({ rowFt, readout, j
       <Field gutter={ROAD_GUTTER_W} oneLine label="Length">
         {cl ? (
           <span data-testid="road-length" title="Follows the line you drew. Drag its ends or corners on the plan to change it." style={readout}><span style={{ flex: "none" }}>{f0(roadLengthOf(selEl))} ft</span><span style={mutedEll}>follows the line</span></span>
-        ) : stepBox({ ariaLabel: "Road length", testid: "road-length-input", value: Math.round(roadLengthOf(selEl)), min: 1, step: 1, coarse: 10, onCommit: (n) => setRoadLength(selEl, n) })}
+        ) : stepBox({ ariaLabel: "Road length", testid: "road-length-input", keepBelowMin: true, value: Math.round(roadLengthOf(selEl)), min: 1, step: 1, coarse: 10, onCommit: (n) => setRoadLength(selEl, n) })}
       </Field>
       {/* NEW-2/NEW-4 — "Road width", never "travel width": the pavement between the curb faces (B180).
           NEW-1 — once a road carries a REAL designed cross-section, one number can no longer describe
