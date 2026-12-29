@@ -158,8 +158,14 @@ export function setbackChipRuns(points, sb, opts = {}) {
   const bear = [];
   for (let i = 0; i < edgeCount; i++) {
     const a = points[i], b = points[(i + 1) % n];
-    bear.push((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
+    bear.push(Math.hypot(b.x - a.x, b.y - a.y) < 0.05 ? null : (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
   }
+  /* B2671480 — a zero-length edge (a repeated corner point) has no direction; atan2(0,0) read as 0°, a
+   * phantom turn that split one straight side into several chips. It takes the heading of the edge
+   * before it, so it neither turns nor breaks the run. */
+  { const k0 = bear.findIndex((v) => v != null);
+    if (k0 >= 0) { let last = bear[k0]; for (let j = 1; j <= edgeCount; j++) { const i = (k0 + j) % edgeCount; if (bear[i] == null) bear[i] = last; else last = bear[i]; } }
+    else for (let i = 0; i < edgeCount; i++) bear[i] = 0; }
   // Signed turn INTO edge i (i.e. at the vertex shared with edge i-1), in (-180,180].
   const signedTurn = (i) => {
     let d = (bear[i] - bear[(i - 1 + edgeCount) % edgeCount]) % 360;
