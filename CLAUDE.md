@@ -1,7 +1,7 @@
 # CLAUDE.md — Planyr Project Handoff
 
 The always-loaded core: standing rules, how to talk to Michael, owner constraints, named engineering rules,
-workflow. Covers the mature **Site Planner** and the **Document Review** module.
+workflow. Covers **Site Planner** and the **Document Review** module.
 
 > **🗂 SLIMMED 2026-11-23 (audit batch H, owner-approved). NO RULE WAS REMOVED OR WEAKENED.** Every rule, constraint and
 > named rule below is still in force, in one to three sentences with the owner's own words where they define it. The
@@ -275,6 +275,7 @@ were split out of this file.
 87. **(2026-12-22) Truck turns: drag the circle; paving follows.** <!--constraint:87-->
 88. **(2026-12-22) KMZ site boundary: always bright yellow, thick.** <!--constraint:88-->
 89. **(2026-12-29) Project dropdown: one flat list; the company is a one-line row.** <!--constraint:89-->
+90. **(2026-12-29) Car lots: drag points.** <!--constraint:90-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).

@@ -25,6 +25,8 @@ import { carStalls } from "./siteGeometry.js";
 import { pointInRing as pointInPoly } from "./ringMath.js";
 import { joinSplitFields, sliceClip, sliceTrim } from "./parkStack.js";
 import { slotX0, slotX1 } from "./parkingConnect.js";
+import { slantOf } from "./lotShape.js";
+import { distToSegment } from "./ringMath.js";
 import { roadTrimOf, connectTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
 
 export const AISLE_SNAP_EXTRA_FT = 6;      // a landing within (half the aisle + 6 ft) of an aisle's centreline snaps to it
@@ -289,8 +291,11 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     const mine = (junctions || []).filter((dj) => (dj.fieldId || dj.targetId) === T.id);
     /* a lot whose aisles CONNECT (lib/parkingConnect.js) is paved by the same rings whether or not a road trims it; a drive that enters through a planted corner opens it */
     const joined = isRectParking(T) && T.cfg && T.cfg.connect;
-    const openings = joined && mine.length ? driveCorridorsOf(T, settings, mine).map((c) => c.ring) : [];
-    const trim = isRectStallField(T) ? roadTrimOf(T, settings, roads, stripOf, rowOf, openings) || (joined ? connectTrimOf(T, settings, openings) : null) : null;
+    /* A lot shaped by its own points (lib/lotShape.js, 2026-12-29): a road ends on its outline, anywhere on it, and the trim opens the way in to the first drive. */
+    const shape = slantOf(T), F = shape && rectFrame(T);
+    const entries = shape ? mine.filter((j) => !(j.geom && j.geom.skim)).map((j) => ({ p: F.toLocal(j.junctionPt), d: F.dirToLocal({ x: -j.sideU.x, y: -j.sideU.y }), hw: j.halfS })) : undefined;
+    const openings = joined && !shape && mine.length ? driveCorridorsOf(T, settings, mine).map((c) => c.ring) : [];
+    const trim = isRectStallField(T) ? roadTrimOf(T, settings, roads, stripOf, rowOf, openings, entries) || (joined ? connectTrimOf(T, settings, openings) : null) : null;
     if (T.type === "trailer") {
       if (!trim) continue;
       const L = stallFieldLayout(T, settings);
@@ -299,9 +304,10 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
       continue;
     }
     if (!isRectParking(T)) continue;
-    const js = mine;
+    const js = shape && trim ? [] : mine;                            // a shaped lot's trim has already opened its entries
     const through = throughDrivesOf(T, settings, roads, stripOf);
-    const perimeter = perimeterMouthsOf(T, settings, roads, halfOf);
+    const onEdge = (q) => { const l = F.toLocal(q); return shape.some((a, i) => distToSegment(l, a, shape[(i + 1) % shape.length]) < 1); };
+    const perimeter = perimeterMouthsOf(T, settings, roads, halfOf).filter((m) => !shape || (onEdge(m.a) && onEdge(m.b)));   // a shaped lot has only the ends it kept
     if (!js.length && !through.length && !perimeter.length && !trim) continue;
     const extra = trim ? [{ removed: trim.removed }] : [];
     const ans = { clip: js.length || through.length || trim ? stallClipOf(T, settings, js, [...through, ...extra]) : null, through, perimeter, trim };

@@ -34,7 +34,7 @@ import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
 import { islandBlocks } from "../lib/parkingIslands.js";
 import { slotX0, slotX1 } from "../lib/parkingConnect.js";
-import { connectTrimOf, ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim.js";
+import { connectTrimOf, shapeTrimOf, ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim.js";
 import { joinSplitFields } from "../lib/parkStack.js";
 import { roadTravelWidth } from "../lib/siteModel.js";
 import { roadRowLabelPlace } from "../lib/roadRowLabel.js";
@@ -806,7 +806,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   /* NEW-1 (2026-11-24) — a car / trailer field a road CUTS is trimmed to the road (lib/parkingRoadTrim.js): its pavement, its planted islands and its outline are
    * the trim's rings (field-local feet, drawn in this branch's rotated frame), never the full rect. Untrimmed fields draw exactly as before. */
   const roadTrim = ((el.type === "parking" || el.type === "trailer" || piece) && roadNet && roadNet.parkTrims && roadNet.parkTrims.get(el.id))
-    || (el.type === "parking" && !piece && el.cfg && el.cfg.connect ? connectTrimOf(el, settings) : null);   // a lot whose aisles connect (lib/parkingConnect.js) is painted from the same rings
+    || (el.type === "parking" && !piece && el.cfg ? shapeTrimOf(el, settings) || (el.cfg.connect ? connectTrimOf(el, settings) : null) : null);   // a lot whose aisles connect (lib/parkingConnect.js) is painted from the same rings
   const lpx = (p) => ({ x: tl.x + p.x * ppf, y: tl.y + p.y * ppf });
   /* A car field whose own edge IS a stall row's open front (a single-row field, or a leftover row facing out) draws no outline along that edge either: the stall
    * has no painted line across its front (owner 2026-12-18, constraint #72). [top, right, bottom, left] in the field's local frame; null = all four, as before. */

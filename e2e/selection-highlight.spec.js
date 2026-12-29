@@ -47,6 +47,14 @@ test.beforeEach(async ({ page }, info) => {
   await page.goto("/");
   await expect(page.getByTestId("planner-canvas")).toBeVisible();
   await expect(page.locator(clouds ? '[data-feature="markup:open"]' : '[data-feature="el:b1"]').first()).toBeVisible();
+  // The app's own opening view can land after ours, and how many points a side gets depends on the zoom: ask until ours holds.
+  const ask = [clouds ? "markup:open" : "el:b1", clouds ? 120 : 240];
+  await expect.poll(() => page.evaluate(async ([f, w]) => {
+    const wide = () => Math.abs(document.querySelector(`[data-feature="${f}"]`).getBoundingClientRect().width - w) < 30;
+    if (!wide()) window.__plannerView.centerOn(0, 80, 1);
+    await new Promise((r) => setTimeout(r, 500));
+    return wide();
+  }, ask), { intervals: [100] }).toBe(true);
   await page.evaluate(() => window.__plannerView.centerOn(0, 80, 1));
   await page.waitForTimeout(300);
 });

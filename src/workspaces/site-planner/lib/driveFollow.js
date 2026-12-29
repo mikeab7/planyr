@@ -26,7 +26,7 @@
  * produced (`prev`) and what this write wants (`next`). Outside a drag, `base === prev`. Identity-preserving: returns `next` itself when no road changes.
  * Pure over (lists) — no React, no DOM, no settings; roads are re-bboxed through the injected `restrip` (the planner's `reRoad`, the model's `roadStripBBox`).
  * Deliberately a LEAF (imports only roadGeometry + driveTarget): it is called from siteModel.js's heal, which must not drag the junction engine into boot. */
-import { bestHitAgainst, driveTargetKindOf, targetEdges } from "./driveTarget.js";
+import { bestHitAgainst, driveTargetKindOf, targetEdges, padRingOf } from "./driveTarget.js";
 
 /** the ONE threshold, in feet of movement of the connection point (owner's own examples: 50 ft keeps the road, 200 ft forgets it) */
 export const DRIVE_FOLLOW_MAX_FT = 100;
@@ -43,8 +43,12 @@ const sameGeom = (a, b) => {
   if (Array.isArray(a.points) || Array.isArray(b.points)) {
     return Array.isArray(a.points) && Array.isArray(b.points) && a.points.length === b.points.length && a.points.every((p, i) => samePt(p, b.points[i]));
   }
+  if (outlineKey(a) !== outlineKey(b)) return false;
   return sameNum(a.cx, b.cx) && sameNum(a.cy, b.cy) && sameNum(a.w, b.w) && sameNum(a.h, b.h) && sameNum(a.rot || 0, b.rot || 0);
 };
+/* a shaped car lot (lib/lotShape.js): the same outline moved, turned or resized carries its roads; a RESHAPED one is settled where it is reshaped (the planner runs
+ * the road on along its own last leg to the new edge), so here it is left alone */
+const outlineKey = (e) => (e && e.cfg && e.cfg.shape ? JSON.stringify(e.cfg.shape.pts) : "");
 const sameRoadPts = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((p, i) => samePt(p, b[i])));
 
 /* WHERE the road end sits on the field, described in the field's OWN frame so it can be replayed on any later shape of that field.
@@ -52,7 +56,8 @@ const sameRoadPts = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) &
  * that side as a FRACTION of its length (so a longer / shorter field keeps the end at the same relative spot). Polygon: the nearest edge by index, the
  * fraction along it, the signed offset off it along its outward normal. */
 function anchorOn(T, P) {
-  if (Array.isArray(T.points) && T.points.length >= 3) {
+  const ring = padRingOf(T);
+  if (ring) {
     const te = targetEdges(T);
     if (!te) return null;
     let best = null;
@@ -62,7 +67,7 @@ function anchorOn(T, P) {
       const d = Math.hypot(P.x - q.x, P.y - q.y);
       if (!best || d < best.d) best = { d, i, t, off: (P.x - e.a.x) * e.outN.x + (P.y - e.a.y) * e.outN.y };
     });
-    return best && { kind: "poly", n: T.points.length, i: best.i, t: best.t, off: best.off };
+    return best && { kind: "poly", n: ring.length, i: best.i, t: best.t, off: best.off };
   }
   const rad = ((T.rot || 0) * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
   const dx = P.x - T.cx, dy = P.y - T.cy, lx = c * dx + s * dy, ly = -s * dx + c * dy;   // field-local, centred
@@ -76,12 +81,13 @@ function anchorOn(T, P) {
 function replay(T2, a) {
   if (!a) return null;
   if (a.kind === "poly") {
-    if (!Array.isArray(T2.points) || T2.points.length !== a.n) return null;
+    const ring = padRingOf(T2);
+    if (!ring || ring.length !== a.n) return null;
     const te = targetEdges(T2);
     const e = te && te.edges[a.i];
     return e ? { x: e.a.x + e.dir.x * a.t * e.len + e.outN.x * a.off, y: e.a.y + e.dir.y * a.t * e.len + e.outN.y * a.off } : null;
   }
-  if (Array.isArray(T2.points) || !(T2.w > 0) || !(T2.h > 0) || typeof T2.cx !== "number") return null;
+  if (padRingOf(T2) || Array.isArray(T2.points) || !(T2.w > 0) || !(T2.h > 0) || typeof T2.cx !== "number") return null;
   const hw = T2.w / 2, hh = T2.h / 2;
   const lx = a.axis === "x" ? a.sign * hw + a.off : a.frac * T2.w;
   const ly = a.axis === "y" ? a.sign * hh + a.off : a.frac * T2.h;
@@ -117,6 +123,7 @@ const tooShort = (pts, i, newEnd, travelW) => {
 function endOutcome(road, i, T, T2, locked) {
   if (!T2 || !driveTargetKindOf(T2)) return null;
   if (sameGeom(T, T2)) return { hold: true };
+  if (outlineKey(T) !== outlineKey(T2)) return null;
   const P = road.pts[i], a = anchorOn(T, P);
   const np = replay(T2, a);
   if (!np || !Number.isFinite(np.x) || !Number.isFinite(np.y)) return null;

@@ -8,6 +8,7 @@
 import { roadCenterline } from "./roadGeometry.js";
 import { bufferPolyline } from "./metesAndBounds.js";
 import { isParkAisle } from "./parkAisle.js";
+import { groundRing } from "./lotShape.js";
 
 // Architectural presentation palette — warm poché building, soft sage landscape,
 // muted desaturated water, and a DIFFERENTIATED set of surface colours so the
@@ -335,6 +336,8 @@ export const byZ = (a, b) =>
 // Outline of an element in planner feet: polygon points, or the rect's four
 // rotated corners.
 export const elRingFeet = (el) => {
+  const shaped = el && el.cfg && el.cfg.shape ? groundRing(el) : null;   // a car lot shaped by its points (lib/lotShape.js)
+  if (shaped) return shaped;
   if (el.points) return el.points;
   if (el.w == null || el.h == null) return null;
   const r = ((el.rot || 0) * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
