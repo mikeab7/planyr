@@ -66,6 +66,14 @@ export function carBandFronts(cs, flipDepth) {
   });
 }
 export function carStalls(w, h, s) {
+  /* A reshaped lot whose rows start part-way down its rectangle (lib/lotShape.js `rowsAt`): pulling a corner of the first row's side out makes the rectangle deeper, and the
+   * rows stay where they were instead of sliding out with it. Rows that hang from the far side (`flipDepth`) start that far up from it instead. */
+  const at = !s.splitBands && s.shape && s.shape.rows > 0 && s.shape.rows < h ? s.shape.rows : 0;
+  if (at) {
+    const L = carStalls(w, h - at, { ...s, shape: null }), by = s.flipDepth ? 0 : at, down = (r) => ({ ...r, y0: r.y0 + by, y1: r.y1 + by });
+    L.bands.forEach((b) => { b.y += by; });
+    return { ...L, aisles: L.aisles.map(down), ...(L.connect ? { connect: { ...L.connect, crosses: L.connect.crosses.map(down) } } : {}) };
+  }
   const ang = [45, 60, 90].includes(+s.parkAngle) ? +s.parkAngle : 90;
   const rad = (ang * Math.PI) / 180, sinA = Math.sin(rad);
   const rowDepth = s.stallDepth * sinA;        // perpendicular depth of a stall row

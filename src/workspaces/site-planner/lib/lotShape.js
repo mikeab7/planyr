@@ -85,6 +85,12 @@ export function withLotShape(el, pts) {
   const plain = moved.length === 4 && !freeSides(moved, w, h).some(Boolean);
   return { ...el, ...box, cfg: plain ? cfg : { ...cfg, shape: { pts: moved, w: same ? el.w : w, h: same ? el.h : h } } };
 }
+/** the same outline with its rows starting `ft` in from the side they hang from (0 = right at it, as a plain lot's do) */
+export function withRowsAt(el, ft) {
+  if (!el.cfg || !el.cfg.shape) return el;
+  const { rows: _r, ...shape } = el.cfg.shape;
+  return { ...el, cfg: { ...el.cfg, shape: ft > 0.05 ? { ...shape, rows: r2(ft) } : shape } };
+}
 /** ready to edit: a plain rectangle gets its four corners as points */
 export const withStartShape = (el) => (lotShapeOf(el) ? el : { ...el, cfg: { ...(el.cfg || {}), shape: { pts: rectPts(el), w: el.w, h: el.h } } });
 export function withoutLotShape(el) {
@@ -100,6 +106,30 @@ export function squareUp(p, pts, i, tol) {
   const n = pts.length, near = [pts[(i - 1 + n) % n], pts[(i + 1) % n]], q = { ...p };
   for (const k of ["x", "y"]) { const hit = near.map((a) => a[k]).filter((v) => Math.abs(v - p[k]) <= tol).sort((a, b) => Math.abs(a - p[k]) - Math.abs(b - p[k]))[0]; if (hit != null) q[k] = hit; }
   return q;
+}
+
+/** the depths (own feet) at which one more row, or the drive in front of it, just fits: a point dragged to about there lands exactly there, so a row is not lost to a few inches */
+export function rowLines(el, s) {
+  const d = +s.stallDepth, a = +s.aisle, at = (el.cfg && el.cfg.shape && el.cfg.shape.rows) || 0;
+  if (!(d > 0) || !(a >= 0) || (+s.parkAngle || 90) !== 90) return [];
+  const out = [at];
+  for (let y = at; y < el.h + 2 * d + a; y += 2 * d + a) out.push(y + d, y + d + a, y + 2 * d + a);
+  return s.flipDepth ? out.map((y) => el.h - y) : out;
+}
+/** where a reshaped lot's drawn outline is not the edge of its paving → [{ pts, road }]: stretches of `ring` that stand off `paved` (the laid-out lot's own edge, world rings), `road` = a street's setback holds it (`held` = the outline
+ *  less the streets), otherwise ground no row needs */
+export function idleEdges(ring, held, paved, step = 4, tol = 1.5) {
+  const off = (p, rings) => Math.min(...rings.map((r) => Math.min(...r.map((a, i) => distToSegment(p, a, r[(i + 1) % r.length])))));
+  const out = [], at = [];
+  ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step)); for (let k = 0; k < n; k++) at.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }); });
+  let cur = null;
+  for (const p of [...at, at[0]]) {
+    const kind = held && off(p, [held]) > tol ? "road" : off(p, paved) > tol ? "lawn" : null;
+    if (!kind) { cur = null; continue; }
+    if (!cur || cur.kind !== kind) { const last = cur && cur.pts[cur.pts.length - 1]; out.push(cur = { kind, road: kind === "road", pts: last ? [last] : [] }); }
+    cur.pts.push(p);
+  }
+  return out.filter((r) => r.pts.length > 2).map(({ pts, road }) => ({ pts, road }));
 }
 
 /** A free-drawn outline as a lot whose rows run along its longest side. `base` carries id, colours and cfg. */

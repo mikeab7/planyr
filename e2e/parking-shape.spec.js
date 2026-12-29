@@ -22,11 +22,12 @@ async function open(page, els = [LOT]) {
 const total = (page) => page.evaluate(() => [...window.__plannerRoadNet().stallClips].reduce((t, c) => t + (c.count ?? c[1].count), 0));
 const pts = (page) => page.locator('[data-testid^="lot-shape-pt-"]');
 const mid = async (loc) => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-async function drag(page, i, dx, dy) {
+async function drag(page, i, dx, dy, held) {
   const p = await mid(page.getByTestId(`lot-shape-pt-${i}`));
   await page.mouse.move(p.x, p.y); await page.mouse.down();
   await page.mouse.move(p.x + dx / 2, p.y + dy / 2, { steps: 3 }); await page.mouse.move(p.x + dx, p.y + dy, { steps: 3 });
   await expect(page.getByTestId("lot-shape-live")).toBeVisible();
+  if (held) await held();
   await page.mouse.up();
   await expect(page.getByTestId("lot-shape-live")).toHaveCount(0);
 }
@@ -40,9 +41,12 @@ test("reshape from the menu, drag a corner, add and remove a point, undo, reset"
   await expect(page.getByTestId("lot-shape-guide")).toHaveCount(1);
   await expect(page.locator('[data-sel-part="points"]')).toHaveCount(0);   // no look-alike marks beside the real points
   const full = await total(page);
-  await drag(page, 3, 0, -110);
+  // while the point rests, the count it would give stands beside it and the paving's edge is drawn: what it says is what the lot then has
+  let said = "";
+  await drag(page, 3, 0, -110, async () => { await expect(page.getByTestId("lot-shape-ahead").first()).toBeAttached(); await expect(page.getByTestId("lot-shape-count")).toContainText("fewer"); said = await page.getByTestId("lot-shape-count").textContent(); });
   await expect.poll(() => total(page)).toBeLessThan(full);
   const cut = await total(page);
+  expect(parseInt(said, 10)).toBe(cut);
   await page.keyboard.press("Control+z");
   await expect.poll(() => total(page)).toBe(full);
   await page.keyboard.press("Control+y");

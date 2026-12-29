@@ -31,3 +31,13 @@ What is built:
 Guards: `test/lotShape.test.js`, `e2e/parking-shape.spec.js`, and every parking suite (a shape-less lot is unchanged).
 
 **2026-12-29, the green box on the north road** ("why is this green box coming back on the road"): a drive entering a lot near its corner cuts a strip just inside the lot's face, past the corner, so its own end cannot run on beside the lot (`keepOut`, `roadJunctions.js`). The strip was cut from the drive's whole road cluster, so it bit the road running past the lot. `roadNetBuild.js` now leaves every other road, its curb returns and the drive's own earlier legs out of that strip; the outline still reads the whole strip so the passing road keeps its edge line. The Dec 22 fix covered only the other cutter (the lot's rectangle). Guard: `test/driveJoinKeepsRoadPaving.test.js`.
+
+**2026-12-29, the layout inside a shaped lot** ("this is where the polygon gets messed up … this is ridiculous"; "the issue with it expanding the road the way it did"; "the concrete is now going to like the edge"). A nudge of a side cost half a row, planted a strip as long as the row, and swung the drive outside it. Rules now:
+
+- **The outer drive keeps to the rows.** On a side that runs nearly along the rows the drive stands in an aisle's place, or against the back of the last row that fits; it never follows a slight slant (`lib/lotShapeDrive.js`). Several ways are counted and the one with the most stalls wins; planted ground with no stall on it, and every shift of the drive, count against a way. Steep sides still get the drive along the edge.
+- **Ground beyond the drive is lawn, not lot**, even inside the drawn outline. The paved edge is one line: gentle bends are eased, nicks in islands close, scraps go.
+- **Rows stay on their own ground** when the side they hang from is pulled (`shape.rows`), and points snap to row depths. When a row no longer fits it goes, as on a rectangle.
+- **While dragging** the new stall count stands by the point and the paved edge is drawn after a short rest (one layout, never per move). Where a street's setback holds the paving back, the outline is faint there and says so.
+- **A road into the lot runs on over the lawn to the paving** (`roadsOverLawn`, `metEdgeOf`): straight on, or square to the rows from a bend when it arrives slanted. A locked road stays.
+
+Guards: `test/lotShapeDrive.test.js`, `e2e/parking-shape.spec.js`.
