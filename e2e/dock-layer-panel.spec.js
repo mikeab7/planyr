@@ -1,6 +1,6 @@
 /* Dock-layer Properties panel (NEW-1, owner-approved mockup 2026-10-19) — drives the REAL inspector, logged out, no GIS.
  * One panel for the truck court / trailer parking / buffer: Size · Grade · Style · Actions, the Auto pills, the amber
- * band notice, the editable Length with "Full wall", and the ONE remove path (inline confirm → Removed note → Undo).
+ * band notice, the editable Length, and the ONE remove path (inline confirm → Removed note → Undo).
  * Run: BASE_URL=http://localhost:4173 PW_CHROME=<chrome> npx playwright test e2e/dock-layer-panel.spec.js --project=chromium --no-deps */
 import { test, expect } from "@playwright/test";
 import { armPlannerHooks, addWallLayer } from "./helpers.js";
@@ -74,23 +74,20 @@ test("layout: sub-line, Size · Grade · Style, one Remove, none of the old copy
   await expect(stepper(page, "dock-depth", "Increase")).toBeVisible();
 });
 
-test("length: stepper shortens, trailer follows, 'Full wall' restores; the other side is untouched", async ({ page }) => {
+test("length: stepper shortens, trailer follows, the old length typed back restores; the other side is untouched", async ({ page }) => {
   await build(page);
   const z0 = await zones(page);
   const [c1, c2] = z0.court;
   const other0 = { w: c2.w, h: c2.h, zd: c2.zd };
   await dbl(page, c1.id);
-  await expect(T(page, "dock-full-wall")).toBeVisible();                         // muted text while full
-  await expect(T(page, "dock-full-wall-link")).toHaveCount(0);
+  await expect(T(page, "dock-layer-panel").getByText("Full wall")).toHaveCount(0);   // owner 2026-12-29: the row is just "Length"
   const full = Number(await T(page, "dock-length").inputValue());
   await stepper(page, "dock-length", "Decrease").click();
   await expect(T(page, "dock-length")).toHaveValue(String(full - 10));
-  await expect(T(page, "dock-full-wall-link")).toBeVisible();
   const c1Id = c1.id;
   await expect.poll(async () => { const z = await zones(page); const c = z.court.find((e) => e.id === c1Id); const t = z.trailer.find((e) => e.forCourt === c1Id); return t && c ? Math.round(Math.max(t.w, t.h)) === Math.round(Math.max(c.w, c.h)) && Math.round(Math.max(c.w, c.h)) === full - 10 : false; }).toBe(true);
-  await T(page, "dock-full-wall-link").click();
+  await T(page, "dock-length").fill(String(full)); await T(page, "dock-length").press("Enter");
   await expect(T(page, "dock-length")).toHaveValue(String(full));
-  await expect(T(page, "dock-full-wall")).toBeVisible();
   // depth edit on this side leaves the other side alone
   await T(page, "dock-depth").fill("90"); await T(page, "dock-depth").press("Enter");
   await expect.poll(async () => (await zones(page)).court.find((e) => e.id === c1Id).zd).toBe(90);

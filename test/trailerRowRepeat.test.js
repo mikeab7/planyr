@@ -143,7 +143,9 @@ describe("NEW-1 — a new layer takes the LENGTH and POSITION of the layer befor
     expect(end).toMatchObject({ alongAnchor: 1, alongOff: 0 });
     const cleared = layerExtentPatch(t2, { full: true }, ctx);
     expect(cleared).toEqual({ alongLen: undefined, alongAnchor: undefined, alongOff: undefined });
-    expect(layerExtentPatch(t2, { len: 9999 }, ctx)).toEqual(cleared);     // typing the full wall length = tracking the court again
+    const plain = { id: "t3" };
+    expect(layerExtentPatch(plain, { len: 600 }, ctx)).toEqual(cleared);   // typing the court's own length = tracking the court again
+    expect(layerExtentPatch(plain, { len: 9999 }, ctx)).toEqual({ alongLen: 9999, alongAnchor: 0, alongOff: 0, alongPast: true });   // no largest allowed (owner 2026-12-29)
   });
 });
 

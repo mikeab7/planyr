@@ -264,7 +264,6 @@ export function TruckTurnFields({ turns, canAdd, onAdd, onSize, onRemove }) {
 }
 export function DockLayerPanel({ kind, size, grade, style, pinned, onPin, removal, onRemove, removeNoun }) {
   const [confirm, setConfirm] = useState(false);
-  const muted = { fontSize: FONT_SIZE.label, color: "var(--text-secondary)" };
   const autoRow = (label, tid, f, { min, max, step, onCommit, onAuto, noun }) => (
     <Field gutter={DOCK_GUTTER_W} oneLine label={label}>
       <span style={ROW6}>
@@ -283,12 +282,7 @@ export function DockLayerPanel({ kind, size, grade, style, pinned, onPin, remova
         <NumInput boxed boxWidth={84} testid="dock-depth" ariaLabel="Depth" value={size.depth} min={1} max={MAX_DIM} step={DOCK_STEPS.depth} onCommit={size.onDepth} />
       </Field>
       <Field gutter={DOCK_GUTTER_W} oneLine label="Length (ft)">
-        <span style={ROW6}>
-          <NumInput boxed boxWidth={84} testid="dock-length" ariaLabel="Length" value={size.length} min={1} max={size.maxLength} step={DOCK_STEPS.length} onCommit={size.onLength} />
-          {size.isFull
-            ? <span data-testid="dock-full-wall" style={muted}>Full wall</span>
-            : <button type="button" data-testid="dock-full-wall-link" style={{ ...muted, padding: 0, border: "none", background: "transparent", cursor: "pointer", fontFamily: "inherit", color: "var(--accent-text, var(--accent))", textDecoration: "underline", textUnderlineOffset: 2 }} onClick={size.onFullWall}>Full wall</button>}
-        </span>
+        <NumInput boxed boxWidth={84} testid="dock-length" ariaLabel="Length" keepBelowMin value={size.length} min={1} max={MAX_DIM} step={DOCK_STEPS.length} onCommit={size.onLength} />
       </Field>
       <Field gutter={DOCK_GUTTER_W} oneLine label="Area"><span data-testid="dock-area" style={{ fontSize: FONT_SIZE.control, color: "var(--text-primary)", fontVariantNumeric: TABULAR_NUMS }}>{f0(size.area)} SF</span></Field>
       {size.extra}

@@ -406,7 +406,7 @@ describe("source guard — the anchor reaches every layout site", () => {
     expect(PLANNER).toMatch(/alongLen: fit\.len, alongAnchor: fit\.anchor, alongOff: fit\.off/);
   });
   it("clearing a zone's length clears its anchor too", () => {
-    expect(PLANNER).toMatch(/alongLen: _drop, alongAnchor: _dropA, alongOff: _dropO/);
+    expect(MODEL).toMatch(/alongLen: _dropped, alongAnchor: _dropA, alongOff: _dropO, alongPast: _dropP/);
   });
   it("the truck court is no longer excluded from pinning (it shared the defect)", () => {
     expect(PLANNER).not.toMatch(/resized\.truckCourt \? null : resized(ZoneAlongLen|AlongLen)/);

@@ -12,6 +12,8 @@
  * Pure (no React, no DOM): world feet in, world feet out.
  */
 import { edgeAbutsPaving } from "./parking.js";
+import { STALL_FIT_EPS } from "./stallFit.js";
+export { STALL_FIT_EPS };
 import { classDefaultRadius, classReturnRadius, roadClassOf } from "./roadClasses.js";
 import { roadCenterline } from "./roadGeometry.js";
 import { trimPolylineEnds, roundaboutNodes, roundaboutGeometry, roundaboutDiameterFor, legTrimFor, roundaboutArea } from "./roundabout.js";
@@ -84,8 +86,8 @@ export function carStalls(w, h, s) {
   // Degenerate-config guard: a 0 stall-depth+aisle (mod) or 0 stall-width (pitch) makes
   // mods/perRow Infinity → an unbounded band loop that hard-freezes the tab. Bail to empty.
   if (!(mod > 0) || !(pitch > 0)) return { count: 0, bands: [], aisles: [], pitch: pitch > 0 ? pitch : 0, rowDepth, angle: ang };
-  const perRow = Math.max(0, Math.floor((w - slantDx) / pitch));
-  const mods = Math.max(0, Math.floor(h / mod));
+  const perRow = Math.max(0, Math.floor((w - slantDx + STALL_FIT_EPS) / pitch));
+  const mods = Math.max(0, Math.floor((h + STALL_FIT_EPS) / mod));
   /* How the aisles connect (`s.connect`; lib/parkingConnect.js): end drives, cross aisles, back-out spaces, planted corners. Absent ⇒ null, the layouts below as ever. */
   const joined = (bands, aisles, islands, extra) => {
     if (!s.connect || ang !== 90 || !(perRow > 0) || !bands.length) return null;
@@ -110,7 +112,7 @@ export function carStalls(w, h, s) {
     count += perRow * 2;
   }
   const used = mods * mod, left = h - used;
-  if (left >= rowDepth && perRow > 0) {
+  if (left >= rowDepth - STALL_FIT_EPS && perRow > 0) {
     bands.push({ y: used, depth: rowDepth, n: perRow, pitch, slantDx, dir: 1 });
     count += perRow;
   }
@@ -146,7 +148,7 @@ export function trailerStalls(w, h, s) {
   // B2671XXX (2026-12-29) — `colPhase`: where this row's first stall starts along its length. A row that touches another trailer row takes its stall
   // lines from the row it touches (lib/trailerAlign.js stamps it), so the lines meet at the shared edge. Absent / 0 = from the row's own left end, as ever.
   const ph = tw > 0 && Number.isFinite(+s.colPhase) && +s.colPhase > 0 && +s.colPhase < tw ? +s.colPhase : 0;
-  const perRow = tw > 0 ? Math.max(0, Math.floor((w - ph) / tw)) : 0;
+  const perRow = tw > 0 ? Math.max(0, Math.floor((w - ph + STALL_FIT_EPS) / tw)) : 0;
   // Single striped row (e.g. trailer parking flush against a wall): one band
   // filling the strip depth, columns every tw.
   if (s.single) {
@@ -158,7 +160,7 @@ export function trailerStalls(w, h, s) {
   // per band does not depend on depth. Absent / fewer than two entries ⇒ the uniform path below, untouched.
   const rd = Array.isArray(s.trailerRowDepths) ? s.trailerRowDepths.map(Number).filter((d) => Number.isFinite(d) && d > 0) : [];
   if (rd.length >= 2) {
-    const EPS = 1e-6;
+    const EPS = STALL_FIT_EPS;
     const bandsV = [], aislesV = [];
     let y = 0, countV = 0;
     for (let i = 0; i < rd.length; i++) {
@@ -183,7 +185,7 @@ export function trailerStalls(w, h, s) {
   const mod = tl * 2 + ai;
   // Same freeze guard as carStalls: 0 trailer-length + 0 aisle would loop forever.
   if (!(mod > 0)) return { count: 0, bands: [], aisles: [], cols: perRow, tw, tl, x0: ph };
-  const mods = Math.max(0, Math.floor(h / mod));
+  const mods = Math.max(0, Math.floor((h + STALL_FIT_EPS) / mod));
   let count = 0;
   const bands = [], aisles = [];
   for (let i = 0; i < mods; i++) {
@@ -194,7 +196,7 @@ export function trailerStalls(w, h, s) {
     count += perRow * 2;
   }
   const used = mods * mod, left = h - used;
-  if (left >= tl && perRow > 0) {
+  if (left >= tl - STALL_FIT_EPS && perRow > 0) {
     bands.push({ y: used, depth: tl, n: perRow });
     count += perRow;
   }

@@ -4,7 +4,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  dockLayerTitleWord, dockLayerPosition, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull, DOCK_STEPS, REMOVED_COPY,
+  dockLayerTitleWord, dockLayerPosition, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, DOCK_STEPS, REMOVED_COPY,
 } from "../src/workspaces/site-planner/lib/dockLayerPanel.js";
 import { plannerSource } from "./helpers/plannerSource.js";
 
@@ -75,10 +75,6 @@ describe("slope band notice — kept as typed, said once", () => {
 });
 
 describe("length + steps", () => {
-  it("full wall within half a foot", () => {
-    expect(lengthIsFull(1489, 1489)).toBe(true);
-    expect(lengthIsFull(1479, 1489)).toBe(false);
-  });
   it("owner-specified steps", () => {
     expect(DOCK_STEPS).toEqual({ depth: 5, length: 10, elevation: 0.5, slope: 0.1, weight: 1, opacity: 10 });
   });

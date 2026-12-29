@@ -5,9 +5,9 @@
 import { freeParkStack, relayoutFreeStack } from "./parking.js";
 import { bondedChildRot } from "./siteModel.js";
 import { rot2, CURB, isCenterlineRoad } from "./siteGeometry.js";
-import { dogEarGeom, dogEarSize, sidewalkSpanForBumps, wallStripBoxFor, isFlushWallLayer, inboardReach, wallKidBox, wallKidAlong, hostAxisExtents, ownExtents, bumpsOfHost, sideParkAlongRun, hasWallExtent, extentFieldsFor, flushKidBoxFor, sideParkStack, repackAllFlushLayers } from "./dogEar.js";
+import { dogEarGeom, dogEarSize, sidewalkSpanForBumps, wallStripBoxFor, isFlushWallLayer, inboardReach, wallKidBox, wallKidAlong, hostAxisExtents, ownExtents, bumpsOfHost, sideParkAlongRun, hasWallExtent, extentFieldsFor, wallExtentAfter, flushKidBoxFor, sideParkStack, repackAllFlushLayers } from "./dogEar.js";
 import { dockSidesFor, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, layoutZoneByKind, usableCourtSpan, anchoredAlongSpan, boxExtentAlong, resizedZoneAlongFit, withDockAxis, spanPastWall } from "./dockZones.js";
-import { clampTrailerRows, trailerSpec, trailerCfg, storedRowDepths, applyZonePatch } from "./wallRows.js";
+import { clampTrailerRows, trailerSpec, trailerCfg, storedRowDepths, applyZonePatch, layerExtentPatch } from "./wallRows.js";
 import { dockSegExtent } from "./footprintEdit.js";
 import { centroid } from "./planRenderHelpers.jsx";
 import { uid } from "./plannerConstants.js";
@@ -184,7 +184,7 @@ export const courtBumpOpts = (arr, b, side) => {
   // wall span, reusing the same B492 clear-span mechanism the corner bump-outs use.
   if (b.footEdit) { const seg = dockSegExtent(b, side); if (seg) { insStart = Math.max(insStart, seg.startF); insEnd = Math.max(insEnd, seg.L - seg.endF); } }
   const { along: usable, shift } = usableCourtSpan(full, insStart, insEnd);
-  const court = findCourtIn(arr, b, side);
+  const court = findCourtIn(arr, b, side) || findHeadIn(arr, b, side);   // with the court binned, the layer now against the wall keeps ITS length
   // NEW-1 — the court's own length is ANCHORED too: shorten it from one end and that end is the
   // one that moves. Its clamp window is the CLEAR FACE (not the whole wall), so an anchored court
   // can never slide onto a corner bump-out. With no anchor stored this is byte-identical to the
@@ -202,6 +202,28 @@ export const courtBumpOpts = (arr, b, side) => {
 // The along-wall frame a dock wall's layers are measured in (wallRows.js extent helpers): the court's resolved span
 // (what a plain layer tracks), its centre shift, and the whole wall.
 export const wallExtentCtx = (arr, b, side) => { const o = courtBumpOpts(arr, b, side); return { chainAlong: o.along, chainShift: o.alongShift, fullAlong: (side === "top" || side === "bottom") ? b.w : b.h }; };
+
+/* Owner 2026-12-29 ("we don't need to have a largest allowed") — the ONE answer to "this layer is now `len` feet long", for every
+ * layer on every wall. The length is taken as typed, longer or shorter than the wall; the end (or centre) the layer is held from
+ * stays put; typing the length it would have by default puts it back on tracking its court / wall. */
+export const setDockLayerLengthIn = (arr, z, b, side, len, settings) => {
+  const isHead = (findHeadIn(arr, b, side) || {}).id === z.id;
+  let ctx = wallExtentCtx(arr, b, side);
+  // The court itself is measured against the clear face between the corner bump-outs, which is also the window it is clamped to.
+  if (isHead) { const o = courtBumpOpts(arr, b, side); ctx = { ...ctx, chainAlong: o.faceAlong, chainShift: o.faceShift, limitAlong: o.faceAlong, limitShift: o.faceShift }; }
+  return relayoutSideIn(arr.map((x) => (x.id === z.id ? applyZonePatch(x, layerExtentPatch(x, { len }, ctx)) : x)), b, side, settings);
+};
+export const setWallKidLengthIn = (arr, kid, b, side, len) => {
+  const bumps = bumpsOfHost(arr, b), span = sidewalkSpanForBumps(b, side, bumps);
+  return relayoutWallKids(arr.map((x) => {
+    if (x.id !== kid.id) return x;
+    const keys = extentFieldsFor(wallExtentAfter(wallKidAlong(b, side, x), { len }, span), span, { beyond: true });
+    const next = applyZonePatch({ ...x, ...(x.sidewalkSide ? null : { stackSide: side }) }, keys);
+    if (isWallStrip(next)) return next;                        // a walk / buffer is laid by the relayout from its keys
+    const box = flushKidBoxFor(b, side, bumps, next), off = rot2(box.lx, box.ly, b.rot);   // a road / trailer row with no keys is not
+    return { ...next, ...ownExtents(hostAxisExtents(b, next).cross, box.dimBX, box.dimBY), cx: b.cx + off.x, cy: b.cy + off.y };
+  }), b);
+};
 
 /* ---- Generic outward-stack chain (B495). The dock sequence (court → trailer → buffer) plus any
    menu-appended layers (landscape buffer / road) form ONE linked list rooted at the wall, bonded
@@ -501,7 +523,7 @@ export const refitChildrenIn = (a, buildingId, nb, kids, opts = {}, settings) =>
       const wside = swSideOn(host, resized);
       const was = wallKidAlong(host, wside, resized), now = wallKidAlong(host, wside, { ...resized, cx: nb.cx, cy: nb.cy, w: nb.w, h: nb.h });
       if (Math.abs(was.run - now.run) > 0.5) {
-        const keys = extentFieldsFor({ run: now.run, alongShift: now.alongShift }, sidewalkSpanForBumps(host, wside, bumpsOfHost(next, host)));
+        const keys = extentFieldsFor({ run: now.run, alongShift: now.alongShift }, sidewalkSpanForBumps(host, wside, bumpsOfHost(next, host)), { beyond: true });
         next = next.map((x) => (x.id === resized.id ? applyZonePatch(x, keys) : x));
       }
     }
@@ -738,6 +760,7 @@ export const rampsOnHost = (arr, b) => arr.filter((x) => x.type === "driveInRamp
 // from the kid's position (so legacy / untagged strips are still recognised).
 export const sideOfKid = (b, kid) => {
   if (kid.sidewalkSide) return kid.sidewalkSide;
+  if (kid.alongPast && SIDE_N[kid.stackSide]) return kid.stackSide;   // past the corner its centre no longer names its wall
   const c = kid.points ? centroid(kid.points) : { x: kid.cx, y: kid.cy };
   const l = rot2(c.x - b.cx, c.y - b.cy, -b.rot);
   const outX = Math.abs(l.x) - b.w / 2, outY = Math.abs(l.y) - b.h / 2;

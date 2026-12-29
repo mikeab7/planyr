@@ -396,11 +396,11 @@ import { scaledPatch } from "./lib/overlayPanelModel.js";
 import { cropClipShapeScreen, cropEditBlock, normalizeCropShape, recropForRaster, withCropOff } from "../../shared/overlay/overlayCrop.js";
 import { isAerialVisible, withAerialVisible, wantBasemapSrc } from "./lib/aerialVisibility.js";
 import { DOCK_ZONES, MAX_DOCK_ZONES, ZONE_CATALOG, zoneDepthDefaults, catalogDepthDefault, dockSidesFor, footprintDepth, footprintLength, footprintAxes, strandedZoneIds, pruneStrandedZones, healDockAxes, dockSideCompassLabel } from "./lib/dockZones.js";
-import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, detachBeyondRemovedWallCourts, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
+import { resyncBondedRot, WALL_KID_TYPES, SIDEWALK_W, OPP_TRAILER_W, SIDE_N, makeStrip, makeDogEar, SIDE_PARK_ANGLE, isSideParkPad, findCourtIn, findZoneIn, stackCountIn, zoneIndexOf, isDockLayerEl, zoneSideOf, zoneDepthOfIn, courtBumpOpts, wallExtentCtx, dockChainOnSide, relayoutSideIn, setDockLayerLengthIn, setWallKidLengthIn, ownedWallStrip, ownedFlushKid, relayoutAllSidesIn, killSetWithChildren, removeWithChildren, baseZone, makeCourtZoneIn, makeTrailerZoneIn, makeBufferZoneIn, makeChainZoneIn, buildNextZoneIn, sideOuterPerp, wallOutermostExtent, refitChildrenIn, isWallStrip, sidewalkFullRunPatch, isWallTrailer, isWallCourt, detachBeyondRemovedWallCourts, relayoutWallKids, relayoutBumpSidewalks, rampsOnHost, sideOfKid, swSideOn, outwardUnit } from "./lib/assemblyOps.js";
 import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
-import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull } from "./lib/dockLayerPanel.js";
+import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice } from "./lib/dockLayerPanel.js";
 import { pavingCarveOf, pavingOutlineOf } from "./lib/pavingCarve.js";
 import { allTurns, turnConflicts, endIsOpen, defaultTurn, turnAtPoint, clampTurnD, isTruckCourt, turnsOf, courtFrame, turnGeometry, courtTurnArea, turnMoveDotDy, TURN_HANDLES_MIN_PX, TURN_CLEAR_FT } from "./lib/truckTurn.js";
 import { wallRowPlan, KIND_LABEL, clampTrailerRows, trailerSpec, applyZonePatch, trailerPatchRows, trailerPatchRowDepth, trailerPatchAisle, zdAfterRowDepth, bumpEnds, areaWithBumps, planDockPieceRemoval, applyDockPieceRemoval, planTrailerRowAdd, inheritExtentFields } from "./lib/wallRows.js";
@@ -11078,7 +11078,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             cfg: { trailerW: settings.trailerW || OPP_TRAILER_W, trailerL: depth, trailerAisle: 0, single: true } }
         : { id: uid(), type: c.elType, cx: b.cx + off.x + shiftOff.x, cy: b.cy + off.y + shiftOff.y, w: isH ? along : depth, h: isH ? depth : along, rot: ((b.rot % 360) + 360) % 360, attachedTo: b.id, stackSide: side, ...(c.tag || {}), ...(key === "court" ? { wallCourt: true } : {}) };
       if (key === "road") { z.travelW = catalogDepthDefault("road", settings); z.curb = (+settings.roadCurb || CURB); }
-      const keys = extentFieldsFor(ext, span);
+      const keys = extentFieldsFor(ext, span, { beyond: true });
       Object.keys(keys).forEach((k) => { if (keys[k] !== undefined) z[k] = keys[k]; });
       return key === "court" ? repackFlushBeyond([...a, z], b, side) : [...a, z];
     });
@@ -11093,17 +11093,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     pushHistory();
     setEls((a) => relayoutSide(a.map((x) => (x.id === z.id ? { ...x, zd: nd } : x)), b, side));
   };
-  const setDockLayerLength = (z, b, side, newLen) => {
-    const nl = newLen == null ? null : Math.max(1, Math.round(newLen));
-    pushHistory();
-    setEls((a) => relayoutSide(a.map((x) => (x.id !== z.id ? x : nl == null ? (() => { const { alongLen: _drop, alongAnchor: _dropA, alongOff: _dropO, ...rest } = x; return rest; })() : { ...x, alongLen: nl })), b, side));
+  // The length of ANY layer on a wall, as typed: no largest allowed (owner 2026-12-29). lib/assemblyOps.js owns the rule.
+  const setDockLayerLength = (z, b, side, n) => { pushHistory(); setEls((a) => setDockLayerLengthIn(a, z, b, side, n, settings)); };
+  const setWallKidLength = (el, n) => {
+    const b = el.attachedTo ? els.find((x) => x.id === el.attachedTo && x.type === "building" && !x.points) : null;
+    if (!b || !(ownedWallStrip(el, b) || ownedFlushKid(el, b))) return false;
+    pushHistory(); setEls((a) => setWallKidLengthIn(a, el, b, sideOfKid(b, el), n));
+    return true;
   };
   // The depth shown for zone index `i` (first dock side that has it).
   const zoneDepthShown = (b, i) => { const { dockSides } = dockSidesOf(b); for (const s of dockSides) { const z = findZoneIn(els, b, s, i); if (z) return Math.round(zoneDepthOf(z, b, s, i)); } return Math.round(zoneDepthDefaults(settings)[i]); };
-  /* NEW-1 — the length rules (kept from the old inline edit, now `setDockLayerLength` above): a typed length keeps the current
-   * anchor (never silently re-centres), relayoutSide clamps it to the wall but never resets it, and `null` clears the override AND
-   * its anchor (intent withdrawn is intent gone). The truck court's own length is editable now (it was read-only, B1749154); its
-   * clamp window stays the CLEAR bump-out face (courtBumpOpts), so a typed length can never re-overlap a corner bump-out. */
   // Per-side "+" used by the on-canvas add nodes — adds that side's next zone, stack-compatible.
   const addZoneOnSide = (b, side) => {
     pushHistory();
@@ -11271,6 +11270,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     }), b));  // NEW-3 — the side parking re-flushes against the strip's NEW thickness (derived, not shifted)
   };
   const setSidewalkLength = (el, newRun) => {
+    if (setWallKidLength(el, newRun)) return;
     const isH = swThickIsH(el);
     pushHistory();
     setEls((a) => a.map((x) => x.id === el.id ? { ...x, ...(isH ? { w: Math.max(1, newRun) } : { h: Math.max(1, newRun) }) } : x));
@@ -19664,6 +19664,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     }));
   };
   const setRoadLength = (el, len) => {
+    if (!isCenterlineRoad(el) && el.attachedTo) {   // a road on a wall keeps its length through every later relayout, like the other layers
+      const b = els.find((x) => x.id === el.attachedTo && x.type === "building" && !x.points), side = b && zoneSideOf(els, el);
+      if (b && side && el.noFit) { setDockLayerLength(el, b, side, len); return; }
+      if (setWallKidLength(el, len)) return;
+    }
     pushHistory();
     const L = Math.max(1, len);
     if (isCenterlineRoad(el)) {
@@ -25234,13 +25239,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const chain = isChainTrailer(selEl);
                     const b = chain ? els.find((x) => x.id === selEl.attachedTo && !x.points) : null;
                     const side = b ? zoneSideOf(els, selEl) : null;
-                    const along = side === "top" || side === "bottom";
                     // A trailer zone is laid out with w = length along the wall on EVERY side (dockZones.layoutZoneByKind turns it
                     // +90° on a side wall), so its length is always w; reading h on a side wall showed the stall depth (live 2026-12-16).
                     const curLen = Math.round(selEl.w);
-                    const faceLen = chain && b && side ? Math.round(courtBumpOpts(els, b, side).faceAlong) : curLen;
-                    const courtLen = (() => { const c = chain && b && side ? findCourtIn(els, b, side) : null; return c ? Math.round(along ? c.w : c.h) : faceLen; })();
-                    const i = chain ? zoneIndexOf(selEl) : -1;
                     const chainEls = chain && b && side ? dockChainOnSide(els, b, side) : [];
                     const chainOrSelf = chainEls.some((z) => z.id === selEl.id) ? chainEls : [selEl];
                     const removal = chain ? dockRemovalPlan({
@@ -25270,10 +25271,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         setback={setbackProps(selEl)}
                         overall={{
                           length: curLen,
-                          maxLength: chain ? (i === 1 && !selEl.alongPast ? faceLen : undefined) : undefined,
-                          onLength: (n) => (chain ? (b && side ? setDockLayerLength(selEl, b, side, n) : null) : resizeSelEl({ w: n })),
-                          isFull: chain && b && side ? lengthIsFull(curLen, faceLen) : null,
-                          onFullWall: () => { if (chain && b && side) setDockLayerLength(selEl, b, side, Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
+                          onLength: (n) => (chain ? (b && side ? setDockLayerLength(selEl, b, side, n) : null) : setWallKidLength(selEl, n) || resizeSelEl({ w: n })),
                           rotation: selEl.attachedTo ? null : {
                             value: selEl.rot || 0, disabled: !!selEl.locked,
                             onCommit: (deg) => rotateSelTo(deg), onStep: (d) => rotateSelTo(normalizeDeg((selEl.rot || 0) + d)),
@@ -25328,9 +25326,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const i = zoneIndexOf(selEl);
                     const along = side === "top" || side === "bottom";
                     const curLen = Math.round(along ? selEl.w : selEl.h);
-                    const faceLen = b && side ? Math.round(courtBumpOpts(els, b, side).faceAlong) : curLen;
-                    const wallLen = b && side ? Math.round(along ? b.w : b.h) : curLen;
-                    const courtLen = (() => { const c = b && side ? findCourtIn(els, b, side) : null; return c ? Math.round(along ? c.w : c.h) : faceLen; })();
                     const wordLower = dockLayerTitleWord(i).toLowerCase();
                     const chain = (b && side ? dockChainOnSide(els, b, side) : []);
                     const chainOrSelf = chain.some((z) => z.id === selEl.id) ? chain : [selEl];
@@ -25355,10 +25350,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         size={{
                           depth: b && side ? Math.round(zoneDepthOf(selEl, b, side, i)) : zoneDepthShown(selEl, i),
                           onDepth: (n2) => (b && side ? setDockLayerDepth(selEl, b, side, n2) : null),
-                          length: curLen, maxLength: selEl.alongPast ? undefined : (i === 0 ? faceLen : wallLen),   // a length DRAGGED past the corner (alongPast) is kept as dragged: no "Largest allowed" warning
-                          isFull: lengthIsFull(curLen, faceLen),
+                          length: curLen,
                           onLength: (n2) => (b && side ? setDockLayerLength(selEl, b, side, n2) : null),
-                          onFullWall: () => { if (b && side) setDockLayerLength(selEl, b, side, i === 0 || Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
                           area: selEl.w * selEl.h - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area + courtTurnArea(selEl, els),   // paving stops at a bump-out it reaches over; a truck turn adds its new paving
                           extra: isTruckCourt(selEl) ? (
                             <TruckTurnFields turns={Array.isArray(selEl.turns) ? selEl.turns : []} canAdd={!selEl.locked && [-1, 1].some((end) => endIsOpen(selEl, end, els, settings))}
@@ -25395,8 +25388,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     );
                   })() : (selEl.type === "sidewalk" || selEl.type === "landscape") && selEl.attachedTo ? (
                     <>
-                      <Field label="Width (ft)"><NumInput style={numInput} value={Math.round(swThick(selEl))} min={1} onCommit={(n) => setSidewalkWidth(selEl, n)} /></Field>
-                      <Field label="Length (ft)"><NumInput style={numInput} value={Math.round(swRun(selEl))} min={1} onCommit={(n) => setSidewalkLength(selEl, n)} /></Field>
+                      <Field label="Width (ft)"><NumInput style={numInput} ariaLabel="Width" keepBelowMin value={Math.round(swThick(selEl))} min={1} onCommit={(n) => setSidewalkWidth(selEl, n)} /></Field>
+                      <Field label="Length (ft)"><NumInput style={numInput} ariaLabel="Length" keepBelowMin value={Math.round(swRun(selEl))} min={1} max={MAX_DIM} onCommit={(n) => setSidewalkLength(selEl, n)} /></Field>
                     </>
                   ) : isBuilding(selEl) ? (() => {
                     // NEW-1..NEW-8 (Building panel rethink) — the approved layout, top to bottom:
@@ -25438,13 +25431,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   })() : (
                     <>
                       <StdSubLabel section="size">Size & position</StdSubLabel>
-                      <Field label="Width (ft)"><NumInput boxed fill ariaLabel="Width" value={Math.round(selEl.w)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={(n) => resizeSelEl({ w: n })} /></Field>
+                      <Field label="Width (ft)"><NumInput boxed fill ariaLabel="Width" keepBelowMin value={Math.round(selEl.w)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={(n) => resizeSelEl({ w: n })} /></Field>
                       {/* B1818256 — reverts B1805808: the owner types Depth by number regularly (truck
                           apron/backup depth to a design standard like a WB-67 turning template) and
                           essentially never types Width by number, the opposite of B1805808's guess.
                           Depth is an ordinary editable NumInput again, matching Width, for both the
                           freestanding Paving/Drive element and the auto-generated split-parking aisle. */}
-                      <Field label={selEl.type === "pond" ? "Length (ft)" : "Depth (ft)"}><NumInput boxed fill ariaLabel={selEl.type === "pond" ? "Length" : "Depth"} value={Math.round(selEl.h)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={(n) => resizeSelEl({ h: n })} /></Field>
+                      <Field label={selEl.type === "pond" ? "Length (ft)" : "Depth (ft)"}><NumInput boxed fill ariaLabel={selEl.type === "pond" ? "Length" : "Depth"} keepBelowMin value={Math.round(selEl.h)} min={1} max={MAX_DIM} step={1} coarse={10} onCommit={(n) => resizeSelEl({ h: n })} /></Field>
                     </>
                   )}
                   {/* B1790016 NEW-1 — car parking ("parking") now carries its own Rotation row inside
