@@ -2,7 +2,7 @@
  * little off square that planted half a double row and swung a drive round the outside of it). The two lots are his, by their points; the third is a turned copy. */
 import { describe, it, expect } from "vitest";
 import { carStalls } from "../src/workspaces/site-planner/lib/siteGeometry.js";
-import { stallFieldLayout, roadTrimOf } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
+import { ringMinusTrim, stallFieldLayout, roadTrimOf } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
 import { lotShapeOf, rowLines, idleEdges, toWorld, withLotShape } from "../src/workspaces/site-planner/lib/lotShape.js";
 import { reshaped } from "../src/workspaces/site-planner/lib/lotReshape.js";
 import { distToSegment, pointInRing, ringArea } from "../src/workspaces/site-planner/lib/ringMath.js";
@@ -43,6 +43,10 @@ describe("a small drag is a small change", () => {
 });
 
 describe("what it lays", () => {
+  it("the curb band outside a row's own face stays (the lawn beyond the drive ends at the lot's rectangle)", () => {
+    const { trim } = layOf(PIII(0)), band = ringMinusTrim(P([[0, 320], [683, 320], [683, 320.5], [0, 320.5]]), trim);
+    expect(band.reduce((t, r) => t + Math.abs(ringArea(r)), 0)).toBeGreaterThan(0.5 * 500);
+  });
   const cases = [["PII", PII(0), []], ["PII corner in", PII(0), [[5, 0, -18]]], ["PII corner far in", PII(0), [[5, 0, -50]]], ["PII middle in", PII(0), [[4, 0, -30]]], ["PII corner out", PII(0), [[5, 0, 8]]], ["PIII", PIII(0), []], ["PIII corner in", PIII(0), [[5, 0, -10]]], ["PIII slant in", PIII(0), [[3, -20, -20]]]];
   for (const [name, lot, ch] of cases) it(`${name}: no planted strip along a row, no scrap, every stall whole inside the outline`, () => {
     const { lot: now, count } = move(lot, ch), { lay, trim } = layOf(now), shape = lotShapeOf(now);

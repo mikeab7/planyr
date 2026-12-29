@@ -515,7 +515,7 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings, entries)
   const raw = union(keepOuts.flatMap((k) => k.paths)), open0 = clean(minus(rectP, raw));
   const bends = softCornerCaps(open0.filter((q) => ClipperLib.Clipper.Orientation(q)).map(fromPath), () => true, (turn) => (turn < EASY_BEND ? Math.min(EASY_BEND_R, EASY_BEND_CUT / (1 / Math.cos(turn / 2) - 1)) : 0));
   const bufferPaths = bends.length ? union(raw, bends) : raw, ground = clean(minus(rectP, bufferPaths)), openRings = ground.map(fromPath);
-  const at = (extra, bandFrom, gaps = [], draft = true) => layTrim({ draft, gaps, lay, el, w, h, roadIds, rectP, bufferPaths: extra ? union(bufferPaths, extra) : bufferPaths, bandFrom: bandFrom || bufferPaths, touched: extra ? touching(lay, extra, touched) : touched, closed, shape, openings, entries, ground });
+  const at = (extra, bandFrom, gaps = [], draft = true) => layTrim({ draft, gaps, lay, el, w, h, roadIds, rectP, bufferPaths: extra ? union(bufferPaths, meet(extra, rectP)) : bufferPaths, bandFrom: bandFrom || bufferPaths, touched: extra ? touching(lay, extra, touched) : touched, closed, shape, openings, entries, ground });
   const sides = freeEnds(shape, w, h);
   const total = lay.cells.filter((c) => !c.island).length, stalls = (r) => total - r.removed.length + (r.restored || []).length;
   /* Planted ground with no stall on it counts against a way (WASTE_SQFT of it is worth one stall), so a drive that leaves a row-long strip in the middle of the lot loses
