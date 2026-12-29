@@ -21,15 +21,14 @@ import { turnPavingArea, trailerStallsUnderTurns } from "./truckTurn.js";
 import { dissolvedParcelSqft } from "./polyClip.js";
 import { detentionStorage } from "./pondGeom.js";
 import { DOGEAR_W, DOGEAR_D } from "./dogEar.js";
-import { driveJunctionsOf } from "./roadJunctions.js";
+import { roadShapesOf } from "./driveEntry.js";
 import { fieldInsidesOf, effectiveStallCount, isRectParking } from "./parkingApproach.js";
 import { isRectStallField, rowRingOf } from "./parkingRoadTrim.js";
 import { elHidden } from "./contentVisibility.js";
 import { isParkAisle } from "./parkAisle.js";
 import {
   SQFT_PER_ACRE, polyArea, ringOf, carStalls, roadStripRing, trailerStalls, estStalls, estTrailers,
-  curbAreaOf, isCenterlineRoad, roadImperviousArea, roadJunctionVerticesOf, roundaboutsForSite,
-} from "./siteGeometry.js";
+  curbAreaOf, isCenterlineRoad, roadImperviousArea, roadJunctionVerticesOf, } from "./siteGeometry.js";
 
 /**
  * @param {Array} elements   the full drawn-element model (`els`) — buildings, paving, parking,
@@ -51,7 +50,7 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
   // (elements, parcels, parcelOverlapPairs, settings) and nothing else. See lib/siteGeometry.js.
   const junctionVerts = roadJunctionVerticesOf(els);
   const sharpFor = (el) => (el && el.id != null ? junctionVerts.get(el.id) : undefined);
-  const roundabouts = roundaboutsForSite(els, settings);
+  const roundabouts = roadShapesOf(els, settings);
   const roundTrim = (el) => (el && roundabouts.trims.get(el.id)) || undefined;
   // A strip may override the global standards (e.g. a single-row trailer lot with its own cfg).
   const cfgOf = (el) => (el.cfg ? { ...settings, ...el.cfg } : settings);
@@ -62,9 +61,9 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
   const visibleRoads = els.filter((x) => isCenterlineRoad(x) && !x.attachedTo && !elHidden(settings && settings.hidden, x));
   const fieldInside = els.some((x) => isRectParking(x) && x.cfg && x.cfg.connect) || (visibleRoads.length && els.some((x) => isRectParking(x) || isRectStallField(x)))
     ? fieldInsidesOf({
-      els, settings, junctions: driveJunctionsOf(els, settings).filter((dj) => visibleRoads.some((r) => r.id === dj.sideId)), roads: visibleRoads,
+      els, settings, junctions: roundabouts.driveJunctions.filter((dj) => visibleRoads.some((r) => r.id === dj.sideId)), roads: visibleRoads,
       stripOf: (r) => roadStripRing(r, settings, sharpFor(r), roundTrim(r)), halfOf: (r) => Math.max(0, (+r.travelW || 0) / 2) + (Number.isFinite(r.curb) ? r.curb : 0.5), isHidden: () => false,
-      rowOf: (r) => rowRingOf(r, settings, sharpFor(r), roundTrim(r)),
+      rowOf: (r) => rowRingOf(r, settings, sharpFor(r), roundTrim(r)), trimOf: roundTrim,
     })
     : null;
 

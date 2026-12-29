@@ -7,7 +7,8 @@ import { weldCoverPolygon, rectEdges } from "./roadGeometry.js";
 import {
   roadNetworkStats, dissolveRingsSteps, clipPolylineOutside, clusterIds, regionEdgeSegments, rectOutlineCutSegments, polygonOutlineCutSegments,
 } from "./roadNetwork.js";
-import { teeJunctionsOf, driveJunctionsOf } from "./roadJunctions.js";
+import { teeJunctionsOf } from "./roadJunctions.js";
+import { roadShapesOf } from "./driveEntry.js";
 import { roadTapersOf, taperJointCover } from "./roadTaper.js";
 import { fieldInsidesOf } from "./parkingApproach.js";
 import { sliceLines } from "./parkStack.js";
@@ -15,7 +16,7 @@ import { rowRingOf, ringMinusTrim, fieldFrame } from "./parkingRoadTrim.js";
 import { junctionMouthCuts, stripeRunsNearOutline, trimPolylineOutsideRings, snapPieceEnd } from "./roadDeco.js";
 import { roadRowGeometry } from "./roadRowBand.js";
 import {
-  isCenterlineRoad, roadCurbWidth, roadStripRing, roadCurbLines, roadDenseCenterline, TEE_COINCIDE_FT, roadJunctionVerticesOf, roundaboutsForSite, driveJunctionCurbStripes, teeJunctionCurbStripes,
+  isCenterlineRoad, roadCurbWidth, roadStripRing, roadCurbLines, roadDenseCenterline, TEE_COINCIDE_FT, roadJunctionVerticesOf, driveJunctionCurbStripes, teeJunctionCurbStripes,
 } from "./siteGeometry.js";
 
 /* how far from a return's tangent point a straight stripe's end may lie and still be the one that return continues (the wedge's backing can clip a stripe ~20 ft short of an acute approach's tangent) */
@@ -122,7 +123,7 @@ export function* roadNetSteps(inp) {
   for (const r of roads) { strip.set(r.id, roadStripRing(r, settings, sharpFor(r), trimFor(r))); yield; }
   /* NEW-1 (road → parking) — what each car field does about the roads around it (lib/parkingApproach.js): the stalls a drive takes, a road through the field, a
    * drive running ALONG its aisle-mouth face. Decided once here (VIEW-INDEPENDENT-ONCE); `stallClips` / the outline cuts / the mouths below are read from it. */
-  const inside = fieldInsidesOf({ els, settings, junctions: driveJunctions.filter((dj) => byId.has(dj.sideId)), roads, stripOf: (r) => strip.get(r.id), halfOf: roadOuterHalf, isHidden: (T) => elHidden(hiddenGroups, T), rowOf: (r) => rowRingOf(r, settings, sharpFor(r), trimFor(r)) });
+  const inside = fieldInsidesOf({ els, settings, junctions: driveJunctions.filter((dj) => byId.has(dj.sideId)), roads, stripOf: (r) => strip.get(r.id), halfOf: roadOuterHalf, isHidden: (T) => elHidden(hiddenGroups, T), rowOf: (r) => rowRingOf(r, settings, sharpFor(r), trimFor(r)), trimOf: trimFor });
   // Extra pavement contributed by each junction, indexed by the road that owns the junction.
   const extra = new Map(roads.map((r) => [r.id, []]));
   // Stripe-only cutters: regions that must INTERRUPT a curb stripe without adding pavement. The one
@@ -408,10 +409,9 @@ export const driveSteps = (gen) => { for (;;) { const r = gen.next(); if (r.done
 export async function roadNetInputs(els, settings, tick = async () => {}) {
   const roadJunctionVerts = roadJunctionVerticesOf(els);
   const sharpFor = (el) => (el && el.id != null ? roadJunctionVerts.get(el.id) : undefined);
-  const teeJunctions = teeJunctionsOf(els, settings); await tick();
-  const driveJunctions = driveJunctionsOf(els, settings); await tick();
-  const weldJunctions = weldJunctionsOf(els);
-  const roundabouts = roundaboutsForSite(els, settings); await tick();
+  const roundabouts = roadShapesOf(els, settings), { driveJunctions } = roundabouts; await tick();
+  const teeJunctions = teeJunctionsOf(roundabouts.els, settings); await tick();   // measured on the lines the roads are drawn on (constraint #89 re-aims an end that enters a car lot)
+  const weldJunctions = weldJunctionsOf(roundabouts.els); await tick();
   return { els, settings, hiddenGroups: settings.hidden, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts };
 }
 

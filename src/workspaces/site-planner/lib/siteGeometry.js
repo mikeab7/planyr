@@ -17,7 +17,7 @@ import { roadCenterline } from "./roadGeometry.js";
 import { trimPolylineEnds, roundaboutNodes, roundaboutGeometry, roundaboutDiameterFor, legTrimFor, roundaboutArea } from "./roundabout.js";
 import { bufferPolyline, offsetPolyline, offsetPolylineMiterLimit } from "./metesAndBounds.js";
 import { roadSurfaceRing } from "./roadNetwork.js";
-import { entryEnd, unionRing } from "./driveEntry.js";
+import { entryEnds, entryStripRing, entryCurbLine } from "./driveEntryShape.js";
 import { roadTapersOf, taperedStripRing, taperedOffset } from "./roadTaper.js";
 import { imperviousCorrectionWidths } from "./roadCrossSection.js";
 import { ringArea } from "./ringMath.js";
@@ -281,7 +281,11 @@ export const roadDefaultRadius = (el, settings) => classDefaultRadius(roadClassO
  * road — the "the pavement math knows about it" half of the owner's condition. An undefined trim is
  * the byte-identical old behaviour, so a plan with no roundabout is untouched. */
 export const roadDenseCenterline = (el, settings, sharpAt, trim) => {
-  const dense = roadCenterline(el.pts, el.vtx, { defaultRadius: roadDefaultRadius(el, settings), sharpAt });
+  /* constraint #89 — an end that enters a car lot is re-aimed square to it (lib/driveEntry.js, derived, delivered on the same `trim` as the taper): the line runs through the
+     entry's own points, whose junction nodes are renumbered (`idx` = each point's stored index, -1 = none). */
+  const en = trim && trim.entry;
+  const sharp = en && sharpAt && sharpAt.size ? new Set(en.idx.flatMap((k, i) => (k >= 0 && sharpAt.has(k) ? [i] : []))) : sharpAt;
+  const dense = roadCenterline(en ? en.pts : el.pts, en ? en.vtx : el.vtx, { defaultRadius: roadDefaultRadius(el, settings), sharpAt: sharp });
   return trim && (trim.start > 0 || trim.end > 0) ? trimPolylineEnds(dense, trim.start || 0, trim.end || 0) : dense;
 };
 // The pavement+curb OUTER ring (closed polygon) — total width = travelW + a curb each side.
@@ -294,9 +298,9 @@ export const roadStripRing = (el, settings, sharpAt, trim) => {
   const width = Math.max(0, (+el.travelW || 0) + 2 * roadCurbWidth(el));
   /* NEW-1 (2026-11-10) — an end that meets a road of a different width narrows (or widens) into it: `trim.taper` is the derived
      plan (lib/roadTaper.js, delivered by `roundaboutsForSite` like the roundabout shortening). A road with none is byte-identical. */
-  if (el._entry) { const q = entryEnd(dense, el, roadCurbWidth(el)); if (q) return unionRing([[...q.left, ...q.right.slice().reverse()], roadSurfaceRing(q.body, width)]); }
-  const tapered = trim && trim.taper ? taperedStripRing(dense, width, trim.taper) : null;
-  return tapered || roadSurfaceRing(dense, width) || bufferPolyline(dense, width) || [];
+  const plain = (line, taper) => (taper ? taperedStripRing(line, width, taper) : null) || roadSurfaceRing(line, width) || bufferPolyline(line, width) || [];
+  const shaped = trim && trim.entry ? entryEnds(dense, trim.entry, Math.max(0, (+el.travelW || 0) / 2), roadCurbWidth(el)) : null;   // constraint #89 — the end(s) that enter a car lot
+  return (shaped && entryStripRing(shaped, (body) => plain(body, trim.taper))) || plain(dense, trim && trim.taper);
 };
 // The two inner curb lines = the centerline offset by ±travelW/2 (face-of-curb edges).
 // B1612608 — offsetPolylineMiterLimit (a true mitered join with a limit that bevels past it),
@@ -305,13 +309,11 @@ export const roadStripRing = (el, settings, sharpAt, trim) => {
 export const roadCurbLines = (el, settings, sharpAt, trim) => {
   const dense = roadDenseCenterline(el, settings, sharpAt, trim);
   const hw = Math.max(0, (+el.travelW || 0) / 2);
-  if (el._entry) {
-    const q = entryEnd(dense, el, 0);
-    if (q) { const o = (sg) => offsetPolylineMiterLimit(q.body.slice(1), sg * hw) || []; const a = [...q.left, ...o(1)], b = [...q.right, ...o(-1)]; return q.flip ? [b.reverse(), a.reverse()] : [a, b]; }
-  }
   const tp = trim && trim.taper;     // NEW-1 — the face-of-curb lines narrow with the pavement (lib/roadTaper.js)
-  const side = (sign) => (tp && taperedOffset(dense, tp, hw, sign, "travelHalf")) || offsetPolylineMiterLimit(dense, sign * hw);
-  return [side(1), side(-1)].filter(Boolean);
+  const plain = (line, sign) => (tp && taperedOffset(line, tp, hw, sign, "travelHalf")) || offsetPolylineMiterLimit(line, sign * hw);
+  const shaped = trim && trim.entry ? entryEnds(dense, trim.entry, hw, 0) : null;
+  const side = (sign) => (shaped ? entryCurbLine(shaped, sign, plain) : plain(dense, sign));
+  return [side(1), side(-1)].filter((l) => l && l.length);
 };
 
 /* NEW-1 — a road ending at a drive junction (a paving/parking pad edge) left its inner

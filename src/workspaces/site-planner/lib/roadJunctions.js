@@ -158,11 +158,17 @@ function skimGeometry({ junctionPt: J, edge, sideU, halfS, run, runNeg, runPos }
   return { R: 0, throatWidth: Math.hypot(b.x - a.x, b.y - a.y), corners: [], throughTangents: [a, b], sideTangents: [], returns: [], wedges: [], coverPolys: [], cover: [], throatMid: { x: J.x, y: J.y }, nTee: { x: edge.outN.x, y: edge.outN.y }, skim: true };
 }
 
+const entryAt = (entries, S, ei) => { const e = entries && entries.get(S.id); return (e && (ei === 0 ? e.s : e.e)) || null; };
+
 /* B955/NEW-1 — road → parking-drive / truck-court junctions for the clean-intersection render. Reads
  * el.driveTee when present (kind + any per-junction returnR/flare override survive); otherwise finds
  * the connect GEOMETRICALLY, the same way a road-to-road tee always has (B1703665 NEW-2 — see this
  * module's header). Returns [{ sideId, targetId, kind, geom }]. Pure over (els, settings). */
-export function driveJunctionsOf(planEls, settings) {
+/* `shape` (optional, constraint #89; lib/driveEntry.js `roadShapesOf` supplies it): `entries` = Map<roadId, { s?, e? }>, with `planEls` already carrying those roads'
+ * re-aimed points: that end meets the lot at the entry's own width and rounds each corner by the entry's own radius. `faceRuns(T, pt, dir)` = how far the lot's DRAWN edge
+ * runs each way from `pt` (a road-traced lot stops short of its rectangle), so no curb return is built past the lot's corner. */
+export function driveJunctionsOf(planEls, settings, shape) {
+  const entries = shape && shape.entries;
   const out = [];
   /* A split parking field takes a drive as the ONE field it reads as (lib/parkStack.js): the entrance, its curb returns and the stalls it takes are the unsplit
    * field's. `targetId` still names a real piece; `fieldId` names the joined field. */
@@ -181,7 +187,9 @@ export function driveJunctionsOf(planEls, settings) {
     const picks = [];
     for (const idx of ends) {
       let T = null, found = null, rec = null;
-      for (const r of records) {
+      const ent = entryAt(entries, S, idx);
+      if (ent && byId.has(ent.fieldId)) { T = byId.get(ent.fieldId); found = bestHitAgainst(S, T, idx); rec = records.find((r) => r.targetId === T.id) || null; }
+      if (!found) for (const r of records) {
         const cand = byId.get(r.targetId);
         const hit = cand ? bestHitAgainst(S, cand, idx) : null;
         if (hit && (!found || hit.hit.dist < found.hit.dist)) { found = hit; T = cand; rec = r; }
@@ -226,9 +234,9 @@ export function driveJunctionsOf(planEls, settings) {
     const Rseed = storedReturnR > 0
       ? storedReturnR
       : (kind === "truckcourt" ? Math.max(Rclass, DRIVE_RETURN_SEED.truckcourt) : Rclass);
-    const ent = S._entry && S._entry.targetId === T.id && (S._entry.end === "s") === (ei === 0) ? S._entry : null;
-    const hS = ent ? ent.hwIn + roadCurbWidth(S) : roadOuterHalf(S);
     const flare = rec && rec.flare > 0 ? rec.flare : 0;
+    const en = entryAt(entries, S, ei), ent = en && en.fieldId === T.id ? en : null;
+    const hS = ent ? ent.hwIn + roadCurbWidth(S) : roadOuterHalf(S);
     const perpDepth = isPoly
       ? polygonDepthBehind(T.points, junctionPt, { x: -junctionEdge.outN.x, y: -junctionEdge.outN.y })
       : (junctionEdge.axis === "y" ? T.h : T.w);
@@ -245,6 +253,8 @@ export function driveJunctionsOf(planEls, settings) {
       ? polygonEdgeRunFrom(edges, junctionEdgeIdx, junctionPt, -1)
       : (junctionPt.x - junctionEdge.a.x) * junctionEdge.dir.x + (junctionPt.y - junctionEdge.a.y) * junctionEdge.dir.y;
     const obstacle = buildingRunLimit(els, junctionPt, junctionEdge.dir, junctionEdge.outN, Rseed);   // NEW-4 — never under a building
+    const drawn = shape && shape.faceRuns && !isPoly ? shape.faceRuns(T, junctionPt, junctionEdge.dir) : null;
+    if (drawn) { obstacle.pos = Math.min(obstacle.pos, drawn.pos); obstacle.neg = Math.min(obstacle.neg, drawn.neg); }
     const sideLenU = Math.hypot(sideDir.x, sideDir.y) || 1;
     const phiSin = Math.abs((sideDir.x / sideLenU) * junctionEdge.dir.y - (sideDir.y / sideLenU) * junctionEdge.dir.x);
     /* …or when the corner lies BEYOND THE DRIVE'S OWN FAR END (`hw / sin φ` > the run the drive has): a return built there is pavement past where the drive stops —
@@ -257,7 +267,7 @@ export function driveJunctionsOf(planEls, settings) {
     }) : teeGeometry({
       T: { x: junctionPt.x, y: junctionPt.y }, throughDir: junctionEdge.dir, sideDir,
       phT: 0, phS: hS,
-      R: Math.min(Rseed, Math.max(1, perpDepth)), RA: ent ? ent.RA : undefined, RB: ent ? ent.RB : undefined, flare, curbT: 0.5, curbS: roadCurbWidth(S),
+      R: Math.min(Rseed, Math.max(1, perpDepth)), ...(ent ? { RA: ent.RA, RB: ent.RB } : {}), flare: ent ? 0 : flare, curbT: 0.5, curbS: roadCurbWidth(S),
       throughAvailPos: Math.max(0, Math.min(edgeRunPos, obstacle.pos)),
       throughAvailNeg: Math.max(0, Math.min(edgeRunNeg, obstacle.neg)),
       sideAvail: Math.max(0, sideRun.dist - insideRunFt),

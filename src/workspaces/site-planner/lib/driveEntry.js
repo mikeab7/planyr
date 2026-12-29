@@ -1,192 +1,268 @@
-/* PROTOTYPE (mockup only, never merged): how a road ENTERS a car lot, the way a civil dimension plan draws it.
- * deriveEntries(els, settings, mode) returns els with each road that ends on a car field re-shaped at that end; nothing is stored in the app. */
-import { driveJunctionsOf } from "./roadJunctions.js";
-import { rectFrame, stallLayoutOf, aislesOf } from "./parkingApproach.js";
+/* lib/driveEntry.js — HOW A ROAD ENTERS A CAR LOT (constraint #89; owner 2026-12-21/29, Goose Creek: "its throat is bigger than even the drive islands, which obviously
+ * doesn't make a ton of sense … it needs to account for all the angles that it could come in at, and different drive aisle widths"; "it just doesn't look smooth"; "you zoom
+ * into its attachment at the parking, it doesn't make any sense").
+ *
+ * The rule, read off a real civil set (Grand Port, sheet C-12): the road bends OUTSIDE the lot, arrives square to it, and narrows to the width of the lot's aisle inside
+ * that turn. What it lines up with decides where the opening sits:
+ *   · a drive that already runs across the lot there (the loop along its end, a cross aisle) → the opening carries that drive straight on;
+ *   · the lot's end, where the aisles open → the nearest aisle, or the end drive when there is room to round both corners;
+ *   · a row of stalls → whole stalls give way, with an island each side of the opening;
+ *   · within an island's width of the lot's corner → the road's outer curb runs on in line with the lot's edge. It never passes the corner.
+ * A corner is rounded only where there is pavement to turn into. Everything is DERIVED at read time from the stored road and lot (nothing is saved), so undo, a drag and a
+ * saved plan all just follow. `roadShapesOf` is the one door: the drawing (roadNetBuild), the Yield total (siteMetrics) and the PDF read the same answer.
+ *
+ * A road too short, too flat, or tied to another road too close to the lot to bend keeps its plain end (roadJunctions.js), stopped at the lot's own corner.
+ * Tests: test/driveEntry.test.js. */
+import { driveJunctionsOf, teeNodeIndicesOf } from "./roadJunctions.js";
+import { rectFrame, stallLayoutOf, aislesOf, isRectParking } from "./parkingApproach.js";
+import { roadTrimOf, connectTrimOf, rowRingOf } from "./parkingRoadTrim.js";
+import { slotX0, slotX1 } from "./parkingConnect.js";
+import { joinSplitFields } from "./parkStack.js";
 import { roadCornerRadii } from "./roadGeometry.js";
-import { roadDefaultRadius } from "./siteGeometry.js";
-import ClipperLib from "clipper-lib";
+import { entryEnds } from "./driveEntryShape.js";
+import { elHidden } from "./contentVisibility.js";
+import { isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadJunctionVerticesOf, roadStripRing, roundaboutsForSite } from "./siteGeometry.js";
 
-const HOLD = 6, BEND_MIN = 0.14, SKEW_OK = 5, CORNER = 15, NOSE = 10, MIN_ISL = 8;
+export const MIN_ISLAND_FT = 8;            // the narrowest island beside an opening
+export const CORNER_R_FT = 15;             // a rounded corner, when the road carries no curb return of its own
+export const SHIFT_TO_DRIVE = 1.5;         // an opening this many aisle widths or less from a drive across the lot lines up with it
+const STRAIGHT_IN_FT = 6;                  // least straight curb at the lot before the turn may start
+const TURN_MIN = 0.14;                     // rad: a flatter turn is eased over a long run instead of drawn as an arc
+const SQUARE_DEG = 5;                      // already this close to square: keep the road's own bend
+const INSIDE_R = 45, INSIDE_R_MIN = 14;    // the inside curb's radius, as large as fits
+const RUN_PER_FT = 30;                     // a straight-in road narrows this many feet of length for each foot a curb moves
+
 const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const inRings = (rings, p) => { let c = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-/** the width profile: travel half-width at distance s from the lot's face */
-export function halfAt(a, hw, s) {
-  if (!a) return hw;
-  const t = Math.max(0, Math.min(1, (s - a.hold) / a.len)), k = t * t * t * (t * (6 * t - 15) + 10);   // eases in and out: no corner where the narrowing starts or stops
-  return a.hwIn + (hw - a.hwIn) * k;
+/* ---------------- what the lot looks like where the road lands ---------------- */
+
+/** The lot as drawn, before any opening: which slots are stalls, and where there is open pavement. Local feet. */
+function lotView(T, settings, trim) {
+  const L = stallLayoutOf(T, settings);
+  if (!L) return null;
+  const gone = new Set(((trim && trim.removed) || []).map((r) => `${r.band}:${r.k}`)), back = new Set((trim && trim.restored) || []);
+  const isStall = (bi, k) => { const b = L.bands[bi], id = `${bi}:${k}`; return k >= 0 && k < b.n && !gone.has(id) && !(b.cross && b.cross.has(k)) && (back.has(id) || !(b.islands && b.islands.has(k))); };
+  const stalls = L.bands.map((b, bi) => Array.from({ length: b.n || 0 }, (_, k) => k).filter((k) => isStall(bi, k)).map((k) => ({ k, x0: slotX0(b, k), x1: slotX1(b, k) })));
+  const lot = trim ? trim.lot : [[{ x: 0, y: 0 }, { x: T.w, y: 0 }, { x: T.w, y: T.h }, { x: 0, y: T.h }]];
+  const onLot = (p) => inRings(lot, p);
+  const bandAt = (y) => L.bands.findIndex((b) => b.n > 0 && y > b.y && y < b.y + b.depth);
+  // open pavement: paved, and not a stall
+  const open = (p) => {
+    if (!(trim ? inRings(trim.paved, p) : onLot(p))) return false;
+    const bi = bandAt(p.y);
+    if (bi < 0) return true;
+    if (!trim && L.bands[bi].islands && [...L.bands[bi].islands].some((k) => p.x > slotX0(L.bands[bi], k) && p.x < slotX1(L.bands[bi], k))) return false;
+    return !stalls[bi].some((s) => p.x > s.x0 && p.x < s.x1);
+  };
+  return { L, trim, stalls, onLot, open, bandAt, aisles: aislesOf(L, T.h) };
 }
-function resample(dense, L, step = 1.5) {        // points from the START of dense out to arc length L, with averaged headings
-  const out = []; let acc = 0;
-  for (let i = 0; i + 1 < dense.length && acc < L; i++) {
-    const a = dense[i], b = dense[i + 1], d = hyp(a, b); if (d < 1e-6) continue;
-    const n = Math.max(1, Math.ceil(d / step));
-    for (let k = 0; k < n; k++) { const s = acc + (d * k) / n; if (s > L) break; out.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n, s }); }
-    acc += d;
-  }
-  out.forEach((p, i) => { const q0 = out[Math.max(0, i - 1)], q1 = out[Math.min(out.length - 1, i + 1)], l = hyp(q0, q1) || 1; p.nx = -(q1.y - q0.y) / l; p.ny = (q1.x - q0.x) / l; });
+
+/** one side of the lot as a line you can walk: `at(s, d)` = the local point `s` along the face and `d` feet inside it */
+function faceOf(T, J) {
+  const d = { x0: Math.abs(J.x), x1: Math.abs(J.x - T.w), y0: Math.abs(J.y), y1: Math.abs(J.y - T.h) };
+  const name = Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
+  if (d[name] > 1) return null;
+  const end = name[0] === "x", far = name[1] === "1";
+  return {
+    name, end, far, len: end ? T.h : T.w, s: end ? J.y : J.x,
+    at: (s, dd) => (end ? { x: far ? T.w - dd : dd, y: s } : { x: s, y: far ? T.h - dd : dd }),
+    out: end ? { x: far ? 1 : -1, y: 0 } : { x: 0, y: far ? 1 : -1 },
+  };
+}
+
+/** the stretch of the face that is really the lot's edge around `s` (a road-traced lot stops short of its rectangle); null = the lot is not there */
+function edgeRun(V, F, s) {
+  const on = (q) => q > 0 && q < F.len && V.onLot(F.at(q, 1));
+  let c = clamp(s, 0.5, F.len - 0.5);
+  if (!on(c)) { let hit = null; for (let d = 1; d <= 60 && hit == null; d++) for (const q of [c - d, c + d]) if (hit == null && on(q)) hit = q; if (hit == null) return null; c = hit; }
+  const walk = (dir) => { let a = c, b = c + dir; while (on(b)) { a = b; b += dir * 4; } for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (on(m)) a = m; else b = m; } return clamp((a + b) / 2, 0, F.len); };
+  return { lo: walk(-1), hi: walk(1) };
+}
+
+/** open stretches along local x at depth line `y`, between lo and hi */
+function openRuns(V, y, lo, hi) {
+  const out = []; let from = null;
+  for (let x = lo + 0.25; ; x += 0.5) { const o = x < hi && V.open({ x, y }); if (o && from == null) from = x - 0.25; if (!o && from != null) { out.push([from, x - 0.25]); from = null; } if (x >= hi) break; }
   return out;
 }
-// the app's curves are short chords; average them out so the curb reads as one curve (both ends stay put)
-function smooth(p, m = 9) {
-  const q = p.map((c, i) => { const k = Math.min(m, i, p.length - 1 - i); let x = 0, y = 0; for (let j = i - k; j <= i + k; j++) { x += p[j].x; y += p[j].y; } return { x: x / (2 * k + 1), y: y / (2 * k + 1), s: c.s }; });
-  q.forEach((c, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], l = hyp(a, b) || 1; c.nx = -(b.y - a.y) / l; c.ny = (b.x - a.x) / l; });
-  return q;
-}
-/** THE BEND, drawn the way a civil plan dimensions one: each curb is a straight, ONE arc, a straight. The two straights are already the
- *  aisle's width apart at the lot and the road's width apart on the road, so all of the narrowing happens inside the arcs and no curb ever wiggles. */
-function bendEnd(a, dense, el, extra) {
-  const { W, N, V, U, th, d0 } = a.bend, hw = (+el.travelW || 0) / 2, tn = Math.tan(th / 2);
-  const nN = { x: -N.y, y: N.x }, nU = { x: -U.y, y: U.x }, cr = N.x * U.y - N.y * U.x;
-  if (a.bend.run) {                                                                     // (nearly) straight in: each curb is one easy curve from the aisle's edge to the road's edge
-    const e = a.bend.run, at = (k) => ({ x: V.x + U.x * k, y: V.y + U.y * k });
-    const curb = (sg) => { const p = { x: W.x + sg * nN.x * (a.hwIn + extra), y: W.y + sg * nN.y * (a.hwIn + extra) }, q0 = at(e), q = { x: q0.x + sg * nU.x * (hw + extra), y: q0.y + sg * nU.y * (hw + extra) }, h = e * 0.45, b = { x: p.x + N.x * h, y: p.y + N.y * h }, c = { x: q.x - U.x * h, y: q.y - U.y * h };
-      const o = Array.from({ length: 33 }, (_, i) => { const t = i / 32, m = 1 - t, w = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t]; return { x: w[0] * p.x + w[1] * b.x + w[2] * c.x + w[3] * q.x, y: w[0] * p.y + w[1] * b.y + w[2] * c.y + w[3] * q.y }; }); o.push({ x: q.x + U.x, y: q.y + U.y }); return o; };
-    const rest = dense.filter((p) => (p.x - V.x) * U.x + (p.y - V.y) * U.y > e + 1.5); if (!rest.length) return null;
-    return { left: curb(1), right: curb(-1), body: [at(e), at(e + 1), ...rest] };
-  }
-  const side = (sg) => {
-    const p = { x: W.x + sg * nN.x * (a.hwIn + extra), y: W.y + sg * nN.y * (a.hwIn + extra) }, q = { x: V.x + sg * nU.x * (hw + extra), y: V.y + sg * nU.y * (hw + extra) };
-    const t = ((q.x - p.x) * U.y - (q.y - p.y) * U.x) / cr, C = { x: p.x + N.x * t, y: p.y + N.y * t }, T = t - d0;      // C = where this curb's two straights cross
-    if (!(T > 1)) return null;
-    const R = T / tn, z = Math.sign(cr), o = { x: C.x - N.x * T + z * nN.x * R, y: C.y - N.y * T + z * nN.y * R }, n = Math.max(8, Math.ceil((th * 180) / Math.PI / 2));
-    const pts = [p]; for (let i = 0; i <= n; i++) { const f = z * ((th * i) / n), c = Math.cos(f), sn = Math.sin(f), vx = -z * nN.x * R, vy = -z * nN.y * R; pts.push({ x: o.x + vx * c - vy * sn, y: o.y + vx * sn + vy * c }); }
-    return { pts, q, end: (C.x - q.x) * U.x + (C.y - q.y) * U.y + T };
-  };
-  const A = side(1), B = side(-1); if (!A || !B) return null;
-  const e = Math.max(A.end, B.end) + 1, at = (k) => ({ x: V.x + U.x * k, y: V.y + U.y * k });
-  for (const k of [A, B]) k.pts.push({ x: k.q.x + U.x * e, y: k.q.y + U.y * e });
-  const rest = dense.filter((p) => { const k = (p.x - V.x) * U.x + (p.y - V.y) * U.y; return k > e + 0.5 && Math.hypot(p.x - W.x, p.y - W.y) > 1; });
-  if (!rest.length) return null;
-  return { left: A.pts, right: B.pts, body: [at(e - 1), at(e), ...rest] };
-}
-/** both edges (left,right of travel from the lot outward) of the tapered end + the rest of the centreline */
-export function entryEnd(denseIn, el, extra) {
-  const a = el._entry; if (!a) return null;
-  const dense = a.end === "s" ? denseIn : denseIn.slice().reverse();
-  if (a.bend) { const q = bendEnd(a, dense, el, extra); if (q) return { ...q, flip: a.end !== "s" }; }
-  const hw = (+el.travelW || 0) / 2, tot = dense.reduce((q, p, i) => q + (i ? hyp(p, dense[i - 1]) : 0), 0), L = Math.max(a.hold + a.len + 3, tot - 80), pts = smooth(resample(dense, L));
-  if (pts.length < 3) return null;
-  const edge = (sg) => pts.map((p) => { const h = halfAt(a, hw, p.s) + extra; return { x: p.x + sg * p.nx * h, y: p.y + sg * p.ny * h }; });
-  let acc = 0; const rest = [];
-  const last = pts[pts.length - 1];
-  for (let i = 0; i < dense.length; i++) { if (i) acc += hyp(dense[i], dense[i - 1]); if (acc > last.s + 0.05) rest.push(dense[i]); }
-  return { left: edge(1), right: edge(-1), body: [{ x: pts[pts.length - 2].x, y: pts[pts.length - 2].y }, { x: last.x, y: last.y }, ...rest], flip: a.end !== "s" };
-}
-const SC = 100, P = (r) => { const q = r.map((p) => ({ X: Math.round(p.x * SC), Y: Math.round(p.y * SC) })); return ClipperLib.Clipper.Orientation(q) ? q : q.reverse(); };
-export function unionRing(rings) {
-  const c = new ClipperLib.Clipper(); c.AddPaths(rings.map(P), ClipperLib.PolyType.ptSubject, true);
-  const s = new ClipperLib.Paths(); c.Execute(ClipperLib.ClipType.ctUnion, s, 1, 1);
-  const b = s.sort((x, y) => Math.abs(ClipperLib.Clipper.Area(y)) - Math.abs(ClipperLib.Clipper.Area(x)))[0];
-  return b.map((q) => ({ x: q.X / SC, y: q.Y / SC }));
-}
 
-/** the shape of ONE end. mode: "aisle" (narrow to the aisle) | "road" (keep the road's width) */
-function shapeEnd(S, dj, T, settings, trim, mode, els0 = true) {
-  const f = rectFrame(T), L = stallLayoutOf(T, settings), aisles = aislesOf(L, T.h);
-  const aisleW = +(T.cfg && T.cfg.aisle) || +settings.aisle || 24;
-  const hwRoad = S.travelW / 2; let hwIn = mode === "aisle" ? aisleW / 2 : hwRoad;
-  const J = f.toLocal(dj.junctionPt);
-  const face = Math.abs(J.x) < 1 ? "x0" : Math.abs(J.x - T.w) < 1 ? "x1" : Math.abs(J.y) < 1 ? "y0" : "y1";
-  const endFace = face[0] === "x";
-  const n = face === "x0" ? { x: -1, y: 0 } : face === "x1" ? { x: 1, y: 0 } : face === "y0" ? { x: 0, y: -1 } : { x: 0, y: 1 };
-  const onPave = (p) => { let c = false; for (const r of (trim ? trim.paved : [])) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
-  const inX = face === "x0" ? 3 : T.w - 3, inX2 = face === "x0" ? 14 : T.w - 14;
-  // is the strip just inside the lot at height y open pavement that is NOT a stall (a cross aisle)?
-  const cross = (y) => endFace && !!trim && onPave({ x: inX, y }) && onPave({ x: inX2, y }) && !L.bands.some((b, bi) => y > b.y && y < b.y + b.depth && !(trim.removed || []).some((r) => r.band === bi && inX2 > r.k * b.pitch && inX2 < (r.k + 1) * b.pitch));
-  let at = { ...J }, aisle = null;
-  if (endFace) {
-    let best = null; aisles.forEach((a) => { const m = (a.y0 + a.y1) / 2, d = Math.abs(m - J.y); if (!best || d < best.d) best = { d, m, a }; });
-    const free = [-1, 0, 1].every((k) => cross(J.y + k * (hwIn + CORNER)));      // lands on the cross aisle with room for both corners: stays put
-    if (best && !(free && best.d > aisleW / 2 + 6)) { at.y = best.m; aisle = best.a; }
-    if (mode === "road" && aisle && hwIn > aisleW / 2 && !(cross(aisle.y0 - 8) || cross(aisle.y1 + 8))) hwIn = aisleW / 2;   // rows on both sides of the aisle: nothing to spill into
-    if (mode === "road" && aisle && hwIn > aisleW / 2) {                          // wider than the aisle: hold the curb on the island side, spill toward the cross aisle
-      const lo = cross(aisle.y0 - 8), hi = cross(aisle.y1 + 8);
-      if (lo && !hi) at.y = aisle.y1 - hwIn; else if (hi && !lo) at.y = aisle.y0 + hwIn;
+/** WHERE the opening sits and how wide it is: { s, hwIn, rLo, rHi, inside } — `inside` = what the row it passes through gives up (null on open pavement) */
+function placeOpening(T, V, F, run, { aisleW, hwRoad, flare, cornerR }) {
+  let hwIn = Math.min(aisleW / 2 + flare, Math.max(hwRoad, aisleW / 2)), s = F.s;
+  const curb = 0.5;
+  if (run.hi - run.lo < 2 * hwIn + 1) { hwIn = (run.hi - run.lo) / 2 - curb; if (hwIn < 5) return null; }
+  const flush = (v) => { const a = run.lo + hwIn + curb, b = run.hi - hwIn - curb, q = clamp(v, a, b); return q - a < MIN_ISLAND_FT ? a : b - q < MIN_ISLAND_FT ? b : q; };
+  const band = F.end ? -1 : V.bandAt(F.at(0, 1).y);
+  if (F.end || band < 0) {
+    const clear = (v) => v > run.lo && v < run.hi && V.open(F.at(v, 3)) && V.open(F.at(v, 14));
+    const roomy = [-1, -0.5, 0, 0.5, 1].every((k) => clear(s + k * (hwIn + (F.end ? cornerR : 0))));
+    if (F.end) {
+      const mouths = V.aisles.map((a) => (a.y0 + a.y1) / 2).filter((m) => m > run.lo && m < run.hi && V.open(F.at(m, 3)));
+      const near = mouths.reduce((b, m) => (b == null || Math.abs(m - s) < Math.abs(b - s) ? m : b), null);
+      if (near == null && !roomy) return null;
+      if (near != null && !(roomy && Math.abs(near - s) > aisleW / 2 + 6)) s = near;
     }
-  } else {                                                                           // on a row: the opening sits centred on whole stalls, so both islands come out equal
-    const b = L.bands.find((q) => (face === "y0" ? Math.abs(q.y) < 1 : Math.abs(q.y + q.depth - T.h) < 1)), pt = b ? b.pitch : 9;
-    const K = Math.ceil((2 * hwIn + 2 * MIN_ISL) / pt - 1e-6), kL = Math.max(0, Math.min(Math.floor(T.w / pt) - K, Math.round(J.x / pt - K / 2)));
-    at.x = (kL + K / 2) * pt;
+    s = flush(s);
+    const r = (sg) => (clear(s + sg * (hwIn + 6)) && clear(s + sg * (hwIn + cornerR)) ? cornerR : 0);
+    return { s, hwIn, rLo: r(-1), rHi: r(1), inside: null };
   }
-  const W = f.toWorld(at), o = f.toWorld({ x: at.x + n.x, y: at.y + n.y }), N = { x: o.x - W.x, y: o.y - W.y };
-  // round only where there is pavement to turn into
-  const turnR0 = (sgn) => { if (!endFace) return 0; const y = at.y + sgn * (hwIn + 6); return cross(y) && cross(at.y + sgn * (hwIn + CORNER)) ? CORNER : 0; };
-  const loR = turnR0(-1), hiR = turnR0(1);
-  const sq = loR || hiR ? CORNER + 2 : HOLD;                                            // a rounded corner needs its own length of straight curb first
-  // re-aim: the last stretch runs square to the face, joined to the road's own line by one curve
-  const atStart = dj.endIdx === 0, pts = atStart ? S.pts : S.pts.slice().reverse(), vtx = (S.vtx || []).slice(); if (!atStart) vtx.reverse();
-  let k = 1; const depth = (p) => (p.x - W.x) * N.x + (p.y - W.y) * N.y;
-  while (k < pts.length - 1 && depth(pts[k]) < 75) k++;
-  const far = pts[k];
-  let np, nv, turnR = null; const RIN = 45, shiftOf = (th) => (hwRoad - hwIn * Math.cos(th)) / Math.sin(Math.max(th, 1e-3));   // how much nearer the lot the inside curb's corner sits than the centreline's
-  const slide = hyp(W, dj.junctionPt) >= 1.5;
-  const sk0 = (() => { const v = { x: pts[1].x - pts[0].x, y: pts[1].y - pts[0].y }; return (Math.acos(Math.max(-1, Math.min(1, (v.x * N.x + v.y * N.y) / Math.hypot(v.x, v.y)))) * 180) / Math.PI; })();
-  if (sk0 < SKEW_OK && (!slide || pts.length > 2)) { np = pts.slice(); np[0] = W; nv = vtx.slice(); if (slide) { const l = depth(pts[1]); np[1] = { x: W.x + N.x * l, y: W.y + N.y * l }; } }
-  else if ((() => { const v = { x: far.x - W.x, y: far.y - W.y }; return Math.acos(Math.max(-1, Math.min(1, (v.x * N.x + v.y * N.y) / Math.hypot(v.x, v.y)))); })() <= BEND_MIN) { np = [W, ...pts.slice(k)]; nv = [{}, ...vtx.slice(k)]; }
+  /* a row of stalls stands between the road and the first aisle */
+  const B = V.L.bands[band], inner = F.far ? Math.max(-1, ...V.L.bands.filter((b) => b.n > 0 && b.y + b.depth < B.y - 1).map((b) => b.y)) : Math.min(1e9, ...V.L.bands.filter((b) => b.n > 0 && b.y > B.y + B.depth + 1).map((b) => b.y));
+  const next = V.L.bands.find((b) => b.n > 0 && b.y === inner);
+  const drives = openRuns(V, (next || B).y + (next || B).depth / 2, run.lo, run.hi).filter(([a, b]) => b - a >= aisleW - 3);
+  const lined = drives.map(([a, b]) => (b - a >= 2 * hwIn + 2 * curb ? clamp(s, a + hwIn + curb, b - hwIn - curb) : (a + b) / 2)).reduce((q, v) => (q == null || Math.abs(v - s) < Math.abs(q - s) ? v : q), null);
+  if (lined != null && Math.abs(lined - s) <= SHIFT_TO_DRIVE * aisleW) s = flush(lined);
   else {
-    let V = null, fit = null;
-    // Rin = the inside curb's radius. The bend stands far enough out that BOTH curbs turn on one full arc, even when the road is much wider than the aisle.
-    for (let Rin = RIN; Rin >= 14 && !fit; Rin -= 2) {
-      let D = 30, th = 0, sh = 0;
-      for (let i = 0; i < 40; i++) {
-        V = { x: W.x + N.x * D, y: W.y + N.y * D }; const d = { x: far.x - V.x, y: far.y - V.y }, l = Math.hypot(d.x, d.y) || 1; th = Math.acos(Math.max(-1, Math.min(1, (d.x * N.x + d.y * N.y) / l)));
-        sh = shiftOf(th); const want = th > BEND_MIN ? sq + sh + Rin * Math.tan(th / 2) : 45; D += 0.6 * (want - D); if (!(D < 400)) break;
-      }
-      const tn = Math.tan(th / 2), out = th > BEND_MIN ? D + sh - sq + hwRoad * tn : 45;
-      if (D < 400 && hyp(V, far) > out + 25) fit = { V, th, R: th > BEND_MIN ? (D - sq) / tn : 40 / Math.max(tn, 0.01) };
+    const slots = Array.from({ length: B.n }, (_, k) => [slotX0(B, k), slotX1(B, k)]), need = 2 * hwIn + 2 * MIN_ISLAND_FT;
+    let best = null;
+    for (let i = 0; i < slots.length; i++) {                                 // the opening sits centred on whole stalls, so its two islands come out equal
+      let j = i; while (j + 1 < slots.length && slots[j][1] - slots[i][0] < need - 0.01 && Math.abs(slots[j + 1][0] - slots[j][1]) < 0.01) j++;
+      if (slots[j][1] - slots[i][0] < need - 0.01 || slots[i][0] < run.lo - 0.5 || slots[j][1] > run.hi + 0.5) continue;
+      const m = (slots[i][0] + slots[j][1]) / 2;
+      if (best == null || Math.abs(m - s) < Math.abs(best - s)) best = m;
     }
-    if (!fit) return null;
-    turnR = fit.R;
-    np = [W, fit.V, ...pts.slice(k)]; nv = [{}, { treatment: "arc", radius: fit.R }, ...vtx.slice(k)];
+    s = flush(best != null && Math.abs(best - s) <= need / 2 ? best : s);
   }
-  /* WHERE it narrows. Through the bend when there is one (bendEnd). A road that comes in (nearly) straight has no bend to hide it in, so it
-   * eases over as long a run as the straight allows, up to 30 ft for every foot each curb moves. */
-  const delta = Math.abs(hwRoad - hwIn), tp = { hold: 8, len: 20 }; let bend = null;
-  const rows = roadCornerRadii(np, nv, { defaultRadius: roadDefaultRadius(S, settings) }), T_ = (i) => { const r = rows.find((q) => q.i === i); return r && Number.isFinite(r.rendered) ? r.rendered * r.tanHalf : 0; };
-  if (np.length > 2) {
-    const V = np[1], l = hyp(np[2], V), U = { x: (np[2].x - V.x) / l, y: (np[2].y - V.y) / l }, th = Math.acos(Math.max(-1, Math.min(1, U.x * N.x + U.y * N.y))), D = hyp(V, W);
-    if (th > BEND_MIN) { const sh = shiftOf(th), tn = Math.tan(th / 2), r0 = T_(1) / tn; bend = { W, N, V, U, th, d0: Math.max(sq, Math.min(D - sh - 14 * tn, D - sh - Math.max(RIN, r0 - hwRoad) * tn)) }; }
-  }
-  if (!bend) {
-    const l = hyp(np[0], np[1]), U = { x: (np[1].x - W.x) / l, y: (np[1].y - W.y) / l }, room = l - T_(1) - (np.length > 2 ? 3 : 75);
-    const th = Math.acos(Math.max(-1, Math.min(1, U.x * N.x + U.y * N.y)));
-    if (delta > 0.05 || th > 0.01) bend = { W, N, V: W, U, th, run: Math.max(20, Math.min(room, Math.max(60, 30 * delta))) };
-  }
-  // which side is teeGeometry's corner A? the +leftNormal(d) edge, d = out of the lot
-  const nw = { x: -N.y, y: N.x }, ln = f.dirToLocal(nw), aHi = endFace ? ln.y > 0 : ln.x > 0;
-  const entry = { end: atStart ? "s" : "e", hwIn, bend, hold: tp.hold, len: tp.len, RA: aHi ? hiR : loR, RB: aHi ? loR : hiR, face, at, turnR, targetId: T.id };
-  return { ...S, pts: atStart ? np : np.reverse(), vtx: atStart ? nv : nv.reverse(), _entry: entry };
-}
-export function deriveEntries(els, settings, mode, trims) {
-  const js = driveJunctionsOf(els, settings), byId = new Map(els.map((e) => [e.id, e])), out = new Map();
-  for (const dj of js) { const T = byId.get(dj.targetId), S = byId.get(dj.sideId); if (!T || T.type !== "parking" || T.points || (dj.geom && dj.geom.none)) continue; const r = shapeEnd(S, dj, T, settings, trims && trims.get(T.id), mode); if (r) out.set(S.id, r); }
-  return els.map((e) => out.get(e.id) || e);
+  return { s, hwIn, rLo: 0, rHi: 0, inside: rowOpening(V, band, F, run, s, hwIn, cornerR) };
 }
 
-/** the inside of the lot at a ROW-side entrance: an opening one drive wide, a planted island each side, rounded toward the aisle */
-export function entryInside(T, settings, js, trim, roads) {
-  const L = stallLayoutOf(T, settings); if (!L) return null;
-  const aisles = aislesOf(L, T.h); const removed = [], isl = [], trees = [];
-  const gone = new Set((trim ? trim.removed : []).map((r) => `${r.band}:${r.k}`));
-  for (const j of js) {
-    const S = roads.find((r) => r.id === j.sideId), e = S && S._entry; if (!e || e.face[0] === "x") continue;
-    const top = e.face === "y0", c0 = e.at.x - e.hwIn, c1 = e.at.x + e.hwIn;
-    const b = L.bands.findIndex((q) => (top ? Math.abs(q.y) < 1 : Math.abs(q.y + q.depth - T.h) < 1)); if (b < 0) continue;
-    const B = L.bands[b], y0 = B.y, y1 = B.y + B.depth, manual = (k) => !!(B.islands && B.islands.has(k));
-    let kL = Math.floor((c0 - MIN_ISL) / B.pitch + 1e-6), kR = Math.floor((c1 + MIN_ISL) / B.pitch) + (((c1 + MIN_ISL) % B.pitch) < 1e-6 ? -1 : 0);
-    // a lone stall between the entrance and an island is planted too
-    const lone = (k, d) => !manual(k) && k >= 0 && k < B.n && (manual(k + d) || k + d < 0 || k + d >= B.n);
-    if (lone(kL - 1, -1)) kL--; if (lone(kR + 1, 1)) kR++;
-    kL = Math.max(0, kL); kR = Math.min(B.n - 1, kR);
-    for (let k = kL; k <= kR; k++) { if (!gone.has(`${b}:${k}`)) { gone.add(`${b}:${k}`); if (!manual(k)) removed.push({ band: b, k }); } }
-    for (const [x0, x1, side] of [[manual(kL - 1) ? (kL - 1) * B.pitch : kL * B.pitch, c0, 1], [c1, manual(kR + 1) ? (kR + 2) * B.pitch : (kR + 1) * B.pitch, -1]]) {
-      const w = x1 - x0, rc = Math.min(NOSE, w * 0.55), ro = Math.min(3, w * 0.3);   // big radius toward the drive, small on the stall side
-      const ya = top ? y1 : y0, s = top ? -1 : 1, yo = top ? y0 : y1;               // ya = the aisle side
-      const xd = side === 1 ? x1 : x0, xo = side === 1 ? x0 : x1, H = Math.PI / 2;
-      const corner = (x, r, sx) => { const cx = x - sx * r, cy = ya + s * r; return Array.from({ length: 9 }, (_, i) => { const t = (H * i) / 8; return { x: cx + sx * r * Math.cos(t), y: cy - s * r * Math.sin(t) }; }); };
-      isl.push([{ x: xd, y: yo }, ...corner(xd, rc, side), ...corner(xo, ro, -side).reverse(), { x: xo, y: yo }]);
-      if (w >= 7) { const m = (x0 + x1) / 2; if (w < 15) { const q = Math.min(5, w / 2); trees.push({ x0: m - q, x1: m + q, y0, y1 }); } else for (const q of [0.27, 0.73]) trees.push({ x0: x0 + w * q - 5, x1: x0 + w * q + 5, y0, y1 }); }
+/** what a row gives up to an opening through it: { removed, open: ring, islands: [ring], trees: [cell] }, local feet */
+function rowOpening(V, band, F, run, s, hwIn, cornerR) {
+  const B = V.L.bands[band], y0 = B.y, y1 = B.y + B.depth, c0 = s - hwIn, c1 = s + hwIn, live = V.stalls[band].slice(), removed = [];
+  const drop = (q) => { live.splice(live.indexOf(q), 1); removed.push({ band, k: q.k }); };
+  live.filter((q) => q.x1 > c0 - MIN_ISLAND_FT + 0.01 && q.x0 < c1 + MIN_ISLAND_FT - 0.01).forEach(drop);
+  // a lone stall left between the opening's island and the next island is planted too
+  const nextTo = (sg) => live.filter((q) => (sg < 0 ? q.x1 <= c0 : q.x0 >= c1)).sort((a, b) => sg * (a.x0 - b.x0))[0];
+  for (const sg of [-1, 1]) { const q = nextTo(sg); if (q && !live.some((o) => Math.abs(sg < 0 ? o.x1 - q.x0 : o.x0 - q.x1) < 0.01)) drop(q); }
+  const mid = (y0 + y1) / 2, islands = [], trees = [], ya = F.far ? y0 : y1, yo = F.far ? y1 : y0, up = F.far ? 1 : -1;   // ya = the aisle side, yo = the lot's edge
+  const nose = (x, r, sx) => Array.from({ length: 9 }, (_, i) => { const t = (Math.PI * i) / 16; return { x: x - sx * r + sx * r * Math.cos(t), y: ya + up * r - up * r * Math.sin(t) }; });
+  let openLo = c0, openHi = c1;
+  for (const sg of [-1, 1]) {
+    const edge = sg < 0 ? c0 : c1, lim = sg < 0 ? run.lo : run.hi, q = nextTo(sg);
+    let far = q ? (sg < 0 ? q.x1 : q.x0) : lim, onDrive = false;
+    for (let x = edge + sg * 0.5; sg * (far - x) > 0; x += sg * 0.5) if (Math.abs(x - edge) > MIN_ISLAND_FT / 2 && V.open({ x, y: mid })) { far = x; onDrive = true; break; }
+    const w = Math.abs(far - edge);
+    if (w < 2) { if (sg < 0) openLo = Math.min(edge, far) - 1; else openHi = Math.max(edge, far) + 1; continue; }   // the opening runs along the lot's own edge
+    const rIn = Math.min(cornerR * 0.67, w * 0.55), rOut = onDrive ? rIn * 0.8 : !q ? 0.01 : Math.min(3, w * 0.3);
+    islands.push([{ x: edge, y: yo }, ...nose(edge, rIn, -sg), ...nose(far, rOut, sg).reverse(), { x: far, y: yo }]);
+    if (w >= 7) for (const f of w < 15 ? [0.5] : [0.27, 0.73]) { const m = edge + sg * w * f, h = Math.min(5, w / 2); trees.push({ x0: m - h, x1: m + h, y0, y1 }); }
+  }
+  return { removed, open: [{ x: openLo, y: y0 - 1 }, { x: openHi, y: y0 - 1 }, { x: openHi, y: y1 + 1 }, { x: openLo, y: y1 + 1 }], islands, trees };
+}
+
+/* ---------------- the road's own end ---------------- */
+
+/** Re-aim one end at the opening: { pts, vtx, idx, bend } or null when it cannot be done. `pts` etc. run from the lot outward; `nodes` = indices of points other roads join. */
+function aimEnd(S, { pts, vtx, idx }, W, N, hwIn, straight, nodes, settings) {
+  const hwRoad = S.travelW / 2, last = pts.length - 1, depth = (p) => (p.x - W.x) * N.x + (p.y - W.y) * N.y;
+  const angle = (v) => Math.acos(clamp((v.x * N.x + v.y * N.y) / (Math.hypot(v.x, v.y) || 1), -1, 1)), vec = (a, b) => ({ x: b.x - a.x, y: b.y - a.y });
+  const insetOf = (th) => Math.abs(hwRoad - hwIn * Math.cos(th)) / Math.sin(Math.max(th, 1e-3));   // how much nearer the lot one curb's corner sits than the centre line's (the inside curb, or the outside one of a road narrower than the aisle)
+  const tied = (i) => i >= last || nodes.has(idx[i]);
+  const slide = hyp(W, pts[0]) >= 1.5, d1 = depth(pts[1]);
+  let np = null, nv = null, ni = null;
+  if (d1 >= 45 && (angle(vec(pts[0], pts[1])) * 180) / Math.PI < SQUARE_DEG && (!slide || !tied(1))) {   // it arrives square already: keep its bend, slide the last leg over
+    np = [W, slide ? { x: W.x + N.x * d1, y: W.y + N.y * d1 } : pts[1], ...pts.slice(2)]; nv = vtx.slice(); ni = idx.slice();
+  } else {
+    let k = 1; while (!tied(k) && depth(pts[k]) < 75) k++;
+    const far = pts[k];
+    if (angle(vec(W, far)) <= TURN_MIN) { np = [W, ...pts.slice(k)]; nv = [{}, ...vtx.slice(k)]; ni = [idx[0], ...idx.slice(k)]; }
+    else {
+      for (let Rin = INSIDE_R; Rin >= INSIDE_R_MIN && !np; Rin -= 2) {   // far enough out that BOTH curbs turn on one full arc, even when the road is much wider than the aisle
+        let D = 30, th = 0, V = null;
+        for (let i = 0; i < 40 && D < 400; i++) { V = { x: W.x + N.x * D, y: W.y + N.y * D }; th = angle(vec(V, far)); D += 0.6 * ((th > TURN_MIN ? straight + insetOf(th) + Rin * Math.tan(th / 2) : 45) - D); }
+        const tn = Math.tan(th / 2), out = th > TURN_MIN ? D + insetOf(th) - straight + hwRoad * tn : 45;
+        if (th > 1.9 || !(D < 400) || !(hyp(V, far) > out + 15)) continue;
+        np = [W, V, ...pts.slice(k)]; nv = [{}, { treatment: "arc", radius: th > TURN_MIN ? (D - straight) / tn : 40 / Math.max(tn, 0.01) }, ...vtx.slice(k)]; ni = [idx[0], -1, ...idx.slice(k)];
+      }
+      if (!np) return null;
     }
   }
-  return { removed, islands: isl, islandTrees: trees, aisles };
+  /* where it narrows: through its turn when it has one, else over as long a straight as there is */
+  const rows = roadCornerRadii(np, nv, { defaultRadius: roadDefaultRadius(S, settings), sharpAt: new Set(ni.flatMap((q, i) => (nodes.has(q) ? [i] : []))) });
+  const tangent = (i) => { const r = rows.find((q) => q.i === i); return r && Number.isFinite(r.rendered) ? r.rendered * r.tanHalf : 0; };
+  if (np.length > 2) {
+    const V = np[1], l = hyp(np[2], V), U = { x: (np[2].x - V.x) / l, y: (np[2].y - V.y) / l }, th = angle(U), D = hyp(V, W);
+    if (th > TURN_MIN) { const tn = Math.tan(th / 2), in_ = insetOf(th), r0 = tangent(1) / tn; return { pts: np, vtx: nv, idx: ni, bend: { W, N, V, U, th, d0: Math.max(straight, Math.min(D - in_ - INSIDE_R_MIN * tn, D - in_ - Math.max(INSIDE_R, r0 - hwRoad) * tn)) } }; }
+  }
+  const l = hyp(np[0], np[1]), U = { x: (np[1].x - W.x) / l, y: (np[1].y - W.y) / l }, delta = Math.abs(hwRoad - hwIn), th = angle(U);
+  if (delta < 0.05 && th < 0.01) return { pts: np, vtx: nv, idx: ni, bend: null };
+  const room = l - tangent(1) - (np.length > 2 ? 3 : Math.min(75, l / 2));
+  return room < 12 ? null : { pts: np, vtx: nv, idx: ni, bend: { W, N, V: W, U, th, run: Math.min(room, Math.max(60, RUN_PER_FT * delta)) } };
+}
+
+/** The entry of one junction: { fieldId, face, hwIn, RA, RB, inside, bend } plus the road's re-aimed line, or null (the end keeps its plain shape). */
+function entryFor(S, line, dj, T, view, settings, nodes) {
+  const f = rectFrame(T), F = faceOf(T, f.toLocal(dj.junctionPt)), run = F && edgeRun(view, F, F.s);
+  if (!run) return null;
+  const rec = [S.driveTee, S.driveTee2].find((r) => r && (r.targetId === dj.targetId || r.targetId === T.id));
+  const aisleW = +(T.cfg && T.cfg.aisle) || +settings.aisle || 24, hwRoad = S.travelW / 2, cornerR = rec && rec.returnR > 0 ? rec.returnR : CORNER_R_FT;
+  const at = placeOpening(T, view, F, run, { aisleW, hwRoad, flare: rec && rec.flare > 0 ? rec.flare : 0, cornerR });
+  if (!at) return null;
+  const pl = F.at(at.s, 0), W = f.toWorld(pl), o = f.toWorld({ x: pl.x + F.out.x, y: pl.y + F.out.y }), N = { x: o.x - W.x, y: o.y - W.y };
+  const aimed = aimEnd(S, line, W, N, at.hwIn, Math.max(STRAIGHT_IN_FT, at.rLo + 2, at.rHi + 2), nodes, settings);
+  if (!aimed) return null;
+  const nl = f.dirToLocal({ x: -N.y, y: N.x }), aHi = F.end ? nl.y > 0 : nl.x > 0;      // teeGeometry's corner A is on the +normal side of the road's outward direction
+  return { line: aimed, end: { fieldId: T.id, face: F.name, hwIn: at.hwIn, RA: aHi ? at.rHi : at.rLo, RB: aHi ? at.rLo : at.rHi, inside: at.inside, bend: aimed.bend } };
+}
+
+/* ---------------- the one door ---------------- */
+
+const memo = new WeakMap();
+/** Everything the plan's road geometry is drawn from: `roundaboutsForSite` with each road's `trims` entry carrying `entry` = { pts, vtx, idx, s?, e? } where it enters a
+ *  lot, `els` = the plan with those roads on their re-aimed lines (what tee and weld junctions are measured on), and `driveJunctions`. Same (els, settings) → same object. */
+export function roadShapesOf(els, settings) {
+  const key = Array.isArray(els) ? memo.get(els) : null;
+  if (key && key.settings === settings) return key.out;
+  const out = compute(els, settings);
+  if (Array.isArray(els)) memo.set(els, { settings, out });
+  return out;
+}
+function compute(els, settings) {
+  const rb = roundaboutsForSite(els, settings), hidden = settings && settings.hidden;
+  const roads = (els || []).filter((x) => isCenterlineRoad(x) && !x.attachedTo && !elHidden(hidden, x));
+  const plain = { ...rb, els, driveJunctions: null };
+  if (!roads.length || !(els || []).some(isRectParking)) return { ...plain, driveJunctions: driveJunctionsOf(els, settings) };
+  const J = joinSplitFields(els, settings), fields = new Map(J.els.filter(isRectParking).map((T) => [T.id, T]));
+  const sharp = roadJunctionVerticesOf(els), trimOf = (r) => rb.trims.get(r.id), views = new Map(), byId = new Map(roads.map((r) => [r.id, r]));
+  const viewOf = (T) => {
+    if (!views.has(T.id)) views.set(T.id, lotView(T, settings, roadTrimOf(T, settings, roads, (r) => roadStripRing(r, settings, sharp.get(r.id), trimOf(r)), (r) => rowRingOf(r, settings, sharp.get(r.id), trimOf(r)), []) || (T.cfg && T.cfg.connect ? connectTrimOf(T, settings, []) : null)));
+    return views.get(T.id);
+  };
+  const faceRuns = (T, pt, dir) => {
+    const view = fields.has(T.id) ? viewOf(T) : null, f = view && view.trim ? rectFrame(T) : null, F = f && faceOf(T, f.toLocal(pt)), run = F && edgeRun(view, F, F.s);
+    if (!run) return null;
+    const d = f.dirToLocal(dir), up = (F.end ? d.y : d.x) > 0, hi = Math.max(0, run.hi - F.s), lo = Math.max(0, F.s - run.lo);
+    return up ? { pos: hi, neg: lo } : { pos: lo, neg: hi };
+  };
+  const base = driveJunctionsOf(els, settings, { faceRuns }), entries = new Map(), nodes = teeNodeIndicesOf(els), none = new Set();
+  for (const dj of base) {
+    const S = byId.get(dj.sideId), T = fields.get(dj.fieldId || dj.targetId);
+    if (!S || !T || !(S.travelW > 0) || dj.geom.skim) continue;
+    const trim = trimOf(S), atStart = dj.endIdx === 0;
+    if (trim && (atStart ? trim.start : trim.end) > 0) continue;                        // a roundabout owns this end
+    if (trim && trim.taper && trim.taper[atStart ? "s" : "e"]) continue;
+    const view = viewOf(T); if (!view) continue;
+    const cur = entries.get(S.id) || { pts: S.pts, vtx: S.pts.map((_, i) => (S.vtx && S.vtx[i]) || {}), idx: S.pts.map((_, i) => i) };
+    const turn = (l) => (atStart ? l : { pts: l.pts.slice().reverse(), vtx: l.vtx.slice().reverse(), idx: l.idx.slice().reverse() });
+    const got = entryFor(S, turn(cur), dj, T, view, settings, nodes.get(S.id) || none);
+    if (!got) continue;
+    const next = { ...cur, ...turn({ pts: got.line.pts, vtx: got.line.vtx, idx: got.line.idx }), [atStart ? "s" : "e"]: got.end };
+    const dense = roadDenseCenterline(S, settings, sharp.get(S.id), { ...trim, entry: next }), hw = S.travelW / 2, shaped = [next.s, next.e].some((e) => e && e.bend);
+    if (shaped && !(entryEnds(dense, next, hw, roadCurbWidth(S)) && entryEnds(dense, next, hw, 0))) continue;   // the road is too short to carry it
+    entries.set(S.id, next);
+  }
+  if (!entries.size) return { ...plain, driveJunctions: base };
+  const trims = new Map(rb.trims);
+  for (const [id, entry] of entries) trims.set(id, { start: 0, end: 0, ...trims.get(id), entry });
+  const shapedEls = els.map((e) => { const q = entries.get(e.id); return q ? { ...e, pts: q.pts, vtx: q.vtx } : e; });
+  return { ...rb, trims, els: shapedEls, driveJunctions: driveJunctionsOf(shapedEls, settings, { entries, faceRuns }) };
+}
+
+/** the entries that open onto lot `T`: Map<roadId, end> */
+export function entriesInto(T, roads, trimOf) {
+  const out = new Map();
+  for (const r of roads || []) { const t = trimOf && trimOf(r), en = t && t.entry; if (en) for (const e of [en.s, en.e]) if (e && e.fieldId === T.id) out.set(r.id, e); }
+  return out;
 }

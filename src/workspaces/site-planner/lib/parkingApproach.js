@@ -21,12 +21,12 @@
  *   - A drive that lands on a face whose first band is an AISLE (flipDepth, or a single-loaded bay) removes none either — it has arrived.
  *   - A drive within ~10° of the face (a skim, roadJunctions SKIM_MAX_PHI_DEG) crosses nothing and removes nothing.
  */
-import { entryInside } from "./driveEntry.js";
 import { carStalls } from "./siteGeometry.js";
 import { pointInRing as pointInPoly } from "./ringMath.js";
 import { joinSplitFields, sliceClip, sliceTrim } from "./parkStack.js";
+import { entriesInto } from "./driveEntry.js";
 import { slotX0, slotX1 } from "./parkingConnect.js";
-import { withIslands, roadTrimOf, connectTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
+import { withOpenings, roadTrimOf, connectTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
 
 export const AISLE_SNAP_EXTRA_FT = 6;      // a landing within (half the aisle + 6 ft) of an aisle's centreline snaps to it
 export const END_FACE_TOL_FT = 1.0;        // "on the end face": within this of local x = 0 or x = w
@@ -275,9 +275,10 @@ export function perimeterMouthsOf(el, settings, roads, halfOf) {
  * (siteMetrics), so the stalls drawn and the stalls counted cannot disagree.
  *   `junctions` — `driveJunctionsOf(els, settings)`;  `roads` — the centerline roads that count (the caller has already dropped hidden ones);
  *   `stripOf(road)` — the road's pavement ring;  `halfOf(road)` — centreline → back-of-curb;  `isHidden(el)` — a hidden field is not part of the picture;
+ *   `trimOf(road)` — its derived trim (driveEntry.roadShapesOf): a road that ENTERS the field carries what its opening takes there (constraint #89);
  *   `rowOf(road)` — its designated right-of-way band or null (parkingRoadTrim.rowRingOf).
  * Returns Map<fieldId, { clip (stallClipOf | null), through:[{roadId,removed}], perimeter:[{a,b,roadId}] }> for the fields where something happens. */
-export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfOf, isHidden, rowOf }) {
+export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfOf, isHidden, rowOf, trimOf }) {
   const out = new Map();
   /* A split field is asked as the one field it was (lib/parkStack.js), and every piece gets its own share of the answer: a row its stalls, a row or an aisle its
    * part of the road-traced edge. `out.runs` keeps the whole field's answer for the parts that belong to no single piece (the pad cut, the mouths). */
@@ -290,8 +291,11 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     const mine = (junctions || []).filter((dj) => (dj.fieldId || dj.targetId) === T.id);
     /* a lot whose aisles CONNECT (lib/parkingConnect.js) is paved by the same rings whether or not a road trims it; a drive that enters through a planted corner opens it */
     const joined = isRectParking(T) && T.cfg && T.cfg.connect;
-    const openings = joined && mine.length ? driveCorridorsOf(T, settings, mine).map((c) => c.ring) : [];
-    const trim = isRectStallField(T) ? roadTrimOf(T, settings, roads, stripOf, rowOf, openings) || (joined ? connectTrimOf(T, settings, openings) : null) : null;
+    const ents = mine.length ? entriesInto(T, roads, trimOf) : new Map(), loose = ents.size ? mine.filter((dj) => !ents.has(dj.sideId)) : mine;   // a shaped entrance cuts its own opening (below)
+    const insides = [...ents.values()].flatMap((e) => (e.inside ? [e.inside] : []));
+    const openings = joined && loose.length ? driveCorridorsOf(T, settings, loose).map((c) => c.ring) : [];
+    const lotTrim = isRectStallField(T) ? roadTrimOf(T, settings, roads, stripOf, rowOf, openings) || (joined ? connectTrimOf(T, settings, openings) : null) : null;
+    const trim = insides.length ? withOpenings(T, settings, lotTrim, insides) : lotTrim;
     if (T.type === "trailer") {
       if (!trim) continue;
       const L = stallFieldLayout(T, settings);
@@ -300,22 +304,14 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
       continue;
     }
     if (!isRectParking(T)) continue;
-    const js = mine;
+    const js = loose;
     const through = throughDrivesOf(T, settings, roads, stripOf);
     const perimeter = perimeterMouthsOf(T, settings, roads, halfOf);
-    if (!js.length && !through.length && !perimeter.length && !trim) continue;
-    const ent = js.length && js.every((j) => (roads.find((r) => r.id === j.sideId) || {})._entry) ? entryInside(T, settings, js, trim, roads) : null;
-    if (ent) {
-      const set = new Set(), rem = [...(trim ? trim.removed : []), ...ent.removed].filter((r) => !set.has(`${r.band}:${r.k}`) && set.add(`${r.band}:${r.k}`));
-      const L = stallLayoutOf(T, settings);
-      const t2 = withIslands(T, settings, trim, ent);
-      out.set(T.id, { clip: { base: L.count, removed: rem, count: L.count - rem.length, set, corridors: [] }, through, perimeter, trim: t2 });
-      continue;
-    }
-    const extra = trim ? [{ removed: trim.removed }] : [];
-    const ans = { clip: js.length || through.length || trim ? stallClipOf(T, settings, js, [...through, ...extra]) : null, through, perimeter, trim };
+    if (!mine.length && !through.length && !perimeter.length && !trim) continue;
+    const extra = trim ? [{ removed: trim.removed }, ...insides] : [];
+    const ans = { clip: mine.length || through.length || trim ? stallClipOf(T, settings, js, [...through, ...extra]) : null, through, perimeter, trim };
     // an island slot the row-end islands along the road made spare is a stall again (lib/parkingRoadTrim.js rowEndIslands): the count gets it back
-    if (ans.clip && trim && trim.restored && trim.restored.length) ans.clip = { ...ans.clip, count: ans.clip.count + trim.restored.filter((k) => !ans.clip.set.has(k)).length };
+    if (ans.clip && trim && trim.restored && trim.restored.length) ans.clip = { ...ans.clip, count: ans.clip.count + trim.restored.length };
     const run = J.runs.get(T.id);
     if (!run) { out.set(T.id, ans); continue; }
     out.runs.set(T.id, { ...ans, field: T, members: run.members });

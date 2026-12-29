@@ -897,22 +897,28 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
 /** a trim's ring list as one SVG path `d`, mapping local feet → px with `toPx` */
 export const ringsPathD = (rings, toPx) => (rings || []).map((r) => r.map((p, i) => { const q = toPx(p); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + "Z").join("");
 
-/* PROTOTYPE — a field's trim with the entrance islands planted (or a plain field turned into one) */
-export function withIslands(el, settings, trim, ent) {
-  if (!trim && !ent.islands.length) return null;
-  const lay = stallFieldLayout(el, settings), rect = rectRing(0, 0, el.w, el.h);
-  const base = trim || { roadIds: [], bufferPaths: [], lot: [rect], paved: [rect], islands: [], islandTrees: [], lines: lay.aisles.map((a) => [{ x: 0, y: (a.y0 + a.y1) / 2 }, { x: el.w, y: (a.y0 + a.y1) / 2 }]) };
-  let isl = base.islands.map(toPath), trees = [...(base.islandTrees || [])];
-  if (!trim) {                                                    // the field's own manual islands, drawn by the trim path instead: joined, round-nosed
-    const byK = new Map();
-    lay.cells.filter((c) => c.island).forEach((c) => { trees.push(c); const blk = [...byK.values()].find((q) => q.x0 === c.x0 && Math.abs(q.y1 - c.y0) < 0.01); if (blk) blk.y1 = c.y1; else byK.set(`${c.band}:${c.k}`, { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 }); });
-    for (const b of byK.values()) { const p = [toPath(rectRing(b.x0, b.y0, b.x1, b.y1))]; const q = Math.min(4.6, (b.x1 - b.x0) / 2 - 0.4); isl.push(...grow(grow(p, -q), q)); }
+/* A ROAD ENTERING THROUGH A ROW (constraint #89, lib/driveEntry.js): the lot's rings with each opening cut and an island planted either side of it. `insides` = the entries'
+ * `inside` ({ removed, open, islands, trees }, local feet). A lot no road trims and whose aisles are not joined has no rings yet: it gets them here (its own rectangle, its
+ * own islands), so an island beside the road is drawn and counted like any other. Remembered per lot, because the drawing and the Yield both ask. */
+const openMemo = new WeakMap();
+export function withOpenings(el, settings, trim, insides) {
+  if (!insides.length) return trim;
+  const key = JSON.stringify(insides), at = trim || el, hit = openMemo.get(at);
+  if (hit && hit.key === key && hit.settings === settings) return hit.out;
+  const lay = stallFieldLayout(el, settings), rect = rectRing(0, 0, el.w, el.h), own = (p) => { const q = toPath(p); return ClipperLib.Clipper.Orientation(q) ? q : q.reverse(); };
+  let base = trim;
+  if (!base) {
+    const isle = lay.cells.filter((c) => c.island).map((c) => own(rectRing(c.x0, c.y0, c.x1, c.y1)));
+    // the world outside the lot joins them before the rounding, so an island's edge ON the lot's edge stays straight
+    const outside = minus([toPath(rectRing(-1e3, -1e3, el.w + 1e3, el.h + 1e3))], [toPath(rect)]), soft = isle.length ? meet(grow(grow(union(isle, outside), -ISLAND_NOSE_FT), ISLAND_NOSE_FT), [toPath(rect)]) : [];
+    base = { roadIds: [], bufferPaths: [], removed: [], crosses: [], lot: [rect], islands: soft.map(fromPath), islandTrees: lay.cells.filter((c) => c.island), lines: lay.aisles.map((a) => [{ x: 0, y: (a.y0 + a.y1) / 2 }, { x: el.w, y: (a.y0 + a.y1) / 2 }]) };
   }
-  const entP = ent.islands.map((r) => { const q = toPath(r); return ClipperLib.Clipper.Orientation(q) ? q : q.reverse(); });
-  const inEnt = (c) => ent.islands.some((r) => insideRings({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, [r]));
-  trees = [...trees.filter((c) => !inEnt(c)), ...ent.islandTrees];
-  const ex = ent.islands.length ? grow(entP, 0.6) : [];
-  const islP = clean(union(minus(union(isl), ex), entP));
-  const lotP = base.lot.map(toPath), pavedP = clean(minus(lotP, islP));
-  return { ...base, islands: islP.map(fromPath), paved: pavedP.map(fromPath), islandTrees: trees, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP) };
+  const lotP = base.lot.map(toPath), opens = insides.map((q) => own(q.open)), add = insides.flatMap((q) => q.islands.map(own));
+  // what was planted in the opening or under its new islands goes; anything left thinner than a curb with it
+  const old = minus(base.islands.map(toPath), union(opens, grow(add, 0.6))), islP = clean(meet(union(grow(grow(old, -0.5), 0.5), add), lotP));
+  const pavedP = clean(minus(lotP, islP)), islands = islP.map(fromPath), c0 = (c) => ({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 });
+  const mine = insides.flatMap((q) => q.islands), trees = [...(base.islandTrees || []).filter((c) => insideRings(c0(c), islands) && !mine.some((r) => insideRings(c0(c), [r]))), ...insides.flatMap((q) => q.trees).filter((c) => insideRings(c0(c), islands))];
+  const out = { ...base, islands, paved: pavedP.map(fromPath), islandTrees: trees, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP) };
+  openMemo.set(at, { key, settings, out });
+  return out;
 }

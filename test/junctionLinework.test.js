@@ -83,16 +83,18 @@ describe("stripeRunsNearOutline — a stripe that stays near the outline comes b
 });
 
 describe("a drive's face-of-curb: one polyline per side, joined, ending on the pad face", () => {
+  // a PAVED pad: a car lot's entrance rounds no corner beside a row of stalls (constraint #89) and has its own sweep in test/driveEntry.test.js
+  const LOT = (o = {}) => PAD({ type: "paving", ...o }), turned = (deg) => rotated(deg).map((e) => (e.id === "PAD" ? { ...e, type: "paving" } : e));
   const SCENES = {
-    "perpendicular": () => [PAD(), road("S", [P(0, -300), P(0, 10)])],
-    "oblique 35°": () => [PAD(), road("S", [P(-172, -235), P(0, 10)])],
-    "oblique 60°": () => [PAD(), road("S", [P(-260, -150), P(0, 10)])],
-    "pad rotated 20°": () => rotated(20),
-    "pad rotated 135°": () => rotated(135),
-    "paving pad": () => [PAD({ type: "paving" }), road("S", [P(0, -300), P(0, 10)])],
+    "perpendicular": () => [LOT(), road("S", [P(0, -300), P(0, 10)])],
+    "oblique 35°": () => [LOT(), road("S", [P(-172, -235), P(0, 10)])],
+    "oblique 60°": () => [LOT(), road("S", [P(-260, -150), P(0, 10)])],
+    "pad rotated 20°": () => turned(20),
+    "pad rotated 135°": () => turned(135),
+    "bigger pad": () => [LOT({ w: 600 }), road("S", [P(0, -300), P(0, 10)])],
     "polygon pad": () => [{ id: "PAD", type: "paving", z: 0, points: [P(-200, 0), P(200, 0), P(200, 200), P(-200, 200)] }, road("S", [P(0, -300), P(0, 10)])],
-    "narrow 24 ft drive": () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 24 })],
-    "wide 48 ft drive": () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 48 })],
+    "narrow 24 ft drive": () => [LOT(), road("S", [P(0, -300), P(0, 10)], { travelW: 24 })],
+    "wide 48 ft drive": () => [LOT(), road("S", [P(0, -300), P(0, 10)], { travelW: 48 })],
   };
   for (const [name, mk] of Object.entries(SCENES)) {
     it(name, async () => {
@@ -109,7 +111,7 @@ describe("a drive's face-of-curb: one polyline per side, joined, ending on the p
     });
   }
   it("the stripes of the OLD build could not pass this: its arc stripe was lengthened 3 ft along the last chord (a 3° jog) and ran a curb-width into the pad", async () => {
-    const { net } = await netOf([PAD(), road("S", [P(0, -300), P(0, 10)])]);
+    const { net } = await netOf([LOT(), road("S", [P(0, -300), P(0, 10)])]);
     // the new arc is a true circle tessellated at ≤ 1.5°: its first chord is within 0.75° of the straight edge's heading
     const l = stripeLinesOf(net, "S")[0], i = l.findIndex((p) => Math.abs(Math.hypot(p.x - net.drives[0].sideTangents[0].x, p.y - net.drives[0].sideTangents[0].y) - 0.5) < 1e-3 || Math.abs(Math.hypot(p.x - net.drives[0].sideTangents[1].x, p.y - net.drives[0].sideTangents[1].y) - 0.5) < 1e-3);
     expect(i).toBeGreaterThan(0);

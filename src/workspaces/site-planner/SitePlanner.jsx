@@ -353,7 +353,8 @@ import { buildingNumbers, buildingNumberHolder, renumberBuilding, isBuilding, ro
 import { roadCenterline, projectToRoadCenterline, insertRoadVertex, removeRoadVertex, canRemoveRoadVertex, curbStrokePx, findRoadConnect, planRoadConnect, fixRoadRadii, rectEdges, nearestRectEdge, rectContainsPoint, polygonEdges, polygonContainsPoint, roadRadiusConflicts, fitRoadCorners, cardinalTeePoint, roadBearingDeg, roadEdgeCrossing } from "./lib/roadGeometry.js";
 import { regionPathD, polylinesPathD, roadSurfaceRing } from "./lib/roadNetwork.js";
 import { splitEdgeByOwner } from "./lib/roadDeco.js";
-import { driveJunctionsOf, teeJunctionsOf, driveTargetKindOf, drawnTeeNode } from "./lib/roadJunctions.js";
+import { roadShapesOf } from "./lib/driveEntry.js";
+import { teeJunctionsOf, driveTargetKindOf, drawnTeeNode } from "./lib/roadJunctions.js";
 import { seamElements } from "./lib/elsSeam.js";
 import { useLatestRender, useLatestEffect } from "./lib/useLatest.js";
 import { RAMP_DEFAULTS, DOOR_SIZES, newRampRecord, rampBox, rampSpan, refitRamps, wallFrame, dockHeightInOf, rampGeometry, reseatRamps, pickRampSpot, bumpSpansOnWall } from "./lib/driveInRamp.js";
@@ -372,7 +373,7 @@ import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdC
 import { roadHandlePoints, roadHandlePoint, cornerForHandle } from "./lib/roadHandlePoints.js";
 import { parkSetbackFor, ownParkSetback, withParkSetback } from "./lib/parkingRoadTrim.js";
 import { islandSpec, islandAreaOf, islandCountOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
-import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
+import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
 import { parcelAreaKey } from "./lib/parcelAreaKey.js";
 import { DOGEAR_W, DOGEAR_D, dogEarGeom, dogEarSize, sidewalkSpanForBumps, isDogEarSide, isFlushWallLayer, wallKidPerp, wallKidAlong, hostAxisExtents, bumpsOfHost, extentFieldsFor, sideParkStack, repackFlushLayers } from "./lib/dogEar.js";
@@ -8972,7 +8973,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const fpDot = isInterior && d.grab ? { x: fp.x + d.grab.x, y: fp.y + d.grab.y } : fp;
       let P = e.shiftKey && ref ? snapPt(snap45(ref, fpDot)) : snapPt(fpDot);
       const dotAt = P;
-      if (isInterior) P = cornerForHandle(el.pts, d.idx, P, (Q) => roadDenseCenterline({ ...el, pts: Q }, settings, sharpFor(el), roundTrim(el)));
+      if (isInterior) P = cornerForHandle(el.pts, d.idx, P, (Q) => roadDenseCenterline({ ...el, pts: Q }, settings, sharpFor(el), storedTrim(el)));
       // B945/NEW-1 — snap-and-connect: dragging an ENDPOINT near another road's endpoint (T/Y its
       // centerline), OR (B955) a parking-drive / truck-court edge, engages a magnet — the ghost welds
       // to the target while within tolerance, finalized on release. NOT Snap-gated (B949); Alt bypasses.
@@ -11874,7 +11875,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // The grab offset from the pointer to the dot (the dot sits on the drawn curve, see roadHandlePoints).
     let grab = null;
     if (idx > 0 && idx < el.pts.length - 1) {
-      const h = roadHandlePoint(el.pts, idx, roadDenseCenterline(el, settings, sharpFor(el), roundTrim(el)));
+      const h = roadHandlePoint(el.pts, idx, roadDenseCenterline(el, settings, sharpFor(el), storedTrim(el)));
       const p0 = p2f(e.clientX, e.clientY);
       if (h && p0) grab = { x: h.x - p0.x, y: h.y - p0.y };
     }
@@ -12184,8 +12185,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // lib/siteGeometry.js's `roundaboutsForSite` (site-metrics-extraction) — SitePlanner and
   // lib/siteMetrics.js both call it, so the drawn roundabout and the paved-area number can never
   // describe two different circles.
-  const roundabouts = useMemo(() => roundaboutsForSite(els, settings), [els, settings]);
+  const roundabouts = useMemo(() => roadShapesOf(els, settings), [els, settings]);   // …plus each road end that enters a car lot, narrowed to its aisle (constraint #89)
   const roundTrim = useCallback((el) => (el && roundabouts.trims.get(el.id)) || undefined, [roundabouts]);
+  const storedTrim = (el) => { const t = roundTrim(el); return t && t.entry ? { ...t, entry: undefined } : t; };   // the road on its STORED points: what a dragged corner is solved against
 
   // (e.g. the 50′ × 12′ single-row trailer parking carries its own cfg).
   const cfgOf = (el) => (el.cfg ? { ...settings, ...el.cfg } : settings);
@@ -17310,7 +17312,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
           {(() => {
             // 2026-12-22 — each dot sits ON the drawn centerline (nearest point to its stored corner), so on a
             // long curve it is on the road, not out at the corner where the straight legs would meet.
-            const dots = roadHandlePoints(el.pts, roadDenseCenterline(el, settings, sharpFor(el), roundTrim(el)));
+            const dots = roadHandlePoints(el.pts, roadDenseCenterline(el, settings, sharpFor(el), roundTrim(el)), roundTrim(el)?.entry);
             return el.pts.map((p, i) => {
             const m = f2p(dots[i] || p);
             const isEnd = i === 0 || i === el.pts.length - 1;
@@ -21295,12 +21297,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   }, [parcels, cullRect, cullKeep, hiddenGroups]);
   // B953/NEW-1 — clean-tee junction geometry (world feet), recomputed only when els/settings change;
   // rendered through f2p each frame. Drawn as an overlay after the element pass (see the render below).
-  const teeJunctions = useMemo(() => teeJunctionsOf(els, settings), [els, settings]);
+  const teeJunctions = useMemo(() => teeJunctionsOf(roundabouts.els, settings), [roundabouts, settings]);
   // B955/NEW-1 — road → parking-drive / truck-court junctions (world feet); same overlay pass as tees.
-  const driveJunctions = useMemo(() => driveJunctionsOf(els, settings), [els, settings]);
+  const driveJunctions = roundabouts.driveJunctions;
   // B960/NEW-2 — road↔road end-to-end weld covers (world feet); same overlay pass, so the seam patch
   // paints over the two butting caps and reads as one continuous surface.
-  const weldJunctions = useMemo(() => weldJunctionsOf(els), [els]);
+  const weldJunctions = useMemo(() => weldJunctionsOf(roundabouts.els), [roundabouts]);
   // NEW-1/NEW-2 — the DISSOLVED road network. Every centerline road's back-of-curb strip, plus the
   // additive curb-return wedges of every junction it takes part in, plus any weld patch, unioned per
   // connected cluster (roadNetwork.js / clipper). This REPLACES the strip-per-road + cover-patch render:
@@ -21517,14 +21519,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const visible = (els || []).filter((el) => !elHidden(hiddenGroups, el));
       const found = pavingConflicts({
         parcels, els: visible, ringOf,
-        roadCentreline: (el) => (isCenterlineRoad(el) ? roadDenseCenterline(el, settings, sharpFor(el)) : null),
+        roadCentreline: (el) => (isCenterlineRoad(el) ? roadDenseCenterline(el, settings, sharpFor(el), roundTrim(el)) : null),
         roadRingOf: (el, line) => roadSurfaceRing(line, Math.max(0, (+el.travelW || 0) + 2 * roadCurbWidth(el))) || [],
       });
       const sig = pavingConflictSig(found);
       if (sig !== pavingFlagSigRef.current) { pavingFlagSigRef.current = sig; setPavingFlags(found); }
     }, 120);
     return () => clearTimeout(t);
-  }, [els, parcels, hiddenGroups, settings, sharpFor]);
+  }, [els, parcels, hiddenGroups, settings, sharpFor, roundTrim]);
   // The flag GEOMETRY in feet (view-independent — VIEW-INDEPENDENT-ONCE): a pan/zoom only re-projects these few rings, it never rebuilds a road strip.
   const pavingFlagGeoms = useMemo(() => {
     if (!pavingFlags.length) return [];

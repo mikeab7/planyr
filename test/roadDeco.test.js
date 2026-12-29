@@ -71,7 +71,7 @@ describe("decoDomains — the cuts applied to the strip rings", () => {
     expect(g.length).toBe(2);                                             // two pieces — the through road's decoration opens across the mouth
   });
   it("a drive's domain stops short of the pad; a road with no junction has none", async () => {
-    const n = await net([pad, road("S", [P(0, -300), P(0, 10)]), road("L", [P(500, -300), P(500, -100)])]);
+    const n = await net([{ ...pad, type: "paving" }, road("S", [P(0, -300), P(0, 10)]), road("L", [P(500, -300), P(500, -100)])]);
     expect(bbox(n.decoDomains.get("S")[0]).y1).toBeLessThan(-20);
     expect(n.decoDomains.has("L")).toBe(false);
   });
