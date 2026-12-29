@@ -11,7 +11,7 @@
  *  · the SAME Food score reads identically at the top and in the visit rows (one formatter); visits are one line each, two shown + "Show N more";
  *  · "Log a visit" stays visible while the sheet scrolls (elementFromPoint at its centre is the button, top and bottom of the scroll);
  *  · the dish sheet: no history for a once-rated dish, history for a twice-rated one; changing Yes → No moves the dish after Done;
- *  · price level: tapping $$ sets it, a cache-busted reload shows $$, tapping $$ again clears it (database checked both ways).
+ *  · NO price level ($…$$$$) anywhere on the card (removed 2026-12-29, B2671470).
  *
  * LIVE ONLY (real food_place_prefs / food_dishes + RLS, test account; every row deleted in `finally` and PROVEN gone — owner rule 15).
  * Default: the fixture build at :4180 (layout-only arms, no database). ENGINE: WebKit + iPhone descriptors — reported as "WebKit", never
@@ -96,14 +96,14 @@ async function layoutArms(page, L) {
     return {
       sameLine: !!title && !!x && x.top < title.bottom && x.bottom > title.top, xRight: x && title ? x.left >= title.left : null,
       gap: title && handle ? Math.round(title.top - handle.bottom) : null,
-      sub: sub ? sub.innerText.replace(/\s+/g, " ").trim() : null, price: !!q('[data-testid="food-price-level"]'), level: q('[data-testid="food-price-level"]')?.dataset.level ?? null,
+      sub: sub ? sub.innerText.replace(/\s+/g, " ").trim() : null, price: !!q('[data-testid="food-price-level"]') || /\$/.test(sub?.innerText || ""),
       addr: addr ? addr.innerText.replace(/\s+/g, " ").trim() : null, addrGrey: addr ? getComputedStyle(addr).color === greyRgb : null,
       circle: xEl ? getComputedStyle(xEl).borderRadius : null,
     };
   });
   check(`${L} H1 name and the plain close ✕ sit on the SAME line, ✕ at the right, no circle`, hdr.sameLine && hdr.xRight && (!hdr.circle || hdr.circle === "0px"), JSON.stringify(hdr));
   check(`${L} H2 no dead space between the drag handle and the name`, hdr.gap == null || hdr.gap <= 12, `gap=${hdr.gap}`);
-  check(`${L} H3 line 2 reads "<cuisine> · <city> · $…" with the word Restaurant dropped`, hdr.sub && !/Restaurant/.test(hdr.sub) && /·/.test(hdr.sub) && hdr.price && /(\$\s*){4}$/.test(hdr.sub), hdr.sub);
+  check(`${L} H3 line 2 reads "<cuisine> · <city>" with the word Restaurant dropped and NO $ signs`, hdr.sub && !/Restaurant/.test(hdr.sub) && /·/.test(hdr.sub) && !hdr.price, hdr.sub);
   check(`${L} H4 the address is GREY and reads "<street> · Directions"`, hdr.addr && /· Directions$/.test(hdr.addr) && hdr.addrGrey, `${hdr.addr} grey=${hdr.addrGrey}`);
   // pills
   const pills = await page.evaluate(() => {
@@ -194,20 +194,6 @@ try {
         after.skip = (await texts(page, '[data-testid="food-dishes-skip"] [data-testid="dish-row"]')).map(T);
         check(`${L} D3 changing Yes → No and tapping Done moves the dish out of WHAT TO ORDER into Skip (now "Skip · 2 dishes") immediately`, after.sheet === 0 && !after.order.some((t) => /Salmon/.test(t)) && /^Skip · 2 dishes/i.test(after.skipToggle) && after.skip.some((t) => /Salmon/.test(t)), JSON.stringify(after));
 
-        // ── price level: set $$, reload (cache-busted), still $$; tap $$ again clears it
-        check(`${L} arm: the throwaway place starts with NO price level (all four $ grey)`, (await page.locator('[data-testid="food-price-level"]').getAttribute("data-level")) === "" && (await db(page, "food_place_prefs", "price_level")).length === 0);
-        await page.locator('[data-testid="food-price-level-2"]').tap(); await sleep(300);
-        const lvl = await page.evaluate(() => ({ level: document.querySelector('[data-testid="food-price-level"]').dataset.level, filled: [...document.querySelectorAll('[data-testid^="food-price-level-"]')].map((b) => b.dataset.filled), alert: document.querySelector('[role="alert"]')?.innerText || null }));
-        const saved = await until(async () => { const r = await db(page, "food_place_prefs", "price_level,place_id"); return r.length === 1 && r[0].price_level === 2 ? r : null; });
-        check(`${L} $1 tapping the second $ sets $$ at once (two dark, two grey) and saves it on the restaurant record`, lvl.level === "2" && lvl.filled.join("") === "truetruefalsefalse" && !!saved && saved[0].place_id === LIVE_ABURI, JSON.stringify({ lvl, saved }));
-        await page.goto(`${BASE}/?cb=${Date.now()}#/food`, { waitUntil: "domcontentloaded" });
-        await page.waitForSelector('[data-testid="food-map"]'); await sleep(2000);
-        await openPlace(page, "aburi", /aburi/i, true); await sleep(2500);
-        const lvl2 = await page.evaluate(() => ({ level: document.querySelector('[data-testid="food-price-level"]')?.dataset.level, sub: document.querySelector('[data-testid="food-panel-subline"]')?.innerText.replace(/\s+/g, " ").trim() }));
-        check(`${L} $2 after a cache-busted reload the panel shows $$`, lvl2.level === "2" && /(\$\s*){4}$/.test(lvl2.sub || ""), JSON.stringify(lvl2));
-        await page.locator('[data-testid="food-price-level-2"]').tap(); await sleep(300);
-        const cleared = await until(async () => { const r = await db(page, "food_place_prefs", "price_level"); return r.length === 1 && r[0].price_level === null ? r : null; });
-        check(`${L} $3 tapping the current level again clears it (all grey, null in the database)`, (await page.locator('[data-testid="food-price-level"]').getAttribute("data-level")) === "" && !!cleared, JSON.stringify(cleared));
         const noSideways = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth);
         check(`${L} X nothing pans sideways`, noSideways);
       } catch (e) {

@@ -10,39 +10,17 @@
  * section — WHAT TO ORDER (yes), MAYBE (maybe or unanswered), SKIP (no, collapsed by default) — each sorted by score,
  * highest first. An empty section is not drawn.
  *
- * PRICE LEVEL is OpenTable-style $ … $$$$ (1–4), one value per restaurant, stored in food_place_prefs (db/food_place_prefs.sql).
- * Tapping the current level clears it. */
+ * NO PRICE LEVEL ($…$$$$) is shown anywhere (removed 2026-12-29, B2671470): it was a hand-tapped value, not looked up, and unset drew four
+ * grey $. Any stored food_place_prefs.price_level is kept untouched, just never read. */
 
 import { formatScore } from "./dishAggregates.js";
-
-export const PRICE_LEVELS = [1, 2, 3, 4];
 
 /** The exact quarter value, always with one decimal at least: 8.25 → "8.25", 8 → "8.0", 9.5 → "9.5", 7.75 → "7.75".
  *  null / non-finite → null (the caller's own placeholder decides what "no rating" looks like). The ONE implementation is
  *  dishAggregates.formatScore (that file must stay import-free); this is the same function under the name the panel uses. */
 export const formatRating = formatScore;
 
-/** The level after a tap on `tapped` (1–4): the current one clears, any other sets. */
-export function nextPriceLevel(current, tapped) {
-  if (!PRICE_LEVELS.includes(tapped)) return current ?? null;
-  return current === tapped ? null : tapped;
-}
-
-/** "$$$" for 3, "" for unset — the plain-text reading of a level (the control itself draws the grey remainder). */
-export function priceLevelText(level) {
-  return PRICE_LEVELS.includes(level) ? "$".repeat(level) : "";
-}
-
-/** The price level (1-4 or null) a list row shows in its Cost column: the SAME food_place_prefs value the place card draws as "$$$"
- *  (QA 2026-12-14: the table's Cost column read a per-visit dollar total nobody sets, so it was "—" on every row while the card showed
- *  "$$$$" for the same place). `matchesRow(pref)` says whether a prefs row is this row's restaurant (identity logic stays in FoodApp). */
-export function priceLevelForRow(placePrefs, matchesRow) {
-  const hit = (placePrefs || []).find(matchesRow);
-  const level = hit ? Number(hit.price_level) : null;
-  return PRICE_LEVELS.includes(level) ? level : null;
-}
-
-/** Line 2 of the header: "<cuisine> · <city>" — the price level is drawn as its own control after it. */
+/** Line 2 of the header: "<cuisine> · <city>" — nothing follows it. */
 export function headerSubline({ cuisine, city }) {
   return [cuisine, city].filter(Boolean).join(" · ");
 }
