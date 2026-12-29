@@ -270,17 +270,17 @@ const crumbBtn = (extra) => ({
  * cluster is these four slots in this order (pin · calendar · time · menu); a slot is always
  * reserved, empty or not, which is what makes the columns line up on every row. */
 const switcherPanel = {
-  // NEW-1 (grouped cards) — the panel sits clearly ABOVE the page: its own surface (the page-level
-  // gray — darker than the header in dark mode, light gray in light mode), a visible border, a strong
-  // drop shadow. Content sits on raised cards (`CARD`) inside it, iPhone-Settings style.
-  padding: 0, borderRadius: RADIUS.md, background: "var(--surface-page)", color: "var(--text-primary)",
+  // ONE FLAT LIST (owner pick "A", 2026-12-29, constraint #89) — one raised surface with hairlines between
+  // rows: no gray gutter, no separate cards. The border + strong shadow lift it off the page.
+  padding: 0, borderRadius: RADIUS.md, background: "var(--surface-raised)", color: "var(--text-primary)",
   border: "1px solid var(--border-strong)", boxShadow: "0 18px 48px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.30)", // design-exempt: no shadow-color token exists repo-wide — the strong drop shadow the spec asks for
   fontFamily: "system-ui, sans-serif", display: "flex", flexDirection: "column", overflow: "hidden",
 };
-// A raised rounded card inside the panel; rows inside it are separated by hairlines.
-// flexShrink 0: an overflow:hidden flex child has min-height 0 and would otherwise be squeezed to the
-// scroll box and clip its own rows instead of letting the list scroll.
-const CARD = { background: "var(--surface-raised)", border: "1px solid var(--border-default)", borderRadius: RADIUS.md, overflow: "hidden", flexShrink: 0 };
+const HAIRLINE = "1px solid var(--border-default)";
+/* Row height: tight for a mouse, unchanged (easy to tap) on touch. The company row and the project rows share it. */
+const ROW_H = () => (isCoarsePointer() ? 38 : 32);
+/* A footer link-button (New project, Recently deleted). */
+const FOOT_BTN = { flex: "none", display: "flex", alignItems: "center", gap: 6, padding: "0 6px", border: "none", borderRadius: RADIUS.sm, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" };
 const SLOT = { flex: "none", display: "flex", alignItems: "center", boxSizing: "border-box" };
 const SLOT_PIN = { ...SLOT, width: 24, justifyContent: "center" };
 const SLOT_CAL = { ...SLOT, width: 20, justifyContent: "center" };
@@ -943,7 +943,7 @@ export default function ProjectBreadcrumb({
         data-menu-open={menuFor?.id === p.id ? "1" : undefined}
         onClick={editing ? undefined : () => pickProject(p.id, p.name)}
         onContextMenu={canManage ? (e) => openManageMenu(e, p) : undefined}
-        style={{ display: "flex", alignItems: "center", height: 38, padding: "0 6px 0 12px", cursor: editing ? "default" : "pointer", fontSize: CHROME_FONT_CONTROL, color: "var(--text-primary)" }}
+        style={{ display: "flex", alignItems: "center", height: ROW_H(), padding: "0 6px 0 12px", cursor: editing ? "default" : "pointer", fontSize: CHROME_FONT_CONTROL, color: "var(--text-primary)" }}
       >
         {editing ? (
           <RenameInput
@@ -1240,11 +1240,10 @@ export default function ProjectBreadcrumb({
 
       <AnchoredMenu open={open} onClose={() => setOpen(false)} anchorRef={anchorRef}
         placement="below-left" width={340} gap={8} panelStyle={switcherPanel} className="psw-panel">
-        {/* A filled, rounded search field across the top; then ONE scrolling list of raised cards
-            (the panel itself never scrolls); then a footer that is always in view. */}
+        {/* A search line across the top; then ONE scrolling list (company row, then projects; the panel
+            itself never scrolls); then a one-line footer that is always in view. */}
         {!binOpen && (
-          <div style={{ flex: "none", padding: "10px 10px 6px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 12px", height: 38, boxSizing: "border-box", background: "var(--surface-field)", border: "1px solid var(--border-default)", borderRadius: RADIUS.md, color: "var(--text-secondary)" }}>
+            <label style={{ flex: "none", display: "flex", alignItems: "center", gap: 8, padding: "0 12px", height: isCoarsePointer() ? 44 : 36, boxSizing: "border-box", borderBottom: HAIRLINE, color: "var(--text-secondary)" }}>
               <SearchIcon />
               <input
                 {...NO_AUTOFILL}
@@ -1259,8 +1258,7 @@ export default function ProjectBreadcrumb({
                   fontFamily: "inherit", fontSize: CHROME_FONT_CONTROL, color: "var(--text-primary)", background: "transparent",
                 }}
               />
-            </div>
-          </div>
+            </label>
         )}
 
         {atRisk(saveState) && (
@@ -1276,9 +1274,9 @@ export default function ProjectBreadcrumb({
 
         {/* THE ONE SCROLLING ELEMENT. `minHeight: 0` lets it shrink inside the flex column so the
             footer below can never be pushed out of the panel. */}
-        <MenuScroll testId="project-list-scroll" style={{ padding: "4px 10px 10px", display: "flex", flexDirection: "column", gap: 10 }}>
+        <MenuScroll testId="project-list-scroll" style={{ display: "flex", flexDirection: "column" }}>
           {binOpen ? (
-            <div data-testid="project-bin" style={CARD}>
+            <div data-testid="project-bin" style={{ flexShrink: 0 }}>
               <BinBackRow testId="project-bin-back" label="Projects" onClick={() => { setBinOpen(false); setPurgeFor(null); }} />
               <div style={{ padding: "8px 12px 6px", fontSize: 11, color: "var(--text-tertiary)", lineHeight: 1.45 }}>
                 {deleted.length === 0 ? "Nothing in Recently deleted." : `Restorable for ${DELETED_RETENTION_DAYS} days — everything in the project comes back with it.`}
@@ -1326,32 +1324,31 @@ export default function ProjectBreadcrumb({
             </div>
           ) : (
             <>
-              {/* NEW-2 — the company workspace card: its own card above the projects card. Not a
+              {/* The company row — first line of the list, the same height as a project (constraint #89). Not a
                   project row (never in `projects`/`filtered`); always routes through `onSelectOrg`.
-                  Omitted when the caller hasn't wired it (Scheduler's bridged switcher), and hidden
-                  while a search has text unless the name matches. No chevron, no destination text. */}
-              {onSelectOrg && companyCardsFor(orgName, q).map((c, i) => (
-                <div key={c.id} style={CARD}>
+                  Omitted when the caller hasn't wired it, and hidden while a search has text unless the
+                  name matches. */}
+              {onSelectOrg && companyCardsFor(orgName, q).map((c, i) => {
+                const here = org && i === 0;
+                return (
                   <button
+                    key={c.id}
                     data-testid="project-org"
                     onClick={pickOrg}
                     className="psw-row"
-                    data-current={org && i === 0 ? "1" : undefined}
-                    style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 52, padding: "8px 12px", border: "none", cursor: "pointer", fontFamily: "inherit", color: "var(--text-primary)", textAlign: "left" }}
+                    data-current={here ? "1" : undefined}
+                    style={{ flex: "none", display: "flex", alignItems: "center", gap: 7, width: "100%", height: ROW_H(), padding: "0 12px", border: "none", borderBottom: "1px solid var(--border-strong)", cursor: "pointer", fontFamily: "inherit", fontSize: CHROME_FONT_CONTROL, color: "var(--text-primary)", textAlign: "left" }}
                   >
-                    <span aria-hidden="true" style={{ flex: "none", width: 32, height: 32, display: "grid", placeItems: "center", borderRadius: RADIUS.sm, background: "var(--accent-site)", color: "var(--on-accent-site)" }}><OrgIcon size={17} /></span>
-                    <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-                      <span data-testid="project-org-name" title={c.name} style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
-                      <span data-testid="project-org-subtitle" style={{ fontSize: CHROME_FONT_CONTROL, color: "var(--text-secondary)" }}>{c.subtitle}</span>
-                    </span>
-                    {org && i === 0 && <span style={{ flex: "none", color: accent, fontSize: 11, fontWeight: 600 }}>Current</span>}
+                    <span aria-hidden="true" style={{ flex: "none", color: "var(--accent-site-text)" }}><OrgIcon size={14} /></span>
+                    <span data-testid="project-org-name" title={c.name} style={{ flex: 1, minWidth: 0, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
+                    <span data-testid="project-org-subtitle" style={{ flex: "none", fontSize: 11, color: here ? accent : "var(--text-secondary)", fontWeight: here ? 600 : 400 }}>{here ? "Current" : c.subtitle}</span>
                   </button>
-                </div>
-              ))}
-              {/* ONE card holds every project: current first, then pinned, then everything else (each
+                );
+              })}
+              {/* ONE list holds every project: current first, then pinned, then everything else (each
                   newest-opened first, off `lastOpenedAt`). No section labels — a pinned row says so
                   with its own green pin. Hairlines between rows. */}
-              <div data-testid="project-card" className="psw-card" style={CARD}>
+              <div data-testid="project-card" className="psw-card" style={{ flexShrink: 0 }}>
                 {filtered.length === 0 ? (
                   <div style={{ padding: "12px", fontSize: 12, color: "var(--text-secondary)" }}>
                     {q ? "No matching projects." : (warming ? "Loading projects…" : "No projects yet — start one below.")}
@@ -1365,14 +1362,14 @@ export default function ProjectBreadcrumb({
         </MenuScroll>
 
         {/* FOOTER — always visible, whatever the list length. */}
-        <MenuFooter testId="project-footer" style={{ padding: "6px 10px 10px", display: "flex", flexDirection: "column", gap: 4 }}>
+        <MenuFooter testId="project-footer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, height: isCoarsePointer() ? 44 : 34, padding: "0 6px", borderTop: HAIRLINE }}>
           <button
             data-testid="project-new"
             onClick={newProject}
             className="psw-row"
-            style={{ ...CARD, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", height: 40, padding: "0 12px", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600, color: accent }}
+            style={{ ...FOOT_BTN, height: isCoarsePointer() ? 40 : 26, fontSize: CHROME_FONT_CONTROL, fontWeight: 600, color: accent }}
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true" style={{ flex: "none", display: "block" }}><path d="M12 5v14M5 12h14" /></svg>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true" style={{ flex: "none", display: "block" }}><path d="M12 5v14M5 12h14" /></svg>
             New project
           </button>
           {/* Recently deleted — only when the account actually has binned projects (signed out, or a DB
@@ -1382,7 +1379,8 @@ export default function ProjectBreadcrumb({
               data-testid="project-bin-toggle"
               onClick={() => { setBinOpen((v) => !v); setPurgeFor(null); }}
               aria-expanded={binOpen}
-              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", height: 26, padding: "0 12px", border: "none", background: "transparent", cursor: "pointer", fontFamily: "inherit", fontSize: 11, color: "var(--text-secondary)" }}
+              className="psw-row"
+              style={{ ...FOOT_BTN, height: isCoarsePointer() ? 40 : 26, fontSize: 11, color: "var(--text-secondary)" }}
             >
               <RestoreIcon />
               Recently deleted ({deleted.length})
