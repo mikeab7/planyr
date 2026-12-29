@@ -18,6 +18,8 @@ What is built:
   along the edge, islands (#72), row ends (#83), the road setback (#63), the count, Yield and both PDFs follow it with no second engine.
 - **Roads that end on the lot** (lib/lotReshape.js `roadsToOutline`) run on to the new pavement edge along their own last leg, up to the ordinary follow limit (#48); a
   road the lot grew OVER is cut back to the edge however far that is. A road meets the PAVEMENT, which the setback may hold back from the outline (`pavedEdgeOf`).
+  The same for a RECTANGLE a street holds back: after Reset to rectangle, a resize toward the street, or a new setback, its driveway ends on the pavement
+  (`roadsToPavement`; found on the live signed-in check 2026-12-29, where Reset left the driveway short of the lot).
 - **Split rows** keep the whole lot's outline, so splitting changes no stall. A split lot has no points; Reshape on any row or aisle makes one lot of them first and
   says so.
 - **While it is selected** its real points are the only squares on it, joined by a thin dashed guide. The guide is not a selection outline (#84 has none): pressing it adds
