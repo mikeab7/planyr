@@ -38,7 +38,6 @@ import { ToggleChip } from "../../../shared/ui/controls.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { FOOD_TYPE } from "../lib/foodType.js";
-import { priceLevelText } from "../lib/restaurantPanel.js";
 
 const SORTS = {
   // A dateless visit's key is "" — the empty string, which string-compares BELOW every real
@@ -52,7 +51,6 @@ const SORTS = {
   // exists ("10.0" < "9.5" lexically), so both are coerced through Number() here.
   rating: { label: "Rating", get: (v) => (v.rating == null ? -1 : Number(v.rating)), dir: -1 },
   ambiance: { label: "Ambiance", get: (v) => (v.rating_ambiance == null ? -1 : Number(v.rating_ambiance)), dir: -1 },
-  cost: { label: "Cost", get: (v) => (v.priceLevel == null ? -1 : Number(v.priceLevel)), dir: -1 }, // the place's price level (1-4), the same value the card draws as $$$
   name: { label: "Name", get: (v) => (v.placeName || "").toLowerCase(), dir: 1 },
 };
 
@@ -114,7 +112,6 @@ export default function VisitList({ visits, query, onSelect, selectedKey }) {
                 <th style={{ padding: "4px 8px", fontWeight: 700 }}>Place</th>
                 <th style={{ padding: "4px 8px", fontWeight: 700 }}>Rating</th>
                 <th style={{ padding: "4px 8px", fontWeight: 700 }}>Ambiance</th>
-                <th style={{ padding: "4px 8px", fontWeight: 700 }}>Cost</th>
                 <th style={{ padding: "4px 8px", fontWeight: 700 }}>Date</th>
                 <th style={{ padding: "4px 8px", fontWeight: 700 }}>Had</th>
               </tr>
@@ -175,7 +172,6 @@ export default function VisitList({ visits, query, onSelect, selectedKey }) {
                         <span style={{ color: "var(--text-tertiary)" }}>—</span>
                       )}
                     </td>
-                    <td style={{ padding: "7px 8px", color: "var(--text-primary)" }}>{v.priceLevel ? priceLevelText(v.priceLevel) : "—"}</td>
                     <td style={{ padding: "7px 8px", color: "var(--text-secondary)" }}>{v.visited_on || "—"}</td>
                     <td style={{ padding: "7px 8px", color: "var(--text-secondary)" }}>{v.dishNames || v.what_i_had || "—"}</td>
                   </tr>

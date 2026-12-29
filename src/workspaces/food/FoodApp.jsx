@@ -11,7 +11,6 @@
  * (lib/supabaseClient.js) instead of reusing site-planner's, so this route's bundle can never
  * grow because a planner file changed.
  */
-import { priceLevelForRow } from "./lib/restaurantPanel.js";
 import { warmSearchPath } from "./lib/warmSearch.js";
 import { supabase, SUPABASE_ORIGIN } from "./lib/supabaseClient.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,7 +25,7 @@ import {
   searchPlacesByName, fetchAllWishlist, addWishlist, removeWishlist, wishlistedPlaceIds,
   manualWishlistFromRows, manualGroupKey, manualPinKey,
   fetchAllDishes, insertDish, updateDish, updateDishes, deleteDish,
-  fetchAllPlacePrefs, upsertPlacePref,
+  fetchAllPlacePrefs,
   fetchAllDishWishlist, markDishDone,
   fetchAllLists, fetchAllListItems, createList, updateList, deleteList, addListItem, removeListItem,
 } from "./lib/foodStore.js";
@@ -315,13 +314,8 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
       if (!dishNamesByVisit.has(d.visit_id)) dishNamesByVisit.set(d.visit_id, []);
       dishNamesByVisit.get(d.visit_id).push(d.name);
     }
-    // The Cost column is the place's PRICE LEVEL — the same food_place_prefs value the place card draws as "$$$" (QA 2026-12-14).
-    const levelFor = (r) => priceLevelForRow(placePrefs, (p) => (r.place_id
-      ? p.place_id === r.place_id
-      : !p.place_id && manualGroupKey(p.custom_name, p.custom_lat, p.custom_lon) === manualGroupKey(r.custom_name, r.custom_lat, r.custom_lon)));
     const visitRows = visits.map((v) => ({
       ...v,
-      priceLevel: levelFor(v),
       dishNames: (dishNamesByVisit.get(v.id) || []).join(", "),
       placeName: v.place_id ? (placeNames[v.place_id]?.name || "…") : v.custom_name,
       isWishlist: false,
@@ -333,11 +327,10 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
         custom_name: w.custom_name, custom_lat: w.custom_lat, custom_lon: w.custom_lon,
         placeName: w.place_id ? (placeNames[w.place_id]?.name || "…") : w.custom_name,
         rating: null, rating_ambiance: null, cost: null, visited_on: null, what_i_had: null, what_was_good: null,
-        priceLevel: levelFor(w),
         isWishlist: true,
       }));
     return [...visitRows, ...wishlistOnlyRows];
-  }, [visits, dishes, wishlist, placeNames, loggedIds, manualPinKeys, placePrefs]);
+  }, [visits, dishes, wishlist, placeNames, loggedIds, manualPinKeys]);
 
   const openManualPin = useCallback((pin) => { setSelected({ kind: "manualPin", pin }); setError(null); }, []);
   // B2046224 — opening a snapshot place that is really a restaurant he ALREADY has (a manual pin, or
@@ -705,31 +698,6 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     if (selected.kind === "manualPin") return { custom_name: selected.pin.name, custom_lat: selected.pin.lat, custom_lon: selected.pin.lon };
     return null;
   }, [selected]);
-  const prefForSelected = useMemo(() => {
-    if (!selectedPrefIdentity) return null;
-    return placePrefs.find((r) => (selectedPrefIdentity.place_id
-      ? r.place_id === selectedPrefIdentity.place_id
-      : !r.place_id && manualGroupKey(r.custom_name, r.custom_lat, r.custom_lon) === manualGroupKey(selectedPrefIdentity.custom_name, selectedPrefIdentity.custom_lat, selectedPrefIdentity.custom_lon))) || null;
-  }, [placePrefs, selectedPrefIdentity]);
-  const priceLevelForSelected = prefForSelected?.price_level ?? null;
-
-  // Price level (NEW-1): optimistic — the $ signs fill the instant he taps — then the one upsert; a failed write reverts and says so
-  // (LOUD-FAILURE: never a level that looks set but isn't saved).
-  const setPriceLevel = useCallback(async (level) => {
-    if (!selectedPrefIdentity) return false;
-    const before = placePrefs;
-    setPlacePrefs((rows) => {
-      const i = rows.findIndex((r) => (selectedPrefIdentity.place_id ? r.place_id === selectedPrefIdentity.place_id : !r.place_id && manualGroupKey(r.custom_name, r.custom_lat, r.custom_lon) === manualGroupKey(selectedPrefIdentity.custom_name, selectedPrefIdentity.custom_lat, selectedPrefIdentity.custom_lon)));
-      if (i >= 0) return rows.map((r, j) => (j === i ? { ...r, price_level: level } : r));
-      return [...rows, { id: `pending:${Date.now()}`, ...selectedPrefIdentity, price_level: level }];
-    });
-    setError(null);
-    const { error: err } = await upsertPlacePref(selectedPrefIdentity, { price_level: level });
-    if (err) { setPlacePrefs(before); setError(err.message || "Couldn't save the price level."); return false; }
-    await reloadPlacePrefs();
-    return true;
-  }, [selectedPrefIdentity, placePrefs, reloadPlacePrefs]);
-
   const removeDish = useCallback(async (id) => {
     const { error: err } = await deleteDish(id);
     if (err) { setError(err.message || "Couldn't delete that dish."); return; }
@@ -957,8 +925,6 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onDeleteDish={removeDish}
             dishPending={dishPending}
             openDishWishlistNames={openDishWishlistNamesForSelected}
-            priceLevel={priceLevelForSelected}
-            onSetPriceLevel={accountActive && selectedPrefIdentity ? setPriceLevel : undefined}
             listsControl={accountActive ? (
               <AddToListControl variant="pill" lists={lists} onListIds={listIdsForSelected} onToggle={toggleSelectedOnList} onCreate={async (name) => {
                 const r = await createListNamed(name);

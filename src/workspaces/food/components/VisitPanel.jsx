@@ -40,7 +40,7 @@ import { useLandscapePhone } from "../lib/phoneLayout.js";
 import DishesSection, { DishFields, DishSheet } from "./DishesSection.jsx";
 import { computeVisitAggregates } from "../lib/visitAggregates.js";
 import { dishRowsForTable } from "../lib/dishAggregates.js";
-import { formatRating, PRICE_LEVELS, nextPriceLevel, headerSubline, visitRowLabel, visitRowParts, visitsToShow } from "../lib/restaurantPanel.js";
+import { formatRating, headerSubline, visitRowLabel, visitRowParts, visitsToShow } from "../lib/restaurantPanel.js";
 import { formatVisitDate } from "../lib/dateFormat.js";
 import { directionsUrl } from "../lib/directions.js";
 import { formatCuisine, formatAddress, formatCityFromAddress } from "../lib/formatPlace.js";
@@ -314,38 +314,13 @@ function VisitForm({ onSubmit, onCancel, pending, onSaved, initial, knownRows, s
 }
 
 /* The header (block 1 — NEW-1, owner-approved mockup): the name large with the plain close ✕ on the SAME line, top right;
- * under it "<cuisine> · <city> · <price level>" (the word "Restaurant" dropped from the category, the price level a tappable
- * $…$$$$ control — filled ones dark, the rest light grey, all grey when unset, tapping the current level clears it); then the
+ * under it "<cuisine> · <city>" (the word "Restaurant" dropped from the category; NO price level — removed 2026-12-29, B2671470); then the
  * address in NEUTRAL GREY reading "<street> · Directions" — the whole line is the directions link (a plain maps URL, no SDK). */
-function PriceLevelControl({ level, onChange }) {
-  const set = PRICE_LEVELS.includes(level);
-  return (
-    <span role="group" aria-label={set ? `Price level ${"$".repeat(level)}` : "Price level not set"} data-testid="food-price-level" data-level={set ? level : ""} style={{ display: "inline-flex", alignItems: "center", marginLeft: -2 }}>
-      {PRICE_LEVELS.map((n) => {
-        const filled = set && n <= level;
-        return (
-          <button
-            key={n} type="button" onClick={() => onChange(nextPriceLevel(set ? level : null, n))} aria-pressed={set && level === n} aria-label={`${"$".repeat(n)}${set && level === n ? " (tap to clear)" : ""}`}
-            data-testid={`food-price-level-${n}`} data-filled={filled ? "true" : "false"}
-            style={{
-              border: "none", background: "none", cursor: "pointer", font: "inherit", fontSize: FONT_SIZE.emphasis, fontWeight: 700, lineHeight: 1,
-              padding: "12px 1px", margin: "-12px 0", minWidth: 0, color: filled ? "var(--text-primary)" : "var(--text-tertiary)",
-            }}
-          >
-            $
-          </button>
-        );
-      })}
-    </span>
-  );
-}
-
-function PanelHeader({ manualNameEditable, manualName, onManualNameChange, name, category, address, lat, lon, onClose, priceLevel, onSetPriceLevel }) {
+function PanelHeader({ manualNameEditable, manualName, onManualNameChange, name, category, address, lat, lon, onClose }) {
   const city = formatCityFromAddress(address);
   const subline = headerSubline({ cuisine: formatCuisine(category), city });
   const formattedAddress = formatAddress(address);
   const mapsUrl = directionsUrl(lat, lon);
-  const showPrice = !!onSetPriceLevel && !manualNameEditable;
   return (
     <div data-edit-card={manualNameEditable ? "" : undefined} data-sheet-grab="" style={{ padding: `4px ${COLUMN_X}px 0` }}>
       {/* NEW-2 (2026-10-23): the ✕ is centred on the title's FIRST line (flex-start + its own -10 overhang), so a long name that wraps
@@ -373,11 +348,9 @@ function PanelHeader({ manualNameEditable, manualName, onManualNameChange, name,
         {/* The 44-square touch target overhangs the name row (negative margins) so the row is as tall as the NAME, not the ✕ — no dead space under the handle. */}
         <CloseX onClick={onClose} label="Close" testId="food-panel-close" style={{ margin: "-10px -8px -10px 0" }} />
       </div>
-      {(subline || showPrice) && (
+      {subline && (
         <div data-testid="food-panel-subline" style={{ marginTop: 2, ...FOOD_TYPE.body, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 0, flexWrap: "wrap" }}>
-          {subline && <span>{subline}</span>}
-          {subline && showPrice && <span aria-hidden="true">&nbsp;·&nbsp;</span>}
-          {showPrice && <PriceLevelControl level={priceLevel} onChange={onSetPriceLevel} />}
+          <span>{subline}</span>
         </div>
       )}
       {formattedAddress && mapsUrl && (
@@ -556,7 +529,6 @@ export default function VisitPanel({
   manualNameEditable, manualName, onManualNameChange,
   wishlisted, onToggleWishlist, onSheetHeightChange, onSideWidthChange,
   dishesWithDate, onSaveDish, onDeleteDish, dishPending, openDishWishlistNames, listsControl, savedNotice,
-  priceLevel, onSetPriceLevel,
 }) {
   const narrowPhone = useIsMobile();
   // B2046224 ×4 — a phone held sideways docks the card to the right edge instead of a bottom sheet.
@@ -664,7 +636,7 @@ export default function VisitPanel({
           <PanelHeader
             manualNameEditable={manualNameEditable} manualName={manualName} onManualNameChange={onManualNameChange}
             name={place?.name} category={place?.category} address={place?.address} lat={place?.lat} lon={place?.lon}
-            onClose={onClose} priceLevel={priceLevel} onSetPriceLevel={onSetPriceLevel}
+            onClose={onClose}
           />
         </div>
         {showSaved && savedNotice && (
