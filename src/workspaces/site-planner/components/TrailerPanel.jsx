@@ -3,7 +3,7 @@ import { CONTROL_H, FONT_SIZE, SPACE } from "../../../shared/ui/designTokens.js"
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { SegmentedControl, Switch } from "../../../shared/ui/controls.jsx";
 import { TABULAR_NUMS } from "../../../shared/theme/typography.js";
-import { Row, Head, Box, ParkingStats, PANEL_VALUE_W, unitStyle, linkBtn } from "./parkingPanelParts.jsx";
+import { Row, Head, Box, ParkingStats, SetbackRow, PANEL_VALUE_W, unitStyle, linkBtn } from "./parkingPanelParts.jsx";
 import Collapse from "./Collapse.jsx";
 import { MAX_DIM } from "../lib/plannerConstants.js";
 
@@ -13,7 +13,7 @@ import { MAX_DIM } from "../lib/plannerConstants.js";
  *
  * Top to bottom, the car-parking direction (memory: parking-panel-ux-direction): Trailers · Area · Rows with no header
  * (owner 2026-12-22: the shared ParkingStats row, the Rows − n + counter lives up there now) · STALLS (Stall depth, Stall
- * width, Drive lane when 2+ rows) · OVERALL (Length, Rotation for a
+ * width, Drive lane when 2+ rows, Setback from road) · OVERALL (Length, Rotation for a
  * free row; the overall depth is NOT listed — owner 2026-12-16: "we should probably just not even list the depth") · DETAILS (End curb, Label) · GRADE (folded) · APPEARANCE · Pin / Delete. Units sit
  * OUTSIDE the boxes, every value box ends on one right edge (the VALUE column), ▲▼ steppers on every number.
  *
@@ -23,7 +23,7 @@ export const TRAILER_VALUE_W = PANEL_VALUE_W;
 const btn = (danger) => ({ height: CONTROL_H.md, padding: `0 ${SPACE.xl}px`, borderRadius: RADIUS.sm, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 600,
   border: `1px solid ${danger ? "var(--danger-text)" : "var(--border-strong)"}`, background: "transparent", color: danger ? "var(--danger-text)" : "var(--text-primary)" });
 
-export function TrailerPanel({ stats, shape, stalls, overall, details, grade, appearance, footer }) {
+export function TrailerPanel({ stats, shape, stalls, setback, overall, details, grade, appearance, footer }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <div data-testid="trailer-panel">
@@ -43,6 +43,7 @@ export function TrailerPanel({ stats, shape, stalls, overall, details, grade, ap
           <Box testid="trailer-drive-lane" ariaLabel="Drive lane" value={Math.round(shape.lane * 100) / 100} min={0} max={200} step={1} coarse={5} onCommit={stalls.onLane} />
         </Row>
       )}
+      <SetbackRow {...setback} testidPrefix="trailer" />
 
       <Head section="size">Overall</Head>
       <Row name={overall.isFull != null ? <>Length{" "}{overall.isFull

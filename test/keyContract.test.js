@@ -348,6 +348,8 @@ describe("the refusal is LOUD, and once per episode", () => {
   it("…while a non-destructive mutating key keeps the once-per-episode rule", () =>
     expect(shouldHintRefusal({ ...base, entry: KEY_CONTRACT.find((k) => k.id === "nudge"), lastHintedEpisode: 3 })).toBe(false));
   it("…and again on the NEXT episode", () => expect(shouldHintRefusal({ ...base, episode: 4, lastHintedEpisode: 3 })).toBe(true));
+  it("Enter after typing a number in a panel box is a commit, never a warning about Delete", () =>
+    expect(shouldHintRefusal({ ...base, entry: KEY_CONTRACT.find((k) => k.id === "commit"), lastHintedEpisode: null })).toBe(false));
   it("nothing selected → nothing was lost → stay quiet", () => expect(shouldHintRefusal({ ...base, hasSelection: false })).toBe(false));
   it("a refused TOOL letter stays quiet — it changes nothing", () => {
     expect(shouldHintRefusal({ ...base, entry: KEY_CONTRACT.find((k) => k.id === "tool-select") })).toBe(false);

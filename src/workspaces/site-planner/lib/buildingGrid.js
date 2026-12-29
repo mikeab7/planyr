@@ -66,15 +66,28 @@ export const GRID_DEFAULTS = {
 //
 // THE THRESHOLD is picked off the grid's OWN typical bay size — GRID_DEFAULTS.bayMin, the
 // tightest end of the industry flex band — never off any one building's footprint, so it stays a
-// property of the grid rather than of whatever plan happens to be open. Below the floor the
-// narrowest common bay would render under MIN_BAY_LEGIBLE_PX wide and the mesh reads as a smear
-// rather than individual column lines.
-const MIN_BAY_LEGIBLE_PX = 16;
+// property of the grid rather than of whatever plan happens to be open.
+//
+// Owner, 2026-12-22 (B2671451): "I think I want the column grid showing up more often … at like
+// more zoomed out", with a screenshot of a whole 1.2M SF site at about 0.25 px/ft. The floor was 16 px
+// a bay (0.32 px/ft), so the grid was gone at every whole-site view and on a whole-site Letter sheet.
+// It is now 6 px a bay, and the lines soften on the way down so a dense grid stays lighter than the
+// building's outline and its label. The heavy dock-wall edge keeps the old floor: further out it would
+// cover the breaks in the far dock line that mark the stairs (constraint #70).
+const MIN_BAY_PX = 6;
+const FULL_INK_BAY_PX = 16;
 /** px per foot at which the column grid reveals. Not derived from any drawn building. */
-export const GRID_MIN_PPF = MIN_BAY_LEGIBLE_PX / GRID_DEFAULTS.bayMin; // 0.32 px/ft
+export const GRID_MIN_PPF = MIN_BAY_PX / GRID_DEFAULTS.bayMin; // 0.12 px/ft
+/** px per foot from which the grid draws at full ink, with its heavy dock-wall edge. */
+export const GRID_FULL_PPF = FULL_INK_BAY_PX / GRID_DEFAULTS.bayMin; // 0.32 px/ft
 /** Whether the interior column grid should draw at this view/render scale (ppf, px per foot). */
 export function gridLinesVisible(ppf) {
   return Number.isFinite(ppf) && ppf >= GRID_MIN_PPF;
+}
+/** Multiplier on the grid lines' opacity: 1 from GRID_FULL_PPF in, easing to 0.55 at the floor. */
+export function gridLineFade(ppf) {
+  const t = (ppf - GRID_MIN_PPF) / (GRID_FULL_PPF - GRID_MIN_PPF);
+  return 0.55 + 0.45 * clamp(t, 0, 1);
 }
 
 // Resolve the grid knobs for one building element: global `settings` defaults, each

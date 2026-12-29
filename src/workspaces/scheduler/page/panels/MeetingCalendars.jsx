@@ -1,4 +1,4 @@
-import { NO_AUTOFILL, useAnchoredPopover } from "../common.jsx";
+import { NO_AUTOFILL, popStyle, useAnchoredPopover } from "../common.jsx";
 import { agendaDeadline, cadenceSummary, importMeetingBodies, joinWithAnd, mbBodiesSameCadence, mbRuleSummary, meetingDatesInRange, positionMissingReport } from "../../../../shared/schedule/engine/meetings.js";
 import { addD, fdLocal } from "../../../../shared/schedule/engine/calendar.js";
 import { exposeToHarness } from "../harnessGlobals.js";
@@ -46,7 +46,7 @@ let MB_ACTIVE_POPOVER_CLOSE = null;
 function MBMultiPick({ value, onChange, options, allValue, allRowLabel, allButtonLabel, formatSelected }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null), popRef = useRef(null);
-  const pos = useAnchoredPopover(open, btnRef, r => ({top: r.bottom + 4, left: r.left}), () => setOpen(false));   // NEW-1
+  const pos = useAnchoredPopover(open, btnRef, r => ({top: r.bottom + 4, left: r.left}), () => setOpen(false), {ref: popRef});   // NEW-1
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
@@ -76,7 +76,7 @@ function MBMultiPick({ value, onChange, options, allValue, allRowLabel, allButto
       </button>
       {open && pos && ReactDOM.createPortal(
         <div ref={popRef} onMouseDown={e=>e.stopPropagation()}
-          style={{position:"fixed",top:pos.top,left:pos.left,minWidth:200,maxWidth:260,background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:6,padding:6,zIndex:9999,boxShadow:"0 4px 16px rgba(0,0,0,.15)",display:"flex",flexWrap:"wrap",gap:4}}>
+          style={{...popStyle(pos),minWidth:200,maxWidth:260,background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:6,padding:6,zIndex:9999,boxShadow:"0 4px 16px rgba(0,0,0,.15)",display:"flex",flexWrap:"wrap",gap:4}}>
           <button type="button" role="checkbox" aria-checked={isAll} onClick={()=>{ onChange(allValue); setOpen(false); }}
             style={chip(isAll, {flexBasis:"100%",fontWeight:700})}>{allRowLabel}</button>
           {options.map(o => {

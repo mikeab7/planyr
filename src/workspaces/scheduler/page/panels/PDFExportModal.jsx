@@ -1,5 +1,6 @@
 import { resolveLabelAlign } from "../gantt/GanttView.jsx";
 import { PAGE_SIZES, buildPDFHtml } from "../gantt/pdfExport.jsx";
+import { focusHiddenIds } from "../../../../shared/schedule/engine/health.js";
 import { crossScheduleLabel } from "../../../../shared/schedule/scheduleOwnership.js";
 import { Field, Row, SegBtn, Toggle } from "./formControls.jsx";
 import { exposeToHarness } from "../harnessGlobals.js";
@@ -15,16 +16,21 @@ const EXPORT_PERSIST_KEYS = ["orientation","pageSize","margins","columns","inclu
 function loadExportPrefs(){ try { return JSON.parse(localStorage.getItem(EXPORT_PREFS_KEY) || "{}") || {}; } catch { return {}; } }
 function saveExportPrefs(obj){ try { localStorage.setItem(EXPORT_PREFS_KEY, JSON.stringify(obj)); } catch (_) {} }
 
-export function PDFExportModal({data, activePid, onClose, setData}) {
+export function PDFExportModal({data, activePid, focusPins, onClose, setData}) {
   const projs = Object.values(data.projects);
   const now = new Date();
+  // Groups start open or closed exactly as the grid shows them, on every open. Same test as the grid's own walk
+  // (`if (t.isExpanded)`), so a group with no saved value is closed here too, not only an explicit `false`.
   const seedCollapsed = useMemo(() => {
     const out = [];
     Object.values(data.projects).forEach(p => p.tasks.forEach(t => {
-      if (p.tasks.some(x => x.parentId === t.id) && t.isExpanded === false) out.push(p.id + ":" + t.id);
+      if (p.tasks.some(x => x.parentId === t.id) && !t.isExpanded) out.push(p.id + ":" + t.id);
     }));
     return out;
   }, []);
+  // Tasks a group's Focus filter hides on the schedule start hidden here too. Shown again with "Hidden tasks" below;
+  // like open/closed, that choice is for this printout only and is never remembered.
+  const seedFocusHidden = useMemo(() => Object.values(data.projects).flatMap(p => focusHiddenIds(p.tasks, data.settings, focusPins).map(id => p.id + ":" + id)), []);
   const initPrefs = useMemo(() => loadExportPrefs(), []);   // B403
   const [cfg, setCfg] = useState(() => {
     const base = {
@@ -45,6 +51,8 @@ export function PDFExportModal({data, activePid, onClose, setData}) {
       healthFilter: "all",
       confidential: "",
       collapsedIds: seedCollapsed,
+      focusHidden: seedFocusHidden,
+      showFocusHidden: false,
       detailLevel: seedCollapsed.length ? "custom" : "all",
       // B392 — per-column width overrides from dragging a column edge in the preview.
       colWidths: data.exportColWidths || {},
@@ -55,6 +63,15 @@ export function PDFExportModal({data, activePid, onClose, setData}) {
     EXPORT_PERSIST_KEYS.forEach(k => { if (initPrefs[k] !== undefined) base[k] = initPrefs[k]; });
     return base;
   });
+  // How many "Show" would bring back: hidden ones inside a closed group stay out of sight either way.
+  const focusHiddenCount = useMemo(() => {
+    const hidden = new Set(cfg.focusHidden), closed = new Set(cfg.collapsedIds);
+    return Object.values(data.projects).filter(p => cfg.selProjects.includes(String(p.id))).reduce((n, p) => {
+      const byId = new Map(p.tasks.map(t => [t.id, t]));
+      const inClosed = t => { for (let q = byId.get(t.parentId); q; q = byId.get(q.parentId)) if (closed.has(p.id + ":" + q.id)) return true; return false; };
+      return n + p.tasks.filter(t => hidden.has(p.id + ":" + t.id) && !inClosed(t)).length;
+    }, 0);
+  }, [data.projects, cfg.focusHidden, cfg.collapsedIds, cfg.selProjects]);
   const upd = patch => setCfg(c => ({...c, ...patch}));
   const cfgRef = useRef(cfg);
   useEffect(() => { cfgRef.current = cfg; }, [cfg]);
@@ -320,6 +337,11 @@ export function PDFExportModal({data, activePid, onClose, setData}) {
             <Row label="Tasks">
               <SegBtn small options={[{l:"All",v:"all"},{l:"Active",v:"active"},{l:"Done",v:"complete"}]} value={cfg.healthFilter} onChange={v=>upd({healthFilter:v})} />
             </Row>
+            {cfg.healthFilter==="all" && focusHiddenCount>0 && (
+              <Row label={`Hidden tasks (${focusHiddenCount})`}>
+                <SegBtn small options={[{l:"Hide",v:false},{l:"Show",v:true}]} value={cfg.showFocusHidden} onChange={v=>upd({showFocusHidden:v})} />
+              </Row>
+            )}
             <Row label={<span style={{display:"inline-flex",alignItems:"center",gap:5}}>Detail{cfg.detailLevel==="custom" && <span style={{fontSize:8,fontWeight:700,color:"#4f46e5",background:"#eef0fe",padding:"1px 5px",borderRadius:99,letterSpacing:".03em"}}>CUSTOM</span>}</span>}>
               <SegBtn small options={[{l:"All",v:"all"},{l:"L1",v:"1"},{l:"1\u20132",v:"2"},{l:"1\u20133",v:"3"}]} value={cfg.detailLevel} onChange={setDetailLevel} />
             </Row>
@@ -329,7 +351,7 @@ export function PDFExportModal({data, activePid, onClose, setData}) {
                   onMouseEnter={e=>e.currentTarget.style.background="var(--surf)"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>{lbl}</span>
               ))}
             </div>
-            <div style={{fontSize:9.5,color:"var(--mut)",lineHeight:1.45,padding:"3px 0 1px"}}>Tip: click \u25BE on a row in the preview to open or collapse that branch. This only affects the exhibit \u2014 your live schedule stays as-is.</div>
+            <div style={{fontSize:9.5,color:"var(--mut)",lineHeight:1.45,padding:"3px 0 1px"}}>Matches your schedule to start. Click ▾ in the preview to change only the printout.</div>
             <Row label="Gantt"><Toggle on={cfg.includeGantt} onChange={v=>upd({includeGantt:v})} /></Row>
             {cfg.includeGantt && (
               <Row label="Today line"><Toggle on={cfg.showToday!==false} onChange={v=>upd({showToday:v})} /></Row>

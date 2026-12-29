@@ -1962,7 +1962,7 @@ export async function identifyJurisdiction(lng, lat, opts = {}) {
            * ordinance set, floodplain rules included, authority it does not have there. */
           out.cityLimitedAreas = stated
             .filter((r) => r.class !== CITY_LIMIT_CLASSES.full.id && r.share >= CITY_SHARE_MIN)
-            .map((r) => ({ name: r.name, class: r.class, share: r.share, insideAcres: r.insideAcres, uniqueIds: r.uniqueIds, sources: r.sources }));
+            .map((r) => ({ name: r.name, class: r.class, share: r.share, rawShare: r.rawShare, insideAcres: r.insideAcres, uniqueIds: r.uniqueIds, sources: r.sources }));
           out.cityShareMethod = "area";
           out.cityShareTolerance = merged.toleranceM;
           out.cityPerParcel = merged.parcelAcres.map((_, i) =>

@@ -10,6 +10,7 @@ import { ROW6, MAX_DIM } from "../lib/plannerConstants.js";
 import { TABULAR_NUMS, NUM_FONT } from "../../../shared/theme/typography.js";
 import { commaInt as f0 } from "../../../shared/units/numberFormat.js";
 import { DOCK_STEPS } from "../lib/dockLayerPanel.js";
+import { TURN_MIN_D, TURN_MAX_D } from "../lib/truckTurn.js";
 import Collapse from "./Collapse.jsx";
 import { SURF_RAISED, BORDER_1 } from "../lib/plannerShared.js";
 import RotationStepper, { formatDeg } from "../../../shared/ui/RotationStepper.jsx";
@@ -233,6 +234,31 @@ export function DriveInRampPanel({ ramp, marker, lengthFt, riseIn, dockHeightIn,
       <div style={{ display: "flex", gap: SPACE.md, marginTop: SPACE.md }}>
         <button type="button" data-testid="ramp-delete" onClick={onDelete} style={{ height: CONTROL_H.md, padding: "0 12px", borderRadius: RADIUS.sm, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 600, border: "1px solid var(--danger-text)", background: "transparent", color: "var(--danger-text)" }}>{marker ? "Delete door" : "Delete ramp"}</button>
       </div>
+    </div>
+  );
+}
+/* The truck court's TRUCK TURN rows (owner 2026-12-22, round 3: "a circle that I can manipulate and type in its dimension"): one row per turnaround with
+ * its diameter (the dashed truck circle, default 130) and Remove; "+ Add truck turn" while an end of the court is still open. The canvas "+" and grips
+ * do the same things; these are the typed way in. */
+export function TruckTurnFields({ turns, canAdd, onAdd, onSize, onRemove }) {
+  const link = { padding: 0, border: "none", background: "transparent", cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.label, color: "var(--accent-text, var(--accent))", textDecoration: "underline", textUnderlineOffset: 2 };
+  if (!turns.length && !canAdd) return null;
+  return (
+    <div data-testid="truck-turn-fields">
+      <DockHead>Truck turn</DockHead>
+      {turns.map((t, i) => (
+        <Field key={i} gutter={DOCK_GUTTER_W} oneLine label={turns.length > 1 ? `Turn ${i + 1} (ft)` : "Diameter (ft)"}>
+          <span style={ROW6}>
+            <NumInput boxed boxWidth={84} testid={`truck-turn-d-${i}`} ariaLabel="Truck turn diameter" value={Math.round(t.d)} min={TURN_MIN_D} max={TURN_MAX_D} step={5} coarse={25} onCommit={(n) => onSize(i, n)} />
+            <button type="button" data-testid={`truck-turn-remove-${i}`} style={{ ...link, color: "var(--danger-text)" }} onClick={() => onRemove(i)}>Remove</button>
+          </span>
+        </Field>
+      ))}
+      {canAdd && (
+        <Field gutter={DOCK_GUTTER_W} oneLine label="">
+          <button type="button" data-testid="truck-turn-add" style={link} onClick={onAdd}>+ Add truck turn</button>
+        </Field>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
-import { BASE_HK, HEALTH, HK, NO_AUTOFILL, useAnchoredPopover } from "../common.jsx";
+import { BASE_HK, HEALTH, HK, NO_AUTOFILL, popStyle, useAnchoredPopover } from "../common.jsx";
 import { colLabel, isBuiltinFormulaName } from "./columns.js";
+import { Flyout, useCursorMenu } from "../menus/popup.jsx";
 import { exposeToHarness } from "../harnessGlobals.js";
 
 const { useState, useEffect, useRef } = React;
@@ -46,7 +47,7 @@ export function HealthColHeader({current, onChange}) {
   const ref = useRef(null);
   const anchorRef = useRef(null);
   // NEW-1 — a header cell scrolls sideways with the columns; the menu follows it (or closes when it leaves).
-  const pos = useAnchoredPopover(open, anchorRef, r => ({top: r.bottom + 4, left: r.left}), () => setOpen(false));
+  const pos = useAnchoredPopover(open, anchorRef, r => ({top: r.bottom + 4, left: r.left}), () => setOpen(false), {ref});
 
   useEffect(() => {
     if (!open) return;
@@ -71,7 +72,7 @@ export function HealthColHeader({current, onChange}) {
         <HealthColHeaderIcon style={current} size={13} />
       </span>
       {open && pos && ReactDOM.createPortal(
-        <div ref={ref} style={{position:"fixed",top:pos.top,left:pos.left,background:"var(--bg)",
+        <div ref={ref} style={{...popStyle(pos),background:"var(--bg)",
           border:"1px solid var(--bd2)",borderRadius:8,padding:8,zIndex:9999,
           boxShadow:"0 4px 20px rgba(0,0,0,0.14)",display:"flex",flexDirection:"column",gap:2,minWidth:160}}>
           <div style={{fontSize:9,fontWeight:600,color:"var(--mut)",letterSpacing:".07em",textTransform:"uppercase",padding:"0 4px 4px",borderBottom:"1px solid var(--bd)"}}>Column header style</div>
@@ -114,7 +115,7 @@ export function StatusHeaderDropdown({data, setData}) {
   const ref     = useRef(null);
   const menuRef = useRef(null);
   const menuPos = useAnchoredPopover(open, ref, r => ({top: r.bottom + 4, left: r.left}),
-    () => { setOpen(false); setAdding(false); setEditing(null); setNewLabel(""); });   // NEW-1
+    () => { setOpen(false); setAdding(false); setEditing(null); setNewLabel(""); }, {ref: menuRef});   // NEW-1
 
   useEffect(() => {
     if (!open) return;
@@ -183,7 +184,7 @@ export function StatusHeaderDropdown({data, setData}) {
       </span>
       {open && menuPos && ReactDOM.createPortal(
         <div ref={menuRef} onMouseDown={e=>e.stopPropagation()}
-          style={{position:"fixed",top:menuPos.top,left:menuPos.left,minWidth:190,
+          style={{...popStyle(menuPos),minWidth:190,
             background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:6,
             padding:"6px",zIndex:9999,boxShadow:"0 4px 16px rgba(0,0,0,0.13)"}}>
           <div style={{fontSize:9,fontWeight:700,color:"var(--mut)",letterSpacing:".07em",
@@ -276,7 +277,7 @@ export function NotesColHeader({data, setData}) {
   const [size, setSize] = useState(() => { try { return localStorage.getItem("planar_noteSize")||"sm"; } catch { return "sm"; } });
   const ref = useRef(null);
   const menuRef = useRef(null);
-  const menuPos = useAnchoredPopover(open, ref, r => ({top: r.bottom + 4, left: r.left}), () => { setOpen(false); setConfirm(null); });   // NEW-1
+  const menuPos = useAnchoredPopover(open, ref, r => ({top: r.bottom + 4, left: r.left}), () => { setOpen(false); setConfirm(null); }, {ref: menuRef});   // NEW-1
 
   const hasNotes = data ? Object.values(data.projects||{}).some(p=>(p.tasks||[]).some(t=>(t.notes||[]).length>0)) : false;
 
@@ -319,9 +320,9 @@ export function NotesColHeader({data, setData}) {
         onMouseEnter={e=>e.currentTarget.style.background="var(--bd)"}
         onMouseLeave={e=>e.currentTarget.style.background="transparent"}>···</button>
       {open && menuPos && ReactDOM.createPortal(
-        <div ref={menuRef} style={{position:"fixed",top:menuPos.top,left:menuPos.left,
+        <div ref={menuRef} style={{...popStyle(menuPos),
           background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:7,
-          boxShadow:"0 4px 18px rgba(0,0,0,.13)",zIndex:9999,minWidth:192,padding:"4px 0",overflow:"hidden"}}>
+          boxShadow:"0 4px 18px rgba(0,0,0,.13)",zIndex:9999,minWidth:192,padding:"4px 0",...(menuPos.maxHeight==null?{overflow:"hidden"}:{})}}>
           {confirm ? (
             <div style={{padding:"10px 12px",display:"flex",flexDirection:"column",gap:6}}>
               <div style={{fontSize:11,fontWeight:600,color:"var(--txt)"}}>Change text size?</div>
@@ -361,11 +362,11 @@ export function GridColumnsChooser({cols, visible, hidden, onToggle, onMove, onR
   // NEW-1/B1350080 — anchor under the header row's ⋯ button when we have its measured
   // screen position; fall back to the old fixed corner if the button ref isn't ready yet.
   const top   = anchor ? Math.min(anchor.bottom + 6, window.innerHeight - 40) : 46;
-  const right = anchor ? Math.max(8, window.innerWidth - anchor.right) : 18;
+  const right = anchor ? Math.max(8, Math.min(window.innerWidth - anchor.right, window.innerWidth - 258 - 8)) : 18;
   return ReactDOM.createPortal(
     <>
       <div onClick={onClose} onContextMenu={e=>{e.preventDefault();onClose();}} style={{position:"fixed",inset:0,zIndex:9998}} />
-      <div onClick={e=>e.stopPropagation()} style={{position:"fixed",top,right,zIndex:9999,width:258,maxHeight:"72vh",overflow:"auto",
+      <div onClick={e=>e.stopPropagation()} style={{position:"fixed",top,right,zIndex:9999,width:258,maxHeight:`min(72vh, calc(100vh - ${top + 8}px))`,boxSizing:"border-box",overflow:"auto",
         background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:9,boxShadow:"0 8px 28px rgba(0,0,0,0.18)",padding:"10px 8px",
         fontFamily:"'Inter',system-ui,sans-serif"}}>
         <div style={{fontSize:9.5,fontWeight:700,color:"var(--mut)",letterSpacing:".08em",textTransform:"uppercase",padding:"0 8px 6px"}}>Shown columns</div>
@@ -415,7 +416,8 @@ export function GridColumnsChooser({cols, visible, hidden, onToggle, onMove, onR
 
 export function GridHeaderMenu({ctx, hidden, onHide, onInsert, onColumns, onClose, isFormula, onAddFormula, onEditFormula, onDeleteFormula}) {
   const [sub,setSub]=React.useState(false);
-  const x=Math.min(ctx.x, window.innerWidth-210), y=Math.min(ctx.y, window.innerHeight-210);
+  const menuRef=React.useRef(null), insertRef=React.useRef(null);
+  const box=useCursorMenu(menuRef, ctx.x, ctx.y);
   const Row=({label,onClick,disabled,arrow})=>(
     <div onClick={disabled?undefined:onClick} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,padding:"6px 12px",cursor:disabled?"default":"pointer",color:disabled?"var(--bd2)":"var(--txt)",whiteSpace:"nowrap"}}
       onMouseEnter={e=>{if(!disabled)e.currentTarget.style.background="var(--surf)";}} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
@@ -425,7 +427,7 @@ export function GridHeaderMenu({ctx, hidden, onHide, onInsert, onColumns, onClos
   return ReactDOM.createPortal(
     <>
       <div onClick={onClose} onContextMenu={e=>{e.preventDefault();onClose();}} style={{position:"fixed",inset:0,zIndex:9998}} />
-      <div onClick={e=>e.stopPropagation()} style={{position:"fixed",top:y,left:x,zIndex:9999,minWidth:186,
+      <div ref={menuRef} data-sched-menu="header" onClick={e=>e.stopPropagation()} style={{...box,zIndex:9999,minWidth:186,
         background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:8,boxShadow:"0 8px 24px rgba(0,0,0,0.18)",padding:"5px 0",
         fontFamily:"'Inter',system-ui,sans-serif",fontSize:12.5}}>
         {isFormula && <>
@@ -434,12 +436,12 @@ export function GridHeaderMenu({ctx, hidden, onHide, onInsert, onColumns, onClos
           <div style={{height:1,background:"var(--bd)",margin:"4px 0"}} />
         </>}
         <Row label="Hide this column" disabled={ctx.colKey==="name"} onClick={onHide} />
-        <div style={{position:"relative"}} onMouseEnter={()=>setSub(true)} onMouseLeave={()=>setSub(false)}>
+        <div ref={insertRef} onMouseEnter={()=>setSub(true)} onMouseLeave={()=>setSub(false)}>
           <Row label="Insert column" disabled={!hidden.length} arrow />
           {sub && hidden.length>0 && (
-            <div style={{position:"absolute",left:"100%",top:-5,minWidth:172,background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:8,boxShadow:"0 8px 24px rgba(0,0,0,0.18)",padding:"5px 0",maxHeight:300,overflow:"auto"}}>
+            <Flyout anchorRef={insertRef} side="beside" cap={300} onGone={()=>setSub(false)} style={{minWidth:172,borderRadius:8,padding:"5px 0",fontSize:12.5}}>
               {hidden.map(c=><Row key={c.k} label={colLabel(c)} onClick={()=>onInsert(c.k)} />)}
-            </div>
+            </Flyout>
           )}
         </div>
         <Row label="Add formula column…" onClick={onAddFormula} />

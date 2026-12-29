@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { DOCK_STAIR_EVERY_DEFAULT, dockStairEveryOf, pickDockStairs, splitDockStairs } from "../src/workspaces/site-planner/lib/dockStairs.js";
-import { dockMarkShapes, dockMarkTier, DOCK_MARK_DETAIL_PX, DOCK_MARK_FAR_PX } from "../src/workspaces/site-planner/lib/dockMarks.js";
+import { dockMarkShapes, dockMarkTier, DOCK_MARK_DETAIL_PX, DOCK_MARK_FAR_PX, SHEET_DEPTH_PT, SHEET_FAR_PT, SHEET_GAP_PT, sheetMarkDepthFt } from "../src/workspaces/site-planner/lib/dockMarks.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ElNode, DockMarksNode, resolveElNeighbors } from "../src/workspaces/site-planner/components/elementRender.jsx";
+import { MARKER_DEPTH_FT, newRampRecord, rampParts } from "../src/workspaces/site-planner/lib/driveInRamp.js";
+import { ElNode, ElDimNode, DockMarksNode, resolveElNeighbors } from "../src/workspaces/site-planner/components/elementRender.jsx";
 import { extractMarkupAnnotations } from "../src/workspaces/site-planner/lib/annotationExtract.js";
 import { buildAnnotations } from "../src/workspaces/site-planner/lib/pdfAnnotations.js";
 import { svgToFake } from "./fixtures/svgToFake.js";
@@ -137,6 +138,45 @@ describe("dockMarkShapes (A · Fine lines, true scale)", () => {
   });
 });
 
+describe("dock marks on a PRINT (owner 2026-12-22: \"we're not showing doors on print\")", () => {
+  const run = { doors: [6, 18, 42], stairs: [30], doorWidth: 9, doorOC: 12 };
+  const ptPerFt = (ppf) => ppf * 0.75;
+  const letterPpf = 0.3;                                   // a ~1,900 ft site on Letter: "far" on a monitor
+  it("a whole-site Letter sheet keeps one mark per door where the screen would fold them into a line", () => {
+    expect(dockMarkShapes(run, letterPpf).brackets).toHaveLength(0);
+    const sh = dockMarkShapes(run, letterPpf, { sheet: true });
+    expect(sh.brackets).toHaveLength(3);
+    expect(sh.stairs.length).toBeGreaterThan(0);
+    expect(sh.line).toHaveLength(0);
+  });
+  it("every mark stands clear of the wall line and of the next door, at any scale that draws single doors", () => {
+    for (let ppf = SHEET_FAR_PT / 0.75 / 12; ppf < 4; ppf *= 1.15) {
+      const { brackets } = dockMarkShapes(run, ppf, { sheet: true });
+      expect(brackets).toHaveLength(3);
+      expect(brackets[0][1][1] * ptPerFt(ppf)).toBeGreaterThanOrEqual(SHEET_DEPTH_PT - 1e-6);
+      expect((brackets[1][0][0] - brackets[0][3][0]) * ptPerFt(ppf)).toBeGreaterThanOrEqual(Math.min(SHEET_GAP_PT, 3 * ptPerFt(ppf)) - 1e-6);
+      expect(brackets[0][3][0] - brackets[0][0][0]).toBeGreaterThan(3);
+    }
+  });
+  it("a big sheet prints the true-scale marks, identical to the screen's", () => {
+    expect(dockMarkShapes(run, 2, { sheet: true })).toEqual(dockMarkShapes(run, 2));
+  });
+  it("too small for single doors: one line clear of the wall, broken at the stair", () => {
+    const ppf = 0.15, sh = dockMarkShapes(run, ppf, { sheet: true });
+    expect(sh.brackets).toHaveLength(0);
+    expect(sh.line).toHaveLength(2);
+    expect(sh.line[0][0][1] * ptPerFt(ppf)).toBeGreaterThanOrEqual(SHEET_DEPTH_PT - 1e-6);
+  });
+  it("a drive-in door marker uses the same floor, and is unchanged on screen", () => {
+    expect(sheetMarkDepthFt(1.5, 4)).toBe(1.5);
+    expect(sheetMarkDepthFt(1.5, letterPpf) * ptPerFt(letterPpf)).toBeCloseTo(SHEET_DEPTH_PT);
+    const host = { id: "h", type: "building", cx: 0, cy: 0, w: 500, h: 250, rot: 0, dock: "cross" };
+    const depthOf = (o) => { const xs = rampParts(host, newRampRecord("left", 100), { marker: true, ...o }).ring.map((p) => p.x); return Math.max(...xs) - Math.min(...xs); };
+    expect(depthOf({})).toBeCloseTo(MARKER_DEPTH_FT);
+    expect(depthOf({ markerDepthFt: 6 })).toBeCloseTo(6);
+  });
+});
+
 /* The real renderer → the editable-PDF walker: a building and a truck court painted after it, then the dock marks pass. The marks
  * become ONE "Dock doors" Stamp per building, ordered after the court, and nothing is flattened into the page. */
 
@@ -158,6 +198,28 @@ describe("dock marks on the canvas and in the editable PDF", () => {
     expect(off).not.toContain("data-dock-stairs");
     expect(off).toContain("data-dock-doors");
   });
+  it("a door is open on screen and pale-filled on a print, so it reads over an aerial (2026-12-22)", () => {
+    const settings = { showDocks: true, showGrid: true }, nb = resolveElNeighbors([B], settings).get("b1");
+    const door = (lf) => (renderToStaticMarkup(createElement("svg", null, createElement(DockMarksNode, { el: B, f2p, settings, nb, lf }))).match(/<path data-dock-doors[^>]*>/) || [""])[0];
+    expect(door(null)).toContain('fill="none"');
+    expect(door({ ppf: 0.3, k: 1, sheet: true, strokeZk: 1 })).toContain('fill="#eef1f4"');
+  });
+  /* 2026-12-22: the tree gate and the trunk's minimum read the screen's zoom, so an export from far out dropped every tree (or painted it trunk-brown). */
+  it("island trees print the same whatever zoom the export was taken from", () => {
+    const lot = { id: "k1", type: "parking", cx: 0, cy: 0, w: 400, h: 200, rot: 0, cfg: { islands: { kind: "spacing", value: 10, ends: true } } };
+    const settings = { stallW: 9, stallDepth: 18, aisle: 24, parkAngle: 90 }, nb = resolveElNeighbors([lot], settings).get("k1");
+    const trees = (vppf, sheetPpf) => {
+      const f = (p) => ({ x: p.x * vppf + 700, y: p.y * vppf + 400 }), lf = sheetPpf ? { ppf: sheetPpf, k: vppf / sheetPpf, sheet: true, strokeZk: 1 } : null;
+      const svg = renderToStaticMarkup(createElement("svg", null, createElement(ElNode, { el: lot, f2p: f, isSel: false, tool: "select", settings, H, nb, dimHidden: false, roadNet: null, lf, editingCorners: false })));
+      return { n: (svg.match(/park-island-tree/g) || []).length, trunk: Math.max(0, ...[...svg.matchAll(/<circle[^>]* r="([\d.]+)" fill="#5e4b32"/g)].map((m) => +m[1] / vppf)) };
+    };
+    const near = trees(1.2, 0.2), far = trees(0.04, 0.2);
+    expect(near.n).toBeGreaterThan(0);
+    expect(far.n).toBe(near.n);
+    expect(far.trunk).toBeCloseTo(near.trunk, 4);
+    expect(far.trunk).toBeLessThan(3);           // feet: a trunk, not the whole canopy
+    expect(trees(0.04, null).n).toBe(0);         // the screen still drops specks
+  });
   it("draws nothing with docks hidden", () => {
     expect(render({ showDocks: false, showGrid: true })).not.toContain("data-dock-marks");
   });
@@ -168,6 +230,22 @@ describe("dock marks on the canvas and in the editable PDF", () => {
       expect(nOn[s].stairs.length).toBe(6);
       expect(nOff[s].doors.length - nOn[s].doors.length).toBe(nOn[s].stairs.length);
     }
+  });
+  it("stays ABOVE the truck court when the red dimensions draw in their own late pass (owner 2026-12-22: the default PDF hid the doors, ramps and bump-outs)", () => {
+    const C = { id: "c1", type: "paving", cx: 0, cy: 195, w: 600, h: 140, rot: 0 };
+    const D = { id: "d1", type: "building", cx: -270, cy: 155, w: 60, h: 60, rot: 0, dock: "none", noLabel: true, attachedTo: "b1", dogEar: { side: "bottom", sign: -1, proj: 60, along: 60 } };
+    const settings = { showDocks: true, showGrid: true, showDims: true }, els = [B, C, D], nb = resolveElNeighbors(els, settings);
+    const svg = renderToStaticMarkup(createElement("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 1400 1000" },
+      ...els.map((el) => createElement(ElNode, { key: el.id, el, f2p, isSel: false, tool: "select", settings, H, nb: nb.get(el.id), dimHidden: false, roadNet: null, lf: null, editingCorners: false })),
+      createElement(DockMarksNode, { key: "dm", el: B, f2p, settings, nb: nb.get("b1"), lf: null }),
+      ...els.map((el) => createElement(ElDimNode, { key: `dim-${el.id}`, el, f2p, isSel: false, tool: "select", settings, H, nb: nb.get(el.id), dimHidden: false, lf: null }))));
+    expect(svg).toContain('data-el-dim-pass="c1"'); // precondition: the court really has a late dimension
+    const r = extractMarkupAnnotations(svgToFake(svg), { markups: [], els, f2p: (p) => p });
+    // The building paints first, as on screen: its bump-out is drawn by the building itself, so it no longer lifts the building over the court (B2671454).
+    // The court cannot hide the bump-out, because it is clipped back around the building and its bump-outs.
+    expect(r.descriptors.map((d) => `${d.family}:${d.id}`)).toEqual(["building:b1", "element:c1", "dock-doors:b1", "dimension:b1", "dimension:c1"]);
+    expect(svg).toMatch(/data-feature="el:c1"[\s\S]*?clip-path="url\(#/);
+    expect(r.flattened).toEqual([]);
   });
   it("becomes a 'Dock doors' Stamp, after the building, never flattening anything", () => {
     const clone = svgToFake(render({ showDocks: true, showGrid: true }));

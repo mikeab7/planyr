@@ -74,6 +74,23 @@ const winAnsiByte = (ch) => {
   return CP1252[ch] != null ? CP1252[ch] : 63;
 };
 /** Width of `str` in em×1000 for Helvetica(-Bold) — characters outside ASCII count as 556. */
+/** True when text at angle `ang` (radians) is TILTED, i.e. not level or upright within a hair: PDFium snaps each
+ * filled glyph of such text to the pixel grid, so it is filled through a clip instead (see the stream writer). */
+export function textNeedsClipFill(ang) {
+  const a = Number(ang);
+  if (!Number.isFinite(a)) return false;
+  const q = Math.PI / 2, off = Math.abs(a - Math.round(a / q) * q);
+  return off > 1e-3;
+}
+
+/** The four corners (PDF user space) of a box that covers a text run starting at baseline point (x, y), running
+ * `w` along angle `ang`, with generous room for ascenders, descenders and side bearings at font size `size`. */
+export function textClipBox(x, y, ang, w, size) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const x0 = -0.25 * size, x1 = w + 0.25 * size, y0 = -0.4 * size, y1 = 1.2 * size;
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+}
+
 export function helvWidth(str, bold = false) {
   const tbl = bold ? HELV_B : HELV;
   let w = 0;
@@ -278,6 +295,24 @@ function isHitCompanion(a, fill, stroke) {
   return !sInk && !fInk;
 }
 
+/* A clipPath tree (paths / rects, user space) → { segs, evenodd } in page space, or null when it holds no shape this converter can read.
+ * A clip's far-out frame corner (an "everything except this" clip) is pulled in to a coordinate every viewer accepts. */
+const CLIP_FAR = 30000;
+function clipOf(tree, M) {
+  const segs = [];
+  let evenodd = false;
+  for (const k of (tree && tree.kids) || []) {
+    const a = k.a || {}, tag = String(k.tag || "").toLowerCase();
+    let s = null;
+    if (tag === "path") s = parsePathD(a.d);
+    else if (tag === "rect") s = rectSegs(parseFloat(a.x) || 0, parseFloat(a.y) || 0, parseFloat(a.width) || 0, parseFloat(a.height) || 0, 0, 0);
+    if (!s || !s.length) continue;
+    if (a["clip-rule"] === "evenodd") evenodd = true;
+    segs.push(...mapSegs(s, a.transform ? compose(M, parseTransform(a.transform)) : M));
+  }
+  return segs.length ? { segs: segs.map((q) => [q[0], ...q.slice(1).map((v) => Math.max(-CLIP_FAR, Math.min(CLIP_FAR, v)))]), evenodd } : null;
+}
+
 /** The mean colour of an SVG gradient's stops (null when it has none). */
 function gradientMean(g) {
   const stops = (g.kids || []).filter((k) => String(k.tag || "").toLowerCase() === "stop").map((k) => parseColor((k.a || {})["stop-color"] || "black")).filter(Boolean);
@@ -294,6 +329,15 @@ export function flattenTree(tree, M0, patterns = {}) {
   const items = [];
   const degraded = new Set();
   const walk = (node, M, inh, src) => {
+    const from = items.length;
+    walkNode(node, M, inh, src);
+    /* A `clip-path` on this node (a road's lane marks and sidewalk bands cut at a junction, a truck court carved around its building) bounds everything it
+     * just drew. Dropped until 2026-12-22, so the editable PDF painted what the screen hides. */
+    const ref = node && node.a && /^url\(["']?#([^)"']+)["']?\)/.exec(node.a["clip-path"] || "");
+    const clip = ref && items.length > from ? clipOf(patterns[ref[1]], node.a.transform ? compose(M, parseTransform(node.a.transform)) : M) : null;
+    if (clip) for (let i = from; i < items.length; i++) items[i].clips = [clip, ...(items[i].clips || [])];
+  };
+  const walkNode = (node, M, inh, src) => {
     if (!node || SKIP_TAGS.has(String(node.tag || "").toLowerCase())) return;
     const a = node.a || {};
     if (a["data-export"] === "skip" || a.display === "none" || a.visibility === "hidden") return;
@@ -430,10 +474,10 @@ export function itemsToStream(items) {
   const pathOps = (segs) => segs.map((s) => (s[0] === "M" ? `${n3(s[1])} ${n3(s[2])} m` : s[0] === "L" ? `${n3(s[1])} ${n3(s[2])} l`
     : s[0] === "C" ? `${s.slice(1).map(n3).join(" ")} c` : "h")).join("\n");
   const rg = (c) => `${c.rgb.map(n3).join(" ")}`;
-  for (const it of items) {
+  const paint = (it) => {
     if (it.t === "path") {
       const hasFill = !!it.fill && it.fillA > 0.001, hasStroke = !!it.stroke && it.sw > 0 && it.strokeA > 0.001;
-      if (!hasFill && !hasStroke && !it.pat) continue;
+      if (!hasFill && !hasStroke && !it.pat) return;
       out.push("q");
       out.push(`/${gsName(hasFill ? it.fillA : 1, hasStroke ? it.strokeA : 1)} gs`);
       if (it.pat) {
@@ -458,7 +502,22 @@ export function itemsToStream(items) {
       const draw = (mode) => {
         out.push("BT", `/${fk} ${n3(it.size)} Tf`, `${n3(tz)} Tz`, `${mode} Tr`, `${n3(c)} ${n3(s)} ${n3(-s)} ${n3(c)} ${n3(it.x)} ${n3(it.y)} Tm`, `${pdfStrLiteral(wa)} Tj`, "ET");
       };
-      const fillOps = () => { out.push("q", `/${gsName(it.fillA, it.fillA)} gs`, `${rg(it.fill)} rg`); draw(0); out.push("Q"); };
+      // 2026-12-22 (Michael, Chrome's PDF viewer at 100%: "the letters aren't printed on the same horizontal line") —
+      // Chrome's viewer (PDFium) paints FILLED text glyph by glyph, snapping each glyph to the pixel grid, so a label
+      // on a slightly tilted row (a trailer row a degree off level) steps up and down letter to letter. Outlines and
+      // clip paths are painted as shapes, never snapped. So TILTED text fills through its own outlines as a clip
+      // (`7 Tr`, then fill a box over the run): the same letters, same colour, on one straight baseline in every
+      // viewer. Level and upright text keeps the plain fill (crisp hinted glyphs; nothing to step).
+      const fillOps = () => {
+        out.push("q", `/${gsName(it.fillA, it.fillA)} gs`, `${rg(it.fill)} rg`);
+        if (textNeedsClipFill(it.ang)) {
+          draw(7);
+          const runW = it.helvW > 0 ? (it.helvW * tz) / 100 : (it.w > 0 ? it.w : it.size * it.str.length);
+          const box = textClipBox(it.x, it.y, it.ang, runW, it.size);
+          out.push(`${box.map((q, i) => `${n3(q[0])} ${n3(q[1])} ${i ? "l" : "m"}`).join("\n")}\nh f`);
+        } else draw(0);
+        out.push("Q");
+      };
       const haloOps = () => { out.push("q", `/${gsName(it.haloA, it.haloA)} gs`, `${rg(it.halo.c)} RG`, `${n3(it.halo.w)} w`, "1 j"); draw(1); out.push("Q"); };
       if (it.halo && it.halo.under) { haloOps(); fillOps(); } else { fillOps(); if (it.halo) haloOps(); }
       if (it.strike) {
@@ -473,7 +532,19 @@ export function itemsToStream(items) {
           `${n3(ux)} ${n3(uy)} m ${n3(ux + c * it.w)} ${n3(uy + s * it.w)} l S`, "Q");
       }
     }
+  };
+  // neighbours that share a clip share ONE `q … Q`, so a clip is written once per group
+  let open = null;
+  const same = (a, b) => (a || []).length === (b || []).length && (a || []).every((c, i) => c === b[i]);
+  for (const it of items) {
+    if (!same(open, it.clips)) {
+      if (open) out.push("Q");
+      open = it.clips && it.clips.length ? it.clips : null;
+      if (open) { out.push("q"); for (const c of open) out.push(pathOps(c.segs), c.evenodd ? "W* n" : "W n"); }
+    }
+    paint(it);
   }
+  if (open) out.push("Q");
   return { stream: out.join("\n") + "\n", fonts, gs: gsList, patterns };
 }
 
@@ -580,7 +651,7 @@ function largestRing(ink) {
 /**
  * Build one annotation spec per descriptor.
  *
- * descriptor = { family: "markup"|"callout"|"measure"|"building"|"element"|"parcel-label"|"dock-doors", id, kind, tree, hints?, meta? }
+ * descriptor = { family: "markup"|"callout"|"measure"|"building"|"element"|"parcel-label"|"dock-doors"|"dimension"|"truck-turn", id, kind, tree, hints?, meta? }
  *              (a building's hints.verts is the ONE outline through its corner bump-outs — lib/buildingOutline.js)
  *              family "sheet-furniture" (the Buildings table, the scale bar, the north arrow): a Stamp, so each is its own
  *              object the recipient can select, move or delete; `d.M0` / `d.frame` override opts.M0 / opts.frame.
@@ -706,9 +777,9 @@ export function buildAnnotations(descriptors, opts) {
       // a parcel's acreage chip that a lifted site element would otherwise cover: its own small label, never a building's
       base.subj = base.subj || "Parcel label";
       annots.push({ ...base, subtype: "Stamp" });
-    } else if (d.family === "dock-doors") {
-      // constraint #70 — one building's dock door wall marks and dock stairs: a Stamp carrying the drawn marks, no hover note
-      base.subj = base.subj || "Dock doors";
+    } else if (d.family === "dock-doors" || d.family === "dimension" || d.family === "truck-turn") {
+      // constraint #70 — one building's dock door wall marks and dock stairs, one element's red dimension, or a truck turnaround: a Stamp carrying the drawn marks, no hover note
+      base.subj = base.subj || (d.family === "dimension" ? "Dimension" : d.family === "truck-turn" ? "Truck turn" : "Dock doors");
       base.color = null; base.ic = null; base.bw = 0; base.dash = []; base.ca = 1;
       annots.push({ ...base, subtype: "Stamp" });
     } else if (d.family === "sheet-furniture") {

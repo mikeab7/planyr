@@ -13,7 +13,7 @@
  *     row can never disagree ("Food 8.3" vs "8.25" was the shipped defect).
  *  3. THE DISH LIST IS THE ORDER (DishesSection.jsx): WHAT TO ORDER · MAYBE · "Skip · N dishes ▾" (collapsed), each by
  *     score; a row opens the DISH SHEET (DishSheet — back / Done, editable name, the one shared slider, Yes / Maybe / No,
- *     note, history only with 2+ ratings, Rate again + Delete at the bottom); "+ Add a dish" stays at the bottom.
+ *     note, history only with 2+ ratings, Delete at the bottom); "+ Add a dish" stays at the bottom.
  *  4. VISITS · N — one compact row per visit ("<date> · Food 8.25 · Ambiance 8.0" + chevron; "No date" when undated),
  *     newest first, two shown + "Show N more"; tap = edit inline (VisitForm, Delete inside it behind an inline confirm).
  *  5. "LOG A VISIT" — pinned to the bottom (the LAST thing in the body + sticky), always visible while the sheet scrolls.
@@ -37,7 +37,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import BottomSheet, { FORM_OPEN_CSS } from "./BottomSheet.jsx";
 import SideDock from "./SideDock.jsx";
 import { useLandscapePhone } from "../lib/phoneLayout.js";
-import DishesSection, { DishNameField, DishSheet } from "./DishesSection.jsx";
+import DishesSection, { DishFields, DishSheet } from "./DishesSection.jsx";
 import { computeVisitAggregates } from "../lib/visitAggregates.js";
 import { dishRowsForTable } from "../lib/dishAggregates.js";
 import { formatRating, PRICE_LEVELS, nextPriceLevel, headerSubline, visitRowLabel, visitRowParts, visitsToShow } from "../lib/restaurantPanel.js";
@@ -48,14 +48,13 @@ import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { FOOD_TYPE, COLUMN_X, GROUP_STEP, ITEM_STEP } from "../lib/foodType.js";
 import SectionLabel from "./SectionLabel.jsx";
-import ScoreMeter from "./ScoreMeter.jsx";
 import CloseX from "./CloseX.jsx";
-import { OrderAgainControl } from "./DishesSection.jsx";
 import RatingSlider from "./RatingSlider.jsx";
 import { cleanDraftDishes, newDraftDish } from "../lib/draftDishes.js";
 import { escapeBelongsToSearch } from "../lib/searchEscape.js";
 import { publishSideDockWidth } from "../../../shared/ui/bottomSheetTracker.js";
 import { noAutofill } from "../lib/noAutofill.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { createDraftStore, DraftStoreContext, useDraftStore, useDraftField } from "../lib/draftStore.js";
 
@@ -70,6 +69,9 @@ const SELECTED_ACCENT = "var(--accent-food)";
 const MOBILE_BREAKPOINT = "(max-width: 760px)";
 // NEW-1 (2026-08-27 owner block) — long enough to register as a real confirmation, short enough
 // to never feel like something that needs dismissing (it never does — no button, no modal).
+// The sticky header paints this far below its last line, over the top of whatever follows, so rows scrolling under it never touch the address. It takes no
+// layout space (an equal negative margin), so anything with its own box right under the header must start lower than this (2026-12-25: the save notice did not).
+const HEADER_SKIRT = 8;
 const SAVE_CONFIRMATION_MS = 7000; // long enough to reach the Edit button; still never needs dismissing (no modal)
 
 /** Scroll whichever ancestor is this panel's scroller (the sheet's list on a phone, the rail on desktop) back to its top. */
@@ -115,8 +117,8 @@ function fieldStyle() {
  * restaurant takes dish ratings as part of the same flow (owner direction 2026-10-03: "adding a
  * restaurant should take dish ratings as part of it, and should NOT ask 'what did you eat'"), so
  * this block replaces the old free-text "What I had" box. Rows are drafts until Save; FoodApp's
- * submitVisit writes the visit and then each dish (a dish needs its visit's id). Each row's rating
- * is the same ScoreMeter the place-detail dish editor uses. */
+ * submitVisit writes the visit and then each dish (a dish needs its visit's id). Each row is the ONE
+ * dish form (DishesSection.DishFields), exactly what a dish added or edited on its own uses. */
 function DraftDishes({ rows, setRows, isMobile, knownRows = [] }) {
   const update = (key, patch) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   // Picking a dish already saved here fills the exact saved name (so the rating lands on it, never on a twin) and carries its note + eat-again forward.
@@ -126,26 +128,15 @@ function DraftDishes({ rows, setRows, isMobile, knownRows = [] }) {
       <div data-section-label="" style={FOOD_TYPE.label}>Dishes</div>
       {rows.map((r, i) => (
         <div key={r.key} data-testid="visit-dish-row" data-edit-card="" style={{
-          display: "flex", flexDirection: "column", gap: 8, padding: "10px 10px 12px", borderRadius: RADIUS.lg, minWidth: 0,
-          border: "1px solid var(--border-default)", background: "var(--surface-page)",
+          display: "flex", flexDirection: "column", gap: 10, padding: "10px 12px 12px", borderRadius: RADIUS.lg, minWidth: 0,
+          border: "1px solid var(--border-default)", background: "var(--surface-raised)",
         }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <DishNameField
-              value={r.name} onChange={(name) => update(r.key, { name })} rows={knownRows} onPick={(k) => pick(r.key, k)}
-              ariaLabel={`Dish ${i + 1}`} testId="visit-dish-name"
-              inputStyle={{ ...fieldStyle(), fontSize: INPUT_FONT_PX, minHeight: 44 }}
-            />
-            {rows.length > 1 && (
-              <CloseX onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} label={`Remove dish ${i + 1}`} testId="visit-dish-remove" />
-            )}
-          </div>
-          <ScoreMeter value={r.score} onChange={(score) => update(r.key, { score })} label="Dish score" isMobile={isMobile} />
-          <OrderAgainControl value={r.order_again ?? null} onChange={(order_again) => update(r.key, { order_again })} isMobile={isMobile} />
-          <input
-            type="text" value={r.note || ""} onChange={(e) => update(r.key, { note: e.target.value })}
-            placeholder="Note (optional) — e.g. ask for extra sauce" aria-label={`Note for dish ${i + 1}`} data-testid="visit-dish-note"
-            enterKeyHint="done" {...noAutofill("dish-remarks")}
-            style={{ ...fieldStyle(), fontSize: INPUT_FONT_PX, minHeight: 44 }}
+          <DishFields
+            name={r.name} onName={(name) => update(r.key, { name })} score={r.score} onScore={(score) => update(r.key, { score })}
+            orderAgain={r.order_again ?? null} onOrderAgain={(order_again) => update(r.key, { order_again })} note={r.note || ""} onNote={(note) => update(r.key, { note })}
+            isMobile={isMobile} rows={knownRows} onPick={(k) => pick(r.key, k)}
+            nameTestId="visit-dish-name" noteTestId="visit-dish-note" nameLabel={`Dish ${i + 1}`} noteLabel={`Note for dish ${i + 1}`}
+            trailing={rows.length > 1 && <CloseX onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} label={`Remove dish ${i + 1}`} testId="visit-dish-remove" />}
           />
         </div>
       ))}
@@ -173,7 +164,7 @@ function VisitForm({ onSubmit, onCancel, pending, onSaved, initial, knownRows, s
   // form): `useDraftField` is `useState` that reads/writes the panel's draft store. See lib/draftStore.js (V1476080 step 6).
   const drafts = useDraftStore();
   const draftKey = initial ? `edit:${initial.id}` : "new";
-  const cancel = () => { drafts?.clear(draftKey); onCancel?.(); }; // an explicit Cancel starts the next open fresh (never a stale draft)
+  const cancel = () => { dismissKeyboard(); drafts?.clear(draftKey); onCancel?.(); }; // an explicit Cancel starts the next open fresh (never a stale draft)
   const [rating, setRating] = useDraftField(draftKey, "rating", () => (initial?.rating != null ? Number(initial.rating) : null));
   const [ratingAmbiance, setRatingAmbiance] = useDraftField(draftKey, "ratingAmbiance", () => (initial?.rating_ambiance != null ? Number(initial.rating_ambiance) : null));
   const [cost, setCost] = useDraftField(draftKey, "cost", () => (initial?.cost != null ? String(initial.cost) : ""));
@@ -189,6 +180,7 @@ function VisitForm({ onSubmit, onCancel, pending, onSaved, initial, knownRows, s
 
   const submit = async (e) => {
     e.preventDefault();
+    dismissKeyboard(); // Log / Save pressed: typing is finished
     const fields = {
       rating,
       rating_ambiance: ratingAmbiance,
@@ -428,7 +420,7 @@ function ScorePills({ aggregates, listsControl }) {
  * ⛔ B1022960 (2026-09-01 owner report, verbatim: "log a visit should be the main button, not
  * want to try") — Log a visit is now ALWAYS the primary (full-width, filled) action; Want to try
  * is ALWAYS the secondary (outlined) one. `RADIUS.md` replaces the raw `10` literal. */
-function ActionsRow({ everVisited, onOpenForm, wishlisted, onToggleWishlist, wishlistDisabled }) {
+function ActionsRow({ rowRef, everVisited, onOpenForm, wishlisted, onToggleWishlist, wishlistDisabled }) {
   const base = {
     border: "1px solid var(--border-default)", borderRadius: RADIUS.md, cursor: "pointer",
     font: "inherit", fontWeight: 700, minHeight: 44,
@@ -461,7 +453,7 @@ function ActionsRow({ everVisited, onOpenForm, wishlisted, onToggleWishlist, wis
   );
 
   return (
-    <div data-testid="food-actions-row" data-sheet-sticky="bottom" data-hide-while-typing="" data-hide-while-form="" style={{
+    <div ref={rowRef} data-testid="food-actions-row" data-sheet-sticky="bottom" data-hide-while-typing="" data-hide-while-form="" style={{
       position: "sticky", bottom: 0, marginTop: "auto", display: "flex", gap: 8, padding: `10px ${COLUMN_X}px`,
       background: "var(--surface-raised)", borderTop: "1px solid var(--border-default)",
     }}>
@@ -553,7 +545,7 @@ function PastVisitsSection({ pastVisits, onDelete, onEditVisit, editingVisitId, 
 /* Empty state — never visited: no score pills, no "Visits · 0" header. Just the header, the actions row, and one line. */
 function EmptyStateNote() {
   return (
-    <div style={{ padding: `${ITEM_STEP}px ${COLUMN_X}px ${GROUP_STEP}px`, ...FOOD_TYPE.caption, color: "var(--text-secondary)" }}>
+    <div style={{ padding: `${ITEM_STEP * 3}px ${COLUMN_X}px ${GROUP_STEP}px`, ...FOOD_TYPE.caption, color: "var(--text-secondary)" }}>
       Shows as a hollow pin on the map until you log a visit here.
     </div>
   );
@@ -583,6 +575,7 @@ export default function VisitPanel({
   const handleOpenEdit = useCallback((id) => { drafts.clear("new"); drafts.clear(`edit:${id}`); setAdding(false); setEditingVisitId(id); }, [drafts]);
   const handleCloseEdit = useCallback(() => setEditingVisitId(null), []);
   const peekRef = useRef(null);
+  const barRef = useRef(null); // the pinned "Log a visit" bar
   const [peekHeight, setPeekHeight] = useState(140);
   // QA 2026-12-14 — the desktop right rail runs to the bottom-right corner, exactly where the global Help "?" sits, so the "?" lay on
   // top of the right end of "Log a visit" (a press there opened Help). The landscape card already tells the Help button its width so it
@@ -636,7 +629,9 @@ export default function VisitPanel({
   // is a no-op in React.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (peekRef.current) setPeekHeight(peekRef.current.offsetHeight);
+    // The pinned bar sits ON the sheet's bottom edge at every stop, so the lowest stop must leave room for it or it covers the score pills (2026-12-25).
+    const bar = barRef.current?.offsetHeight || 0;
+    if (peekRef.current) setPeekHeight(peekRef.current.offsetHeight + (bar ? bar + GROUP_STEP : 0));
   });
 
   // Opening the log-a-new-visit form also closes any in-progress edit — only one form is ever open at once.
@@ -646,7 +641,7 @@ export default function VisitPanel({
 
   const actionsRow = onSubmitVisit && !adding ? (
     <ActionsRow
-      everVisited={everVisited} onOpenForm={handleOpenForm}
+      rowRef={barRef} everVisited={everVisited} onOpenForm={handleOpenForm}
       wishlisted={wishlisted} onToggleWishlist={onToggleWishlist} wishlistDisabled={wishlistDisabled}
     />
   ) : null;
@@ -656,7 +651,7 @@ export default function VisitPanel({
     // peek measurement still sees a real block.
     <div ref={peekRef}>
       <DishSheet
-        key={openDishRow.key} row={openDishRow} restaurantName={place?.name || manualName} visits={visits}
+        key={openDishRow.key} row={openDishRow} restaurantName={place?.name || manualName}
         onBack={closeDish} onSaveDish={onSaveDish} onDeleteDish={onDeleteDish} pending={dishPending} isMobile={narrowPhone || landscape}
       />
     </div>
@@ -665,7 +660,7 @@ export default function VisitPanel({
       <div ref={peekRef}>
         {/* Sticky header (owner block, 2026-08-28). Wrapped INSIDE peekRef so the sheet's peek-height measurement still sees this
          * block's real height — position:sticky doesn't remove an element from normal flow. */}
-        <div data-sheet-sticky="top" style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--surface-raised)" }}>
+        <div data-sheet-sticky="top" style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--surface-raised)", paddingBottom: HEADER_SKIRT, marginBottom: -HEADER_SKIRT }}>
           <PanelHeader
             manualNameEditable={manualNameEditable} manualName={manualName} onManualNameChange={onManualNameChange}
             name={place?.name} category={place?.category} address={place?.address} lat={place?.lat} lon={place?.lon}
@@ -675,14 +670,14 @@ export default function VisitPanel({
         {showSaved && savedNotice && (
           // Inside peekRef's own measured div (not an overlay): never covers the close button or the title, and the sheet re-measures to it.
           <div role="status" data-testid="food-save-confirmation" style={{
-            margin: "0 16px 8px", padding: "7px 10px", borderRadius: 8,
+            margin: `${HEADER_SKIRT + ITEM_STEP}px ${COLUMN_X}px 0`, padding: "0 10px", minHeight: 36, borderRadius: RADIUS.md,
             background: "var(--success-bg)", color: "var(--success-text)", border: "1px solid var(--success-border)",
             ...FOOD_TYPE.caption, fontWeight: 700, display: "flex", alignItems: "center", gap: 6,
           }}>
             <span style={{ flex: 1, minWidth: 0 }}>{savedNotice.kind === "edit" ? "✓ Changes saved" : `✓ Visit saved${savedNotice.dishes ? ` · ${savedNotice.dishes} ${savedNotice.dishes === 1 ? "dish" : "dishes"}` : ""}`}</span>
             {savedNotice.kind !== "edit" && (
               <button type="button" data-testid="food-saved-edit-btn" onClick={() => { setShowSaved(false); handleOpenEdit(savedNotice.visitId); }} style={{
-                flex: "none", minHeight: 44, padding: "0 12px", border: "none", background: "none", color: "inherit", cursor: "pointer", font: "inherit", fontWeight: 700, textDecoration: "underline",
+                flex: "none", minHeight: 44, margin: "-5px -10px", padding: "0 12px", border: "none", background: "none", color: "inherit", cursor: "pointer", font: "inherit", fontWeight: 700, textDecoration: "underline",
               }}>Edit visit</button>
             )}
           </div>

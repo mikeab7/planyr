@@ -9,6 +9,7 @@ import { Button, SIZE } from "../../../shared/ui/controls.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { noAutofill } from "../lib/noAutofill.js";
+import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { validateListName } from "../lib/foodLists.js";
 import { Swatch, IOS_NO_ZOOM, PANEL_SHADOW } from "./ListChips.jsx";
@@ -35,7 +36,7 @@ export default function AddToListControl({ lists, onListIds, onToggle, onCreate,
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} disabled={disabled} data-testid="food-add-to-list-btn" data-chip=""
           aria-label={names.length ? `Lists: on ${names.join(", ")}` : "Add to a list"}
           style={{
-            ...chipBox(28, 10), flex: "none", gap: 4, margin: "8px 0 8px auto", // NEW-3: the same centred chip box as the score pills beside it
+            ...chipBox(28, 10), flex: "none", gap: 4, margin: "0 0 0 auto", // NEW-3: the same centred chip box as the score pills beside it; no vertical margin, or the row grows past its chips and doubles the gaps around it
             borderRadius: RADIUS.pill, border: "1px solid var(--border-default)", background: open ? "var(--chrome-muted)" : "transparent",
             color: "var(--text-primary)", font: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1,
           }}>
@@ -64,7 +65,7 @@ export default function AddToListControl({ lists, onListIds, onToggle, onCreate,
             <div style={{ padding: "6px 0" }}>
               <input autoFocus value={draft} data-testid="food-add-to-list-new-input" aria-label="New list label" placeholder="e.g. Lunch spots"
                 onChange={(e) => { setDraft(e.target.value); setErr(null); }}
-                onKeyDown={(e) => { if (e.key === "Enter") create(); else if (e.key === "Escape") { setCreating(false); setErr(null); } }}
+                onKeyDown={(e) => { if (e.key === "Enter") { if (draft.trim()) dismissKeyboard(); create(); } else if (e.key === "Escape") { setCreating(false); setErr(null); } }}
                 {...noAutofill("list-label")} enterKeyHint="done"
                 style={{ width: "100%", boxSizing: "border-box", height: SIZE.md.height, padding: SIZE.md.padding, borderRadius: RADIUS.md, border: "1px solid var(--border-default)", background: "var(--surface-page)", color: "var(--text-primary)", font: "inherit", ...IOS_NO_ZOOM }} />
               {err && <div role="alert" style={{ fontSize: FONT_SIZE.control, color: "var(--danger-text)", marginTop: 4 }}>{err}</div>}

@@ -134,3 +134,42 @@ export const computeRolledHealth = (all, settings) => {
   all.forEach(t => { if (all.some(c => c.parentId === t.id)) map[t.id] = rollup(t.id, new Set()); });
   return map;
 };
+
+// FOCUS — THE one rule for what a group's Focus filter hides. `focusHideStatus(tasks, settings)` returns a lookup:
+// task id → "done" / "upcoming" / "paused" when that task's WHOLE subtree is complete / not started / paused, or null
+// when it stays (anything in progress, needs-attention or mixed). The grid (flatTasks) and the print screen both use it.
+export const focusHideStatus = (tasks, settings) => {
+  const byId = {}, kidsBy = new Map();
+  (tasks || []).forEach(t => {
+    byId[t.id] = t;
+    if (!kidsBy.has(t.parentId)) kidsBy.set(t.parentId, []);
+    kidsBy.get(t.parentId).push(t);
+  });
+  const memo = {};
+  const rolledStatus = id => {
+    if (memo[id] !== undefined) return memo[id];
+    const kids = kidsBy.get(id) || [];
+    let res;
+    if (kids.length === 0) {
+      // B717 single-source-of-truth: classify a leaf by the SAME status the grid shows (computeDisplayHealth applies
+      // the health rules), NOT the raw stored health. Otherwise an overdue Not-Started task renders red "Needs Attn."
+      // yet is classed "upcoming" off its raw gray health and Focus wrongly hides it.
+      const h = computeDisplayHealth(byId[id], settings, byId);
+      res = h === "green" ? "done" : h === "gray" ? "upcoming" : h === "paused" ? "paused" : "active";
+    } else {
+      const ss = kids.map(k => rolledStatus(k.id));
+      res = ["done", "upcoming", "paused"].find(st => ss.every(s => s === st)) || "active";
+    }
+    memo[id] = res;
+    return res;
+  };
+  return id => { const s = rolledStatus(id); return s === "active" ? null : s; };
+};
+// The task ids Focus hides in one schedule right now: the hideable children of every group with Focus on, except rows
+// the grid keeps visible after an insert (`pins`, by _sid). Their subtrees go with them, so callers hide descendants too.
+export const focusHiddenIds = (tasks, settings, pins) => {
+  const on = new Set((tasks || []).filter(t => t.focused).map(t => t.id));
+  if (!on.size) return [];
+  const hideStatusOf = focusHideStatus(tasks, settings);
+  return tasks.filter(t => on.has(t.parentId) && !(pins && pins.has(t._sid)) && hideStatusOf(t.id)).map(t => t.id);
+};

@@ -93,9 +93,9 @@ export function newRampRecord(side, at, over = {}) {
 
 /* ---- the footprint, in the wall frame -------------------------------------------------------------------------------------------------- */
 /** `marker` = the wall is not a dock wall (floor at grade there): no ramp, just a door marker. */
-export function rampSpan(ramp, { marker = false, dockHeightIn } = {}) {
+export function rampSpan(ramp, { marker = false, dockHeightIn, markerDepthFt = MARKER_DEPTH_FT } = {}) {
   const at = num(ramp.at) ?? 0, dw = doorSizeOf(ramp).w;
-  if (marker) return { u0: at - dw / 2, u1: at + dw / 2, v0: 0, v1: MARKER_DEPTH_FT, lengthFt: 0, high: "wall" };
+  if (marker) return { u0: at - dw / 2, u1: at + dw / 2, v0: 0, v1: markerDepthFt, lengthFt: 0, high: "wall" };
   const W = rampWidthFt(ramp), len = rampLengthFt(ramp, dockHeightIn);
   if (rampLayout(ramp) === "along") {
     const dir = rampDir(ramp), highU = at - dir * W / 2;
@@ -122,7 +122,8 @@ export function rampParts(host, ramp, opt = {}) {
   const f = wallFrame(host, ramp.side), sp = rampSpan(ramp, opt), at = num(ramp.at) ?? 0, dw = doorSizeOf(ramp).w;
   const ring = [f.pt(sp.u0, sp.v0), f.pt(sp.u1, sp.v0), f.pt(sp.u1, sp.v1), f.pt(sp.u0, sp.v1)];
   // the door: a DOUBLED line on the wall (distinct from a dock door's leaf)
-  const door = [[f.pt(at - dw / 2, 0), f.pt(at + dw / 2, 0)], [f.pt(at - dw / 2, 0.9), f.pt(at + dw / 2, 0.9)]];
+  const inner = marker ? 0.6 * sp.v1 : 0.9; // 0.9 ft at the marker's true depth; it follows the depth a small-scale print asks for (`markerDepthFt`)
+  const door = [[f.pt(at - dw / 2, 0), f.pt(at + dw / 2, 0)], [f.pt(at - dw / 2, inner), f.pt(at + dw / 2, inner)]];
   const wingsOn = !marker && ramp.wings !== false;
   const wings = wingsOn
     ? (rampLayout(ramp) === "along"

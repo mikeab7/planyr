@@ -3,7 +3,7 @@ import {
   crc32, zipStore, xmlEscape, balloonHtml, pointFeature, polygonFeature, ringWithCentroidPin,
   siteRecordFeatures, buildKml, buildKmz, kmzFilename, KMZ_MIME,
 } from "../src/shared/comps/lib/kmlExport.js";
-import { parseKmlPlacemarks } from "../src/shared/comps/lib/kmlImport.js";
+import { parseKmlPlacemarks, kmlToDraftRows } from "../src/shared/comps/lib/kmlImport.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (bytes) => new TextDecoder().decode(bytes);
@@ -129,7 +129,7 @@ describe("siteRecordFeatures — Parcel + Comps folders", () => {
     });
     const compFeats = feats.filter((f) => f.folder[0] === "Comps");
     expect(compFeats.length).toBe(4); // 1 lease pin + (1 land polygon + 1 land pin) + 1 building pin
-    expect(feats.filter((f) => f.folder[0] === "Parcel").length).toBe(2); // the site's own polygon+pin
+    expect(feats.filter((f) => f.folder[0] === "Parcel").map((f) => f.geom)).toEqual(["polygon", "point", "line"]); // the site's own polygon+pin + its heavy outline
   });
 });
 
@@ -190,8 +190,11 @@ describe("round-trip through this repo's own KML reader (kmlImport.js) — the c
     const kml = text.slice(kmlStart, kmlEnd);
 
     const placemarks = parseKmlPlacemarks(kml);
-    // 1 parcel polygon + 1 parcel pin + 2 plain comp pins + (1 comp polygon + 1 comp pin) = 6.
-    expect(placemarks).toHaveLength(6);
+    // 1 parcel polygon + 1 parcel pin + 2 plain comp pins + (1 comp polygon + 1 comp pin) + the site's outline line = 7.
+    expect(placemarks).toHaveLength(7);
+    // Importing our own file back never logs the outline as a record of its own.
+    expect(kmlToDraftRows(kml).map((r) => r.raw_name)).not.toContain("Site boundary");
+    expect(kmlToDraftRows(kml)).toHaveLength(6);
     const names = placemarks.map((p) => p.name);
     expect(names).toEqual(expect.arrayContaining(["Tract 1", "Pin comp", "Site-plan comp", "Parcel comp"]));
 

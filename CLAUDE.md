@@ -241,11 +241,11 @@ were split out of this file.
 <!--constraint:60-->
 60. **(2026-10-19/22, B2331664) Adding lots from the county NEVER auto-zooms, and county lot lines draw from FURTHER OUT, hiding only house-size lots** (`parcelWideLayer.js`, both surfaces, never a click-a-lot layer without `wide: true`; **addLotsOutlineZoom**).
 <!--constraint:61-->
-61. **(2026-11-24) An UNFILLED, UNHATCHED shape is clickable ONLY on its visible outline, and the click passes through to what is beneath** ("if something has no fill or hatch I shouldn't be able to click on it where fill / hatch would be, only on its visible part"). Any visible fill (however faint) or hatch keeps the interior clickable; hover and right-click follow the same rule; **locking no longer changes it** (supersedes the 2026-09-07 "or unlocked" interior grab, B920/NEW-1). One rule: `grabsWholeBody` (`lib/markupPick.js`), `measureGrabsInterior` (`lib/measureHit.js`); the canvas sets `pointerEvents` off the same predicates. `test/markupPick.test.js`, `test/measureHit.test.js` (B2671319).
+61. **(2026-11-24) An UNFILLED, UNHATCHED shape is clickable ONLY on its visible outline, and the click passes through to what is beneath** ("if something has no fill or hatch I shouldn't be able to click on it where fill / hatch would be, only on its visible part"). Any visible fill (however faint) or hatch keeps the interior clickable; hover and right-click follow the same rule; **locking no longer changes it** (supersedes the 2026-09-07 "or unlocked" interior grab, B920/NEW-1). One rule: `grabsWholeBody` (`lib/markupPick.js`), `measureGrabsInterior` (`lib/measureHit.js`). **2026-12-22: encumbrances and easements too.** `test/markupPick.test.js`, `test/measureHit.test.js` (B2671319).
 <!--constraint:62-->
 62. **(2026-11-24) The Dashboard is OWNER-ONLY** ("get rid of the dashboard for everyone else but me"): gated by the SAME `is_admin()` answer as the admin page (`useIsAdmin`, no new flag, no hardcoded email) through `src/shared/ui/dashboardAccess.js`; anyone else never sees it in the wordmark, breadcrumb root ("Map" instead), "Go to Dashboard" buttons, `#/` or `#/dashboard` (redirect to the Map, `#/site`), and the Dashboard never mounts, so no card data is fetched. Fails closed. `test/dashboardOwnerOnly.test.js`
 <!--constraint:63-->
-63. **(2026-11-24) A parking or trailer field drawn over a road keeps its full rectangle and TRACES the road** ("curve off and trace the road"): WHOLE stalls only, every kept stall REACHABLE, the ROW counts as road, ONE plan-wide keep-back (Standards → Roads, default 5 ft; **no per-road or per-class value**). **AMENDED 2026-12-21 ("It should be B"): where the road cuts the aisles a DRIVE runs ALONG the road that every aisle and row ends at, leftover corners are curbed islands; no stair-step, no square connecting aisle (A, C, D not chosen).** Derived, never stored (`lib/parkingRoadTrim.js`); drawing, count, Yield and PDF read one answer. `test/parkingRoadTrim.test.js` (B2671336).
+63. **(2026-11-24) A parking or trailer field drawn over a road keeps its full rectangle and TRACES the road** ("curve off and trace the road"): WHOLE stalls only, every kept stall REACHABLE, the ROW counts as road, keep-back typed per LOT (default: Standards → Parking, 5 ft; **never per road or class**). **AMENDED 2026-12-21 ("It should be B"): where the road cuts the aisles a DRIVE runs ALONG the road that every aisle and row ends at, leftover corners are curbed islands; no stair-step, no square connecting aisle (A, C, D not chosen).** Derived, never stored (`lib/parkingRoadTrim.js`); drawing, count, Yield and PDF read one answer. `test/parkingRoadTrim.test.js` (B2671336).
 <!--constraint:64-->
 64. **(2026-11-30) On a SHORT, MOUSE-DRIVEN window the header is ONE row** (option C of four; "ship c"): the module tabs become ONE switcher and the module's actions join row 1, so row 2 is not shown. Keyed on window HEIGHT plus a FINE pointer (`SHORT_CHROME_QUERY` in `AppHeader.jsx`), never on width alone; normal-height windows, touch devices and Food's own one-row mode are unchanged. The place-name badge shortens or hides, never shows sliced; the crumb trail squeezes in steps (middle crumb "…", home crumb icon-only, then every crumb ellipsises) and the actions keep room for their More button, so nothing runs under the switcher. Options A (smaller three rows), B (icon tabs) and D (Notes toolbar in the header) were NOT chosen. **AMENDED 2026-12-14 ("ship a"): the switcher sits RIGHT AFTER THE LOGO, ahead of the crumb trail (a labelled chip in the module's colour), and every crumb is trimmed so its ▾ sits close to its "/" (`CRUMB_PAD`); the title-style, icon-only and icon-row switchers were NOT chosen.** **AMENDED 2026-12-18: phones get it too (icon + ▾, no tab row; an empty row 2 folds).** `test/shortChromeHeader.test.js`, width sweep (B2671348).
 <!--constraint:65-->
@@ -254,8 +254,8 @@ were split out of this file.
 66. **(2026-12-14) There is ONE project menu, identical on every door** ("make them one full menu identical everywhere"; option A): Status · Deal dates · Share with team · Pin to top/Unpin · Rename · Duplicate (only where a real PROJECT duplicate exists: today none, so no door shows it; a schedule's own Duplicate stays in the Schedule list, correction 2026-12-15) · Delete project. The Map's Sites list / marker right-click and the header project switcher in every module render the SAME component (`src/shared/ui/ProjectMenu.jsx`, rows from `projectMenuModel.js`); never a second menu. **No "…" after Rename, Deal dates or Delete project; a team row is just the team's name (✓ when shared), no "Share" tag.** Status/dates are written by `projectMetaWrite.js`, sharing wording by `shareResultText.js`, pins by one helper (`togglePinnedIds`). Delete is ONE shared-Dialog confirmation. **AMENDED 2026-12-21 (option B): a project delete takes its NOTES too by default** (ticked list; untick keeps them; restore brings them back). The plan menu (#52) is a different menu. `test/projectMenuModel.test.js`
 67. **(2026-12-15) A meeting-calendar task lands on the next meeting on or after its predecessor finishes; the agenda FILING DEADLINE never moves it** ("the meeting is equating its predecessor to the agenda getting set, and that's not necessarily true … remove that link"). The deadline is shown, never enforced: `nextEligibleMeeting` ignores it, a pinned meeting is infeasible only off-calendar or when the predecessor ends after it, lengthen AND shorten both move the meeting. `test/schedulerEngine.test.js` <!--constraint:67-->
 68. **(2026-12-16) A truck court (dock wall or end wall) and an end wall's trailer parking / road may be DRAGGED PAST the building's corner and stay there** ("it doesn't allow any truck court to go past the building wall. So let's fix that"; "it lets me drag it, but then it snaps back"). The drag stamps `alongPast` on the piece (`spanPastWall`, `extentFieldsFor({ beyond })`); without that stamp the old clamp is unchanged (a host that shrinks under a stored length re-clamps it, a bump-out still pulls a fitting court in). On a dock wall the trailer parking behind the court follows it. **Deleting an end-wall truck court leaves the trailer parking / buffer / road beyond it IN PLACE and no longer tied to the building** (`detachBeyondRemovedWallCourts`, every delete door). **A road bonded to a building (dock-chain, rear / end wall) extends past the corner the same way** (its end handle uses the along-the-wall drag, 2026-12-16). `test/wallCourt.test.js`, e2e **truck-court-past-corner**, **wall-court-end-wall** <!--constraint:68-->
-69. **(2026-12-16) A selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, never by a second rectangle around it** ("we can just use the boundary of the truck court. Same thing for car parking, trailer parking, building, etc., as opposed to creating a new outer rectangle"): the blue outline runs through the corners its grips sit on and paints under the grips. Markups keep their small outward gap (B848720). `elSelOutline`, `test/elementSelOutlineOnBoundary.test.js`, e2e **selection-outline-on-boundary** (B2671407). <!--constraint:69-->
-70. **(2026-12-16) Dock doors draw as WALL MARKS (option A of four; "let's do A. I like the wall marks."), and a dock-wall exit STAIR takes a door slot every `dockStairEvery` feet** ("about 1 every 100 feet. So we lose a dock door"): a dark seal just outside the wall at each door, with bumpers and a dashed overhead-door line once close enough to read; no grey band or door boxes inside the wall; the truck court is NOT striped ("scratch that"). One Standard, "Dock stairs every (ft)", default 100, 0 = none; each stair takes the nearest door slot inside `dockDoorRun`, so the panel count, yield and KMZ all drop with it. The marks draw in their own pass AFTER every element (`DockMarksNode`) so a truck court never covers them, and the editable PDF carries them as one "Dock doors" Stamp per building. NOT chosen: B leveler pits, C blue dock line + count tag, D trailer outlines. **AMENDED 2026-12-17 ("A · Fine lines"; the marks looked "too long" zoomed out): every mark is TRUE SCALE, never held at a minimum screen size; a door is a thin open BRACKET on the wall face, a stair runs ALONG the wall (landing + flight, treads and a down arrow up close), and far out the doors fold into ONE fine line that BREAKS at each stair. Round 2 NOT chosen: B grey band + yellow stairs, C heavy broker dock wall, D civil ticks (nothing far out).** **AMENDED 2026-12-17 (later): a stair runs STRAIGHT OUT from the wall, PERPENDICULAR to it, never along it** ("that's not how dock stairs on industrial buildings work because you would lose more space"): a small landing at the man door (5 ft of wall) then the flight out into the court; it still takes its door slot (the 3 ft gap between seals cannot hold it). `lib/dockMarks.js`, `lib/dockStairs.js`, `test/dockStairs.test.js` (B2671409). <!--constraint:70-->
+69. **(2026-12-16) A selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, never by a second rectangle around it** ("we can just use the boundary of the truck court"): it runs through its grips' corners, under the grips. **2026-12-22: over a bump-out it traces AROUND it.** Markups keep their small outward gap (B848720). `elSelOutline`, e2e **selection-outline-on-boundary** (B2671407). <!--constraint:69-->
+70. **(2026-12-16) Dock doors draw as WALL MARKS (option A of four; "let's do A. I like the wall marks."), and a dock-wall exit STAIR takes a door slot every `dockStairEvery` feet** ("about 1 every 100 feet. So we lose a dock door"): a dark seal just outside the wall at each door, with bumpers and a dashed overhead-door line once close enough to read; no grey band or door boxes inside the wall; the truck court is NOT striped ("scratch that"). One Standard, "Dock stairs every (ft)", default 100, 0 = none; each stair takes the nearest door slot inside `dockDoorRun`, so the panel count, yield and KMZ all drop with it. The marks draw in their own pass AFTER every element (`DockMarksNode`) so a truck court never covers them, and the editable PDF carries them as one "Dock doors" Stamp per building. NOT chosen: B leveler pits, C blue dock line + count tag, D trailer outlines. **AMENDED 2026-12-17 ("A · Fine lines"; the marks looked "too long" zoomed out): every mark is TRUE SCALE (a print keeps single doors), never held at a minimum screen size; a door is a thin open BRACKET on the wall face, a stair runs ALONG the wall (landing + flight, treads and a down arrow up close), and far out the doors fold into ONE fine line that BREAKS at each stair. Round 2 NOT chosen: B grey band + yellow stairs, C heavy broker dock wall, D civil ticks (nothing far out).** **AMENDED 2026-12-17 (later): a stair runs STRAIGHT OUT from the wall, PERPENDICULAR to it, never along it** ("that's not how dock stairs on industrial buildings work because you would lose more space"): a small landing at the man door (5 ft of wall) then the flight out into the court; it still takes its door slot (the 3 ft gap between seals cannot hold it). `lib/dockMarks.js`, `lib/dockStairs.js`, `test/dockStairs.test.js` (B2671409). <!--constraint:70-->
 71. **(2026-12-17) A fill the person CHOSE paints as exactly that colour** ("I did a color match to the fill color of the architect's site plan … it doesn't match correctly"): the built-in textures (landscape hatch lines, trailer diagonals, sidewalk dots, the pond's water gradient) stay on the unchanged built-in colour only; a chosen fill (on the element, a project/account default or an eyedropper match) paints flat. One answer: `fillIsChosen` / `elStyle` (`lib/planStyle.js`), `test/planStyle.test.js`. <!--constraint:71-->
 72. **(2026-12-16) Parking islands are MANUAL ONLY** ("I don't want anything automatically happening. I want to be able to give the input"): an Islands dropdown in the car-parking Properties panel, None by default on every field, one box whose meaning follows the kind (stalls between islands · islands per row · % of lot), an ends checkbox and a readout. Nothing reads a city's rule, no plan-wide default, "Set as standard" never copies it; stored only as `el.cfg.islands`, applied inside `carStalls` so drawing, count, Yield, PDF and road trims agree (`lib/parkingIslands.js`). `test/parkingIslands.test.js`, e2e **parking-islands** **LOOK (2026-12-17/18): back-to-back rows share ONE joined island; round nose at each aisle end; a GREY CURB edge (`ISLAND_CURB`, true-scale 6 in); ONE lobed-canopy tree per stall row, the same for everyone ("I just want a different default tree, i dont want to pick"), never a tree option or setting. Car stalls are striped as painted: NO line across a stall's aisle mouth and NO end stripe along an island's curb (`runOutlineD`).** <!--constraint:72-->
 73. **(2026-12-18) On a PRINT, trailer parking takes the truck court's paving colour with no diagonal hatch, and the line where a row meets its truck court is "barely there"** (option A, then L3; "ship barely there"; "by lighter i only meant the dividing line"): export pass only (`labelFrame.sheet`), screen unchanged; court fill + edge grey (else default paving), stall lines unchanged in weight; one faint hairline (`DIVIDER_W_K`, `DIVIDER_OPACITY`) over a court-coloured strip on the shared side; a chosen trailer fill prints as chosen (#71). Options B/C/D and L1/L2/L4 were NOT chosen. `lib/trailerPrintLook.js`, `test/trailerPrintLook.test.js` (B2671421). **AMENDED 2026-12-18 (later): ALWAYS grey, not just in print** ("I actually want it to always be gray … let's just make this how it shows on the map view"): the built-in trailer style IS the paving grey with no hatch (`TYPE.trailer`), and the canvas draws the same court colours and barely-there divider as the print; never bring back the tan or the diagonal hatch as a default (B2671422). <!--constraint:73-->
@@ -263,12 +263,17 @@ were split out of this file.
 75. **(2026-12-18) A Map note attaches things through ONE "+ Attach ▾" menu with two rows, File ("Kept with the note") and Map ("Laid on the ground at its spot")** (round-2 option A of four; "make there be two options, attach file and attach map"; "ship a"). File keeps the bytes in the private bucket as a note attachment; Map runs the ONE site-plan upload flow (`SitePlansSection`), centred on the note, and the note stores only a POINTER to the `site_plan_overlays` row (never a copy, #11); one shared list, a map row has an eye (shows/hides the plan) and its name flies to it; removing a map from a note or abandoning the note leaves the site plan as an ordinary plan in Records. NOT chosen: B two links side by side, C buttons + chips, D separate Maps/Files sections, round 1's picture strip/tabs. **AMENDED 2026-12-18 (later):** a note's plan draws without opening Records and names its note ("On note …", opens it); every attached file/map can be RENAMED from ⋯ or right-click (in place, Escape abandons, Undo until Save; a file keeps key + extension; a map renames its site plan). `MapNoteFiles.jsx`, `lib/mapNotes.js`, `test/mapNotes.test.js`, `ui-audit/verify-map-note-files.mjs` (B2671414, B2671423). <!--constraint:75-->
 76. **(2026-12-18) A road MEDIAN ends ROUND, with a grey curb.** <!--constraint:76-->
 77. **(2026-12-18) Measurement ENDS are a 45° slash, never a cross bar** (every measurement): `dimensionTicks.js`. <!--constraint:77-->
-78. **(2026-12-21) Overlays NEVER say if they are scaled:** no map badge, no row line, no panel box, in any state. <!--constraint:78-->
+78. **(2026-12-21) Overlays NEVER say if they are scaled,** anywhere. <!--constraint:78-->
 79. **(2026-12-21) Comp pins: fill = % leased; rim = building; same-spot comps side by side, no count.** <!--constraint:79-->
 80. **(2026-12-21) Street classes HOLD their curves (a point stops at the limit); aisles and truck drives stay free.** <!--constraint:80-->
-81. **(2026-12-22) A trailer row's label is edged in the colour the row really paints, whatever that colour is.** <!--constraint:81-->
-82. **(2026-12-22) Car and trailer parking panels open with ONE row: count · Area (AC / SF, one weight) · Rows − n +.** <!--constraint:82-->
+81. **(2026-12-22) A trailer row's label is edged in the row's painted colour.** <!--constraint:81-->
+82. **(2026-12-22) Parking panels open with ONE row: count · Area · Rows − n +.** <!--constraint:82-->
 83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.** <!--constraint:83-->
+84. **(2026-12-22) Selected = blue tint (no fill = outline only), joined; locked = grey dashes.** <!--constraint:84-->
+85. **(2026-12-22) Building labels: name in CAPS leads, one letter size per plan.** <!--constraint:85-->
+86. **(2026-12-22) Bump-outs draw as part of their building.** <!--constraint:86-->
+87. **(2026-12-22) Truck turns: drag the circle; paving follows.** <!--constraint:87-->
+88. **(2026-12-22) KMZ site boundary: always bright yellow, thick.** <!--constraint:88-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).
@@ -285,30 +290,12 @@ real-world coordinate system, so work flows between them (a parsed deed lands on
 planner's map; an engineer's drawing overlays the planner's layout).
 
 ## Architecture
-- **One product, multiple workspaces.** Each workspace is its own folder/module. The
-  app shell switches between them; you do not run two separate apps.
-- **Lazy-loaded workspaces.** A workspace's code loads only when opened, so Document
-  Review never slows the Site Planner (separate lazy chunks).
-- **Shared coordinate spine.** One real-world coordinate system underpins everything:
-  **EPSG:2278 — NAD83 / Texas State Plane, South Central zone, US survey feet**
-  (correct for the Houston/Katy area). This is what lets a deed polygon, an overlay,
-  and the site layout all live in the same space. `src/shared/coordinates/` now has a
-  **real EPSG:2278 ↔ WGS84 projection** (`projectToGrid`/`gridToProject`, Lambert
-  Conformal Conic, validated vs pyproj <1e-4°); its first consumer is the **layer
-  coverage engine** (B283), which reprojects each GIS service's published extent to
-  test whether its data reaches the view. This is a **read-only screening use** — the
-  Site Planner still keeps its own per-site feet frame for drawn geometry; grow the
-  shared grid additively, not via a big-bang planner rewrite.
-- **Document Review layer model.** The imported drawing is an **immutable backdrop**
-  (a fixed background, never altered). The user's measurements, markups, test-fit
-  massing, and parsed polygons live on **editable layers stacked over it.** "Editing
-  CAD" here means building your own analysis layer over the engineer's drawing —
-  never altering or writing back their geometry.
-- **Heavy work off the main thread.** CAD/PDF parsing and large geometry ops belong
-  in **Web Workers** (background threads) so the UI never freezes.
-- **Monorepo.** One repository (`planyr`), a folder per workspace, plus a
-  walled-off `/server`. Repo count buys nothing on performance; isolation comes from
-  module boundaries + lazy-loading inside the one repo.
+- **One product, multiple workspaces.** Each workspace is its own folder/module. The app shell switches between them; you do not run two separate apps.
+- **Lazy-loaded workspaces.** A workspace's code loads only when opened, so Document Review never slows the Site Planner (separate lazy chunks).
+- **Shared coordinate spine.** One real-world coordinate system underpins everything: **EPSG:2278 — NAD83 / Texas State Plane, South Central zone, US survey feet** (correct for the Houston/Katy area). This is what lets a deed polygon, an overlay, and the site layout all live in the same space. `src/shared/coordinates/` now has a **real EPSG:2278 ↔ WGS84 projection** (`projectToGrid`/`gridToProject`, Lambert Conformal Conic, validated vs pyproj <1e-4°); its first consumer is the **layer coverage engine** (B283), which reprojects each GIS service's published extent to test whether its data reaches the view. This is a **read-only screening use** — the Site Planner still keeps its own per-site feet frame for drawn geometry; grow the shared grid additively, not via a big-bang planner rewrite.
+- **Document Review layer model.** The imported drawing is an **immutable backdrop** (a fixed background, never altered). The user's measurements, markups, test-fit massing, and parsed polygons live on **editable layers stacked over it.** "Editing CAD" here means building your own analysis layer over the engineer's drawing — never altering or writing back their geometry.
+- **Heavy work off the main thread.** CAD/PDF parsing and large geometry ops belong in **Web Workers** (background threads) so the UI never freezes.
+- **Monorepo.** One repository (`planyr`), a folder per workspace, plus a walled-off `/server`. Repo count buys nothing on performance; isolation comes from module boundaries + lazy-loading inside the one repo.
 
 ## Repository layout
 ```
@@ -316,7 +303,7 @@ src/
   main.jsx
   index.css
   app/
-    Shell.jsx             # shell: lazy workspace registry + header switcher
+    Shell.jsx # shell: lazy workspace registry + header switcher
   workspaces/
     site-planner/
       SitePlannerApp.jsx
@@ -324,15 +311,15 @@ src/
     doc-review/
       DocReview.jsx
   shared/
-    coordinates/          # EPSG:2278 projection (see Architecture)
-server/                   # server-side code (see "Two backends")
+    coordinates/ # EPSG:2278 projection (see Architecture)
+server/ # server-side code (see "Two backends")
 ```
 - Build command: `npm run build` → output `dist/`. Dev: `npm run dev`.
 - `vite.config` has `base: "./"` (for the GitHub Pages subpath); works unchanged at a
   domain root too.
 
 ### Dependency notes (client bundle)
-Few, deliberate runtime deps. **No new dependency for "open an uploaded Excel in Spreadsheet"** (reuses ExcelJS, `fflate`, `xlsx` read client-side for old `.xls` only in the lazy parse worker). **`three` is pinned `0.170.0` exact and loaded ONLY by `lib/grading3d/threeScene.js` → the lazy `Grading3DViewer` chunk** (never statically import it; test **grading3dGate**, `node ui-audit/verify-grading-3d-bundle.mjs`). **`dxf-parser`** is parse-only, runs in the DXF worker behind a lazy `import()`. [full text](docs/decisions/dependency-notes.md)
+**No new dependency for "open an uploaded Excel in Spreadsheet"** (reuses ExcelJS, `fflate`, `xlsx` read client-side for old `.xls` only in the lazy parse worker). **`three` is pinned `0.170.0` exact and loaded ONLY by `lib/grading3d/threeScene.js` → the lazy `Grading3DViewer` chunk** (never statically import it; test **grading3dGate**, `node ui-audit/verify-grading-3d-bundle.mjs`). **`dxf-parser`** is parse-only, runs in the DXF worker behind a lazy `import()`. [full text](docs/decisions/dependency-notes.md)
 
 ## Workflow & deploy (operative rules; history in [docs/decisions/workflow-and-deploy.md](docs/decisions/workflow-and-deploy.md))
 <!--rule:WORKFLOW-DEPLOY-->
@@ -421,8 +408,6 @@ A chat brief may name a rule ("apply PDF-PARITY, LOUD-FAILURE"): treat it as if 
    with the pending live steps **and** a `V###` logged in `VERIFICATION.md`.
 8. **Committed and merged** ("commit" = shipped live via PR + merge — see Workflow & deploy).
 
-## What's already built — see `docs/SHIPPED.md`
-
 ## KEY DECISIONS (must persist; full text in `docs/decisions/key-decision-*.md`)
 <!--rule:KEY-DECISIONS-->
 - **Theming: Light / Dark / System (2026-06-21).** `data-theme` on `<html>` + CSS tokens in `src/index.css`, mirrored for SVG/canvas in `src/shared/theme/palette.js` (keep in sync). Chrome themes WITH the app; build hierarchy through weight, size and uppercase letter-spacing, NEVER by fading text; low-contrast gray body text is disallowed; new UI uses tokens never raw hex and clears WCAG AA 4.5:1 in both themes (`ui-audit/contrast-audit.mjs`, `test/contrast.test.js`); text on the accent fill uses `--on-accent`, saving/unsaved/offline labels `--warn-text`. The picker lives in the row-1 Settings gear. [full](docs/decisions/key-decision-theming.md)
@@ -446,14 +431,10 @@ A chat brief may name a rule ("apply PDF-PARITY, LOUD-FAILURE"): treat it as if 
   renaming them in code without a migration would orphan every existing user's saved
   sites/settings. Do it with a one-time read-old → write-new migration so nothing is lost.
 
-## What's not built yet — see `docs/ROADMAP.md`
-
 ## KNOWN ISSUES
-- Houston utilities ride on the City's `geogimstest` **TEST** host — works, but could
-  change without notice.
+- Houston utilities ride on the City's `geogimstest` **TEST** host; it could change without notice.
 - Storm-sewer service name still needs confirming once the COH services are up.
-- GIS layer status: honest per-layer status + ~45s self-heal re-probe; at last note
-  roughly 10 of 14 layers were live.
+- GIS layer status: honest per-layer status + ~45s self-heal re-probe.
 
 ## Two backends — don't conflate (full text: [docs/decisions/two-backends.md](docs/decisions/two-backends.md))
 1. **Supabase = data/auth/storage, LIVE.** The frontend talks to it directly with the RLS-protected anon key; it is the permanent home for user data (`doc_reviews`, the `doc-review-files` bucket, the Drive key↔file-id map and the file-facts index).

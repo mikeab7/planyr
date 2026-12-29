@@ -411,9 +411,9 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     expect(src).toMatch(/const applyMultiStyle = \(patch\) => \{ pushHistory\(\); liveMultiStyle\(patch\); \};/);
     // single-element transform grips are suppressed while multi-selecting (no group transform, B740 req 4)
     expect((src.match(/\|\| multi\.length > 1\) return null;/g) || []).length).toBeGreaterThanOrEqual(4);
-    // multi outlines are per-member (rotation-aware) and never leak into an export
-    expect(src).toMatch(/selectionRingFeet\(o, m\.kind\)/);
-    expect(src).toMatch(/<g data-export="skip" pointerEvents="none">/);
+    // the one highlight (constraint #84) covers a multi-selection, and never leaks into an export
+    expect(src).toMatch(/if \(multi\.length > 1\) return multi\.filter\(\(m\) => !refHidden\(hiddenGroups, els, m\)\);/);
+    expect(src).toMatch(/<SelectionHighlight refs=/); // chrome only: test/selectionHighlight.test.js
   });
 
   it("B617: linear markup stroke weights scale with zoom (strokeZoom), NOT fixed screen px", () => {

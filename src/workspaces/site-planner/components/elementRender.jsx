@@ -11,18 +11,22 @@ import { pondContours, contourLabelPoint } from "../lib/pondGeom.js";
 import { ringsArea } from "../lib/pondOffset.js";
 import { commaInt as f0, commaDec1 as f1 } from "../../../shared/units/numberFormat.js";
 import { frameBBox, dockSegExtent, clipSegmentToRing } from "../lib/footprintEdit.js";
-import { computeBuildingGrid, resolveGridSettings, placeDockDoors, gridLinesVisible } from "../lib/buildingGrid.js";
+import { computeBuildingGrid, resolveGridSettings, placeDockDoors, gridLinesVisible, gridLineFade, GRID_FULL_PPF } from "../lib/buildingGrid.js";
 import { splitDockStairs, DOCK_STAIR_EVERY_DEFAULT } from "../lib/dockStairs.js";
-import { dockMarkShapes } from "../lib/dockMarks.js";
+import { dockMarkShapes, sheetMarkDepthFt } from "../lib/dockMarks.js";
 import { dogEarSize, isDogEarSide } from "../lib/dogEar.js";
 import { pavingCarveOf } from "../lib/pavingCarve.js";
-import { rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "../lib/driveInRamp.js";
+import { bumpOutPaintPlan } from "../lib/buildingOutline.js";
+import { MARKER_DEPTH_FT, rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, dockHeightInOf } from "../lib/driveInRamp.js";
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
-import { elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
+import { byZ, elToRingFeet, elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
+import { turnLabelPx, TURN_LABEL_MIN_PX } from "../lib/truckTurn.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
-import { curbStrokePx } from "../lib/roadGeometry.js";
+import { curbStrokePx, polylineLength } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
+import { laneRunsInDomain } from "../lib/roadDeco.js";
+import { lanePrintStyle, sheetDash } from "../lib/exportStyle.js";
 import { rowSideLine } from "../lib/roadRowBand.js";
 import { offsetPolyline } from "../lib/metesAndBounds.js";
 import { roundedMedianRingsCached } from "../lib/medianNose.js";
@@ -222,6 +226,7 @@ export function resolveElNeighbors(allEls, settings) {
   const out = new Map();
   const list = allEls || [];
   const wantDock = !!(settings && (settings.showDocks || settings.showGrid));
+  const bumpPlan = bumpOutPaintPlan(list, byZ, elToRingFeet);   // a building and its bump-outs paint as one shape (lib/buildingOutline.js)
   const split = joinSplitFields(list, settings);   // the rows and aisles of a split parking field read as one field (lib/parkStack.js)
   for (const el of list) {
     const dogEars = list.filter((x) => x.attachedTo === el.id && x.dogEar);
@@ -235,6 +240,8 @@ export function resolveElNeighbors(allEls, settings) {
       styleEl: el.dogEar ? (list.find((h) => h.id === el.attachedTo && h.type === "building" && !h.points) || el) : el,
       curbEdges: curbEdgesOf(el, list),
       dogEars,
+      unionRing: bumpPlan.hosts.get(el.id) || null,
+      bumpPaint: bumpPlan.bumps.get(el.id) || null,
       dimSlide: dimSlideFor(el, list),
       splitPiece: split.views.get(el.id) || null,
       carve: el.type === "paving" ? pavingCarveOf(el, list) : null,   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
@@ -287,7 +294,7 @@ function resolveDockPlan(el, settings, dogEars, ramps = null) {
  * and the largest closed filled path as the outline — then the wing walls, the doubled door line, the slope arrow and the label; NO bollard dots, owner 2026-11-24).
  * Every number comes from `rampParts(host, ramp)` (lib/driveInRamp.js), the same call the tests and the grading plane make. A ramp whose host is
  * gone (a lone paste) draws its stored box as a plain footprint. Drawn in pixel space off world feet, so there is no group rotation to undo. */
-function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, onElContext, lfK, editingCorners) {
+function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, onElContext, lfK, editingCorners, lf = null) {
   const host = nb ? nb.rampHost : null;
   const marker = !!host && !!el.ramp && !(nb.rampHostDockSides || []).includes(el.ramp.side);
   const P = (q) => f2p(q);
@@ -296,7 +303,7 @@ function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDoubl
   const out = [];
   let parts = null;
   if (host && el.ramp) {
-    try { parts = rampParts(host, el.ramp, { marker, dockHeightIn: dockHeightInOf(settings) }); } catch (_) { parts = null; }
+    try { parts = rampParts(host, el.ramp, { marker, dockHeightIn: dockHeightInOf(settings), ...(marker && lf && lf.sheet ? { markerDepthFt: sheetMarkDepthFt(MARKER_DEPTH_FT, lf.ppf) } : {}) }); } catch (_) { parts = null; }
   }
   const ring = parts ? parts.ring : [{ x: el.cx - el.w / 2, y: el.cy - el.h / 2 }, { x: el.cx + el.w / 2, y: el.cy - el.h / 2 }, { x: el.cx + el.w / 2, y: el.cy + el.h / 2 }, { x: el.cx - el.w / 2, y: el.cy + el.h / 2 }]
     .map((q) => { const r = rot2(q.x - el.cx, q.y - el.cy, el.rot || 0); return { x: el.cx + r.x, y: el.cy + r.y }; });
@@ -338,24 +345,20 @@ function renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDoubl
    `ElNode`'s memo is sound. `isSel`/`dimHidden` are likewise pre-resolved booleans rather than the
    whole `sel` object and the whole suppressed-id Set, so a selection change re-renders the two
    elements it concerns instead of all of them. */
-/* B2671421 — one shared row/court edge on a print, in the rect branch's own (rotated) frame. */
-function trailerDividerPx(key, sd, tl, ppf, w, h, cover, coverFill, ink, inkW, inkOp, inset = 0) {
+/* B2671421 — one shared row/court edge, in the rect branch's own (rotated) frame, as { cover, line }: the court-coloured strip that hides the two full-weight
+ * edges meeting there, and the faint hairline. ⛔ The strip is a STROKED LINE, never a filled rect, and the stall lines are painted OVER it: a rect's height is
+ * drawing geometry, so the print pass thinned every line on the sheet but not the strip, and on a whole-plan print it blanked the court half of every stall. */
+function trailerDividerPx(key, sd, tl, ppf, w, h, coverW, coverInk, ink, inkW, inkOp) {
   const horiz = sd.side === "top" || sd.side === "bottom";
-  const len = horiz ? w : h;   // stop short of the row's own corner so its end outlines stay whole
   const at = sd.side === "top" ? tl.y : sd.side === "bottom" ? tl.y + h : sd.side === "left" ? tl.x : tl.x + w;
   const o = horiz ? tl.x : tl.y;
-  const a = o + Math.max(sd.a * ppf, inset), b = o + Math.min(sd.b * ppf, len - inset);
+  const a = o + sd.a * ppf, b = o + sd.b * ppf;
   if (!(b > a)) return null;
-  return (
-    <g key={key} data-trailer-divider={sd.side} pointerEvents="none">
-      {horiz
-        ? <rect x={a} y={at - cover / 2} width={b - a} height={cover} fill={coverFill} stroke="none" />
-        : <rect x={at - cover / 2} y={a} width={cover} height={b - a} fill={coverFill} stroke="none" />}
-      {horiz
-        ? <line x1={a} y1={at} x2={b} y2={at} stroke={ink} strokeWidth={inkW} strokeOpacity={inkOp} />
-        : <line x1={at} y1={a} x2={at} y2={b} stroke={ink} strokeWidth={inkW} strokeOpacity={inkOp} />}
-    </g>
-  );
+  const seg = horiz ? { x1: a, y1: at, x2: b, y2: at } : { x1: at, y1: a, x2: at, y2: b };
+  return {
+    cover: <line key={`${key}c`} data-trailer-divider-cover={sd.side} {...seg} stroke={coverInk} strokeWidth={coverW} pointerEvents="none" />,
+    line: <line key={key} data-trailer-divider={sd.side} {...seg} stroke={ink} strokeWidth={inkW} strokeOpacity={inkOp} pointerEvents="none" />,
+  };
 }
 function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, startDimMove, onDimNumberDown, onElContext, dimHidden, roadNet, lf = null, editingCorners = false, roadPass = null) {
   // NEW-2 — the junction vertices whose corners render SHARP, read off the road-network data this
@@ -392,7 +395,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // a pond never reads as redline — selection is shown by a thicker teal stroke + the vertex
   // handles, not a colour change.
   const waterFill = st.cartoWater ? "url(#grad-water)" : st.fill;
-  if (el.type === "driveInRamp") return renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, onElContext, lfK, editingCorners);
+  if (el.type === "driveInRamp") return renderRampPx(el, st, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb, onElContext, lfK, editingCorners, lf);
   const waterOp = st.cartoWater ? 0.8 : fillOp;
   // NEW-8 — a pond's cartographic outline is a fixed 2 px (3 selected) UNTIL the element, or its type
   // default, carries an explicit outline width; then that width wins (+1 while selected).
@@ -457,12 +460,13 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       // NEW-1 (B1614544) — reveal gate is VIEW SCALE ONLY (buildingGrid.gridLinesVisible), never
       // this building's own on-screen footprint size; see that module's header for why.
       if (settings.showGrid && grid.summary && gridLinesVisible(lfPpf || ppf)) {
+        const gPpf = lfPpf || ppf, fade = gridLineFade(gPpf);
         const lineStyle = (role) => role === "flex"
-          ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 }
-          : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 };
+          ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 * fade }
+          : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 * fade };
         grid.lengthLines.forEach((ln, i) => { out.push(...gridLine([ln.at, 0], [ln.at, D], lineStyle(ln.role), `pgl${i}`)); });
         grid.depthLines.forEach((ln, i) => { const d = depthFt(ln.at); out.push(...gridLine([0, d], [L, d], lineStyle(ln.role), `pgd${i}`)); });
-        dockSides.forEach((s) => { // heavy dock wall(s) — the TRUE (possibly shortened) loaded segment
+        if (gPpf >= GRID_FULL_PPF) dockSides.forEach((s) => { // heavy dock wall(s) — the TRUE (possibly shortened) loaded segment
           const ex = dockSegExtent(el, s); if (!ex) return;
           const edge = (s === "top" || s === "left") ? 0 : D;
           const p = f2p(fw(ex.startF, edge)), q = f2p(fw(ex.endF, edge));
@@ -622,15 +626,15 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
             .sort((a, b) => (a.band.type === "median") - (b.band.type === "median"))   // medians last, so no lane fill paints over their curb line
             .map((e) => (e.band.type === "median" ? medianFor(e) : bandFillFor(e))).filter(Boolean);
           const bandFillsOut = xsLayout.edges.filter((e) => !bandTypeOf(e.band.type).withinCurb && BAND_FILL_TOKEN[e.band.type] && bandVisible(e)).map(bandFillFor).filter(Boolean);
-          const markW = Math.max(0.8, lfK);
-          const drawSeam = (offFt, key, style) => {
-            const line = xsOff(offFt);
-            if (!line || line.length < 2) return null;
-            return <polyline key={key} points={toPts(line)} fill="none" stroke="#f2f2f2" strokeWidth={markW} strokeDasharray={style === "white-dash" ? `${8 * lfK} ${6 * lfK}` : undefined} pointerEvents="none" />;
-          };
+          /* A lane line STOPS at a junction throat as drawn geometry (`laneRunsInDomain`), never by the clip below alone: the editable PDF writes shapes.
+             On a sheet its weight and dash are physical (`lanePrintStyle`). */
+          const laneLook = (run) => (lf && lf.sheet ? lanePrintStyle(lfPpf, polylineLength(run)) : { width: 1, dash: "8 6" });
+          const drawSeam = (offFt, key, style) => laneRunsInDomain(xsOff(offFt), decoRings).map((run) => [run, laneLook(run)]).map(([run, look], ri) => (
+            <polyline key={`${key}_${ri}`} data-lane-line={el.id} points={toPts(run)} fill="none" stroke="#f2f2f2" strokeWidth={look.width} strokeDasharray={style === "white-dash" ? look.dash : undefined} pointerEvents="none" />
+          ));
           const laneMarks = bandStripeMarksWithWidth(el.xsection)
             .filter((m) => m.minBandFt * gatePpf >= XSEC_STRIPE_MIN_PX)
-            .map((m, i) => drawSeam(m.atOffset, `xm${i}`, m.style)).filter(Boolean);
+            .flatMap((m, i) => drawSeam(m.atOffset, `xm${i}`, m.style));
           if (decoD && (bandFillsIn.length || laneMarks.length)) {
             rparts.push(
               <g key="xsec" clipPath={`url(#${clipId})`}>
@@ -681,10 +685,10 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           const rowLines = rowGeo ? [...(rowGeo.linesL || []), ...(rowGeo.linesR || [])]
             : [rowSideLine(xsDense, xsTaper, rowSides.left, 1), rowSideLine(xsDense, xsTaper, rowSides.right, -1)];
           const rowSt = typeStyle("rightOfWay", settings);
-          const rowDash = `${9 * lfK} ${5 * lfK}`;
+          const onSheet = !!(lf && lf.sheet), rowDash = onSheet ? sheetDash(9, 5) : "9 5";
           rowLines.forEach((line, i) => {
             if (!line || line.length < 2) return;
-            rparts.push(<polyline key={`rowln${i}`} data-row-line={el.id} points={toPts(line)} fill="none" stroke={rowSt.stroke} strokeOpacity={rowSt.strokeOpacity ?? 1} strokeWidth={Math.max(0.75, (rowSt.strokeWidth ?? 1) * lfK)} strokeDasharray={rowDash} pointerEvents="none" />);
+            rparts.push(<polyline key={`rowln${i}`} data-row-line={el.id} points={toPts(line)} fill="none" stroke={rowSt.stroke} strokeOpacity={rowSt.strokeOpacity ?? 1} strokeWidth={Math.max(0.75, rowSt.strokeWidth ?? 1)} strokeDasharray={rowDash} pointerEvents="none" />);
           });
           if (settings.showDims !== false && xsDense.length >= 2) {
             // B2671331 — the label rides the road's centerline, turned with the road and kept upright (lib/roadRowLabel.js).
@@ -816,9 +820,15 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     rings.forEach((r) => r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if (ys.some((y) => Math.abs(p.y - y) < 0.02 && Math.abs(q.y - y) < 0.02)) { const A = lpx(p), B = lpx(q); d.push(`M${A.x},${A.y}L${B.x},${B.y}`); } }));
     return d.join("");
   };
+  /* The smallest island tree worth drawing (canopy radius, canvas px). A print measures it on the PAPER, not on the zoom the person happened to export from,
+   * and paper holds a finer dot than a screen. The trunk's floor scales the same way, or an export from far out paints every canopy trunk-brown (B2671451). */
+  const treeMin = lf && lf.sheet ? 0.4 * lfK : 1.5, trunkMin = lf && lf.sheet ? 0.2 * lfK : 0.7;
   const seam = (key, rings, fill) => { const d = seamD(rings); if (d) parts.push(<path key={key} data-testid="park-seam" d={d} fill="none" stroke={fill} strokeWidth={1 * lfK} pointerEvents="none" />); };
   if (roadTrim) {
     const landStyle = elStyle({ type: "landscape" }, settings);
+    /* A setback (or a road) can take EVERY stall: with nothing painted the lot could not be clicked again to type a smaller number. On the canvas only, never on a
+     * print, its footprint shows as a faint dashed ghost that takes the click. */
+    if ((roadTrim.empty ?? !roadTrim.lot.length) && !(lf && lf.sheet)) parts.push(<rect key="trimEmpty" data-testid="park-trim-empty" x={tl.x} y={tl.y} width={w} height={h} fill={st.fill} fillOpacity={0.15} stroke={st.stroke} strokeWidth={1 * lfK} strokeDasharray={`${6 * lfK} ${4 * lfK}`} />);
     parts.push(<path key="trimPave" data-testid="park-trim-paved" d={ringsPathD(roadTrim.paved, lpx)} fill={st.fill} fillOpacity={waterOp} fillRule="evenodd" stroke="none" />);
     seam("trimSeam", roadTrim.paved, st.fill);
     if (roadTrim.islands.length) parts.push(<path key="trimIsl" data-testid="park-trim-island" d={ringsPathD(roadTrim.islands, lpx)} fill={landStyle.fill} fillRule="evenodd" stroke={roadTrim.piece ? "none" : ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} />);
@@ -826,9 +836,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     if (roadTrim.piece && roadTrim.islandLines.length) parts.push(<path key="trimIslL" data-testid="park-trim-island-curb" d={linesPathD(roadTrim.islandLines)} fill="none" stroke={ISLAND_CURB} strokeWidth={Math.max(1.5, ISLAND_CURB_FT * ppf)} pointerEvents="none" />);
     (roadTrim.islandTrees || []).forEach((cl, ti) => {   // a road-traced field still gets one tree per manual island cell, like an untrimmed one (constraint #72)
       const tr = Math.min((cl.y1 - cl.y0) * 0.4, (cl.x1 - cl.x0) * 1.15) * ppf;
-      if (tr < 1.5) return;
+      if (tr < treeMin) return;
       const q = lpx({ x: (cl.x0 + cl.x1) / 2, y: (cl.y0 + cl.y1) / 2 });
-      parts.push(...islandTree(q.x, q.y, tr, `trimTree${ti}`));
+      parts.push(...islandTree(q.x, q.y, tr, `trimTree${ti}`, trunkMin));
     });
     const mouthsT = roadNet.mouths && roadNet.mouths.get(el.id);
     if (roadTrim.piece) {   // the whole field's outline, mouths already cut out, less any run along the field's own open front
@@ -862,6 +872,36 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       })() : ringsPathD(roadTrim.lot, lpx);
       parts.push(<path key="trimOl" data-testid="park-trim-outline" d={trimOlD} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
     }
+  } else if (nb && nb.unionRing && !el.dogEar) {
+    /* A building with bump-outs: ONE outline round all of it, one fill, one shadow (owner 2026-12-22). World feet, so counter-rotated like the other world-feet parts. */
+    const px = (q) => { const z = f2p(q); return `${z.x},${z.y}`; };
+    const d = `M${nb.unionRing.map(px).join("L")}Z`;
+    const segs = outlineCut ? polygonOutlineCutSegments({ points: nb.unionRing }, outlineCut, roadNet.mouths && roadNet.mouths.get(el.id)) : null;
+    // The building takes presses on its OWN box only: selected, it is lifted above its bump-outs, and the union would swallow every click meant for one.
+    parts.push(<rect key="hit" x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke="none" pointerEvents="all" />);
+    parts.push(
+      <g key="r" pointerEvents="none" transform={`rotate(${-(el.rot || 0)} ${c.x} ${c.y})`}>
+        <path data-testid="building-union" d={d} fill={waterFill} fillOpacity={waterOp} stroke={segs ? "none" : st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={segs ? 0 : rectStrokeW} />
+        {texFill && <path d={d} fill={texFill} pointerEvents="none" />}
+        {segs && segs.map((seg, i) => <polyline key={i} points={seg.map(px).join(" ")} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} strokeLinecap="butt" pointerEvents="none" />)}
+      </g>);
+  } else if (nb && nb.bumpPaint) {
+    // Painted by its building; this is the press target. A `raised` one repaints its own ground: no seam line, and only the inner half of its outline
+    // (the building's own line supplies the outer half, or a court covers it, exactly as along the building's other walls).
+    parts.push(<rect key="r" data-bump-paint={nb.bumpPaint} x={tl.x} y={tl.y} width={w} height={h} fill="none" stroke="none" pointerEvents="all" />);
+    if (nb.bumpPaint === "raised") {
+      const sd = el.dogEar.side, g = 0.75 * lfK;   // a hair into the building, so no antialiased line shows at the seam
+      const x0 = tl.x - (sd === "right" ? g : 0), x1 = tl.x + w + (sd === "left" ? g : 0), y0 = tl.y - (sd === "bottom" ? g : 0), y1 = tl.y + h + (sd === "top" ? g : 0);
+      const box = `M${x0},${y0}H${x1}V${y1}H${x0}Z`, cid = `bump-${el.id}`;
+      const open = sd === "top" ? `M${x0},${y1}V${y0}H${x1}V${y1}` : sd === "bottom" ? `M${x0},${y0}V${y1}H${x1}V${y0}` : sd === "left" ? `M${x1},${y0}H${x0}V${y1}H${x1}` : `M${x0},${y0}H${x1}V${y1}H${x0}`;
+      parts.push(
+        <g key="up" pointerEvents="none" clipPath={`url(#${cid})`}>
+          <clipPath id={cid}><path d={box} /></clipPath>
+          {waterOp >= 1 && <path d={box} fill={waterFill} stroke="none" />}
+          {texFill && waterOp >= 1 && <path d={box} fill={texFill} />}
+          <path d={open} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={st.weight} />
+        </g>);
+    }
   } else {
     parts.push(<rect key="r" x={tl.x} y={tl.y} width={w} height={h} fill={ghostPath ? rectAddF : waterFill} fillOpacity={waterOp}
       stroke={outlineCut || fieldEdges ? "none" : st.stroke /* B619: no accent recolor on select */} strokeOpacity={st.strokeOpacity} strokeWidth={outlineCut || fieldEdges ? 0 : rectStrokeW} rx={rx} />);
@@ -887,7 +927,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   }
   // Baseline ghost fill (existing basin) sits on top of the added-tint rect; stroke layer added below.
   if (ghostPath) parts.push(<g key="ghostfill" transform={`rotate(${-el.rot} ${c.x} ${c.y})`}><path d={ghostPath} fill={rectExistF} fillOpacity={waterOp} stroke="none" pointerEvents="none" /></g>);
-  if (texFill) parts.push(<rect key="tex" x={tl.x} y={tl.y} width={w} height={h} fill={texFill} rx={rx} pointerEvents="none" />);
+  if (texFill && !(nb && (nb.bumpPaint || nb.unionRing))) parts.push(<rect key="tex" x={tl.x} y={tl.y} width={w} height={h} fill={texFill} rx={rx} pointerEvents="none" />);
   // Counter-rotate the baseline ghost: its ring is already in world feet, but this
   // branch's group rotates everything by el.rot — undo that so the ghost lands true.
   if (ghostPath) parts.push(<g key="ghost" transform={`rotate(${-el.rot} ${c.x} ${c.y})`}>{ghostEl("g")}</g>);
@@ -931,6 +971,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     if ((cs.islands && cs.islands.size) || cs.connect) {
       clipSet = new Set(roadClip || []);
       cs.bands.forEach((b, i) => { (b.islands || cs.islands).forEach((k) => clipSet.add(`${i}:${k}`)); if (b.cross) b.cross.forEach((k) => clipSet.add(`${i}:${k}`)); });
+      if (roadTrim && roadTrim.restored) roadTrim.restored.forEach((k) => clipSet.delete(k));   // an island slot the row-end islands made spare is a stall again (lib/parkingRoadTrim.js rowEndIslands)
       if (!roadTrim) {
         const landStyle = elStyle({ type: "landscape" }, settings);
         const art = [];
@@ -948,7 +989,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           } else art.push(<rect key={`isl${bi}`} x={x} y={y} width={iw} height={ih} rx={iw / 2} ry={iw / 2} fill={landStyle.fill} stroke={ISLAND_CURB} strokeWidth={curbW} />);   // a full round nose at each aisle end
           for (let r = 0; r < bk.rows; r++) {   // one tree per row of stalls; the canopy may overhang the curb, as a real tree does
             const tr = Math.min(rowH * 0.4, iw * 1.15);
-            if (tr >= 1.5) art.push(...islandTree(x + iw / 2, y + rowH * (r + 0.5), tr, `ist${bi}_${r}`));
+            if (tr >= treeMin) art.push(...islandTree(x + iw / 2, y + rowH * (r + 0.5), tr, `ist${bi}_${r}`, trunkMin));
           }
         });
         islandsNode = <g key="islands" data-testid="park-island" data-el-id={el.id} pointerEvents="none">{art}</g>;   // painted after the stall lines, so a tree reads on top
@@ -959,7 +1000,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
      * end walls that do not touch an island; an edge counts as an aisle mouth when an aisle of this field starts or ends on it. */
     const fronts = carBandFronts(cs, cfgOf(el).flipDepth);   // each row's open front, aisle or not (a single row fronts on the drive outside the field)
     const runEdges = (b, k0, k1) => {   // [top, right, bottom, left]: the one answer for both the plain path and a road-cut field's outline
-      const isl = b.islands || cs.islands || new Set(), fr = fronts[cs.bands.indexOf(b)];
+      const bi = cs.bands.indexOf(b), isl0 = b.islands || cs.islands || new Set(), fr = fronts[bi];
+      const back = roadTrim && roadTrim.restored && roadTrim.restored.length ? new Set(roadTrim.restored) : null;
+      const isl = { has: (k) => isl0.has(k) && !(back && back.has(`${bi}:${k}`)) };
       return [fr !== "top", !isl.has(k1 + 1), fr !== "bottom", !isl.has(k0 - 1)];
     };
     const runOutlineD = (b, i, k0, k1) => {
@@ -1007,7 +1050,9 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   if (el.type === "trailer") {
     const ts = trailerStalls(el.w, el.h, el.cfg ? { ...settings, ...el.cfg } : settings);
     const collapse = !stallStripesExplicit(ts.tw * ppf, lfK);
-    const segs = [];
+    const segs = [], stallLines = [];
+    // B2671421/B2671422 — where the row meets its truck court the dividing line is "barely there" (trailerDividerPx).
+    const dividers = tpl ? tpl.sides.map((sd, i) => trailerDividerPx(`tdv${i}`, sd, tl, ppf, w, h, Math.max(rectStrokeW, tpl.courtWeight) * 1.3, tpl.courtFill, st.stroke, rectStrokeW * DIVIDER_W_K, DIVIDER_OPACITY)).filter(Boolean) : [];
     const tClip = roadNet && roadNet.stallClips && roadNet.stallClips.get(el.id) ? roadNet.stallClips.get(el.id).set : null;   // NEW-1 (2026-11-24) — the trailers a road trims out
     ts.bands.forEach((b, i) => {
       const runs = tClip && tClip.size ? keptRuns(b.n, tClip, i) : [{ k0: 0, k1: b.n - 1 }];
@@ -1021,17 +1066,20 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           const x = tl.x + k * ts.tw * ppf;
           const seg = [x, tl.y + b.y * ppf, x, tl.y + (b.y + b.depth) * ppf];
           if (collapse) segs.push(seg);
-          else parts.push(<line key={`tb${i}d${k}`} x1={seg[0]} y1={seg[1]} x2={seg[2]} y2={seg[3]} stroke={st.stroke} strokeWidth={0.55} />);
+          else stallLines.push(<line key={`tb${i}d${k}`} x1={seg[0]} y1={seg[1]} x2={seg[2]} y2={seg[3]} stroke={st.stroke} strokeWidth={0.55} />);
         }
       });
     });
+    // Paint order is the point: the outlines, then the strips that hide the court edge, then the stall lines, so no strip can shorten a stall.
+    dividers.forEach((d) => parts.push(d.cover));
+    // the row's own end outlines meet the strip at its corners: redraw them whole (a row a road cuts has interrupted outlines, so it is left alone)
+    if (dividers.length && !outlineCut && !roadTrim) parts.push(<path key="tends" data-trailer-ends={el.id} d={`M${tl.x},${tl.y}V${tl.y + h}M${tl.x + w},${tl.y}V${tl.y + h}`} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={rectStrokeW} pointerEvents="none" />);
+    parts.push(...stallLines);
     if (segs.length) parts.push(<path key="tbdiv" d={segmentsPath(segs)} fill="none" stroke={st.stroke} strokeWidth={0.55} />);
     if (roadTrim) roadTrim.lines.forEach(([a, b], i) => { const A = lpx(a), B = lpx(b); parts.push(<line key={`ta${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="8 6" />); });
     else ts.aisles.forEach((a, i) =>
       parts.push(<line key={`ta${i}`} x1={tl.x} y1={tl.y + (a.y0 + a.y1) / 2 * ppf} x2={tl.x + w} y2={tl.y + (a.y0 + a.y1) / 2 * ppf} stroke={st.stroke} strokeWidth={0.6} strokeDasharray="8 6" />));
-    // B2671421/B2671422 — where the row meets its truck court the dividing line is "barely there". A court-coloured strip
-    // first hides the two full-weight edges that meet there (the row's outline and the court's own), then one faint hairline.
-    if (tpl && tpl.sides.length) tpl.sides.forEach((sd, i) => parts.push(trailerDividerPx(`tdv${i}`, sd, tl, ppf, w, h, Math.max(rectStrokeW, tpl.courtWeight) * 1.3, tpl.courtFill, st.stroke, rectStrokeW * DIVIDER_W_K, DIVIDER_OPACITY, rectStrokeW / 2)));
+    dividers.forEach((d) => parts.push(d.line));
   }
   // Derived curbs: thin bands on the terminal / sidewalk-transition edges. Always
   // drawn (their width scales, so a 12" curb visibly doubles a 6" one); the band's
@@ -1072,7 +1120,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
      * identical computation, so the two branches cannot draw different pictures. */
     const dockPlanDogEars = nb ? nb.dogEars : [];
     const plan = (nb && nb.dockPlan) || resolveDockPlan(el, settings, dockPlanDogEars, nb ? nb.ramps : null);
-    const { dock, dside: side, dockSides, grid, axes: fax } = plan;
+    const { dock, dside: side, grid, axes: fax } = plan;
     const lengthHoriz = fax.length === "w";     // the length axis runs along x
     const depthVert = fax.depth === "h";        // the depth axis runs along y
     const depthMaxFt = depthVert ? el.h : el.w; // = D (ft)
@@ -1096,17 +1144,12 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     // building-size term here to fix a legibility complaint — pick a different `GRID_MIN_PPF`
     // instead (see that constant's header in buildingGrid.js).
     if (settings.showGrid && !el.dogEar && grid.summary && gridLinesVisible(lfPpf || ppf)) {
+      const gPpf = lfPpf || ppf, fade = gridLineFade(gPpf);
       const lineStyle = (role) => role === "flex"
-        ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 } // end/rear/centre flex boundary
-        : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 };                     // interior column line (speed bay renders the same — no orange emphasis)
-      // Dock wall = the heaviest edge (one per dock face) — the validated dock sides.
-      dockSides.forEach((s) => {
-        const edge = s === "bottom" ? [tl.x, tl.y + h, tl.x + w, tl.y + h]
-          : s === "top" ? [tl.x, tl.y, tl.x + w, tl.y]
-          : s === "right" ? [tl.x + w, tl.y, tl.x + w, tl.y + h]
-          : [tl.x, tl.y, tl.x, tl.y + h];
-        parts.push(<line key={`gw${s}`} x1={edge[0]} y1={edge[1]} x2={edge[2]} y2={edge[3]} stroke={GRID_WALL} strokeWidth={1.6} />);
-      });
+        ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 * fade } // end/rear/centre flex boundary
+        : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 * fade };                     // interior column line (speed bay renders the same — no orange emphasis)
+      // No separate dock-wall line here: it was a grey line narrower than the building's own outline, so it only dulled that wall and ruled a
+      // line across the seam of every bump-out (owner 2026-12-22). The outline itself is the wall.
       grid.lengthLines.forEach((ln, i) => {
         if (lengthHoriz) { const x = tl.x + ln.at * ppf; parts.push(<line key={`gl${i}`} x1={x} y1={tl.y} x2={x} y2={tl.y + h} {...lineStyle(ln.role)} />); }
         else { const y = tl.y + ln.at * ppf; parts.push(<line key={`gl${i}`} x1={tl.x} y1={y} x2={tl.x + w} y2={y} {...lineStyle(ln.role)} />); }
@@ -1153,7 +1196,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // `data-el-id` on the element's own group (NEW-2/NEW-3): a headless harness can measure ONE
   // element's real rendered geometry — the same identifier the junction outline-cut group already
   // carries. Inert markup: no styling, no behaviour, and it rides through the export clone harmlessly.
-  return <g key={el.id} data-el-id={el.id} data-feature={`el:${el.id}`} transform={`rotate(${el.rot} ${c.x} ${c.y})`} filter={st.shadow ? "url(#bldgShadow)" : undefined} style={{ cursor: (tool === "select" && !editingCorners) ? (el.locked ? "pointer" : "move") : "crosshair" }}
+  return <g key={el.id} data-el-id={el.id} data-feature={`el:${el.id}`} transform={`rotate(${el.rot} ${c.x} ${c.y})`} filter={st.shadow && !(nb && nb.bumpPaint) ? "url(#bldgShadow)" : undefined} style={{ cursor: (tool === "select" && !editingCorners) ? (el.locked ? "pointer" : "move") : "crosshair" }}
     onPointerDown={(e) => startMoveEl(e, el.id)} onDoubleClick={(e) => onElDouble && onElDouble(e, el.id)}
     onContextMenu={(e) => { if (onElContext) onElContext(e, el.id); }}>{parts}</g>;
 }
@@ -1201,8 +1244,8 @@ export const ElNode = memo(function ElNode({ el, f2p, isSel, tool, settings, H, 
  * neighbour created later (a truck court over the building, a trailer row past the court) painted over that half and the
  * owner saw a hook instead of a slash ("what is wrong with the measurement indicators", 2026-12-21). The group carries
  * the element's own `data-feature` (same key: COUNT-EVERY-KIND counts DISTINCT keys) and the element's rotation, so the
- * hit resolver, the double-click body test (data-el-dim) and the editable PDF (a member of the element's annotation)
- * all read it exactly as before.
+ * hit resolver and the double-click body test (data-el-dim) read it exactly as before; `data-el-dim-pass` tells the
+ * editable PDF to lift it as its own annotation above the elements, never as part of the element's stacking.
  */
 export function renderElDim(el, f2p, isSel, tool, settings, nb, startDimMove, onDimNumberDown, dimHidden, lf = null) {
   if (!el || !settings || el.points || el.noLabel || el.type === "driveInRamp" || isCenterlineRoad(el)) return null;
@@ -1352,11 +1395,12 @@ export function renderDockMarks(el, f2p, settings, nb, lf = null) {
   for (const s of Object.keys(runs || {})) {
     const run = runs[s];
     if (!run || (!run.doors.length && !(run.stairs || []).length)) continue;
-    const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf);
+    const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf, { sheet: !!(lf && lf.sheet) });
     const d = (polys, close) => polys.map((poly) => poly.map(([u, v], i) => { const q = f2p(toWorld(s, u, v)); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + (close ? "Z" : "")).join("");
     const w = sh.detail ? 1.2 : 0.8;
     if (sh.line.length) parts.push(<path key={`dl${s}`} data-dock-line d={d(sh.line, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.75} />);
-    if (sh.brackets.length) parts.push(<path key={`db${s}`} data-dock-doors d={d(sh.brackets, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
+    // On a print a door is filled like the stairs: a dock wall with no truck court prints straight over the aerial, where ink alone is lost.
+    if (sh.brackets.length) parts.push(<path key={`db${s}`} data-dock-doors d={d(sh.brackets, false)} fill={lf && lf.sheet ? DOCK_STAIR_FILL : "none"} stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
     if (sh.stairs.length) parts.push(<path key={`dst${s}`} data-dock-stairs d={d(sh.stairs, true)} fill={DOCK_STAIR_FILL} stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
     if (sh.treads.length) parts.push(<path key={`dt${s}`} d={d(sh.treads, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.6} />);
     if (sh.arrows.length) parts.push(<path key={`da${s}`} d={d(sh.arrows, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.9} strokeLinejoin="round" strokeLinecap="round" />);
@@ -1369,14 +1413,64 @@ export const DockMarksNode = memo(function DockMarksNode({ el, f2p, settings, nb
   return renderDockMarks(el, f2p, settings, nb, lf);
 });
 
+/* ---- TruckTurnNode — a truck turnaround at a truck court's end (owner 2026-12-22, round 3; lib/truckTurn.js owns the geometry) ----
+ * Paving in the court's own colour over everything it covers (the trailer stalls under it drop out of the counts), a grey curb where it meets open
+ * ground, the dashed truck circle with a diameter line, and ONE label: "130′ TRUCK TURN" (owner: "We just need the 130-foot truck turn label", no WB-67).
+ * Its feature key is the COURT's (`el:<courtId>`): it is part of the court, so a press selects / drags the court's turn, a right-click is the court's menu.
+ * Drawn in its own pass after the element stack (before the dock marks), so it covers the trailer row it reaches over. Plain paths only (no SVG mask), so
+ * the printed sheet and the editable PDF carry exactly what the screen shows; the flags and grips are review chrome (data-export="skip"). */
+const TURN_CURB_INK = "#8a9096", TURN_RING_INK = "#3b4148", TURN_TEXT_INK = "#22272d";
+export const TruckTurnNode = memo(function TruckTurnNode({ court, idx, g, f2p, settings, ppf, lf, isSel, flags, tool, onDown, onCtx }) {
+  const st = elStyle(court, settings);
+  const sheet = !!(lf && lf.sheet), lfK = lf && lf.k > 0 ? lf.k : 1;
+  const ringD = (rings) => rings.map((r) => "M" + r.map((q) => { const P = f2p(q); return `${P.x.toFixed(2)},${P.y.toFixed(2)}`; }).join("L") + "Z").join("");
+  const runD = (runs) => runs.map((r) => "M" + r.map((q) => { const P = f2p(q); return `${P.x.toFixed(2)},${P.y.toFixed(2)}`; }).join("L")).join("");
+  const c = f2p(g.center), rpx = g.r * ppf, Rpx = g.R * ppf;
+  // the curb shows OUTSIDE the paving only (the fill paints over the inner half of the stroke), so the stroke is twice the curb it shows
+  const curbW = Math.max(sheet ? 0.5 * lfK : 1.5, ISLAND_CURB_FT * 1.5 * ppf);
+  const dash = sheet ? `${6 * ppf} ${4 * ppf}` : `${Math.max(4, 6 * ppf)} ${Math.max(3, 4 * ppf)}`;
+  const ringW = Math.max(sheet ? 0.35 * lfK : 0.8, 0.35 * ppf);
+  const A = f2p(g.diam[0]), B = f2p(g.diam[1]);
+  const fs = turnLabelPx(rpx, sheet, lfK);
+  const showLabel = fs >= (sheet ? 1.2 : TURN_LABEL_MIN_PX);
+  const flagged = flags && flags.length > 0;
+  const cursor = tool === "select" ? (isSel && !court.locked ? "move" : "pointer") : "crosshair";
+  return (
+    <g data-truck-turn={`${court.id}:${idx}`} data-feature={`el:${court.id}`} style={{ cursor }}
+      onPointerDown={(e) => onDown && onDown(e, court.id, idx, "move")}
+      onContextMenu={(e) => { if (onCtx) onCtx(e, court.id); }}>
+      {flagged && <path data-export="skip" d={runD(g.curbs)} fill="none" stroke="var(--danger)" strokeWidth={curbW * 2 + 4} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
+      {g.curbs.length > 0 && <path data-turn-curb="1" d={runD(g.curbs)} fill="none" stroke={TURN_CURB_INK} strokeWidth={curbW * 2} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
+      {g.fillRings.length > 0 && <path data-turn-fill="1" d={ringD(g.fillRings)} fill={st.fill} fillOpacity={st.fillOpacity} fillRule="nonzero" stroke="none" />}
+      {/* the part over the court itself only catches the press (the court already paints it) */}
+      <path d={ringD(g.pave)} fill="transparent" stroke="none" data-export="skip" />
+      <circle data-turn-ring="1" cx={c.x} cy={c.y} r={rpx} fill="none" stroke={TURN_RING_INK} strokeWidth={ringW} strokeDasharray={dash} pointerEvents="none" />
+      {rpx > 22 && (() => {
+        // the diameter line, broken where it passes through the label so the words read clean
+        const ux = (B.x - A.x) / (2 * rpx || 1), uy = (B.y - A.y) / (2 * rpx || 1), gap = showLabel ? Math.min(rpx * 0.9, fs * 2.2) : 0;
+        const d = gap ? `M${A.x},${A.y}L${c.x - ux * gap},${c.y - uy * gap}M${c.x + ux * gap},${c.y + uy * gap}L${B.x},${B.y}` : `M${A.x},${A.y}L${B.x},${B.y}`;
+        return <path data-turn-diameter="1" d={d} fill="none" stroke={TURN_RING_INK} strokeWidth={Math.max(sheet ? 0.25 * lfK : 0.6, 0.25 * ppf)} pointerEvents="none" />;
+      })()}
+      {showLabel && (
+        <text data-turn-label="1" x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" fontSize={fs} fontWeight={700} fill={TURN_TEXT_INK}
+          style={{ letterSpacing: "0.04em", paintOrder: "stroke", stroke: st.fill, strokeWidth: fs * 0.28, strokeLinejoin: "round" }} pointerEvents="none">{`${Math.round(g.r * 2)}′ TRUCK TURN`}</text>
+      )}
+      {flagged && (
+        <text data-export="skip" data-turn-flag="1" x={c.x} y={c.y + Rpx + 14} textAnchor="middle" dominantBaseline="central" pointerEvents="none"
+          style={{ fontSize: 11, fontWeight: 700, fill: "var(--danger-text)", paintOrder: "stroke", stroke: "var(--surface-raised)", strokeWidth: 3, strokeLinejoin: "round" }}>{flags.map((f) => f.what).join(" · ")}</text>
+      )}
+    </g>
+  );
+});
+
 /* The plan-view island tree (owner, 2026-12-18: "make the trees look more like trees … I just want a different default tree"): ONE tree for everyone,
  * a lobed canopy with a trunk dot, the classic landscape-plan symbol. Not an option and not a setting. */
-function islandTree(cx, cy, r, key) {
+function islandTree(cx, cy, r, key, trunkMin = 0.7) {
   const k = TREE_INK, n = 9, lob = r * 0.34;
   const pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86]; });
   const d = `M${pts[0][0]},${pts[0][1]}` + pts.map((_, i) => { const q = pts[(i + 1) % n]; return `A${lob},${lob} 0 0 1 ${q[0]},${q[1]}`; }).join("") + "Z";
   return [
     <path key={`${key}c`} data-testid="park-island-tree" d={d} fill={k.canopy} fillOpacity={0.9} stroke={k.shade} strokeWidth={0.7} />,
-    <circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(0.7, r * 0.09)} fill={k.trunk} />,
+    <circle key={`${key}t`} cx={cx} cy={cy} r={Math.max(trunkMin, r * 0.09)} fill={k.trunk} />,
   ];
 }

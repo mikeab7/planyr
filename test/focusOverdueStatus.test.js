@@ -1,3 +1,4 @@
+// source-scan: the anti-drift block pins that flatTasks and the engine read the one classifier; the behaviour is tested above it
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -106,7 +107,9 @@ describe("B717 anti-drift: the single-source-of-truth fix is present in the real
     // NEW-schedule-health: byId is now also passed as the taskById arg (for the "a predecessor
     // is late" condition) — was `computeDisplayHealth(byId[id], settings)`, no 3rd arg, before
     // that condition existed.
-    expect(src).toMatch(/const h = computeDisplayHealth\(byId\[id\], settings, byId\);/);
+    // 2026-12-28: the classifier moved to the engine (focusHideStatus) so the print screen reads the same one.
+    expect(src).toMatch(/const hideStatusOf = focusHideStatus\(proj\.tasks, settings\);/);
+    expect(read("../src/shared/schedule/engine/health.js")).toMatch(/const h = computeDisplayHealth\(byId\[id\], settings, byId\);/);
   });
 
   it("the flatTasks memo depends on settings and NOW so Focus tracks the grid's overdue rollover", () => {

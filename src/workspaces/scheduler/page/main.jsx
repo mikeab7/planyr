@@ -9,7 +9,7 @@ import { calcEnd, durTooltip, fmtPreds, fmtTaskDuration, normPreds, parseDuratio
 import { MEETING_BODY_INDEX, adjacentMeetingDate, agendaDeadline, agendaLeadSummary, boundEditNotice, cadenceSummary, copyMeetingBodyWithNewId, dropDuplicateLagPatch, findMeetingBodyElsewhere, importMeetingBodies, importMeetingBody, joinWithAnd, mbBodiesSameCadence, mbRuleSummary, meetingBindingTrace, meetingBoundInfo, meetingCostDays, meetingDatesInRange, meetingDoubleLagFlag, meetingFloatBD, newPinConflicts, otherScheduleMeetingBodies, pinConflictNotice, positionMissingReport, rebuildMeetingBodyIndex, resolveBoundEdit, settleBoundNotice, startIsPinned, unpinStartPatch } from "../../../shared/schedule/engine/meetings.js";
 import { DEFAULT_HEALTH_RULES, RULE_FIELDS, RULE_FIELD_BY_K, cascadeDelta, completionDelta, effectivePercentComplete, getHealthRules, isCompleteTask, leafPercent, opsForField } from "../../../shared/schedule/healthEngine.js";
 import { recascadeWithDrift, recomputeAfterStructureChange, recomputeSchedule, touchesSchedule } from "../../../shared/schedule/engine/cascade.js";
-import { computeDisplayHealth, computeRolledHealth, reconcileNeedsAttention } from "../../../shared/schedule/engine/health.js";
+import { computeDisplayHealth, computeRolledHealth, focusHideStatus, reconcileNeedsAttention } from "../../../shared/schedule/engine/health.js";
 import { loadDocument } from "../../../shared/schedule/engine/normalize.js";
 import { buildMsProjectXml } from "../../../shared/schedule/engine/msProjectXml.js";
 import { _deepClone, _mEq, _mIsObj, _mStripRev, changedProjectIds, countChangedTaskRows, decomposeForDualWrite, mergeCloudDoc, mergeLocationPhrase, recomposeFromRows } from "../../../shared/schedule/engine/merge.js";
@@ -36,9 +36,13 @@ import { MeetingCalendarsModal } from "./panels/MeetingCalendars.jsx";
 import { ContactsPanel, HistoryPanel } from "./panels/ContactsHistory.jsx";
 import { ErrorBoundary } from "./common/ErrorBoundary.jsx";
 import { SuggestionsView } from "./suggestions/SuggestionsView.jsx";
+// PARKED 2026-12-22 (owner): "Review suggested updates" is off while its screen-flash bug is open (docs/ROADMAP.md).
+// Nothing can open it: no button, no toolbar item, no fetch, no realtime channel, the toggle message is ignored.
+const REVIEW_SUGGESTIONS_ENABLED = false;
 import { NotesModal } from "./panels/NotesModal.jsx";
 import { PDFExportModal } from "./panels/PDFExportModal.jsx";
 import { TaskContextMenu } from "./menus/TaskMenus.jsx";
+import { markProgrammaticScroll } from "../../../shared/ui/programmaticScroll.js";
 import { exposeToHarness } from "./harnessGlobals.js";
 
 const { useState, useEffect, useRef, useMemo, useCallback } = React;
@@ -359,7 +363,7 @@ function App() {
   // ── Review (suggestions) data: fetch + realtime subscribe; one source feeds both the toolbar badge and the Review panel ──
   useEffect(() => {
     const sb = window.__sb;
-    if (!sb) { setReviewLoading(false); return; }
+    if (!REVIEW_SUGGESTIONS_ENABLED || !sb) { setReviewLoading(false); return; }
     let alive = true;
     (async () => {
       try {
@@ -2210,9 +2214,15 @@ function App() {
   const indentSelectionByIds = useCallback((taskIds) => {
     setData(d => {
       const pid = d.aPid;
-      const newTasks = indentSelection(d.projects[pid].tasks, taskIds);
+      // The ids the grid shows right now (Focus hides rows): "the row above" means above ON SCREEN.
+      const newTasks = indentSelection(d.projects[pid].tasks, taskIds, (flatTasksRef.current || []).map(t => t.id));
       if (!newTasks) return d;
-      return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sortByVisualOrder(newTasks)))}}};
+      const sorted = sortByVisualOrder(newTasks);
+      // Ids are positions, so the reorder just renumbered the rows: keep the selection ON THE ROW THAT MOVED (like a drag
+      // does) — otherwise it silently points at whichever row now holds the old number, often a Focus-hidden one.
+      const at = sorted.findIndex(t => t.id === taskIds[0]);
+      if (at >= 0) moveSelectRef.current = at + 1;
+      return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sorted))}}};
     });
   }, []);
 
@@ -2221,7 +2231,12 @@ function App() {
       const pid = d.aPid;
       const newTasks = outdentSelection(d.projects[pid].tasks, taskIds);
       if (!newTasks) return d;
-      return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sortByVisualOrder(newTasks)))}}};
+      const sorted = sortByVisualOrder(newTasks);
+      // Ids are positions, so the reorder just renumbered the rows: keep the selection ON THE ROW THAT MOVED (like a drag
+      // does) — otherwise it silently points at whichever row now holds the old number, often a Focus-hidden one.
+      const at = sorted.findIndex(t => t.id === taskIds[0]);
+      if (at >= 0) moveSelectRef.current = at + 1;
+      return {...d, projects: {...d.projects, [pid]: {...d.projects[pid], tasks: renumberTasks(recomputeAfterStructureChange(sorted))}}};
     });
   }, []);
 
@@ -2733,6 +2748,7 @@ function App() {
           if (m.view) setData(d => d ? { ...d, view: m.view } : d);
           break;
         case "planar:review-toggle": {
+          if (!REVIEW_SUGGESTIONS_ENABLED) break;
           const opening = !reviewOpen;
           if (opening && reviewRows.length && data && data.projects) {
             const a = reviewRows[Math.min(reviewIdx, reviewRows.length - 1)];
@@ -2789,35 +2805,8 @@ function App() {
     });
     const kidsOf = id => kidsBy.get(id) || [];
 
-    // Rolled status of a task's whole subtree: "done" (every descendant complete),
-    // "upcoming" (every descendant not-started), "paused" (every descendant paused),
-    // or "active" (anything in progress / needs-attention / mixed).
-    const statusMemo = {};
-    const rolledStatus = id => {
-      if (statusMemo[id] !== undefined) return statusMemo[id];
-      const kids = kidsOf(id);
-      let res;
-      if (kids.length === 0) {
-        // B717 single-source-of-truth: classify a leaf by the SAME status the grid shows
-        // (computeDisplayHealth applies cfRules), NOT the raw stored health. Otherwise an
-        // overdue Not-Started task renders red "Needs Attn." via overdueRed yet is classed
-        // "upcoming" off its raw gray health → Focus wrongly hides it. Now red/yellow-promoted
-        // (overdueRed / dueSoonYellow) both map to "active" and survive Focus, matching the grid.
-        const h = computeDisplayHealth(byId[id], settings, byId);
-        res = h === "green" ? "done" : h === "gray" ? "upcoming" : h === "paused" ? "paused" : "active";
-      } else {
-        const ss = kids.map(k => rolledStatus(k.id));
-        res = ss.every(s => s === "done") ? "done"
-            : ss.every(s => s === "upcoming") ? "upcoming"
-            : ss.every(s => s === "paused") ? "paused"
-            : "active";
-      }
-      statusMemo[id] = res;
-      return res;
-    };
-    // A child (leaf OR sub-group) is hideable by Focus when its whole subtree is
-    // done, not-started, or paused. Anything with in-progress/needs-attention work stays.
-    const hideStatusOf = id => { const s = rolledStatus(id); return s === "active" ? null : s; };
+    // Which children Focus hides, and why (done / upcoming / paused). The print screen reads the same function.
+    const hideStatusOf = focusHideStatus(proj.tasks, settings);
 
     // Cost roll-up: a parent's cost is the sum of its descendant leaf costs (read-only,
     // like dates); a leaf shows its own entered value. Computed for display only.
@@ -3352,7 +3341,7 @@ function App() {
         )}
 
         {/* Review toggle — only in projects mode; flips the in-place review panel on/off */}
-        {section === "projects" && (
+        {REVIEW_SUGGESTIONS_ENABLED && section === "projects" && (
           <button onClick={()=>{
               const opening = !reviewOpen;
               if (opening && reviewRows.length && data && data.projects) {
@@ -3660,7 +3649,7 @@ function App() {
         {section === "projects" && !reviewOpen && (data.view ?? "grid")==="gantt" && <GanttView  tasks={flatTasks} updateTask={updateTask} pxPerDay={ganttPPD} onZoomChange={setGanttPPD} rolledHealthMap={rolledHealthMap} proj={proj} onMouseEnter={()=>setHoverZone('gantt')} selectedId={selectedId} setSelectedId={setSelectedId} settings={data.settings} />}
         {section === "projects" && !reviewOpen && data.view==="split" && <SplitView  {...shared} />}
         {section === "reports"                         && <MasterView data={data} setData={setData} updateTask={updateTask} setNotesCtx={setNotesCtx} goToTask={goToTask} />}
-        {section === "projects" && reviewOpen           && <SuggestionsView data={data} updateTask={updateTask} setData={setData} rows={reviewRows} setRows={setReviewRows} loading={reviewLoading} onClose={()=>setReviewOpen(false)} gridProps={shared} activeIdx={reviewIdx} setActiveIdx={setReviewIdx} />}
+        {REVIEW_SUGGESTIONS_ENABLED && section === "projects" && reviewOpen && <SuggestionsView data={data} updateTask={updateTask} setData={setData} rows={reviewRows} setRows={setReviewRows} loading={reviewLoading} onClose={()=>setReviewOpen(false)} gridProps={shared} activeIdx={reviewIdx} setActiveIdx={setReviewIdx} />}
         </ErrorBoundary>
       </div>
 
@@ -3668,7 +3657,7 @@ function App() {
         <NotesModal task={liveNotesTask} projectId={notesCtx.projectId} initChar={notesCtx?.initChar||null} updateTask={updateTask} onClose={() => setNotesCtx(null)} />
       )}
       {pdfExportOpen && (
-        <PDFExportModal data={data} activePid={data.aPid} setData={setData} onClose={() => setPdfExportOpen(false)} />
+        <PDFExportModal data={data} focusPins={focusPins} activePid={data.aPid} setData={setData} onClose={() => setPdfExportOpen(false)} />
       )}
 
       {iconPickerCtx && (
@@ -3877,6 +3866,7 @@ function DesktopSplitView(props) {
     echo.current[src] = null;
     const other = src === "grid" ? ganttRef.current : gridRef.current;
     if (!other || other.scrollTop === st) return;
+    markProgrammaticScroll(other);   // the other pane following is not the person scrolling away from an open menu
     other.scrollTop = st;
     const landed = other.scrollTop;
     if (landed === st) {                                                          // a scroll event WILL follow — recognise it

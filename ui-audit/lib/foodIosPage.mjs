@@ -148,7 +148,7 @@ export async function open(browser, phone, mode, fixtureOpts = {}) {
   await page.waitForSelector('[data-testid="food-map"]', { timeout: 20000 });
   await assertMeasurable(page, `verify-food-rating-and-sheet:${phone}:${mode}`);
   await page.waitForTimeout(1200);
-  return { ctx, page, errs };
+  return { ctx, page, errs, state };
 }
 
 export const searchBox = (page) => page.locator('[data-testid="food-search-box"] input, input[aria-label="Search restaurants"]').first();

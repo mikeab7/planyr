@@ -1,7 +1,8 @@
-import { HEALTH, NO_AUTOFILL, useAnchoredPopover } from "../common.jsx";
+import { HEALTH, NO_AUTOFILL, popStyle, useAnchoredPopover } from "../common.jsx";
 import { activeProjectOf } from "../grid/columns.js";
 import { crossScheduleLabel } from "../../../../shared/schedule/scheduleOwnership.js";
 import { exposeToHarness } from "../harnessGlobals.js";
+import { useCursorMenu } from "./popup.jsx";
 
 const { useState, useEffect, useRef } = React;
 
@@ -14,7 +15,7 @@ export function ProjDropdown({data, setData, addProject, setProjCtx, breadcrumb=
   const editRef = useRef(null);
   const btnRef  = useRef(null);
   const menuRef = useRef(null);
-  const pos = useAnchoredPopover(open, btnRef, r => ({top: r.bottom + 4, left: r.left}), () => setOpen(false));   // NEW-1
+  const pos = useAnchoredPopover(open, btnRef, r => ({top: r.bottom + 4, left: r.left}), () => setOpen(false), {ref: menuRef});   // NEW-1
 
   const projHealth = p => {
     if (!p.tasks.length) return "gray";
@@ -64,7 +65,7 @@ export function ProjDropdown({data, setData, addProject, setProjCtx, breadcrumb=
       </button>
 
       {open && pos && ReactDOM.createPortal(
-        <div ref={menuRef} style={{position:"fixed",top:pos.top,left:pos.left,background:"var(--bg)",border:"1px solid var(--bd2)",
+        <div ref={menuRef} style={{...popStyle(pos),background:"var(--bg)",border:"1px solid var(--bd2)",
           borderRadius:6,padding:4,zIndex:9999,boxShadow:"0 4px 16px rgba(0,0,0,0.12)",minWidth:230}}>
           {Object.values(data.projects).map(p => {
             const h = projHealth(p);
@@ -182,11 +183,7 @@ export function ProjContextMenu({x, y, projId, canDelete, onRename, onDuplicate,
       window.removeEventListener("scroll", onClose, true); window.removeEventListener("resize", onClose); };
   }, [onClose]);
 
-  // Nudge menu back on-screen if it would overflow
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const mw = 178, mh = canDelete ? 108 : 76;
-  const left = x + mw > vw ? vw - mw - 8 : x;
-  const top  = y + mh > vh ? vh - mh - 8 : y;
+  const box = useCursorMenu(menuRef, x, y);
 
   const Item = ({icon, label, danger, onClick}) => (
     <div onClick={onClick}
@@ -200,8 +197,8 @@ export function ProjContextMenu({x, y, projId, canDelete, onRename, onDuplicate,
   );
 
   return ReactDOM.createPortal(
-    <div ref={menuRef} style={{position:"fixed",top,left,background:"var(--bg)",border:"1px solid var(--bd2)",
-      borderRadius:6,padding:"4px",zIndex:9999,boxShadow:"0 4px 16px rgba(0,0,0,0.13)",minWidth:mw}}>
+    <div ref={menuRef} data-sched-menu="project" style={{...box,background:"var(--bg)",border:"1px solid var(--bd2)",
+      borderRadius:6,padding:"4px",zIndex:9999,boxShadow:"0 4px 16px rgba(0,0,0,0.13)",minWidth:178}}>
       <Item icon="ti-pencil"      label="Rename"    onClick={onRename} />
       <Item icon="ti-copy"        label="Duplicate" onClick={onDuplicate} />
       {canDelete && <>

@@ -83,9 +83,6 @@ describe("the hook is the one mechanism, and nothing positions a fixed popup fro
       if (!/getBoundingClientRect\(\)/.test(ln) || /^\s*(\*|\/\/)/.test(ln)) return;
       const next = lines.slice(i, i + 4).join("\n");
       if (!/\bset(Menu)?Pos\(/.test(next)) return;
-      // GroupOrderMenu (Master view) is the one sanctioned exception: it is opened from a click and CLOSES on any
-      // scroll or resize (capture listeners right above it), so it can never be stranded.
-      if (/right: Math\.max\(8, window\.innerWidth - r\.right\)/.test(next)) return;
       offenders.push(`line ${i + 1}: ${ln.trim().slice(0, 100)}`);
     });
     expect(offenders, "a popover placed from a one-time rect will float off its cell when the grid scrolls — use useAnchoredPopover").toEqual([]);
@@ -96,6 +93,6 @@ describe("the hook is the one mechanism, and nothing positions a fixed popup fro
   });
   it("the two context menus that open at a click point also close on window resize", () => {
     expect(sliceFrom("function ProjContextMenu(", "\n}\n")).toMatch(/addEventListener\("resize", onClose\)/);
-    expect(sliceFrom("function TaskContextMenu(", "const vw = window.innerWidth")).toMatch(/addEventListener\("resize", onClose\)/);
+    expect(sliceFrom("function TaskContextMenu(", "}, [onClose]);")).toMatch(/addEventListener\("resize", onClose\)/);
   });
 });

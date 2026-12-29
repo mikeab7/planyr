@@ -104,6 +104,32 @@ export function cloudScallopPath(pts, arcSize) {
   return d + " Z";
 }
 
+/* The same scalloped outline as points, `steps` per arc, for a caller that needs a shape rather than an SVG path (the
+ * selection highlight). Same arcs as `cloudScallopPath`: like SVG, an arc whose chord is longer than its diameter is a half circle. */
+export function cloudScallopRing(pts, arcSize, steps = 8) {
+  const ring = (pts || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (ring.length < 3) return [];
+  const area2 = ring.reduce((t, p, i) => { const q = ring[(i + 1) % ring.length]; return t + p.x * q.y - q.x * p.y; }, 0);
+  const side = area2 >= 0 ? 1 : -1; // which way "outward" lies from an edge
+  const size = arcSize > 0 ? arcSize : 1, out = [];
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], len = Math.hypot(b.x - a.x, b.y - a.y);
+    const seg = edgeScallopPoints(a, b, edgeScallopCount(len, size) || 1);
+    for (let k = 1; k < seg.length; k++) {
+      const p = seg[k - 1], q = seg[k], half = Math.hypot(q.x - p.x, q.y - p.y) / 2;
+      if (!(half > 0)) continue;
+      const r = Math.max(size, half), sag = Math.sqrt(r * r - half * half), th = Math.asin(Math.min(1, half / r));
+      const ux = (q.x - p.x) / (2 * half), uy = (q.y - p.y) / (2 * half), nx = uy * side, ny = -ux * side; // n points outward
+      const cx = (p.x + q.x) / 2 - nx * sag, cy = (p.y + q.y) / 2 - ny * sag;
+      for (let j = 0; j < steps; j++) {
+        const t = -th + (2 * th * j) / steps;
+        out.push({ x: cx + r * (ux * Math.sin(t) + nx * Math.cos(t)), y: cy + r * (uy * Math.sin(t) + ny * Math.cos(t)) });
+      }
+    }
+  });
+  return out;
+}
+
 /* Ramer–Douglas–Peucker simplification for a freehand-drawn cloud outline: reduces a dense
  * pointer-move trail to a small vertex set the user can still reshape by hand afterward (the same
  * vertex idiom as every other editable path here), while keeping the drawn silhouette. `tol` is in

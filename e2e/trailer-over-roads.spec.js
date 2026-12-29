@@ -11,7 +11,8 @@ import { armPlannerHooks } from "./helpers.js";
 
 const SITE = "e2e-trailer-over-roads";
 const TRAILER_Z = 8192, ROAD_Z = 82944;
-const trailer = { id: "trl", type: "trailer", cx: 0, cy: 0, w: 200, h: 60, rot: 0, z: TRAILER_Z };
+// h 220 (was 60): since #3339 a lot the road + keep-back EMPTIES keeps a faint dashed footprint that takes the click, so the lot must be deep enough to keep stalls either side of the road.
+const trailer = { id: "trl", type: "trailer", cx: 0, cy: 0, w: 200, h: 220, rot: 0, z: TRAILER_Z };
 const road = (id, pts, z) => ({ id, type: "road", z, pts, vtx: pts.map(() => ({})), travelW: 40, curb: 0.5, roadClass: "local", cx: (pts[0].x + pts[pts.length - 1].x) / 2, cy: (pts[0].y + pts[pts.length - 1].y) / 2, w: Math.abs(pts[pts.length - 1].x - pts[0].x) || 40, h: Math.abs(pts[pts.length - 1].y - pts[0].y) || 40, rot: 0 });
 // the road crosses the trailer's middle and runs 200 ft past it on each side (so there is road-only ground to click on)
 const LONE = [road("rd", [{ x: -300, y: 0 }, { x: 300, y: 0 }], ROAD_Z)];

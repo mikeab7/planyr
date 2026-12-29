@@ -65,18 +65,18 @@ describe("the Food forms actually use it (a refactor back to bare useState would
     }
   });
   it("the add-a-dish editor and which dish row is open are kept too", () => {
-    for (const f of ["name", "course", "score", "orderAgain", "price", "note"]) expect(dishes, `DishEditRow field ${f}`).toMatch(new RegExp(`\\[${f}, set\\w+\\] = useDraftField\\(draftKey, "${f}"`));
+    for (const f of ["name", "score", "orderAgain", "note"]) expect(dishes, `DishEditRow field ${f}`).toMatch(new RegExp(`\\[${f}, set\\w+\\] = useDraftField\\(draftKey, "${f}"`));
     expect(dishes).toMatch(/\[addingNew, setAddingNew\] = useDraftField\(/);
-    for (const f of ["name", "score", "orderAgain", "note", "rerate"]) expect(dishes, `DishSheet field ${f}`).toMatch(new RegExp(`\\[${f}, set\\w+\\] = useDraftField\\(draftKey, "${f}"`)); // NEW-2: the dish sheet too
+    for (const f of ["name", "score", "orderAgain", "note"]) expect(dishes, `DishSheet field ${f}`).toMatch(new RegExp(`\\[${f}, set\\w+\\] = useDraftField\\(draftKey, "${f}"`)); // NEW-2: the dish sheet too
   });
   it("VisitPanel provides ONE store above all three layouts (side dock, bottom sheet, desktop rail)", () => {
     expect((panel.match(/<DraftStoreContext\.Provider value=\{drafts\}>/g) || []).length).toBe(3);
     expect(panel).toMatch(/const \[drafts\] = useState\(createDraftStore\)/);
   });
   it("an explicit Cancel and opening a form clear the draft — a draft never outlives a Cancel (the panel's own 'starts from the CURRENT saved row' contract)", () => {
-    expect(panel).toMatch(/const cancel = \(\) => \{ drafts\?\.clear\(draftKey\); onCancel\?\.\(\); \}/);
+    expect(panel).toMatch(/const cancel = \(\) => \{ (?:dismissKeyboard\(\); )?drafts\?\.clear\(draftKey\); onCancel\?\.\(\); \}/);
     expect(panel).toMatch(/drafts\.clear\("new"\); drafts\.clear\(`edit:\$\{id\}`\)/);
-    expect(dishes).toMatch(/const onCancel = \(\) => \{ drafts\?\.clear\(draftKey\); onCancelRaw\(\); \}/);
+    expect(dishes).toMatch(/const onCancel = \(\) => \{ (?:dismissKeyboard\(\); )?drafts\?\.clear\(draftKey\); onCancelRaw\(\); \}/);
   });
   it("the place-wide Dishes section and the one inside an editing visit are scoped apart", () => {
     expect(panel).toMatch(/scope=\{`visit:\$\{visit\.id\}`\}/);

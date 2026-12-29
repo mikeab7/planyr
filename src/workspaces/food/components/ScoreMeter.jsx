@@ -3,7 +3,7 @@
  * Ambiance, quarter-point steps, no - / + buttons (owner constraint #16). All behaviour lives in RatingSlider. */
 import RatingSlider from "./RatingSlider.jsx";
 import { RATING_MIN, RATING_MAX, RATING_STEP, RATING_TICKS, snapRating } from "../lib/ratingScale.js";
-import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
+import { FOOD_TYPE } from "../lib/foodType.js";
 
 export const DISH_SCORE_MIN = RATING_MIN;
 export const DISH_SCORE_MAX = RATING_MAX;
@@ -17,7 +17,7 @@ const DISH_IDS = { root: "dish-score-meter", slider: "dish-score-slider", readou
 export default function ScoreMeter({ value, onChange, label = "Score", isMobile = false }) {
   return (
     <div>
-      <div style={{ fontSize: FONT_SIZE.label, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-secondary)", marginBottom: 4 }}>
+      <div style={{ ...FOOD_TYPE.label, marginBottom: 3 }}>
         Score
       </div>
       <RatingSlider value={value} onChange={onChange} label={label} isMobile={isMobile} testIds={DISH_IDS} />

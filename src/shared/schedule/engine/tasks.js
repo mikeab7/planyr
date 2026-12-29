@@ -207,8 +207,14 @@ export const flatOrderWithLevel = (tasks) => {
 //    contiguous block, so every caller refuses a multi-range selection with a visible message
 //    (`blockOnlyTargets`) instead of acting on part of it. Delete, copy/cut, clear and formatting DO take
 //    every range — they never go through here.
-export const indentSelection = (tasks, selectedIds) => {
-  const flatOrder = flatOrderWithLevel(tasks);
+//
+// `visibleIds` (optional) = the ids the grid actually SHOWS, in order. A Focus filter hides done / not-started /
+// paused children, so the tree's "row above" can be a row nobody can see (a hidden CMT sat between Concrete and the
+// row, and indenting adopted it: "it indented under CMT … now Concrete jumped to above CMT"). The new parent is the
+// nearest row above ON SCREEN at the same level; the hidden rows are never candidates and never move.
+export const indentSelection = (tasks, selectedIds, visibleIds = null) => {
+  const visSet = visibleIds && visibleIds.length ? new Set(visibleIds) : null;
+  const flatOrder = flatOrderWithLevel(tasks).filter(t => !visSet || visSet.has(t.id));
   const posById = new Map(flatOrder.map((t, i) => [t.id, i]));
   const idSet = new Set(selectedIds.filter(id => posById.has(id)));
   if (!idSet.size) return null;

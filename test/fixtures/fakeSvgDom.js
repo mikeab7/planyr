@@ -1,6 +1,6 @@
 // A just-big-enough DOM for the SVG-clone code (vitest runs in node: no jsdom in this repo). Supports exactly what
 // annotationExtract / domToTree read: attributes, children, parentNode, textContent, removeChild and
-// querySelectorAll over comma lists of `tag` / `[attr]` selectors, in document order.
+// querySelectorAll over comma lists of `tag` / `[attr]` / `#id` selectors, in document order.
 export class FakeNode {
   constructor(tag, attrs = {}, kids = [], text = null) {
     this.nodeType = 1; this.tagName = tag; this.attrs = { ...attrs }; this.childNodes = kids; this.parentNode = null; this.text = text;
@@ -13,7 +13,7 @@ export class FakeNode {
   matches(sel) {
     return sel.split(",").map((s) => s.trim()).some((s) => {
       const m = /^\[([\w-]+)\]$/.exec(s);
-      return m ? m[1] in this.attrs : s === this.tagName;
+      return m ? m[1] in this.attrs : s[0] === "#" ? this.attrs.id === s.slice(1) : s === this.tagName;
     });
   }
   querySelectorAll(sel) {

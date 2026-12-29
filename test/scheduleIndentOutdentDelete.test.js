@@ -451,7 +451,7 @@ describe("wiring in public/sequence/index.html", () => {
   it("the pure tree-mutation functions in the mirror are BYTE-IDENTICAL to index.html's, not just similar (drift guard)", () => {
     const pairs = [
       ["const flatOrderWithLevel = (tasks) => {", "export const flatOrderWithLevel = (tasks) => {"],
-      ["const indentSelection = (tasks, selectedIds) => {", "export const indentSelection = (tasks, selectedIds) => {"],
+      ["const indentSelection = (tasks, selectedIds, visibleIds = null) => {", "export const indentSelection = (tasks, selectedIds, visibleIds = null) => {"],
       ["const outdentSelection = (tasks, selectedIds) => {", "export const outdentSelection = (tasks, selectedIds) => {"],
       ["const promoteChildrenAndDelete = (tasks, deleteIds) => {", "export const promoteChildrenAndDelete = (tasks, deleteIds) => {"],
       ['const moveSelectionToDestination = (tasks, selectedIds, destParentId, insertAfterId = "end") => {', 'export const moveSelectionToDestination = (tasks, selectedIds, destParentId, insertAfterId = "end") => {'],

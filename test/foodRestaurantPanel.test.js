@@ -171,16 +171,16 @@ describe("the removed controls stay removed (source sweep)", () => {
     expect(body).toMatch(/\{actionsRow\}\s*<\/>/);
     expect(panel).toMatch(/data-testid="food-actions-row" data-sheet-sticky="bottom"/);
   });
-  it("the dish sheet carries every per-dish action (rate again, delete) and no history for a once-rated dish", () => {
+  it("the dish sheet carries every per-dish action (delete; no rate again) and no history for a once-rated dish", () => {
     expect(dishes).toMatch(/export function DishSheet\(/);
     expect(dishes).toMatch(/\{history\.length >= 2 && \(/);
-    expect(dishes).toMatch(/data-testid="dish-rate-again-btn"/);
+    expect(dishes).not.toMatch(/dish-rate-again/); // owner 2026-12-25: the sheet only edits
     expect(dishes).toMatch(/data-testid="dish-row-delete"/);
     expect(dishes).toMatch(/placeholder="How to order it next time"/);
-    expect(dishes).toMatch(/label="Would I eat it again"/);
+    expect(dishes).toMatch(/label = "Would I eat it again"/);
   });
   it("prior owner decisions hold: one shared quarter-step slider (no -/+), Yes/Maybe/No, no 'What was good' input, plain CloseX", () => {
-    expect(dishes).toMatch(/<RatingSlider value=\{score\}/);
+    expect(dishes).toMatch(/<ScoreMeter value=\{score\}/); // the shared slider, inside the one dish form (DishFields)
     expect(dishes).not.toMatch(/dish-score-(minus|plus|nudge)/);
     expect(dishes).toMatch(/\{ value: "yes", label: "Yes"/);
     expect(dishes).toMatch(/\{ value: "maybe", label: "Maybe"/);

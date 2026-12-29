@@ -11,7 +11,8 @@
  *   · Fadi's Mediterranean Grill — a snapshot restaurant he has NEVER saved, ~9 km from the map's start
  *   · Torchy's Tacos ×2 — a real chain: two genuinely different branches, must stay two rows
  */
-export const SUPABASE_HOST = "plnrtestfood123456.supabase.co";
+// FOOD_FIXTURE_HOST: point the same mock at a DEPLOYED bundle's Supabase host, so a cloud box with no test login can still drive the live build (every call is answered here).
+export const SUPABASE_HOST = process.env.FOOD_FIXTURE_HOST || "plnrtestfood123456.supabase.co";
 export const STORAGE_KEY = `sb-${SUPABASE_HOST.split(".")[0]}-auth-token`;
 export const FIXTURE_UID = "00000000-0000-4000-8000-00000000f00d";
 
@@ -85,6 +86,7 @@ export async function installFixture(page, state, { e2e = true } = {}) {
     const req = route.request();
     let u; try { u = new URL(req.url()); } catch (_) { return route.continue(); }
     if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return route.continue();
+    if (process.env.FOOD_FIXTURE_HOST && u.hostname === "planyr.io") return u.pathname.startsWith("/api/") ? route.abort() : route.continue(); // the deployed bundle itself; its server functions stay out of a mocked run
     if (u.hostname !== SUPABASE_HOST) return route.abort(); // tiles / GIS / fonts: blocked, deterministic
     const path = u.pathname;
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
@@ -148,7 +150,24 @@ export async function installFixture(page, state, { e2e = true } = {}) {
         return json([]);
       }
     }
-    if (path === "/rest/v1/food_dishes" && req.method() === "GET") return json(state.dishes || []);
+    // food_dishes: stateful (insert / id=eq.<id> and id=in.(…) edits and deletes), place_id filled from the visit like the DB trigger does.
+    if (path === "/rest/v1/food_dishes") {
+      state.dishes = state.dishes || [];
+      if (req.method() === "GET") return json(state.dishes);
+      const f = u.searchParams.get("id") || "";
+      const ids = f.startsWith("in.") ? f.slice(4, -1).split(",").map((x) => x.replace(/"/g, "")) : [f.replace(/^eq\./, "")];
+      const body = req.postData() ? JSON.parse(req.postData()) : {};
+      state.writes.push({ method: req.method(), table: "food_dishes", ids, body });
+      const now = new Date().toISOString();
+      const one = (rows) => json(/vnd\.pgrst\.object/.test(req.headers().accept || "") ? rows[0] : rows, req.method() === "POST" ? 201 : 200);
+      if (req.method() === "POST") {
+        const row = { id: `00000000-0000-4000-a000-${String(state.writes.length).padStart(12, "0")}`, user_id: FIXTURE_UID, course: null, score: null, order_again: null, price_cents: null, note: null, rated_on: null, created_at: now, updated_at: now, ...body, place_id: state.visits.find((v) => v.id === body.visit_id)?.place_id ?? null };
+        state.dishes = [...state.dishes, row];
+        return one([row]);
+      }
+      if (req.method() === "PATCH") { state.dishes = state.dishes.map((r) => (ids.includes(r.id) ? { ...r, ...body, updated_at: now } : r)); return one(state.dishes.filter((r) => ids.includes(r.id))); }
+      if (req.method() === "DELETE") { state.dishes = state.dishes.filter((r) => !ids.includes(r.id)); return json([]); }
+    }
     if (path.startsWith("/rest/v1/")) return json([]); // dish wishlist, place prefs: empty
     return json({});
   });

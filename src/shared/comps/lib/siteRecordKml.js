@@ -12,7 +12,7 @@
  *     `compFieldRows` already carries — so the balloon said it twice).
  *  3. OUTLINES WORK WHETHER THEY LIVE ON THE SITE RECORD, ON THE COMP, OR BOTH (owner direction,
  *     2026-10-01). A site's own drawn/selected boundary goes in the Parcel folder in the site style.
- *     A parcel-anchored comp's outline goes with the comp (Comps folder, comp colour), NAMED as the
+ *     A parcel-anchored comp's outline goes with the comp (Comps folder, tinted its colour), NAMED as the
  *     comp's parcel. When both exist and are the same parcel it is drawn ONCE (the site's). The site
  *     balloon never claims "No boundary drawn yet" while the file holds an outline for that record:
  *     it reports the acreage it can compute, labelled for what it is ("Comp parcel: 22.48 AC").
@@ -28,7 +28,8 @@
 import { anchorDisplayLatLon } from "../../../workspaces/site-planner/lib/shapeCenter.js";
 import { compFieldRows, compHeadline, compDateLabel } from "./comps.js";
 import { compMarkerColor } from "./compMarkerIcon.js";
-import { balloonHtml, buildKml, siteRecordFeatures, pointFeature, polygonFeature } from "./kmlExport.js";
+import { balloonHtml, buildKml, siteRecordFeatures, pointFeature, polygonFeature, boundaryLineFeature } from "./kmlExport.js";
+import { lotLineStyle, siteBoundaryName } from "../../kml/siteBoundaryStyle.js";
 import { polygonCentroid } from "./kmlImport.js";
 import { mapNoteHeadline } from "../../mapNotes/lib/mapNotes.js";
 
@@ -132,7 +133,7 @@ export function notesForRecord({ notes = [], projectId = null, rings = [], apns 
  * @param {object} p
  * @param {string} p.siteName
  * @param {object|null} p.site  { role, status, county, origin:{lat,lon} } labels already resolved; null = no record
- * @param {object} p.boundary   { known, hasBoundary, acres, rings:[{ring,name,acct?}] } — the site's OWN drawn boundary
+ * @param {object} p.boundary   { known, hasBoundary, acres, rings:[{ring,name,acct?}], outline?:[ring,…] } — the site's OWN drawn boundary
  * @param {object[]} p.comps    the comps to export (the site's siblings)
  * @param {(c:object)=>string|null} p.locationFor  the panel's Location text for a comp
  * @param {string} [p.ratePeriod]
@@ -172,6 +173,7 @@ export function siteRecordKmlFeatures({ siteName, site = null, boundary = {}, co
   const features = siteRecordFeatures({
     parcel: {
       rings: ownRings,
+      outline: boundary.outline,
       fallbackPoint: !ownRings.length && site?.origin ? [site.origin.lon, site.origin.lat] : null,
       name: siteName,
       balloon: balloonHtml(sections),
@@ -179,14 +181,15 @@ export function siteRecordKmlFeatures({ siteName, site = null, boundary = {}, co
     comps: comps.map((c) => compKmlInput(c, { locationText: locationFor(c), ratePeriod })),
   });
 
-  // The comp's own parcel outline: with the comp (Comps folder, comp colour), named as the comp's parcel.
-  for (const cp of compOnly) {
+  // The comp's own parcel outline: with the comp (Comps folder, the comp's tint), named as the comp's parcel.
+  for (const [i, cp] of compOnly.entries()) {
     const color = compMarkerColor(cp.comp.compType);
     features.push(polygonFeature({
       name: `${cp.comp.title || compHeadline(cp.comp, ratePeriod)} — comp parcel`,
       folder: ["Comps"], rings: [cp.ring],
-      style: { line: color, fill: color, fillOpacity: 0.18 },
+      style: { ...lotLineStyle(), fill: color, fillOpacity: 0.18 }, // the record's colour stays in the tint and the pin
     }));
+    features.push(boundaryLineFeature({ name: siteBoundaryName(i, compOnly.length), folder: ["Comps"], ring: cp.ring }));
   }
 
   // The record's map notes: pins in a Notes folder, title + body in the balloon.

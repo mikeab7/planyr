@@ -43,6 +43,21 @@ export function connectSpec(s) {
 /** what a lot drawn NOW is stamped with: the plan's own standard when one was saved, else both end drives and a cross aisle every 400 ft */
 export const newLotConnect = (settings) => ({ ...(connectSpec({ connect: settings && settings.parkConnect }) || CONNECT_DEFAULT) });
 
+/** the panel's Cross aisles switch. The first time a saved lot is given cross aisles it JOINS, ends included: a cross aisle on its own left every aisle dead-ending at the
+ * lot's edge, and the loop he asked for never appeared (owner, 2026-12-22: "I thought it was supposed to loop up top"). A lot with a setting keeps its own row ends. */
+export function withCrossAisles(conn, on, settings) {
+  if (conn) return { ...conn, every: on ? newLotConnect(settings).every || CROSS_EVERY_DEFAULT_FT : 0 };
+  if (!on) return { ends: "none", every: 0 };
+  const std = newLotConnect(settings);
+  return { ends: std.ends === "none" ? CONNECT_DEFAULT.ends : std.ends, every: std.every || CROSS_EVERY_DEFAULT_FT };
+}
+
+/** what the panel offers a lot whose aisles still dead-end, or null: one never joined gets both; one with cross aisles but open row ends gets the end drives, at its own distance */
+export function connectOffer(conn) {
+  if (!conn) return { ...CONNECT_DEFAULT };
+  return conn.ends === "none" && conn.every > 0 ? { ...conn, ends: "drive" } : null;
+}
+
 export const slotX0 = (b, k) => (b.slots ? b.slots[k].x0 : k * b.pitch);
 export const slotX1 = (b, k) => (b.slots ? b.slots[k].x1 : (k + 1) * b.pitch);
 
@@ -109,9 +124,13 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
 
   const top = lanes[0].y0, bot = lanes[lanes.length - 1].y1;
   const near = (a, b) => Math.abs(a - b) < EPS;
+  /* A row that a drive cuts ends in an ISLAND there, never a stall (owner, 2026-12-22: "against the loop road, there should just always be islands instead of parking spots.
+   * And obviously that should get factored into the island requirement and reduce it"). With islands on, a lot looped at both ends lays them out as if "Island at each row
+   * end" were ticked, so they count toward the setting; otherwise only the stall against the drive is planted. */
+  const looped = ends === "drive", spec1 = isl && looped ? { ...isl, ends: true } : isl;
   const slotsIn = (n) => {
     if (!isl) return new Set();
-    const share = isl.kind === "perRow" ? { ...isl, value: Math.max(isl.ends ? 2 : 0, Math.round(isl.value / groups)) } : isl;   // "per row" stays per row, not per group
+    const share = isl.kind === "perRow" ? { ...spec1, value: Math.max(spec1.ends ? 2 : 0, Math.round(isl.value / groups)) } : spec1;   // "per row" stays per row, not per group
     return islandSlotSet(n, share, isl.width * pitch * rowDepth * bands.length, (w * h * n) / cols);
   };
   let count = 0;
@@ -119,7 +138,7 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
     const inner = b.y > top - EPS && b.y + b.depth < bot + EPS;               // between the outermost aisles: a drive passes through it
     const facesEdgeAisle = near(b.y + b.depth, top) || near(b.y, bot);        // the outer row the loop turns in front of
     const slots = [];
-    for (const z of zones) {
+    for (const [i, z] of zones.entries()) {
       if (z.kind === "pad") { slots.push({ x0: z.x0, x1: z.x1, kind: "island", pad: true }); continue; }
       if (z.kind === "drive") {
         if (inner) { slots.push({ x0: z.x0, x1: z.x1, kind: "cross" }); continue; }
@@ -129,6 +148,8 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
         continue;
       }
       const planted = slotsIn(z.n);
+      if (inner && zones[i - 1]?.kind === "drive") planted.add(0);
+      if (inner && zones[i + 1]?.kind === "drive") planted.add(z.n - 1);
       let at = z.x0;
       for (let k = 0; k < z.n; k++) {
         const wide = pitch + (k === 0 && z.i === 0 ? grow : 0) + (k === z.n - 1 && z.i === groups - 1 ? grow : 0);
@@ -144,7 +165,7 @@ export function connectLayout({ w, h, s, bands, pitch, rowDepth, aisle }) {
     count += slots.filter((q) => q.kind === "stall").length;
   });
   return {
-    count, ends, groups: sizes, planted: !!isl,
+    count, ends, groups: sizes, planted: !!isl || looped,
     islands: new Set(bands.flatMap((b) => [...b.islands])),
     crosses: zones.filter((z) => z.kind === "drive").map((z) => ({ x0: z.x0, x1: z.x1, y0: top, y1: bot, end: z.end })),
   };

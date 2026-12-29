@@ -41,13 +41,22 @@ describe("the element dimension is its own pass", () => {
     expect(svg(node(ElDimNode, { ...B, noLabel: true }))).toBe(svg());
   });
 
-  it("the editable PDF still files each dimension with its own element (no stray page content)", () => {
+  it("the editable PDF lifts each dimension on its own, above every element, and it never drags its element up the stack (B2671446)", () => {
     const clone = svgToFake(svg(node(ElNode, B), node(ElNode, C), node(ElDimNode, B), node(ElDimNode, C)));
     const r = extractMarkupAnnotations(clone, { markups: [], els: [B, C], f2p: (p) => p });
     const fams = r.descriptors.map((d) => `${d.family}:${d.id}`);
-    expect(fams.filter((f) => f.endsWith(":b1"))).toHaveLength(1);
-    expect(fams.filter((f) => f.endsWith(":c1"))).toHaveLength(1);
+    expect(fams).toEqual(["building:b1", "element:c1", "dimension:b1", "dimension:c1"]);
+    expect(r.descriptors.slice(2).map((d) => d.meta.subject)).toEqual(["Building dimension", "Truck court dimension"]);
     expect(r.flattened).toEqual([]);
+  });
+
+  it("a truck court with a dimension stays UNDER the trailer row drawn after it (B2671446), and the reverse order holds too", () => {
+    const T = { id: "t1", type: "trailer", cx: 0, cy: -282.5, w: 600, h: 45, rot: 0, cfg: { trailerL: 45, trailerW: 12 } };
+    const nb = resolveElNeighbors([B, C, T], settings);
+    const n = (Comp, el) => createElement(Comp, { el, f2p, isSel: false, tool: "select", settings, H, nb: nb.get(el.id), dimHidden: false, roadNet: null, lf: null, editingCorners: false });
+    const order = (...els) => extractMarkupAnnotations(svgToFake(svg(...els.map((e) => n(ElNode, e)), n(ElDimNode, B), n(ElDimNode, C))), { markups: [], els: [B, C, T], f2p: (p) => p }).descriptors.map((d) => `${d.family}:${d.id}`);
+    expect(order(B, C, T)).toEqual(["building:b1", "element:c1", "element:t1", "dimension:b1", "dimension:c1"]);
+    expect(order(T, C, B)).toEqual(["element:t1", "element:c1", "building:b1", "dimension:b1", "dimension:c1"]);
   });
 
   it("is mounted after the whole paint stack, lifted tier included", () => {

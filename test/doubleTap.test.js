@@ -16,7 +16,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DBLTAP_MS, DBLTAP_PX, EMPTY_TAP, tapTime, pairsWithLastTap, tapRecord, stepDoubleTap } from "../src/workspaces/site-planner/lib/doubleTap.js";
+import { DBLTAP_MS, DBLTAP_PX, EMPTY_TAP, tapTime, pairsWithLastTap, tapRecord, stepDoubleTap, gripPressMayPair } from "../src/workspaces/site-planner/lib/doubleTap.js";
 import { plannerSource } from "./helpers/plannerSource.js";
 
 const press = (id, t, x = 100, y = 100, wasSel = false) => ({ id, t, x, y, wasSel });
@@ -143,5 +143,33 @@ describe("source guard — the wall clock may not come back", () => {
   it("the native thresholds are unchanged", () => {
     expect(LIB).toMatch(/export const DBLTAP_MS = 350;/);
     expect(LIB).toMatch(/export const DBLTAP_PX = 14;/);
+  });
+});
+
+describe("gripPressMayPair — a selection grip forwards a double-click only after the selecting press", () => {
+  it("pairs after the element's own selecting press", () => {
+    const r = stepDoubleTap(EMPTY_TAP, { id: "a", t: 100, x: 10, y: 10, wasSel: false }).record;
+    expect(gripPressMayPair(r, "a")).toBe(true);
+  });
+  it("never pairs when the element was already selected (the grip was there for press 1)", () => {
+    expect(gripPressMayPair(tapRecord("a", 100, 10, 10, true), "a")).toBe(false);
+  });
+  it("never pairs a grab straight after a finished double-click", () => {
+    const r1 = stepDoubleTap(EMPTY_TAP, { id: "a", t: 100, x: 10, y: 10, wasSel: false }).record;
+    const r2 = stepDoubleTap(r1, { id: "a", t: 200, x: 10, y: 10, wasSel: true });
+    expect(r2.double).toBe(true);
+    expect(gripPressMayPair(r2.record, "a")).toBe(false);
+  });
+  it("never pairs another element's press or an empty record", () => {
+    expect(gripPressMayPair(tapRecord("b", 100, 10, 10, false), "a")).toBe(false);
+    expect(gripPressMayPair(EMPTY_TAP, "a")).toBe(false);
+    expect(gripPressMayPair(null, "a")).toBe(false);
+  });
+  it("both resize grips forward through it (source)", () => {
+    const src = plannerSource();
+    for (const fn of ["startResize", "startEdgeResize"]) {
+      const body = src.slice(src.indexOf(`const ${fn} = `), src.indexOf(`const ${fn} = `) + 1500);
+      expect(body).toMatch(/gripPressPairsSelect\(id\) && isDoubleTap\(e, id, true\)\) \{ featureDoubleAction\(\{ kind: "el", id \}, e\); return; \}/);
+    }
   });
 });

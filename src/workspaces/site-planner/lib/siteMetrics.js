@@ -17,6 +17,7 @@
  */
 import { islandAreaOf } from "./parkingIslands.js";
 import { pavingCarveOf } from "./pavingCarve.js";
+import { turnPavingArea, trailerStallsUnderTurns } from "./truckTurn.js";
 import { dissolvedParcelSqft } from "./polyClip.js";
 import { detentionStorage } from "./pondGeom.js";
 import { DOGEAR_W, DOGEAR_D } from "./dogEar.js";
@@ -68,6 +69,7 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
     : null;
 
   let bldg = 0, paving = 0, parkArea = 0, trailArea = 0, pondArea = 0, stalls = 0, trailers = 0;
+  const turnCovered = new Map();   // trailer row id → stalls a truck turnaround on its court covers (every count shown subtracts it)
   let bumpCount = 0, bumpArea = 0, bumpsUniform = true; // dog-ear / bump-out tally (counted within bldg)
   let providedDetCf = 0, pondCount = 0, maxPondDepthFt = 0; // provided detention across ALL ponds (cubic feet)
   els.forEach((e) => {
@@ -89,7 +91,7 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
     /* NEW-1 (2026-11-24) — a field a road trims (lib/parkingRoadTrim.js) is paved only where its pavement is drawn: its islands are landscape, the part under
      * the road is the road's. */
     else if (e.type === "parking") { const tr = fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).trim; parkArea += (tr ? tr.pavedArea : a - (e.points ? 0 : islandAreaOf(carStalls(e.w, e.h, cfgOf(e))))) + curb; stalls += e.points ? estStalls(a, settings) : (effectiveStallCount(fieldInside, e, settings) ?? carStalls(e.w, e.h, cfgOf(e)).count); }   // a field's own parking islands are planted, not paved (lib/parkingIslands.js)
-    else if (e.type === "trailer") { const tr = fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).trim; trailArea += (tr ? tr.pavedArea : a) + curb; trailers += e.points ? estTrailers(a, cfgOf(e)) : (effectiveStallCount(fieldInside, e, settings) ?? trailerStalls(e.w, e.h, cfgOf(e)).count); }
+    else if (e.type === "trailer") { const tr = fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).trim; trailArea += (tr ? tr.pavedArea : a) + curb; const cut = e.points ? 0 : trailerStallsUnderTurns(e, els, trailerStalls(e.w, e.h, cfgOf(e)), fieldInside && fieldInside.get(e.id) && fieldInside.get(e.id).clip ? fieldInside.get(e.id).clip.set : null); if (cut) turnCovered.set(e.id, cut); trailers += e.points ? estTrailers(a, cfgOf(e)) : Math.max(0, (effectiveStallCount(fieldInside, e, settings) ?? trailerStalls(e.w, e.h, cfgOf(e)).count) - cut); }   // stalls under a truck turnaround drop out (lib/truckTurn.js)
     else if (e.type === "pond") {
       pondArea += a;
       // Provided storage = the same stage/volume calc the pond panel shows, summed site-wide.
@@ -101,6 +103,8 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
   });
   // Court / bump-out de-double-count: a court DRAGGED PAST the corner (`alongPast`) can reach over a bump-out, so its paving area is
   // less whatever building ground it shares (pavingCarveOf above). The bump itself is type "building", counted once in `bldg`.
+  // Truck turnarounds (lib/truckTurn.js): the NEW paving each one lays outside its court + trailer rows (buildings cut out). Inside the run it adds nothing.
+  paving += turnPavingArea(els);
   const impervious = bldg + paving + parkArea + trailArea;
   const cov = siteSqft ? (bldg / siteSqft) * 100 : 0;
   const impPct = siteSqft ? (impervious / siteSqft) * 100 : 0;
@@ -122,6 +126,7 @@ export function siteMetrics(elements, parcels, parcelOverlapPairs, settings) {
     bumpCount, bumpArea, bumpsUniform, providedDetCf, pondCount, maxPondDepthFt,
     impervious, cov, impPct, detPct, ratio, open, far, acresActive,
     // NEW-1 (2026-11-24) — the per-field stall / trailer count once roads trim it (only fields a road touches; the rest are their plain layout count)
+    turnCovered,
     trimmedCounts: new Map([...(fieldInside || new Map())].filter(([, r]) => r.clip).map(([id, r]) => [id, r.clip.count])),
   };
 }

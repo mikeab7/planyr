@@ -4,6 +4,7 @@ import { TABULAR_NUMS, NUM_FONT } from "../../../shared/theme/typography.js";
 import { commaInt as f0 } from "../../../shared/units/numberFormat.js";
 import { SQFT_PER_ACRE } from "../../../shared/units/areaUnits.js";
 import { NumInput } from "./NumInput.jsx";
+import { PARK_SETBACK_MAX_FT } from "../lib/parkingRoadTrim.js";
 
 /* The pieces the car-parking and trailer-parking Properties panels share (owner, 2026-12-22, artifact "Car parking panel:
  * top three numbers", round 3: "this is great … ship everything else"). One file so the two panels can never drift:
@@ -43,6 +44,24 @@ export function Head({ children, right, section }) {
 }
 
 export const Box = (props) => <NumInput boxed boxWidth={PANEL_VALUE_W} {...props} />;
+
+/* How far this lot's stalls stay from a road (owner, 2026-12-22; lib/parkingRoadTrim.js parkSetbackFor). `own` = the lot carries its own number; the line under
+ * the box, only then, names the plan's number and goes back to it. */
+export function SetbackRow({ value, standard, own, onCommit, onStandard, testidPrefix = "park" }) {
+  return (
+    <>
+      <Row name="Setback from road" unit="ft" testid="road-setback" title="Clear distance from a road to the first stall, measured from the road's right-of-way line when it has one, else its curb">
+        <Box testid={`${testidPrefix}-road-setback`} ariaLabel="Setback from road" value={value} min={0} max={PARK_SETBACK_MAX_FT} step={1} coarse={5} onCommit={onCommit} />
+      </Row>
+      {own && (
+        <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE.md, fontSize: FONT_SIZE.label, color: "var(--text-secondary)", margin: `${SPACE.xxs}px 0 ${SPACE.xs}px` }}>
+          <span>Plan standard: {standard} ft</span>
+          <button type="button" data-testid={`${testidPrefix}-road-setback-standard`} style={linkBtn} onClick={onStandard}>Use standard</button>
+        </div>
+      )}
+    </>
+  );
+}
 
 /* The Rows − / + squares: the panel's small-control height on a desktop; the phone sheet sets --stat-step to a touch size
  * (SitePlanner's scoped <style>), and the counter's grid follows the same variable so nothing overlaps. */

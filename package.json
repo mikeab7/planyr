@@ -49,7 +49,7 @@
     "verify:schedexport": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-schedule-export-duration.mjs",
     "verify:schedpreds": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-summary-pred-dates.mjs",
     "verify:floodtiles": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-flood-tiles.mjs",
-    "verify:deployed": "PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-grid-row-hold.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-schedule-scroll-smooth.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-schedule-ctrl-zoom-hover.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-grid-keynav-after-commit.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-grid-overlay-input.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-successor-complete.mjs",
+    "verify:deployed": "PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-grid-row-hold.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-schedule-scroll-smooth.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-schedule-ctrl-zoom-hover.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-grid-keynav-after-commit.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-grid-overlay-input.mjs && PLANYR_URL=https://planyr.io/sequence/ node ui-audit/verify-successor-complete.mjs && node ui-audit/verify-schedule-menus-on-screen.mjs https://planyr.io/sequence/ && node ui-audit/verify-schedule-today-flag.mjs https://planyr.io/sequence/",
     "verify:successorcomplete": "node ui-audit/verify-successor-complete.mjs",
     "verify:deletescope": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-delete-key-scope.mjs",
     "verify:signedindelete": "xvfb-run -a --server-args=\"-screen 0 1600x1000x24\" node ui-audit/verify-signed-in-project-delete.mjs",
@@ -74,13 +74,15 @@
     "build:floodtiles": "node scripts/build-flood-tiles.mjs",
     "mark-shared-ids": "node scripts/mark-shared-ids.mjs",
     "verify:widthsweep": "node ui-audit/verify-width-sweep.mjs",
+    "perf:pii": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-pii-session.mjs",
     "perf:editcycle": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-edit-cycle.mjs --cycles 10 --store-kb 1300 --assert",
     "perf:planstore": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-plan-store-scaling.mjs --sizes 5,50,150 --plan-kb 8 --edits 3 --switches 4 --assert",
     "perf:editswitch": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-edit-switch.mjs --switches 12 --edits 3 --store-plans 143 --plan-kb 8 --assert",
     "perf:planner": "node ui-audit/verify-planner-perf.mjs",
     "perf:planner:profile": "node ui-audit/profile-planner-perf.mjs",
     "perf:planopen": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-plan-open.mjs",
-    "perf:jurisdictionswitch": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-jurisdiction-switch.mjs --assert"
+    "perf:jurisdictionswitch": "xvfb-run -a --server-args=\"-screen 0 1800x1000x24\" node ui-audit/perf-jurisdiction-switch.mjs --assert",
+    "precheck": "node scripts/precheck.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",

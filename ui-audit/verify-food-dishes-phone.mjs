@@ -78,11 +78,13 @@ try {
   // ── NEW-3 · re-rate from the page (through the DISH SHEET): no twin, history kept, latest shown ──────────
   await tap(page, page.locator('[data-testid="dish-row"]').filter({ hasText: DISH }), "dish row");
   check("3e tapping the dish opens its SHEET (back + Done, no history for a once-rated dish)", (await page.locator('[data-testid="dish-sheet"]').count()) === 1 && (await page.locator('[data-testid="dish-sheet-history"]').count()) === 0);
-  await tap(page, page.locator('[data-testid="dish-rate-again-btn"]'), "Rate again");
-  check("3f Rate again starts with the score UNSET (the new score is the point)", (await page.locator('[data-testid="dish-sheet"]').innerText()).includes("Not rated") && (await page.locator('[data-testid="dish-sheet-rerate-note"]').count()) === 1);
-  await setSlider(page, page.locator('[data-testid="dish-sheet"] input[type=range]').first(), 0.92);
-  await page.locator('[data-testid="dish-sheet-note"]').fill("ask for extra sauce");
-  await tap(page, page.locator('[data-testid="dish-sheet-done"]'), "Done");
+  check("3f the sheet only edits: no Rate again (owner 2026-12-25)", (await page.locator('[data-testid="dish-rate-again-btn"]').count()) === 0);
+  await tap(page, page.locator('[data-testid="dish-sheet-back"]'), "back to the restaurant");
+  await tap(page, page.locator('[data-testid="food-add-dish-btn"]'), "Add a dish"); // a new rating of a saved dish: its name again
+  await page.locator('[data-testid="dish-name-input"]').fill(DISH);
+  await setSlider(page, page.locator('[data-testid="dish-edit-row"] input[type=range]').first(), 0.92);
+  await page.locator('[data-testid="dish-note-input"]').fill("ask for extra sauce");
+  await tap(page, page.locator('[data-testid="dish-save-close-btn"]'), "Done");
   await until(async () => (await rows(page)).length >= 2); await sleep(1200);
   check("3g still ONE dish row (no duplicate) and the sheet closed back to the restaurant", (await dishRowsOnScreen(page, DISH)) === 1 && (await page.locator('[data-testid="dish-sheet"]').count()) === 0);
   await tap(page, page.locator('[data-testid="dish-row"]').filter({ hasText: DISH }), "dish row");

@@ -107,9 +107,17 @@ describe("markupUnderPoint — the B920/NEW-1 fill-or-unlocked rule", () => {
     expect(markupUnderPoint(el, { x: 49, y: 29 }, 1)).toBe(null);     // bbox corner, outside the ellipse
   });
 
-  it("semantic markups (encumbrance) grab by body regardless of fillOpacity", () => {
-    const deed = { id: "d", kind: "encumbrance", pts: [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }, { x: 0, y: 200 }] };
-    expect(markupUnderPoint(deed, { x: 100, y: 100 }, 1)).not.toBe(null);
+  it("encumbrance/easement follow the SAME fill rule: unfilled + no hatch = outline only; filled or hatched = body", () => {
+    const pts = [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }, { x: 0, y: 200 }];
+    for (const kind of ["encumbrance", "easement"]) {
+      const flat = { id: "d", kind, pts, fillOpacity: 0, hatch: "none" };
+      expect(markupUnderPoint(flat, { x: 100, y: 100 }, 1)).toBe(null);          // empty inside passes through
+      expect(markupUnderPoint(flat, { x: 100, y: 2 }, 3)).not.toBe(null);        // its line still grabs
+      expect(markupUnderPoint({ ...flat, fillOpacity: 0.02 }, { x: 100, y: 100 }, 1)).not.toBe(null); // faint fill grabs
+      expect(markupUnderPoint({ ...flat, hatch: "diagonal" }, { x: 100, y: 100 }, 1)).not.toBe(null); // hatch grabs
+    }
+    // an untouched encumbrance carries its default hatch, so it still grabs by body
+    expect(markupUnderPoint({ id: "d", kind: "encumbrance", pts }, { x: 100, y: 100 }, 1)).not.toBe(null);
   });
 });
 

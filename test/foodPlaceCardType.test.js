@@ -95,3 +95,18 @@ describe("NEW-2 — one add-a-dish control at a time", () => {
     expect(dishes).toMatch(/useDraftField\(`dishes-ui:\$\{scope\}`, "addingNew", false\)/);
   });
 });
+
+describe("the card right after a save (2026-12-25, Phat Eatery screenshot)", () => {
+  const src = (p) => readFileSync(new URL(`../src/workspaces/food/components/${p}`, import.meta.url), "utf8");
+  it("the save notice starts below the strip the sticky header paints over", () => {
+    const panel = src("VisitPanel.jsx");
+    expect(panel).toMatch(/paddingBottom: HEADER_SKIRT, marginBottom: -HEADER_SKIRT/);
+    expect(panel).toMatch(/margin: `\$\{HEADER_SKIRT \+ ITEM_STEP\}px \$\{COLUMN_X\}px 0`/);
+  });
+  it("the sheet's height counts the phone's bottom safe area, so the last visit never hides behind the bar", () => {
+    const sheet = src("BottomSheet.jsx");
+    expect(sheet).toMatch(/const chromeHeight = \(\) => handleHeight\(\) \+ .*paddingBottom/);
+    expect(sheet).toMatch(/\?\? 0\) \+ chromeHeight\(\);/);
+    expect(sheet).toMatch(/peekHeight: peekHeight \+ chromeHeight\(\)/);
+  });
+});

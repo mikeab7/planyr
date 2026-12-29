@@ -421,10 +421,14 @@ export function buildPDFHtml(cfg, data, forPreview) {
   const getDepth = (tasks,id) => {let dep=0,t=tasks.find(x=>x.id===id);while(t&&t.parentId!==null){dep++;t=tasks.find(x=>x.id===t.parentId);}return Math.min(dep,3);};
   // Collapse state for this exhibit only — keys are "projectId:taskId". Never written back to live tasks.
   const collapsedSet = new Set(cfg.collapsedIds || []);
-  // A task is hidden when any ancestor is collapsed (walked against the full project list).
+  // Tasks the schedule's Focus filter is hiding ("projectId:taskId", seeded by PDFExportModal). Only with Tasks = All:
+  // Active / Done are the person asking for tasks by status, so Done must not lose the finished ones Focus hides.
+  const focusHidden = new Set(cfg.showFocusHidden || cfg.healthFilter !== "all" ? [] : (cfg.focusHidden || []));
+  // A task is hidden when Focus hides it or an ancestor, or when any ancestor is collapsed (full project list).
   const visibleTasks = proj => proj.tasks.filter(t => {
+    if (focusHidden.has(proj.id + ":" + t.id)) return false;
     let pid = t.parentId;
-    while (pid != null) { if (collapsedSet.has(proj.id + ":" + pid)) return false; const par = proj.tasks.find(x => x.id === pid); pid = par ? par.parentId : null; }
+    while (pid != null) { if (collapsedSet.has(proj.id + ":" + pid) || focusHidden.has(proj.id + ":" + pid)) return false; const par = proj.tasks.find(x => x.id === pid); pid = par ? par.parentId : null; }
     return true;
   });
   // Rolled cost for the exhibit: parent = sum of descendant leaf costs; leaf = own value.

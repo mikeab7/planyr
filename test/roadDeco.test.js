@@ -10,7 +10,7 @@
  * Runs the real functions (`teeJunctionsOf`, `driveJunctionsOf`, `roadNetSteps`) — no hand-copied math. */
 import { describe, it, expect } from "vitest";
 import { teeJunctionsOf, driveJunctionsOf } from "../src/workspaces/site-planner/lib/roadJunctions.js";
-import { junctionMouthCuts } from "../src/workspaces/site-planner/lib/roadDeco.js";
+import { junctionMouthCuts, laneRunsInDomain } from "../src/workspaces/site-planner/lib/roadDeco.js";
 import { roadNetInputs, roadNetSteps, driveSteps } from "../src/workspaces/site-planner/lib/roadNetBuild.js";
 import { insetArcTowardCorner, insetArcTowardCenter, teeJunctionCurbStripes, driveJunctionCurbStripes } from "../src/workspaces/site-planner/lib/siteGeometry.js";
 
@@ -176,5 +176,41 @@ describe("real plans — the face-of-curb stripes stay at the pavement's edge", 
   it("richfield: at most the one degenerate point it ends with (was 50); turner: only its out-and-back loop road remains (was 75)", async () => {
     expect(await interior("richfield-concept-a.json")).toBeLessThanOrEqual(2);
     expect(await interior("turner-jv-concept-a.json")).toBeLessThanOrEqual(25);
+  });
+});
+
+/* Owner, 2026-12-22 (his Goose Creek sheet): "the striping on streets gets too thin, or like too finely spaced … the striping collides".
+ * Real PDFs of both kinds: ui-audit/verify-print-road-striping.mjs. */
+describe("lane lines end at a junction as drawn geometry", () => {
+  const box = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+  const line = () => [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+  it("keeps only the runs inside the decoration domain, cut exactly at its edge", () => {
+    expect(laneRunsInDomain(line(), [box(-5, -5, 40, 5), box(60, -5, 105, 5)])).toEqual([[{ x: 0, y: 0 }, { x: 40, y: 0 }], [{ x: 60, y: 0 }, { x: 100, y: 0 }]]);
+  });
+  it("no domain = the whole road, an empty one = nothing, a hole in the domain is a gap, a scrap is dropped", () => {
+    const l = line();
+    expect(laneRunsInDomain(l, undefined)).toEqual([l]);
+    expect(laneRunsInDomain(line(), [])).toEqual([]);
+    expect(laneRunsInDomain(line(), [box(-5, -5, 105, 5), box(40, -2, 60, 2)]).length).toBe(2);
+    expect(laneRunsInDomain(line(), [box(-5, -5, 5, 5), box(60, -5, 105, 5)])).toEqual([[{ x: 60, y: 0 }, { x: 100, y: 0 }]]);
+  });
+  it("answers again when the same line gets a new domain (a side road added, then removed)", () => {
+    const l = line();
+    expect(laneRunsInDomain(l, [box(-5, -5, 40, 5)])).toHaveLength(1);
+    expect(laneRunsInDomain(l, undefined)).toEqual([l]);
+  });
+  it("three road ends at one point: every arm stops at the paving of the arm it meets; two ends run on", () => {
+    const road = (id, a) => ({ id, travelW: 30, pts: [a, { x: 0, y: 0 }] });
+    const byId = new Map([road("L", { x: -200, y: 0 }), road("R", { x: 200, y: 0 }), road("S", { x: 0, y: 200 })].map((r) => [r.id, r]));
+    const three = junctionMouthCuts({ weldJunctions: [{ ids: ["L", "R", "S"], P: { x: 0, y: 0 } }], halfOf: () => 15.5, byId }).all;
+    expect(Math.min(...three.get("L")[0].map((p) => p.x))).toBeCloseTo(-15.5, 6);
+    expect(Math.max(...three.get("S")[0].map((p) => p.y))).toBeCloseTo(15.5, 6);
+    expect(junctionMouthCuts({ weldJunctions: [{ ids: ["L", "R"], P: { x: 0, y: 0 } }], halfOf: () => 15.5, byId }).all.size).toBe(0);
+  });
+  it("the cut reaches back to the side road's STORED end when the joint is drawn short of it (a tee on a long curve)", () => {
+    const byId = new Map([["S", { id: "S", pts: [{ x: 300, y: 0 }, { x: -30, y: 0 }] }], ["G", { id: "G", pts: [{ x: 0, y: -100 }, { x: 0, y: 100 }] }]]);
+    const cut = junctionMouthCuts({ teeJunctions: [{ sideId: "S", throughId: "G", T: { x: 0, y: 0 }, geom: { sideU: { x: 1, y: 0 }, halfG: 30, halfS: 15, gaps: [] } }], byId }).all.get("S")[0];
+    expect(Math.min(...cut.map((p) => p.x))).toBeCloseTo(-32, 6);
+    expect(Math.max(...cut.map((p) => p.x))).toBeCloseTo(30, 6);
   });
 });

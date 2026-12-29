@@ -84,3 +84,11 @@ export function stepDoubleTap(prev, press, opts) {
   if (!pairsWithLastTap(prev, next, opts)) return { double: false, record: next };
   return { double: true, record: { ...next, wasSel: true } };
 }
+
+/* CHROME-NEVER-EATS-A-PRESS for selection grips: a grip exists only once its element is selected, so a press on a grip
+ * may pair with the last tap only when that tap was the element's own SELECTING press (it was not selected when it
+ * landed). A grip that was already there when press 1 landed, or a grab straight after a finished double-click (whose
+ * record is stamped wasSel: true), is a real resize and must not pair. */
+export function gripPressMayPair(prev, id) {
+  return !!prev && prev.id != null && prev.id === id && !prev.wasSel;
+}

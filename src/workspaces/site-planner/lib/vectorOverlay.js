@@ -519,8 +519,6 @@ function identifyPayload(source, fc, at, disabled, titleOf, childOf = null) {
   };
 }
 
-const CORRIDOR_PANE = "pipecorridorpane";
-
 /* Cached-vector PIPELINE overlay (B751) — a view-driven LINE layer that draws the RRC T-4
  * pipeline centerlines as crisp polylines COLORED BY COMMODITY when zoomed in, and swaps to the
  * agency's `/export` raster (imageFallback) when zoomed far out (statewide density is too heavy
@@ -710,7 +708,7 @@ export function cachedCorridorLayer(k, cfg, initialOpacity, pane, onStatus, opts
   let seq = 0, lastData = null;
   const report = (state, msg, extra) => onStatus && onStatus(k, state, msg, extra);
   const group = L.layerGroup([], { pane });
-  const bands = L.layerGroup([]); // the polygon bands live here (their own lower pane)
+  const bands = L.layerGroup([]); // the polygon bands live here, in this layer's own band pane
   group.addLayer(bands);
 
   // Extract each feature's [lon,lat] centerline parts from a LineString / MultiLineString.
@@ -732,7 +730,7 @@ export function cachedCorridorLayer(k, cfg, initialOpacity, pane, onStatus, opts
         if (!ring || ring.length < 3) continue;
         const latlngs = ring.map(([lon, lat]) => [lat, lon]);
         const poly = L.polygon(latlngs, {
-          pane: CORRIDOR_PANE,
+          pane,
           stroke: true, color, weight: 0.5, opacity: Math.min(1, opacity + 0.15),
           fill: true, fillColor: color, fillOpacity: 0.18 * opacity,
           interactive: false,
@@ -774,10 +772,6 @@ export function cachedCorridorLayer(k, cfg, initialOpacity, pane, onStatus, opts
 
   group.onAdd = function (m) {
     map = m;
-    if (!m.getPane(CORRIDOR_PANE)) {
-      const p = m.createPane(CORRIDOR_PANE);
-      p.style.zIndex = 349; // just below the GIS overlay pane (350) → bands sit under the centerlines
-    }
     L.LayerGroup.prototype.onAdd.call(this, m);
     m.on("moveend", refresh);
     report("loading");
@@ -829,7 +823,7 @@ export function cachedStreamBufferLayer(k, cfg, initialOpacity, pane, onStatus, 
     list.sort((a, b) => b.tier.eachSideFt - a.tier.eachSideFt);
     for (const { ring, tier } of list) {
       bands.addLayer(L.polygon(ring.map(([lng, lat]) => [lat, lng]), {
-        pane: CORRIDOR_PANE,
+        pane,
         stroke: true, color: tier.color, weight: 0.5, opacity: Math.min(1, opacity + 0.15),
         fill: true, fillColor: tier.color, fillOpacity: 0.18 * opacity,
         interactive: false,
@@ -876,10 +870,6 @@ export function cachedStreamBufferLayer(k, cfg, initialOpacity, pane, onStatus, 
 
   group.onAdd = function (m) {
     map = m;
-    if (!m.getPane(CORRIDOR_PANE)) {
-      const p = m.createPane(CORRIDOR_PANE);
-      p.style.zIndex = 349; // just below the GIS overlay pane (350) → bands sit under the stream lines
-    }
     L.LayerGroup.prototype.onAdd.call(this, m);
     m.on("moveend", refresh);
     report("loading");
@@ -922,7 +912,7 @@ export function cachedTnStreamBufferLayer(k, cfg, initialOpacity, pane, onStatus
     const list = streamBufferBandsTn({ nhd: data });
     for (const { ring, tier } of list) {
       bands.addLayer(L.polygon(ring.map(([lng, lat]) => [lat, lng]), {
-        pane: CORRIDOR_PANE,
+        pane,
         stroke: true, color: tier.color, weight: 0.5, opacity: Math.min(1, opacity + 0.15),
         fill: true, fillColor: tier.color, fillOpacity: 0.18 * opacity,
         interactive: false,
@@ -963,10 +953,6 @@ export function cachedTnStreamBufferLayer(k, cfg, initialOpacity, pane, onStatus
 
   group.onAdd = function (m) {
     map = m;
-    if (!m.getPane(CORRIDOR_PANE)) {
-      const p = m.createPane(CORRIDOR_PANE);
-      p.style.zIndex = 349; // just below the GIS overlay pane (350) → bands sit under the stream lines
-    }
     L.LayerGroup.prototype.onAdd.call(this, m);
     m.on("moveend", refresh);
     report("loading");

@@ -1,4 +1,4 @@
-import { HDARK, HEALTH, HK, MENU_STOPS_GRID, NO_AUTOFILL, anchorHidden, anchorSurroundings, useAnchoredPopover } from "../common.jsx";
+import { HDARK, HEALTH, HK, MENU_STOPS_GRID, NO_AUTOFILL, anchorHidden, anchorSurroundings, popStyle, useAnchoredPopover } from "../common.jsx";
 import { lagWords, parsePreds, parsePredsChecked } from "../../../../shared/schedule/engine/predecessors.js";
 import { ROW_H } from "../layout.js";
 import { exposeToHarness } from "../harnessGlobals.js";
@@ -17,7 +17,7 @@ export function HealthPicker({value, onChange}) {
   const menuRef = useRef(null);
   const idRef   = useRef(`hp-${Math.random()}`);
   // NEW-1 — follows its cell while open; closes (no commit) when the cell leaves the visible grid.
-  const pos = useAnchoredPopover(open, dotRef, r => ({top: r.bottom + 4, left: r.left + r.width / 2 - 10}), () => setOpen(false));
+  const pos = useAnchoredPopover(open, dotRef, r => ({top: r.bottom + 4, left: r.left + r.width / 2 - 10}), () => setOpen(false), {ref: menuRef});
 
   useEffect(() => {
     const onOther = e => { if (e.detail !== idRef.current) setOpen(false); };
@@ -106,7 +106,7 @@ export function HealthPicker({value, onChange}) {
       </span>
       {open && pos && ReactDOM.createPortal(
         <div ref={menuRef} {...MENU_STOPS_GRID}
-          style={{position:"fixed",top:pos.top,left:pos.left,
+          style={{...popStyle(pos),
             background:"var(--bg)",border:"1px solid var(--bd2)",borderRadius:6,
             padding:"5px 4px",display:"flex",flexDirection:"column",gap:2,
             zIndex:9999,boxShadow:"0 4px 14px rgba(0,0,0,0.15)"}}>
@@ -144,7 +144,7 @@ export function StatusPicker({value, onChange}) {
   const menuRef = useRef(null);
   const idRef   = useRef(`sp-${Math.random()}`);
   // NEW-1 — follows its cell while open; closes (no commit) when the cell leaves the visible grid.
-  const pos = useAnchoredPopover(open, ref, r => ({top: r.bottom + 4, left: r.left}), () => setOpen(false));
+  const pos = useAnchoredPopover(open, ref, r => ({top: r.bottom + 4, left: r.left}), () => setOpen(false), {ref: menuRef});
 
   useEffect(() => {
     const onOther = e => { if (e.detail !== idRef.current) setOpen(false); };
@@ -215,7 +215,7 @@ export function StatusPicker({value, onChange}) {
       </span>
       {open && pos && ReactDOM.createPortal(
         <div ref={menuRef} {...MENU_STOPS_GRID}
-          style={{position:"fixed",top:pos.top,left:pos.left,background:"var(--bg)",
+          style={{...popStyle(pos),background:"var(--bg)",
             border:"1px solid var(--bd2)",borderRadius:6,padding:"5px 6px",
             display:"flex",flexDirection:"column",gap:3,
             zIndex:9999,boxShadow:"0 4px 14px rgba(0,0,0,0.15)"}}>
@@ -319,9 +319,12 @@ function TaskIconPicker({anchorRef, icons, onChange, onClose}) {
   const PW = 336;
   const pos = useAnchoredPopover(true, anchorRef, r => {
     const room = window.innerHeight - r.bottom - 12, above = room < 300 && r.top > room;
-    const maxH = Math.max(220, Math.min(420, (above ? r.top : room) - 8));
+    const vh = window.innerHeight, space = Math.min(420, (above ? r.top : room) - 8);
+    // Too little on either side of the row (a short window): use the window's full height, over the row.
+    const over = space < 220, maxH = over ? Math.min(420, vh - 16) : space;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - PW - 8));
-    return above ? {left, bottom: window.innerHeight - r.top + 4, maxH} : {left, top: r.bottom + 4, maxH};
+    if (over) return {left, top: Math.max(8, Math.min(r.bottom + 4, vh - maxH - 8)), bottom: undefined, maxH};
+    return above ? {left, top: undefined, bottom: vh - r.top + 4, maxH} : {left, top: r.bottom + 4, bottom: undefined, maxH};
   }, onClose);
   React.useEffect(() => {
     const down = e => { const el = rootRef.current, a = anchorRef.current; if (el && el.contains(e.target)) return; if (a && a.contains(e.target)) return; onClose(); };

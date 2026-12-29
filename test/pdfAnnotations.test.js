@@ -5,7 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { jpegToPdf } from "../src/workspaces/site-planner/lib/imagePdf.js";
 import {
-  buildAnnotations, flattenTree, parsePathD, parseTransform, parseColor, arcToBeziers, winAnsi, compose, annotationDict, cloudIntensity, cloudPitch,
+  buildAnnotations, flattenTree, itemsToStream, parsePathD, parseTransform, parseColor, arcToBeziers, winAnsi, compose, annotationDict, cloudIntensity, cloudPitch,
 } from "../src/workspaces/site-planner/lib/pdfAnnotations.js";
 import { cloudScallopPath } from "../src/workspaces/site-planner/lib/cloudGeometry.js";
 
@@ -242,5 +242,24 @@ describe("regeneration inputs agree with the appearance stream", () => {
     expect(["Helv", "HeBo", "HeOb", "HeBO"]).toContain(m[1]);
     expect(text).toContain(`/${m[1]} `);                    // present in the catalog's /DR font dictionary
     expect(/\/AcroForm [^\n]*\/DR << \/Font << ([^>]*)>>/.exec(text)[1]).toContain(`/${m[1]} `);
+  });
+});
+
+/* Owner, 2026-12-22: "the striping collides on like printed exhibits" — a clip-path on the screen was dropped here, so hidden ink printed. */
+describe("a clip-path bounds the ink in the appearance stream", () => {
+  const line = (x) => T("line", { x1: x, y1: 0, x2: x + 5, y2: 0, stroke: "#fff", "stroke-width": 1 });
+  const clips = { c1: { tag: "clipPath", a: {}, kids: [T("path", { d: "M0,0H10V10H0ZM2,2H4V4H2Z", "clip-rule": "evenodd" })] } };
+  it("writes the clip once around the group it bounds, with its own fill rule, and nothing round its neighbours", () => {
+    const { items } = flattenTree(g({}, line(0), g({ "clip-path": "url(#c1)" }, line(1), line(2)), line(3)), [1, 0, 0, 1, 0, 0], clips);
+    expect(items.map((i) => (i.clips || []).length)).toEqual([0, 1, 1, 0]);
+    const { stream } = itemsToStream(items);
+    expect(stream.match(/W\* n/g)).toHaveLength(1);
+    expect(stream.match(/^q$/gm).length).toBe(stream.match(/^Q$/gm).length);
+    const inside = stream.slice(stream.indexOf("W* n"));
+    expect(inside.match(/^S$/gm)).toHaveLength(3);
+  });
+  it("a clip it cannot find leaves the ink as it was", () => {
+    const { items } = flattenTree(g({ "clip-path": "url(#gone)" }, line(0)), [1, 0, 0, 1, 0, 0], {});
+    expect(items[0].clips).toBeUndefined();
   });
 });

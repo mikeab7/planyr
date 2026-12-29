@@ -55,7 +55,7 @@ import { releaseLayer } from "./tileLifecycle.js";
 // NEW-1 — THE map stacking model. Every layer's pane comes from its declared ROLE
 // (area under the site elements, line/point over them); nothing here picks a z-order.
 import {
-  rolesOf, panesForRole, panesForLayer, bandKey, configCanLift,
+  rolesOf, isRoleSplit, panesForRole, panesForLayer, bandKey, configCanLift,
   PANE_AREA, PANE_LINE, PANE_AREA_LABEL, PANE_LINE_LABEL, PANE_AREA_FRONT, PANE_AREA_FRONT_LABEL,
 } from "./mapStack.js";
 
@@ -207,7 +207,7 @@ export const STATEWIDE = {
     layers: [27, 28],
     note: "Flood zones appear once you zoom in to about street level — hidden at city-wide zoom.",
     opacity: 0.55,
-    // NEW-1 stacking role (lib/mapStack.js): NFHL 28 = Flood Hazard ZONES (filled) → under the plan; 27 = Flood Hazard BOUNDARIES (strokes) → over it.
+    // NEW-1 stacking role (lib/mapStack.js): NFHL 28 = Flood Hazard ZONES (filled); 27 = Flood Hazard BOUNDARIES (strokes), drawn over the zones in the same band.
     roleLayers: { area: [28], line: [27] },
     group: "flood", order: 1,
     // B1076 — the flood group's four tiers. FEMA is the REGULATORY tier: an adopted map a
@@ -2128,7 +2128,7 @@ export function syncOverlayLayers(map, overlays, refs, opts = {}) {
   /* A layer's panes, straight off its declared role AND its per-layer "Show above plan" lift
    * (NEW-1). `panes` absent → every layer keeps the caller's single legacy pane (no behaviour
    * change for a surface not yet migrated). */
-  const paneOf = (role, above) => (panes ? panesForLayer(role, panes, above) : { pane, labelPane: null });
+  const paneOf = (role, above, split) => (panes ? panesForLayer(role, panes, above, split) : { pane, labelPane: null });
   /* B685200 (NEW-1) — `state` defaults to "failed" (a live source that genuinely errored —
    * stays a loud red alert, unchanged) but a REGISTRY-DRIFT call site (the cfg declares a
    * vector/vectorLine/pipelineCorridor kind with no matching VECTOR_SOURCES row) passes
@@ -2173,7 +2173,7 @@ export function syncOverlayLayers(map, overlays, refs, opts = {}) {
     // Every non-split layer renders in exactly one band; a split one (mapStack's ROLE SPLIT)
     // is handled inside the raster branch, one request per role.
     const cfgRoles = rolesOf(cfg);
-    const primary = paneOf(cfgRoles.length ? cfgRoles[cfgRoles.length - 1].role : "area", above);
+    const primary = paneOf(cfgRoles.length ? cfgRoles[cfgRoles.length - 1].role : "area", above, isRoleSplit(cfg));
     const lyrPane = primary.pane, lyrLabelPane = primary.labelPane;
     // NEW-3 — `admit` lets the caller stage which layers may START loading on this pass, so
     // the first paint isn't gated behind a fan-out of hundreds of GIS requests. It gates only
@@ -2184,18 +2184,19 @@ export function syncOverlayLayers(map, overlays, refs, opts = {}) {
       refs[k] = "pending";
       onStatus && onStatus(k, "loading");
       const report = (s, msg, extra) => onStatus && onStatus(k, s, msg, extra); // extra carries data-age {ts,stale} for B75
+      const evidenceOpts = { pane: lyrPane, interactive: !!opts.identifyOk };
       if (cfg.kind === "overpass") {
-        const lyr = overpassLayer(cfg.query, report);
+        const lyr = overpassLayer(cfg.query, report, evidenceOpts);
         lyr.setOpacity(st.opacity); lyr.addTo(map); refs[k] = lyr;
       } else if (cfg.kind === "sdaBedrock") {
-        const lyr = bedrockLayer(report);
+        const lyr = bedrockLayer(report, evidenceOpts);
         lyr.setOpacity(st.opacity); lyr.addTo(map); refs[k] = lyr;
       } else if (cfg.kind === "mapillary") {
         // B308: served via the same-origin /api/mapillary proxy (token held server-side),
         // so the layer loads for every visitor with NO per-user token. mapillaryLayer
         // reports a quiet "unconfigured" (gray) only if the proxy itself has no server
         // token (e.g. a preview deploy) — never a hard failure, never an error toast.
-        const lyr = mapillaryLayer(report);
+        const lyr = mapillaryLayer(report, evidenceOpts);
         lyr.setOpacity(st.opacity); lyr.addTo(map); refs[k] = lyr;
       } else if (cfg.kind === "contours" || cfg.kind === "flowdir") {
         // Client-generated terrain layers (B704/B705): view-driven layerGroups that
@@ -2338,15 +2339,15 @@ export function syncOverlayLayers(map, overlays, refs, opts = {}) {
             //
             // NEW-1 — ROLE-SPLIT. A service that publishes BOTH fills and strokes (FEMA: zone
             // polygons + boundary lines; BKDD: sub-watersheds + streams/BFE) is ONE panel row but
-            // TWO export requests, each into its own band's pane, so the fill lands under the plan
-            // and the lines land over it. A single-role layer takes exactly the path it always did
+            // TWO export requests, strokes over fill, both in the fill's band (mapStack: one layer is
+            // never half over the plan). A single-role layer takes exactly the path it always did
             // — `parts` has one entry and no composite is built.
             const useProxy = gisProxyEnabled();
             const parts = cfgRoles.length ? cfgRoles : [{ role: "area", layers: cfg.layers ?? null }];
             const slots = []; // one live layer per role; the proxy→direct swap replaces in place
             const partOf = (part) => (part.layers == null || part.layers === cfg.layers ? cfg : { ...cfg, layers: part.layers });
             const buildRaster = (part, proxy) => {
-              const pc = partOf(part), pp = paneOf(part.role, above).pane;
+              const pc = partOf(part), pp = paneOf(part.role, above, isRoleSplit(cfg)).pane;
               return cfg.kind === "esriImage"
                 ? guardRasterErrors(EL.imageMapLayer(imageLayerOptions(pc, st.opacity, pp, { proxy })))
                 : guardRasterErrors(EL.dynamicMapLayer(dynamicLayerOptions(pc, st.opacity, pp, { proxy })));

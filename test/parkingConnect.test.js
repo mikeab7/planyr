@@ -4,8 +4,8 @@ import { describe, it, expect } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { carStalls, rot2 } from "../src/workspaces/site-planner/lib/siteGeometry.js";
-import { connectSpec, newLotConnect, connectNote, CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, BACKOUT_FT, SHORT_LOT_FT } from "../src/workspaces/site-planner/lib/parkingConnect.js";
-import { connectTrimOf } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
+import { connectSpec, newLotConnect, connectNote, CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, withCrossAisles, connectOffer, BACKOUT_FT, SHORT_LOT_FT } from "../src/workspaces/site-planner/lib/parkingConnect.js";
+import { connectTrimOf, roadTrimOf } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
 import { joinSplitFields, splitPiecesOf, pieceLook } from "../src/workspaces/site-planner/lib/parkStack.js";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
 import { ParkConnectRows } from "../src/workspaces/site-planner/components/ParkConnectRows.jsx";
@@ -109,6 +109,69 @@ describe("a split lot connects as the one lot it was", () => {
     expect(joinSplitFields(old, S).runs.size).toBe(1);
     expect(joinSplitFields(nudge(old, 2, 10, 0), S).runs.size).toBe(2);
   });
+});
+
+describe("a row a drive cuts ends in an island, never a stall (owner, 2026-12-22: \"there should just always be islands instead of parking spots\")", () => {
+  const isls = { none: undefined, spacing: { kind: "spacing", value: 12, ends: false }, perRow: { kind: "perRow", value: 4, ends: false }, percent: { kind: "percent", value: 7, ends: false }, ends: { kind: "spacing", value: 12, ends: true } };
+  it.each(Object.entries(isls).flatMap(([k, islands]) => [drive(400), drive(300), drive(0), { ends: "none", every: 300 }, { ends: "backout", every: 300 }].flatMap((connect) => [180, 240, 300].map((d) => [k, connect, d, islands]))))("islands %s, %o, %i ft deep", (_k, connect, d, islands) => {
+    const L = lay(720, d, { stallW: 10, islands, connect });
+    let cut = 0;
+    for (const b of L.bands) b.slots.forEach((q, i) => { if (q.kind !== "cross") return; for (const n of [b.slots[i - 1], b.slots[i + 1]]) if (n) { cut++; expect(n.kind).toBe("island"); } });
+    expect(cut).toBeGreaterThan(0);
+    expect(L.count).toBe(L.bands.reduce((t, b) => t + b.slots.filter((q) => q.kind === "stall").length, 0));
+  });
+  it("those islands count toward the lot's own island setting, so ticking row ends or not lays a looped lot out the same", () => {
+    for (const k of ["spacing", "perRow", "percent"]) {
+      const at = (ends) => lay(720, 300, { stallW: 10, connect: drive(), islands: { ...isls[k], ends } }).bands.map((b) => b.slots.map((q) => q.kind));
+      expect(at(false)).toEqual(at(true));
+    }
+  });
+});
+
+describe("switching cross aisles on (owner, 2026-12-22: \"I thought it was supposed to loop up top\")", () => {
+  const base = { stallW: 10, islands: { ends: true, kind: "spacing", value: 12 } };
+  it("a saved lot joins at BOTH ends, not only in the middle", () => {
+    const connect = withCrossAisles(null, true, S);
+    expect(connect).toEqual({ ends: "drive", every: 400 });
+    const c = lay(723.64, 240, { ...base, connect }).connect.crosses;
+    expect(c.map((d) => d.end)).toEqual([0, null, 1]);
+    expect([c[0].x0, c[2].x1]).toEqual([0, 723.64]);
+  });
+  it("uses the plan's standard, but never a standard that leaves the ends open", () => {
+    expect(withCrossAisles(null, true, { parkConnect: { ends: "backout", every: 300 } })).toEqual({ ends: "backout", every: 300 });
+    expect(withCrossAisles(null, true, { parkConnect: { ends: "none", every: 300 } })).toEqual({ ends: "drive", every: 300 });
+  });
+  it("a lot with a setting keeps the row ends it has, on and off", () => {
+    expect(withCrossAisles({ ends: "none", every: 0 }, true, S)).toEqual({ ends: "none", every: 400 });
+    expect(withCrossAisles({ ends: "backout", every: 300 }, false, S)).toEqual({ ends: "backout", every: 0 });
+    expect(withCrossAisles(null, false, S)).toEqual({ ends: "none", every: 0 });
+  });
+  it("a lot left with cross aisles but open ends is offered the end drives at its own distance; a joined or edge-only one is not", () => {
+    expect(connectOffer({ ends: "none", every: 300 })).toEqual({ ends: "drive", every: 300 });
+    expect(connectOffer(null)).toEqual({ ...CONNECT_DEFAULT });
+    for (const c of [{ ends: "drive", every: 400 }, { ends: "backout", every: 400 }, { ends: "none", every: 0 }]) expect(connectOffer(c)).toBe(null);
+  });
+});
+
+describe("a road that only clips a joined lot's own drive (Goose Creek PIII, 2026-12-22)", () => {
+  const W = 700, H = 300, HALF = 20;
+  const strip = (r) => { const [a, b] = r.pts, L = Math.hypot(b.x - a.x, b.y - a.y), nx = (-(b.y - a.y) / L) * HALF, ny = ((b.x - a.x) / L) * HALF; return [{ x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny }, { x: b.x - nx, y: b.y - ny }, { x: a.x - nx, y: a.y - ny }]; };
+  /* a road cutting corner (cx, cy) at `deg`, its near edge `into` ft inside the corner; → { trim, inRoad(p, slack): is a point of the lot's local frame under the road } */
+  const clip = (cx, cy, deg, into, back) => {
+    const el = { ...lot({ cx: 0, cy: 0, w: W, h: H }, { stallW: 10, stallDepth: 20, connect: drive(300), parkSetbackFt: back }) };
+    const t = (deg * Math.PI) / 180, n = { x: -cx * Math.sin(t), y: -cy * Math.cos(t) }, c = { x: (cx * W) / 2 + n.x * (into - HALF), y: (cy * H) / 2 + n.y * (into - HALF) };
+    const road = { id: "r", type: "road", travelW: 39, pts: [{ x: c.x + n.y * 2000, y: c.y - n.x * 2000 }, { x: c.x - n.y * 2000, y: c.y + n.x * 2000 }] };
+    const edge = (p) => (p.x - W / 2 - c.x) * n.x + (p.y - H / 2 - c.y) * n.y - HALF;                       // ft past the road's near edge, into the lot
+    return { trim: roadTrimOf(el, S, [road], strip, () => null, []), edge };
+  };
+  it("the lot stops at the road (plus its setback) at every corner, though no stall is touched", () => {
+    for (const cx of [-1, 1]) for (const cy of [-1, 1]) for (const deg of [30, 45, 60]) for (const back of [0, 5]) {
+      const { trim, edge } = clip(cx, cy, deg, 15, back);
+      expect(trim, `${cx},${cy} at ${deg}`).toBeTruthy();
+      expect(Math.min(...trim.lot.flat().map(edge))).toBeGreaterThan(back - 0.1);
+    }
+  });
+  it("a road clear of the lot and its setback changes nothing", () => { for (const cx of [-1, 1]) for (const cy of [-1, 1]) expect(clip(cx, cy, 45, -6, 5).trim).toBe(null); });
 });
 
 describe("the panel rows", () => {

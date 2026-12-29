@@ -2,6 +2,7 @@ import { GRID_SCROLL_MEMO, ROW_H, TL_H, rowWindow, rowWindowTop, emptyPadRows } 
 import { idPressMovesRows, parseFlexDate, rowDragArmed, rowDropIntent, rowFloatAtPointer, toShortDate } from "../../../../shared/schedule/engine/tasks.js";
 import { MULTI_SELECTION_MESSAGE, addRange, isMulti, makeSelection, rangesOf, selContains, selEdgesAt, selIsRange, selRowsOf, selTouchesCol, selTouchesRow, toggleCellOut, withActive } from "../../../../shared/selection/rangeSelection.js";
 import { HEALTH, NO_AUTOFILL, measuredColWidth, showToast } from "../common.jsx";
+import { markProgrammaticScroll } from "../../../../shared/ui/programmaticScroll.js";
 import { axisVelocity } from "../../../../shared/selection/edgeScroll.js";
 import { MEETING_BODY_INDEX } from "../../../../shared/schedule/engine/meetings.js";
 import { fmtPreds, normPreds, parseDurationInput, parsePredsChecked, rollForwardToWorkday, validatePredEdit } from "../../../../shared/schedule/engine/predecessors.js";
@@ -620,13 +621,15 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
   // ALSO reveal a cell that is not the selection: Ctrl+Shift+Arrow moves a range's far end (the selection itself
   // stays at the anchor), and asks for it via the "planar-reveal-cell" event. Bodies are the chase effect's own,
   // moved verbatim — row N's document top is TL_H + N*ROW_H (the sticky header holds TL_H).
+  // Marked as the app's own scroll: right-clicking a cut-off cell selects it, which reveals it, and that scroll used to
+  // close the row menu the same instant it opened.
   const revealRowIdx = idx => {
     const el = ref.current;
     if (!el || !(idx >= 0)) return;
     const rowTop = TL_H + idx * ROW_H, rowBottom = rowTop + ROW_H;
     const visTop = el.scrollTop + TL_H, visBottom = el.scrollTop + el.clientHeight;
-    if (rowTop < visTop)            el.scrollTop = rowTop - TL_H;
-    else if (rowBottom > visBottom) el.scrollTop = rowBottom - el.clientHeight;
+    const to = rowTop < visTop ? rowTop - TL_H : rowBottom > visBottom ? rowBottom - el.clientHeight : null;
+    if (to != null) { markProgrammaticScroll(el); el.scrollTop = to; }
   };
   const revealColKey = selKey => {
     const el = ref.current;
@@ -647,8 +650,8 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
       const selPinned = pin.l.includes(selKey) || pin.r.includes(selKey);
       const visLeft  = el.scrollLeft + pin.lw, visRight = el.scrollLeft + el.clientWidth - pin.rw;
       if (!selPinned) {
-        if (colLeft < visLeft)          el.scrollLeft = colLeft - pin.lw;
-        else if (colRight > visRight)   el.scrollLeft = colRight - (el.clientWidth - pin.rw);
+        const to = colLeft < visLeft ? colLeft - pin.lw : colRight > visRight ? colRight - (el.clientWidth - pin.rw) : null;
+        if (to != null) { markProgrammaticScroll(el); el.scrollLeft = to; }
       }
     }
   };
@@ -661,6 +664,7 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
   }, []);
 
   const chasedSelRef = useRef({ id: selectedId, col: selectedColIdx });
+  const chasedColsRef = useRef(null); // the visible-column set (joined keys) as of the last chase
   useEffect(() => {
     const suppressSelChase = suppressSelChaseRef.current;
     suppressSelChaseRef.current = false;
@@ -683,7 +687,15 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
       // plain click/select — bug C of NEW-1.
       revealRowIdx(idx);
     }
-    revealColKey(allCols[selectedColIdx]?.k);
+    // Hiding/showing a column must leave the horizontal view alone ("hid Cost and the screen jumped
+    // right"): a commit that changed the column set, or a snap forced by the selected column being hidden,
+    // never reveals. Everything else (a selection move, Undo/Redo, an edit) still brings the selected
+    // cell's column into view, as before.
+    const colsKey = colOrder.join(",");
+    const colsChanged = chasedColsRef.current !== null && chasedColsRef.current !== colsKey;
+    chasedColsRef.current = colsKey;
+    const snappedByHide = selMoved && prevSel.id === selectedId && !colMasterIdxs.includes(prevSel.col);
+    if (!colsChanged && !snappedByHide) revealColKey(allCols[selectedColIdx]?.k);
   }, [selectedId, selectedColIdx, tasks]);
 
   // While reviewing, scroll the proposed/target row into view whenever the active target changes.
@@ -819,7 +831,16 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
       else if (unknownIds.length) showToast(`No task ${unknownIds.join(", ")} in this project — ignored.`);
       updateTask(id, {predecessors: preds});
     }
-    else if (col==="health"||col==="status") { updateTask(id,{health:val}); }
+    else if (col==="health"||col==="status") {
+      updateTask(id,{health:val});
+      // LOUD-FAILURE: the colour rules (overdue = Needs Attn.) outrank a picked status, by owner rule, so say
+      // WHY the pick did not show instead of looking like the control is stuck.
+      const t0 = taskById[id];
+      if (t0 && !t0.hasChildren && val !== "red") {
+        const shown = computeDisplayHealth({ ...t0, health: val }, data.settings, taskById);
+        if (shown === "red") showToast(`Still Needs Attn.: the finish date${t0.end ? ` (${toShortDate(t0.end)})` : ""} has passed. Change the dates or mark it Complete.`, { type: "warn", duration: 6000 });
+      }
+    }
     else if (col==="cost"||col==="budget"||col==="actualCost") { const n=String(val).replace(/[^0-9.]/g,""); updateTask(id,{[col]: n==="" ? "" : (parseFloat(n)||0)}); }
     else updateTask(id,{[col]:val});
   };
@@ -887,6 +908,8 @@ export function GridView({tasks, succMap, updateTask, deleteTask, getTaskName, p
   // Float / Cost columns never appeared until an unrelated column change forced a recompute.
   const cfg = useMemo(() => readGridCfg(proj, data), [proj?.colConfig, proj?.formulaCols, proj?.meetingBodies, proj?.tasks, data.gridColOrder, data.gridColWidths, pid]);
   const colOrder = cfg.visible;
+  // Runs after the chase effect earlier in the same commit, so a column-set change with no tasks change is still absorbed.
+  useEffect(() => { chasedColsRef.current = colOrder.join(","); }, [colOrder]);
   // B583 — per-row computed values for every Formula column, evaluated AFTER the date
   // cascade has settled (this renders from the already-cascaded `tasks`). Dependent
   // formula columns are computed in topological order; cycles surface as #CIRC!.

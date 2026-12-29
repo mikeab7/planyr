@@ -58,8 +58,10 @@ export function domToTree(el, { measureText = null, patterns = {}, root = el } =
   const a = {};
   for (const at of Array.from(el.attributes || [])) a[at.name] = at.value;
   Object.assign(a, parseStyle(el.getAttribute("style")));
-  const m = /^url\(#([^)]+)\)/.exec(a.fill || "");
-  if (m && !patterns[m[1]]) {
+  // the subtree's paint servers AND its clip paths (flattenTree clips the ink by them) are carried along by id
+  for (const ref of [a.fill, a["clip-path"]]) {
+    const m = /^url\(["']?#([^)"']+)["']?\)/.exec(ref || "");
+    if (!m || patterns[m[1]]) continue;
     // the clone is detached, so look the pattern up inside it
     let pe = null;
     try { pe = root.querySelector ? root.querySelector(`#${CSS.escape(m[1])}`) : null; } catch (_) { pe = null; }
@@ -111,6 +113,10 @@ const ALL = [-Infinity, -Infinity, Infinity, Infinity];
    deeper than a hairline. Applied to the INTERSECTION OF THE REAL SHAPES (below), never to bounding boxes. */
 const OVERLAP_TOL = 1.5;
 const boxesTouch = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > OVERLAP_TOL && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > OVERLAP_TOL;
+
+const NEAR = 10; // farther than any line's half width: a neighbour whose own line may lie on this one's
+const boxesNear = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > -NEAR && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > -NEAR;
+const CUT_FAR = 100000; // the outer frame of an "everything but this" clip
 
 /** `<image>` has no ink in flattenTree (its draw is the raster); for its footprint it is just its (transformed) rect. */
 function imagesAsRects(t) {
@@ -194,6 +200,49 @@ function shapesOverlap(a, b) {
   return false;
 }
 
+const flatRings = (it) => {
+  const out = [];
+  let cur = null;
+  for (const s of it.segs) {
+    if (s[0] === "M") { cur = { v: [[s[1], s[2]]], closed: false }; out.push(cur); }
+    else if (s[0] === "L" && cur) cur.v.push([s[1], s[2]]);
+    else if (s[0] === "C" && cur) {
+      const [x0, y0] = cur.v[cur.v.length - 1];
+      for (let k = 1; k <= 8; k++) { const t = k / 8, u = 1 - t; cur.v.push([u * u * u * x0 + 3 * u * u * t * s[1] + 3 * u * t * t * s[3] + t * t * t * s[5], u * u * u * y0 + 3 * u * u * t * s[2] + 3 * u * t * t * s[4] + t * t * t * s[6]]); }
+    } else if (s[0] === "Z" && cur) cur.closed = true;
+  }
+  return out.filter((p) => p.v.length >= 2);
+};
+const { ctIntersection, ctUnion } = ClipperLib.ClipType, { ptSubject, ptClip } = ClipperLib.PolyType, { pftNonZero, pftEvenOdd } = ClipperLib.PolyFillType;
+const combine = (type, subject, clip = [], clipRule = pftNonZero) => {
+  const c = new ClipperLib.Clipper(), out = new ClipperLib.Paths();
+  c.AddPaths(subject, ptSubject, true);
+  if (clip.length) c.AddPaths(clip, ptClip, true);
+  c.Execute(type, out, pftNonZero, clipRule);
+  return out;
+};
+/** Everything `node` hides beneath itself: its opaque fills and solid opaque lines, line width and clips included (Clipper units). */
+function opaqueInk(node, root, patterns) {
+  const ink = [];
+  let items;
+  try { items = flattenTree(domToTree(node, { root, patterns }), IDENT, patterns).items; } catch (_) { return ink; }
+  for (const it of items) {
+    if (it.t !== "path") continue;
+    const rings = flatRings(it), own = [];
+    if (it.fill && it.fillA > 0.99) for (const q of rings) if (q.v.length >= 3) own.push(toClip(q.v));
+    if (it.stroke && it.strokeA > 0.99 && !it.dash.length) {
+      const off = new ClipperLib.ClipperOffset(), line = new ClipperLib.Paths();
+      for (const q of rings) off.AddPath(toClip(q.v), ClipperLib.JoinType.jtMiter, q.closed ? ClipperLib.EndType.etClosedLine : ClipperLib.EndType.etOpenButt);
+      off.Execute(line, (it.sw / 2) * CLIP);
+      own.push(...line);
+    }
+    let seen = own;
+    for (const cl of it.clips || []) if (seen.length) seen = combine(ctIntersection, seen, flatRings(cl).map((q) => toClip(q.v)), cl.evenodd ? pftEvenOdd : pftNonZero);
+    ink.push(...seen);
+  }
+  return ink;
+}
+
 /** The outer outline the element DRAWS (clone units): the largest closed subpath of the largest filled/closed item. */
 function drawnOutline(node, root) {
   let items;
@@ -262,7 +311,7 @@ export function extractMarkupAnnotations(clone, ctx) {
   const groupOfEl = new Map(); // element id → group key
   for (const e of els) if (isBuilding(e)) { const bumps = bumpOutsOf(els, e); if (bumps.length) { groupOfEl.set(String(e.id), `b:${e.id}`); for (const b of bumps) groupOfEl.set(String(b.id), `b:${e.id}`); } }
 
-  const all = Array.from(clone.querySelectorAll("[data-feature],[data-overlay-id],[data-gis-front-band],[data-label-for],[data-road-cluster],[data-dock-marks]"));
+  const all = Array.from(clone.querySelectorAll("[data-feature],[data-overlay-id],[data-gis-front-band],[data-label-for],[data-road-cluster],[data-dock-marks],[data-el-dim-pass],[data-truck-turn]"));
   // a road network: every road id in one `data-road-cluster` shares a group
   for (const n of all) {
     const rc = n.getAttribute("data-road-cluster");
@@ -295,6 +344,13 @@ export function extractMarkupAnnotations(clone, ctx) {
     // Dock door wall marks (constraint #70) paint after the whole site so the truck court never covers them: their own
     // "Dock doors" annotation, above the elements, never a member of the building (that would straddle the court).
     if (node.getAttribute("data-dock-marks") != null) { if (!inFeature(node)) stack.push({ node, fam: "dock", id: node.getAttribute("data-dock-marks"), annot: true, members: [node] }); continue; }
+    /* An element's red dimension is its own late pass (ElDimNode) under the element's feature key. It is NOT a stacking member of the element: counted as one,
+       it dragged the whole truck court up to the dimension's place, so the court painted over the trailer row, dock doors and ramps (B2671444). Kept INSIDE the
+       element, the neighbour painted over half of its end slash, the "hook" of B2671424. So: its own annotation, on top as on screen. */
+    // A truck turnaround (lib/truckTurn.js) paints after the element stack, over the trailer stalls it takes: its own "Truck turn" annotation, never a
+    // member of its court (that would lift the court above its trailer row, the B2671444 trap).
+    if (node.getAttribute("data-truck-turn") != null) { if (!inFeature(node)) stack.push({ node, fam: "turn", id: node.getAttribute("data-truck-turn"), annot: true, members: [node] }); continue; }
+    if (node.getAttribute("data-el-dim-pass") != null) { if (!inFeature(node)) stack.push({ node, fam: "dim", id: node.getAttribute("data-el-dim-pass"), annot: true, members: [node] }); continue; }
     const rc = node.getAttribute("data-road-cluster");
     if (rc != null) { const ids = rc.split(",").filter(Boolean); if (ids.length && elById.has(ids[0])) { const e = elEntry(groupKey(ids[0]), ids[0]); e.members.push(node); ids.forEach((x) => e.ids.add(x)); } continue; }
     if (node.getAttribute("data-feature") == null) { if (!inFeature(node)) stack.push({ node, content: "reference" }); continue; }
@@ -373,8 +429,13 @@ export function extractMarkupAnnotations(clone, ctx) {
       if ((multi(x) || multi(y)) && !x.pinned && !y.pinned && under(x, y) && under(y, x)) { pinIt(x, "straddle", y); pinIt(y, "straddle", x); again = true; }
     }
   }
-  // Annotations paint in array order: a lifted object is ordered by its LAST member's paint position.
-  const lastPos = (e) => Math.max(...(e.members || [e.node]).map(posOf));
+  // Annotations paint in array order. An object's default place is its LAST member that paints: a bump-out its building draws
+  // (data-bump-paint="merged") paints nothing, so it must not carry the whole building up to its own place.
+  const placeCache = new Map();
+  const lastPos = (e) => {
+    if (!placeCache.has(e)) { const own = shapesOf(e).map((m) => m.pos); placeCache.set(e, Math.max(...(own.length ? own : (e.members || [e.node]).map(posOf)))); }
+    return placeCache.get(e);
+  };
   const liftOrder = stack.filter((e) => !e.content && !e.pinned).sort((a, b) => lastPos(a) - lastPos(b));
   const liftedEls = liftOrder.filter((e) => e.element);
 
@@ -394,6 +455,25 @@ export function extractMarkupAnnotations(clone, ctx) {
 
   /* 3 — lift the rest, in paint order (chips slot in by their own position). */
   const ordered = [...liftOrder.map((e) => ({ e, pos: lastPos(e) })), ...chipEntries.map((c) => ({ e: c, pos: c.pos }))].sort((a, b) => a.pos - b.pos).map((x) => x.e);
+  /* A building whose bump-out is `raised` paints at two places but is one annotation, placed at the later one, so its walls would paint over whatever was
+     drawn in between (a sidewalk covers half of the wall line it runs along, B2671454). What covers a member on screen is cut out of that member instead,
+     and shows through from beneath. Worked out before anything is lifted out of the clone. */
+  const cutsOf = new Map(); // member node → clip id
+  for (const e of liftOrder) {
+    const own = e.building ? shapesOf(e) : [];
+    if (own.length < 2) continue;
+    for (const m of e.members) {
+      const at = posOf(m), mine = own.find((o) => o.pos === at);
+      if (!mine || at === lastPos(e)) continue;
+      const over = liftOrder.filter((y) => y !== e && lastPos(y) < lastPos(e)).flatMap((y) => (y.members || [y.node]).filter((n) => posOf(n) > at && shapesOf(y).some((q) => q.pos === posOf(n) && boxesNear(q.shape.box, mine.shape.box))));
+      const holes = combine(ctUnion, over.flatMap((n) => opaqueInk(n, clone, patterns)));
+      if (!holes.length) continue;
+      const id = `under-${m.getAttribute("data-feature").replace(/[^\w-]/g, "-")}`;
+      const d = [[[-CUT_FAR, -CUT_FAR], [CUT_FAR, -CUT_FAR], [CUT_FAR, CUT_FAR], [-CUT_FAR, CUT_FAR]], ...holes.map((q) => q.map((pt) => [pt.X / CLIP, pt.Y / CLIP]))].map((q) => `M${q.map((pt) => pt.join(",")).join("L")}Z`).join("");
+      patterns[id] = { tag: "clippath", a: {}, kids: [{ tag: "path", a: { d, "clip-rule": "evenodd" }, kids: [] }] };
+      cutsOf.set(m, id);
+    }
+  }
   const linesOf = (labelNodes) => labelNodes.flatMap((n) => Array.from(n.querySelectorAll("text")).flatMap((t) => {
     const ts = Array.from(t.childNodes || []).filter((c) => c.nodeType === 1 && String(c.tagName).toLowerCase() === "tspan");
     return (ts.length > 1 ? ts : [t]).map((x) => (x.textContent || "").trim());
@@ -411,6 +491,18 @@ export function extractMarkupAnnotations(clone, ctx) {
       const tree = domToTree(node, { measureText, patterns, root: clone });
       node.parentNode.removeChild(node);
       if (tree) descriptors.push({ family: "dock-doors", id, kind: "dock-doors", tree, meta: { subject: "Dock doors" } });
+      continue;
+    }
+    if (fam === "turn") {
+      const tree = domToTree(node, { measureText, patterns, root: clone });
+      node.parentNode.removeChild(node);
+      if (tree) descriptors.push({ family: "truck-turn", id, kind: "truck-turn", tree, meta: { subject: "Truck turn" } });
+      continue;
+    }
+    if (fam === "dim") {
+      const tree = domToTree(node, { measureText, patterns, root: clone });
+      node.parentNode.removeChild(node);
+      if (tree) descriptors.push({ family: "dimension", id, kind: "dimension", tree, meta: { subject: `${elementSubject(elById.get(id))} dimension` } });
       continue;
     }
     if (fam === "markup") {
@@ -464,7 +556,10 @@ export function extractMarkupAnnotations(clone, ctx) {
         if (v && v.length >= 3) hints.verts = v;
         if (e.road) meta.roads = [...e.ids];
       }
-      const kids = lifted.map((n) => domToTree(n, { measureText, patterns, root: clone })).filter(Boolean);
+      const kids = lifted.map((n) => {
+        const t = domToTree(n, { measureText, patterns, root: clone }), cut = cutsOf.get(n);
+        return t && cut ? { tag: "g", a: { "clip-path": `url(#${cut})` }, kids: [t] } : t;
+      }).filter(Boolean);
       const lines = linesOf(labelNodes);
       lifted.forEach((n) => n.parentNode && n.parentNode.removeChild(n));
       meta.lines = lines;

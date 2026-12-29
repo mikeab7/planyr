@@ -30,3 +30,24 @@ export function labelHaloStyle({ halo, onAerial, ink, haloW }) {
     ? { fill: AERIAL_LABEL_FILL, stroke: AERIAL_LABEL_HALO, strokeWidth }
     : { fill: ink, stroke: PAPER_LABEL_HALO, strokeWidth };
 }
+
+/* 2026-12-22 (B2671435 recurrence: "the halo around the lettering for trailer parking doesn't really appear when
+ * you print it") — a label's halo belongs to its LETTERS, not to the line work. The export sheet retargets every
+ * stroke to a physical drafting weight (exportStyle.printStrokeWidth), and that pass used to catch the halo too:
+ * a trailer label's edge (half the font size on screen) came out under a quarter of it on paper, a pond label's
+ * about a third, so the stall lines ran straight through the letters on every printed sheet.
+ * The label stamps its halo as a fraction of its own font size (`data-halo-em`) and the export rebuilds the
+ * halo from that fraction (`haloWidthForPrint`), so paper keeps exactly the screen's proportion at every scale. */
+export function haloEm(on, strokeWidth, fontSize) {
+  const w = Number(strokeWidth), fs = Number(fontSize);
+  if (!on || !(w > 0) || !(fs > 0)) return undefined;
+  return String(Math.round((w / fs) * 10000) / 10000);
+}
+
+/** The printed halo width for a `<text>` carrying `data-halo-em`, in the same units as its font size; null when it
+ * carries none (the caller then treats the stroke like any other). */
+export function haloWidthForPrint(em, fontSize) {
+  const e = Number(em), fs = Number(fontSize);
+  if (!(e > 0) || !(fs > 0)) return null;
+  return e * fs;
+}

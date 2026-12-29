@@ -56,6 +56,7 @@ export const KEY_CONTRACT = Object.freeze([
    * exactly the two-shortcuts-one-key class this table exists to prevent. */
 
   // ── canvas: clipboard & structure ─────────────────────────────────────────────────────────────
+  { id: "select-all", label: "Select everything on the plan", keys: ["a", "A"], mod: M.MOD, scope: "canvas", mutates: false },
   { id: "copy", label: "Copy selection", keys: ["c", "C"], mod: M.MOD, scope: "canvas", mutates: false },
   { id: "cut", label: "Cut selection", keys: ["x", "X"], mod: M.MOD, scope: "canvas", mutates: true },
   { id: "paste", label: "Paste", keys: ["v", "V"], mod: M.MOD, scope: "canvas", mutates: true },
@@ -276,6 +277,9 @@ export const SCOPE_GUARD_HINT = Object.freeze({
 export function shouldHintRefusal({ entry, reason, hasSelection, episode, lastHintedEpisode } = {}) {
   if (!entry || !reason) return false;
   if (reason === REFUSAL.FIELD) return false;
+  /* Enter in a panel box COMMITS the number, which is exactly what it should do (2026-12-22: every number typed with Enter raised "Click the plan, then press
+   * Delete"). Nothing was refused as far as the person can tell, so there is nothing to explain. */
+  if (entry.id === "commit") return false;
   if (!entry.mutates) return false;
   if (!hasSelection) return false;
   /* ⛔ NEW-1 — A DESTRUCTIVE KEY EXPLAINS ITSELF ON *EVERY* PRESS, AND THE ONCE-PER-EPISODE RULE IS

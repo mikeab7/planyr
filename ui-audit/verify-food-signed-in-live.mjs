@@ -376,7 +376,7 @@ async function phoneRun(phone) {
       await page.locator('[data-testid="food-add-dish-btn"]').first().tap();
       const dishEdit = page.locator('[data-testid="dish-edit-row"]');
       if (await dishEdit.waitFor({ state: "visible", timeout: 15000 }).then(() => true, () => false)) {
-        for (const [what, tid] of [["add-a-dish — name", "dish-name-input"], ["add-a-dish — price", "dish-price-input"], ["add-a-dish — note", "dish-note-input"]]) {
+        for (const [what, tid] of [["add-a-dish — name", "dish-name-input"], ["add-a-dish — note", "dish-note-input"]]) {
           await typeField(page, dishEdit.locator(`[data-testid="${tid}"]`), what, { kbPx: kb.up, L: L + " " });
         }
       } else row(`${L} step 8 — add-a-dish could not be reached`, false, "dish-edit-row never appeared");
@@ -531,7 +531,7 @@ async function desktopRun() {
       await page.locator('[data-testid="food-add-dish-btn"]').first().click();
       const dishEdit = page.locator('[data-testid="dish-edit-row"]');
       if (await dishEdit.waitFor({ state: "visible", timeout: 15000 }).then(() => true, () => false)) {
-        for (const [what, tid] of [["add-a-dish — name", "dish-name-input"], ["add-a-dish — price", "dish-price-input"], ["add-a-dish — note", "dish-note-input"]]) await typeField(page, dishEdit.locator(`[data-testid="${tid}"]`), what, { L: L + " " });
+        for (const [what, tid] of [["add-a-dish — name", "dish-name-input"], ["add-a-dish — note", "dish-note-input"]]) await typeField(page, dishEdit.locator(`[data-testid="${tid}"]`), what, { L: L + " " });
       } else row(`${L} step 9 — add-a-dish could not be reached`, false);
     }
   } finally {

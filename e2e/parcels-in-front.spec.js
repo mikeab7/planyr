@@ -91,14 +91,17 @@ const landOpen = async (page) => (await page.getByTestId("parcels-panel").count(
 async function openLand(page) { if (!(await landOpen(page))) await page.locator('[data-rail-tab="parcel"]').click(); await expect.poll(() => landOpen(page)).toBeGreaterThan(0); }
 async function closeLand(page) { if (await landOpen(page)) await page.locator('[data-rail-tab="parcel"]').click(); await expect.poll(() => landOpen(page)).toBe(0); }
 
-/* The GIS line band's host box (the sibling div that holds the gisLine pane), found STRUCTURALLY — the same way
- * map-layer-stacking.spec does — so this reads the same on a build that predates the Parcels-in-front markup. */
-const lineHostZ = (page) => page.evaluate(() => {
+/* Where the GIS line panes (contours, streams, outlines) are hosted: "above" = the box over the whole plan; "in-plan" = the
+ * parcel host inside the plan SVG, which must sit after the elements and before the moved parcel group. */
+const lineBand = (page) => page.evaluate(() => {
   const svg = document.querySelector('[data-testid="planner-canvas"]');
-  const h = [...svg.parentElement.children].find((el) => el.tagName === "DIV" && el.querySelector(".leaflet-gisLine-pane"));
-  return h ? parseInt(getComputedStyle(h).zIndex, 10) : null;
+  const pane = svg.parentElement.querySelector(".leaflet-gisLine-pane");
+  if (!pane) return null;
+  if (!svg.contains(pane)) return { host: "above" };
+  const tier = document.querySelector('[data-parcel-tier="top"]');
+  const follows = (x, y) => !!(x && y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING));
+  return { host: "in-plan", overBuilding: follows(svg.querySelector('[data-el-id="b1"]'), pane), underParcels: follows(pane, tier) };
 });
-const planZ = (page) => page.evaluate(() => parseInt(getComputedStyle(document.querySelector('[data-testid="planner-canvas"]')).zIndex, 10));
 
 test("the plan's own parcel answers above a building, a markup and a promoted reference while the Land panel is open", async ({ page }) => {
   await load(page);
@@ -112,7 +115,7 @@ test("the plan's own parcel answers above a building, a markup and a promoted re
   expect(await topAt(page, pts.south), "markup on the south edge").toBe("markup:mk1");
   expect(await topAt(page, pts.north), "promoted reference on the north edge").toBe("reference:ov1");
   expect(await page.locator("[data-parcel-tier]").count(), "the parcel group is in its normal place").toBe(0);
-  expect(await lineHostZ(page), "the GIS line band is over the plan, as always").toBeGreaterThan(await planZ(page));
+  expect(await lineBand(page), "the GIS line band is over the plan, as always").toEqual({ host: "above" });
 
   // ── the tool is up: the parcel is the top of the drawing, at all three points ──
   await openLand(page);
@@ -126,8 +129,8 @@ test("the plan's own parcel answers above a building, a markup and a promoted re
     return { tier: !!tier, bldg: after('[data-el-id="b1"]'), markup: after('[data-feature="markup:mk1"]'), reference: after('[data-overlay-id="ov1"]') };
   });
   expect(order).toEqual({ tier: true, bldg: true, markup: true, reference: true });
-  // …and no GIS stroke can draw over it: the line band sank under the plan SVG
-  expect(await lineHostZ(page), "the line band sinks beneath the plan while the tool is up").toBeLessThan(await planZ(page));
+  // …and no GIS stroke can draw over it, while every stroke is STILL over the building (B2671441: opening the panel must not flip a layer)
+  expect(await lineBand(page), "the line band moves under the parcels, never under the elements").toEqual({ host: "in-plan", overBuilding: true, underParcels: true });
   // the plan did not change: same objects, same count (render order only, nothing stored)
   // COUNT-EVERY-KIND: distinct feature KEYS, never nodes (the lot's chip carries its owner's key too)
   expect(await page.evaluate(() => new Set([...document.querySelectorAll('[data-feature^="parcel:"]')].map((n) => n.getAttribute("data-feature"))).size)).toBe(1);
@@ -138,7 +141,7 @@ test("the plan's own parcel answers above a building, a markup and a promoted re
   expect(await topAt(page, pts.south)).toBe("markup:mk1");
   expect(await topAt(page, pts.north)).toBe("reference:ov1");
   expect(await page.locator("[data-parcel-tier]").count()).toBe(0);
-  expect(await lineHostZ(page)).toBeGreaterThan(await planZ(page));
+  expect(await lineBand(page)).toEqual({ host: "above" });
   const saved = await page.evaluate(() => JSON.parse((globalThis.__planyrSitesRaw||((k)=>localStorage.getItem(k)))("planarfit:sites:v1") || "{}"));
   const rec = saved["e2e-parcels-front"] || Object.values(saved)[0];
   expect(JSON.stringify(rec.els.map((e) => e.id)), "no element was reordered or rewritten").toBe(JSON.stringify(["b1"]));

@@ -350,6 +350,8 @@ export async function dragWallLayerEnd(page, host, side, el, end, feet) {
   const pos = await grips.evaluateAll((n) => n.map((g) => { const r = g.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
   const near = pos.map((p) => ({ p, d: Math.hypot(p.x - c.x, p.y - c.y) })).sort((a, b) => a.d - b.d)[0];
   if (near.d > 12) throw new Error(`no grip at the ${end} end (nearest ${Math.round(near.d)}px)`);
+  // The grip sits a few px from the selecting click: pressed at once the pair is a DOUBLE-CLICK on the piece (its panel opens), never a drag.
+  await page.waitForTimeout(700);
   const to = { x: near.p.x - sgn * uw.x * feet * PPF, y: near.p.y - sgn * uw.y * feet * PPF };
   await page.mouse.move(near.p.x, near.p.y); await page.mouse.down();
   await page.mouse.move((near.p.x + to.x) / 2, (near.p.y + to.y) / 2, { steps: 5 });

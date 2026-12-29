@@ -39,23 +39,12 @@ describe("ScheduleCenter — renders ONLY the Grid/Split/Gantt view toggle", () 
   });
 });
 
-describe("ScheduleActions — the review-count badge is always mounted, never conditional", () => {
-  it("reviewCount: 0 still renders the badge span, just visibility:hidden", () => {
-    const html = renderToStaticMarkup(createElement(ScheduleActions, { toolbar: { ...BASE, reviewCount: 0 }, post: () => {} }));
-    expect(html).toMatch(/visibility:hidden/);
-  });
-
-  it("reviewCount > 0 renders the SAME badge span, now visible, with the real count", () => {
-    const html = renderToStaticMarkup(createElement(ScheduleActions, { toolbar: { ...BASE, reviewCount: 5 }, post: () => {} }));
-    expect(html).toMatch(/visibility:visible/);
-    expect(html).toMatch(/>5</);
-  });
-
-  it("both reviewCount states mount the identical number of elements (no conditional mount/unmount)", () => {
-    const htmlZero = renderToStaticMarkup(createElement(ScheduleActions, { toolbar: { ...BASE, reviewCount: 0 }, post: () => {} }));
-    const htmlFive = renderToStaticMarkup(createElement(ScheduleActions, { toolbar: { ...BASE, reviewCount: 5 }, post: () => {} }));
-    const tagCount = (html) => (html.match(/<(button|span|div)/g) || []).length;
-    expect(tagCount(htmlZero)).toBe(tagCount(htmlFive));
+describe("ScheduleActions — Review suggested updates is PARKED (2026-12-22, docs/ROADMAP.md)", () => {
+  it("renders no review button or badge at any count, so nothing can open the review screen", () => {
+    for (const reviewCount of [0, 5]) {
+      const html = renderToStaticMarkup(createElement(ScheduleActions, { toolbar: { ...BASE, reviewCount }, post: () => {} }));
+      expect(html).not.toMatch(/Review suggested updates/);
+    }
   });
 });
 

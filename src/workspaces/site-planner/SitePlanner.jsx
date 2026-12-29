@@ -53,9 +53,9 @@ import { bootFramingRemainingMs } from "./lib/bootFramingDeadline.js";
 import { extendMergeSelection } from "./lib/parcelSelect.js";
 import { measuresUnderPoint, nextMeasureSelection, measureGrabsInterior } from "./lib/measureHit.js";
 import { nearestBoundaryEdge, constrainToEdgeAngle, edgeLockTolFt } from "./lib/edgeConstrain.js";
-import { markupsUnderPoint, nextMarkupSelection, boxCorners } from "./lib/markupPick.js";
+import { markupsUnderPoint, nextMarkupSelection, boxCorners, grabsWholeBody } from "./lib/markupPick.js";
 import { CLOUD_ARC_DEFAULT_FT, cloudScallopPath, simplifyPath, cloudMetaDefaults, cloudArcPx, cloudDefaultArcFt } from "./lib/cloudGeometry.js";
-import { EMPTY_TAP, tapTime, stepDoubleTap, pairsWithLastTap, DBLTAP_PX } from "./lib/doubleTap.js";
+import { EMPTY_TAP, tapTime, stepDoubleTap, pairsWithLastTap, DBLTAP_PX, gripPressMayPair } from "./lib/doubleTap.js";
 import { DRAG_SLOP_PX, makeDragGate, stepDragGate, dragArmed } from "./lib/dragGate.js";
 import { GESTURE_SAVE_POLL_MS, deferSaveDecision } from "./lib/gestureSave.js";
 import { isDiagArmed } from "./lib/diagArm.js";
@@ -78,7 +78,7 @@ import { syncOverlayLayers, withTileRetry, ALL_LAYERS, probeService, layerVintag
 import { buildingFloodExposure } from "./lib/buildingFloodExposure.js";
 // NEW-1 — the ONE map stacking model: filled GIS layers under the site elements, line/point
 // GIS layers over them. No mode, no shortcut, no per-layer z-order picker.
-import { PANE_AREA, PANE_LINE, PANE_AREA_LABEL, PANE_LINE_LABEL, PANE_AREA_FRONT, PANE_AREA_FRONT_LABEL, FRONT_BAND_ATTR, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, PARCEL_TIER_ATTR, PARCEL_TIER_SLOT_ATTR, PARCEL_PICK_BAND_ATTR, parcelsOnTop, lineHostZ, PANE_SNAPSHOT, PANE_SNAPSHOT_Z, AREA_BAND_ATTR } from "./lib/mapStack.js";
+import { PANE_AREA, PANE_LINE, PANE_AREA_LABEL, PANE_LINE_LABEL, PANE_AREA_FRONT, PANE_AREA_FRONT_LABEL, FRONT_BAND_ATTR, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, PARCEL_TIER_ATTR, PARCEL_TIER_SLOT_ATTR, PARCEL_PICK_BAND_ATTR, parcelsOnTop, CANVAS_Z, LINE_BAND_Z, PARCEL_PICK_Z, PANE_SNAPSHOT, PANE_SNAPSHOT_Z, AREA_BAND_ATTR } from "./lib/mapStack.js";
 import { snapshotHostedInMap, snapshotDrawnInCanvas, snapshotBounds } from "./lib/aerialSnapshot.js"; // NEW-1 (2026-11-05): the pinned map snapshot is the aerial, so it is hosted UNDER the GIS fills, never over them
 import { loadRasterIdentify, makeHoverIdentify, rasterIdentifyNow } from "./lib/rasterIdentifyLazy.js";
 import GisIdentifyCard from "./components/GisIdentifyCard.jsx";
@@ -104,6 +104,7 @@ import { overscanPx, keepBufferFor, retinaForZoom, tileWeight, tileCacheLimit } 
 import { preserveTilesAcrossSetView, announceSetView, boundTileCache, releaseLayer, throttleTilePruning, paceTileLoads, armBlankTileHeal } from "./lib/tileLifecycle.js";
 import { buildGhost } from "./lib/ghostSnapshot.js";
 import { cullRectFor, cullToView, shouldCull } from "./lib/viewCull.js";
+import { withBumpHosts } from "./lib/buildingOutline.js";
 /* NEW-1 — the View menu's content-visibility model. Applied ONLY at the five draw-set seams,
  * beside `cullToView`, because "drawn ≠ exists" is a rule this codebase already relies on and
  * hiding is that same rule with a different predicate. Read that module's header before adding a
@@ -147,6 +148,7 @@ import RegradeBanner from "./components/RegradeBanner.jsx";
 import View3dMount from "./components/View3dMount.jsx";   // NEW-1 (2026-11-11): the 3D viewer's three.js-free door (loading / failure screens, event seal)
 import View3dButton from "./components/View3dButton.jsx";   // NEW-2 (2026-11-11): the map's "3D" button — three-free, rendered only while `grOn`
 import ViewMenu from "./components/ViewMenu.jsx";
+import { topRowChipBox } from "./lib/topRowChip.js"; // one height for 3D · View · Imagery & Layers
 // NEW-4 (B366389 ×2) — the plan menu's icons, in the route-local stroke idiom. See components/icons.jsx.
 import { LockGlyph, LockCue } from "../../shared/ui/LockToggle.jsx";
 import { propsPanelTitle } from "./lib/propsPanelTitle.js";
@@ -249,8 +251,11 @@ import { RailSplit, RailHeading } from "./components/RailSplit.jsx";
 import { roadPill, roadDrawSpec, roadDrawLabel, parkingPill, buildingPill, fmtStall, RAIL } from "./lib/toolRailModel.js";
 import { usePalette } from "../../shared/theme/ThemeProvider.jsx";
 import { NUM_FONT, TABULAR_NUMS } from "../../shared/theme/typography.js";
-import { pickInMarquee, hasSelMod, nextSelection } from "../../shared/markup/selection.js";
+import { hasSelMod, nextSelection } from "../../shared/markup/selection.js";
+import { selectableRefs, movableSet, elHeld, calloutBoxBounds, GROUP_HELD_MSG } from "./lib/planSelection.js";
 import SelectionChrome from "../../shared/markup/SelectionChrome.jsx";
+import SelectionHighlight from "./components/SelectionHighlight.jsx";
+import { selectionCountText, NO_REFS } from "./lib/selectionHighlight.js";
 import { addCalloutLeader, removeCalloutLeader } from "../../shared/markup/markupModel.js";
 import { bestMeasurer } from "../../shared/markup/textWrap.js"; // B548818 — measured text width, never a char-count guess
  // B548819 — ONE name for the cross-band command
@@ -284,7 +289,7 @@ import ParcelStylePanel from "./components/ParcelStylePanel.jsx";
 import { byZAsc, nextZ, sortByZ, Z_GAP, withMissingZ } from "./lib/zOrder.js";
 import { liftTrailersOverRoads, arrangeRuleNote } from "./lib/trailerOverRoads.js";
 import { reorderByZ, arrangeFlags, arrangeAcrossBands, arrangeBandFlags, calloutAtAbsoluteFront, calloutFrontForceZ } from "./lib/arrange.js";
-import { commonStyleState, selectionRingFeet } from "./lib/multiStyle.js";
+import { commonStyleState } from "./lib/multiStyle.js";
 import { bufferPolyline, ringsOverlap, offsetPolyline } from "./lib/metesAndBounds.js";
 // The deed workflow (parser + parcel-alignment solver) is loaded on demand — nothing on the boot
 // path may static-import deedParse.js / deedAlign.js. See lib/deedLazy.js.
@@ -358,11 +363,14 @@ import { TAPER_MAX_FT } from "./lib/roadTaper.js";
 import { roundaboutDiameterFor, roundaboutBandFor, normalizeRoundaboutD, ROUNDABOUT_MIN_D, ROUNDABOUT_MAX_D } from "./lib/roundabout.js";
 import { dashZoom, insetRingVisible } from "./lib/lineZoom.js";
 import { inactiveParcelStroke } from "./lib/inactiveParcelLine.js";
-import { labelHaloStyle } from "./lib/labelHalo.js";
+import { labelHaloStyle, haloEm } from "./lib/labelHalo.js";
 import { trailerLabelHalo, trailerRowPaint } from "./lib/trailerLabelHalo.js";
+import { buildingLabelSpec, buildingLabelPaint, rotatedExtent, isDarkGround } from "./lib/buildingLabel.js";
+import BuildingLabel from "./components/BuildingLabel.jsx";
 import { roadClassesOf, roadClassOf, classMinRadius, classDefaultRadius, classReturnRadius, DEFAULT_ROAD_CLASS } from "./lib/roadClasses.js";
 import { curveRuleOf, fenceRoadVertex, fenceDraftPoint, removeHoldsCurves, holdCurveVtx } from "./lib/roadCurveHold.js";
 import { roadHandlePoints, roadHandlePoint, cornerForHandle } from "./lib/roadHandlePoints.js";
+import { parkSetbackFor, ownParkSetback, withParkSetback } from "./lib/parkingRoadTrim.js";
 import { islandSpec, islandAreaOf, islandCountOf, ISLAND_KIND_DEFAULT } from "./lib/parkingIslands.js";
 import { SQFT_PER_ACRE, rot2, elCorners, polyArea, ringOf, carStalls, trailerStalls, estStalls, estTrailers, CURB, CURB_6, CURB_12, curbWidthOf, isCenterlineRoad, roadCurbWidth, roadDefaultRadius, roadDenseCenterline, roadStripRing, roadStripArea, roadJunctionVerticesOf, roundaboutsForSite } from "./lib/siteGeometry.js";
 import { siteMetrics } from "./lib/siteMetrics.js";
@@ -372,7 +380,7 @@ import { makeXSection, xsectionFromRoad, hasXSection, curbToCurbWidth, pavedWidt
 import { rowSideMinFt, rowSideCompass, signedOffsetFrom } from "./lib/roadRowBand.js";
 import { AREA_FONT_PX } from "./lib/easementLabelPlacement.js";
 import { resolveEasementLabel, pullOf, withPull, withoutPull, snapLabelAngle, normDeg } from "./lib/easementLabelPull.js";
-import { layoutLabels, buildingLabelLines, dimCalloutVisible, detailLabelVisible, pondParamLabelVisible, pondParamFontPx, suppressedDimIds, dimFontScale, dimFontPx, boxOf, DIM_CALLOUT_MIN_PPF, featureNameLabelVisible, featureNameFontPx, featureExtentFt } from "./lib/labelLayout.js";
+import { layoutLabels, dimCalloutVisible, detailLabelVisible, pondParamLabelVisible, pondParamFontPx, suppressedDimIds, dimFontScale, dimFontPx, boxOf, DIM_CALLOUT_MIN_PPF, featureNameLabelVisible, featureNameFontPx, featureExtentFt } from "./lib/labelLayout.js";
 import { inlineLines } from "./lib/labelFitLadder.js";
 import { ffeLineText, buildingFfeFt } from "./lib/buildingFfeLabel.js";
 import { layoutBuildingButtons, buildingButtonWalls, RAMP_BTN_R, HOVER_BUTTON_REACH_PX, ROTATE_GRIP_OFFSET_PX } from "./lib/buildingButtons.js";
@@ -388,7 +396,8 @@ import { usePlannerDiagnostics } from "./lib/usePlannerDiagnostics.js";
 import { useVersionHistory } from "./lib/useVersionHistory.js";
 import { wallClickPatch, loadingTypeLabel, strandedBumpIds } from "./lib/loadingWalls.js";
 import { dockLayerTitleWord, dockLayerName, dockRemovalPlan, autoField, slopeBandNotice, lengthIsFull } from "./lib/dockLayerPanel.js";
-import { pavingCarveOf } from "./lib/pavingCarve.js";
+import { pavingCarveOf, pavingOutlineOf } from "./lib/pavingCarve.js";
+import { allTurns, turnConflicts, endIsOpen, defaultTurn, turnAtPoint, clampTurnD, isTruckCourt, turnsOf, courtFrame, turnGeometry, courtTurnArea, turnMoveDotDy, TURN_HANDLES_MIN_PX, TURN_CLEAR_FT } from "./lib/truckTurn.js";
 import { wallRowPlan, KIND_LABEL, clampTrailerRows, trailerSpec, applyZonePatch, trailerPatchRows, trailerPatchRowDepth, trailerPatchAisle, zdAfterRowDepth, bumpEnds, areaWithBumps, planDockPieceRemoval, applyDockPieceRemoval, planTrailerRowAdd, inheritExtentFields } from "./lib/wallRows.js";
 import { computeBuildingGrid, resolveGridSettings } from "./lib/buildingGrid.js";
 import { convertBuildingToPolygon, dockLineAt, dockEdgeLine, projectOntoLine, frameBBox, translateDockLines } from "./lib/footprintEdit.js";
@@ -540,7 +549,7 @@ import { MultiPropsInspector } from "./components/MultiPropsInspector.jsx";
 import { selectionKinds, fieldsFor, applyBulk, stallTotals } from "./lib/multiProps.js";
 import { BuildingInspectorHeader, RoadInspectorHeader } from "./components/InspectorHeaders.jsx";
 import { TrailerPanel } from "./components/TrailerPanel.jsx";
-import { CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, connectNote, connectSpec, newLotConnect } from "./lib/parkingConnect.js";
+import { connectNote, connectOffer, connectSpec, newLotConnect, withCrossAisles } from "./lib/parkingConnect.js";
 import { CarParkingPanel } from "./components/CarParkingPanel.jsx";
 import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trailerStallDepthOf } from "./lib/trailerPanel.js";
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
@@ -554,11 +563,11 @@ import { DeedInspector } from "./components/DeedInspector.jsx";
 import { courseLabelLayout, nameAnchor, nameShown } from "./lib/deedCourses.js";
 import { CURB_STROKE_MIN_PX, INLINE_LABEL_SPACING, centroid, dist, inlineLabelEls, labelPlaceOf, ringMinSpanFt, ringSpanFt } from "./lib/planRenderHelpers.jsx";
 import { NumInput } from "./components/NumInput.jsx";
-import { ElNode, ElDimNode, DockMarksNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
+import { ElNode, ElDimNode, DockMarksNode, TruckTurnNode, dimSlideFor, dockDoorRun, rampDoorRunOf, rampSpansOnSide, resolveElNeighbors } from "./components/elementRender.jsx";
 import { bandSetter } from "./lib/bandSetter.js";
 import { FM_FILL_TYPES, ringHash, mitigationForFootprint, pondFloodFacts } from "./lib/floodFootprintMemo.js";
 import { cleanText, GEO_REG_EFFECT, GEO_REG_DEPS, ZERO_REG_SHIFT, PANEL_SHIFT_EFFECT, PANEL_SHIFT_DEPS, LEFT_PANEL_SURFACE, MONO_FONT, POND_ADD_MIN_SF, FEAT_BTN_MIN_PX, PARCEL_CLICK_SLOP_PX, PARCEL_CLICK_MS, CANVAS_IDENTIFY_SLOP_PX, DRAIN_AUTO_IDLE_TIMEOUT_MS, FT_PER_DEG_MIN, BOOT_FRAMING_RETRY_MS, TOOLS, DRAW_TYPES, MARKUP_TOOLS, MEASURE_MODES, roadWidthPresets, DEFAULT_ROAD_WIDTH, MEASURE_HINTS, measureModeLabel, MAX_DIM, detachClone, MOD_LABEL, journalSid, MK_DEFAULT, MK_CLOUD_DEFAULT, COLOR_SEED, dashArray, SEL_BLUE, SEL_HANDLE_FILL, SEL_OUTLINE_GAP_PX, SEL_OUTLINE_W, strokeZoom, snap45, labelInk, resizeCursor, edgeSnapCenter, polySelfIntersects, measPts, measMode, MK_VERTEX_KINDS, MK_BOX_KINDS, NEUTRAL_MARKUP_KINDS, MK_HIT_PX, CALLOUT_BORDER_BAND_PX, mkPts, setMkPts, mkMinPts, projToSeg, pathLen, ROW6, ROW4, INK_HALO, EASE_LABEL_BASE_PX, ENCUMBER_LABEL_BASE_PX, PARCEL_FILL_DEFAULT, easementInsetOpts, expandPolygon, nearestOnSeg, ROAD_CONNECT_MAX_FT, ROAD_FIX_MAX_NUDGE_FT, ROAD_FIX_MAX_EXTEND_FT, ROAD_FLAG_LABEL_PPF, roadCenterlineLength, shiftEl, roadRadiusStatus, uid, ensureIdAbove, loadSnapPref, saveSnapPref, DEFAULT_SETTINGS, hexA } from "./lib/plannerConstants.js";
-import { Section, ROAD_GUTTER_W, ROAD_SELECT_STYLE, Field, PairedField, PairedFieldHead, DockLayerPanel, PercentField, AisleSideCard, StdSubLabel, RotationField, withoutStyleOverrides, LoadingWallPicker, InspectorMoreMenu, LineSample } from "./components/PropFields.jsx";
+import { Section, ROAD_GUTTER_W, ROAD_SELECT_STYLE, Field, PairedField, PairedFieldHead, DockLayerPanel, TruckTurnFields, PercentField, AisleSideCard, StdSubLabel, RotationField, withoutStyleOverrides, LoadingWallPicker, InspectorMoreMenu, LineSample } from "./components/PropFields.jsx";
 import { WallRows, PadElevRow } from "./components/WallRows.jsx";
 import { HatchPatternDef, ToolIcon, RailIcon } from "./components/PlannerIcons.jsx";
 import { NO_AUTOFILL } from "../../shared/ui/noAutofill.js";
@@ -681,7 +690,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const [exportMenu, setExportMenu] = useState(false);   // Export ▾ dropdown open
   // B2671311 (G2) — the print/compose state cells, phase 1 of the two-phase hook in lib/usePrintCompose.js (handlers + effects: phase 2, further down).
   const {
-    printMode, setPrintMode, printFrame, setPrintFrame, printPaper, setPrintPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, setPrintMapLayers, exportingPDF, setExportingPDF, composeMode, setComposeMode, printScale, setPrintScale, fitWarning, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, composeBoxIn, setComposeBoxIn, composePreviewUrl, setComposePreviewUrl, composePreviewLoading, setComposePreviewLoading, composeDownloading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef,
+    printMode, setPrintMode, printMemoRestored, setPrintMemoRestored, printFrame, setPrintFrame, printPaper, setPrintPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, setPrintMapLayers, exportingPDF, setExportingPDF, composeMode, setComposeMode, printScale, setPrintScale, fitWarning, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, composeBoxIn, setComposeBoxIn, composePreviewUrl, setComposePreviewUrl, composePreviewLoading, setComposePreviewLoading, composeDownloading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef,
   } = usePrintState();
   const [planMenu, setPlanMenu] = useState(false);       // header Plan ▾ dropdown open
   /* B1469872 — this project's own "Recently deleted" plans: siblings soft-deleted from THIS group
@@ -912,6 +921,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // `leftPanel`, which is not in that listener's dep list.
   const inspectorShowingRef = useRef(false);
   const multiRef = useRef(multi); multiRef.current = multi;
+  // Truck turnaround (lib/truckTurn.js) last pressed on the canvas, { id, idx } — Delete / Backspace then removes THAT turn, not its court
+  // (owner 2026-12-22: "I don't have a way to delete the truck turn once I add it"). Set by the canvas capture press; cleared when the
+  // selection leaves the court.
+  const selTurnRef = useRef(null);
+  if (selTurnRef.current && (sel?.kind !== "el" || sel.id !== selTurnRef.current.id)) selTurnRef.current = null;
   /* NEW-1 — THE KEYBOARD LATCH: has the user's last pointer press / focus move landed on the
    * drawing, or on chrome? `document.activeElement` cannot answer this — <body> is where focus
    * goes after ANY dismissal (a committed field, an Escape, a click on inert panel background),
@@ -940,7 +954,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // gives {A,B}, not just {B}. Only the multi-movable kinds (el/markup/measure) seed in; an
   // index-keyed measure `sel` is converted to its id-keyed multi ref so it actually participates. (B569)
   const seedMulti = (s) => {
-    if (s.length || !sel || !["el", "markup", "measure"].includes(sel.kind)) return s;
+    if (s.length || !sel || !["el", "markup", "measure", "callout"].includes(sel.kind)) return s;
     if (sel.kind === "measure") { const m = measures[sel.i]; return m ? [{ kind: "measure", id: m.id }] : s; }
     return [sel];
   };
@@ -1801,6 +1815,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * same reason — a pane inside the backdrop map can never clear the SVG. Same two mirrored transforms. */
   const geoPickWrapRef = useRef(null);
   const geoPickPaneRef = useRef(null);
+  /* Which host holds the LINE panes: the map-top host, or the in-SVG parcel host while the Parcels tool is up — over the
+   * elements either way, under the parcels only in the second (mapStack, PARCELS IN FRONT #3). Moving a pane's element keeps
+   * its layers and pixels; nothing is rebuilt or re-fetched. */
+  const parcelsFrontRef = useRef(false);
+  const placeLineBand = (map, front) => {
+    const host = (front && geoPickPaneRef.current) || geoTopPaneRef.current;
+    if (!map || !host) return;
+    for (const name of [PANE_LINE, PANE_LINE_LABEL]) { const p = map.getPane(name); if (p && p.parentNode !== host) host.appendChild(p); }
+  };
   const geoMapRef = useRef(null);
   const geoBaseRef = useRef(null);
   const geoBackfillRef = useRef(null); // coarse low-zoom layer for instant blurry coverage
@@ -1911,9 +1934,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       const areaLabelPane = map.createPane(PANE_AREA_LABEL); areaLabelPane.style.zIndex = 360; areaLabelPane.style.pointerEvents = "none";
     }
     mountBand(geoFrontPaneRef.current, PANE_AREA_FRONT, PANE_AREA_FRONT_LABEL, 380);
-    mountBand(geoTopPaneRef.current, PANE_LINE, PANE_LINE_LABEL, 400);
+    mountBand(geoTopPaneRef.current, PANE_LINE, PANE_LINE_LABEL, LINE_BAND_Z);
     if (!geoPickPaneRef.current) console.error("[planyr] the Parcels-in-front host (data-parcel-pick-band) is not mounted — the county lots on offer would draw under the plan instead");
-    mountBand(geoPickPaneRef.current, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, 380);
+    mountBand(geoPickPaneRef.current, PANE_PARCEL_PICK, PANE_PARCEL_PICK_LABEL, PARCEL_PICK_Z);
+    placeLineBand(map, parcelsFrontRef.current);
     if (paneHosts.length) {
       const mirrorPane = () => {
         const mp = map._mapPane;
@@ -2942,6 +2966,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      began at 330969 — 307 ms of main-thread queueing against a 350 ms budget — so an ordinary
      150 ms double-click measured ~450 ms and was silently discarded. Do NOT raise DBLTAP_MS to
      "fix" that; see lib/doubleTap.js. */
+  const gripPressPairsSelect = (id) => gripPressMayPair(lastTapRef.current, id); // see startResize
   const isDoubleTap = (e, id, wasSel) => {
     const r = stepDoubleTap(lastTapRef.current, { id, t: tapTime(e), x: e.clientX, y: e.clientY, wasSel });
     lastTapRef.current = r.record;
@@ -6517,6 +6542,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); if (e.shiftKey) redo(); else if (!removeLastVertex()) undo(); return; } // Bluebeam: mid-draw Ctrl-Z peels the last placed vertex; only a no-draft Ctrl-Z does a global undo (matches Doc Review / Stitcher)
       if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y")) { e.preventDefault(); redo(); return; }
+      // Ctrl+A — the whole plan. A text field never reaches this line (FIELD scope), so there it still selects that text; a
+      // dialog keeps its own; and mid-drawing or mid-drag it does nothing rather than throw the work away.
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "a" || e.key === "A")) {
+        if (t && t.closest && t.closest('[role="dialog"]')) return;
+        e.preventDefault();
+        const drawing = drag.current || draftRect || mkRect || calloutDraft || resolveDraftStepBack({ tool, splitPath, measDraft, mkPoly, draftPoly, draftElPoly, draftRoadPts, easeDraft, easeEdges });
+        if (!drawing) selectAllOnPlan();
+        return;
+      }
       // NEW-6 — Ctrl+C/X now copy WHATEVER is selected (element, markup, measurement, callout,
       // parcel, or a mixed multi-selection), not just a single element. The overlay clipboard keeps
       // its own path because a backdrop copy has to clone the raster payload, not just geometry.
@@ -6607,6 +6641,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // Delete with nothing selected never reached deleteSel at all, so it could not say so; and a
       // one-item `multi` with no `sel` DID reach it and died on the silent return inside. Now the key
       // always calls through, and deleteSel either removes something or explains why it didn't.
+      if ((e.key === "Delete" || e.key === "Backspace") && deleteSelTurnRef.current()) { e.preventDefault(); return; } // a truck turnaround picked on the canvas: remove just it
       if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSel(null, { entry: "key:delete" }); } // read live selection (refs) — not the listener's possibly-stale closure
     };
     const onKeyUp = (e) => { if (e.key === " " || e.code === "Space") { spaceRef.current = false; setSpacePan(false); } };
@@ -6704,22 +6739,16 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
     const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
     if (!dx && !dy) return;
+    // One rule with the group drag (lib/planSelection.js): a locked item is never nudged, and an all-locked
+    // selection says so instead of doing nothing (and burns no undo frame).
+    const go = movableSet(multi.length > 1 ? multi : sel ? [sel] : [], { els, markups, measures, callouts, parcels });
+    if (!go.count) { if (go.locked) flashWarn(GROUP_HELD_MSG); return; }
     pushHistory();
-    if (multi.length > 1) {
-      const elIds = new Set(); multi.filter((m) => m.kind === "el").forEach((m) => assemblyOf(m.id).forEach((x) => elIds.add(x.id)));
-      const mkIds = new Set(multi.filter((m) => m.kind === "markup").map((m) => m.id));
-      const measIds = new Set(multi.filter((m) => m.kind === "measure").map((m) => m.id));
-      const coIds = new Set(multi.filter((m) => m.kind === "callout").map((m) => m.id));   // NEW-6
-      const pcIds = new Set(multi.filter((m) => m.kind === "parcel").map((m) => m.id));    // NEW-6
-      setEls((a) => a.map((el) => elIds.has(el.id) ? shiftEl(el, dx, dy) : el));
-      setMarkups((a) => a.map((m) => mkIds.has(m.id) ? translateMarkup(m, dx, dy) : m));
-      if (measIds.size) setMeasures((a) => a.map((m) => measIds.has(m.id) ? translateMeasure(m, dx, dy) : m)); // B569
-      if (coIds.size) setCallouts((a) => a.map((c) => coIds.has(c.id) ? translateCalloutBy(c, dx, dy) : c));
-      if (pcIds.size) setParcels((a) => a.map((p) => pcIds.has(p.id) ? translateParcelBy(p, dx, dy) : p));
-    } else if (sel?.kind === "el") {
-      const ids = new Set(assemblyOf(sel.id).map((x) => x.id));
-      setEls((a) => a.map((el) => ids.has(el.id) ? shiftEl(el, dx, dy) : el));
-    }
+    if (go.els.size) setEls((a) => a.map((el) => go.els.has(el.id) ? shiftEl(el, dx, dy) : el));
+    if (go.markups.size) setMarkups((a) => a.map((m) => go.markups.has(m.id) ? translateMarkup(m, dx, dy) : m));
+    if (go.measures.size) setMeasures((a) => a.map((m) => go.measures.has(m.id) ? translateMeasure(m, dx, dy) : m)); // B569
+    if (go.callouts.size) setCallouts((a) => a.map((c) => go.callouts.has(c.id) ? translateCalloutBy(c, dx, dy) : c));
+    if (go.parcels.size) setParcels((a) => a.map((p) => go.parcels.has(p.id) ? translateParcelBy(p, dx, dy) : p));
   };
   // Translate a points element by (dx,dy). NEW-1/B872 — a reshaped building (footEdit) also carries its
   // dock-frame box (cx/cy) + pinned walls (dockLines), so copy/paste/duplicate keeps its dock frame in
@@ -6888,10 +6917,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const groupSel = () => {
     const refs = multiRef.current;
     if (refs.length < 2) return;
+    // Only elements and markups can carry a group; a text box or measurement in the set must not vanish from it silently.
+    const left = refs.filter((r) => r.kind !== "el" && r.kind !== "markup").length;
+    if (refs.length - left < 2) { flashWarn("A group needs at least two shapes. Text boxes and measurements can't be grouped."); return; }
     const gid = newGroupId();
     pushHistory();
     const elIds = new Set(refs.filter((m) => m.kind === "el").map((m) => m.id));
     const mkIds = new Set(refs.filter((m) => m.kind === "markup").map((m) => m.id));
+    if (left) flashWarn("Grouped the shapes. Text boxes and measurements can't join a group, so they stay separate.", 5000);
     setEls((a) => a.map((e) => elIds.has(e.id) ? { ...e, groupId: gid } : e));
     setMarkups((a) => a.map((m) => mkIds.has(m.id) ? { ...m, groupId: gid } : m));
     setDrillId(null); // selection stays as the new group (multi unchanged)
@@ -6951,6 +6984,25 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // switching measure tools doesn't register". While a Measure tool is armed a press is ALWAYS a point
   // (onBgDown); a measurement is picked in Select, or by right-click (`onMeasureContext`, which still
   // selects from any tool). The render's `canGrab` and this guard say the same thing.
+  // Shift / Ctrl-click adds or removes a measurement or text box, the rule elements and markups already follow (B740).
+  const toggleInMulti = (e, ref) => {
+    if (!hasSelMod(e)) return false;
+    const next = nextSelection(seedMulti(multi), ref, { toggle: true, add: false }, refEq);
+    setMulti(next);
+    const last = next.some((r) => refEq(r, ref)) ? ref : next[next.length - 1];
+    setSel(last ? measureSelRef(last) : null);
+    setDrillId(null); setSelVtx(null);
+    return true;
+  };
+  // The line and its label chip answer alike: a modifier toggles the measurement, a plain press on a member drags the set.
+  const pressMeasureInMulti = (e, i) => {
+    const m = measures[i];
+    if (!m || m.id == null) return false;
+    if (toggleInMulti(e, { kind: "measure", id: m.id })) return true;
+    if (!(multi.length > 1 && inMulti("measure", m.id))) return false;
+    startGroupMove(e, null, !!m.locked);
+    return true;
+  };
   const startMoveMeasure = (e, i) => {
     if (e.button !== 0) return;
     if (tool !== "select") return;
@@ -6967,6 +7019,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       featureDoubleAction({ kind: "measure", i: idx }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
+    if (pressMeasureInMulti(e, i)) return;
     setMulti([]); setSelVtx(null);
     setSel({ kind: "measure", i: idx });
     if (m.locked) return; // locked: select (so its Properties can open) but never drag
@@ -6996,6 +7049,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       featureDoubleAction({ kind: "measure", i }, e);   // NEW-2 — ONE decision, shared with the root dblclick
       return;
     }
+    if (pressMeasureInMulti(e, i)) return;
     setMulti([]); setSelVtx(null);
     setSel({ kind: "measure", i });
     if (m.locked) return;
@@ -7918,7 +7972,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setDrillId(null);
       return;
     }
-    if (multi.length > 1 && inMulti("markup", id)) { startGroupMove(e); return; }
+    if (multi.length > 1 && inMulti("markup", id)) { startGroupMove(e, null, !!m?.locked); return; }
     // Persistent group: a single click selects & moves the whole group as one unit
     // (unless drilled into this member to edit it in place).
     if (m && m.groupId && drillId !== id) {
@@ -7966,17 +8020,22 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   };
   // Start moving a set of items together (respecting building assemblies). Uses an
   // explicit ref list when given (a persistent group click), else the temp multi-selection.
-  const startGroupMove = (e, explicitRefs = null) => {
+  const startGroupMove = (e, explicitRefs = null, grabbedLocked = false) => {
     const refs = explicitRefs || multi;
     const fp = p2f(e.clientX, e.clientY);
-    const elIds = new Set();
-    refs.filter((m) => m.kind === "el").forEach((m) => assemblyOf(m.id).forEach((x) => elIds.add(x.id)));
-    const mkIds = new Set(refs.filter((m) => m.kind === "markup").map((m) => m.id));
-    const measIds = new Set(refs.filter((m) => m.kind === "measure").map((m) => m.id));
+    // What travels is one shared rule (lib/planSelection.js): locked items stay put. A press ON a locked member moves
+    // nothing, like a locked item dragged on its own, and says why once the pointer really travels.
+    const go = movableSet(refs, { els, markups, measures, callouts });
+    if (grabbedLocked || !go.count) {
+      drag.current = { mode: "groupHeld", ...startGate(e, { hist: false }) };
+      svgRef.current.setPointerCapture(e.pointerId);
+      return;
+    }
     const orig = {
-      els: els.filter((x) => elIds.has(x.id)).map((x) => isCenterlineRoad(x) ? { id: x.id, pts: x.pts, cx: x.cx, cy: x.cy } : x.points ? { id: x.id, points: x.points, ...(x.footEdit ? { cx: x.cx, cy: x.cy, dockLines: x.dockLines } : {}) } : { id: x.id, cx: x.cx, cy: x.cy }),
-      markups: markups.filter((m) => mkIds.has(m.id)).map((m) => ({ ...m })),
-      measures: measures.filter((m) => measIds.has(m.id)).map((m) => ({ ...m })), // B569: measurements move with the set
+      els: els.filter((x) => go.els.has(x.id)).map((x) => isCenterlineRoad(x) ? { id: x.id, pts: x.pts, cx: x.cx, cy: x.cy } : x.points ? { id: x.id, points: x.points, ...(x.footEdit ? { cx: x.cx, cy: x.cy, dockLines: x.dockLines } : {}) } : { id: x.id, cx: x.cx, cy: x.cy }),
+      markups: markups.filter((m) => go.markups.has(m.id)).map((m) => ({ ...m })),
+      measures: measures.filter((m) => go.measures.has(m.id)).map((m) => ({ ...m })), // B569: measurements move with the set
+      callouts: callouts.filter((c) => go.callouts.has(c.id)).map((c) => ({ ...c })), // text boxes and callouts too, arrow tips included
     };
     drag.current = { mode: "groupMove", fx: fp.x, fy: fp.y, orig, canceler: stateRef.current, ...startGate(e) };
     svgRef.current.setPointerCapture(e.pointerId);
@@ -8155,6 +8214,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return;
     }
     const c = callouts.find((x) => x.id === id);
+    if (part === "box") {
+      if (toggleInMulti(e, { kind: "callout", id })) return;
+      if (multi.length > 1 && inMulti("callout", id)) { startGroupMove(e, null, !!c?.locked); return; } // drag a member → move the whole selection
+    }
+    if (multi.length) setMulti([]);
     setSel({ kind: "callout", id });
     if (c && c.locked) return; // LOCKED = select-only: the press selects (so Properties/Unlock stay reachable) but never starts a drag
     const fp = p2f(e.clientX, e.clientY);
@@ -8735,6 +8799,19 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       d.ft = ft;
       return;
     }
+    if (d.mode === "turnMove" || d.mode === "turnSize") { // truck turnaround (lib/truckTurn.js): drag the circle anywhere, or a grip to size it; the paving follows
+      setEls((a) => a.map((x) => {
+        if (x.id !== d.id || !Array.isArray(x.turns) || !x.turns[d.idx]) return x;
+        const t = x.turns[d.idx];
+        const nt = d.mode === "turnMove"
+          ? turnAtPoint(x, t, { x: fp.x - d.off.x, y: fp.y - d.off.y }, a)
+          : { ...t, d: clampTurnD((() => { const dd = 2 * (Math.hypot(fp.x - d.center.x, fp.y - d.center.y) - TURN_CLEAR_FT); return snapOn ? Math.round(dd / 5) * 5 : Math.round(dd); })()) };
+        if (nt.du === t.du && nt.vw === t.vw && nt.d === t.d) return x;
+        const turns = x.turns.slice(); turns[d.idx] = nt;
+        return { ...x, turns };
+      }));
+      return;
+    }
     if (d.mode === "dimMove") { // B146/B592: slide a selected element's dimension callout along its length
       const loc = rot2(fp.x - d.start.x, fp.y - d.start.y, -d.rot); // world pointer delta → element-local frame
       // B592: only the length-axis component slides; the perpendicular (depth) component is dropped
@@ -8793,6 +8870,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (d.mode === "marquee") { d.b = fp; /* release reads this, not React state (a fast flick releases before the last render) */ setMarquee({ a: d.a, b: fp }); return; }
     if (d.mode === "groupMove") {
       const dx = fp.x - d.fx, dy = fp.y - d.fy;
+      d.moved = { dx, dy }; // the selection highlight slides by this instead of being rebuilt
       const eids = new Set(d.orig.els.map((o) => o.id)), mids = new Set(d.orig.markups.map((o) => o.id));
       setEls((a) => a.map((el) => { if (!eids.has(el.id)) return el; const o = d.orig.els.find((x) => x.id === el.id); return o.pts ? { ...el, pts: o.pts.map((p) => ({ x: p.x + dx, y: p.y + dy })), cx: o.cx + dx, cy: o.cy + dy } : o.points ? { ...el, points: o.points.map((p) => ({ x: p.x + dx, y: p.y + dy })), ...(o.cx != null ? { cx: o.cx + dx, cy: o.cy + dy } : {}), ...(o.dockLines ? { dockLines: translateDockLines(o.dockLines, dx, dy) } : {}) } : { ...el, cx: o.cx + dx, cy: o.cy + dy }; }));
       setMarkups((a) => a.map((m) => { if (!mids.has(m.id)) return m; const o = d.orig.markups.find((x) => x.id === m.id); return translateMarkup(o, dx, dy); }));
@@ -8800,8 +8878,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         const sids = new Set(d.orig.measures.map((o) => o.id));
         setMeasures((a) => a.map((m) => { if (!sids.has(m.id)) return m; const o = d.orig.measures.find((x) => x.id === m.id); return translateMeasure(o, dx, dy); }));
       }
+      if (d.orig.callouts?.length) {
+        const cids = new Map(d.orig.callouts.map((o) => [o.id, o]));
+        setCallouts((a) => a.map((c) => { const o = cids.get(c.id); return o ? translateCalloutBy(o, dx, dy) : c; }));
+      }
       return;
     }
+    if (d.mode === "groupHeld") { if (!d.told) { d.told = true; flashWarn(GROUP_HELD_MSG); } return; }
     if (d.mode === "mkDraw") {
       let b = snapPt(fp);
       if (e.shiftKey) {
@@ -9306,6 +9389,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (batch.timer) clearTimeout(batch.timer);
     batch.timer = setTimeout(() => flushToastBatch(batchKey), TOAST_BATCH_WINDOW_MS);
   };
+  // A text box as drawn, in feet: its size follows its text, so it is measured, never stored.
+  const calloutFtBox = (c) => { const { w, h } = calloutLayout(c, calloutStyle(c), view.ppf); return calloutBoxBounds(c, { w: w / view.ppf, h: h / view.ppf }); };
+  const pickable = (box = null) => selectableRefs({ els, markups, measures, callouts, parcels }, { box, hidden: hiddenGroups, bboxOf: featBBox, calloutBox: calloutFtBox });
+  // Ctrl+A: everything the box select could catch, wherever it is on the plan.
+  const selectAllOnPlan = () => {
+    const all = pickable();
+    if (tool !== "select") selectTool("select");
+    setMulti(all); setSel(all.length === 1 ? measureSelRef(all[0]) : null);
+    setDrillId(null); setSelVtx(null); setSelOverlay(null);
+    if (!all.length) flashWarn("Nothing on the plan to select yet.");
+  };
   const onUp = (e) => {
     if (e.pointerType === "touch" && touchCountRef.current >= 2) return; // pinch owns a 2-finger gesture (B555)
     // NEW-2 — a gesture that ends inside the same frame as its last move still has that move
@@ -9316,7 +9410,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const d = drag.current;
     if (d && d.mode === "marquee") {
       // Crossing/touch box-select via the shared selection model (B569/B570) — one box-test for
-      // every workspace. Covers drawn elements, markups, and measurements; parcels keep their own
+      // every workspace, and one "what can be picked" list with Ctrl+A (`pickable`). Covers drawn elements, markups, measurements and text boxes / callouts; parcels keep their own
       // merge interaction (the sanctioned divergence). featBBox returns {x0,y0,x1,y1}, a box form
       // normBox understands. A degenerate (zero-travel) marquee is treated as "clear" (empty box).
       const end = d.b ?? marquee?.b ?? d.a; // d.b is written by the last move itself; React state can lag a fast release
@@ -9327,11 +9421,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
          screen) and WRONG for hiding: dragging a box over a plan whose markups are hidden would
          hand back a selection of invisible objects, and the next Delete would take them. Hiding is
          a statement about what he is working on, so it scopes the gesture too. */
-      const picked = [
-        ...pickInMarquee(els, box, { bboxOf: featBBox, refOf: (el) => ({ kind: "el", id: el.id }), filter: (el) => !el.attachedTo && !el.dogEar && !elHidden(hiddenGroups, el) }),
-        ...(isHidden(hiddenGroups, "markups") ? [] : pickInMarquee(markups, box, { bboxOf: featBBox, refOf: (m) => ({ kind: "markup", id: m.id }) })),
-        ...(isHidden(hiddenGroups, "measures") ? [] : pickInMarquee(measures, box, { bboxOf: featBBox, refOf: (m) => ({ kind: "measure", id: m.id }) })),
-      ];
+      const picked = pickable(box);
       setMulti(picked);
       // A lone pick becomes the single `sel`; a measure must use its INDEX form (B569 — else its
       // delete/highlight/vertex-edit, all keyed on sel.i, silently no-op).
@@ -9341,7 +9431,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       try { svgRef.current.releasePointerCapture(e.pointerId); } catch (_) {}
       return;
     }
-    if (d && d.mode === "groupMove") { drag.current = null; flushElems(); try { svgRef.current.releasePointerCapture(e.pointerId); } catch (_) {} return; }
+    if (d && (d.mode === "groupMove" || d.mode === "groupHeld")) { drag.current = null; flushElems(); try { svgRef.current.releasePointerCapture(e.pointerId); } catch (_) {} return; }
     if (d && d.mode === "mkDraw" && mkRect) {
       const { a, b, kind } = mkRect;
       const minFt = 3 / view.ppf; // a deliberate ~3px drag, regardless of zoom — feet-based mins silently dropped real markups when zoomed in (B30)
@@ -9771,6 +9861,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const gestureActionRef = useRef(null);
   const notePress = (e) => {
     if (!e) return;
+    noteTurnPress(e);   // the truck turnaround this press landed on, if any (Delete then removes just it)
     const action = !!(e.target && typeof e.target.closest === "function" && e.target.closest(`[${ACTION_ATTR}]`));
     /* NEW-1 — a press DELIVERED to identity-transparent stray chrome (the hover-armed acreage badge)
      * records what the resolver finds BENEATH it, read here in the capture phase before the chrome's
@@ -11200,7 +11291,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       setDrillId(null);
       return;
     }
-    if (multi.length > 1 && inMulti("el", id)) { startGroupMove(e); return; } // drag a member → move the current selection as a unit
+    if (multi.length > 1 && inMulti("el", id)) { startGroupMove(e, null, !!el.locked); return; } // drag a member → move the current selection as a unit
     // Persistent group (B261): a single click selects & moves the WHOLE group as one
     // unit — unless we've drilled into this exact member (double-click) to edit it in place.
     if (el.groupId && drillId !== id) {
@@ -11512,6 +11603,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (tool !== "select" || e.button !== 0) return; // NEW-1 (B1253248): matches every sibling handle starter
     e.stopPropagation();
     const el = els.find((x) => x.id === id);
+    /* CHROME-NEVER-EATS-A-PRESS — a resize grip exists only once the element is selected, so on a double-click near a
+       corner or side, press 1 selects and press 2 lands on the grip press 1 just created. Forward it to the element's own
+       double-tap (the same key startMoveEl uses) so the double-click opens Properties instead of starting a resize. Only when
+       press 1 was the SELECTING press (the grip did not exist yet): a grip that was already there when press 1 landed, or a
+       grab straight after a finished double-click, is a real resize. */
+    if (el && !el.groupId && gripPressPairsSelect(id) && isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "el", id }, e); return; }
     // fixed opposite corner in world feet
     const oppLocal = rot2(-sx * el.w / 2, -sy * el.h / 2, el.rot);
     const opp = { x: el.cx + oppLocal.x, y: el.cy + oppLocal.y };
@@ -11642,6 +11739,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (tool !== "select" || e.button !== 0) return;
     e.stopPropagation();
     const el = els.find((x) => x.id === id);
+    /* CHROME-NEVER-EATS-A-PRESS — a resize grip exists only once the element is selected, so on a double-click near a
+       corner or side, press 1 selects and press 2 lands on the grip press 1 just created. Forward it to the element's own
+       double-tap (the same key startMoveEl uses) so the double-click opens Properties instead of starting a resize. Only when
+       press 1 was the SELECTING press (the grip did not exist yet): a grip that was already there when press 1 landed, or a
+       grab straight after a finished double-click, is a real resize. */
+    if (el && !el.groupId && gripPressPairsSelect(id) && isDoubleTap(e, id, true)) { featureDoubleAction({ kind: "el", id }, e); return; }
     // midpoint of the opposite edge stays fixed (world feet)
     const oppLocal = rot2(-nx * el.w / 2, -ny * el.h / 2, el.rot);
     const opp = { x: el.cx + oppLocal.x, y: el.cy + oppLocal.y };
@@ -11671,6 +11774,64 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // Drag one end of a road to a new point: the OTHER end stays put, so a single drag changes both
   // the angle AND the length (like dragging a line endpoint) — no separate rotate needed (owner
   // request). Width (el.h / travelW) is preserved.
+  /* Truck turnaround press (lib/truckTurn.js). On a court that is not yet selected it is a press on the court (select it, as the court's own
+     body does); on the selected court the circle drags ("move") or a grip sizes it ("size"). Locked courts never move. One undo per gesture (startGate). */
+  const startTurn = (e, id, idx, part) => {
+    if (tool !== "select" || e.button !== 0) return;
+    const el = els.find((x) => x.id === id);
+    if (!el) return;
+    const selected = sel?.kind === "el" && sel.id === id && multi.length <= 1;
+    if (!selected || el.locked) { startMoveEl(e, id); return; }
+    const g = turnGeometry(el, idx, els);
+    if (!g) return;
+    e.stopPropagation();
+    const fp0 = p2f(e.clientX, e.clientY);
+    drag.current = part === "size"
+      ? { mode: "turnSize", id, idx, center: g.center, ...startGate(e, { rebase: false }) }
+      : { mode: "turnMove", id, idx, off: { x: fp0.x - g.center.x, y: fp0.y - g.center.y }, ...startGate(e, { rebase: false }) };
+    svgRef.current.setPointerCapture(e.pointerId);
+  };
+  const addTurn = (court, end) => {
+    if (!isTruckCourt(court) || court.locked) return;
+    const t = defaultTurn(court, end, els);
+    pushHistory();
+    setEls((a) => a.map((x) => (x.id === court.id ? { ...x, turns: [...(Array.isArray(x.turns) ? x.turns : []), t] } : x)));
+    setSel({ kind: "el", id: court.id });
+  };
+  const removeTurn = (courtId, idx) => {
+    pushHistory();
+    setEls((a) => a.map((x) => {
+      if (x.id !== courtId || !Array.isArray(x.turns)) return x;
+      const turns = x.turns.filter((_, i) => i !== idx);
+      if (turns.length) return { ...x, turns };
+      const { turns: _gone, ...rest } = x;
+      return rest;
+    }));
+  };
+  /* The turnaround a canvas press landed on (its body, a grip, the drag dot or its "−"), else null. */
+  const turnFromTarget = (t) => {
+    const n = t && t.closest ? t.closest("[data-turn-of],[data-truck-turn]") : null;
+    if (!n) return null;
+    const [id, idx] = (n.getAttribute("data-turn-of") || n.getAttribute("data-truck-turn") || "").split(":");
+    return id && Number.isFinite(+idx) ? { id, idx: +idx } : null;
+  };
+  const noteTurnPress = (e) => { selTurnRef.current = turnFromTarget(e.target); };
+  /* Delete / Backspace on a turnaround picked on the canvas: removes the turn, keeps the court. Locked court → false (falls through, as its grips do). */
+  const deleteSelTurn = () => {
+    const t = selTurnRef.current, s = selRef.current;
+    if (!t || s?.kind !== "el" || s.id !== t.id || multiRef.current.length > 1) return false;
+    const el = (stateRef.current.els || []).find((x) => x.id === t.id);
+    if (!el || el.locked || !turnsOf(el)[t.idx]) return false;
+    removeTurn(t.id, t.idx);
+    selTurnRef.current = null;
+    return true;
+  };
+  const deleteSelTurnRef = useRef(deleteSelTurn); deleteSelTurnRef.current = deleteSelTurn;
+  const setTurnD = (courtId, idx, n) => {
+    const d = clampTurnD(n);
+    pushHistory();
+    setEls((a) => a.map((x) => (x.id === courtId && Array.isArray(x.turns) && x.turns[idx] ? { ...x, turns: x.turns.map((t, i) => (i === idx ? { ...t, d } : t)) } : x)));
+  };
   const startRoadEnd = (e, id, which) => {
     if (tool !== "select" || e.button !== 0) return;
     e.stopPropagation();
@@ -11768,7 +11929,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // NEW-1 (2026-10-22) — a right-click along a road (or any polygon element's edge) carries the clicked edge point, so the
     // menu's two top rows ("Add control point", "Add a T-intersection here") act at the exact spot. Selected or not: same answer.
     const edge = contextEdgeFor({ kind: "el", id }, e);
+    const tp = turnFromTarget(e.target);   // a right-click ON a truck turnaround: the menu leads with "Delete truck turn"
+    if (tp && tp.id === id) selTurnRef.current = tp;
     setTypeMenu({ id, x: e.clientX, y: e.clientY, w, edge });
+    if (tp && tp.id === id) setTypeMenu((m) => (m && m.id === id ? { ...m, turn: tp.idx } : m));
   };
   /* NEW-2 — the `data-feature` key of the CURRENTLY SELECTED annotation, but only while it is in
      the behind-the-plan band. Anything else returns null, so the priority rule above cannot fire
@@ -15134,12 +15298,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // NEW-1 — this plan's own copy first, then the account default ("Save for all projects"),
   // exactly the ladder `committedParcelStd`/`committedMeasureStd` already use — so promoting
   // the tier table to the account actually reaches a brand-new project, which starts with no
-  // `settings.buildingRules` of its own. `userPrefs` (the account-prefs state) isn't declared
-  // until further down this component, so this starts WITHOUT the account fallback and is
-  // reassigned right after `userPrefs` exists (search "buildingRules = normalize" below) —
-  // every actual reader of this binding only runs later, inside this render's JSX, so it
-  // always sees the reassigned, account-aware value.
-  let buildingRules = normalizeRules(settings.buildingRules);
+  // `settings.buildingRules` of its own.
+  // B1953793 — the ONE shared prefs store, not a mount-time copy: a pin/collapse made elsewhere
+  // (header switcher, Map Sites panel, another tab) is visible here and can never be reverted by us.
+  const prefsSnap = useSyncExternalStore(subscribePrefs, getPrefsSnapshot, getPrefsSnapshot);
+  const userPrefs = useMemo(() => applyPrefs(prefsSnap), [prefsSnap]);
+  const buildingRules = normalizeRules(settings.buildingRules ?? getStandardPref(userPrefs, "buildingStyle", "rules"));
   const buildingSqft = (el) => {
     const base = el.points ? polyArea(el.points) : el.w * el.h;
     const ba = els.reduce((s, x) => s + (x.attachedTo === el.id && x.dogEar ? x.w * x.h : 0), 0);
@@ -15194,6 +15358,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * Pick county lots, Draw / Split / Combine / Edit corners) the parcel geometry is the TOP of the drawing. One boolean, one
    * pure answer (mapStack.parcelsOnTop); it moves RENDER ORDER only — nothing is stored, no layer's order or lift changes. */
   const parcelsFront = parcelsOnTop({ leftPanel, floating, identifyMode, tool, mergePick, boundaryEdit });
+  parcelsFrontRef.current = parcelsFront;
+  useLayoutEffect(() => { placeLineBand(geoMapRef.current, parcelsFront); }, [parcelsFront]); // eslint-disable-line react-hooks/exhaustive-deps
   // B2671311 (G2) — the parcel-identify state cells, phase 1 of the hook in lib/useParcelIdentify.js (handlers + effect: phase 2, further down).
   const {
     identifyRes, setIdentifyRes, identAdded, setIdentAdded, outlinePhase, setOutlinePhase, addrQuery, setAddrQuery, addrBusy, setAddrBusy, identifyTok, ackRef, outlineRefused, setOutlineRefused, lotFlashRef, outlineLayersRef, identifyAddedRef,
@@ -15834,9 +16000,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
 
   /* ------------ print-frame placement + the compose screen (phase 2 of the print hook; see lib/usePrintCompose.js) ------------ */
   const {
-    printAspectRef, printAspect, refreshPrintAspect, fitFrame, enterPrintMode, overlayPrintable, mapLayersPrintable, buildingsTablePrintable, startPrintMove, startPrintResize, recomputeCompose, composeKey, composeTodayStamp, enterCompose, setPrintOrientTouched, setPrintFitToFramePageTouched, setPrintScaleTouched, exitToReposition, cancelPrint, flattenMarkupsPref, doPrint,
+    printAspectRef, printAspect, refreshPrintAspect, fitFrame, enterPrintMode, resetToAutoFrame, overlayPrintable, mapLayersPrintable, buildingsTablePrintable, startPrintMove, startPrintResize, recomputeCompose, composeKey, composeTodayStamp, enterCompose, setPrintOrientTouched, setPrintFitToFramePageTouched, setPrintScaleTouched, exitToReposition, cancelPrint, flattenMarkupsPref, doPrint,
   } = usePrintHandlers({
-    setPrintMode, printFrame, setPrintFrame, printPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, composeMode, setComposeMode, printScale, setPrintScale, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, setComposeBoxIn, setComposePreviewUrl, setComposePreviewLoading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef,
+    setPrintPaper, printMemoRestored, setPrintMemoRestored, setPrintMode, printFrame, setPrintFrame, printPaper, printOrient, setPrintOrient, printOverlay, setPrintOverlay, printMapLayers, composeMode, setComposeMode, printScale, setPrintScale, setFitWarning, printFitToFramePage, setPrintFitToFramePage, composePageOverride, setComposePageOverride, setComposeBoxIn, setComposePreviewUrl, setComposePreviewLoading, setComposeDownloading, pickedFrameRef, orientTouchedRef, composePreviewUrlRef, preCanvasDisplayRef,
     devExtent, drag, els, exportPDF, loadExportSheet, overlays, p2f, getP2fStatic: () => p2fStatic, printMetricPairs, printSeedExtent, printStormwaterBars,
     setExportMenu, setSel, setSettings, settings, sheetOverlays, showAerial, size, startGate, svgRef, withExportSheet,
   });
@@ -15895,11 +16061,21 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
 
   const drawEls = useMemo(() => {
     const vis = hiddenGroups ? els.filter((el) => !elHidden(hiddenGroups, el)) : els;
-    const culled = cullToView(vis, cullRect, { enabled: !!cullRect, keep: cullKeep });
+    const culled = withBumpHosts(cullToView(vis, cullRect, { enabled: !!cullRect, keep: cullKeep }), vis);
     // B2095120: skip an element whose `type` is not in TYPE (legacy "line" setback markers) rather than let it
     // take the whole planner down — worldToScreen(view, undefined) → "reading 'x'".
     return culled.every((el) => TYPE[el.type]) ? culled : culled.filter((el) => TYPE[el.type]);
   }, [els, cullRect, cullKeep, hiddenGroups]);
+  /* Truck turnarounds (owner 2026-12-22, round 3; lib/truckTurn.js): one item per turn on a visible court, with what it runs into. Keyed on the
+     model only (VIEW-INDEPENDENT-ONCE): a pan or zoom recomputes nothing. */
+  const turnItems = useMemo(() => allTurns(els).filter((t) => !elHidden(hiddenGroups, t.court)), [els, hiddenGroups]);
+  const turnFlags = useMemo(() => {
+    const m = new Map();
+    if (!turnItems.length) return m;
+    const active = visibleParcels(hiddenGroups, parcels).filter((pc) => pc.active !== false);
+    turnItems.forEach((t) => m.set(`${t.court.id}#${t.idx}`, turnConflicts(t.court, t.idx, els, { parcels: active, settings, pavingRingOf: pavingRing })));
+    return m;
+  }, [turnItems, els, parcels, hiddenGroups, settings]);
 
   /* ------------ grid lines ------------ */
   const gridLines = () => {
@@ -16015,6 +16191,32 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       halo: trailerLabelHalo(trailerRowPaint(el, elNeighbors.get(el.id), settings), font.fs),
     };
   };
+  // 2026-12-22 (owner pick "A · Name leads", constraint #85) — a building's label candidate: capitals name over smaller facts,
+  // one letter size for every building on the plan (lib/buildingLabel.js), painted by components/BuildingLabel.jsx.
+  const measureNameW = bestMeasurer({ weight: 700, bold: true, letterSpacing: 0.02 });
+  const buildingCand = (el, fc, area) => {
+    const poly = !!el.points;
+    // B123: attached bump-outs are folded into the square footage, with no wording about them on the plan.
+    const sf = buildingSqft(el);
+    const no = bldgNo.get(el.id);
+    const spec = buildingLabelSpec({
+      el, ppf: labelPpf, sheet: labelFrame.sheet, k: labelK, pxPerFt: rppf,
+      measure: (t, size, isName) => (isName ? measureNameW : measureSubW)(t, size),
+      text: {
+        name: no ? `Building ${no}` : "Building",
+        sqft: showAreas ? `${f0(sf)} SF` : null,                    // B121: areas off drops the area lines
+        size: poly ? (showAreas ? `${f2(area / SQFT_PER_ACRE)} AC` : null) : `${f0(el.w)}′ × ${f0(el.h)}′`,
+        clear: settings.showClearHeight ? effectiveBuildingProps(el, sf, buildingRules).clearHeight.value : null,
+        // a GRADED plan carries the FFE (typed or suggested, read live from the one grading model; null with grading off)
+        ffe: ffeLineText(buildingFfeFt(el, { grOn, autoFfe: grModel && grModel.autoFfe })),
+      },
+    });
+    const b = poly ? ringSpanFt(el.points) : rotatedExtent(el);
+    return {
+      el, lid: el.id, c: f2p(fc), bldg: spec, ...spec, importance: 1e12 + area, halfW: (b.w / 2) * rppf, halfH: (b.h / 2) * rppf,
+      noLeader: spec.far, hideOverflow: spec.far, tidyOutside: true, ...(poly ? { ring: el.points, ringOrigin: fc, ringPpf: rppf } : null),
+    };
+  };
   // B195: a trailer-parking label is sized as a FRACTION of the strip's real-world extent (feet)
   // → screen px via view.ppf, so it scales WITH the area on zoom and stays inside the strip by
   // construction. (The screen-space `fs` below is floored at ls≥0.34, so it stayed ~constant while
@@ -16065,6 +16267,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const dupKey = `${el.type}@${Math.round(fc.x / 12)},${Math.round(fc.y / 12)}`;
     if (seenLabels.has(dupKey)) continue; // same type stacked at (nearly) the same spot
     seenLabels.add(dupKey);
+    if (el.type === "building" && !el.dogEar) { labelCands.push(buildingCand(el, fc, area)); continue; }
     let lines, pondAdd = null, keepLine = null, oneLine = null, trailerInfo = null;
     if (el.type === "sidewalk" || el.type === "landscape") {
       // e.g. "5′ Sidewalk" / "15′ Buffer" / "5′ Landscape" — width only, no sf / length
@@ -16140,26 +16343,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         }
       }
     } else {
-      // NEW-1 (2026-10-30) — a GRADED plan's building label carries its FFE (typed or suggested, read live from the one grading
-      // model; null with grading off, for a bump-out and before the suggestion lands). lib/buildingFfeLabel.js.
-      const ffeText = ffeLineText(buildingFfeFt(el, { grOn, autoFfe: grModel && grModel.autoFfe }));
       const bn = bldgNo.get(el.id); // B122: a standalone building shows "Building N"
       const name = bn ? `Building ${bn}` : (TYPE[el.type]?.label || "Element").split(" / ")[0];
-      if (el.type === "building" && !poly && !el.dogEar) {
-        // B123: the building label is a 3-line stack — name / sf / dims. sf is its own line and
-        // sits high in the drop order (lib/labelLayout), so it survives zoom-out far longer than
-        // the dimensions. Bump-out area is folded into the on-plan sf; NEW-1 removed the
-        // "(incl. N bump-outs)" wording from the label (it is not shown anywhere on the canvas).
-        const bumps = els.filter((x) => x.attachedTo === el.id && x.dogEar);
-        const ba = bumps.reduce((s, b) => s + b.w * b.h, 0);
-        lines = buildingLabelLines({ name, sqft: showAreas ? `${f0(area + ba)} SF` : null, dims: `${f0(el.w)}′ × ${f0(el.h)}′`, ffe: ffeText });
-      } else if (el.type === "trailer") {
+      if (el.type === "trailer") {
         // B194: the trailer-parking label is TWO lines — "<stall depth>′ Trailer Parking" then
         // the trailer count. The stall depth is the per-stall trailer LENGTH (the depth a trailer
         // sits in), read straight off the element's own cfg (cfgOf) — NOT the overall row length,
         // and not recomputed. The old third line (overall row dims, e.g. "360′ × 50′") is dropped.
         const tc = cfgOf(el);
-        const count = poly ? estTrailers(area, tc) : (metrics.trimmedCounts && metrics.trimmedCounts.get(el.id)) ?? trailerStalls(el.w, el.h, tc).count;   // NEW-1 (2026-11-24) — a road-trimmed row counts only the trailers it keeps
+        const count = poly ? estTrailers(area, tc) : Math.max(0, ((metrics.trimmedCounts && metrics.trimmedCounts.get(el.id)) ?? trailerStalls(el.w, el.h, tc).count) - ((metrics.turnCovered && metrics.turnCovered.get(el.id)) || 0));   // NEW-1 (2026-11-24) — a road-trimmed row counts only the trailers it keeps
         // NEW-1 — the COUNT is the line a too-shallow row keeps (keepLine): a 50′ row used to lose its count
         // first and read as unlabelled beside the deeper row under it.
         // 2026-12-16 — a single row IS its own depth (trailerStallDepthOf): a row dragged to 45′ reads 45′, never a stale 50′.
@@ -16176,7 +16368,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         // (an AREA line — dropped with areas off, leaving just the name).
         if (!poly) lines.push(`${f0(el.w)}′ × ${f0(el.h)}′`);
         else if (showAreas) lines.push(`${f2(area / SQFT_PER_ACRE)} AC`);
-        if (ffeText) lines.push(ffeText); // NEW-1 (2026-10-30): an irregular building's FFE rides under its size line, same as a rectangle's
       }
     }
     // Shape's on-screen bounding half-extents (rotation-aware for rects). halfH drives the
@@ -16372,11 +16563,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   });
 
   const labelShow = layoutLabels(
-    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, oneLine: d.oneLine, strip: d.strip, noSpill: d.noSpill, hideOverflow: d.hideOverflow, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel })),
+    labelCands.map((d) => ({ id: d.lid, cx: d.c.x, cy: d.c.y, lines: d.lines, lh: d.lh, charW: d.charW, textW: d.textW, halfW: d.halfW, halfH: d.halfH, rot: d.rot, noLeader: d.noLeader, keepLine: d.keepLine, oneLine: d.oneLine, strip: d.strip, noSpill: d.noSpill, hideOverflow: d.hideOverflow, lineHs: d.lineHs, outside: d.outside, slide: d.slide, ring: d.ring, ringOrigin: d.ringOrigin, ringPpf: d.ringPpf, mustLabel: d.mustLabel, tidyOutside: d.tidyOutside })),
     // A measurement's summary chip joins the parcel badges as an immovable obstacle, so an element
     // label yields around it. B1147's fit ladder still guarantees a `mustLabel` element (a pond) an
     // outside placement, so seeding these can shorten or relocate a label but never blank one.
-    { pad: 2 * labelK, gap: 4 * labelK, obstacles: [...parcelChipBoxes, ...measureChipBoxes] },
+    { pad: 2 * labelK, gap: 4 * labelK, obstacles: [...parcelChipBoxes, ...measureChipBoxes],
+      bodies: labelCands.filter((d) => d.bldg).map((d) => ({ id: d.lid, ring: (d.el.points || elCorners(d.el)).map(f2p) })) },
   );
   // B121 (round 3): fold the red per-edge dimension callouts into the collision pool. The dimension
   // number is the lowest tier — if its screen box would overprint a committed centred name/area
@@ -16413,7 +16605,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const dimSuppressed = suppressedDimIds(dimItems, committedLabelBoxes, 2);
   // Is there aerial imagery under the labels (live tiles, or a pinned map-captured picture)? Picks
   // the label halo: reverse/dark over imagery, white on plain paper (lib/labelHalo.js).
-  const labelsOnAerial = showAerial && (basemapOn || !!mapRef);
+  // A dark-theme canvas with no imagery is a dark ground too: white letters there as well (a printed sheet is always paper).
+  const labelsOnAerial = (showAerial && (basemapOn || !!mapRef)) || (!labelFrame.sheet && isDarkGround(PAL.paper));
   /* NEW-1 (2026-12-16) — STACKED TRAILER ROWS. When back-to-back rows cannot both be named (their centres are closer
      * than a label is tall), the engine hid one and the pair read as one row with one name. Name the pair ONCE
      * instead, seated on the seam between them, with the TOTAL and "2 rows" — never a silently missing label. */
@@ -16442,6 +16635,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     const place = d.trailerInfo ? (rawPlace ? foldStack(d, rawPlace) : null) : rawPlace;
     if (!place) return null; // hidden this frame to avoid overprinting a higher-priority label
     const { lines, x, y, leader, rot } = place;
+    const bst = d.bldg ? elStyle(d.el, settings) : null;
     // Per-candidate metrics (B195: a trailer label is world-scaled, so it has its own fs/lh);
     // dls is its scale relative to the 11px base, replacing the global `ls` for the halo/lock.
     const dfs = d.fs, dlh = d.lh, dls = dfs / 11, dlsL = dls / labelK; // dlsL = label space (halos are authored there — see exportLabelScale.js)
@@ -16520,15 +16714,23 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             canvas's empty-map menu (Zoom to fit / Paste) instead of the pond's element
             menu. Route it to the same onElContext the pond body uses so the "Detention pond" section
             (Pond settings / Sizing assistant / Set purpose ▸) appears wherever you right-click a pond. */}
+        {d.bldg ? (
+          <BuildingLabel rows={d.bldg.rows} lines={lines} x={x} y={y} rot={rot} leader={leader} k={labelK}
+            paint={buildingLabelPaint({ fill: bst.fill, opacity: bst.fillOpacity ?? 1, outside: !!leader, onAerial: labelsOnAerial })}
+            lock={d.el.locked ? (lx, ly) => <LockCue x={lx} y={ly - 3 * labelK} size={12 * labelK} data-export="skip" /> : null} />
+        ) : <>
         {leader && <line x1={leader.x} y1={leader.y} x2={x} y2={top + lines.length * dlh} stroke={PAL.ink} strokeWidth={1} opacity={0.5} />}
         {!d.added && d.el.locked && <LockCue x={x} y={top - 3 * dls} size={12 * dls} data-export="skip" />}
         <text x={x} y={first} textAnchor="middle" fontSize={dfs}
           transform={rot ? `rotate(${rot} ${x} ${y})` : undefined}
           fontFamily={fam} fontVariantNumeric={TABULAR_NUMS} fill={hs.fill}
           stroke={hs.stroke} strokeWidth={hs.strokeWidth} strokeOpacity={hs.strokeOpacity} strokeLinejoin={haloOn ? "round" : undefined} paintOrder={haloOn ? "stroke" : undefined}
+          // The halo's share of its own letters, as on SCREEN: a pond/leadered halo is authored in label space (× labelK
+          // to canvas px, 1 on screen), the trailer halo already in canvas px (lib/labelHalo.js haloEm).
+          data-halo-em={haloEm(haloOn, d.trailerHalo ? hs.strokeWidth : hs.strokeWidth * labelK, dfs)}
           style={{ fontWeight: 600, letterSpacing: carto ? "0" : "0.02em" }}>
           {lines.map((t, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : dlh}>{t}</tspan>)}
-        </text>
+        </text></>}
       </g>
     );
   });
@@ -16721,6 +16923,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // on the building's on-screen footprint size (FEAT_BTN_MIN_PX) so they vanish before
   // they can cluster/spill when zoomed out.
   const featActiveId = (() => {
+    if (multi.length > 1) return null; // several things selected: the highlight and nothing to press (constraint #84)
     const id = sel?.kind === "el" ? sel.id : (tool === "select" ? hoverElId : null);
     return id && !refHidden(hiddenGroups, els, { kind: "el", id }) ? id : null; // NEW-1: a hidden element's +/− clusters never exist
   })();
@@ -16818,6 +17021,58 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         }))}
       </g>
     );
+  })();
+
+  /* Truck turnaround controls on the SELECTED truck court (owner 2026-12-22: "when you click on the truck court itself, a plus shows up kind of how
+     it does now for the building"): an amber "+" just past each OPEN end (nothing paved or built right past it, no turn there yet), and on each turn
+     its paved circle in selection blue with four size grips and a centre dot to drag it by. Chrome only (data-export="skip"). */
+  const turnHandleNodes = (() => {
+    if (tool !== "select" || editingCorners || sel?.kind !== "el" || multi.length > 1) return null;
+    const el = els.find((x) => x.id === sel.id);
+    if (!el || !isTruckCourt(el) || refHidden(hiddenGroups, els, { kind: "el", id: el.id })) return null;
+    const out = [];
+    if (!el.locked && featEditOpacity) {
+      const F = courtFrame(el, els);
+      [-1, 1].forEach((end) => {
+        if (!endIsOpen(el, end, els, settings)) return;
+        const { at } = F.frame(end);
+        const a = f2p(at(0, F.depth / 2)), b = f2p(at(10, F.depth / 2));
+        const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const pos = { x: a.x + ((b.x - a.x) / L) * (FEAT_CTRL_R + 16), y: a.y + ((b.y - a.y) / L) * (FEAT_CTRL_R + 16) };
+        out.push(<g key={`tadd${end}`} data-turn-add={end} opacity={featEditOpacity}>{glyphPlus(pos.x, pos.y, "#b45309", FEAT_CTRL_R, "Add truck turnaround", () => addTurn(el, end))}</g>);
+      });
+    }
+    turnsOf(el).forEach((_, idx) => {
+      const g = turnGeometry(el, idx, els);
+      if (!g) return;
+      const c = f2p(g.center), Rp = g.R * rppf;   // the grips sit on the paved edge; the selection outline (pavingOutlineOf) already traces it
+      if (Rp < TURN_HANDLES_MIN_PX) return;   // zoomed far out the grips, dot and "−" would pile onto one speck: show none (Delete still removes a picked turn)
+      out.push(
+        <g key={`tsel${idx}`} data-turn-handles={idx} data-turn-of={`${el.id}:${idx}`}>
+          {!el.locked && [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([ux, uy], k) => (
+            <rect key={k} data-handle="turn-size" x={c.x + ux * Rp - 5} y={c.y + uy * Rp - 5} width={10} height={10} fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
+              style={{ cursor: ux ? "ew-resize" : "ns-resize" }} onPointerDown={(e) => startTurn(e, el.id, idx, "size")}>
+              <title>Drag to size the truck turn</title>
+            </rect>
+          ))}
+          {!el.locked && (
+            <circle data-handle="turn-move" cx={c.x} cy={c.y + turnMoveDotDy(g.r * rppf)} r={6} fill={SEL_BLUE} stroke={SEL_HANDLE_FILL} strokeWidth={1.5} style={{ cursor: "move" }} onPointerDown={(e) => startTurn(e, el.id, idx, "move")}>
+              <title>Drag to move the truck turn</title>
+            </circle>
+          )}
+          {/* The red "−" (owner 2026-12-22: "I don't have a way to delete the truck turn once I add it"): the same glyph as every other
+              on-plan remove, just outside the circle on the diagonal pointing AWAY from the court, so it never sits on the label, the
+              drag dot, a grip or the court's "+". */}
+          {!el.locked && (() => {
+            const k = f2p({ x: el.cx, y: el.cy }), vx = c.x - k.x, vy = c.y - k.y;
+            const [dx, dy] = [[1, -1], [1, 1], [-1, 1], [-1, -1]].reduce((b, d) => (d[0] * vx + d[1] * vy > b[0] * vx + b[1] * vy ? d : b));
+            const off = (Rp + FEAT_CTRL_R + 3) * Math.SQRT1_2;
+            return <g data-turn-minus={idx} opacity={featEditOpacity}>{glyphMinus(c.x + dx * off, c.y + dy * off, FEAT_CTRL_R, "Remove this truck turn", () => { removeTurn(el.id, idx); selTurnRef.current = null; })}</g>;
+          })()}
+        </g>,
+      );
+    });
+    return out.length ? <g data-export="skip" data-testid="truck-turn-controls">{out}</g> : null;
   })();
 
   /* NEW-1 (deliberate remainder of B1625728) — the FREESTANDING twin of addSideParkPieceBeyond:
@@ -16919,6 +17174,10 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       return side ? repackFlushBeyond(relayoutWallKids(next, host), host, side) : next;
     });
   };
+  // A lot's own setback from the roads beside it (lib/parkingRoadTrim.js); null = follow the plan's number. A SPLIT lot is one lot, so every row of it is written.
+  const lotIdsOf = (el) => { const J = joinSplitFields(els, settings), run = J.runs.get(J.fieldOf.get(el.id)); return new Set(run ? run.members.map((m) => m.id) : [el.id]); };
+  const setParkSetback = (el, ft) => { pushHistory(); const ids = lotIdsOf(el); setEls((a) => withParkSetback(a, ids, ft)); };
+  const setbackProps = (el) => ({ value: parkSetbackFor(el, settings), standard: parkSetbackFor(null, settings), own: ownParkSetback(el) != null, onCommit: (n) => setParkSetback(el, n), onStandard: () => setParkSetback(el, null) });
   // Per-element curb width (NEW-3): default 6" (0.5′) or a heavier 12" (1.0′) curb
   // for trailer-tire/dolly abuse. The property lives globally on any band; only
   // trailer parking surfaces the control for now.
@@ -17095,6 +17354,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       );
     }
     const corners = elCorners(el).map(f2p);
+    const traced = pavingOutlineOf(el, els);
     const signs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     const topMid = f2p({ x: el.cx + rot2(0, -el.h / 2, el.rot).x, y: el.cy + rot2(0, -el.h / 2, el.rot).y });
     const cpx = f2p({ x: el.cx, y: el.cy });
@@ -17117,15 +17377,18 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         {/* side grips: drag one edge to expand/shrink that side (opposite side stays put) */}
         {[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([nx, ny], i) => {
           const o = rot2(nx * el.w / 2, ny * el.h / 2, el.rot);
-          const m = f2p({ x: el.cx + o.x, y: el.cy + o.y });
+          // constraint #69: on a side partly under a bump-out the grip rides the part that still shows
+          const m = f2p(traced?.edgeMid(nx, ny) || { x: el.cx + o.x, y: el.cy + o.y }), edge = f2p({ x: el.cx + o.x, y: el.cy + o.y });
           return (
             <rect key={`edge${i}`} x={m.x - 4.5} y={m.y - 4.5} width={9} height={9} rx={2}
               data-handle="edge" data-edge={`${nx},${ny}`}
               fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
-              style={{ cursor: resizeCursor(m.x - cpx.x, m.y - cpx.y) }}
+              style={{ cursor: resizeCursor(edge.x - cpx.x, edge.y - cpx.y) }}
               onPointerDown={(e) => startEdgeResize(e, el.id, nx, ny)} />
           );
         })}
+        {/* the points where the outline turns around a bump-out: marks, not grips (the bump-out owns that corner) */}
+        {traced?.turns.map((p, i) => { const c = f2p(p); return <circle key={`turn${i}`} data-sel-turn="1" cx={c.x} cy={c.y} r={3.5} fill={SEL_BLUE} stroke={SEL_HANDLE_FILL} strokeWidth={1} pointerEvents="none" />; })}
       </g>
     );
   })();
@@ -17322,33 +17585,23 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     return <g>{decimatedHandles(el.points, on).map((h) => vtxRect(`epv${h.i}`, { x: h.x, y: h.y }, on(h.i), "move", (e) => startElVertex(e, el.id, h.i)))}</g>;
   })();
 
-  // B619 — the ONE thin blue selection outline for a selected element (never recolors the element
-  // itself). Covers rect (rotated corners), polygon (its ring), AND locked elements — the single
-  // place the outline lives, so it can't double up with handleNodes/elPolyHandles. Roads are linear
-  // (a bounding box around a line is wrong, per the owner rule) → grips only, no outline here. Never
-  // exported (data-export="skip").
+  // B619 — the blue line of ONE selected element, through the very corners its drag points sit on. The tint and the white
+  // edge under it are SelectionHighlight's (constraint #84), which also draws the whole outline for what this skips: a road
+  // (its real pavement edge) and a locked element (grey dashes). Never exported (data-export="skip").
   const elSelOutline = (() => {
-    if (selHiddenNow || sel?.kind !== "el" || tool !== "select" || multi.length > 1) return null; // B740: multi uses per-member outlines
+    if (selHiddenNow || sel?.kind !== "el" || tool !== "select" || multi.length > 1) return null; // B740: multi is one merged highlight
     const el = els.find((x) => x.id === sel.id);
-    if (!el) return null;
-    if (isCenterlineRoad(el) || el.type === "road") {
-      // A road is linear (a bounding box around a line is wrong). An UNLOCKED road's grips
-      // (handleNodes) carry the selection; a LOCKED road has no grips, so draw a soft blue halo
-      // ALONG its geometry so a locked selected road doesn't look identical to an unselected one.
-      if (!el.locked) return null;
-      if (isCenterlineRoad(el)) {
-        const pts = (el.pts || []).map(f2p);
-        if (pts.length < 2) return null;
-        return <polyline data-export="skip" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={2} strokeOpacity={0.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />;
-      }
-      const rc = elCorners(el).map(f2p);
-      return <polygon data-export="skip" data-sel-outline="el" points={rc.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
-    }
+    if (!el || isCenterlineRoad(el) || elHeld(el, new Map(els.map((x) => [x.id, x])))) return null;
     /* B2671407 (owner, 2026-12-16: "we can just use the boundary of the truck court … as opposed to creating a
        new outer rectangle") — a selected SITE ELEMENT is outlined ON ITS OWN BOUNDARY, through the very corners its
        grips sit on, so the outline and the grips read as one shape. The B848720 outward gap made a second rectangle
        a few pixels outside the element with the grips hanging inside it; it stays for MARKUPS only (markupHandles),
-       whose user-coloured outline it was made for. A multi-selection already hugs the footprint (selectionRingFeet). */
+       whose user-coloured outline it was made for. */
+    // 2026-12-22 — paving that reaches over a bump-out is traced AROUND it, the shape its fill really has (lib/pavingCarve.js).
+    const traced = pavingOutlineOf(el, els);
+    if (traced) {
+      return <g data-export="skip">{traced.rings.map((ring, i) => <polygon key={i} data-sel-outline="el" points={ring.map((q) => { const p = f2p(q); return `${p.x},${p.y}`; }).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />)}</g>;
+    }
     const pts = el.points ? el.points.map(f2p) : elCorners(el).map(f2p);
     if (!pts || pts.length < 2) return null;
     return <polygon data-export="skip" data-sel-outline="el" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
@@ -19818,6 +20071,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     patch: (el, patch) => setEls((a) => a.map((x) => (x.id === el.id ? { ...x, ...patch } : x))),
     setRoadTravel: (el, v) => setRoadTravel(el, v),
     setParkCfg: (el, patch) => setParkCfg(el, patch),
+    setParkSetback: (el, v) => setParkSetback(el, v),
     setTrailerSpec: (id, key, v) => setTrailerSpec(id, key, v),
     setTrailerShape: (el, change) => setTrailerShape(el, change),
     toggleLabel: (id) => toggleElLabel(id),
@@ -19838,13 +20092,6 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
    * The account layer is a real cross-machine store (public.profiles.prefs, own-row RLS — see
    * lib/userPrefs.js). Signed out, the "All" scope falls back to a machine-local mirror and SAYS
    * so rather than passing a per-computer value off as a cross-machine default. */
-  // B1953793 — the ONE shared prefs store, not a mount-time copy: a pin/collapse made elsewhere
-  // (header switcher, Map Sites panel, another tab) is visible here and can never be reverted by us.
-  const prefsSnap = useSyncExternalStore(subscribePrefs, getPrefsSnapshot, getPrefsSnapshot);
-  const userPrefs = useMemo(() => applyPrefs(prefsSnap), [prefsSnap]);
-  // NEW-1 — now that `userPrefs` exists, fold the account default into `buildingRules`
-  // (declared far above, before this state existed). See that declaration's own comment.
-  buildingRules = normalizeRules(settings.buildingRules ?? getStandardPref(userPrefs, "buildingStyle", "rules"));
   const [prefsSource, setPrefsSource] = useState("local"); // "cloud" once the account row loads
   useEffect(() => {
     let live = true;
@@ -20843,7 +21090,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
      a DOM event, which cannot be dispatched between a commit and its layout effects. */
   const elHandlersRef = useRef({});
   useLayoutEffect(() => {
-    elHandlersRef.current = { startMoveEl, onElDouble, startDimMove, onDimNumberDown, onElContext };
+    elHandlersRef.current = { startMoveEl, onElDouble, startDimMove, onDimNumberDown, onElContext, startTurn };
   });
   const elHandlers = useMemo(() => ({
     startMoveEl: (e, id) => elHandlersRef.current.startMoveEl?.(e, id),
@@ -20851,6 +21098,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     startDimMove: (e, id) => elHandlersRef.current.startDimMove?.(e, id),
     onDimNumberDown: (e, id) => elHandlersRef.current.onDimNumberDown?.(e, id),
     onElContext: (e, id) => elHandlersRef.current.onElContext?.(e, id),
+    startTurn: (e, id, idx, part) => elHandlersRef.current.startTurn?.(e, id, idx, part),
   }), []);
   // NEW-1 — "I should be able to hide all markups", the owner's second named group.
   const drawMarkupsZ = useMemo(() => {
@@ -21063,6 +21311,37 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     /* the body is lib/roadNetBuild.js `roadNetSteps` (round 5, B2233521) — the SAME steps the plan-open warm-up drives in slices; hidden roads are filtered THERE (`elHidden(hiddenGroups, x)`) */
     return driveSteps(roadNetSteps({ els, settings, hiddenGroups, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts }));
   }, [els, settings, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts, hiddenGroups]);
+  /* Constraint #84 — what the selection highlight is drawn from. One thing selected counts too, but a lot keeps its own chrome,
+   * and a text box being typed in keeps its editor clear. Nothing hidden is ever highlighted. */
+  const selHighlightRefs = useMemo(() => {
+    if (multi.length > 1) return multi.filter((m) => !refHidden(hiddenGroups, els, m));
+    if (!sel || tool !== "select" || sel.kind === "parcel" || refHidden(hiddenGroups, els, sel)) return NO_REFS;
+    const id = sel.kind === "measure" ? measures[sel.i]?.id : sel.id;
+    return id == null || (sel.kind === "callout" && editCallout?.id === id) ? NO_REFS : [{ kind: sel.kind, id }];
+  }, [multi, sel, tool, hiddenGroups, els, measures, editCallout?.id]);
+  const selModel = useMemo(() => ({ els, markups, measures, callouts, parcels, settings }), [els, markups, measures, callouts, parcels, settings]);
+  const selRoadCtx = useMemo(() => ({ roadNet, sharpFor, trimFor: roundTrim }), [roadNet, sharpFor, roundTrim]);
+  const selElHidden = useCallback((e) => elHidden(hiddenGroups, e), [hiddenGroups]);
+  // Text boxes paint above everything, so their half of the highlight does too.
+  const selHighlightParts = useMemo(() => {
+    const text = selHighlightRefs.filter((r) => r.kind === "callout");
+    return { text, plan: text.length ? selHighlightRefs.filter((r) => r.kind !== "callout") : selHighlightRefs };
+  }, [selHighlightRefs]);
+  // Each selected measurement's number, as drawn: centre in feet, size on screen, so its highlight takes the number in.
+  const selMeasureTags = () => {
+    const ids = new Set(selHighlightRefs.filter((r) => r.kind === "measure").map((r) => r.id)), o = f2p({ x: 0, y: 0 }), out = new Map();
+    if (ids.size) for (const d of measureChipDraw.values()) if (ids.has(d.m.id)) out.set(d.m.id, { x: (d.c.x - o.x) / rppf, y: (d.c.y - o.y) / rppf, w: d.boxW, h: d.boxH });
+    return out;
+  };
+  const selHighlight = (part) => {
+    if (!selHighlightParts[part].length) return null;
+    const o = f2p({ x: 0, y: 0 });
+    return (
+      <SelectionHighlight refs={selHighlightParts[part]} alone={multi.length < 2} model={selModel} roadCtx={selRoadCtx} isHidden={selElHidden}
+        ppf={rppf} ox={o.x} oy={o.y} tags={part === "plan" ? selMeasureTags() : null}
+        drag={drag.current?.mode === "groupMove" ? drag.current.moved || null : null} ownLine={!!elSelOutline} />
+    );
+  };
   // Total car / trailer stalls across the selected fields, via the same counters the single panel and the on-plan label use.
   const multiStalls = multiKinds && multiKinds.members.length > 1 ? stallTotals(multiKinds.members, {
     carCount: (el) => {
@@ -21073,7 +21352,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     trailerCount: (el) => {
       const tc = cfgOf(el);
       if (el.points) { const a = polyArea(el.points); return { count: estTrailers(a, tc), est: true, area: a, rows: null }; }
-      return { count: ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || trailerStalls(el.w, el.h, tc)).count, area: el.w * el.h, rows: trailerShape(el, tc, Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60).rows };
+      return { count: Math.max(0, ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || trailerStalls(el.w, el.h, tc)).count - ((metrics.turnCovered && metrics.turnCovered.get(el.id)) || 0)), area: el.w * el.h, rows: trailerShape(el, tc, Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60).rows };
     },
   }) : null;
   const multiStallsShown = !!(multiStalls && (multiStalls.car || multiStalls.trailer));
@@ -21526,7 +21805,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       {/* NEW-EASE-STYLE — encumbrance shares the easement appearance model
                           (fill/stroke/fillOpacity/hatch, editable in Properties); see
                           easements.js's encumbranceStyle/ENCUMBRANCE_DEFAULT header. */}
-                      <polygon data-testid={m.except ? "deed-except" : "deed-boundary"} points={ring} fill={`url(#${encumbrancePatternId(m)})`} stroke={gapSeg ? "none" : stroke} strokeWidth={strokeZoom(sw, zk)} strokeDasharray={da} pointerEvents="all" />
+                      <polygon data-testid={m.except ? "deed-except" : "deed-boundary"} points={ring} fill={`url(#${encumbrancePatternId(m)})`} stroke={gapSeg ? "none" : stroke} strokeWidth={strokeZoom(sw, zk)} strokeDasharray={da} pointerEvents={grabsWholeBody(encumbranceStyle(m)) ? "all" : "stroke"} />
                       {/* 2026-11-24 — the deed's outline gets the SAME fat invisible grab band every other closed markup has (MK_HIT_PX): a
                           deed is drawn as a thin line, and a press a few pixels OUTSIDE it hit nothing, so a double-click "on the outline" opened nothing. */}
                       <polygon points={ring} fill="none" stroke="rgba(0,0,0,0.001)" strokeWidth={MK_HIT_PX} strokeLinejoin="round" pointerEvents="stroke" data-export="skip" />
@@ -21570,7 +21849,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     : (m.pts && m.pts.length >= 3 ? [...m.pts, m.pts[0]] : m.pts);
                   return (
                     <g key={m.id} data-markup={m.id} style={mkCursor} onPointerDown={(e) => startMoveMarkup(e, m.id)} onContextMenu={(e) => onMarkupContext(e, m.id)} onDoubleClick={(e) => onMarkupDouble(e, m.id)}>
-                      <polygon points={ring} fill={`url(#${easementPatternId(m)})`} stroke={ecol} strokeWidth={strokeZoom(isSel ? 2.4 : 1.8, zk)} strokeDasharray={proposed ? dashZoom("7 5", zk) : undefined} />
+                      <polygon points={ring} fill={`url(#${easementPatternId(m)})`} stroke={ecol} strokeWidth={strokeZoom(isSel ? 2.4 : 1.8, zk)} strokeDasharray={proposed ? dashZoom("7 5", zk) : undefined} pointerEvents={grabsWholeBody(est) ? "all" : "stroke"} />
+                      <polygon points={ring} fill="none" stroke="rgba(0,0,0,0.001)" strokeWidth={MK_HIT_PX} strokeLinejoin="round" pointerEvents="stroke" data-export="skip" />
                       {/* centerline shown for strip easements; flat-capped strip is the polygon above */}
                       {cen.length > 1 && <polyline points={cen.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={ecol} strokeWidth={strokeZoom(0.9, zk)} strokeDasharray={dashZoom("4 3", zk)} opacity={0.7} pointerEvents="none" />}
                       {/* ⛔ NEW-6 — the easement's centroid label is a FEATURE NAME and rides the shared
@@ -22079,7 +22359,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               the backdrop exactly (same clip, same overscan, same gesture transform); it never
               takes a pointer event, so it can neither block a click nor steal a handle. */}
           {origin && (
-            <div data-export="skip" data-line-host-z={lineHostZ(parcelsFront)} style={{ position: "absolute", inset: 0, zIndex: lineHostZ(parcelsFront), overflow: "hidden", pointerEvents: "none", visibility: revealed ? undefined : "hidden" }}>
+            <div data-export="skip" data-line-host-z={CANVAS_Z.gisLine} style={{ position: "absolute", inset: 0, zIndex: CANVAS_Z.gisLine, overflow: "hidden", pointerEvents: "none", visibility: revealed ? undefined : "hidden" }}>
               <div ref={geoTopWrapRef} style={{ position: "absolute", ...geoBoxInset }}>
                 <div ref={geoTopPaneRef} style={{ position: "absolute", left: 0, top: 0, width: 0, height: 0 }} />
               </div>
@@ -22335,6 +22615,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   something, and this is keyed on `sel`/`multi` only (VIEW-INDEPENDENT-ONCE: it must
                   never recompute on a pan or a zoom). */}
               {elPaintItems.lifted.map(renderPaintItem)}
+              {/* Truck turnarounds (lib/truckTurn.js): AFTER the element stack so the paving covers the trailer stalls it takes, BEFORE the dock
+                  marks and dimensions. Part of the court (its feature key), printed like any paving. */}
+              {turnItems.map((t) => (
+                <TruckTurnNode key={`tt-${t.court.id}-${t.idx}`} court={t.court} idx={t.idx} g={t.g} f2p={f2p} settings={settings} ppf={rppf} lf={labelFrame}
+                  isSel={sel?.kind === "el" && sel.id === t.court.id} flags={turnFlags.get(`${t.court.id}#${t.idx}`)} tool={tool} onDown={elHandlers.startTurn} onCtx={elHandlers.onElContext} />
+              ))}
               {/* Dock door wall marks (option A, constraint #70): seals, bumpers, overhead doors and
                   dock stairs on each building's dock wall. Drawn AFTER the whole paint stack so a
                   truck court created after the building never covers them. Never clickable. */}
@@ -22547,51 +22833,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   </foreignObject>
                 </g>
               )}
-              {/* multi-select outlines — neutral hue-free chrome (B569): a light casing under a dark
-                  line, legible on aerial imagery, never colliding with a status/accent hue. B740: a
-                  per-member outline that HUGS each element's real footprint (rotation-aware — an
-                  angled truck-court strip gets a tight OBB outline, not an upright box floating wider
-                  than the strip). No corner grips: a multi-selection is for shared property editing,
-                  not group transform. Wrapped in data-export="skip" so selection chrome never leaks
-                  into a PDF/print export taken while multi-selected. */}
-              {multi.length > 1 && (
-                <g data-export="skip" pointerEvents="none">
-                  {multi.map((m) => {
-                    if (selKindHidden(m)) return null; // NEW-1: no ring around a hidden member
-                    // NEW-6 — measures, callouts and parcels have no styleable footprint ring, so
-                    // they show the AABB selection box. (Callouts + parcels can now join a
-                    // multi-selection because a pasted mixed set selects itself.)
-                    // B2671407 — a parcel or a length / area measurement hugs its own geometry (selectionRingFeet below);
-                    // only a callout and a Count (loose dots) keep the box.
-                    const ownRing = (m.kind === "measure" || m.kind === "parcel")
-                      ? selectionRingFeet(m.kind === "measure" ? measures.find((x) => x.id === m.id) : parcels.find((x) => x.id === m.id), m.kind) : null;
-                    if (!ownRing && (m.kind === "measure" || m.kind === "callout" || m.kind === "parcel")) {
-                      const o = m.kind === "measure" ? measures.find((x) => x.id === m.id)
-                        : m.kind === "callout" ? callouts.find((x) => x.id === m.id)
-                          : parcels.find((x) => x.id === m.id);
-                      const bb = o && (m.kind === "callout" ? clipboardBBox([{ kind: "callout", obj: o }], featBBox) : featBBox(o));
-                      if (!bb) return null;
-                      const p0 = f2p({ x: bb.x0, y: bb.y0 }), p1 = f2p({ x: bb.x1, y: bb.y1 });
-                      return <SelectionChrome key={`ms${m.kind}${m.id}`} x={Math.min(p0.x, p1.x) - 2} y={Math.min(p0.y, p1.y) - 2} w={Math.abs(p1.x - p0.x) + 4} h={Math.abs(p1.y - p0.y) + 4} casing={PAL.selCasing} line={PAL.selLine} grips />;
-                    }
-                    const o = m.kind === "el" ? els.find((x) => x.id === m.id) : m.kind === "markup" ? markups.find((x) => x.id === m.id) : null;
-                    const ring = ownRing || (o && selectionRingFeet(o, m.kind)); if (!ring || !ring.pts.length) return null;
-                    const pts = ring.pts.map((p) => { const s = f2p(p); return `${s.x},${s.y}`; }).join(" ");
-                    const Tag = ring.closed ? "polygon" : "polyline";
-                    return (
-                      // B227940 — stamped so a MULTI / GROUP selection is observable from the DOM.
-                      // An element in a multi-selection paints this footprint ring and nothing else
-                      // (no handle-layer grips, no per-feature "selected" attribute), so a grouped
-                      // element that selected correctly was indistinguishable from one that ignored
-                      // the press — the owner's "no selection" symptom, invisible to any harness.
-                      <g key={`ms${m.kind}${m.id}`} data-testid="selection-ring">
-                        <Tag points={pts} fill="none" stroke={PAL.selCasing} strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />
-                        <Tag points={pts} fill="none" stroke={PAL.selLine} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-                      </g>
-                    );
-                  })}
-                </g>
-              )}
+              {/* What is selected, tinted blue (constraint #84): one shape round every touching site piece, each line and
+                  measurement on its own shape, locked things in grey dashes. One thing selected gets the same highlight UNDER
+                  its own outline and drag points; several get no drag points (B740). Painted under the measurements, so their
+                  numbers stay readable; the text boxes' own half (`selHighlight("text")`) sits above them. */}
+              {selHighlight("plan")}
               {marquee && (() => { const a = f2p(marquee.a), b = f2p(marquee.b); return <SelectionChrome x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)} w={Math.abs(b.x - a.x)} h={Math.abs(b.y - a.y)} casing={PAL.selCasing} line={PAL.selLine} fill />; })()}
               {/* persistent GROUP outline (B261): a dashed enclosing box that reads "these
                   stay together" — a pure indicator, NO resize handles (a group never scales
@@ -23133,6 +23379,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {setbackChipNodes}
                 {parcelEdgeHighlight}
                 {parcelEdgeLabels}
+                {selHighlight("text")}
                 {/* B2671407 — the outline now runs THROUGH the corner/edge grips (it sits on the element's own
                     boundary), so it paints BEFORE them: each grip stays a clean white square on top of the line. */}
                 {elSelOutline}
@@ -23170,6 +23417,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   );
                 })()}
                 {sideAddNodes}
+                {turnHandleNodes}
                 {parkingAddNodes}
                 {parcelHandles}
                 {grLimitHandles}
@@ -23358,6 +23606,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
             );
           })()}
 
+          {/* Constraint #84 — how many things are selected, and how many of those a lock will hold back. */}
+          {tool === "select" && multi.length > 1 && selHighlightRefs.length > 0 && (
+            <div data-testid="selection-count" role="status" style={{
+              position: "absolute", left: "50%", transform: "translateX(-50%)", zIndex: 7, pointerEvents: "none",
+              bottom: 14, background: "rgba(25,22,19,0.88)", color: "#fff", padding: "6px 14px", borderRadius: 7,
+              fontSize: 12.5, fontWeight: 700, boxShadow: "0 4px 14px rgba(0,0,0,0.22)", whiteSpace: "nowrap",
+            }}>{selectionCountText(selHighlightRefs, selModel)}</div>
+          )}
+
           {/* B750096 — the road-draft "finish" affordance, moved OUT of the canvas.
               Owner: "there's a banner for when I am placing a road, but it kinda gets in the way of
               placing the road... if we're gonna do a banner, I feel like it should be at the bottom,
@@ -23436,14 +23693,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               (the owner gate AND this plan's "Grade this plan"), whether or not the Grading panel is open. */}
           {grOn && (
             <div style={{ pointerEvents: "auto", display: "flex", ...(narrow ? { flex: "none" } : null) }}>
-              <View3dButton ready={!!(gradeSurface && gradeSurface.grid)} onOpen={() => setGrView3d(true)} pal={PAL} />
+              <View3dButton ready={!!(gradeSurface && gradeSurface.grid)} onOpen={() => setGrView3d(true)} pal={PAL} roomy={narrow || coarsePointer} />
             </div>
           )}
           <div style={{ pointerEvents: "auto", display: "flex", maxHeight: "100%", minHeight: 0, ...(narrow ? { flex: "none" } : null) }}>
             {/* NEW-1 — counts come from the MODEL (`els`, `parcels`, …), never from the draw sets:
                 a hidden group must still report how much it is hiding, or the menu becomes a mirror
                 of the canvas and can no longer say what to turn back on. */}
-            <ViewMenu open={viewMenuOpen} onToggle={() => setViewMenuOpen((o) => !o)} settings={settings}
+            <ViewMenu open={viewMenuOpen} roomy={narrow || coarsePointer} onToggle={() => setViewMenuOpen((o) => !o)} settings={settings}
               setSnap={setSnap} patchSettings={(patch) => setSettings((s) => ({ ...s, ...patch }))} pal={PAL}
               counts={{ els, parcels: parcels.length, markups: markups.length, measures: measures.length, callouts: callouts.length }}
               elementsReady={elementsReady}
@@ -23472,7 +23729,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               {!layersOpen && (
                 <button onClick={() => setLayersOpen(true)} aria-expanded={false} aria-label="Imagery & Layers — map data layers (flood, utilities, parcels, aerial…)"
                   title="Imagery & Layers — map data layers (flood, utilities, parcels, aerial…)" data-testid="layers-expand"
-                  style={{ display: "flex", alignItems: "center", gap: 7, width: "100%", padding: "8px 11px", border: "none", background: "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700 }}>
+                  style={{ display: "flex", alignItems: "center", gap: 7, width: "100%", ...topRowChipBox(narrow || coarsePointer), border: "none", background: "transparent", color: PAL.ink, cursor: "pointer", fontFamily: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700 }}>
                   <span aria-hidden style={{ color: PAL.accent, display: "flex" }}><LayersIcon size={16} /></span> Imagery &amp; Layers <span style={{ flex: 1 }} /> <span style={{ color: PAL.muted, fontWeight: 500 }}>▸</span>
                 </button>
               )}
@@ -23731,6 +23988,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               ) : (
                 <span style={{ fontSize: 11.5, color: PAL.muted }}>drag to move, corners to resize</span>
               )}
+              {printMemoRestored && <button style={{ ...chip }} onClick={resetToAutoFrame} title="This box is where you placed it for your last PDF. Click to start from the automatic fit instead.">Last box · Reset to auto fit</button>}
               <button style={{ ...btn(true), padding: "6px 14px" }} onClick={enterCompose} title="Choose the sheet, scale and what's on it">Continue ➜</button>
               <button style={{ ...chip }} onClick={cancelPrint}>Cancel</button>
             </div>
@@ -23754,11 +24012,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 fitToFramePage={printFitToFramePage} onToggleFitToFramePage={setPrintFitToFramePageTouched}
                 scaleFtPerIn={printScale} onScale={setPrintScaleTouched} fitWarning={fitWarning}
                 previewSrc={composePreviewUrl} previewLoading={composePreviewLoading}
-                pageAspect={composeBoxIn ? composeBoxIn.pageW / composeBoxIn.pageH : (printOrient === "portrait" ? 8.5 / 11 : 11 / 8.5)}
+                pageWIn={composeBoxIn ? composeBoxIn.pageW : (printOrient === "portrait" ? 8.5 : 11)} pageHIn={composeBoxIn ? composeBoxIn.pageH : (printOrient === "portrait" ? 11 : 8.5)}
                 siteLabel={siteLabel} planLabel={planLabel} dateStr={composeTodayStamp()}
                 preparedBy={settings.printPreparedBy || ""} onPreparedBy={(v) => setSettings((s) => ({ ...s, printPreparedBy: v }))}
                 showDims={settings.showDims !== false} onToggleDims={(v) => setSettings((s) => ({ ...s, showDims: v }))}
                 showAreas={settings.showAreas !== false} onToggleAreas={(v) => setSettings((s) => ({ ...s, showAreas: v }))}
+                showClearHeight={!!settings.showClearHeight} onToggleClearHeight={(v) => setSettings((s) => ({ ...s, showClearHeight: v }))}
                 overlayPrintable={overlayPrintable} printOverlay={printOverlay} onTogglePrintOverlay={setPrintOverlay}
                 mapLayersPrintable={mapLayersPrintable} printMapLayers={printMapLayers} onToggleMapLayers={setPrintMapLayers}
                 showMetricsBand={settings.printMetricsBand !== false} onToggleMetricsBand={(v) => setSettings((s) => ({ ...s, printMetricsBand: v }))}
@@ -24752,7 +25011,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     /* How the aisles connect (owner 2026-12-22; lib/parkingConnect.js). A piece of a SPLIT lot sets it for every row of its run, because the run connects as one lot. */
                     const split = joinSplitFields(els, settings), runOf = split.runs.get(split.fieldOf.get(selEl.id));
                     const lot = runOf ? runOf.field : selEl, lotCfg = cfgOf(lot), lotIds = new Set(runOf ? runOf.members.map((m) => m.id) : [selEl.id]);
-                    const lotLayout = carStalls(lot.w, lot.h, lotCfg), conn = connectSpec(lotCfg);
+                    const lotLayout = carStalls(lot.w, lot.h, lotCfg), conn = connectSpec(lotCfg), joined = connectOffer(conn);
                     const withConnect = (list, connect) => list.map((x) => (lotIds.has(x.id) && x.type === "parking" ? { ...x, cfg: { ...(x.cfg || {}), connect } } : x));
                     const writeConnect = (patch) => { pushHistory(); const next = { ends: "none", every: 0, ...(conn || {}), ...patch }; setEls((a) => withConnect(a, next)); };
                     const lotStalls = (list) => siteMetrics(list, [], [], settings).stalls;
@@ -24780,8 +25039,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           onStallW: (n) => setParkCfg(selEl, { stallW: n }),
                           onAisle: (n) => setParkCfg(selEl, { aisle: n }),
                           onSetStandard: () => {
-                            setSettings((st) => ({ ...st, stallW: pc.stallW, stallDepth: pc.stallDepth, aisle: pc.aisle, ...(conn ? { parkConnect: conn } : {}) }));
-                            flashWarn(conn ? "Saved to Standards — new parking starts with this stall width, depth & aisle, row ends and cross aisles." : "Saved to Standards — new parking starts with this stall width, depth & aisle.", 4000);
+                            setSettings((st) => ({ ...st, stallW: pc.stallW, stallDepth: pc.stallDepth, aisle: pc.aisle, parkSetbackFt: parkSetbackFor(selEl, st), ...(conn ? { parkConnect: conn } : {}) }));
+                            flashWarn(conn ? "Saved to Standards — new parking starts with this stall width, depth & aisle, road setback, row ends and cross aisles." : "Saved to Standards — new parking starts with this stall width, depth & aisle and road setback.", 4000);
                           },
                         }}
                         nearEdge={{
@@ -24806,15 +25065,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           ends: conn ? conn.ends : "none", every: conn ? conn.every : 0, disabled: lotLayout.angle !== 90,
                           note: lotLayout.angle !== 90 ? "Angled stalls can't be joined yet." : connectNote(lotCfg, lotLayout, lot.w),
                           onEnds: (ends) => writeConnect({ ends }),
-                          onCross: (on) => writeConnect({ every: on ? newLotConnect(settings).every || CROSS_EVERY_DEFAULT_FT : 0 }),
+                          onCross: (on) => writeConnect(withCrossAisles(conn, on, settings)),
                           onEvery: (every) => writeConnect({ every }),
-                          offer: !conn && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
+                          offer: joined && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
+                            action: conn ? "Join the ends" : "Join the aisles",
                             now: runOf ? [...lotIds].reduce((t, id) => t + ((roadNet.stallClips && roadNet.stallClips.get(id)) || { count: 0 }).count, 0) || lotLayout.count : parkClipOf && parkClipOf.count != null ? parkClipOf.count : lotLayout.count,
                             signature: JSON.stringify([...lotIds].map((id) => els.find((x) => x.id === id)).map((x) => x && [x.id, x.cx, x.cy, x.w, x.h, x.rot, x.cfg])),
-                            compute: () => lotStalls(withConnect(els, { ...CONNECT_DEFAULT })) - lotStalls(els),
-                            onApply: () => writeConnect({ ...CONNECT_DEFAULT }),
+                            compute: () => lotStalls(withConnect(els, joined)) - lotStalls(els),
+                            onApply: () => writeConnect(joined),
                           } : null,
                         }}
+                        setback={setbackProps(selEl)}
                         overall={{
                           length: selEl.w, width: selEl.h,
                           onLength: (n) => resizeSelEl({ w: n }),
@@ -24903,7 +25164,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const tc = cfgOf(selEl);
                     const dfltLane = Number.isFinite(+settings.trailerAisle) && +settings.trailerAisle > 0 ? +settings.trailerAisle : 60;
                     const shape = trailerShape(selEl, tc, dfltLane);
-                    const count = (metrics.trimmedCounts && metrics.trimmedCounts.get(selEl.id)) ?? trailerStalls(selEl.w, selEl.h, tc).count;
+                    const count = Math.max(0, ((metrics.trimmedCounts && metrics.trimmedCounts.get(selEl.id)) ?? trailerStalls(selEl.w, selEl.h, tc).count) - ((metrics.turnCovered && metrics.turnCovered.get(selEl.id)) || 0));   // stalls under a truck turnaround drop out
                     const chain = isChainTrailer(selEl);
                     const b = chain ? els.find((x) => x.id === selEl.attachedTo && !x.points) : null;
                     const side = b ? zoneSideOf(els, selEl) : null;
@@ -24940,6 +25201,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           onLane: (n) => setTrailerShape(selEl, { lane: n }),
                           onRows: (n) => setTrailerShape(selEl, { rows: n }),
                         }}
+                        setback={setbackProps(selEl)}
                         overall={{
                           length: curLen,
                           maxLength: chain ? (i === 1 && !selEl.alongPast ? faceLen : undefined) : undefined,
@@ -25031,8 +25293,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                           isFull: lengthIsFull(curLen, faceLen),
                           onLength: (n2) => (b && side ? setDockLayerLength(selEl, b, side, n2) : null),
                           onFullWall: () => { if (b && side) setDockLayerLength(selEl, b, side, i === 0 || Math.abs(courtLen - faceLen) < 0.5 ? null : faceLen); },
-                          area: selEl.w * selEl.h - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area,   // paving stops at a bump-out it reaches over
-                          extra: trailerStallsNode,
+                          area: selEl.w * selEl.h - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area + courtTurnArea(selEl, els),   // paving stops at a bump-out it reaches over; a truck turn adds its new paving
+                          extra: isTruckCourt(selEl) ? (
+                            <TruckTurnFields turns={Array.isArray(selEl.turns) ? selEl.turns : []} canAdd={!selEl.locked && [-1, 1].some((end) => endIsOpen(selEl, end, els, settings))}
+                              onAdd={() => { const end = [-1, 1].find((x) => endIsOpen(selEl, x, els, settings)); if (end) addTurn(selEl, end); }}
+                              onSize={(i, n) => setTurnD(selEl.id, i, n)} onRemove={(i) => removeTurn(selEl.id, i)} />
+                          ) : trailerStallsNode,
                         }}
                         grade={hasGrade ? {
                           elevation: autoField(selEl.padElevFt, padAutoEl),
@@ -25199,10 +25465,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   (B1790016 NEW-1) — excluded here so it isn't rendered twice. */}
               {selEl.type !== "pond" && !bldgPanel && !roadPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (() => {
                 const poly = !!selEl.points;
-                const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : (poly ? polyArea(selEl.points) : selEl.w * selEl.h) - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area;
+                const area = isCenterlineRoad(selEl) ? roadStripArea(selEl, settings, sharpFor(selEl), roundTrim(selEl), roundabouts.areaById.get(selEl.id)) : (poly ? polyArea(selEl.points) : selEl.w * selEl.h) - ((selEl.type === "paving" && pavingCarveOf(selEl, els)) || { area: 0 }).area + courtTurnArea(selEl, els);
                 return (
                   <div style={{ fontSize: 12, color: PAL.muted, marginTop: 6, lineHeight: 1.6 }}>
                     {poly ? "Area" : "Footprint"}: <b style={{ color: PAL.ink }}>{f0(area)} SF</b>{poly ? ` · ${f2(area / SQFT_PER_ACRE)} AC` : ""}<br />
+                    {isTruckCourt(selEl) && !isDockLayerEl(selEl) && (
+                      <TruckTurnFields turns={Array.isArray(selEl.turns) ? selEl.turns : []} canAdd={!selEl.locked && [-1, 1].some((end) => endIsOpen(selEl, end, els, settings))}
+                        onAdd={() => { const end = [-1, 1].find((x) => endIsOpen(selEl, x, els, settings)); if (end) addTurn(selEl, end); }}
+                        onSize={(i, n) => setTurnD(selEl.id, i, n)} onRemove={(i) => removeTurn(selEl.id, i)} />
+                    )}
                     {selEl.type === "building" && !poly && !selEl.dogEar && (() => {
                       const bumps = els.filter((x) => x.attachedTo === selEl.id && x.dogEar);
                       if (!bumps.length) return null;
@@ -25210,7 +25481,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       return <span style={{ color: PAL.purple }}>+ {bumps.length} bump-out{bumps.length > 1 ? "s" : ""} ({f0(ba)} SF) → <b style={{ color: PAL.ink }}>{f0(area + ba)} SF</b> total<br /></span>;
                     })()}
                     {selEl.type === "parking" && <>Stalls: <b style={{ color: PAL.ink }}>{f0(poly ? estStalls(area, settings) : ((roadNet.stallClips && roadNet.stallClips.get(selEl.id)) || carStalls(selEl.w, selEl.h, cfgOf(selEl))).count)}</b>{poly ? " (est.)" : <> @ {cfgOf(selEl).stallW}′×{cfgOf(selEl).stallDepth}′ {cfgOf(selEl).parkAngle}°, {cfgOf(selEl).aisle}′ aisle <button style={linkBtn} title="Plan standards for new parking" onClick={() => jumpToStandards("parking")}>↗</button></>}</>}
-                    {selEl.type === "trailer" && (() => { const tc = cfgOf(selEl); return <>Trailer stalls: <b style={{ color: PAL.ink }}>{f0(poly ? estTrailers(area, tc) : ((roadNet.stallClips && roadNet.stallClips.get(selEl.id)) || trailerStalls(selEl.w, selEl.h, tc)).count)}</b>{poly ? " (est.)" : <> @ {tc.trailerW}′×{tc.trailerL}′{tc.single ? "" : `, ${tc.trailerAisle}′ drive lane`} <button style={linkBtn} title="Plan standards for new trailer courts" onClick={() => jumpToStandards("trailers")}>↗</button></>}</>; })()}
+                    {selEl.type === "trailer" && (() => { const tc = cfgOf(selEl); return <>Trailer stalls: <b style={{ color: PAL.ink }}>{f0(poly ? estTrailers(area, tc) : Math.max(0, ((roadNet.stallClips && roadNet.stallClips.get(selEl.id)) || trailerStalls(selEl.w, selEl.h, tc)).count - ((metrics.turnCovered && metrics.turnCovered.get(selEl.id)) || 0)))}</b>{poly ? " (est.)" : <> @ {tc.trailerW}′×{tc.trailerL}′{tc.single ? "" : `, ${tc.trailerAisle}′ drive lane`} <button style={linkBtn} title="Plan standards for new trailer courts" onClick={() => jumpToStandards("trailers")}>↗</button></>}</>; })()}
                     {selEl.type === "building" && !poly && (() => {
                       // Door count + column-grid readout track the SAME pure layout the canvas draws
                       // (B568/B569): doors fall between columns, so the count reflects the column
@@ -26027,6 +26298,15 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       <div style={{ height: 1, background: PAL.panelLine, margin: "4px 0" }} />
                     </>
                   )}
+                  {/* ── 0b. A right-click on a TRUCK TURNAROUND (owner 2026-12-22): delete just the turn; the court's own Delete stays below. ── */}
+                  {typeMenu.turn != null && turnsOf(t)[typeMenu.turn] && !t.locked && (
+                    <>
+                      {miRow({ icon: <MenuDeleteIcon />, text: "Delete truck turn", hint: "Del", danger: true, testId: "el-menu-delete-truck-turn",
+                        title: "Remove this truck turnaround; the truck court stays",
+                        onClick: () => { const i = typeMenu.turn; setTypeMenu(null); removeTurn(t.id, i); selTurnRef.current = null; } })}
+                      <div style={{ height: 1, background: PAL.panelLine, margin: "4px 0" }} />
+                    </>
+                  )}
                   {/* ── 1. ELEMENT-SPECIFIC — the only section whose contents vary by type. ── */}
                   {(t.type === "sidewalk" || t.type === "landscape") && (
                     <>
@@ -26169,7 +26449,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                   {t.attachedTo
                     ? miRow({ icon: <DetachIcon />, text: "Detach", onClick: () => { detach(typeMenu.id); setTypeMenu(null); } })
                     : miRow({ icon: <AttachIcon />, text: "Attach to…", onClick: () => { setAttachFor(typeMenu.id); setTypeMenu(null); } })}
-                  {miRow({ icon: <MenuDeleteIcon />, text: "Delete", hint: "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {typeMenu.turn == null && miRow({ icon: <MenuDeleteIcon />, text: "Delete", hint: "Del", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
+                  {typeMenu.turn != null && miRow({ icon: <MenuDeleteIcon />, text: "Delete truck court", danger: true, onClick: () => { deleteSel({ kind: "el", id: typeMenu.id }, { entry: "menu:element" }); setTypeMenu(null); } })}
                 </>
               );
             })()}

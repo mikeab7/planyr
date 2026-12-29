@@ -121,9 +121,9 @@ async function stubPipelines(page) {
     return route.continue();
   });
 }
-// The tallest drawn corridor band (px) — Leaflet paints it as <path>s inside its own pane.
+// The tallest drawn corridor band (px) — Leaflet paints it as <path>s in the plan's AREA band, like every other filled layer.
 const bandHeight = (page) => page.evaluate(() => {
-  const pane = document.querySelector(".leaflet-pipecorridorpane-pane, .leaflet-pane.leaflet-pipecorridorpane-pane");
+  const pane = document.querySelector("[data-gis-area-band] .leaflet-gisArea-pane");
   if (!pane) return -1;
   let h = 0;
   for (const p of pane.querySelectorAll("path")) { const r = p.getBoundingClientRect(); if (r.width > 4) h = Math.max(h, r.height); }

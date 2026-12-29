@@ -293,3 +293,50 @@ describe("NEW-1 (2026-10-19) — a stacked label keeps its lines (tspans) in the
     expect(ap.contents).toBe("");
   });
 });
+
+describe("B2671454 — a building's place among its neighbours, whatever order it and its bump-out were drawn in", () => {
+  const host = { id: "b1", type: "building", cx: 600, cy: 450, w: 500, h: 300, rot: 0, dock: "single" };
+  const bump = { id: "bp", type: "building", attachedTo: "b1", noFit: true, noLabel: true, dock: "none", rot: 0, dogEar: { side: "bottom", sign: -1, along: 55, proj: 60 }, w: 55, h: 60, cx: 377.5, cy: 630 };
+  const walk = { id: "sw", type: "sidewalk", cx: 345, cy: 450, w: 10, h: 300, rot: 0 };
+  const els = [host, bump, walk];
+  const line = { fill: "#f3ece1", stroke: "#33302b", "stroke-width": 2 };
+  const hostNode = (tf) => h("g", { "data-feature": "el:b1" }, h("path", { d: "M350,300H850V600H405V660H350Z", ...line, ...tf }));
+  const merged = () => h("g", { "data-feature": "el:bp" }, h("rect", { "data-bump-paint": "merged", x: 350, y: 600, width: 55, height: 60, fill: "none", stroke: "none" }));
+  const raised = () => h("g", { "data-feature": "el:bp" }, h("rect", { "data-bump-paint": "raised", x: 350, y: 600, width: 55, height: 60, fill: "none", stroke: "none" }), h("path", { d: "M350,600V660H405V600", fill: "#f3ece1", stroke: "#33302b", "stroke-width": 1 }));
+  const walkNode = (extra = {}) => h("g", { "data-feature": "el:sw" }, h("rect", { x: 340, y: 300, width: 10, height: 300, fill: "#dddddd", ...extra }));
+  const run = (...kids) => extractMarkupAnnotations(root(...kids), { els, f2p });
+  const clips = (r) => Object.keys(r.patterns).filter((k) => /^under-/.test(k));
+
+  it("RED-PROOF: a bump-out its building already draws does not carry the building over the sidewalk between them", () => {
+    const r = run(hostNode(), walkNode(), merged());
+    expect(keysOf(r)).toEqual(["building:b1", "element:sw"]);
+    expect(clips(r)).toEqual([]);
+  });
+  it("…and the reverse: a sidewalk drawn before the building stays under it, wherever the bump-out was drawn", () => {
+    expect(keysOf(run(walkNode(), hostNode(), merged()))).toEqual(["element:sw", "building:b1"]);
+    expect(keysOf(run(merged(), walkNode(), hostNode()))).toEqual(["element:sw", "building:b1"]);
+    expect(keysOf(run(merged(), hostNode(), walkNode()))).toEqual(["building:b1", "element:sw"]);
+  });
+  it("RED-PROOF: a bump-out that repaints itself higher up keeps the building last, with the sidewalk cut out of its wall line", () => {
+    const r = run(hostNode(), walkNode(), raised());
+    expect(keysOf(r)).toEqual(["element:sw", "building:b1"]);
+    expect(clips(r)).toEqual(["under-el-b1"]);
+    const d = r.patterns["under-el-b1"].kids[0].a.d;
+    for (const c of ["340,300", "350,300", "350,600", "340,600"]) expect(d).toContain(c); // the sidewalk's own corners
+    const b = buildAnnotations(r.descriptors, { M0, frame, patterns: r.patterns, ftPerPt: 0.5 }).annots.find((a) => a.family === "building");
+    expect(b.ap.stream).toMatch(/W\* n/); // clipped, "everything but the sidewalk"
+  });
+  it("nothing is cut for what does not hide the wall: see-through, dashed-outline only, or painted before the building", () => {
+    expect(clips(run(hostNode(), walkNode({ "fill-opacity": 0.4 }), raised()))).toEqual([]);
+    expect(clips(run(hostNode(), walkNode({ fill: "none", stroke: "#111", "stroke-width": 1, "stroke-dasharray": "4 3" }), raised()))).toEqual([]);
+    expect(clips(run(walkNode(), hostNode(), raised()))).toEqual([]);
+  });
+  it("a neighbour that is itself clipped back to the wall cuts only what it paints", () => {
+    if (!globalThis.CSS) globalThis.CSS = { escape: (x) => x };
+    const c = h("g", {}, h("clipPath", { id: "carve" }, h("rect", { x: 300, y: 300, width: 50, height: 300 })), h("g", { "data-feature": "el:sw" }, h("rect", { x: 300, y: 300, width: 200, height: 300, fill: "#ddd", "clip-path": "url(#carve)" })));
+    const r = extractMarkupAnnotations(root(hostNode(), c, raised()), { els, f2p });
+    const d = r.patterns["under-el-b1"].kids[0].a.d;
+    expect(d).toContain("350,600");
+    expect(d).not.toContain("500,"); // the carved-away part hides nothing
+  });
+});

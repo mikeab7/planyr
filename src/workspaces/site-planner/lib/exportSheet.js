@@ -33,7 +33,7 @@ import { releaseCanvas } from "./releaseCanvas.js";
 import { ALL_LAYERS, gisProxyEnabled, ensureLayersForOverlays } from "./layers.js";
 // PDF-PARITY for the NEW-1 stacking model: the sheet has to composite the two GIS bands the
 // screen does — fills UNDER the drawn plan, strokes and points OVER it.
-import { rolesOf, exportsOverPlan, exportBandFor, configCanLift, FRONT_BAND_ATTR, AREA_BAND_ATTR, PARCEL_TIER_ATTR, PARCEL_TIER_SLOT_ATTR } from "./mapStack.js";
+import { rolesOf, isRoleSplit, exportsOverPlan, exportBandFor, configCanLift, FRONT_BAND_ATTR, AREA_BAND_ATTR, PARCEL_TIER_ATTR, PARCEL_TIER_SLOT_ATTR } from "./mapStack.js";
 import { overlayExportRequest } from "./layerRequest.js";
 import {
   lngLatRingToFeet, feetToLatLng, aerialPlacement, overlayExportPlacement,
@@ -44,6 +44,7 @@ import { buildingSfRows } from "./buildingSfTable.js";
 import { buildSheetFurnitureSvg } from "./sheetFurnitureLayout.js";
 import { printSheetLayout, buildPrintSheetSvg, sheetFileName, formatDateStamp, pageSizeForFit } from "./printSheet.js";
 export { pageSizeForFit };
+import { haloWidthForPrint } from "./labelHalo.js";
 import { printStrokeWidth, printDashScale, sheetFitScale, overlayStrokeWidth, overlayPointRadius, overlayKeylineWidth, overlayPrintOpacity, overlayLabelFontSize, overlayLabelHalo } from "./exportStyle.js";
 import { sheetLabelPpf } from "./exportLabelScale.js";
 import { ROAD_NAMES_TILES } from "../../../shared/basemaps/basemaps.js";
@@ -567,6 +568,14 @@ export function createExportSheet(ctx) {
           }
           return;
         }
+        // A label HALO belongs to its letters, not to the line work (B2671435 recurrence, 2026-12-22): rebuild it from
+        // its stamped fraction of the font size, never retarget it to a drafting weight (that printed a trailer label's
+        // halo under half its screen width, so the stall lines ran through the letters on paper).
+        const haloEmAttr = node.getAttribute && node.getAttribute("data-halo-em");
+        if (haloEmAttr) {
+          const hw = haloWidthForPrint(haloEmAttr, parseFloat(node.getAttribute("font-size")));
+          if (hw != null) { node.setAttribute("stroke-width", r6(hw)); return; }
+        }
         const cur = node.getAttribute && node.getAttribute("stroke-width");
         if (cur != null && cur !== "") {
           const nw = printStrokeWidth(parseFloat(cur), sheetScale);
@@ -908,8 +917,8 @@ export function createExportSheet(ctx) {
       }
       if (layerStatus?.[id]?.state === "failed") continue; // confirmed-dead host — requesting it would only drop+warn
       /* NEW-1 — ONE request per declared ROLE, exactly like the screen. A role-split source
-         (FEMA zones + boundaries, BKDD watersheds + streams) therefore prints as two images:
-         the fill under the plan, the strokes over it. A single-role source is one image, as
+         (FEMA zones + boundaries, BKDD watersheds + streams) therefore prints as two images,
+         strokes over fill, both in the SAME band (mapStack: one layer is never half over the plan). A single-role source is one image, as
          before. `band` names the anchor the composer inserts each set at.
          NEW-1 — a THIRD band, `front`: an AREA role the user LIFTED with "Show above plan" prints
          into the plan SVG's own `data-gis-front-band` group, so on paper it sits above the
@@ -927,7 +936,7 @@ export function createExportSheet(ctx) {
         const pDirect = proxy && req.direct !== req.url
           ? overlayExportPlacement(bbox, origin.lon, origin.lat, { exportBase: `${req.direct}/${req.endpoint}`, ...geomOpts })
           : null;
-        const band = exportBandFor(part.role, !!st.above && configCanLift(cfg));
+        const band = exportBandFor(part.role, !!st.above && configCanLift(cfg), isRoleSplit(cfg));
         out.push({ ...p, id, label: cfg.label, band, over: band === "over", opacity: st.opacity ?? cfg.opacity ?? 0.8, fallbackSrc: pDirect ? pDirect.src : null });
       }
     }

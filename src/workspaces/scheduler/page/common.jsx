@@ -1,5 +1,6 @@
 import { OWNER_CAP, ownerKey } from "../../../shared/schedule/engine/owners.js";
 import { exposeToHarness } from "./harnessGlobals.js";
+import { fitPopup } from "./menus/menuFit.js";
 
 const { useState, useRef, useCallback } = React;
 
@@ -103,10 +104,19 @@ export function anchorSurroundings(el) {
 }
 // `place(rect)` -> the popover's position object; returns that object (null until the first measure) or
 // null while closed. `onGone()` closes the popover without committing anything.
-export function useAnchoredPopover(open, anchorRef, place, onGone) {
+// `fit` ({ref, side, cap}) names the popover's own element: its REAL size is measured and it flips / slides / scrolls so
+// all of it stays on screen (menus/menuFit.js). Render the result with `popStyle(pos)`. `cap` limits its height.
+export function naturalSize(el) {   // the size it wants, even while a maxHeight of ours is making it scroll
+  return el ? { w: el.offsetWidth, h: el.scrollHeight + el.offsetHeight - el.clientHeight } : { w: 0, h: 0 };
+}
+export const popStyle = pos => ({ position: "fixed", top: pos.top, left: pos.left,
+  ...(pos.maxHeight != null ? { maxHeight: pos.maxHeight, overflowY: "auto", boxSizing: "border-box" } : {}) });
+export function useAnchoredPopover(open, anchorRef, place, onGone, fit) {
   const [pos, setPos] = React.useState(null);
   const placeRef = React.useRef(place); placeRef.current = place;
   const goneRef = React.useRef(onGone); goneRef.current = onGone;
+  const fitRef = React.useRef(fit); fitRef.current = fit;
+  const measureRef = React.useRef(null);
   React.useLayoutEffect(() => {
     if (!open) { setPos(null); return undefined; }
     let raf = null, dead = false;
@@ -116,15 +126,24 @@ export function useAnchoredPopover(open, anchorRef, place, onGone) {
       const r = el.getBoundingClientRect();
       const s = anchorSurroundings(el);
       if (anchorHidden(r, s.area, s.occluders)) { goneRef.current(); return false; }
-      const next = placeRef.current(r);
+      const f = fitRef.current, box = f && f.ref.current;
+      let next = placeRef.current(r);
+      if (box) {
+        const size = naturalSize(box), capped = f.cap && size.h > f.cap;
+        next = fitPopup({ base: next, r, size: capped ? { w: size.w, h: f.cap } : size, side: f.side, view: { w: window.innerWidth, h: window.innerHeight } });
+        if (capped && next.maxHeight == null) next.maxHeight = f.cap;
+      }
       setPos(p => (p && Object.keys(next).every(k => p[k] === next[k]) ? p : next));
       return true;
     };
+    measureRef.current = measure;
     if (!measure()) return undefined;                  // placed before the first paint — no flash at the old spot
     const tick = () => { if (dead) return; if (measure()) raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
-    return () => { dead = true; if (raf) cancelAnimationFrame(raf); };
+    return () => { dead = true; measureRef.current = null; if (raf) cancelAnimationFrame(raf); };
   }, [open]);
+  // The popover mounts on the render AFTER the first measure: fit it to its real size now, still before paint.
+  React.useLayoutEffect(() => { if (open && pos && fitRef.current && measureRef.current) measureRef.current(); }, [open, pos]);
   return open ? pos : null;
 }
 const BASE_HEALTH = {
@@ -390,10 +409,12 @@ export function ContactPicker({ owners, seedText, contacts, onOwnersChange, onCl
    * through the hook's ref, so it is never a render behind. */
   const pos = useAnchoredPopover(true, inputRef, r => {
     const popupH = Math.min(260, 40 + totalItems * 40);   // rough estimate; only decides which side to open on
-    const roomBelow = window.innerHeight - r.bottom;
-    const above = roomBelow < popupH + 8 && r.top > popupH + 8;
-    return { left: Math.round(r.left), top: above ? Math.round(r.top - popupH - 2) : Math.round(r.bottom + 2),
-      width: Math.max(240, r.width), above };
+    const roomBelow = window.innerHeight - r.bottom - 10, roomAbove = r.top - 10;
+    const above = roomBelow < popupH && roomAbove > roomBelow;
+    const width = Math.max(240, r.width);
+    // Above = pinned by its BOTTOM edge to the cell, so the estimate can never leave a gap or cover the cell.
+    return { left: Math.round(Math.max(8, Math.min(r.left, window.innerWidth - width - 8))), top: above ? undefined : Math.round(r.bottom + 2),
+      bottom: above ? Math.round(window.innerHeight - r.top + 2) : undefined, maxH: Math.round(Math.min(280, above ? roomAbove : roomBelow)), width, above };
   }, () => finishEditing());   // scrolled fully out of view — never float over the header
 
   /* THE ONE WRITE PATH (B1341728). Every chip mutation goes through here, immediately — there is
@@ -545,9 +566,9 @@ export function ContactPicker({ owners, seedText, contacts, onOwnersChange, onCl
     outline:'none', background:'transparent', color:'var(--txt)', fontSize:12, fontFamily:'inherit', padding:'0 2px' };
 
   const popup = pos ? ReactDOM.createPortal(
-    <div data-contact-dd data-owner-popup {...MENU_STOPS_GRID} style={{position:'fixed', left:pos.left, top:pos.top, width:pos.width, zIndex:100000,
+    <div data-contact-dd data-owner-popup {...MENU_STOPS_GRID} style={{position:'fixed', left:pos.left, top:pos.top, bottom:pos.bottom, width:pos.width, zIndex:100000,
       background:'var(--bg)', border:'1px solid var(--bd2)', borderRadius:7, boxShadow:'0 6px 20px rgba(0,0,0,.13)',
-      display:'flex', flexDirection: pos.above ? 'column-reverse' : 'column', overflow:'hidden', maxHeight:280}}>
+      display:'flex', flexDirection: pos.above ? 'column-reverse' : 'column', overflow:'hidden', maxHeight:pos.maxH}}>
       {chips.length > 0 && (
         <div data-owner-chips style={{display:'flex', flexWrap:'wrap', gap:5, padding:'8px 9px', borderBottom:'1px solid var(--bd)'}}>
           {chips.map((name, i) => (
@@ -716,8 +737,9 @@ export function DepCell({items, renderLabel, renderName, s, title, flagged}) {
   const visibleCount = canTwoLine && !narrow ? 2 : 1;
   const extra = items.length - visibleCount;
 
+  const listRef = React.useRef(null);
   // NEW-1 — the "+N" list follows its cell and drops when the cell leaves the visible grid.
-  const pos = useAnchoredPopover(hovered && extra > 0, ref, r => ({top: r.bottom + 4, left: r.left, width: Math.max(r.width, 220)}), () => setHovered(false));
+  const pos = useAnchoredPopover(hovered && extra > 0, ref, r => ({top: r.bottom + 4, left: r.left, width: Math.max(r.width, 220)}), () => setHovered(false), {ref: listRef});
   const onEnter = () => {
     if (!ref.current || items.length <= visibleCount) return;
     setHovered(true);
@@ -778,8 +800,8 @@ export function DepCell({items, renderLabel, renderName, s, title, flagged}) {
         ))}
       </div>
       {hovered && extra > 0 && pos && ReactDOM.createPortal(
-        <div {...MENU_STOPS_GRID}
-          style={{position:"fixed", top:pos.top, left:pos.left, minWidth:pos.width, background:"var(--bg)", border:"1px solid var(--bd2)", borderRadius:6, padding:"8px 10px", zIndex:9999, boxShadow:"0 4px 16px rgba(0,0,0,0.12)", display:"flex", flexDirection:"column", gap:5}}
+        <div ref={listRef} {...MENU_STOPS_GRID}
+          style={{...popStyle(pos), minWidth:pos.width, background:"var(--bg)", border:"1px solid var(--bd2)", borderRadius:6, padding:"8px 10px", zIndex:9999, boxShadow:"0 4px 16px rgba(0,0,0,0.12)", display:"flex", flexDirection:"column", gap:5}}
           onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
           {items.map((item, i) => (
             <div key={i} style={{display:"flex", alignItems:"baseline", gap:5}}>

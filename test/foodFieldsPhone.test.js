@@ -27,7 +27,7 @@ describe("search field keyboard hints (Map view and List view share one input)",
 describe("the per-field harness covers every text field the module has", () => {
   const h = read("ui-audit/verify-food-phone.mjs");
   it("names each field family: search (Map + List), pin name, visit form, edit visit, dish row", () => {
-    for (const id of ["search (Map view)", "search / filter (List view)", "pin name (drop a pin)", "visit form — date", "visit form — notes", "edit old visit", "add a dish — name", "add a dish — price", "add a dish — note"]) {
+    for (const id of ["search (Map view)", "search / filter (List view)", "pin name (drop a pin)", "visit form — date", "visit form — notes", "edit old visit", "add a dish — name", "add a dish — note"]) {
       expect(h, id).toContain(id);
     }
   });

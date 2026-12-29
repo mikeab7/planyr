@@ -27,6 +27,7 @@
 
 import { pointInRing, ringArea } from "./ringMath.js";
 import { clampCloudArcFt } from "./cloudGeometry.js";
+import { easementStyle, encumbranceStyle } from "./easements.js";
 
 const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const DEG = Math.PI / 180;
@@ -87,8 +88,7 @@ export function ellipseRing(m, seg = 48) {
 // DOM render and this picker never diverge): { ring, path, closed, filled, area } | null.
 //   - polygon/rect/ellipse — closed; `filled` follows the shared visible-fill rule (B920).
 //   - line/polyline — open paths (stroke hit only), area 0.
-//   - encumbrance/easement — semantic markups whose bodies already grab in the DOM
-//     (pattern fill / pointerEvents "all"), so they are always `filled`.
+//   - encumbrance/easement — `filled` follows the same rule, off their resolved style (2026-12-22).
 export function markupHitModel(m) {
   if (!m) return null;
   switch (m.kind) {
@@ -98,8 +98,11 @@ export function markupHitModel(m) {
     case "cloud": return { ring: m.pts || [], closed: true, filled: grabsWholeBody(m), area: ringArea(m.pts || []), reach: clampCloudArcFt(m.arcFt) };
     case "rect": return { ring: boxCorners(m), closed: true, filled: grabsWholeBody(m), area: Math.abs((m.w || 0) * (m.h || 0)) };
     case "ellipse": return { ring: ellipseRing(m), closed: true, filled: grabsWholeBody(m), area: Math.abs(Math.PI * (m.w || 0) * (m.h || 0) / 4) };
-    case "encumbrance":
-    case "easement": return { ring: m.pts || [], closed: true, filled: true, area: ringArea(m.pts || []) };
+    // 2026-12-22 (owner: "if there's no fill in something, I don't want it to be able to grab it"): the same
+    // visible-fill-or-hatch rule as every other closed shape, read off the RESOLVED style (an untouched
+    // encumbrance/easement still carries its default hatch, so it still grabs).
+    case "encumbrance": return { ring: m.pts || [], closed: true, filled: grabsWholeBody(encumbranceStyle(m)), area: ringArea(m.pts || []) };
+    case "easement": return { ring: m.pts || [], closed: true, filled: grabsWholeBody(easementStyle(m)), area: ringArea(m.pts || []) };
     default: return null;
   }
 }

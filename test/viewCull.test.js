@@ -17,7 +17,7 @@ import {
   CULL_MARGIN, CULL_MIN_ELEMENTS,
 } from "../src/workspaces/site-planner/lib/viewCull.js";
 import { sheetLabelPpf, makeLabelFrame, MIN_LABEL_PPF, MAX_LABEL_PPF } from "../src/workspaces/site-planner/lib/exportLabelScale.js";
-import { layoutLabels, buildingLabelLines, dimCalloutVisible, detailLabelVisible } from "../src/workspaces/site-planner/lib/labelLayout.js";
+import { layoutLabels, dimCalloutVisible, detailLabelVisible } from "../src/workspaces/site-planner/lib/labelLayout.js";
 import { plannerSource } from "./helpers/plannerSource.js";
 
 const view = { ppf: 0.35, offX: 60, offY: 60 };
@@ -204,7 +204,7 @@ describe("the export renders the COMPLETE LABEL SET, whatever the view (V481(f))
       const c = f2p({ x: el.cx, y: el.cy });
       return {
         id: el.id, cx: c.x, cy: c.y,
-        lines: buildingLabelLines({ name: el.name, sqft: `${el.w * el.h} SF`, dims: `${el.w}′ × ${el.h}′` }),
+        lines: [el.name, `${el.w * el.h} SF`, `${el.w}′ × ${el.h}′`],
         lh, charW, halfW: (el.w / 2) * view.ppf, halfH: (el.h / 2) * view.ppf, importance: el.w * el.h,
       };
     });

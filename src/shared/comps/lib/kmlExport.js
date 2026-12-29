@@ -27,6 +27,7 @@
  * per the owner's own build note.
  */
 import { polygonCentroid } from "./kmlImport.js";
+import { siteBoundaryStyle, siteBoundaryName, lotLineStyle } from "../../kml/siteBoundaryStyle.js";
 
 export const KMZ_MIME = "application/vnd.google-earth.kmz";
 
@@ -163,7 +164,8 @@ export function balloonHtml(sections) {
 /* ----------------------------- feature builders ------------------------------ */
 /* A normalized feature (mirrors site-planner/lib/kmzExport.js's shape, plus `description`):
  *   { geom:"point",   name, folder:[…], coord:[lon,lat], style, description? }
- *   { geom:"polygon", name, folder:[…], rings:[outer,…holes], style, description? } */
+ *   { geom:"polygon", name, folder:[…], rings:[outer,…holes], style, description? }
+ *   { geom:"line",    name, folder:[…], coords:[[lon,lat],…], style } — a site boundary only */
 
 export function pointFeature({ name, folder, coord, style, description }) {
   return { geom: "point", name, folder: folder || [], coord, style, description };
@@ -172,19 +174,24 @@ export function polygonFeature({ name, folder, rings, style, description }) {
   return { geom: "polygon", name, folder: folder || [], rings: (rings || []).map(closeRing), style, description };
 }
 
+/** A site boundary: the ring as one heavy closed line (shared/kml/siteBoundaryStyle.js). */
+export function boundaryLineFeature({ name, folder, ring }) {
+  return { geom: "line", name, folder: folder || [], coords: closeRing(ring), style: siteBoundaryStyle() };
+}
+
 /* A closed ring (already WGS84 lon/lat) -> its own polygon feature PLUS a pin at its centroid —
  * the owner's "every parcel exports as its polygon and a pin at its centre" rule. The two share a
  * name and folder so they read as one thing; the description (balloon) rides the PIN only. Ring
  * degenerate (<3 pts before closing) -> pin alone, no polygon, so a bad ring can't produce an
  * invalid ordinary export failure — the pin is still useful. */
-export function ringWithCentroidPin({ name, folder, ring, lineColor, fillColor, fillOpacity = 0.15, iconColor, description }) {
+export function ringWithCentroidPin({ name, folder, ring, lineColor, fillColor, fillOpacity = 0.15, lineWidth, iconColor, description }) {
   const closed = closeRing(ring);
   const features = [];
   if (closed.length >= 4) {
     features.push(polygonFeature({
       name, folder,
       rings: [closed],
-      style: { line: lineColor || "#33302b", fill: fillColor || null, fillOpacity },
+      style: { line: lineColor || "#33302b", fill: fillColor || null, fillOpacity, lineWidth },
     }));
   }
   const centroid = closed.length >= 3 ? polygonCentroid(closed) : (ring?.[0] ? { lon: ring[0][0], lat: ring[0][1] } : null);
@@ -200,7 +207,7 @@ export function ringWithCentroidPin({ name, folder, ring, lineColor, fillColor, 
 }
 
 /* ------------------------------- KML / KMZ build ----------------------------- */
-const styleKey = (s) => (s ? `${s.iconColor || ""}|${s.line || ""}|${s.fill == null ? "none" : s.fill}|${s.fillOpacity ?? 1}` : "");
+const styleKey = (s) => (s ? `${s.iconColor || ""}|${s.line || ""}|${s.fill == null ? "none" : s.fill}|${s.fillOpacity ?? 1}|${s.lineWidth ?? 2}` : "");
 
 export function buildKml(name, features) {
   const styleMap = new Map();
@@ -216,7 +223,7 @@ export function buildKml(name, features) {
       return `<Style id="${id}"><IconStyle><color>${hexToKmlColor(style.iconColor, 1)}</color><scale>1.1</scale>` +
         `<Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>`;
     }
-    const line = `<LineStyle><color>${hexToKmlColor(style.line || "#000000", 1)}</color><width>2</width></LineStyle>`;
+    const line = `<LineStyle><color>${hexToKmlColor(style.line || "#000000", 1)}</color><width>${style.lineWidth ?? 2}</width></LineStyle>`;
     const noFill = style.fill == null || (style.fillOpacity ?? 1) <= 0;
     const poly = noFill
       ? `<PolyStyle><fill>0</fill><outline>1</outline></PolyStyle>`
@@ -229,6 +236,7 @@ export function buildKml(name, features) {
     const su = f.style ? `<styleUrl>#${styleMap.get(styleKey(f.style)).id}</styleUrl>` : "";
     const desc = f.description ? `<description>${cdata(f.description)}</description>` : "";
     if (f.geom === "point") return `<Placemark>${nm}${su}${desc}<Point><coordinates>${pointCoordStr(f.coord)}</coordinates></Point></Placemark>`;
+    if (f.geom === "line") return `<Placemark>${nm}${su}<LineString><tessellate>1</tessellate><coordinates>${ringCoordStr(f.coords)}</coordinates></LineString></Placemark>`;
     const rings = (f.rings || []).map((ring, i) => {
       const c = `<LinearRing><coordinates>${ringCoordStr(ring)}</coordinates></LinearRing>`;
       return i === 0 ? `<outerBoundaryIs>${c}</outerBoundaryIs>` : `<innerBoundaryIs>${c}</innerBoundaryIs>`;
@@ -270,7 +278,9 @@ export function kmzFilename(name) {
  * the caller (MapFinder.jsx) resolves every fact and balloon string first, so this stays a pure
  * geometry/KML-structure assembler, unit-testable with plain literals.
  *
- * `parcel`: { rings: [{ring, name}], fallbackPoint: [lon,lat]|null, balloon }
+ * `parcel`: { rings: [{ring, name}], outline: [ring,…], fallbackPoint: [lon,lat]|null, balloon }
+ *   - `outline`: the outside edge of the whole site, drawn as heavy lines over the light lot polygons. Left out, every
+ *     lot's own ring is drawn heavy, so a boundary is never faint.
  *   - one ring per drawn parcel (already closed WGS84 lon/lat); each gets its own polygon+pin
  *     pair. The FIRST pin only carries `balloon` (the full site-record card) — repeating it on
  *     every parcel of a multi-parcel assemblage would just show the same card several times.
@@ -285,15 +295,18 @@ export function siteRecordFeatures({ parcel, comps }) {
   const features = [];
   const p = parcel || {};
   const rings = Array.isArray(p.rings) ? p.rings : [];
+  const outline = Array.isArray(p.outline) && p.outline.length ? p.outline : rings.map((r) => r.ring).filter((r) => r?.length >= 3);
+  const lotStyle = lotLineStyle();
   if (rings.length) {
     rings.forEach((r, i) => {
       features.push(...ringWithCentroidPin({
         name: r.name, folder: ["Parcel"], ring: r.ring,
-        lineColor: "#33302b", fillColor: null, fillOpacity: 0,
+        lineColor: lotStyle.line, fillColor: null, fillOpacity: 0, lineWidth: lotStyle.lineWidth,
         iconColor: "#33302b",
         description: i === 0 ? p.balloon : undefined,
       }));
     });
+    outline.forEach((ring, i) => features.push(boundaryLineFeature({ name: siteBoundaryName(i, outline.length), folder: ["Parcel"], ring })));
   } else if (p.fallbackPoint) {
     features.push(pointFeature({ name: p.name, folder: ["Parcel"], coord: p.fallbackPoint, style: { iconColor: "#33302b" }, description: p.balloon }));
   }
