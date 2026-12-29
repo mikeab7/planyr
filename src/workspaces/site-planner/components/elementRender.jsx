@@ -242,6 +242,9 @@ export function resolveElNeighbors(allEls, settings) {
       dogEars,
       unionRing: bumpPlan.hosts.get(el.id) || null,
       bumpPaint: bumpPlan.bumps.get(el.id) || null,
+      seams: bumpPlan.hosts.has(el.id) ? dogEars.filter((b) => bumpPlan.bumps.has(b.id)).map((b) => bumpSeam(el, b)).filter(Boolean) : null,
+      // a `raised` bump-out repaints over the line its building draws at the seam, so it draws that line again itself
+      seamGrid: bumpPlan.bumps.get(el.id) === "raised" && !!(settings && settings.showGrid) && !!((h) => h && resolveDockPlan(h, settings, []).grid.summary)(list.find((h) => h.id === el.attachedTo)),
       dimSlide: dimSlideFor(el, list),
       splitPiece: split.views.get(el.id) || null,
       carve: el.type === "paving" ? pavingCarveOf(el, list) : null,   // paving stops at a building / bump-out it reaches over (lib/pavingCarve.js)
@@ -251,6 +254,19 @@ export function resolveElNeighbors(allEls, settings) {
   }
   return out;
 }
+
+/** The column line a building keeps where a bump-out joins it (constraint #86, owner 2026-12-29: "you've even eliminated the column line"):
+ *  [from, to] in feet from the building's own top-left corner, on the wall the bump-out sits on. */
+export function bumpSeam(host, bump) {
+  const side = bump.dogEar.side, along = side === "top" || side === "bottom", r = (-(host.rot || 0) * Math.PI) / 180, dx = bump.cx - host.cx, dy = bump.cy - host.cy;
+  const mid = along ? dx * Math.cos(r) - dy * Math.sin(r) + host.w / 2 : dx * Math.sin(r) + dy * Math.cos(r) + host.h / 2;
+  const half = (along ? bump.w : bump.h) / 2, a = Math.max(0, mid - half), b = Math.min(along ? host.w : host.h, mid + half);
+  if (!(b > a)) return null;
+  const at = side === "bottom" ? host.h : side === "right" ? host.w : 0;
+  return along ? [{ x: a, y: at }, { x: b, y: at }] : [{ x: at, y: a }, { x: at, y: b }];
+}
+/** How an interior column line is inked at a view / sheet scale (px per foot). */
+const columnLine = (ppf) => ({ stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 * gridLineFade(ppf) });
 
 /* ---- The per-building DOCK PLAN (NEW-3) -----------------------------------------------------
  *
@@ -899,6 +915,8 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
           <clipPath id={cid}><path d={box} /></clipPath>
           {waterOp >= 1 && <path d={box} fill={waterFill} stroke="none" />}
           {texFill && waterOp >= 1 && <path d={box} fill={texFill} />}
+          {nb.seamGrid && gridLinesVisible(lfPpf || ppf) && <path data-testid="bump-seam-line" fill="none" {...columnLine(lfPpf || ppf)}
+            d={sd === "top" ? `M${tl.x},${tl.y + h}H${tl.x + w}` : sd === "bottom" ? `M${tl.x},${tl.y}H${tl.x + w}` : sd === "left" ? `M${tl.x + w},${tl.y}V${tl.y + h}` : `M${tl.x},${tl.y}V${tl.y + h}`} />}
           <path d={open} fill="none" stroke={st.stroke} strokeOpacity={st.strokeOpacity} strokeWidth={st.weight} />
         </g>);
     }
@@ -1149,9 +1167,10 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       const gPpf = lfPpf || ppf, fade = gridLineFade(gPpf);
       const lineStyle = (role) => role === "flex"
         ? { stroke: GRID_FLEX, strokeWidth: 0.6, strokeDasharray: "5 4", opacity: 0.85 * fade } // end/rear/centre flex boundary
-        : { stroke: GRID_LINE, strokeWidth: 0.5, opacity: 0.8 * fade };                     // interior column line (speed bay renders the same — no orange emphasis)
-      // No separate dock-wall line here: it was a grey line narrower than the building's own outline, so it only dulled that wall and ruled a
-      // line across the seam of every bump-out (owner 2026-12-22). The outline itself is the wall.
+        : columnLine(gPpf);                     // interior column line (speed bay renders the same — no orange emphasis)
+      // No separate dock-wall line here: it was a grey line narrower than the building's own outline, so it only dulled that wall. The outline itself is
+      // the wall. Where a bump-out opens that wall there is no outline, but the columns still stand there: an ordinary column line (owner 2026-12-29).
+      if (nb && nb.seams) nb.seams.forEach(([a, b], i) => parts.push(<line key={`gs${i}`} data-testid="bump-seam-line" x1={tl.x + a.x * ppf} y1={tl.y + a.y * ppf} x2={tl.x + b.x * ppf} y2={tl.y + b.y * ppf} {...columnLine(gPpf)} />));
       grid.lengthLines.forEach((ln, i) => {
         if (lengthHoriz) { const x = tl.x + ln.at * ppf; parts.push(<line key={`gl${i}`} x1={x} y1={tl.y} x2={x} y2={tl.y + h} {...lineStyle(ln.role)} />); }
         else { const y = tl.y + ln.at * ppf; parts.push(<line key={`gl${i}`} x1={tl.x} y1={y} x2={tl.x + w} y2={y} {...lineStyle(ln.role)} />); }
