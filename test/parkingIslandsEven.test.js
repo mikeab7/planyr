@@ -28,7 +28,7 @@ const ISLANDS = {
   "12 a run": { kind: "spacing", value: 12, ends: true }, "12 a run, open ends": { kind: "spacing", value: 12, ends: false }, "7 a run": { kind: "spacing", value: 7, ends: true },
   "15 a run, two wide": { kind: "spacing", value: 15, ends: true, width: 2 }, "6 a row": { kind: "perRow", value: 6, ends: true }, "4 a row, open ends": { kind: "perRow", value: 4, ends: false }, "7%": { kind: "percent", value: 7, ends: true },
 };
-const CONNECT = { "never joined": undefined, "cross aisles only": { ends: "none", every: 300 }, "looped with a cross aisle": { ends: "drive", every: 400 }, looped: { ends: "drive", every: 0 }, "back-out": { ends: "backout", every: 0 } };
+const CONNECT = { "never joined": undefined, "cross aisles only": { ends: "none", every: 300, open: true }, "looped with a cross aisle": { ends: "drive", every: 400 }, looped: { ends: "drive", every: 0 }, "back-out": { ends: "backout", every: 0 } };
 const insides = (els) => fieldInsidesOf({ els, settings: S, junctions: [], roads: els.filter((e) => e.type === "road"), stripOf: (r) => roadStripRing(r, S), halfOf: (r) => r.travelW / 2 + 0.5, isHidden: () => false, rowOf: () => null });
 
 /** every row of the lot as what stands in each slot: s stall · i island · x nothing (road, drive, corner) */
@@ -92,7 +92,7 @@ for (const [cn, connect] of Object.entries(CONNECT)) for (const [rn, roads] of O
 
 describe("an end island is one island deep", () => {
   for (const off of [-15, -13, -11, -9, -7, -5, -3, -1]) it(`a drive square across the row ends, ${off} ft`, () => {
-    for (const connect of [{ ends: "none", every: 400 }, { ends: "drive", every: 400 }]) {
+    for (const connect of [{ ends: "none", every: 400, open: true }, { ends: "drive", every: 400 }]) {
       const el = lot({ islands: ISLANDS["12 a run"], connect }), els = [el, road("sq", [[off, -200], [off, 460]], 0, 0)], { trim } = rowsOf(el, els);
       if (!trim) continue;
       for (const y of [69, 78, 87, 129]) {                                   // through the rows between the aisles, along the first planted ground after the drive
