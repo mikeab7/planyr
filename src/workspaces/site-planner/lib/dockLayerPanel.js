@@ -63,9 +63,6 @@ export function slopeBandNotice({ slopePct, band, label }) {
   return `Outside the ${band.min.toFixed(1)}–${band.max.toFixed(1)}% ${label} band. Kept as typed.`;
 }
 
-/* Length state: is it the full wall (muted text) or shorter (a "Full wall" link)? */
-export function lengthIsFull(len, full) { return Number.isFinite(len) && Number.isFinite(full) && Math.abs(len - full) < 0.5; }
-
 /* Steps (owner spec): Depth 5 · Length 10 · Elevation 0.5 · Slope 0.1 · Weight 1 · Opacity 10. */
 export const DOCK_STEPS = { depth: 5, length: 10, elevation: 0.5, slope: 0.1, weight: 1, opacity: 10 };
 

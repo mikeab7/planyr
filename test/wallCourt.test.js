@@ -104,7 +104,7 @@ describe("owner 2026-12-16 — an end-wall trailer / court / road may be dragged
     const k = extentFieldsFor({ run: 320, alongShift: -100 + 160 }, span, { beyond: true });
     expect(k).toEqual({ alongLen: 320, alongAnchor: 0, alongOff: 60, alongPast: true });
     expect(wallKidExtent(k, span, { beyond: true })).toEqual({ run: 320, alongShift: 60 });
-    // the same keys on a strip (no `beyond`) are still clamped to the wall
+    // asked without `beyond`, the same keys are clamped to the wall
     expect(wallKidExtent(k, span).run).toBe(200);
     // …and WITHOUT the drag's `alongPast` stamp (a host that shrank under a stored length) the old clamp holds
     expect(wallKidExtent({ ...k, alongPast: undefined }, span, { beyond: true }).run).toBe(200);

@@ -11,7 +11,7 @@ import { NO_AUTOFILL } from "../../../shared/ui/noAutofill.js";
 // behind a visible <Field> label — e.g. the Custom width… entry inside the Road flyout.
 /* `boxed` (Building panel v3, NEW-2) draws the field as the shared NumberBox: ONE bordered box holding the value,
  * `unit` and a stacked ▲▼ (when `step` is set). Same commit/clamp/"Using N" logic — only the chrome changes. */
-export function NumInput({ value, onCommit, min, max, style, placeholder, step, coarse, ariaLabel, allowClear = false, forceCommit = false, boxed = false, unit: boxUnit, boxWidth, testid, seed, muted = false, syncExternal = false, fill = false }) {
+export function NumInput({ value, onCommit, min, max, style, placeholder, step, coarse, ariaLabel, allowClear = false, forceCommit = false, boxed = false, unit: boxUnit, boxWidth, testid, seed, muted = false, syncExternal = false, fill = false, keepBelowMin = false }) {
   const [draft, setDraft] = useState(value == null ? "" : String(value));
   /* The one-line note shown when a commit did not take the number as typed (rounded / clamped).
    * Cleared by the next keystroke — it reports THIS commit, never a stale one. */
@@ -61,6 +61,13 @@ export function NumInput({ value, onCommit, min, max, style, placeholder, step, 
       setDraft("");
       dirtyRef.current = false;
       if (value != null) onCommit(null);
+      return;
+    }
+    /* `keepBelowMin` (a length): zero or a negative number is a slip, not a request for the smallest size. Clamping it would collapse
+     * the element to a sliver, so the size it had stays, and the note says so. */
+    if (keepBelowMin && min != null && parseFloat(draft) < min) {
+      setDraft(value == null ? "" : String(value)); dirtyRef.current = false;
+      if (value != null) setAltered(`Kept ${fmtNum(value)}`);
       return;
     }
     const v = clampNum(parseFloat(draft));
@@ -212,7 +219,7 @@ export function NumInput({ value, onCommit, min, max, style, placeholder, step, 
    * invisible to every unit test. Same family as MODULE-SCOPE-COMPONENTS: keep the tree stable and
    * let the CONTENT change. */
   const stack = (row) => (
-    <span data-field-group="1" style={{ display: fill ? "flex" : "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: noteLine ? 3 : 0, ...(fill ? { width: "100%", minWidth: 0 } : null) }}>
+    <span data-field-group="1" data-has-note={noteLine ? "1" : undefined} style={{ display: fill ? "flex" : "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: noteLine ? 3 : 0, ...(fill ? { width: "100%", minWidth: 0 } : null) }}>
       {row}{noteLine}
     </span>
   );

@@ -99,14 +99,13 @@ try {
   if (SHOTS) await T("property-panel").screenshot({ path: `${SHOTS}/dock-panel.png` }).catch(() => {});
 
   // (b) length + depth independence
-  ok("(b) full length shows muted 'Full wall' text, not a link", (await T("dock-full-wall").count()) === 1 && (await T("dock-full-wall-link").count()) === 0);
+  ok("(b) the Length row carries no 'Full wall' words or link", (await T("dock-layer-panel").getByText("Full wall").count()) === 0);
   const full = Number(await T("dock-length").inputValue());
   await stepper("dock-length", "Decrease").click();
   ok("(b) the stepper shortens by one step", await waitFor(async () => Number(await T("dock-length").inputValue()) === full - 10));
-  ok("(b) 'Full wall' is now a link", (await T("dock-full-wall-link").count()) === 1);
   ok("(b) the trailer parking on that wall follows the court's new length", await waitFor(async () => { const { c, t } = await stackOf(court.id); return c && t && long(c) === full - 10 && long(t) === full - 10; }));
-  await T("dock-full-wall-link").click();
-  ok("(b) the link restores the full wall", await waitFor(async () => { const { c, t } = await stackOf(court.id); return c && t && long(c) === full && long(t) === full; }) && (await T("dock-full-wall").count()) === 1);
+  await T("dock-length").fill(String(full)); await T("dock-length").press("Enter");
+  ok("(b) typing the old length restores it", await waitFor(async () => { const { c, t } = await stackOf(court.id); return c && t && long(c) === full && long(t) === full; }));
   const o0 = (await kids()).find((e) => e.id === court2.id);
   await T("dock-depth").fill("90"); await T("dock-depth").press("Enter");
   ok("(b) depth edit lands on THIS wall's court", await waitFor(async () => (await stackOf(court.id)).c?.zd === 90));
