@@ -1,6 +1,6 @@
 # Owner product constraint #83
 
-83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.**
+83. **(2026-12-22) New car lots JOIN their aisles; cross aisles = a loop.**
 
 Michael, 2026-12-22:
 
@@ -22,5 +22,6 @@ As built (`lib/parkingConnect.js`; stored only as `el.cfg.connect = { ends, ever
 - A single row with a lane beside it (the strip along a building) and 45/60 degree stalls are unchanged.
 - No code or design guide read sets a binding cross-aisle distance (Round Rock 300 ft, Albuquerque 400 ft, WSDOT 400 ft); 400 is the owner's default.
 - **Amended 2026-12-29:** each stretch between two drives has its own end islands with the rest even between them, outer rows are one stretch, a planted corner is the row's end island, and the leftover length is shared by all the islands (constraint-72.md, 2026-12-29).
+- **Amended 2026-12-29 (later): a lot with cross aisles ALWAYS has its end drives.** Michael, on PII - Walmart, the fourth time he asked: "why did we lose the loop right at the north … What keeps happening? Like the north loop road in the parking." The lot was stored `{ ends: "none", every: 400 }` by the first Cross aisles switch (joined the middle only). It looked looped only because the road's 70 ft setback cut its north end and the road trim draws a drive along a cut; at 20 ft nothing was cut and the ends were open again. `connectSpec` now reads `ends: "none"` with cross aisles as `"drive"`, so the loop no longer depends on a road, a setback or the lot's shape. **Open ends exist only when a person picks "Stalls to the edge"**, which stores `open: true` (`withRowEnds`) and sticks through every later edit. This replaces "a lot already saved that way keeps its layout": such a lot changes without a click. A lot with no cross aisles and no `connect` is still untouched.
 
 Tests: `test/parkingConnect.test.js`, `test/parkingIslandsEven.test.js`.
