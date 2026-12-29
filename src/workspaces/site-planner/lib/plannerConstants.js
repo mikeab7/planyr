@@ -190,24 +190,10 @@ export const dashArray = (d, w) => d === "dashed" ? `${w * 3} ${w * 2.4}` : d ==
 // lands in an exported exhibit. (Generalizes the B231 pond / B567 neutral-markup no-recolor rule.)
 export const SEL_BLUE = "#2563eb";
 export const SEL_HANDLE_FILL = "#ffffff";
-// B848720 — the selection outline for a box-kind markup / a selected element must sit OUTSIDE
-// the feature's own stroke, never traced exactly over it: a thin blue line drawn on the SAME
-// path as the user's own coloured outline reads as "a blue line painted on my shape", not as a
-// selection cue (owner report — an orange-outlined markup rect read as a blue line drawn on an
-// orange shape). markupHandles' box-kind branch grows the outline outward (B2671407, constraint #69: a
-// selected SITE ELEMENT is outlined on its own boundary instead, elSelOutline no longer uses this gap)
-// by this many screen px (constant regardless of zoom, matching every other handle in this
-// file) via outsetPolygon / a local half-extent expansion, so the outline can never repaint a
-// feature's own colour however the user set it.
-export const SEL_OUTLINE_GAP_PX = 4;
-// B2671407 / constraint #69 — the weight of the selection outline drawn ON a selected element's / callout's own edge.
-// Owner 2026-12-16 on the as-built mockup: "make it like 30% heavier" (1.5 → 2), then after seeing it live:
-// "do another 30% heavier" (2 → 2.6).
-export const SEL_OUTLINE_W = 2.6;
-// Constraint #84 (owner, 2026-12-22, "Ship blue tint") — everything selected is tinted light blue inside a blue line with a
-// white edge (components/SelectionHighlight.jsx); a lot takes a fainter tint, a locked thing grey dashes and no tint.
-export const SEL_CASING = "#ffffff";
+// Constraint #84 — everything selected wears small blue-edged points and no outline ("Points only", owner 2026-12-29); anything
+// with an inside is also tinted light blue ("Ship blue tint", 2026-12-22), a lot more faintly; a locked thing gets grey points.
 export const SEL_HELD = "#4b5563";
+export const SEL_HELD_FILL = "#d1d5db";
 export const SEL_TINT = 0.26;
 export const SEL_TINT_LOT = 0.1;
 // B617 — hold a line's on-screen weight CONSTANT RELATIVE TO THE DRAWING across zoom. A stroke drawn

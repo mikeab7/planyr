@@ -1,4 +1,5 @@
-/* The blue tint over whatever is selected (owner, 2026-12-22, "Ship blue tint", constraint #84). Logged out, throwaway
+/* How whatever is selected looks: points on its corners and sides, no outline, a blue tint on anything with an inside (constraint #84,
+ * owner 2026-12-22 "Ship blue tint", 2026-12-29 "Points only"). Logged out, throwaway
  * local plan. Shapes: test/selectionHighlight.test.js.
  * Run: npx playwright test e2e/selection-highlight.spec.js --project=chromium --no-deps */
 import { test, expect } from "@playwright/test";
@@ -21,13 +22,14 @@ const SITE = {
 };
 
 const look = (page) => page.evaluate(() => {
-  const q = (s) => [...document.querySelectorAll(s)], line = document.querySelector('[data-sel-part="site"] path');
+  const q = (s) => [...document.querySelectorAll(s)], line = document.querySelector('[data-sel-part="site-tint"]');
+  const n = (s) => q(s).reduce((t, g) => t + Number(g.dataset.n), 0);
   return {
     several: q('[data-testid="selection-ring"]').length > 0, one: q('[data-testid="selection-highlight"]').length > 0,
     site: line ? line.getAttribute("d") : "", loops: line ? line.getAttribute("d").split("Z").length - 1 : 0,
-    lines: q('[data-sel-part="lines"] path').length, items: q('[data-sel-part="items"] path').length,
-    held: q("[data-sel-held] path").length, tint: [...new Set(q("[data-tint]").map((n) => n.dataset.tint))].join(),
-    slide: q("[data-sel-live]").map((n) => n.getAttribute("transform"))[0], stay: q("[data-sel-held]").map((n) => n.getAttribute("transform"))[0],
+    points: n('[data-sel-live] [data-sel-part="points"]'), held: n('[data-sel-held] [data-sel-part="points"]'), items: q('[data-sel-part="items-tint"]').length,
+    outlines: q('[data-sel-live] path, [data-sel-held] path, [data-handle-layer="1"] polygon').filter((p) => p.getAttribute("fill") === "none" && p.getAttribute("stroke") !== "none" && !p.closest('[data-sel-part="points"]')).length, tint: [...new Set(q("[data-tint]").map((n) => n.dataset.tint))].join(),
+    at: q('[data-sel-live] [data-sel-part="points"] path')[0]?.getAttribute("d") || "", slide: q("[data-sel-live]").map((n) => n.getAttribute("transform"))[0], stay: q("[data-sel-held]").map((n) => n.getAttribute("transform"))[0],
     grips: q('rect[data-handle="corner"]').length, count: document.querySelector('[data-testid="selection-count"]')?.textContent || "",
   };
 });
@@ -49,17 +51,20 @@ test.beforeEach(async ({ page }, info) => {
   await page.waitForTimeout(300);
 });
 
-test("select all: touching pieces are one blue shape, locked is grey dashes, and a tag counts them", async ({ page }) => {
+test("select all: touching pieces are one blue shape, locked is grey points, and a tag counts them", async ({ page }) => {
   await page.keyboard.press("Control+a");
   await expect.poll(async () => (await look(page)).count).toBe("7 selected · 1 locked");
   const s = await look(page);
-  expect(s).toMatchObject({ several: true, one: false, held: 2, tint: "1", grips: 0, lines: 2 });
+  expect(s).toMatchObject({ several: true, one: false, held: 8, tint: "1", grips: 0, outlines: 0 });
+  expect(s.points).toBeGreaterThan(20);
   expect(s.loops, "building + court is one shape, the road another").toBe(2);
   await page.evaluate(() => window.__plannerView.centerOn(0, 80, 0.6));
   await page.waitForTimeout(300);
   const z = await look(page);
   expect(z.site, "zooming moves the outline, it never redraws it").toBe(s.site);
   expect(z.slide).not.toBe(s.slide);
+  await page.evaluate(() => window.__plannerView.centerOn(0, 80, 2.4)); await page.waitForTimeout(300);
+  expect((await look(page)).site, "zoomed in too").toBe(s.site);
   await page.keyboard.press("Escape");
   await expect.poll(async () => { const e = await look(page); return e.several || e.one || e.count; }).toBe("");
 });
@@ -67,11 +72,11 @@ test("select all: touching pieces are one blue shape, locked is grey dashes, and
 test("one thing selected gets the same highlight, with its drag points", async ({ page }) => {
   const p = await mid(page, "el:b1");
   await page.mouse.click(p.x + 30, p.y + 30);
-  await expect.poll(async () => { const s = await look(page); return [s.one, s.several, s.loops, s.grips, s.tint, s.count].join(); }).toBe("true,false,1,4,1,");
+  await expect.poll(async () => { const s = await look(page); return [s.one, s.several, s.loops, s.grips, s.tint, s.count, s.outlines].join(); }).toBe("true,false,1,4,1,,0");
   await page.keyboard.press("Escape");
-  const b = await mid(page, "el:b2");                       // locked: dashes, no drag points
+  const b = await mid(page, "el:b2");                       // locked: grey points, no drag points
   await page.mouse.click(b.x + 30, b.y + 30);
-  await expect.poll(async () => { const s = await look(page); return [s.one, s.site, s.held, s.grips].join(); }).toBe("true,,2,0");
+  await expect.poll(async () => { const s = await look(page); return [s.one, s.site, s.held >= 8, s.points, s.grips].join(); }).toBe("true,,true,0,0");
   await page.keyboard.press("Escape");
   const o = await page.getByTestId("planner-canvas").boundingBox();   // the road: its pavement edges, not its centreline
   await page.evaluate(() => window.__plannerView.centerOn(-200, 230, 1));
@@ -112,10 +117,10 @@ test("changing a colour lifts the tint so the true colour shows; picking the sha
   const at = async () => { const r = await page.locator('[data-mk-id="r1"]').first().boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 4 }; };
   const p = await at();
   await page.mouse.dblclick(p.x, p.y);
-  await expect.poll(async () => { const s = await look(page); return [s.one, s.items, s.tint].join(); }).toBe("true,2,1");
+  await expect.poll(async () => { const s = await look(page); return [s.one, s.items, s.tint, s.outlines].join(); }).toBe("true,1,1,0");
   await page.getByLabel(/fill colou?r/i).first().click();
   await page.locator('[data-swatch="1"][aria-pressed="false"]').last().click();
-  await expect.poll(async () => { const s = await look(page); return [s.one, s.items, s.tint].join(); }).toBe("true,2,0");
+  await expect.poll(async () => { const s = await look(page); return [s.one, s.items, s.tint, s.points > 3].join(); }).toBe("true,0,0,true");
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
   await expect.poll(async () => (await look(page)).one).toBe(false);
   const again = await at();
@@ -123,32 +128,32 @@ test("changing a colour lifts the tint so the true colour shows; picking the sha
   await expect.poll(async () => (await look(page)).tint).toBe("1");
 });
 
-test("a cloud with no fill is highlighted by its outline only, however it is picked, moved or turned", async ({ page }) => {
+test("a cloud with no fill gets its points and no tint, however it is picked, moved or turned", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => { window.__plannerView.centerOn(0, 80, 1); return new Promise((r) => setTimeout(() => r(Math.round(document.querySelector('[data-feature="markup:open"]').getBoundingClientRect().width / 10)), 300)); }), "wait out the opening view").toBeGreaterThan(11);
   const o = await page.getByTestId("planner-canvas").boundingBox(), at = (x, y) => [o.x + o.width / 2 + x, o.y + o.height / 2 + y - 80];
   const seen = () => page.evaluate(() => {
     const d = (s) => document.querySelector(s)?.getAttribute("d") || "";
-    return { tints: (d('[data-sel-part="items-tint"]').match(/Z/g) || []).length, lines: (d('[data-sel-part="items"] path').match(/Z/g) || []).length,
-      held: document.querySelectorAll("[data-sel-held] path").length, d: d('[data-sel-part="items"] path') };
+    const n = (s) => Number(document.querySelector(`${s} [data-sel-part="points"]`)?.dataset.n || 0);
+    return { tints: (d('[data-sel-part="items-tint"]').match(/Z/g) || []).length, live: n("[data-sel-live]"), held: n("[data-sel-held]"), d: d('[data-sel-live] [data-sel-part="points"] path') };
   });
-  const is = (tints, lines, held = 0) => expect.poll(async () => { const s = await seen(); return [s.tints, s.lines, s.held]; }).toEqual([tints, lines, held]);
+  const is = (tints, live, held = 0) => expect.poll(async () => { const s = await seen(); return [s.tints, s.live, s.held]; }).toEqual([tints, live, held]);
   await page.mouse.click(...at(-200, 0)); await is(0, 0);            // empty inside: still not a click on the cloud
-  await page.mouse.click(...at(-200, -43)); await is(0, 1);          // its line picks it, outline only
-  await page.evaluate(() => window.__plannerView.centerOn(0, 80, 0.4)); await page.waitForTimeout(200); await is(0, 1);
+  await page.mouse.click(...at(-200, -43)); await is(0, 4);          // its line picks it: a point on each corner
+  await page.evaluate(() => window.__plannerView.centerOn(0, 80, 0.4)); await page.waitForTimeout(200); await is(0, 4);
   await page.evaluate(() => window.__plannerView.centerOn(0, 80, 1)); await page.waitForTimeout(300);
   const was = (await seen()).d;
   await page.mouse.move(...at(-230, -43)); await page.mouse.down(); await page.mouse.move(...at(-220, -70), { steps: 4 }); await page.mouse.move(...at(-215, -90), { steps: 4 });
-  await is(0, 1);
-  expect((await seen()).d, "the outline moves with the cloud").not.toBe(was);
-  await page.mouse.up(); await is(0, 1);
+  await is(0, 4);
+  expect((await seen()).d, "the points move with the cloud").not.toBe(was);
+  await page.mouse.up(); await is(0, 4);
   await page.keyboard.press("Control+z"); await page.keyboard.press("Escape"); await is(0, 0);
-  await page.mouse.click(...at(0, 0)); await is(1, 1);               // a filled one keeps its tint
+  await page.mouse.click(...at(0, 0)); await is(1, 4);               // a filled one keeps its tint
   await page.keyboard.press("Escape");
-  await page.mouse.click(...at(200, -43)); await is(0, 0, 2);        // locked: grey dashes
+  await page.mouse.click(...at(200, -43)); await is(0, 0, 4);        // locked: grey points
   await page.keyboard.press("Escape"); await is(0, 0);
-  await page.keyboard.press("Control+a"); await is(1, 3, 2);         // all four: only the filled one is tinted
+  await page.keyboard.press("Control+a"); await is(1, 12, 4);        // all four: only the filled one is tinted
   await page.mouse.move(...at(0, 0)); await page.mouse.down(); await page.mouse.move(...at(30, 20), { steps: 4 }); await page.mouse.move(...at(50, 30), { steps: 4 });
-  await is(1, 3, 2);
-  await page.mouse.up(); await is(1, 3, 2);
+  await is(1, 12, 4);
+  await page.mouse.up(); await is(1, 12, 4);
   await page.keyboard.press("Escape"); await is(0, 0);
 });

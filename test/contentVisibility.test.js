@@ -357,7 +357,7 @@ describe("NEW-1 — wiring: no handle group or hover path bypasses the gate", ()
     expect(src).toMatch(/refHidden\(hiddenGroups, els, \{ kind: "el", id \}\)/);
   });
   it("every selection-driven handle group asks selHiddenNow", () => {
-    for (const name of ["handleNodes", "parcelHandles", "elPolyHandles", "elSelOutline", "markupHandles", "calloutHandles", "measureHandles"]) {
+    for (const name of ["handleNodes", "parcelHandles", "elPolyHandles", "markupHandles", "calloutHandles", "measureHandles"]) {
       const at = src.indexOf(`const ${name} = (() => {`);
       expect(at, name).toBeGreaterThan(0);
       expect(src.slice(at, at + 1500), name).toMatch(/selHiddenNow/);

@@ -86,10 +86,8 @@ export function offsetPolygon(pts, d) {
 
 /* Outward offset of a polygon (B848720) — the mirror-image self-check of offsetPolygon: it
  * picks whichever sign GROWS the ring instead of shrinking it, and never clamps a vertex back
- * to the source boundary (growing past it is the entire point). This is what the selection
- * outline on a box-kind markup / a selected site element now draws instead of tracing the
- * feature's own boundary: a ring OUTSIDE the shape's own stroke can never repaint it, however
- * the user colored it (see SitePlanner.jsx SEL_OUTLINE_GAP_PX, markupHandles; elements no longer use it, B2671407). */
+ * to the source boundary (growing past it is the entire point). Written for the
+ * B848720 selection outline; a selection has no outline any more (constraint #84). */
 export function outsetPolygon(pts, d) {
   const n = pts.length;
   if (n < 3) return null;
