@@ -2,11 +2,12 @@
  *
  * A shaped lot (lib/lotShape.js) is often drawn out to a street, and its setback from that street then pulls the pavement back from the outline. A road joins the
  * pavement, not the outline: `pavedEdgeOf` is the outline less every road it is held back from, the same keep-out lib/parkingRoadTrim.js lays the stalls by.
- * Asked only for shaped lots, remembered per element list. Pure. Tests: test/lotShapeTrim.test.js. */
+ * Asked for shaped lots, and with `plainToo` for a rectangle a street holds back (its outline then runs past its pavement as well). Remembered per element list. Pure. Tests: test/lotShapeTrim.test.js. */
 import ClipperLib from "clipper-lib";
-import { roadStripRing, roadJunctionVerticesOf, isCenterlineRoad } from "./siteGeometry.js";
+import { elCorners, roadStripRing, roadJunctionVerticesOf, isCenterlineRoad } from "./siteGeometry.js";
 import { rowRingOf, parkSetbackFor } from "./parkingRoadTrim.js";
 import { lotRing, distOutside } from "./lotShape.js";
+import { ringArea } from "./ringMath.js";
 
 const SC = 100, END_SNAP_FT = 6, NEAR_FT = 200, STRAIGHT_FT = 0.35;
 const solid = (r) => { const p = r.map((q) => ({ X: Math.round(q.x * SC), Y: Math.round(q.y * SC) })); if (!ClipperLib.Clipper.Orientation(p)) p.reverse(); return p; };
@@ -26,9 +27,10 @@ function plain(ring) {
 }
 
 const memo = new WeakMap();
-/** the shaped lot's paved outline (world feet), or null for a lot with no shape */
-export function pavedEdgeOf(el, els, settings) {
-  const ring = lotRing(el);
+/** the shaped lot's paved outline (world feet), or null for a lot with no shape. `plainToo`: a rectangular car lot answers as well, null unless a street holds it back */
+export function pavedEdgeOf(el, els, settings, plainToo = false) {
+  const plainLot = plainToo && el && el.type === "parking" && !el.points && !lotRing(el);
+  const ring = plainLot ? elCorners(el) : lotRing(el);
   if (!ring) return null;
   let slot = memo.get(els);
   if (!slot || slot.settings !== settings) memo.set(els, slot = { settings, rings: new Map(), verts: null });
@@ -54,6 +56,7 @@ export function pavedEdgeOf(el, els, settings) {
     const big = left.filter((p) => ClipperLib.Clipper.Orientation(p)).sort((a, b) => ClipperLib.Clipper.Area(b) - ClipperLib.Clipper.Area(a))[0];
     if (big) out = plain(big.map((q) => ({ x: q.X / SC, y: q.Y / SC })));
   }
+  if (plainLot && (out === ring || ringArea(ring) - ringArea(out) < 1)) out = null;
   slot.rings.set(el.id, { el, ring: out });
   return out;
 }

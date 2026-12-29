@@ -101,3 +101,45 @@ test("a free-drawn car lot gets real stalls and the same points", async ({ page 
   await expect(pts(page)).toHaveCount(5);
   await expect.poll(() => total(page)).toBeGreaterThan(before + 100);
 });
+
+test("a driveway still reaches the pavement after Reset, a new setback, and a resize toward the street", async ({ page }) => {
+  const at = (x, y) => ({ x, y }), road = (id, pts, travelW, more) => ({ id, type: "road", pts, vtx: pts.map(() => ({})), travelW, curb: 0.5, rot: 0, ...more });
+  const shape = { w: 700, h: 300, pts: [at(0, 0), at(700, 0), at(700, 300), at(120, 300)] };          // the left side leans away from the street
+  await open(page, [{ ...LOT, cx: -50, w: 700, cfg: { ...LOT.cfg, parkSetbackFt: 70, shape } },
+    road("st", [at(-480, -500), at(-480, 500)], 40), road("dr", [at(-480, -40), at(-356, -40)], 30, { driveTee: { targetId: "lot", kind: "parking", returnR: 15 } })]);
+  // feet between the right end of the drawn road pavement and the left edge of the drawn lot, along the driveway's own line
+  const gap = () => page.evaluate(() => {
+    const v = window.__plannerView.get(), box = document.querySelector('[data-testid="planner-canvas"]').getBoundingClientRect(), y = box.y + v.offY - 40 * v.ppf;
+    const inside = (sel, x) => [...document.querySelectorAll(sel)].some((n) => n.isPointInFill && n.isPointInFill(new DOMPoint(x, y).matrixTransform(n.getScreenCTM().inverse())));
+    let road = null, lot = null;
+    for (let x = -440; x < -250; x += 0.5) {
+      const px = box.x + v.offX + x * v.ppf;
+      if (inside('[data-testid="road-network-surface"]', px)) road = x;
+      if (lot == null && inside('[data-el-id="lot"] path, path[data-el-id="lot"]', px)) lot = x;
+    }
+    return lot - road;
+  });
+  const flush = async () => { await expect.poll(async () => Math.abs(await gap())).toBeLessThan(2.5); };
+  await flush();
+  await lotEl(page).click({ button: "right", force: true });
+  await page.getByTestId("el-menu-reset-lot").click();
+  await expect(pts(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  if (process.env.SHOT) { console.log("gap", await gap()); await page.screenshot({ path: process.env.SHOT }); }
+  await flush();
+  // the setback number moves the pavement; one undo puts both back
+  const setback = async (n) => { const b = page.getByRole("textbox", { name: "Setback from road", exact: true }); await b.fill(String(n)); await b.press("Enter"); await page.waitForTimeout(400); };
+  await lotEl(page).dblclick({ force: true });
+  await setback(95); await flush();
+  await setback(80); await flush();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+z"); await page.waitForTimeout(400); await flush();
+  // the lot's street side pulled toward the street and away again
+  const pull = async (from, to) => {
+    const p = await page.evaluate(([a, b]) => { const v = window.__plannerView.get(), c = document.querySelector('[data-testid="planner-canvas"]').getBoundingClientRect(); return { y: c.y + v.offY, a: c.x + v.offX + a * v.ppf, b: c.x + v.offX + b * v.ppf }; }, [from, to]);
+    await page.mouse.move(p.a, p.y); await page.mouse.down(); await page.mouse.move((p.a + p.b) / 2, p.y, { steps: 3 }); await page.mouse.move(p.b, p.y, { steps: 3 }); await page.mouse.up();
+    await page.waitForTimeout(500);
+    if (process.env.SHOT) { console.log("pulled", await gap()); await page.screenshot({ path: process.env.SHOT }); }
+  };
+  await pull(-400, -430); await flush();
+});
