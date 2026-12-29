@@ -392,7 +392,8 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     // WYSIWYG: a SELECTED neutral markup shows its REAL stroke (nStroke), not the accent tint —
     // otherwise a live stroke-color change would be hidden under the selection highlight.
     expect(src).toMatch(/const nStroke = m\.stroke;/);
-    expect(src).toMatch(/const nsw = sw \+ \(isSel \? 1 : 0\);/);
+    // …and at its real weight: selecting a line never makes it thicker (constraint #84, 2026-12-29).
+    expect(src).toMatch(/const vsw = strokeZoom\(sw, zk\);/);
     // B617: the on-screen width is the zoom-scaled vsw (held constant relative to the drawing).
     expect(src).toMatch(/const common = \{ stroke: nStroke, strokeWidth: vsw,/);
   });
@@ -421,7 +422,7 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     // the pure clamp helper exists and is clamped both ends (floor + relative ceil)
     expect(src).toMatch(/const strokeZoom = \(base, zk\) => Math\.max\(STROKE_ZOOM_FLOOR, Math\.min\(base \* zk, base \* 3\.5\)\);/);
     // the markup layer computes the zoom-scaled width and uses it
-    expect(src).toMatch(/const vsw = strokeZoom\(nsw, zk\);/);
+    expect(src).toMatch(/const vsw = strokeZoom\(sw, zk\);/);
   });
 
   it("B719: a centerline road's pavement edge + curb stripes are drawn TO SCALE (true 6\" curb), not strokeZoom", () => {
