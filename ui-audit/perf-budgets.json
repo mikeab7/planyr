@@ -92,6 +92,7 @@
       "$comment": [
         "Exact chunk identities allowed on a Site route, matched by stem (content hash stripped).",
         "An unexpected member fails the audit by NAME, so the diagnosis is immediate.",
+        "SWAPPED ONE ON 2026-12-29 (constraint #90, car lots shaped by points): `siteAnchor` -> `lotShape`; list length and the chunk ceiling unchanged (50), and the Site route still loads the same number of files. NOT a new download: Rollup names a shared chunk after its last module, and the road / site geometry chunk the Map already loaded (33.5 KB) is now named for src/workspaces/site-planner/lib/lotShape.js (1.8 KB), because the Map draws a shaped lot by its real outline through the same `groundRing` the editor uses. MEASURED against main: siteRouteJsBytes +3.4 KB, siteRouteChunks +0. `siteAnchor` is no longer emitted as a chunk at all, so taking it out only tightens the guard.",
         "GREW BY ONE ON 2026-12-22 (constraint #86, a bump-out draws as part of its building): `buildingOutline` \u2014 src/workspaces/site-planner/lib/buildingOutline.js (3.7 KB raw; clipper-lib was already on this route in geo-vendor). The Map's plan drawing now reads the same building outline as the plan canvas, the thumbnails and the editable PDF, which are lazy, so Rollup gives it its own shared chunk, the identical mechanical reason as every entry in this list. A second copy for the Map would let the two drawings disagree. Chunk ceiling 49 -> 50 to match the list length.",
         "GREW BY FOUR ON 2026-12-14 (one project menu everywhere, constraint #66): `ContextMenu`, `useMyTeams`, `planMint` and `metesAndBounds`. The Map's project menu and the header project switcher now render ONE component (`shared/ui/ProjectMenu.jsx`), reached lazily from both doors; it and the new status/dates writer (`projectMetaWrite.js`) reuse modules the planner already loads statically (the context-menu primitive, the team list hook, the mint wording, and the geometry leaf `metesAndBounds` that Rollup now splits out beside them), so each gains a lazy consumer and Rollup gives it its own shared chunk, the identical mechanical reason as every entry in this list. MEASURED against main on the same tree: siteRouteJsBytes 2243.7 -> 2233.6 KB (-10 KB), in five more files; the menu itself (`ProjectMenu`, `projectMetaWrite`, `shareResultText`) is NOT on the Site route (lazy). Ceiling 45 -> 49 to match the list length.",
         "GREW BY ONE ON 2026-12-05 (B2671351, locate-me on the Food map): `locateControl` \u2014 src/shared/map/locateControl.js (the ONE shared my-location control, button + marker + permission handling). MapFinder.jsx (Site) imports it statically and FoodMap.jsx (a separate lazy workspace) now imports it too, so Rollup gives it its own shared chunk, the identical mechanical reason as every entry in this list. One control for both maps is the point (a Food copy would drift); a manualChunks home would charge Review/Library for bytes they do not need. The Site route downloads the SAME bytes in one more file; ceiling 42 -> 43 to match the list length.",
@@ -321,7 +322,7 @@
         "InterfaceSettings",
         "userPrefsStore",
         "names",
-        "siteAnchor",
+        "lotShape",
         "parcelArea",
         "freePinchZoom",
         "counties",
