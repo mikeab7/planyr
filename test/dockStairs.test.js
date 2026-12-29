@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { DOCK_STAIR_EVERY_DEFAULT, dockStairEveryOf, pickDockStairs, splitDockStairs } from "../src/workspaces/site-planner/lib/dockStairs.js";
-import { dockMarkShapes, dockMarkTier, DOCK_MARK_DETAIL_PX, DOCK_MARK_FAR_PX, SHEET_DEPTH_PT, SHEET_FAR_PT, SHEET_GAP_PT, sheetMarkDepthFt } from "../src/workspaces/site-planner/lib/dockMarks.js";
+import { dockMarkShapes, dockMarkTier, DOCK_MARK_DETAIL_PX, DOCK_MARK_FAR_PX, DOCK_STAIR, DOCK_STAIR_OUT, SHEET_DEPTH_PT, SHEET_FAR_PT, SHEET_GAP_PT, sheetMarkDepthFt } from "../src/workspaces/site-planner/lib/dockMarks.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MARKER_DEPTH_FT, newRampRecord, rampParts } from "../src/workspaces/site-planner/lib/driveInRamp.js";
@@ -95,31 +95,44 @@ describe("dockMarkShapes (A · Fine lines, true scale)", () => {
     expect(br[3][0] - br[0][0]).toBeCloseTo(9);
     for (const [, v] of br) expect(v).toBeGreaterThanOrEqual(0);
   });
-  it("a stair runs STRAIGHT OUT from the wall (perpendicular), using only its own width of wall; treads and arrow only near", () => {
-    // owner 2026-12-17: a stair along the wall "is not how dock stairs on industrial buildings work … you would lose more space"
-    const mid = dockMarkShapes(run, midPpf);
-    expect(mid.stairs).toHaveLength(2);
-    expect(mid.treads).toHaveLength(0);
-    expect(mid.arrows).toHaveLength(0);
-    const pts = mid.stairs.flat(), us = pts.map((p) => p[0]), vs = pts.map((p) => p[1]);
-    const wallUsed = Math.max(...us) - Math.min(...us), outward = Math.max(...vs) - Math.min(...vs);
-    expect(wallUsed).toBeLessThanOrEqual(5);           // the landing's width, not the whole 12 ft module
-    expect(outward).toBeGreaterThan(wallUsed * 2);      // longer OUT from the wall than along it
-    expect(Math.min(...us)).toBeGreaterThanOrEqual(30 - 2.5);
-    expect(Math.max(...us)).toBeLessThanOrEqual(30 + 2.5);
-    expect(Math.min(...vs)).toBe(0);                    // the landing starts at the wall face
-    for (const v of vs) expect(v).toBeGreaterThanOrEqual(0);
-    // the flight is the outer piece, narrower than the landing, and its far edge is the stair's far end
-    const [landing, flight] = mid.stairs;
-    expect(Math.max(...landing.map((p) => p[1]))).toBe(Math.min(...flight.map((p) => p[1])));
-    const near = dockMarkShapes(run, nearPpf);
-    expect(near.detail).toBe(true);
-    expect(near.treads.length).toBeGreaterThan(0);
-    for (const t of near.treads) expect(t[0][1]).toBe(t[1][1]); // each tread runs ALONG the wall (across the flight)
-    expect(near.arrows.length).toBe(2);
-    const shaft = near.arrows[0];
-    expect(shaft[0][0]).toBe(shaft[1][0]);                     // the down arrow points straight out
-    expect(shaft[1][1]).toBeGreaterThan(shaft[0][1]);
+  /* Owner 2026-12-29: "reference whatever architectural drawings you have and just copy those dock stairs" (Grand Port A203, Mesa A435-A), and
+   * "remove the arrows". The flight still runs straight out from the wall (owner 2026-12-17: never along it). */
+  const bigPpf = 8;
+  it("a stair is the architect's L: a 5 ft deep landing at the wall with its spare side to one end, the flight straight out", () => {
+    const { stairs } = dockMarkShapes(run, midPpf);
+    expect(stairs).toHaveLength(1);
+    const [s] = stairs, us = s.map((p) => p[0]), vs = s.map((p) => p[1]);
+    expect(s).toHaveLength(6);
+    expect(Math.min(...vs)).toBe(0);                                              // starts at the wall face
+    expect(Math.max(...vs)).toBeCloseTo(11.4, 1);                                 // Mesa A435-A: 11'-6" to the bottom riser
+    expect(Math.max(...us) - Math.min(...us)).toBeCloseTo(DOCK_STAIR.width);
+    expect((Math.max(...us) + Math.min(...us)) / 2).toBeCloseTo(30);              // centred on the door slot it takes
+    const landing = s.filter((p) => p[1] === DOCK_STAIR.landing).map((p) => p[0]);
+    expect(Math.max(...landing) - Math.min(...landing)).toBeCloseTo(4.9);         // the ~5 ft of landing beside the flight
+    expect(DOCK_STAIR_OUT - DOCK_STAIR.landing).toBeGreaterThan(DOCK_STAIR.flight); // the flight is longer OUT than along the wall
+  });
+  it("treads run across the flight; door swing, handrails and bollards join close up; NO arrow at any zoom", () => {
+    expect(dockMarkShapes(run, midPpf).treads).toHaveLength(0);
+    const near = dockMarkShapes(run, bigPpf);
+    expect(near.treads).toHaveLength(DOCK_STAIR.risers - 1);                      // the last riser is the outline's own edge
+    for (const [a, b] of near.treads) expect(a[1]).toBe(b[1]);
+    expect(near.fittings).toHaveLength(6);                                        // leaf, swing, two handrails, two bollards
+    for (let ppf = 0.1; ppf < 60; ppf *= 1.4) for (const sheet of [false, true]) {
+      const sh = dockMarkShapes(run, ppf, { sheet });
+      expect(sh).not.toHaveProperty("arrows");
+      for (const t of sh.treads) expect(t).toHaveLength(2);
+    }
+  });
+  it("the landing narrows, never overlaps, when a door, a ramp, another stair or the end of the wall is close", () => {
+    const span = (r) => dockMarkShapes({ doorWidth: 9, doorOC: 12, ...r }, 2).stairs.map((s) => [Math.min(...s.map((p) => p[0])), Math.max(...s.map((p) => p[0]))]);
+    const [[a, b]] = span({ doors: [20, 38], stairs: [30], doorOC: 9 });           // doors leave 24.5 .. 33.5
+    expect(a).toBeGreaterThan(24.5); expect(b).toBeLessThan(33.5);
+    const [[c, d]] = span({ doors: [42], stairs: [30], ramps: [{ u0: 10, u1: 26 }] });
+    expect(c).toBeGreaterThan(26); expect(d - c).toBeCloseTo(DOCK_STAIR.width);    // room on the other side, so it moves over whole
+    const [[e]] = span({ doors: [], stairs: [6], startF: 3, endF: 60 });
+    expect(e).toBeGreaterThan(3);
+    const two = span({ doors: [], stairs: [30, 38] });
+    expect(two[0][1]).toBeLessThan(two[1][0]);
   });
   it("the stair still sits inside its own door slot, clear of the neighbouring door brackets", () => {
     const sh = dockMarkShapes(run, nearPpf);
@@ -159,7 +172,7 @@ describe("dock marks on a PRINT (owner 2026-12-22: \"we're not showing doors on 
     }
   });
   it("a big sheet prints the true-scale marks, identical to the screen's", () => {
-    expect(dockMarkShapes(run, 2, { sheet: true })).toEqual(dockMarkShapes(run, 2));
+    expect(dockMarkShapes(run, 6, { sheet: true })).toEqual(dockMarkShapes(run, 6));
   });
   it("too small for single doors: one line clear of the wall, broken at the stair", () => {
     const ppf = 0.15, sh = dockMarkShapes(run, ppf, { sheet: true });

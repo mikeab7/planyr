@@ -158,7 +158,7 @@ export function dockDoorRun(el, side, dogEars, lengthLines, g, rampSpans = null)
   const st = splitDockStairs(placed, startF, endF, g.dockStairEvery != null ? g.dockStairEvery : DOCK_STAIR_EVERY_DEFAULT);
   const doors = doorsAfterRamps(st.doors, g.doorWidth, rampSpans);
   const stairs = st.stairs.length && rampSpans && rampSpans.length ? st.stairs.filter((c) => doorsAfterRamps([c], g.doorWidth, rampSpans).length) : st.stairs;
-  return { startF, endF, horiz, doors, stairs, displaced: st.doors.length - doors.length };
+  return { startF, endF, horiz, doors, stairs, ramps: rampSpans, displaced: st.doors.length - doors.length };
 }
 /** One dock wall's door run WITHOUT ramps (the module grid is the building's, not the ramps') — the run a ramp's end spot is picked from. Pure over
  *  (host, side, the elements holding its bump-outs, the plan settings): the "+" button, the write-seam re-seat and the on-open heal all read it. */
@@ -1413,15 +1413,15 @@ export function renderDockMarks(el, f2p, settings, nb, lf = null) {
   for (const s of Object.keys(runs || {})) {
     const run = runs[s];
     if (!run || (!run.doors.length && !(run.stairs || []).length)) continue;
-    const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf, { sheet: !!(lf && lf.sheet) });
+    const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], ramps: run.ramps, startF: run.startF, endF: run.endF, doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf, { sheet: !!(lf && lf.sheet) });
     const d = (polys, close) => polys.map((poly) => poly.map(([u, v], i) => { const q = f2p(toWorld(s, u, v)); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + (close ? "Z" : "")).join("");
     const w = sh.detail ? 1.2 : 0.8;
     if (sh.line.length) parts.push(<path key={`dl${s}`} data-dock-line d={d(sh.line, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.75} />);
     // On a print a door is filled like the stairs: a dock wall with no truck court prints straight over the aerial, where ink alone is lost.
     if (sh.brackets.length) parts.push(<path key={`db${s}`} data-dock-doors d={d(sh.brackets, false)} fill={lf && lf.sheet ? DOCK_STAIR_FILL : "none"} stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
     if (sh.stairs.length) parts.push(<path key={`dst${s}`} data-dock-stairs d={d(sh.stairs, true)} fill={DOCK_STAIR_FILL} stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
-    if (sh.treads.length) parts.push(<path key={`dt${s}`} d={d(sh.treads, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.6} />);
-    if (sh.arrows.length) parts.push(<path key={`da${s}`} d={d(sh.arrows, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.9} strokeLinejoin="round" strokeLinecap="round" />);
+    if (sh.treads.length) parts.push(<path key={`dt${s}`} data-dock-treads d={d(sh.treads, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.6} />);
+if (sh.fittings.length) parts.push(<path key={`df${s}`} data-dock-stair-fittings d={d(sh.fittings, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.7} strokeLinejoin="round" />);
   }
   if (!parts.length) return null;
   return <g key={`dock-${el.id}`} data-dock-marks={el.id} pointerEvents="none">{parts}</g>;
