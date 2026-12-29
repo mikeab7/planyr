@@ -71,3 +71,5 @@ and just copy those dock stairs."
   fittings appear once big enough to read, judged per surface (screen, sheet). The `arrows` output is gone.
 - The slope arrow on a DRIVE-IN RAMP is a different mark and is unchanged.
 - Guards: `test/dockStairs.test.js`, `ui-audit/verify-dock-stairs.mjs`.
+
+- Approved: owner saw the comparison page (Grand Port plan beside the old and new stairs) and said "ship it", 2026-12-29. PR #3391, B2671472.
