@@ -271,7 +271,7 @@ were split out of this file.
 83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.** <!--constraint:83-->
 84. **(2026-12-22) Selected = blue tint (no fill = outline only), joined; locked = grey dashes.** <!--constraint:84-->
 85. **(2026-12-22) Building labels: name in CAPS leads, one letter size per plan.** <!--constraint:85-->
-86. **(2026-12-22) Bump-outs draw as part of their building.** <!--constraint:86-->
+86. **(2026-12-22) Bump-outs draw as part of their building; column line stays.** <!--constraint:86-->
 87. **(2026-12-22) Truck turns: drag the circle; paving follows.** <!--constraint:87-->
 88. **(2026-12-22) KMZ site boundary: always bright yellow, thick.** <!--constraint:88-->
 
