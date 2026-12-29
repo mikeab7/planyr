@@ -29,3 +29,5 @@ What is built:
 - A drag costs no layout: components/LotShapeHandles.jsx keeps the moving outline to itself and asks the plan once, on release (NO-PER-MOVE-WORK).
 
 Guards: `test/lotShape.test.js`, `e2e/parking-shape.spec.js`, and every parking suite (a shape-less lot is unchanged).
+
+**2026-12-29, the green box on the north road** ("why is this green box coming back on the road"): a drive entering a lot near its corner cuts a strip just inside the lot's face, past the corner, so its own end cannot run on beside the lot (`keepOut`, `roadJunctions.js`). The strip was cut from the drive's whole road cluster, so it bit the road running past the lot. `roadNetBuild.js` now leaves every other road, its curb returns and the drive's own earlier legs out of that strip; the outline still reads the whole strip so the passing road keeps its edge line. The Dec 22 fix covered only the other cutter (the lot's rectangle). Guard: `test/driveJoinKeepsRoadPaving.test.js`.
