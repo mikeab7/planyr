@@ -39,7 +39,7 @@ vi.mock("../src/workspaces/site-planner/lib/cloudSync.js", () => ({
     ? { ok: true, present: ids.filter((id) => h.stillPresent.includes(id)) }
     : { ok: false, present: [], error: "offline" }),
   cloudRestore: vi.fn(async () => ({ ok: true, restored: 1 })),
-  cloudCheckDeleted: vi.fn(async () => h.cloudCheckDeletedResult),
+  cloudCheckDeleted: vi.fn(async () => { h.cloudCheckDeletedCalls = (h.cloudCheckDeletedCalls || 0) + 1; return h.cloudCheckDeletedResult; }),
   clearSiteVersions: vi.fn(),
   keepaliveCloudPush: vi.fn(),
   fetchSiteForReconcile: vi.fn(async () => null),
@@ -52,12 +52,13 @@ vi.mock("../src/workspaces/doc-review/lib/reviewStore.js", () => ({
   unfileReviewsForDeletedProject: vi.fn(async () => h.unfileResult),
 }));
 
-import { purgeDeletedProject, purgeExpiredDeletedProjects, setActiveUser } from "../src/workspaces/site-planner/lib/storage.js";
+import { purgeDeletedProject, purgeExpiredDeletedProjects, _resetPurgeSweepForTests, setActiveUser } from "../src/workspaces/site-planner/lib/storage.js";
 import { reportClientEvent } from "../src/shared/telemetry/clientErrors.js";
 import { purgeProjectFolders } from "../src/workspaces/library/lib/folders.js";
 import { unfileReviewsForDeletedProject } from "../src/workspaces/doc-review/lib/reviewStore.js";
 
 beforeEach(() => {
+  _resetPurgeSweepForTests();
   const store = {};
   globalThis.localStorage = {
     getItem: (k) => (k in store ? store[k] : null),
@@ -156,8 +157,29 @@ describe("purgeProjectFoldersFor — never purges a project's shared folders whi
     expect(reportClientEvent).toHaveBeenCalledWith(
       "plan-purge-skipped-live-group",
       expect.any(String),
-      expect.objectContaining({ id: "smsdrvzr9gzx", groupId: "smsdrvzr9gzx" }),
+      expect.objectContaining({ plans: 1, groups: 1 }),
     );
+  });
+
+  /* 2026-12-29 — the sweep ran ~330 identical liveness reads in one minute on a big account and stalled
+   * the page's own sign-in pull behind them. One read per GROUP, one sweep in flight, one summary row. */
+  it("asks once per GROUP, shares one in-flight sweep, throttles repeats, and reports one summary row", async () => {
+    h.cloudCheckDeletedResult = { ok: true, exists: true, deleted: false };
+    const old = new Date(Date.now() - 31 * 86400000).toISOString();
+    h.cloudDeletedRowsResult = {
+      ok: true, supported: true,
+      rows: [1, 2, 3, 4].map((n) => ({ id: "p" + n, group_id: "g-same", deleted_at: old })),
+    };
+    h.cloudCheckDeletedCalls = 0;
+    const [a, b] = await Promise.all([purgeExpiredDeletedProjects(), purgeExpiredDeletedProjects()]);
+    expect(a).toBe(b);                       // the second caller shared the first sweep
+    expect(a.skipped).toBe(4);
+    expect(h.cloudCheckDeletedCalls).toBe(1); // 4 plans, 1 group, 1 read
+    const again = await purgeExpiredDeletedProjects(); // inside the gap: no new reads
+    expect(again.purged).toBe(0);
+    expect(h.cloudCheckDeletedCalls).toBe(1);
+    const rows = reportClientEvent.mock.calls.filter((c) => c[0] === "plan-purge-skipped-live-group");
+    expect(rows).toHaveLength(1);
   });
 
   it("still purges the folder tree once the whole group is genuinely gone (no live plans left)", async () => {

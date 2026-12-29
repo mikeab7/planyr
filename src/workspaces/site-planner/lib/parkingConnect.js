@@ -6,13 +6,17 @@
  *
  * The setting, stored on the lot (`el.cfg.connect`). ABSENT ⇒ the lot lays out exactly as it always did: a saved lot never changes on its own; only a lot drawn
  * from now on is stamped (`newLotConnect`), and an older one takes it when the person picks it in the panel.
- *   { ends: "drive" | "backout" | "none", every: feet | 0 }
+ *   { ends: "drive" | "backout" | "none", every: feet | 0, open?: true }
  *     ends "drive"    a drive one aisle wide across both ends joins every aisle (a loop). No stall sits in the lot's corners: the outer rows stop at the drive and
  *                     the corner is planted, because a car there would back into the turn.
  *          "backout"  no end drive; every row stops at least BACKOUT_FT short of the lot's end and the aisle runs on to it, so the last car can back out and turn
  *                     (the "hammerhead back-up space … minimum five-foot deep" of the Angleton, Murphy and Terrell, Texas zoning codes).
- *          "none"     stalls run to the lot's edge, as before.
+ *          "none"     stalls run to the lot's edge. With cross aisles on this holds only when the person PICKED it (`open: true`); see LOOP BY RULE.
  *     every           the longest a row may run before a cross aisle breaks it; the aisles are spaced evenly. 0 = no cross aisles.
+ * LOOP BY RULE (owner, 2026-12-29, the fourth time he asked: "why did we lose the loop right at the north … What keeps happening?"). His lot was stored
+ * { ends: "none", every: 400 } by the first Cross aisles switch, which joined only the middle. It LOOKED looped because a road's setback cut its north end and the
+ * road trim draws a drive there; typing a smaller setback took the cut away and the loop with it. So a lot with cross aisles has its end drives, whatever the
+ * roads, setback or shape do: `connectSpec` reads "none" with cross aisles and no `open: true` as "drive". Nothing is rewritten in the saved plan.
  * What each lot really gets (`effectiveEnds`): a drive needs two aisles to join and a lot longer than SHORT_LOT_FT; otherwise "drive" gives a back-out space. A
  * single row with a lane beside it (the strip along a building) is a drive with parking on it, not a dead-end lot: nothing changes there.
  *
@@ -37,25 +41,33 @@ export function connectSpec(s) {
   const raw = s && s.connect;
   if (!raw || typeof raw !== "object") return null;
   const every = Number(raw.every);
-  return { ends: END_KINDS.includes(raw.ends) ? raw.ends : "none", every: Number.isFinite(every) && every > 0 ? Math.max(CROSS_EVERY_MIN_FT, every) : 0 };
+  const spec = { ends: END_KINDS.includes(raw.ends) ? raw.ends : "none", every: Number.isFinite(every) && every > 0 ? Math.max(CROSS_EVERY_MIN_FT, every) : 0 };
+  if (spec.ends !== "none") return spec;
+  if (raw.open === true) return { ...spec, open: true };
+  return spec.every > 0 ? { ...spec, ends: "drive" } : spec;
+}
+
+/** the panel's Row ends pick. Open ends are only ever a deliberate choice, so that one is stamped and sticks; any other pick clears the stamp. */
+export function withRowEnds(conn, ends) {
+  return { ends, every: (conn && conn.every) || 0, ...(ends === "none" ? { open: true } : {}) };
 }
 
 /** what a lot drawn NOW is stamped with: the plan's own standard when one was saved, else both end drives and a cross aisle every 400 ft */
 export const newLotConnect = (settings) => ({ ...(connectSpec({ connect: settings && settings.parkConnect }) || CONNECT_DEFAULT) });
 
 /** the panel's Cross aisles switch. The first time a saved lot is given cross aisles it JOINS, ends included: a cross aisle on its own left every aisle dead-ending at the
- * lot's edge, and the loop he asked for never appeared (owner, 2026-12-22: "I thought it was supposed to loop up top"). A lot with a setting keeps its own row ends. */
+ * lot's edge, and the loop he asked for never appeared (owner, 2026-12-22: "I thought it was supposed to loop up top"). A lot with a setting keeps the row ends he picked. */
 export function withCrossAisles(conn, on, settings) {
-  if (conn) return { ...conn, every: on ? newLotConnect(settings).every || CROSS_EVERY_DEFAULT_FT : 0 };
+  if (conn) return connectSpec({ connect: { ...conn, every: on ? newLotConnect(settings).every || CROSS_EVERY_DEFAULT_FT : 0 } });
   if (!on) return { ends: "none", every: 0 };
   const std = newLotConnect(settings);
   return { ends: std.ends === "none" ? CONNECT_DEFAULT.ends : std.ends, every: std.every || CROSS_EVERY_DEFAULT_FT };
 }
 
-/** what the panel offers a lot whose aisles still dead-end, or null: one never joined gets both; one with cross aisles but open row ends gets the end drives, at its own distance */
+/** what the panel offers a lot whose aisles still dead-end, or null: one never joined gets both; one with cross aisles whose row ends he opened himself can take the end drives back, at its own distance */
 export function connectOffer(conn) {
   if (!conn) return { ...CONNECT_DEFAULT };
-  return conn.ends === "none" && conn.every > 0 ? { ...conn, ends: "drive" } : null;
+  return conn.ends === "none" && conn.every > 0 ? withRowEnds(conn, "drive") : null;
 }
 
 export const slotX0 = (b, k) => (b.slots ? b.slots[k].x0 : k * b.pitch);

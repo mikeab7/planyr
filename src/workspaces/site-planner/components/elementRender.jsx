@@ -21,7 +21,7 @@ import { MARKER_DEPTH_FT, rampParts, rampLabel, rampBeltSpans, doorsAfterRamps, 
 import { dimSlideRange, clampDimOffset, DIM_POS_F_DEFAULT, DIM_POS_F_ROAD } from "../lib/dimSlide.js";
 import { dockSidesFor, footprintDepth, footprintLength, footprintAxes } from "../lib/dockZones.js";
 import { byZ, elToRingFeet, elStyle, typeStyle, ISLAND_CURB, ISLAND_CURB_FT, TREE_INK } from "../lib/planStyle.js";
-import { turnLabelPx, TURN_LABEL_MIN_PX } from "../lib/truckTurn.js";
+import { turnLabelPx, turnFillRings, TURN_LABEL_MIN_PX } from "../lib/truckTurn.js";
 import { regionPathD, rectOutlineCutSegments, polygonOutlineCutSegments, rectBandOutlineCutPolylines, curbBandPieces } from "../lib/roadNetwork.js";
 import { curbStrokePx, polylineLength } from "../lib/roadGeometry.js";
 import { bandTypeOf, hasXSection, bandLayout, bandStripeMarksWithWidth, BAND_FILL_TOKEN, BAND_FILL_OPACITY, designatedRowFt, designatedRowSides, rowMarginFt, XSEC_BAND_FILL_MIN_PX, XSEC_STRIPE_MIN_PX } from "../lib/roadCrossSection.js";
@@ -158,7 +158,7 @@ export function dockDoorRun(el, side, dogEars, lengthLines, g, rampSpans = null)
   const st = splitDockStairs(placed, startF, endF, g.dockStairEvery != null ? g.dockStairEvery : DOCK_STAIR_EVERY_DEFAULT);
   const doors = doorsAfterRamps(st.doors, g.doorWidth, rampSpans);
   const stairs = st.stairs.length && rampSpans && rampSpans.length ? st.stairs.filter((c) => doorsAfterRamps([c], g.doorWidth, rampSpans).length) : st.stairs;
-  return { startF, endF, horiz, doors, stairs, displaced: st.doors.length - doors.length };
+  return { startF, endF, horiz, doors, stairs, ramps: rampSpans, displaced: st.doors.length - doors.length };
 }
 /** One dock wall's door run WITHOUT ramps (the module grid is the building's, not the ramps') — the run a ramp's end spot is picked from. Pure over
  *  (host, side, the elements holding its bump-outs, the plan settings): the "+" button, the write-seam re-seat and the on-open heal all read it. */
@@ -1416,15 +1416,15 @@ export function renderDockMarks(el, f2p, settings, nb, lf = null) {
   for (const s of Object.keys(runs || {})) {
     const run = runs[s];
     if (!run || (!run.doors.length && !(run.stairs || []).length)) continue;
-    const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf, { sheet: !!(lf && lf.sheet) });
+    const sh = dockMarkShapes({ doors: run.doors, stairs: run.stairs || [], ramps: run.ramps, startF: run.startF, endF: run.endF, doorWidth: g.doorWidth, doorOC: g.doorOC }, tierPpf, { sheet: !!(lf && lf.sheet) });
     const d = (polys, close) => polys.map((poly) => poly.map(([u, v], i) => { const q = f2p(toWorld(s, u, v)); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + (close ? "Z" : "")).join("");
     const w = sh.detail ? 1.2 : 0.8;
     if (sh.line.length) parts.push(<path key={`dl${s}`} data-dock-line d={d(sh.line, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.75} />);
     // On a print a door is filled like the stairs: a dock wall with no truck court prints straight over the aerial, where ink alone is lost.
     if (sh.brackets.length) parts.push(<path key={`db${s}`} data-dock-doors d={d(sh.brackets, false)} fill={lf && lf.sheet ? DOCK_STAIR_FILL : "none"} stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
     if (sh.stairs.length) parts.push(<path key={`dst${s}`} data-dock-stairs d={d(sh.stairs, true)} fill={DOCK_STAIR_FILL} stroke={DOCK_MARK_INK} strokeWidth={w} strokeLinejoin="miter" />);
-    if (sh.treads.length) parts.push(<path key={`dt${s}`} d={d(sh.treads, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.6} />);
-    if (sh.arrows.length) parts.push(<path key={`da${s}`} d={d(sh.arrows, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.9} strokeLinejoin="round" strokeLinecap="round" />);
+    if (sh.treads.length) parts.push(<path key={`dt${s}`} data-dock-treads d={d(sh.treads, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.6} />);
+if (sh.fittings.length) parts.push(<path key={`df${s}`} data-dock-stair-fittings d={d(sh.fittings, false)} fill="none" stroke={DOCK_MARK_INK} strokeWidth={0.7} strokeLinejoin="round" />);
   }
   if (!parts.length) return null;
   return <g key={`dock-${el.id}`} data-dock-marks={el.id} pointerEvents="none">{parts}</g>;
@@ -1462,7 +1462,10 @@ export const TruckTurnNode = memo(function TruckTurnNode({ court, idx, g, f2p, s
       onContextMenu={(e) => { if (onCtx) onCtx(e, court.id); }}>
       {flagged && <path data-export="skip" d={runD(g.curbs)} fill="none" stroke="var(--danger)" strokeWidth={curbW * 2 + 4} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
       {g.curbs.length > 0 && <path data-turn-curb="1" d={runD(g.curbs)} fill="none" stroke={TURN_CURB_INK} strokeWidth={curbW * 2} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
-      {g.fillRings.length > 0 && <path data-turn-fill="1" d={ringD(g.fillRings)} fill={st.fill} fillOpacity={st.fillOpacity} fillRule="nonzero" stroke="none" />}
+      {/* Owner 2026-12-29 ("get rid of the line that goes through the truck turn"): the turn is ONE paved piece, so an opaque court colour fills
+          the WHOLE turn, over the court's own end edge and the trailer/court seam (a fill that stopped a little inside the court left those
+          strokes showing once zoomed out). A see-through court colour keeps the old cut so the overlap never paints darker. */}
+      {(() => { const rings = turnFillRings(g, st); return rings.length > 0 && <path data-turn-fill="1" d={ringD(rings)} fill={st.fill} fillOpacity={st.fillOpacity} fillRule="nonzero" stroke="none" />; })()}
       {/* the part over the court itself only catches the press (the court already paints it) */}
       <path d={ringD(g.pave)} fill="transparent" stroke="none" data-export="skip" />
       <circle data-turn-ring="1" cx={c.x} cy={c.y} r={rpx} fill="none" stroke={TURN_RING_INK} strokeWidth={ringW} strokeDasharray={dash} pointerEvents="none" />

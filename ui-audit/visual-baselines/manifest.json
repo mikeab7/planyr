@@ -6,90 +6,90 @@
   "surfaces": {
     "map-landing": {
       "light": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "1628a8d67",
-        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "dark": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "1628a8d67",
-        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       }
     },
     "site-planner-header": {
       "light": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "1628a8d67",
-        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "dark": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "1628a8d67",
-        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       }
     },
     "site-planner-left-rail": {
       "light": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "1628a8d67",
-        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "dark": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "1628a8d67",
-        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       }
     },
     "library": {
       "light": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "1628a8d67",
-        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "dark": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "1628a8d67",
-        "note": "Owner 2026-12-22: less empty space above the tool rail headings, slimmer View and Imagery & Layers buttons [CI-authored by run 51176486165 on 1628a8d67c588955f59fdeb2429d59d2c794d63f]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "light--phone": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       },
       "dark--phone": {
-        "approvedAt": "2026-12-22",
-        "approvedCommit": "b32c67693",
-        "note": "Constraint #86 (PR 3360): the grey dock-wall line of the column grid is removed, so a building has one outline weight on every wall. Reviewed: only the building walls change. [CI-authored by run 51125113666 on a9e8e7b81c83d8689729f06b4229eba4319a4176]"
+        "approvedAt": "2026-12-29",
+        "approvedCommit": "2899c2ca5",
+        "note": "Dock stairs redrawn per Grand Port A203, no arrow (constraint #70), owner approved 2026-12-29 \"ship it\" [CI-authored by run 52574081054 on 2899c2ca5f8a5e88299f9748791033d253a3edd1]"
       }
     }
   }

@@ -222,3 +222,14 @@ describe("move dot clears the label (2026-12-22)", () => {
     expect(turnMoveDotDy(20)).toBe(0);                      // label hidden: dot back at the centre
   });
 });
+
+describe("no line through the turn (owner 2026-12-29)", () => {
+  it("an opaque court colour fills the whole paved turn; a see-through one keeps the cut inside the court", async () => {
+    const { turnFillRings } = await import("../src/workspaces/site-planner/lib/truckTurn.js");
+    const g = { pave: [["P"]], fillRings: [["F"]] };
+    expect(turnFillRings(g, { fillOpacity: 1 })).toBe(g.pave);
+    expect(turnFillRings(g, {})).toBe(g.pave);
+    expect(turnFillRings(g, { fillOpacity: 0.6 })).toBe(g.fillRings);
+    expect(turnFillRings(null, {})).toEqual([]);
+  });
+});

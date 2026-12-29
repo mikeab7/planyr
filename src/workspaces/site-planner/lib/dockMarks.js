@@ -5,10 +5,10 @@
  * https://claude.ai/artifact/U7MjJHNK8ZqzZGQS8utLTB). Every mark is drawn at TRUE SCALE — nothing is held at a minimum screen size
  * any more (the old `DOCK_SEAL_MIN_PX` floor is what turned a whole-site view into a heavy dashed band):
  *   - a door is a thin open BRACKET on the wall face (the dock seal drawn in pen), `BRACKET_FT` deep;
- *   - a stair runs STRAIGHT OUT from the wall (perpendicular to it): a small landing at the man door, then the flight down into
- *     the truck court; treads and a down arrow appear once close enough to read. Owner, 2026-12-17: the first cut ran the stair
- *     ALONG the wall, "and that's not how dock stairs on industrial buildings work because you would lose more space than you
- *     need to" — a perpendicular stair uses only its own width of wall (5 ft of the 12 ft door module), not the whole module;
+ *   - a stair is the one architects draw (owner, 2026-12-29: "reference whatever architectural drawings you have and just copy those
+ *     dock stairs"; copied from Grand Port sheet A203): an L. A 5 ft deep landing at the wall runs past the man door to ONE SIDE, and
+ *     the flight still runs STRAIGHT OUT from the wall (owner, 2026-12-17: never along it). Treads, then the door swing, handrails and
+ *     bollards appear as they become big enough to read. NO ARROW, ever;
  *   - FAR out (one door module < `DOCK_MARK_FAR_PX` across) the doors fold into ONE fine line along the wall that BREAKS at each
  *     stair, so the stair spacing still reads from the whole-site view.
  *
@@ -17,7 +17,7 @@
  * scalar `ppf`, which picks the tier.
  */
 
-/** Near tier: stair treads and the down arrow appear, brackets draw at full weight, once one door module is this many px across. */
+/** Near tier: brackets draw at full weight, once one door module is this many px across. */
 export const DOCK_MARK_DETAIL_PX = 14;
 /** Far tier: below this many px per door module the doors fold into one fine line broken at each stair. */
 export const DOCK_MARK_FAR_PX = 5;
@@ -37,11 +37,39 @@ export const sheetMarkDepthFt = (trueFt, ppf) => (ppf > 0 ? Math.max(trueFt, SHE
 
 const BRACKET_FT = 2.5;     // door bracket depth outside the wall (also the far line's offset)
 const FAR_GAP_FT = 4;       // the far line stops this far either side of a stair centre
-// A stair PERPENDICULAR to the wall, centred on its door slot (owner 2026-12-17): a 5 ft x 5 ft landing at the man door, then a
-// 4 ft wide flight running 7 ft straight out (about 7 risers down from dock height). Wall used: the landing's 5 ft only.
-// [u0, u1, v0, v1] relative to the stair centre.
-export const DOCK_STAIR = { landing: [-2.5, 2.5, 0, 5], flight: [-2, 2, 5, 12], treads: 6 };
-const STAIR = DOCK_STAIR;
+/* The dock stair, in feet, scaled off the 1/8 in plan (300 dpi render) of Grand Port Logistics sheet A203 (Powers Brown, 2026-06-23, stairs S105 / S113 /
+ * S121) and agreeing with the dimensioned detail on Mesa sheet A435-A: 5'-0" landing depth, 4'-0" clear flight, 6 treads @ 11" = 5'-6",
+ * 11'-6" from the wall to the bottom riser. The piece is centred on the door slot it takes; the landing's spare side is toward -u, which is the
+ * same compass side on both long walls, as on Grand Port's overall floor plan (A101). */
+export const DOCK_STAIR = {
+  width: 9.4, landing: 5, flight: 4.5,      // along the wall; out from the wall; along the wall
+  riser0: 5.9, tread: 11 / 12, risers: 7,   // first riser line out from the wall, tread depth, riser lines
+  rail: 0.3, railPast: 11 / 12,             // handrail inset from the flight's edge, and how far it runs past the last riser
+  door: 3, jamb: 0.3,                       // man door leaf, hinge inset from the landing's end
+  bollard: 14.4, bollardR: 0.25,            // bollards out from the wall, one at each edge of the flight
+};
+const STAIR_CLEAR_FT = 0.25;                // kept between the landing and a door, ramp or wall end beside it
+/** How far a stair stands out from the wall (bottom riser), ft. */
+export const DOCK_STAIR_OUT = DOCK_STAIR.riser0 + (DOCK_STAIR.risers - 1) * DOCK_STAIR.tread;
+
+/** Smallest gap between tread lines worth drawing, and the size at which the door swing, handrails and bollards read (px per tread). */
+const TREAD_MIN_PX = 2.6, FITTINGS_MIN_PX = 4.5, SHEET_TREAD_MIN_PX = 1.6, SHEET_FITTINGS_MIN_PX = 2.4;
+
+/** Where one stair sits along the wall: [u0, u1], centred on its slot, narrowed or nudged only when a door, a ramp or the end of the run is
+ *  closer than the full landing needs. Never narrower than the flight. */
+function stairSpan(c, run, leaf) {
+  let lo = -Infinity, hi = Infinity;
+  const block = (a, b) => { if ((a + b) / 2 < c) lo = Math.max(lo, b); else hi = Math.min(hi, a); };
+  for (const d of run.doors || []) block(d - leaf / 2, d + leaf / 2);
+  for (const r of run.ramps || []) block(r.u0, r.u1);
+  for (const o of run.stairs || []) if (o !== c) block(o < c ? -Infinity : (o + c) / 2, o < c ? (o + c) / 2 : Infinity);
+  if (Number.isFinite(run.startF)) lo = Math.max(lo, run.startF);
+  if (Number.isFinite(run.endF)) hi = Math.min(hi, run.endF);
+  lo += STAIR_CLEAR_FT; hi -= STAIR_CLEAR_FT;
+  const w = Math.max(DOCK_STAIR.flight, Math.min(DOCK_STAIR.width, hi - lo));
+  const u0 = hi - lo < w ? c - w / 2 : Math.max(lo, Math.min(hi - w, c - w / 2));
+  return [u0, u0 + w];
+}
 
 /** "far" | "mid" | "near" for a door spacing (ft) at `ppf` px per foot. `sheet` = a print (its own far floor, see above). */
 export function dockMarkTier(doorOC, ppf, sheet = false) {
@@ -50,14 +78,16 @@ export function dockMarkTier(doorOC, ppf, sheet = false) {
 }
 
 /**
- * @param {{doors:number[], stairs?:number[], doorWidth:number, doorOC:number}} run  door / stair centres along the wall (ft)
+ * @param {{doors:number[], stairs?:number[], ramps?:{u0:number,u1:number}[], startF?:number, endF?:number, doorWidth:number, doorOC:number}} run
+ *   door / stair centres along the wall (ft); `ramps` / `startF` / `endF` = what a stair's landing may not run into
  * @param {number} ppf  px per foot of the surface being drawn (screen or sheet)
  * @param {{sheet?:boolean}} [opts]  `sheet` = this is a print
- * @returns {{ tier:string, detail:boolean, brackets:number[][][], line:number[][][], stairs:number[][][], treads:number[][][], arrows:number[][][] }}
- *   brackets / line / treads / arrows are open polylines, stairs closed outlines, each [[u, v], …] in wall feet
+ * @returns {{ tier:string, detail:boolean, brackets:number[][][], line:number[][][], stairs:number[][][], treads:number[][][], fittings:number[][][] }}
+ *   each [[u, v], …] in wall feet. `stairs` are closed outlines (one L per stair); the rest are open polylines: `treads` = riser lines,
+ *   `fittings` = door leaf and swing, handrails, bollards
  */
 export function dockMarkShapes(run, ppf, { sheet = false } = {}) {
-  const out = { tier: "far", detail: false, brackets: [], line: [], stairs: [], treads: [], arrows: [] };
+  const out = { tier: "far", detail: false, brackets: [], line: [], stairs: [], treads: [], fittings: [] };
   if (!run || !(ppf > 0)) return out;
   const oc = Math.max(2, Number(run.doorOC) || 12);
   const ftPerPt = 1 / (ppf * PT_PER_PX);
@@ -81,14 +111,19 @@ export function dockMarkShapes(run, ppf, { sheet = false } = {}) {
     const a = c - leaf / 2, b = c + leaf / 2;
     out.brackets.push([[a, 0], [a, depth], [b, depth], [b, 0]]);
   }
-  const rect = (c, [u0, u1, v0, v1]) => [[c + u0, v0], [c + u1, v0], [c + u1, v1], [c + u0, v1]];
+  const S = DOCK_STAIR, treadPx = S.tread * ppf;
+  const step = treadPx >= (sheet ? SHEET_TREAD_MIN_PX : TREAD_MIN_PX) ? 1 : treadPx * 2 >= (sheet ? SHEET_TREAD_MIN_PX : TREAD_MIN_PX) ? 2 : 0;
+  const fittings = treadPx >= (sheet ? SHEET_FITTINGS_MIN_PX : FITTINGS_MIN_PX);
   for (const c of stairs) {
-    out.stairs.push(rect(c, STAIR.landing), rect(c, STAIR.flight));
-    if (tier !== "near") continue;
-    const [f0, f1, v0, v1] = STAIR.flight, step = (v1 - v0) / STAIR.treads;
-    for (let k = 1; k < STAIR.treads; k++) out.treads.push([[c + f0, v0 + k * step], [c + f1, v0 + k * step]]);
-    // "down" arrow from the landing straight out along the flight
-    out.arrows.push([[c, 2.5], [c, v1 - 1]], [[c - 1.2, v1 - 2.4], [c, v1 - 1], [c + 1.2, v1 - 2.4]]);
+    const [u0, u1] = stairSpan(c, run, trueLeaf), f0 = u1 - S.flight, v1 = DOCK_STAIR_OUT;
+    out.stairs.push(f0 - u0 > 0.5 ? [[u0, 0], [u1, 0], [u1, v1], [f0, v1], [f0, S.landing], [u0, S.landing]] : [[f0, 0], [u1, 0], [u1, v1], [f0, v1]]);
+    if (step) for (let k = 0; k < S.risers - 1; k += step) out.treads.push([[f0, S.riser0 + k * S.tread], [u1, S.riser0 + k * S.tread]]);
+    if (!fittings) continue;
+    const h = u1 - S.jamb, arc = [];
+    for (let i = 0; i <= 8; i++) { const t = (i / 8) * (Math.PI / 2); arc.push([h - S.door * Math.sin(t), S.door * Math.cos(t)]); }
+    out.fittings.push([[h, 0], [h, S.door]], arc);
+    for (const u of [f0 + S.rail, u1 - S.rail]) out.fittings.push([[u, S.landing], [u, v1 + S.railPast]]);
+    for (const u of [f0, u1]) { const ring = []; for (let i = 0; i <= 12; i++) { const t = (i / 12) * 2 * Math.PI; ring.push([u + S.bollardR * Math.cos(t), S.bollard + S.bollardR * Math.sin(t)]); } out.fittings.push(ring); }
   }
   return out;
 }

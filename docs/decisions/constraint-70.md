@@ -51,3 +51,25 @@ Owner: "we're not showing doors on print, like when we print."
   wall and leaves `SHEET_GAP_PT` to the next door; a sheet large enough prints true scale. A drive-in door marker uses the same depth floor.
 - On paper a door is filled with the stairs' pale fill, so a dock wall with no truck court still reads over a dark aerial.
 - Guards: `test/dockStairs.test.js`, `ui-audit/verify-print-dock-doors.mjs`.
+
+## Amended 2026-12-29: the stair is copied from the architect's drawings, and has no arrow
+
+Owner, verbatim: "on the stairs, I thought I already told you to remove the arrows, dock stairs, and then make them designed like they should
+be. Like, normally there's like a 5-foot landing to the side or something, or I don't know, reference whatever architectural drawings you have
+and just copy those dock stairs."
+
+- Sources. **Grand Port Logistics, Powers Brown Architecture, 2026-06-23, sheet A203** (stairs S105, S113, S121; scaled off the 1/8 in plan rendered at 300 dpi,
+  1/8" = 1'-0"): landing 9.4 ft along the wall and 5 ft out; the flight sits at one end of it, 4.5 ft over the stringers, first riser 5.9 ft and last
+  riser 11.4 ft from the wall; 3 ft leaf swinging out; handrails one tread past the last riser; two bollards 14.4 ft out. **Mesa, same architect,
+  sheet A435-A** gives the same stair as dimensions (read as text): 5'-0" landing, 8'-6" clear landing length holding the two 30x48 in
+  rescue-assistance spaces, 4'-0" clear flight, 6 treads @ 11" = 5'-6", 11'-6" from the wall. No arrow is drawn on Grand Port's plan.
+- Not a reversal of 2026-12-17: the flight still runs straight out; only the landing widened to the side, inside the door slot the stair
+  already takes. Grand Port's own "typ dock stair panel" swaps exactly one 9 ft door for the stair, so door counts, yield and KMZ do not change.
+- The landing's spare side is toward the start of the wall axis on every wall, the same compass side on both long walls as on sheet A101. It narrows
+  or moves over (`stairSpan`) when a door, ramp, other stair or the end of the run is too close.
+- `DOCK_STAIR` in `lib/dockMarks.js`. Hooks: `data-dock-stairs` (one L outline per stair), `data-dock-treads`, `data-dock-stair-fittings`. Treads and
+  fittings appear once big enough to read, judged per surface (screen, sheet). The `arrows` output is gone.
+- The slope arrow on a DRIVE-IN RAMP is a different mark and is unchanged.
+- Guards: `test/dockStairs.test.js`, `ui-audit/verify-dock-stairs.mjs`.
+
+- Approved: owner saw the comparison page (Grand Port plan beside the old and new stairs) and said "ship it", 2026-12-29. PR #3391, B2671472.

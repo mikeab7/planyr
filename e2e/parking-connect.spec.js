@@ -54,8 +54,29 @@ test("switching Cross aisles on for a saved lot joins both ends too, and one und
   await expect(page.getByTestId("park-row-ends")).toHaveValue("none");
 });
 
-test("a lot saved with cross aisles and open row ends is offered the end drives", async ({ page }) => {
+/* Owner, 2026-12-29: "why did we lose the loop right at the north … What keeps happening?" Cross aisles on means the ends are joined, however the lot was saved. */
+test("a lot saved with cross aisles has its loop; open ends are a deliberate pick that survives a reload and can be taken back", async ({ page }) => {
   await open(page, lot({ connect: { ends: "none", every: 300 } }));
+  await expect(page.getByTestId("park-row-ends")).toHaveValue("drive");
+  await expect(page.getByTestId("park-connect-offer")).toHaveCount(0);
+  const looped = await count(page);
+  await page.getByTestId("park-row-ends").selectOption("none");
+  await expect.poll(() => count(page)).toBeGreaterThan(looped);
+  await page.keyboard.press("Control+z");
+  await expect(page.getByTestId("park-row-ends")).toHaveValue("drive");
+  await expect.poll(() => count(page)).toBe(looped);
+  await page.getByTestId("park-row-ends").selectOption("none");
+  await page.getByTestId("park-cross-aisles-off").click();
+  await page.getByTestId("park-cross-aisles-on").click();
+  await expect(page.getByTestId("park-row-ends")).toHaveValue("none");
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.waitForFunction(() => !!window.__plannerView);
+  await page.waitForTimeout(800);
+  await page.evaluate(() => window.__plannerView.centerOn(0, 0, 0.8));
+  await page.waitForTimeout(300);
+  await page.locator('[data-el-id="lot"]').first().dblclick({ force: true });
+  await expect(page.getByTestId("park-row-ends")).toHaveValue("none");
   const before = await count(page), offer = page.getByTestId("park-connect-offer");
   await expect(offer).toContainText(`${before} stalls now`);
   await expect(page.getByTestId("park-connect-apply")).toHaveText("Add end drive aisles");
