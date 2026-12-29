@@ -372,3 +372,13 @@ export function turnMoveDotDy(rpx) {
 }
 /** Below this paved radius on screen (px) a selected turn shows no grips, drag dot or "−" (they would pile onto one speck). */
 export const TURN_HANDLES_MIN_PX = 20;
+/**
+ * The rings a turn's fill paints (owner 2026-12-29: no line through the turn). An opaque court colour paints the WHOLE paved turn, so the court's
+ * own end edge, the trailer row's edge and the row/court seam under it are covered at every zoom; a see-through colour (fill opacity < 1) keeps
+ * the cut that stops just inside the court, so the overlap never paints darker than the court.
+ */
+export function turnFillRings(g, st) {
+  if (!g) return [];
+  const op = st && Number.isFinite(+st.fillOpacity) ? +st.fillOpacity : 1;
+  return op >= 0.999 ? g.pave : g.fillRings;
+}
