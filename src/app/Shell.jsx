@@ -837,7 +837,7 @@ export default function Shell() {
   // the useProfile hook, with a never-blank display name (B297/B298).
   const profileApi = useProfile(user);
   // NEW-2 — the organization's name has ONE home (orgNameStore): mirrored here from the profile in a
-  // single effect, read by the switcher's company card and the "Map / <Company>" crumb.
+  // single effect, read by the switcher's company row and the "Map / <Company>" crumb.
   useEffect(() => { setOrgName(profileApi.org); }, [profileApi.org]);
 
   const openAuth    = () => { setRecovery(false); setAuthNotice(""); setAuthOpen(true); };

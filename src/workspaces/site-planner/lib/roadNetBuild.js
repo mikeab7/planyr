@@ -10,6 +10,8 @@ import {
 import { teeJunctionsOf, driveJunctionsOf } from "./roadJunctions.js";
 import { roadTapersOf, taperJointCover } from "./roadTaper.js";
 import { fieldInsidesOf } from "./parkingApproach.js";
+import { trailerStallsUnderTurnSet } from "./truckTurn.js";
+import { trailerStalls } from "./siteGeometry.js";
 import { sliceLines } from "./parkStack.js";
 import { rowRingOf, ringMinusTrim, fieldFrame } from "./parkingRoadTrim.js";
 import { junctionMouthCuts, stripeRunsNearOutline, trimPolylineOutsideRings, snapPieceEnd } from "./roadDeco.js";
@@ -106,7 +108,7 @@ export function* roadNetSteps(inp) {
     if ((els || []).some((el) => el && el.type === "parking" && el.cfg && (el.cfg.connect || el.cfg.shape))) {
       for (const [id, r] of fieldInsidesOf({ els, settings, junctions: [], roads: [], stripOf: () => null, halfOf: () => 0, isHidden: (T) => elHidden(hiddenGroups, T) })) { if (r.trim) parkTrims.set(id, r.trim); if (r.clip) stallClips.set(id, r.clip); }
     }
-    return { rows: new Map(), regions: [], stripes: new Map(), outlineCuts: new Map(), bandCuts: new Map(), stallClips, parkTrims, mouths: new Map(), seams: [], memberIds: new Set(), decoDomains: new Map(), junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+    return { rows: new Map(), regions: [], stripes: new Map(), outlineCuts: new Map(), bandCuts: new Map(), stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths: new Map(), seams: [], memberIds: new Set(), decoDomains: new Map(), junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
   }
   const byId = new Map(roads.map((r) => [r.id, r]));
   /* NEW-1 (2026-11-10) — a taper narrows INTO the road it meets; a partner that is hidden is not on the drawing, so that end keeps its width. */
@@ -399,7 +401,18 @@ export function* roadNetSteps(inp) {
     wedgesOf: (r) => extra.get(r.id),
   });
   yield;
-  return { rows, regions, stripes, outlineCuts, bandCuts, stallClips, parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+  return { rows, regions, stripes, outlineCuts, bandCuts, stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+}
+/** Trailer id → Set of "band:k" stalls a truck turnaround on its court covers; the canvas draws no stripes for them (2026-12-29) and the counts already drop them. */
+export function turnClipsOf(els, settings, stallClips) {
+  const out = new Map();
+  for (const e of els || []) {
+    if (!e || e.type !== "trailer" || e.points || !Number.isFinite(e.w) || !Number.isFinite(e.h)) continue;
+    const L = trailerStalls(e.w, e.h, e.cfg ? { ...settings, ...e.cfg } : settings);
+    const set = trailerStallsUnderTurnSet(e, els, L, stallClips && stallClips.get(e.id) ? stallClips.get(e.id).set : null);
+    if (set.size) out.set(e.id, set);
+  }
+  return out;
 }
 export const driveSteps = (gen) => { for (;;) { const r = gen.next(); if (r.done) return r.value; } };
 

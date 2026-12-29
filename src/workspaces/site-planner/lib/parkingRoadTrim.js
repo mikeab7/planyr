@@ -119,7 +119,7 @@ export function stallFieldLayout(el, settings) {
   const s = el.cfg ? { ...settings, ...el.cfg } : settings || {};
   const car = el.type === "parking";
   const L = car ? carStalls(el.w, el.h, s) : trailerStalls(el.w, el.h, s);
-  const pitch = car ? L.pitch : L.tw;
+  const pitch = car ? L.pitch : L.tw, x0p = car ? 0 : (L.x0 || 0);   // a trailer row's grid may start part-way along (lib/trailerAlign.js)
   if (!(pitch > 0)) return null;
   const cells = [];
   L.bands.forEach((b, band) => {
@@ -128,7 +128,7 @@ export function stallFieldLayout(el, settings) {
     for (let k = 0; k < (b.n || 0); k++) {
       if (b.cross && b.cross.has(k)) continue;
       const q = b.slots ? b.slots[k] : null;
-      cells.push({ band, k, x0: q ? q.x0 : k * pitch, x1: q ? q.x1 : (k + 1) * pitch, y0: b.y, y1: b.y + b.depth, ...(b.islands && b.islands.has(k) ? { island: true } : {}), ...(q && (q.pad || (q.corner && !L.connect.planted)) ? { bare: true } : {}) });
+      cells.push({ band, k, x0: q ? q.x0 : x0p + k * pitch, x1: q ? q.x1 : x0p + (k + 1) * pitch, y0: b.y, y1: b.y + b.depth, ...(b.islands && b.islands.has(k) ? { island: true } : {}), ...(q && (q.pad || (q.corner && !L.connect.planted)) ? { bare: true } : {}) });
     }
   });
   const spans = L.bands.filter((b) => b.n > 0).map((b) => [b.y, b.y + b.depth]).sort((a, b) => a[0] - b[0]);

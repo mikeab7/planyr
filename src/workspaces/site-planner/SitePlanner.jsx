@@ -65,6 +65,7 @@ import { createViewFramingGate } from "./lib/viewFramingGate.js";
 import { resolveDoubleClickTarget, gestureAnchorTarget, stackEntries, pressIsOverElementBody, stackHoldsFeature, parseFeatureKey, stackAtPoint, nextPickIndex, ACTION_ATTR, CHROME_ATTR, gestureAnchorKey, chromePressFacts } from "./lib/featureTarget.js";
 import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, freeParkStack } from "./lib/parking.js";
 import { splitPiecesOf, pieceLook, relinkDrive, joinSplitFields } from "./lib/parkStack.js";
+import { alignTrailerRows } from "./lib/trailerAlign.js";
 import { trailerRowLabel, trailerStackGroups, trailerStackLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
 import { openOverlayFile, rasterizePage, rasterizePageHiRes, isPdfFile, isDxfFile, rasterizeStoredPdf, rasterizeStoredDxf, baseRasterScale, chooseOverlayRasterScale, overlayRasterKey, HIRES_CACHE_PER_OVERLAY } from "./lib/overlayPdf.js";
 import { isDwgFile, convertDwgToDxf } from "./lib/convertClient.js";
@@ -650,6 +651,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // NEW-1 (2026-10-30) — a drive-in ramp's box is a cache derived from its host (lib/driveInRamp.js); the plan's dock height (the ramp's default
   // rise) is read through this ref so the seam below never closes over `settings`, which is declared further down.
   const rampDockInRef = useRef(48);
+  const trailerTwRef = useRef(12);   // the plan's trailer stall width, for the seam's row alignment (lib/trailerAlign.js)
   /* NEW-1 (2026-11-06) — a ramp stays ON its wall: `reseatRamps` (lib/driveInRamp.js) runs at this same seam, before the box refit, so a building shortened or
    * lengthened at either end carries its end ramps with it (and the on-open heal below re-seats one already stranded). A stranded ramp lands flush against the bump-out /
    * wall end (owner 2026-11-24), the same spot the corner "+" picks; a ramp it drops is queued here and tombstoned by the effect below (TOMBSTONE-DELETES). */
@@ -658,7 +660,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const setEls = (u) => {
     const d = drag.current;                                  // read NOW, not when React runs the updater: the gesture may have ended by then
     const gestureBase = d && d.followBase ? d.followBase : null;
-    setElsRaw((prev) => seamElements(prev, u, { gestureBase, restrip: reRoad, rampSeatCtx, dockSidesOf: (h) => dockSidesFor(h).dockSides, dockIn: rampDockInRef.current }));
+    setElsRaw((prev) => seamElements(prev, u, { gestureBase, restrip: reRoad, rampSeatCtx, dockSidesOf: (h) => dockSidesFor(h).dockSides, dockIn: rampDockInRef.current, trailerTw: trailerTwRef.current }));
   };
   // NEW-2 — which vertices carry a junction, per road: those corners render SHARP so the through
   // road's centerline passes through the node its branch is welded to (roadJunctionVerticesOf).
@@ -12753,6 +12755,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // it changes (a derived cache, not an edit: no undo frame; identity-stable when nothing moved).
   const rampDockIn = dockHeightInOf(settings);
   rampDockInRef.current = rampDockIn;
+  trailerTwRef.current = Number(settings.trailerW) > 0 ? Number(settings.trailerW) : 12;
+  /* 2026-12-29 — a trailer row's stall grid follows the row it touches. A derived cache, re-derived after every settled write (and on open): identity-stable when aligned. */
+  useEffect(() => { if (drag.current) return; setElsRaw((prev) => alignTrailerRows(prev, trailerTwRef.current)); }, [els, settings.trailerW]);
   useEffect(() => { setElsRaw((prev) => refitRamps(prev, (h) => dockSidesFor(h).dockSides, rampDockIn)); }, [rampDockIn]);
   /* NEW-1 (2026-11-06) — the on-open heal: a ramp whose door centre is past its wall's end (stranded when its building was shortened before ramps followed)
    * is re-seated by the SAME rule, and one that lands on another ramp is dropped. Runs after every settled write (never mid-gesture; the seam above handles

@@ -42,7 +42,7 @@ export function trailerRowLabel({ depthFt, count, est = false, name = "Trailer P
  * Pure: takes plain element rects, returns Map(id -> [ids of its whole stack, in input order]) for stacks of 2+. */
 const STACK_TOUCH_FT = 6;
 const STACK_ROT_TOL = 0.5;
-export function trailerStackGroups(els) {
+export function trailerStackGroups(els, { minOverlapFrac = 0.5 } = {}) {
   const rows = (els || []).filter((e) => e && e.type === "trailer" && !e.points && [e.cx, e.cy, e.w, e.h].every(Number.isFinite) && e.w > 0 && e.h > 0);
   const parent = new Map(rows.map((r) => [r.id, r.id]));
   const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
@@ -60,7 +60,7 @@ export function trailerStackGroups(els) {
       if (Math.abs(v) < Math.min(aSh, bSh) * 0.4) continue;       // same row, not a neighbour
       if (Math.abs(v) - (aSh + bSh) / 2 > STACK_TOUCH_FT) continue; // a real gap: two separate fields
       const overlap = Math.min(aLen / 2, u + bLen / 2) - Math.max(-aLen / 2, u - bLen / 2);
-      if (overlap < 0.5 * Math.min(aLen, bLen)) continue;         // side by side, not stacked
+      if (overlap < Math.max(minOverlapFrac * Math.min(aLen, bLen), 0.5)) continue;         // side by side, not stacked
       parent.set(find(A.id), find(B.id));
     }
   }

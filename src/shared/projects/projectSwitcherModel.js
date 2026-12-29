@@ -123,13 +123,13 @@ export function highlightParts(name, q) {
   return out.length ? out : [{ text: s, hit: false }];
 }
 
-/* NEW-2 (company workspace card) — the company cards the switcher shows above the projects card.
+/* NEW-2 (company workspace) — the company row(s) the switcher shows above the projects.
  * Pure so the dropdown and its tests agree. `orgNames` is the organization name(s) from Settings
  * (a string, or an array when an account belongs to several — one card each). Today the data
  * model carries ONE organization per account (the route's `org` flag has no id), so the list is
  * one card; the shape is a list so a second organization is a data change, not a redesign.
  * An empty name falls back to "Organization" — never to a stale or invented name. */
-export const COMPANY_SUBTITLE = "Company workspace";
+export const COMPANY_SUBTITLE = "Company"; // the small tag at the right end of the company row (constraint #89)
 export const ORG_FALLBACK_NAME = "Organization";
 
 export function companyCardsFor(orgNames, q) {
