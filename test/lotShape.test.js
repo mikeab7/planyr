@@ -3,7 +3,8 @@ import { describe, it, expect } from "vitest";
 import { shapeOk, withLotShape, withStartShape, withoutLotShape, lotShapeOf, slantOf, editRing, lotRing, lotAreaOf, groundRing, isShapePiece, squareUp, toLocal, toWorld, lotFromRing } from "../src/workspaces/site-planner/lib/lotShape.js";
 import { ringArea } from "../src/workspaces/site-planner/lib/ringMath.js";
 import { pavedEdgeOf } from "../src/workspaces/site-planner/lib/lotShapeEdge.js";
-import { heldToHost, hostLine, joinLot, roadsToOutline, touchesHost } from "../src/workspaces/site-planner/lib/lotReshape.js";
+import { heldToHost, hostLine, joinLot, roadsToOutline, roadsToPavement, touchesHost } from "../src/workspaces/site-planner/lib/lotReshape.js";
+import { driveJunctionsOf } from "../src/workspaces/site-planner/lib/roadJunctions.js";
 import { splitPiecesOf, joinSplitFields } from "../src/workspaces/site-planner/lib/parkStack.js";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
 import { fieldInsidesOf } from "../src/workspaces/site-planner/lib/parkingApproach.js";
@@ -160,6 +161,27 @@ describe("a road that comes in to it", () => {
     const street = { id: "st", type: "road", pts: P([-420, -600], [-420, 600]), travelW: 60, curb: 0.5, vtx: [{}, {}] }, s = withLotShape(lot({ cfg: { parkSetbackFt: 40 } }), P([-150, 0], [600, 0], [600, 300], [0, 300]));
     const e = pavedEdgeOf(s, [s, street], S), left = Math.min(...e.map((p) => p.x));
     expect(left).toBeGreaterThan(-420 + 30 + 39); expect(pavedEdgeOf(lot(), [street], S)).toBe(null);
+  });
+  it("Reset to rectangle leaves the way in ON the pavement a street holds back, and the entrance is drawn there (live find, 2026-12-29)", () => {
+    const st = { id: "st", type: "road", pts: P([-520, -600], [-520, 600]), travelW: 60, curb: 0.5, vtx: [{}, {}] };
+    const shaped = withLotShape(lot({ cfg: { parkSetbackFt: 70 } }), P([-150, 0], [600, 0], [600, 300], [-20, 300])), plain = withoutLotShape(shaped);
+    const drive = road(P([-520, 0], [-380, 0]));
+    const els = roadsToOutline([shaped, st, drive], [plain, st, drive], "lot", S), r = els.find((e) => e.id === "r"), end = r.pts[1];
+    const paved = Math.min(...pavedEdgeOf(plain, els, S, true).map((p) => p.x)), outline = plain.cx - plain.w / 2;
+    expect(paved).toBeGreaterThan(outline + 5);                       // the fixture really is held back
+    expect(end.x).toBeCloseTo(paved, 0);
+    const [j] = driveJunctionsOf(els, S).filter((q) => q.sideId === "r" && q.targetId === "lot");
+    expect(j.junctionPt.x).toBeCloseTo(paved, 0);
+    expect(pavedEdgeOf(plain, [plain, r], S, true)).toBe(null);       // no street beside it: the rectangle is its own edge
+  });
+  it("a rectangle resized toward a street, or given another setback, keeps its driveway on the pavement; with no street nothing is touched", () => {
+    const st = { id: "st", type: "road", pts: P([-420, -600], [-420, 600]), travelW: 60, curb: 0.5, vtx: [{}, {}] }, drive = road(P([-420, 0], [-300, 0]));
+    const at = (ft) => lot({ cfg: { parkSetbackFt: ft } }), endOf = (els) => els.find((e) => e.id === "r").pts[1].x;
+    const edge = (els) => Math.min(...(pavedEdgeOf(els[0], els, S, true) || elCorners(els[0])).map((p) => p.x));
+    const a = [at(5), st, drive]; expect(roadsToPavement(a, a, ["lot"], S)).toBe(a);
+    const b = [at(120), st, drive], more = roadsToPavement(a, b, ["lot"], S); expect(endOf(more)).toBeCloseTo(edge(b), 0); expect(endOf(more)).toBeGreaterThan(-300 + 5);
+    const less = roadsToPavement(more, [at(110), st, more[2]], ["lot"], S); expect(endOf(less)).toBeCloseTo(edge(less), 0); expect(endOf(less)).toBeLessThan(endOf(more) - 5);
+    const wide = [{ ...at(40), w: 650, cx: -25 }, st, road(P([-420, 0], [-350, 0]))], met = roadsToPavement(wide, wide, ["lot"], S); expect(endOf(met)).toBeCloseTo(edge(wide), 0); expect(met[1]).toBe(st);
   });
 });
 

@@ -78,7 +78,7 @@ export function roadsToOutline(before, after, id, settings, restrip = (r) => r) 
   const mine = (r) => isCenterlineRoad(r) && RECORDS.some((k) => r[k] && r[k].targetId === id);
   if (!after.some(mine)) return after;
   const others = after.filter((e) => !mine(e));                         // the way in is not a street to hold back from
-  const oldRing = pavedEdgeOf(was, before, settings) || elCorners(was), ring = pavedEdgeOf(now, others, settings) || elCorners(now);
+  const oldRing = pavedEdgeOf(was, before, settings) || elCorners(was), ring = pavedEdgeOf(now, others, settings, true) || elCorners(now);
   const near = (p) => Math.min(...oldRing.map((a, i) => distToSegment(p, a, oldRing[(i + 1) % oldRing.length])));
   return after.map((r) => {
     if (!mine(r) || r.locked) return r;
@@ -91,4 +91,17 @@ export function roadsToOutline(before, after, id, settings, restrip = (r) => r) 
     if (d > DRIVE_FOLLOW_MAX_FT) { const out = { ...r }; for (const k of RECORDS) if (out[k] && out[k].targetId === id) delete out[k]; if (!out.driveTee && out.driveTee2) { out.driveTee = out.driveTee2; delete out.driveTee2; } return out; }
     return restrip({ ...r, pts: r.pts.map((p, k) => (k === i ? np : p)) });
   });
+}
+
+/** the same for a lot that was resized, or whose setback changed: only where a street holds its pavement back from the outline (an ordinary resize already carries the
+ *  road's end with the face it sits on, lib/driveFollow.js). `after` itself when no road had to move. */
+export function roadsToPavement(before, after, ids, settings, restrip) {
+  let out = after;
+  for (const id of ids) {
+    const lot = out.find((e) => e.id === id);
+    if (!lot || lot.type !== "parking" || !pavedEdgeOf(lot, out, settings, true)) continue;
+    const next = roadsToOutline(before, out, id, settings, restrip);
+    if (next.some((e, i) => e !== out[i])) out = next;
+  }
+  return out;
 }
