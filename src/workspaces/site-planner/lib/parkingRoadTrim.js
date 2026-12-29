@@ -1035,7 +1035,8 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   const pavedP = caps.length ? clean(minus(pavedHard, caps)) : pavedHard;
   const islandsP = clean(slim(meet(openP, caps.length ? union(planted, caps) : planted)));
   const paved = pavedP.map(fromPath), islands = islandsP.map(fromPath);
-  const lotP = keepPiecesWith(clean(union(pavedP, islandsP)), kept);
+  // the lot is the ground it was laid out on: joining paving and islands back up instead left hairline slits along the islands, which the outline then drew over them
+  const lotP = keepPiecesWith(clean(openP), kept);
   /* An aisle's centre line STOPS at the drive's NEAR EDGE (owner 2026-12-21: the dashed lines "intersect each other and go too far", then: the diagonal
    * drive "is effectively the collector … the striping shouldn't go all the way into the collector"): it is clipped to the pavement minus the keep-out
    * grown by a whole aisle (the keep-out plus the drive), so no aisle line enters the drive at all. */
@@ -1083,6 +1084,15 @@ function plantedTally(beds, endIslands, width = 1) {
 
 /** a trim's ring list as one SVG path `d`, mapping local feet → px with `toPx` */
 export const ringsPathD = (rings, toPx) => (rings || []).map((r) => r.map((p, i) => { const q = toPx(p); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + "Z").join("");
+
+const bedBoxes = new WeakMap();
+/** Is there a planted island right beside this spot (own feet)? A stall row that ends at one takes no end stripe: the island's curb is the edge (constraint #72). */
+export function besideIsland(trim, x, y) {
+  if (!trim || !trim.islands || !trim.islands.length) return false;
+  let at = bedBoxes.get(trim);
+  if (!at) bedBoxes.set(trim, at = trim.islands.map((r) => { const xs = r.map((p) => p.x), ys = r.map((p) => p.y); return { r, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; }));
+  return at.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && insideRings({ x, y }, [b.r]));
+}
 
 /* A ROAD ENTERING THROUGH A ROW (constraint #91, lib/driveEntry.js): the lot's rings with each opening cut and an island planted either side of it. `insides` = the entries'
  * `inside` ({ removed, open, islands, trees }, local feet). A lot no road trims and whose aisles are not joined has no rings yet: it gets them here (its own rectangle, its

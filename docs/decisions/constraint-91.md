@@ -49,3 +49,5 @@ gives, never the lot: its last stretch shifts over so its centre line is the dri
 - the pavement goes right out to the corner (`withOpenings`): no rounded notch and no strip of planting above the opening;
 - the stall row ends in one whole planted island. A flat side of a shaped lot (#90) opens through its row exactly as a plain lot's does; only a slanted side is cut by `openEntries`.
 A road too short to carry its turn eases over instead of falling back to the plain, spreading end.
+
+**No line crosses an island (2026-12-29).** A stall row that ends at an island beside a way in takes no end stripe there (`besideIsland`, the same rule #72 has for the lot's own islands), and the lot's outline is the ground it was laid out on, never paving and islands joined back up: that left hairline slits the outline then drew across the trees. `test/parkingLotOutline.test.js`.

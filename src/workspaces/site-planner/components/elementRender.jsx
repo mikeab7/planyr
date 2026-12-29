@@ -34,7 +34,7 @@ import { NUM_FONT, TABULAR_NUMS } from "../../../shared/theme/typography.js";
 import { keptRuns } from "../lib/parkingApproach.js";
 import { islandBlocks } from "../lib/parkingIslands.js";
 import { slotX0, slotX1 } from "../lib/parkingConnect.js";
-import { connectTrimOf, shapeTrimOf, ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim.js";
+import { besideIsland, connectTrimOf, shapeTrimOf, ringsPathD, ringMinusTrim } from "../lib/parkingRoadTrim.js";
 import { joinSplitFields } from "../lib/parkStack.js";
 import { roadTravelWidth } from "../lib/siteModel.js";
 import { roadRowLabelPlace } from "../lib/roadRowLabel.js";
@@ -1015,7 +1015,8 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
       const bi = cs.bands.indexOf(b), isl0 = b.islands || cs.islands || new Set(), fr = fronts[bi];
       const back = roadTrim && roadTrim.restored && roadTrim.restored.length ? new Set(roadTrim.restored) : null;
       const isl = { has: (k) => isl0.has(k) && !(back && back.has(`${bi}:${k}`)) };
-      return [fr !== "top", !isl.has(k1 + 1), fr !== "bottom", !isl.has(k0 - 1)];
+      const bed = (x) => [0.3, 0.7].every((t) => besideIsland(roadTrim, x, b.y + b.depth * t));   // …or at one planted beside a road's way in
+      return [fr !== "top", !isl.has(k1 + 1) && !bed(slotX1(b, k1) + 1), fr !== "bottom", !isl.has(k0 - 1) && !bed(slotX0(b, k0) - 1)];
     };
     const runOutlineD = (b, i, k0, k1) => {
       const X0 = tl.x + slotX0(b, k0) * ppf, X1 = tl.x + slotX1(b, k1) * ppf, Y0 = tl.y + b.y * ppf, Y1 = tl.y + (b.y + b.depth) * ppf;
