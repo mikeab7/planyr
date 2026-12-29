@@ -25,7 +25,6 @@ import {
   searchPlacesByName, fetchAllWishlist, addWishlist, removeWishlist, wishlistedPlaceIds,
   manualWishlistFromRows, manualGroupKey, manualPinKey,
   fetchAllDishes, insertDish, updateDish, updateDishes, deleteDish,
-  fetchAllPlacePrefs,
   fetchAllDishWishlist, markDishDone,
   fetchAllLists, fetchAllListItems, createList, updateList, deleteList, addListItem, removeListItem,
 } from "./lib/foodStore.js";
@@ -59,7 +58,6 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const [dishes, setDishes] = useState([]); // per-dish ratings (B1873008) — food_dishes rows
   const [dishWishlist, setDishWishlist] = useState([]); // dish-level "want to try" (NEW-3) — food_dish_wishlist rows
   const [dishPending, setDishPending] = useState(false);
-  const [placePrefs, setPlacePrefs] = useState([]); // per-restaurant facts — today the PRICE LEVEL (NEW-1, 2026-10-20) — food_place_prefs rows
   const [savedNotice, setSavedNotice] = useState(null); // {visitId, at, kind, dishes} — what the open place card confirms after a save (VisitPanel)
   // Named restaurant lists (NEW-1 / B2088288) — a grouping orthogonal to status; see lib/foodLists.js.
   const [lists, setLists] = useState([]);
@@ -158,14 +156,6 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     setDishWishlist(data);
   }, [accountActive]);
   useEffect(() => { reloadDishWishlist(); }, [reloadDishWishlist]);
-
-  // Per-restaurant facts — the PRICE LEVEL (NEW-1, 2026-10-20). food_place_prefs, fetched in full like the wishlist.
-  const reloadPlacePrefs = useCallback(async () => {
-    if (!accountActive) { setPlacePrefs([]); return; }
-    const { data } = await fetchAllPlacePrefs();
-    setPlacePrefs(data);
-  }, [accountActive]);
-  useEffect(() => { reloadPlacePrefs(); }, [reloadPlacePrefs]);
 
   const reloadLists = useCallback(async () => {
     if (!accountActive) { setLists([]); setListItems([]); return; }
@@ -691,13 +681,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     return true;
   }, [selected, dishWishlist, dishesForSelected, reloadDishes, reloadDishWishlist]);
 
-  // The selected restaurant's identity as a food_place_prefs row sees it (a snapshot place or a manual pin; a not-yet-saved new pin has none).
-  const selectedPrefIdentity = useMemo(() => {
-    if (!selected) return null;
-    if (selected.kind === "place") return { place_id: selected.place.id };
-    if (selected.kind === "manualPin") return { custom_name: selected.pin.name, custom_lat: selected.pin.lat, custom_lon: selected.pin.lon };
-    return null;
-  }, [selected]);
+
   const removeDish = useCallback(async (id) => {
     const { error: err } = await deleteDish(id);
     if (err) { setError(err.message || "Couldn't delete that dish."); return; }
