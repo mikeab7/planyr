@@ -190,3 +190,35 @@ describe("a road entering a lot shaped by its own points (constraints #90 and #9
     }
   }, 60000);
 });
+
+describe("the road and the lot's own drive are one line of travel (constraint #91; owner 2026-12-29, PIII - Walmart: \"why can't you get the road entrance to coordinate with the entrance … into the employee parking?\")", () => {
+  const cfg = { stallW: 10, stallDepth: 20, islands: { ends: true, kind: "spacing", value: 12 } }, SHAPE = [[0, 0], [420, 0], [420, 180], [300, 320], [0, 320]].map(([x, y]) => ({ x, y }));
+  const scene = ({ shaped, joined = true, s, w, ang, rot = 0 }) => {
+    const T = lot({ w: 420, h: 320, rot, cfg: { ...cfg, ...(joined ? { connect: { ends: "drive", every: 300 } } : {}), ...(shaped ? { shape: { w: 420, h: 320, pts: SHAPE } } : {}) } }), fr = rectFrame(T), q = (ang * Math.PI) / 180;
+    return { T, fr, R: { ...road(lot(), "x0", 60, 0), travelW: w, pts: [fr.toWorld({ x: s, y: 320 }), fr.toWorld({ x: s + Math.sin(q) * 200, y: 320 + Math.cos(q) * 200 })] } };
+  };
+  const box = (r) => ({ x0: Math.min(...r.map((p) => p.x)), x1: Math.max(...r.map((p) => p.x)), y0: Math.min(...r.map((p) => p.y)), y1: Math.max(...r.map((p) => p.y)) });
+  it("beside the lot's corner it carries the end drive straight on, with one planted island at the row's end and one curb round the corner", async () => {
+    for (const shaped of [false, true]) for (const rot of [0, 88.9]) for (const s of [4, 12, 25, 33, 45]) for (const w of [20, 24, 32, 48]) for (const ang of [-30, 0, 30]) {
+      const label = `shaped=${shaped} rot=${rot} s=${s} w=${w} ang=${ang}`, { T, R, fr } = scene({ shaped, s, w, ang, rot }), end = endOf(roadShapesOf([T, R], S));
+      expect(end, label).toBeTruthy();
+      const at = fr.toLocal(roadShapesOf([T, R], S).trims.get("R").entry.pts[0]);
+      expect(at.x, `${label}: on the drive's centre line`).toBeCloseTo(12, 0); expect(end.hwIn, label).toBeCloseTo(12, 6);
+      const net = driveSteps(roadNetSteps(await roadNetInputs([T, R], S))), tr = net.parkTrims.get("F"), near = tr.islands.map(box).filter((b) => b.y1 > 318 && b.x0 < 60);
+      expect(near.length, `${label}: one island`).toBe(1);
+      expect(near[0].x0, label).toBeCloseTo(24, 0); expect(near[0].x1 - near[0].x0, label).toBeGreaterThan(7.9);
+      expect(box(tr.lot[0]).y1, label).toBeCloseTo(320, 1);
+      expect(tr.lot[0].some((p) => Math.hypot(p.x, p.y - 320) < 0.1), `${label}: paved right out to the corner`).toBe(true);
+      expect(net.lotCurbs.sides.has("F|x|-1"), `${label}: the curb carries on round the corner`).toBe(true);
+    }
+  }, 60000);
+  it("anywhere along the row the islands beside the opening are whole: never a sliver, never two touching", async () => {
+    for (const shaped of [false, true]) for (const joined of [true, false]) for (const w of [24, 40]) for (let s = 2; s < 300; s += 7) {
+      const label = `shaped=${shaped} joined=${joined} s=${s} w=${w}`, { T, R } = scene({ shaped, joined, s, w, ang: 0 });
+      const net = driveSteps(roadNetSteps(await roadNetInputs([T, R], S))), end = endOf(roadShapesOf([T, R], S)); if (!end || !end.inside) continue;
+      const row = net.parkTrims.get("F").islands.map(box).filter((b) => b.y1 > 318 && b.x0 < s + 70 && b.x1 > s - 70).sort((a, b) => a.x0 - b.x0);
+      for (const b of row) expect(b.x1 - b.x0, `${label}: width`).toBeGreaterThan(5);
+      row.slice(1).forEach((b, i) => expect(b.x0 - row[i].x1, `${label}: gap`).toBeGreaterThan(5));
+    }
+  }, 60000);
+});

@@ -1088,6 +1088,8 @@ export const ringsPathD = (rings, toPx) => (rings || []).map((r) => r.map((p, i)
  * `inside` ({ removed, open, islands, trees }, local feet). A lot no road trims and whose aisles are not joined has no rings yet: it gets them here (its own rectangle, its
  * own islands), so an island beside the road is drawn and counted like any other. Remembered per lot, because the drawing and the Yield both ask. */
 const openMemo = new WeakMap();
+/** the lot's ground before its own corners were rounded: an opening at a corner is paved right out to it */
+const groundUnder = (el, base) => minus([toPath(rectRing(0, 0, el.w, el.h))], base.bufferPaths || []);
 export function withOpenings(el, settings, trim, insides) {
   if (!insides.length) return trim;
   const key = JSON.stringify(insides), at = trim || el, hit = openMemo.get(at);
@@ -1100,7 +1102,7 @@ export function withOpenings(el, settings, trim, insides) {
     const outside = minus([toPath(rectRing(-1e3, -1e3, el.w + 1e3, el.h + 1e3))], [toPath(rect)]), soft = isle.length ? meet(grow(grow(union(isle, outside), -ISLAND_NOSE_FT), ISLAND_NOSE_FT), [toPath(rect)]) : [];
     base = { roadIds: [], bufferPaths: [], removed: [], crosses: [], lot: [rect], islands: soft.map(fromPath), islandTrees: lay.cells.filter((c) => c.island), lines: lay.aisles.map((a) => [{ x: 0, y: (a.y0 + a.y1) / 2 }, { x: el.w, y: (a.y0 + a.y1) / 2 }]) };
   }
-  const lotP = base.lot.map(toPath), opens = insides.map((q) => own(q.open)), add = insides.flatMap((q) => q.islands.map(own));
+  const opens = insides.map((q) => own(q.open)), hole = groundUnder(el, base), lotP = clean(union(base.lot.map(toPath), meet(opens, hole))), add = insides.flatMap((q) => q.islands.map(own));
   // what was planted in the opening or under its new islands goes; anything left thinner than a curb with it
   const old = minus(base.islands.map(toPath), union(opens, grow(add, 0.6))), islP = clean(slim(meet(union(grow(grow(old, -0.5), 0.5), add), lotP)));
   const pavedP = clean(minus(lotP, islP)), islands = islP.map(fromPath), c0 = (c) => ({ x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 });
@@ -1109,7 +1111,7 @@ export function withOpenings(el, settings, trim, insides) {
   const took = new Set(insides.flatMap((q) => q.removed.map((r) => `${r.band}:${r.k}`))), back = new Set(base.restored || []);
   const wide = lay.islandSpec ? lay.islandSpec.width : 1, all = base.planting || plantedTally(base.islandTrees, [], wide), gone = plantedTally((base.islandTrees || []).filter((c) => !trees.includes(c)), [], wide);
   const beds = { count: all.count - gone.count, sf: all.sf - gone.sf };
-  const out = { ...base, islands, paved: pavedP.map(fromPath), islandTrees: trees, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
+  const out = { ...base, lot: lotP.map(fromPath), islands, paved: pavedP.map(fromPath), islandTrees: trees, pavedArea: areaOf(pavedP), lotArea: areaOf(lotP),
     opened: insides.flatMap((q) => q.removed).filter((r) => !back.has(`${r.band}:${r.k}`)), restored: (base.restored || []).filter((k) => !took.has(k)),
     planting: { count: beds.count + planted.length, sf: beds.sf + planted.reduce((t, v) => t + v, 0) } };
   openMemo.set(at, { key, settings, out });

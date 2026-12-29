@@ -42,3 +42,10 @@ car lot a road opens on is now drawn by the road, in the road's curb colour and 
 a 40 ft road met the side at an angle, spread to about 50 ft and ran into the corner point. A shaped lot now gets the same entrance on any of its sides, slanted or not: square to that side
 (`lotShape.edgeAt`, `driveEntry.landing`), the aisle's width, kept off the corner points. A corner near a point keeps as much curve as there is edge for, and a drawn bend that would make an S with the
 turn is run straight past when that moves the road 12 ft or less.
+
+**The road and the lot's own drive are one line of travel (2026-12-29, PIII; Michael: "Why can't you get the road entrance to like coordinate with the entrance … into the employee parking?").** The ROAD
+gives, never the lot: its last stretch shifts over so its centre line is the drive's, at the drive's width; its far end and the stalls stay. Landing beside a lot's corner:
+- its outer curb runs on in line with the lot's curb, and the side of the lot round that corner is drawn by the road too (`lotCurbsOf`, `lip` in `placeOpening`), so it is one curb;
+- the pavement goes right out to the corner (`withOpenings`): no rounded notch and no strip of planting above the opening;
+- the stall row ends in one whole planted island. A flat side of a shaped lot (#90) opens through its row exactly as a plain lot's does; only a slanted side is cut by `openEntries`.
+A road too short to carry its turn eases over instead of falling back to the plain, spreading end.

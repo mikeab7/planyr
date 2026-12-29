@@ -396,13 +396,16 @@ export function lotCurbsOf(els, drives, mouths, parkTrims) {
     const el = lots.get(id), ms = mouths.get(id);
     if (!el || el.type !== "parking" || el.points || !ms) continue;
     const F = fieldFrame(el);
+    /* an opening that runs right out to the lot's corner: the road's outer curb carries straight on along the side round that corner, so that side is the road's too */
+    const round = new Set(ms.flatMap((m) => [m.a, m.b]).map(F.toLocal).flatMap((q) => { const x = q.x < 1.5 ? -1 : q.x > el.w - 1.5 ? 1 : 0, y = q.y < 1.5 ? -1 : q.y > el.h - 1.5 ? 1 : 0; return x && y ? [`x|${x}`, `y|${y}`] : []; }));
     for (const { axis, sign, width } of curbEdgesOf(el, els)) {
       const key = `${id}|${axis}|${sign}`, len = axis === "y" ? el.w : el.h, pcs = curbBandPieces(el, ms, axis, sign);
-      if (sides.has(key) || (pcs.length === 1 && pcs[0][0] === 0 && pcs[0][1] === len)) continue;
+      if (sides.has(key) || (!round.has(`${axis}|${sign}`) && pcs.length === 1 && pcs[0][0] === 0 && pcs[0][1] === len)) continue;
       sides.add(key);
       const near = sign > 0 ? (axis === "y" ? el.h : el.w) : -width, far = near + width;
-      for (const [a, b] of pcs) {
-        const ring = axis === "y" ? [{ x: a, y: near }, { x: b, y: near }, { x: b, y: far }, { x: a, y: far }] : [{ x: near, y: a }, { x: far, y: a }, { x: far, y: b }, { x: near, y: b }];
+      const reach = (v) => round.has(`${axis}|${sign}`) && (v === 0 ? round.has(axis === "y" ? "x|-1" : "y|-1") : v === len && round.has(axis === "y" ? "x|1" : "y|1")) ? width * 0.6 : 0;   // on over the hair the road's curb stops short of the corner
+      for (const [a0, b0] of pcs) {
+        const a = a0 - reach(a0), b = b0 + reach(b0), ring = axis === "y" ? [{ x: a, y: near }, { x: b, y: near }, { x: b, y: far }, { x: a, y: far }] : [{ x: near, y: a }, { x: far, y: a }, { x: far, y: b }, { x: near, y: b }];
         for (const r of ringMinusTrim(ring, parkTrims && parkTrims.get(id))) if (r.length >= 3) rings.push({ sideId, width, ring: r.map(F.toWorld) });
       }
     }

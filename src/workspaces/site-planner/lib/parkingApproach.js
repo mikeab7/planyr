@@ -300,8 +300,8 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     const joined = isRectParking(T) && T.cfg && T.cfg.connect;
     /* A lot shaped by its own points (lib/lotShape.js, 2026-12-29): a road ends on its outline, anywhere on it, and the trim opens the way in to the first drive. */
     const shape = slantOf(T), F = shape && rectFrame(T);
-    const entries = shape ? mine.filter((j) => !(j.geom && j.geom.skim)).map((j) => ({ p: F.toLocal(j.junctionPt), d: F.dirToLocal({ x: -j.sideU.x, y: -j.sideU.y }), hw: j.halfS })) : undefined;
-    const ents = mine.length && !shape ? entriesInto(T, roads, trimOf) : new Map(), loose = ents.size ? mine.filter((dj) => !ents.has(dj.sideId)) : mine;   // a shaped entrance cuts its own opening (below)
+    const ents = new Map([...(mine.length ? entriesInto(T, roads, trimOf) : [])].filter(([, e]) => !shape || e.inside)), loose = ents.size ? mine.filter((dj) => !ents.has(dj.sideId)) : mine;   // an entrance through a row cuts its own opening (below)
+    const entries = shape ? loose.filter((j) => !(j.geom && j.geom.skim)).map((j) => ({ p: F.toLocal(j.junctionPt), d: F.dirToLocal({ x: -j.sideU.x, y: -j.sideU.y }), hw: j.halfS })) : undefined;
     const insides = [...ents.values()].flatMap((e) => (e.inside ? [e.inside] : []));
     const openings = [...[...ents.values()].flatMap((e) => (e.taken ? [e.taken] : [])), ...(joined && !shape && loose.length ? driveCorridorsOf(T, settings, loose).map((c) => c.ring) : [])];
     const lotTrim = isRectStallField(T) ? roadTrimOf(T, settings, roads, stripOf, rowOf, openings, entries) || (joined ? connectTrimOf(T, settings, openings) : null) : null;
