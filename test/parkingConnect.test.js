@@ -3,9 +3,10 @@
 import { describe, it, expect } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { carStalls, rot2 } from "../src/workspaces/site-planner/lib/siteGeometry.js";
-import { connectSpec, newLotConnect, connectNote, CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, withCrossAisles, connectOffer, BACKOUT_FT, SHORT_LOT_FT } from "../src/workspaces/site-planner/lib/parkingConnect.js";
+import { carStalls, roadStripRing, rot2 } from "../src/workspaces/site-planner/lib/siteGeometry.js";
+import { connectSpec, newLotConnect, connectNote, CONNECT_DEFAULT, CROSS_EVERY_DEFAULT_FT, withCrossAisles, withRowEnds, connectOffer, BACKOUT_FT, SHORT_LOT_FT } from "../src/workspaces/site-planner/lib/parkingConnect.js";
 import { connectTrimOf, roadTrimOf } from "../src/workspaces/site-planner/lib/parkingRoadTrim.js";
+import { fieldInsidesOf } from "../src/workspaces/site-planner/lib/parkingApproach.js";
 import { joinSplitFields, splitPiecesOf, pieceLook } from "../src/workspaces/site-planner/lib/parkStack.js";
 import { siteMetrics } from "../src/workspaces/site-planner/lib/siteMetrics.js";
 import { ParkConnectRows } from "../src/workspaces/site-planner/components/ParkConnectRows.jsx";
@@ -113,7 +114,7 @@ describe("a split lot connects as the one lot it was", () => {
 
 describe("a row a drive cuts ends in an island, never a stall (owner, 2026-12-22: \"there should just always be islands instead of parking spots\")", () => {
   const isls = { none: undefined, spacing: { kind: "spacing", value: 12, ends: false }, perRow: { kind: "perRow", value: 4, ends: false }, percent: { kind: "percent", value: 7, ends: false }, ends: { kind: "spacing", value: 12, ends: true } };
-  it.each(Object.entries(isls).flatMap(([k, islands]) => [drive(400), drive(300), drive(0), { ends: "none", every: 300 }, { ends: "backout", every: 300 }].flatMap((connect) => [180, 240, 300].map((d) => [k, connect, d, islands]))))("islands %s, %o, %i ft deep", (_k, connect, d, islands) => {
+  it.each(Object.entries(isls).flatMap(([k, islands]) => [drive(400), drive(300), drive(0), { ends: "none", every: 300, open: true }, { ends: "backout", every: 300 }].flatMap((connect) => [180, 240, 300].map((d) => [k, connect, d, islands]))))("islands %s, %o, %i ft deep", (_k, connect, d, islands) => {
     const L = lay(720, d, { stallW: 10, islands, connect });
     let cut = 0;
     for (const b of L.bands) b.slots.forEach((q, i) => { if (q.kind !== "cross") return; for (const n of [b.slots[i - 1], b.slots[i + 1]]) if (n) { cut++; expect(n.kind).toBe("island"); } });
@@ -142,14 +143,51 @@ describe("switching cross aisles on (owner, 2026-12-22: \"I thought it was suppo
     expect(withCrossAisles(null, true, { parkConnect: { ends: "none", every: 300 } })).toEqual({ ends: "drive", every: 300 });
   });
   it("a lot with a setting keeps the row ends it has, on and off", () => {
-    expect(withCrossAisles({ ends: "none", every: 0 }, true, S)).toEqual({ ends: "none", every: 400 });
+    expect(withCrossAisles({ ends: "none", every: 0, open: true }, true, S)).toEqual({ ends: "none", every: 400, open: true });
+    expect(withCrossAisles({ ends: "none", every: 0 }, true, S)).toEqual({ ends: "drive", every: 400 });
     expect(withCrossAisles({ ends: "backout", every: 300 }, false, S)).toEqual({ ends: "backout", every: 0 });
     expect(withCrossAisles(null, false, S)).toEqual({ ends: "none", every: 0 });
   });
   it("a lot left with cross aisles but open ends is offered the end drives at its own distance; a joined or edge-only one is not", () => {
-    expect(connectOffer({ ends: "none", every: 300 })).toEqual({ ends: "drive", every: 300 });
+    expect(connectOffer({ ends: "none", every: 300, open: true })).toEqual({ ends: "drive", every: 300 });
     expect(connectOffer(null)).toEqual({ ...CONNECT_DEFAULT });
     for (const c of [{ ends: "drive", every: 400 }, { ends: "backout", every: 400 }, { ends: "none", every: 0 }]) expect(connectOffer(c)).toBe(null);
+  });
+});
+
+/* Owner, 2026-12-29: "why did we lose the loop right at the north … What keeps happening?" A lot stored { none, 400 } looked looped only while a road's setback cut its end. */
+describe("a lot with cross aisles keeps its loop whatever is edited around it", () => {
+  const W = 723.64, SAVED = { ends: "none", every: 400 }, LOOP = { ends: "drive", every: 400 };
+  const road = (x, set) => ({ id: "R", type: "road", cx: 0, cy: 0, w: 9, h: 9, rot: 0, pts: [{ x, y: -400 }, { x, y: 400 }], vtx: [{}, {}], curb: 0.5, travelW: 40, roadClass: "aisle", parkSetbackFt: set });
+  const poly = (...a) => ({ pts: a.map(([x, y]) => ({ x, y })) });
+  const shapes = { square: () => undefined, slanted: (h) => poly([0, 0], [W, 0], [W, h], [140, h]), bent: (h) => poly([0, 0], [W, 0], [W, h], [90, h], [60, h / 2]), "far end cut": (h) => poly([0, 0], [W, 0], [W, h / 3], [W - 380, h], [0, h]) };
+  const see = (connect, h, shape, roads, set) => {
+    const el = { id: "F", type: "parking", cx: 0, cy: 0, w: W, h, rot: 0, cfg: { connect, islands: { kind: "spacing", value: 12, ends: true }, parkSetbackFt: set, ...(shape ? { shape } : {}) } };
+    const ins = fieldInsidesOf({ els: [el, ...roads], settings: S, junctions: [], roads, stripOf: (r) => roadStripRing(r, S), halfOf: () => 20.5, isHidden: () => false, rowOf: () => null }).get("F");
+    return JSON.stringify([ins && ins.clip && ins.clip.count, ins && ins.trim && ins.trim.drives, ins && ins.trim && ins.trim.islandTrees]);
+  };
+  it.each(Object.keys(shapes))("%s: every depth, setback and road position lays out as a looped lot", (k) => {
+    for (const h of [180, 240, 364, 402]) for (const set of [0, 20, 70]) for (const at of [null, -W / 2 - 25, -W / 2 - 60, -W / 2 - 300, W / 2 + 40]) {
+      const roads = at == null ? [] : [road(at, set)], got = see(SAVED, h, shapes[k](h), roads, set);
+      expect(got, `${h} deep, ${set} ft setback, road at ${at}`).toBe(see(LOOP, h, shapes[k](h), roads, set));
+    }
+  });
+  it("both ends are there, and only a deliberate pick opens them", () => {
+    const ends = (connect) => ((lay(W, 364, { connect }).connect || {}).crosses || []).map((d) => d.end);
+    expect(ends(SAVED)).toEqual([0, null, 1]);
+    expect(ends({ ...SAVED, open: true })).toEqual([null]);
+    expect(withRowEnds(connectSpec({ connect: SAVED }), "none")).toEqual({ ends: "none", every: 400, open: true });
+  });
+  it("the pick sticks through a new distance and cross aisles off and on, and any other pick clears it", () => {
+    const open = withRowEnds({ ends: "drive", every: 400 }, "none");
+    expect(connectSpec({ connect: { ...open, every: 250 } })).toEqual({ ends: "none", every: 250, open: true });
+    expect(withCrossAisles(withCrossAisles(open, false, S), true, S)).toEqual({ ends: "none", every: 400, open: true });
+    expect(withRowEnds(open, "backout")).toEqual({ ends: "backout", every: 400 });
+    expect(withRowEnds(open, "drive")).toEqual({ ends: "drive", every: 400 });
+  });
+  it("rows with no cross aisles are left alone", () => {
+    expect(connectSpec({ connect: { ends: "none", every: 0 } })).toEqual({ ends: "none", every: 0 });
+    expect(connectSpec({})).toBe(null);
   });
 });
 

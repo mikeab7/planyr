@@ -61,7 +61,7 @@ describe("wiring (source guard) — both destroy paths record, after the proof, 
     expect(manual.indexOf("snapshotForPurge")).toBeGreaterThan(-1);
     expect(manual.indexOf("snapshotForPurge")).toBeLessThan(manual.indexOf("hardDeleteVerified(list)"));
     expect(manual.indexOf("hardDeleteVerified(list)")).toBeLessThan(manual.indexOf("recordProjectPurge"));
-    const sweep = src.slice(src.indexOf("export async function purgeExpiredDeletedProjects"));
+    const sweep = src.slice(src.indexOf("async function purgeExpiredDeletedProjectsOnce"));
     expect(sweep.indexOf("snapshotForPurge")).toBeLessThan(sweep.indexOf("hardDeleteVerified([row.id])"));
     expect(sweep.indexOf("hardDeleteVerified([row.id])")).toBeLessThan(sweep.indexOf("recordProjectPurge"));
   });

@@ -2016,7 +2016,30 @@ export async function purgeOnePlanFromLiveGroup(id) {
 // every plan in a group is eventually gone, `groupStillHasLivePlans` answers false and the row
 // purges exactly as before — this changes WHEN a row may be auto-purged, never whether a genuinely
 // dead project's rows eventually are.
-export async function purgeExpiredDeletedProjects({ days = DELETED_RETENTION_DAYS } = {}) {
+/* A sweep is the project dropdown's background housekeeping, and on a big account it is NOT cheap: every
+ * expired soft-deleted plan cost two liveness reads, one per plan even when many share a group, and
+ * the dropdown fired the sweep on each open. Measured 2026-12-29 17:24 UTC (Michael's account): ~330
+ * identical `sites` reads in one minute from one tab, up to 17 s each, which stalled the page's own
+ * sign-in pull ("Loading your sites…") behind them, plus one telemetry row per skipped plan.
+ * So: ONE sweep in flight per tab (callers share it), at most one per SWEEP_MIN_GAP_MS, one liveness
+ * read per GROUP per sweep, and one summary event instead of a row per plan. Nothing is purged later
+ * or less safely: the expiry window is 30 days, so a sweep ten minutes ago has already caught it. */
+const SWEEP_MIN_GAP_MS = 10 * 60 * 1000;
+let sweepInFlight = null;
+let sweepLastAt = 0;
+let sweepLastResult = { ok: true, purged: 0, failed: 0, skipped: 0 };
+export function _resetPurgeSweepForTests() { sweepInFlight = null; sweepLastAt = 0; sweepLastResult = { ok: true, purged: 0, failed: 0, skipped: 0 }; }
+
+export function purgeExpiredDeletedProjects(opts = {}) {
+  if (sweepInFlight) return sweepInFlight;
+  if (Date.now() - sweepLastAt < SWEEP_MIN_GAP_MS && sweepLastAt > 0 && !opts.force) return Promise.resolve(sweepLastResult);
+  sweepInFlight = purgeExpiredDeletedProjectsOnce(opts)
+    .then((r) => { if (r && r.ok !== false) { sweepLastAt = Date.now(); sweepLastResult = { ...r, purged: 0, skipped: r.skipped || 0 }; } return r; })
+    .finally(() => { sweepInFlight = null; });
+  return sweepInFlight;
+}
+
+async function purgeExpiredDeletedProjectsOnce({ days = DELETED_RETENTION_DAYS } = {}) {
   if (!activeUid()) return { ok: true, purged: 0, failed: 0, skipped: 0 };
   let r;
   try { r = await cloudDeletedRows(activeUid()); } catch (_) { return { ok: false, purged: 0, failed: 0, skipped: 0 }; }
@@ -2026,11 +2049,14 @@ export async function purgeExpiredDeletedProjects({ days = DELETED_RETENTION_DAY
   const expired = (r.rows || []).filter((row) => row && row.id && toMs(row.deleted_at) < cutoff);
   let purged = 0, failed = 0, skipped = 0;
   const purgedGroups = new Set(); // one folder purge per group, even when several of its plans expire together
+  const liveByGroup = new Map();  // one liveness read per group per sweep (plans of one group share the answer)
+  const skippedGroups = new Set();
   for (const row of expired) {
     const gid = row.group_id || row.id;
-    if (await groupStillHasLivePlans(gid)) {
+    if (!liveByGroup.has(gid)) liveByGroup.set(gid, await groupStillHasLivePlans(gid));
+    if (liveByGroup.get(gid)) {
       skipped += 1;
-      reportClientEvent("plan-purge-skipped-live-group", "a soft-deleted plan's project still has live plans in its group — it was left in place instead of being auto-purged, since it was never offered back through the account-wide bin", { id: row.id, groupId: gid });
+      skippedGroups.add(gid);
       continue;
     }
     const manifest = await snapshotForPurge([row.id], gid); // NEW-4 — read-only, before the row is gone
@@ -2038,8 +2064,12 @@ export async function purgeExpiredDeletedProjects({ days = DELETED_RETENTION_DAY
     recordProjectPurge(manifest, out);
     if (out && out.ok) {
       purged += 1;
+      liveByGroup.delete(gid); // the group changed; ask again if another of its plans expires in this sweep
       if (!purgedGroups.has(gid)) { purgedGroups.add(gid); await purgeProjectFoldersFor(gid); }
     } else failed += 1;
+  }
+  if (skipped > 0) {
+    reportClientEvent("plan-purge-skipped-live-group", "soft-deleted plans whose project still has live plans were left in place instead of being auto-purged (never offered back through the account-wide bin)", { plans: skipped, groups: skippedGroups.size });
   }
   return { ok: failed === 0, purged, failed, skipped };
 }

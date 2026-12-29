@@ -1,6 +1,8 @@
 import { lazy, startTransition, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import MapFinder from "./MapFinder.jsx";
 import { loadPlanner, prefetchPlanner } from "./lib/plannerChunk.js";
+import { loadingNoticeKind } from "./lib/cloudLoadingView.js";
+import { flushAll } from "../../app/flushRegistry.js";
 import AppHeader from "../../shared/ui/AppHeader.jsx";
 import { defaultOverlayState } from "./lib/layers.js";
 import { testConnection, supabaseConfigured, connectionInfo } from "./lib/supabase.js";
@@ -433,6 +435,10 @@ export default function App({
         // unchanged, so the resumed plan can't linger on the stale pre-auth copy (B133). Safe: the
         // tab-focus SIGNED_IN re-emit is already skipped above (no remount mid-edit), and a boot
         // resume has no in-progress edits to lose.
+        // A plan can already be open and edited by now (a slow pull on a reload, or a sign-in refresh
+        // that read as a new session): give the planner one synchronous flush so the remount below
+        // re-reads a store that already holds those edits, never an older copy.
+        try { flushAll(); } catch { /* flush is best-effort */ }
         setLoadEpoch((n) => n + 1);
       }
       else { setActiveSiteId(null); setMode("map"); }  // NEW-5: NOT a user exit — the URL writer keeps the route (mayWriteRouteProject)
@@ -1461,11 +1467,24 @@ export default function App({
       {/* NEW-1 — outside both mode divs so a status-change undo offered on the map survives
           switching into a plan before the toast's own timer runs out. */}
       {isActive && <ToastHost toasts={statusToasts} onDismiss={dismissStatusToast} />}
-      {cloudLoading && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 4500, background: "rgba(20,18,15,0.35)", display: "grid", placeItems: "center", pointerEvents: "none" }}>
-          <div style={{ background: "rgba(25,22,19,0.92)", color: "#ece7db", borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 600, fontFamily: "system-ui, sans-serif", boxShadow: "0 8px 28px rgba(0,0,0,0.3)" }}>Loading your sites…</div>
-        </div>
-      )}
+      {(() => {
+        const kind = loadingNoticeKind({ cloudLoading, planOpen: mode === "plan" && !!activeSiteId, siteCount: (sites || []).length });
+        if (kind === "none") return null;
+        const chip = { background: "rgba(25,22,19,0.92)", color: "#ece7db", borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 600, fontFamily: "system-ui, sans-serif", boxShadow: "0 8px 28px rgba(0,0,0,0.3)" };
+        if (kind === "corner") {
+          // Background refresh: a small note in the corner, no dim, never over the drawing.
+          return (
+            <div data-testid="cloud-loading-corner" role="status" style={{ position: "fixed", left: 14, bottom: 14, zIndex: 4500, pointerEvents: "none" }}>
+              <div style={{ ...chip, padding: "6px 12px", fontSize: 12 }}>Refreshing your sites…</div>
+            </div>
+          );
+        }
+        return (
+          <div data-testid="cloud-loading-blocking" style={{ position: "fixed", inset: 0, zIndex: 4500, background: "rgba(20,18,15,0.35)", display: "grid", placeItems: "center", pointerEvents: "none" }}>
+            <div style={chip}>Loading your sites…</div>
+          </div>
+        );
+      })()}
       {/* Owner pick "B: Panel card" (2026-11-30): every banner here is the shared NoticeCard, and they all sit
           with the app's other banners — bottom, centred on the map — through FloatingNotice. They used to be
           hand-placed at the TOP of the window (top: 79/136, stacked by hand-added offsets), in two one-off

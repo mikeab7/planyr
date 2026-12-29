@@ -175,8 +175,18 @@ export function* roadNetSteps(inp) {
     if (typeof T.cx === "number" && T.w > 0 && T.h > 0) return rectEdges(T.cx, T.cy, T.w, T.h, T.rot || 0).map((e) => e.a);
     return null;
   };
-  const padCut = new Map();
+  const padCut = new Map(), faceCut = new Map();   // faceCut: the whole keep-out strips, for the outline only (below)
   const padEdge = new Map();   // the same lots out to the middle of their own curb: where a road's curb line ends
+  /* The rest of a drive that bends before it enters the field, so a leg that passes alongside the field is not taken for the end that runs on past the face. Only when
+   * that bend is clear of the face by the drive's half width: a shorter last leg could carry its own overrun. */
+  const otherLegs = (dj) => {
+    const own = byId.get(dj.sideId), en = own && trimFor(own)?.entry, S = own && en ? { ...own, pts: en.pts, vtx: en.vtx } : own, n = S ? S.pts.length : 0, k = dj.keepOut;
+    if (n < 3) return null;
+    const at0 = dj.endIdx === 0, b = S.pts[at0 ? 1 : n - 2], dx = k[2].x - k[1].x, dy = k[2].y - k[1].y, L = Math.hypot(dx, dy) || 1;
+    if (((k[0].x - b.x) * dx + (k[0].y - b.y) * dy) / L < roadOuterHalf(S)) return null;
+    const cut = (a) => (Array.isArray(a) ? (at0 ? a.slice(1) : a.slice(0, -1)) : a);
+    return roadStripRing({ ...S, pts: cut(S.pts), vtx: cut(S.vtx) }, settings);
+  };
   for (const dj of driveJunctions) {
     const run = dj.fieldId ? inside.runs.get(dj.fieldId) : null;             // a split field is cut as the one field it reads as (lib/parkStack.js)
     const tEl = run ? run.field : (els || []).find((e) => e.id === dj.targetId);
@@ -204,9 +214,14 @@ export function* roadNetSteps(inp) {
     padEdge.set(dj.sideId, [...(padEdge.get(dj.sideId) || []), ...rims]);
     if (runIn) runIns.push([dj.sideId, runIn]);
     addExtra(dj.sideId, [...cornerPatches([strip.get(dj.sideId), runIn, ...rims], driveCorners(dj))]);
-    if (dj.keepOut) {   // NEW-1 — and nothing of the drive runs on past the face plane beside the field (roadJunctions `keepOut`); like the lot itself, never at another road's expense
-      const left = others.length ? yield* dissolveRingsSteps([dj.keepOut], { subtract: others }) : [{ outer: dj.keepOut }];
+    /* NEW-1 — and nothing of the drive runs on past the face plane beside the field (roadJunctions `keepOut`). That strip reaches well past the field's corner, and the
+     * cut is taken from the drive's whole cluster, so whatever ELSE is paved there stays: the other roads, their curb returns, the drive's own earlier legs. Without
+     * this it bit a green box out of the road running past the lot (Goose Creek, 2026-12-29). */
+    if (dj.keepOut) {
+      const keep = [...others, ...roads.filter((r) => r.id !== dj.sideId).flatMap((r) => extra.get(r.id) || []), otherLegs(dj)].filter((q) => q && q.length >= 3);
+      const left = keep.length ? yield* dissolveRingsSteps([dj.keepOut], { subtract: keep }) : [{ outer: dj.keepOut }];
       for (const reg of left) if (reg.outer && reg.outer.length >= 3) padCut.get(dj.sideId).push(reg.outer);
+      faceCut.set(dj.sideId, [...(faceCut.get(dj.sideId) || []), { whole: dj.keepOut, cut: left.map((r) => r.outer) }]);
     }
   }
   /* NEW-1 — a drive running ALONG a field's aisle-mouth face is cut against that field exactly like a drive that ends at one: its pavement stops at the face, and its
@@ -260,13 +275,16 @@ export function* roadNetSteps(inp) {
     // The cluster's pads (drive targets of any member) are cut out of the painted region; the
     // UNCUT dissolve is kept only to interrupt the pad's own outline across the mouth (below).
     const subtract = ids.flatMap((id) => padCut.get(id) || []);
+    /* The outline skips what lies along a cutter. A trimmed keep-out runs along the roads it was trimmed by, and their curb must still be drawn: read the whole strip. */
+    const faces = ids.flatMap((id) => faceCut.get(id) || []), trimmed = new Set(faces.flatMap((f) => f.cut));
+    const edgeCutters = [...subtract.filter((r) => !trimmed.has(r)), ...faces.map((f) => f.whole)];
     const full = yield* dissolveRingsSteps(parts);
     const painted = subtract.length ? yield* dissolveRingsSteps([...parts, ...runIns.filter(([id]) => ids.includes(id)).map(([, r]) => r)], { subtract, spikeFt: 0.03 }) : full;
     /* The roads of this cluster and the rings each owns (its strip + the wedges its junctions add): what a render needs to stroke each piece of the outline in the
      * style of the road it belongs to — only ever asked for when the members' edge styles differ (`splitEdgeByOwner`). References, nothing copied. */
     const members = ids.map((id) => byId.get(id)).filter(Boolean);
     const ownerRings = new Map(ids.map((id) => [id, { strip: strip.get(id) && strip.get(id).length >= 3 ? strip.get(id) : null, extra: extra.get(id) || [] }]));
-    for (const region of painted) regions.push({ region, styleEl, zKey, ids, members, ownerRings, edge: regionEdgeSegments(region, [...subtract, ...ids.flatMap((id) => padEdge.get(id) || [])], EDGE_ON_LOT_FT) });
+    for (const region of painted) regions.push({ region, styleEl, zKey, ids, members, ownerRings, edge: regionEdgeSegments(region, [...edgeCutters, ...ids.flatMap((id) => padEdge.get(id) || [])], EDGE_ON_LOT_FT) });
     for (const region of full) fullRegions.push({ region, ids });
     yield;
   }

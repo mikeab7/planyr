@@ -557,7 +557,7 @@ import { MultiPropsInspector } from "./components/MultiPropsInspector.jsx";
 import { selectionKinds, fieldsFor, applyBulk, stallTotals } from "./lib/multiProps.js";
 import { BuildingInspectorHeader, RoadInspectorHeader } from "./components/InspectorHeaders.jsx";
 import { TrailerPanel } from "./components/TrailerPanel.jsx";
-import { connectNote, connectOffer, connectSpec, newLotConnect, withCrossAisles } from "./lib/parkingConnect.js";
+import { connectNote, connectOffer, connectSpec, newLotConnect, withCrossAisles, withRowEnds } from "./lib/parkingConnect.js";
 import { CarParkingPanel } from "./components/CarParkingPanel.jsx";
 import { trailerShape, freeTrailerPatch, chainTrailerPatch, isChainTrailer, trailerStallDepthOf } from "./lib/trailerPanel.js";
 import { RoadSizeSection, RoadXSectionSection, RoadLabelSection, RoadIntersectionSection, RoadTaperSection, RoadRadiusWarning, RoadCurveAtVertex } from "./components/RoadInspectorSections.jsx";
@@ -25091,7 +25091,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     const lot = runOf ? runOf.field : selEl, lotCfg = cfgOf(lot), lotIds = new Set(runOf ? runOf.members.map((m) => m.id) : [selEl.id]);
                     const lotLayout = carStalls(lot.w, lot.h, lotCfg), conn = connectSpec(lotCfg), joined = connectOffer(conn);
                     const withConnect = (list, connect) => list.map((x) => (lotIds.has(x.id) && x.type === "parking" ? { ...x, cfg: { ...(x.cfg || {}), connect } } : x));
-                    const writeConnect = (patch) => { pushHistory(); const next = { ends: "none", every: 0, ...(conn || {}), ...patch }; setEls((a) => withConnect(a, next)); };
+                    const writeConnect = (next) => { pushHistory(); setEls((a) => withConnect(a, next)); };
                     const lotStalls = (list) => siteMetrics(list, [], [], settings).stalls;
                     const islSf = planting ? planting.sf : islandAreaOf(stallsInfo);
                     const g = selEl.grading || {};
@@ -25142,9 +25142,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         connect={{
                           ends: conn ? conn.ends : "none", every: conn ? conn.every : 0, disabled: lotLayout.angle !== 90,
                           note: lotLayout.angle !== 90 ? "Angled stalls can't be joined yet." : connectNote(lotCfg, lotLayout, lot.w),
-                          onEnds: (ends) => writeConnect({ ends }),
+                          onEnds: (ends) => writeConnect(withRowEnds(conn, ends)),
                           onCross: (on) => writeConnect(withCrossAisles(conn, on, settings)),
-                          onEvery: (every) => writeConnect({ every }),
+                          onEvery: (every) => writeConnect({ ...(conn || { ends: "drive" }), every }),
                           offer: joined && lotLayout.angle === 90 && lotLayout.bands.length > 1 ? {
                             action: conn ? "Add end drive aisles" : "Connect the aisles",
                             now: runOf ? [...lotIds].reduce((t, id) => t + ((roadNet.stallClips && roadNet.stallClips.get(id)) || { count: 0 }).count, 0) || lotLayout.count : parkClipOf && parkClipOf.count != null ? parkClipOf.count : lotLayout.count,

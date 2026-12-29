@@ -268,7 +268,7 @@ were split out of this file.
 80. **(2026-12-21) Street classes HOLD their curves (a point stops at the limit); aisles and truck drives stay free.** <!--constraint:80-->
 81. **(2026-12-22) A trailer row's label is edged in the row's painted colour.** <!--constraint:81-->
 82. **(2026-12-22) Parking panels open with ONE row: count · Area · Rows − n +.** <!--constraint:82-->
-83. **(2026-12-22) New car lots JOIN their aisles; saved lots never change.** <!--constraint:83-->
+83. **(2026-12-22) New car lots JOIN their aisles; cross aisles = a loop.** <!--constraint:83-->
 84. **(2026-12-22, 2026-12-29 "Points only") Selected = small points, NO outline, any line weight; blue tint if filled; locked = grey points.** <!--constraint:84-->
 85. **(2026-12-22) Building labels: name in CAPS leads, one letter size per plan.** <!--constraint:85-->
 86. **(2026-12-22) Bump-outs draw as part of their building; column line stays.** <!--constraint:86-->
