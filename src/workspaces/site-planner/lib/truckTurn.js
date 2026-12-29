@@ -256,9 +256,9 @@ export function defaultTurn(court, end, els, d = TURN_DEFAULT_D) {
 
 /** How many trailer stalls of a row the turnarounds cover (a stall more than 2% under the turnaround's paving is dropped). `stalls` is the row's stall
  *  rectangles in world feet ([[p,p,p,p], …]); the planner hands them over so this file needs no stall layout of its own. */
-export function stallsCoveredBy(stallRings, paveRings) {
+export function stallsCoveredBy(stallRings, paveRings, pbIn) {
   if (!stallRings.length || !paveRings.length) return 0;
-  const pb = paveRings.map(bbox);
+  const pb = pbIn || paveRings.map(bbox);
   let n = 0;
   for (const s of stallRings) {
     const sb = bbox(s);
@@ -329,24 +329,33 @@ export function turnAtPoint(court, turn, p, els) {
 }
 
 const coveredCache = identityCache(64);
-/** How many of `trailer`'s stalls a turnaround on its own court covers (they drop out of every count: label, panel, Yield). `layout` is the row's
- *  `trailerStalls(...)` answer; `skip` an optional Set of "band:k" keys already removed (a road trim), so nothing is taken off twice. 0 when no turn. */
-export function trailerStallsUnderTurns(trailer, els, layout, skip) {
-  if (!trailer || trailer.points || !layout || !Array.isArray(layout.bands) || !(layout.tw > 0)) return 0;
-  const sig = `${layout.tw}|${layout.bands.map((b) => `${b.y}:${b.depth}:${b.n}`).join(",")}|${skip ? [...skip].sort().join(",") : ""}`;
+/** The trailer stalls a turnaround on `trailer`'s own court covers, as the same "band:k" keys a road trim uses (they drop out of every count: label, panel, Yield,
+ *  AND out of the drawing: a covered stall keeps no stripes, on screen or in a PDF). `layout` is the row's `trailerStalls(...)` answer; `skip` an optional Set of
+ *  keys already removed (a road trim), so nothing is taken off twice. Empty when no turn. (2026-12-29: the count dropped them but the canvas still drew their stripes.) */
+export function trailerStallsUnderTurnSet(trailer, els, layout, skip) {
+  const none = new Set();
+  if (!trailer || trailer.points || !layout || !Array.isArray(layout.bands) || !(layout.tw > 0)) return none;
+  const sig = `${layout.tw}|${layout.x0 || 0}|${layout.bands.map((b) => `${b.y}:${b.depth}:${b.n}`).join(",")}|${skip ? [...skip].sort().join(",") : ""}`;
   const memo = coveredCache.get(els, trailer.id);
-  if (memo && memo.trailer === trailer && memo.sig === sig) return memo.n;
+  if (memo && memo.trailer === trailer && memo.sig === sig) return memo.set;
   const pave = turnPaveForTrailer(trailer, els);
-  let n = 0;
+  const set = new Set();
   if (pave.length) {
     const at = (lx, ly) => { const o = rot2(lx - trailer.w / 2, ly - trailer.h / 2, trailer.rot); return { x: trailer.cx + o.x, y: trailer.cy + o.y }; };
-    const rings = [];
-    layout.bands.forEach((b, i) => { for (let k = 0; k < b.n; k++) { if (skip && skip.has(`${i}:${k}`)) continue; const x0 = k * layout.tw, x1 = x0 + layout.tw; rings.push([at(x0, b.y), at(x1, b.y), at(x1, b.y + b.depth), at(x0, b.y + b.depth)]); } });
-    n = stallsCoveredBy(rings, pave);
+    const pb = pave.map(bbox);
+    layout.bands.forEach((b, i) => {
+      for (let k = 0; k < b.n; k++) {
+        if (skip && skip.has(`${i}:${k}`)) continue;
+        const x0 = (layout.x0 || 0) + k * layout.tw, x1 = x0 + layout.tw;
+        if (stallsCoveredBy([[at(x0, b.y), at(x1, b.y), at(x1, b.y + b.depth), at(x0, b.y + b.depth)]], pave, pb)) set.add(`${i}:${k}`);
+      }
+    });
   }
-  coveredCache.set(els, trailer.id, { trailer, sig, n });
-  return n;
+  coveredCache.set(els, trailer.id, { trailer, sig, set });
+  return set;
 }
+/** How many of `trailer`'s stalls a turnaround covers (see trailerStallsUnderTurnSet). */
+export const trailerStallsUnderTurns = (trailer, els, layout, skip) => trailerStallsUnderTurnSet(trailer, els, layout, skip).size;
 
 /** The on-canvas label size (px) for a truck circle of radius `rpx` px; below `TURN_LABEL_MIN_PX` (screen) it is hidden. */
 export const TURN_LABEL_MIN_PX = 6.5;
