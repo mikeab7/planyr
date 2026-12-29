@@ -65,7 +65,7 @@ test.describe("B955 — road → parking-drive connect", () => {
     await expect.poll(async () => (await roadNetwork(page))?.drives.length ?? 0).toBe(1);
     const net = await roadNetwork(page);
     expect(net.drives[0].kind).toBe("parking");
-    expect(net.drives[0].R).toBe(0);   // constraint #90: beside a row of stalls the curbs run on into its islands
+    expect(net.drives[0].R).toBe(0);   // constraint #91: beside a row of stalls the curbs run on into its islands
     await expect(netSurfaces(page)).toHaveCount(1);
   });
 

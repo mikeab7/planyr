@@ -12215,7 +12215,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // lib/siteGeometry.js's `roundaboutsForSite` (site-metrics-extraction) — SitePlanner and
   // lib/siteMetrics.js both call it, so the drawn roundabout and the paved-area number can never
   // describe two different circles.
-  const roundabouts = useMemo(() => roadShapesOf(els, settings), [els, settings]);   // …plus each road end that enters a car lot, narrowed to its aisle (constraint #90)
+  const roundabouts = useMemo(() => roadShapesOf(els, settings), [els, settings]);   // …plus each road end that enters a car lot, narrowed to its aisle (constraint #91)
   const roundTrim = useCallback((el) => (el && roundabouts.trims.get(el.id)) || undefined, [roundabouts]);
   const storedTrim = (el) => { const t = roundTrim(el); return t && t.entry ? { ...t, entry: undefined } : t; };   // the road on its STORED points: what a dragged corner is solved against
 
@@ -21446,7 +21446,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const roadRegionPaths = useMemo(
     () => roadNet.regions.map(({ region, styleEl, ids, edge }, ri) => {
       const ppf = f2p({ x: 1, y: 0 }).x - f2p({ x: 0, y: 0 }).x, seams = (roadNet.seams || []).filter((sm) => ids.includes(sm.sideId));
-      // the curb line's weight, and how it finishes at a lot at that weight (constraint #90, roadCorners `finishCurbs`)
+      // the curb line's weight, and how it finishes at a lot at that weight (constraint #91, roadCorners `finishCurbs`)
       const drawn = (lines, st, el) => {
         const { w, ft } = curbLine(roadCurbWidth(el || {}), ppf, labelFrame, st.strokeWidthSet), f = finishCurbs(lines, seams, ft / 2);
         return { w, d: polylinesPathD(f.lines, f2p), endD: f.ends.map((g) => `M${g.map((p) => { const q = f2p(p); return `${q.x},${q.y}`; }).join("L")}Z`).join("") || null };

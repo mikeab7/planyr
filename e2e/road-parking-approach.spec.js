@@ -73,7 +73,7 @@ test.describe("road → parking field, the real tools", () => {
     await expect.poll(async () => (await roadNetwork(page))?.drives.length ?? 0).toBe(1);
     const net = await roadNetwork(page);
     expect(net.drives[0].kind).toBe("parking");
-    expect(net.drives[0].wedges).toBe(0);                         // constraint #90: its curbs run on into the two islands beside it
+    expect(net.drives[0].wedges).toBe(0);                         // constraint #91: its curbs run on into the two islands beside it
     const clip = await clipOf(page, field.id);
     expect(clip).toBeTruthy();
     expect(clip.removed.length).toBeGreaterThanOrEqual(4);        // the aisle's width, and an island each side

@@ -96,8 +96,8 @@ doesn't write code. This is a standing rule, not a one-off.
   order I should use them, with the one-line "do this first" note. I don't know where things are
   saved in the repo and shouldn't have to hunt. Make my part copy-paste / one-click easy.
 
-This plain-language rule is about how you talk **to me** in chat. Keep commit messages,
-PR descriptions, code comments, and the backlog technical and precise as usual.
+This rule is about talking **to me** in chat. Commit messages, PR descriptions, code
+comments and the backlog stay technical and precise.
 
 ## Owner product constraints — decisions already made, do not relitigate
 
@@ -114,7 +114,7 @@ pointer from its entry. If this list passes roughly 40 entries, split the oldest
 into a `docs/` file and leave pointers, the same way `SHIPPED.md`/`ROADMAP.md`/`REFERENCE.md`
 were split out of this file.
 
-**The full text and history of constraint N is `docs/decisions/constraint-N.md`** (35a, 41b, …); each entry below carries `<!--constraint:N-->` for the tests.
+**Full text and history of constraint N: `docs/decisions/constraint-N.md`** (35a, 41b, …); each entry carries `<!--constraint:N-->` for the tests.
 
 <!--constraint:1-->
 1. **(2026-09-05) Tasks do not need an owner.** No prompt, nag, required field, default or validation pushes an owner onto a task; an unassigned count is never a number that should come down; setting an owner only has to be reachable and round-trip.
@@ -276,6 +276,7 @@ were split out of this file.
 88. **(2026-12-22) KMZ site boundary: always bright yellow, thick.** <!--constraint:88-->
 89. **(2026-12-29) Project dropdown: one flat list; the company is a one-line row.** <!--constraint:89-->
 90. **(2026-12-29) Car lots: drag points.** <!--constraint:90-->
+91. **(2026-12-29) Roads narrow to a lot's aisle; curbs are ONE line.** <!--constraint:91-->
 
 ## Grading model (owner-only; constraint #25)
 The full owner rules, rounds 4 to 10, the panel layout, "grade only what the layout needs", the 3D viewer, Fit the biggest building and the drive tie-in rule moved verbatim to **`docs/site-planner/grading-model.md`** (read it before touching grading). The rules that must never be lost: grading renders only when `is_admin()` is true through the ONE gate `lib/gradingGate.js` (#25); per plan, OFF by default; **the app's limit is ALWAYS the layout's own outline and "Limits of disturbance" is a FENCE, not a target (B2655792, 2026-11-04)**; there is exactly ONE limit object (round 9); never grade work in a React render; a drive ties into the road's grade at the property line (B2671228); the "Access and drive grading are OUT OF SCOPE" line was retracted and must not be restored. Code and guards: `src/workspaces/site-planner/CLAUDE.md` and [grading.md](docs/site-planner/grading.md).
@@ -297,7 +298,7 @@ planner's map; an engineer's drawing overlays the planner's layout).
 - **Shared coordinate spine.** One real-world coordinate system underpins everything: **EPSG:2278 — NAD83 / Texas State Plane, South Central zone, US survey feet** (correct for the Houston/Katy area). This is what lets a deed polygon, an overlay, and the site layout all live in the same space. `src/shared/coordinates/` now has a **real EPSG:2278 ↔ WGS84 projection** (`projectToGrid`/`gridToProject`, Lambert Conformal Conic, validated vs pyproj <1e-4°); its first consumer is the **layer coverage engine** (B283), which reprojects each GIS service's published extent to test whether its data reaches the view. This is a **read-only screening use** — the Site Planner still keeps its own per-site feet frame for drawn geometry; grow the shared grid additively, not via a big-bang planner rewrite.
 - **Document Review layer model.** The imported drawing is an **immutable backdrop** (a fixed background, never altered). The user's measurements, markups, test-fit massing, and parsed polygons live on **editable layers stacked over it.** "Editing CAD" here means building your own analysis layer over the engineer's drawing — never altering or writing back their geometry.
 - **Heavy work off the main thread.** CAD/PDF parsing and large geometry ops belong in **Web Workers** (background threads) so the UI never freezes.
-- **Monorepo.** One repository (`planyr`), a folder per workspace, plus a walled-off `/server`. Repo count buys nothing on performance; isolation comes from module boundaries + lazy-loading inside the one repo.
+- **Monorepo.** One repository (`planyr`), a folder per workspace, plus a walled-off `/server`. Isolation comes from module boundaries + lazy-loading, not from more repos.
 
 ## Repository layout
 ```
@@ -308,8 +309,7 @@ src/
     Shell.jsx # shell: lazy workspace registry + header switcher
   workspaces/
     site-planner/
-      SitePlannerApp.jsx
-      MapFinder.jsx, SitePlanner.jsx, components/, lib/
+      SitePlannerApp.jsx, MapFinder.jsx, SitePlanner.jsx, components/, lib/
     doc-review/
       DocReview.jsx
   shared/
@@ -317,8 +317,7 @@ src/
 server/ # server-side code (see "Two backends")
 ```
 - Build command: `npm run build` → output `dist/`. Dev: `npm run dev`.
-- `vite.config` has `base: "./"` (for the GitHub Pages subpath); works unchanged at a
-  domain root too.
+- `vite.config` has `base: "./"` (works at a subpath and at a domain root).
 
 ### Dependency notes (client bundle)
 **No new dependency for "open an uploaded Excel in Spreadsheet"** (reuses ExcelJS, `fflate`, `xlsx` read client-side for old `.xls` only in the lazy parse worker). **`three` is pinned `0.170.0` exact and loaded ONLY by `lib/grading3d/threeScene.js` → the lazy `Grading3DViewer` chunk** (never statically import it; test **grading3dGate**, `node ui-audit/verify-grading-3d-bundle.mjs`). **`dxf-parser`** is parse-only, runs in the DXF worker behind a lazy `import()`. [full](docs/decisions/dependency-notes.md)

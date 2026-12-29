@@ -1,6 +1,6 @@
 /* junctionLineworkProbe — the junction-LINEWORK properties, as pure functions over `window.__plannerRoadNet()` and a screenshot. Shared by
  * e2e/road-junction-linework.spec.js (seeded, local) and ui-audit/verify-junction-linework-live.mjs (the deployed app, signed in), so the two cannot disagree
- * about what "one continuous curb line" means. Since constraint #90 a curb is drawn ONCE, along the edge of the finished pavement (`curbs`); there is no second line.
+ * about what "one continuous curb line" means. Since constraint #91 a curb is drawn ONCE, along the edge of the finished pavement (`curbs`); there is no second line.
  *
  *   1. `cornerCurb`    — around a return ONE line runs from the side road's straight edge, round the curve, to the edge it lands on, and nowhere kinks.
  *   2. `doubledCurb`   — no two curb lines run side by side (the old pair of offset lines).

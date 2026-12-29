@@ -1,4 +1,4 @@
-/* lib/driveEntry.js — HOW A ROAD ENTERS A CAR LOT (constraint #90; owner 2026-12-21/29, Goose Creek: "its throat is bigger than even the drive islands, which obviously
+/* lib/driveEntry.js — HOW A ROAD ENTERS A CAR LOT (constraint #91; owner 2026-12-21/29, Goose Creek: "its throat is bigger than even the drive islands, which obviously
  * doesn't make a ton of sense … it needs to account for all the angles that it could come in at, and different drive aisle widths"; "it just doesn't look smooth"; "you zoom
  * into its attachment at the parking, it doesn't make any sense").
  *
@@ -31,6 +31,7 @@ const STRAIGHT_IN_FT = 6;                  // least straight curb at the lot bef
 const TURN_MIN = 0.14;                     // rad: a flatter turn is eased over a long run instead of drawn as an arc
 const SQUARE_DEG = 5;                      // already this close to square: keep the road's own bend
 const INSIDE_R = 45, INSIDE_R_MIN = 14;    // the inside curb's radius, as large as fits
+const DRAWN_R_MIN = 8, DRAWN_STRAIGHT_FT = 2, DRAWN_OUT_FT = 6;   // …unless they drew a tighter corner right at the lot: theirs is kept rather than the road moved, and a road that would have to stand more than DRAWN_OUT_FT further off the lot keeps its plain end
 const RUN_PER_FT = 30;                     // a straight-in road narrows this many feet of length for each foot a curb moves
 
 const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -150,7 +151,7 @@ function rowOpening(V, band, F, run, s, hwIn, cornerR) {
     if (w < 2) { if (sg < 0) openLo = Math.min(edge, far) - 1; else openHi = Math.max(edge, far) + 1; continue; }   // the opening runs along the lot's own edge
     const rIn = Math.min(cornerR * 0.67, w * 0.55), rOut = onDrive ? rIn * 0.8 : !q ? 0.01 : Math.min(3, w * 0.3);
     islands.push([{ x: edge, y: yo }, ...nose(edge, rIn, -sg), ...nose(far, rOut, sg).reverse(), { x: far, y: yo }]);
-    if (w >= 7) for (const f of w < 15 ? [0.5] : [0.27, 0.73]) { const m = edge + sg * w * f, h = Math.min(5, w / 2); trees.push({ x0: m - h, x1: m + h, y0, y1 }); }
+    if (w >= 7) for (const f of w < 22 ? [0.5] : [0.27, 0.73]) { const m = edge + sg * w * f, h = Math.min(5, w / 2); trees.push({ x0: m - h, x1: m + h, y0, y1 }); }
   }
   return { removed, open: [{ x: openLo, y: y0 - 1 }, { x: openHi, y: y0 - 1 }, { x: openHi, y: y1 + 1 }, { x: openLo, y: y1 + 1 }], islands, trees };
 }
@@ -164,30 +165,37 @@ function aimEnd(S, { pts, vtx, idx }, W, N, hwIn, straight, nodes, settings) {
   const insetOf = (th) => Math.abs(hwRoad - hwIn * Math.cos(th)) / Math.sin(Math.max(th, 1e-3));   // how much nearer the lot one curb's corner sits than the centre line's (the inside curb, or the outside one of a road narrower than the aisle)
   const tied = (i) => i >= last || nodes.has(idx[i]);
   const slide = hyp(W, pts[0]) >= 1.5, d1 = depth(pts[1]);
-  let np = null, nv = null, ni = null;
+  let np = null, nv = null, ni = null, st = straight;
   if (d1 >= 45 && (angle(vec(pts[0], pts[1])) * 180) / Math.PI < SQUARE_DEG && (!slide || !tied(1))) {   // it arrives square already: keep its bend, slide the last leg over
     np = [W, slide ? { x: W.x + N.x * d1, y: W.y + N.y * d1 } : pts[1], ...pts.slice(2)]; nv = vtx.slice(); ni = idx.slice();
   } else {
-    let k = 1; while (!tied(k) && depth(pts[k]) < 75) k++;
-    const far = pts[k];
-    if (angle(vec(W, far)) <= TURN_MIN) { np = [W, ...pts.slice(k)]; nv = [{}, ...vtx.slice(k)]; ni = [idx[0], ...idx.slice(k)]; }
-    else {
-      for (let Rin = INSIDE_R; Rin >= INSIDE_R_MIN && !np; Rin -= 2) {   // far enough out that BOTH curbs turn on one full arc, even when the road is much wider than the aisle
+    /* It turns to face the lot near where the person drew the road: the leg it hangs from starts as close to the lot as it can, and a corner they drew there keeps
+     * its distance from the lot (a road that hugs a building and turns in at its end was swung 40 ft off its line). */
+    let near = 1, run = hyp(W, pts[1]); while (!tied(near) && run < 75) { run += hyp(pts[near], pts[near + 1]); near++; }
+    let last2 = near; while (!tied(last2) && depth(pts[last2]) < 75) last2++;
+    for (let k = near; k <= last2 && !np; k++) {
+      const far = pts[k], drawn = k > 1 ? Math.max(...pts.slice(1, k).map(depth)) : Infinity;
+      if (angle(vec(W, far)) <= TURN_MIN) { np = [W, ...pts.slice(k)]; nv = [{}, ...vtx.slice(k)]; ni = [idx[0], ...idx.slice(k)]; break; }
+      let fits = false;
+      const turnAt = (Rin, st0) => {                              // far enough out that BOTH curbs turn on one full arc, even when the road is much wider than the aisle
         let D = 30, th = 0, V = null;
-        for (let i = 0; i < 40 && D < 400; i++) { V = { x: W.x + N.x * D, y: W.y + N.y * D }; th = angle(vec(V, far)); D += 0.6 * ((th > TURN_MIN ? straight + insetOf(th) + Rin * Math.tan(th / 2) : 45) - D); }
-        const tn = Math.tan(th / 2), out = th > TURN_MIN ? D + insetOf(th) - straight + hwRoad * tn : 45;
-        if (th > 1.9 || !(D < 400) || !(hyp(V, far) > out + 15)) continue;
-        np = [W, V, ...pts.slice(k)]; nv = [{}, { treatment: "arc", radius: th > TURN_MIN ? (D - straight) / tn : 40 / Math.max(tn, 0.01) }, ...vtx.slice(k)]; ni = [idx[0], -1, ...idx.slice(k)];
-      }
-      if (!np) return null;
+        for (let i = 0; i < 40 && D < 400; i++) { V = { x: W.x + N.x * D, y: W.y + N.y * D }; th = angle(vec(V, far)); D += 0.6 * ((th > TURN_MIN ? st0 + insetOf(th) + Rin * Math.tan(th / 2) : 45) - D); }
+        const tn = Math.tan(th / 2), out = th > TURN_MIN ? D + insetOf(th) - st0 + hwRoad * tn : 45;
+        fits = D <= drawn + 1;                                    // no further out than their own corner
+        if (th > 1.9 || !(D < 400) || !(hyp(V, far) > out + (st0 < straight ? 8 : 15)) || D > drawn + DRAWN_OUT_FT) return;
+        np = [W, V, ...pts.slice(k)]; nv = [{}, { treatment: "arc", radius: th > TURN_MIN ? (D - st0) / tn : 40 / Math.max(tn, 0.01) }, ...vtx.slice(k)]; ni = [idx[0], -1, ...idx.slice(k)]; st = st0;
+      };
+      for (let Rin = INSIDE_R; Rin >= INSIDE_R_MIN && !fits; Rin -= 1) turnAt(Rin, straight);
+      if (!fits) for (let Rin = INSIDE_R_MIN; Rin >= DRAWN_R_MIN && !fits; Rin -= 1) turnAt(Rin, DRAWN_STRAIGHT_FT);
     }
+    if (!np) return null;
   }
   /* where it narrows: through its turn when it has one, else over as long a straight as there is */
   const rows = roadCornerRadii(np, nv, { defaultRadius: roadDefaultRadius(S, settings), sharpAt: new Set(ni.flatMap((q, i) => (nodes.has(q) ? [i] : []))) });
   const tangent = (i) => { const r = rows.find((q) => q.i === i); return r && Number.isFinite(r.rendered) ? r.rendered * r.tanHalf : 0; };
   if (np.length > 2) {
     const V = np[1], l = hyp(np[2], V), U = { x: (np[2].x - V.x) / l, y: (np[2].y - V.y) / l }, th = angle(U), D = hyp(V, W);
-    if (th > TURN_MIN) { const tn = Math.tan(th / 2), in_ = insetOf(th), r0 = tangent(1) / tn; return { pts: np, vtx: nv, idx: ni, bend: { W, N, V, U, th, d0: Math.max(straight, Math.min(D - in_ - INSIDE_R_MIN * tn, D - in_ - Math.max(INSIDE_R, r0 - hwRoad) * tn)) } }; }
+    if (th > TURN_MIN) { const tn = Math.tan(th / 2), in_ = insetOf(th), r0 = tangent(1) / tn; return { pts: np, vtx: nv, idx: ni, tight: st < straight, bend: { W, N, V, U, th, d0: Math.max(st, Math.min(D - in_ - INSIDE_R_MIN * tn, D - in_ - Math.max(INSIDE_R, r0 - hwRoad) * tn)) } }; }
   }
   const l = hyp(np[0], np[1]), U = { x: (np[1].x - W.x) / l, y: (np[1].y - W.y) / l }, delta = Math.abs(hwRoad - hwIn), th = angle(U);
   if (delta < 0.05 && th < 0.01) return { pts: np, vtx: nv, idx: ni, bend: null };
@@ -207,7 +215,7 @@ function entryFor(S, line, dj, T, view, settings, nodes) {
   const aimed = aimEnd(S, line, W, N, at.hwIn, Math.max(STRAIGHT_IN_FT, at.rLo + 2, at.rHi + 2), nodes, settings);
   if (!aimed) return null;
   const nl = f.dirToLocal({ x: -N.y, y: N.x }), aHi = F.end ? nl.y > 0 : nl.x > 0;      // teeGeometry's corner A is on the +normal side of the road's outward direction
-  return { line: aimed, end: { fieldId: T.id, face: F.name, hwIn: at.hwIn, RA: aHi ? at.rHi : at.rLo, RB: aHi ? at.rLo : at.rHi, inside: null, bend: aimed.bend }, row: at.row && { ...at.row, F, s: at.s, hwIn: at.hwIn } };
+  return { line: aimed, end: { fieldId: T.id, face: F.name, hwIn: at.hwIn, RA: aimed.tight ? 0 : aHi ? at.rHi : at.rLo, RB: aimed.tight ? 0 : aHi ? at.rLo : at.rHi, inside: null, bend: aimed.bend }, row: at.row && { ...at.row, F, s: at.s, hwIn: at.hwIn } };
 }
 
 /* ---------------- the one door ---------------- */

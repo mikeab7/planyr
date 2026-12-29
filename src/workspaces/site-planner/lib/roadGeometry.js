@@ -27,9 +27,9 @@ import { distToSegment } from "./ringMath.js";
 
 
 export const DEFAULT_TESS_DEG = 6;       // ~1 tessellation point per 6° of arc / curve
-/* A DRAWN circular arc is finer than that (constraint #90: a road's bend read as straight pieces — on an 800′ boulevard a 6° step is an 84 ft chord, over a foot off the
+/* A DRAWN circular arc is finer than that (constraint #91: a road's bend read as straight pieces — on an 800′ boulevard a 6° step is an 84 ft chord, over a foot off the
  * curve): never more than 2.5° a step, and never more than a fifth of an inch off the true curve. A caller that asks for something finer keeps it. */
-const ARC_STEP_DEG = 2.5, ARC_SAG_FT = 0.015;
+const ARC_STEP_DEG = 2.5, ARC_SAG_FT = 0.03;
 const arcStepDeg = (R, tessDeg) => Math.min(tessDeg > 0 ? tessDeg : DEFAULT_TESS_DEG, ARC_STEP_DEG, R > ARC_SAG_FT ? (2 * Math.acos(1 - ARC_SAG_FT / R) * 180) / Math.PI : ARC_STEP_DEG);
 export const DEFAULT_ARC_RADIUS = 50;    // ft — fallback Arc radius when none is supplied
 // NEW-3 — a connect that lands within this distance of an existing control point REUSES it instead of

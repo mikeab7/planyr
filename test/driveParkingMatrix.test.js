@@ -66,7 +66,7 @@ describe("road → parking approach matrix (real pipeline)", () => {
       const clip = net.stallClips.get(field.id);
       if (!clip) fails.push(`${m.facts.cellsUnderDrive} stall(s) painted inside the drive (no stall clip for the field)`);
       else {
-        // a road that is re-aimed at the lot (constraint #90) no longer covers the stalls its stored line ran over: what counts is the opening it really gets
+        // a road that is re-aimed at the lot (constraint #91) no longer covers the stalls its stored line ran over: what counts is the opening it really gets
         const en = inp.roundabouts.trims.get(road.id)?.entry, open = [en?.s, en?.e].map((x) => x?.inside?.open).find(Boolean);
         const under = open ? stallCells(field).filter((q) => q.band === +m.facts.hit[0].split(":")[0] && cellOverlap(q.ring, open.map(fieldWorldOf(field))) > 0.2).map((q) => `${q.band}:${q.k}`) : m.facts.hit;
         if (open && !under.length) fails.push("the opening takes no stall at all");

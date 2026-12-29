@@ -90,7 +90,7 @@ export const RoadLabelSection = memo(function RoadLabelSection({ inlineLabelCont
 });
 
 export const RoadIntersectionSection = memo(function RoadIntersectionSection({ setRoadDrive, setRoadTee, subHead, myTees, muted, settings, stepBox, myDrives, DRIVE_RETURN, selEl, roundTrim }) {
-  const entry = roundTrim(selEl)?.entry;   // constraint #90: this road's end(s) that enter a car lot at its aisle's width
+  const entry = roundTrim(selEl)?.entry;   // constraint #91: this road's end(s) that enter a car lot at its aisle's width
   return (
     <Collapse sectionId="road-intersection" title="Intersection">
       {myTees.length > 0 && (() => {

@@ -165,7 +165,7 @@ const entryAt = (entries, S, ei) => { const e = entries && entries.get(S.id); re
  * el.driveTee when present (kind + any per-junction returnR/flare override survive); otherwise finds
  * the connect GEOMETRICALLY, the same way a road-to-road tee always has (B1703665 NEW-2 — see this
  * module's header). Returns [{ sideId, targetId, kind, geom }]. Pure over (els, settings). */
-/* `shape` (optional, constraint #90; lib/driveEntry.js `roadShapesOf` supplies it): `entries` = Map<roadId, { s?, e? }>, with `planEls` already carrying those roads'
+/* `shape` (optional, constraint #91; lib/driveEntry.js `roadShapesOf` supplies it): `entries` = Map<roadId, { s?, e? }>, with `planEls` already carrying those roads'
  * re-aimed points: that end meets the lot at the entry's own width and rounds each corner by the entry's own radius. `faceRuns(T, pt, dir)` = how far the lot's DRAWN edge
  * runs each way from `pt` (a road-traced lot stops short of its rectangle), so no curb return is built past the lot's corner. */
 export function driveJunctionsOf(planEls, settings, shape) {
@@ -349,7 +349,7 @@ function smoothRun(dense, P, st) {
 /** A tee whose node lies where the through road's DRAWN line (arcs at its bends) is off its stored polyline by several feet: where the side road's own axis
  *  (from `far` through the stored node P, direction `sideDir` = P → far) meets the drawn line, with the drawn line's unit tangent there and `along` = how far
  *  that point is from P measured toward the side road's body (negative = beyond P). null when the drawn line passes (nearly) through P: every straight case.
- *  `tight` (constraint #90): the through road has almost no STRAIGHT run here; if that is because P is on a long gentle curve it has all the room in the world, and the
+ *  `tight` (constraint #91): the through road has almost no STRAIGHT run here; if that is because P is on a long gentle curve it has all the room in the world, and the
  *  corners must not shrink to nothing for want of a straight edge (they are rounded on the curve itself, roadCorners.js). */
 export function drawnTeeNode(G, P, sideDir, settings, sharpAt, tight = false) {
   const L0 = Math.hypot(sideDir.x, sideDir.y);

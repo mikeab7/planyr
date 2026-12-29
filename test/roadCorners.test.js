@@ -1,8 +1,9 @@
-/* Constraint #90 (owner, 2026-12-29: "go back to the drawing board on how you draw these") — how a pavement corner is rounded, how its one curb line finishes at a lot, and how
+/* Constraint #91 (owner, 2026-12-29: "go back to the drawing board on how you draw these") — how a pavement corner is rounded, how its one curb line finishes at a lot, and how
  * heavy that line is. The sweeps through the real pipeline are test/driveEntry.test.js and test/junctionLinework.test.js; these are the pieces on their own. */
 import { describe, it, expect } from "vitest";
 import { cornerPatches, finishCurbs, growRing } from "../src/workspaces/site-planner/lib/roadCorners.js";
 import { curbLine } from "../src/workspaces/site-planner/lib/exportStyle.js";
+import { clipPolylineOutside, resetRoadNetworkCaches } from "../src/workspaces/site-planner/lib/roadNetwork.js";
 
 const P = (x, y) => ({ x, y });
 const area = (r) => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
@@ -66,5 +67,19 @@ describe("curbLine — one weight, screen and paper", () => {
     expect(at(0.3)).toEqual(at(8));
     expect(at(1).ft).toBeCloseTo(0.75 / 0.4, 6);        // the screen's own look: three quarters of a px at the sheet's scale
     expect(curbLine(0.5, 1, { ppf: 0.4, k: 1, sheet: true }, 2).w).toBe(2);
+  });
+});
+
+/* Dragging a lot asked Clipper about every stall row against the whole road network's outline, each frame; a line the pavement never comes near is answered by one look. */
+describe("clipPolylineOutside answers the easy lines without a clip, and the same", () => {
+  const ring = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 60, y: 100 }, { x: 60, y: 40 }, { x: 0, y: 40 }];
+  const total = (ls) => ls.reduce((t, l) => t + l.slice(1).reduce((u, p, i) => u + Math.hypot(p.x - l[i].x, p.y - l[i].y), 0), 0);
+  const ask = (a, b) => { resetRoadNetworkCaches(); return total(clipPolylineOutside([{ x: a[0], y: a[1] }, { x: b[0], y: b[1] }], [ring])); };
+  it("in the notch: whole · under the pavement: gone · crossing: cut · both sides of the notch", () => {
+    expect(ask([10, 60], [50, 90])).toBeCloseTo(50, 3);
+    expect(ask([10, 10], [90, 30])).toBe(0);
+    expect(ask([80, 50], [80, 130])).toBeCloseTo(30, 1);
+    expect(ask([-20, 20], [120, 20])).toBeCloseTo(40, 1);
+    expect(ask([20, 70], [130, 70])).toBeCloseTo(70, 1);
   });
 });

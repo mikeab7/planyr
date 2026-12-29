@@ -1,4 +1,4 @@
-/* lib/driveEntryShape.js — the drawn SHAPE of a road's end where it enters a car lot (constraint #90; what decides it is lib/driveEntry.js).
+/* lib/driveEntryShape.js — the drawn SHAPE of a road's end where it enters a car lot (constraint #91; what decides it is lib/driveEntry.js).
  *
  * The way a civil dimension plan draws an entrance (Grand Port sheet C-12): the road bends outside the lot, arrives square to it, and each curb is a straight, ONE
  * arc, a straight. The two straights are already the opening's width apart at the lot and the road's width apart on the road, so all of the narrowing happens inside

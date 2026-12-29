@@ -158,14 +158,14 @@ const minus = (a, b) => (b.length ? boolOp(ClipperLib.ClipType.ctDifference, a, 
 const meet = (a, b) => boolOp(ClipperLib.ClipType.ctIntersection, a, b);
 const areaOf = (paths) => paths.reduce((s, p) => s + ClipperLib.Clipper.Area(p), 0) / (SC * SC);   // holes are negative → net area
 function grow(paths, ft) {
-  const co = new ClipperLib.ClipperOffset(2, 0.03 * SC);
+  const co = new ClipperLib.ClipperOffset(2, (Math.abs(ft) > 20 ? 0.25 : 0.08) * SC);
   co.AddPaths(paths, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
   const out = new ClipperLib.Paths();
   co.Execute(out, ft * SC);
   return out;
 }
 
-/** Islands without hairline strips: two islands on one edge of a lot came back joined by a strip an inch wide or less along it, which stroked as a curb across the opening between them (constraint #90). */
+/** Islands without hairline strips: two islands on one edge of a lot came back joined by a strip an inch wide or less along it, which stroked as a curb across the opening between them (constraint #91). */
 function slim(paths) {
   let q = paths;
   for (const d of [-0.06, 0.06]) {
@@ -486,7 +486,8 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings, entries)
     const xs = rings.flat().map((p) => p.x), ys = rings.flat().map((p) => p.y);
     const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
     if (bx1 + back <= 0 || bx0 - back >= w || by1 + back <= 0 || by0 - back >= h) continue;
-    const kp0 = union(rings.map(toPath));
+    // only the stretch beside the lot matters: a long boulevard's far bends would be carried through every step below
+    const pad = back + (lay.aisleW || 0) + 6, kp0 = meet(rings.map(toPath), [toPath(rectRing(-pad, -pad, w + pad, h + pad))]);
     const kp = back > 0 ? grow(kp0, back) : kp0;                   // the keep-out: pavement (+ ROW) + the road's parking setback
     let cuts = false;
     const hits = [];
@@ -1083,7 +1084,7 @@ function plantedTally(beds, endIslands, width = 1) {
 /** a trim's ring list as one SVG path `d`, mapping local feet → px with `toPx` */
 export const ringsPathD = (rings, toPx) => (rings || []).map((r) => r.map((p, i) => { const q = toPx(p); return `${i ? "L" : "M"}${q.x.toFixed(2)},${q.y.toFixed(2)}`; }).join("") + "Z").join("");
 
-/* A ROAD ENTERING THROUGH A ROW (constraint #90, lib/driveEntry.js): the lot's rings with each opening cut and an island planted either side of it. `insides` = the entries'
+/* A ROAD ENTERING THROUGH A ROW (constraint #91, lib/driveEntry.js): the lot's rings with each opening cut and an island planted either side of it. `insides` = the entries'
  * `inside` ({ removed, open, islands, trees }, local feet). A lot no road trims and whose aisles are not joined has no rings yet: it gets them here (its own rectangle, its
  * own islands), so an island beside the road is drawn and counted like any other. Remembered per lot, because the drawing and the Yield both ask. */
 const openMemo = new WeakMap();

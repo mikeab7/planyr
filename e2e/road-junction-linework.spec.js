@@ -10,7 +10,7 @@
  * use its own (the weight / colour mismatch).
  *
  * THE PROPERTIES (junctionLineworkProbe), asked of the app's own geometry through `window.__plannerRoadNet()` and of the rendered pixels:
- *   1. each side of a drive is ONE curb line, straight run and curve together, drawn once (constraint #90);
+ *   1. each side of a drive is ONE curb line, straight run and curve together, drawn once (constraint #91);
  *   2. it never kinks where the curve begins or ends;
  *   3. it ends on the lot's edge and no part of it is inside the lot;
  *   4. a drive's outline is in its own style, even when it is narrower than, or styled differently from, the road it joins;
@@ -28,7 +28,7 @@ const road = (id, pts, o = {}) => ({
   cx: pts[0].x, cy: pts[0].y, w: 10, h: 10, rot: 0, ...o,
 });
 const P = (x, y) => ({ x, y });
-// a paved pad: a road entering a car LOT rounds no corner beside a row of stalls (constraint #90, e2e/road-enters-car-lot.spec.js)
+// a paved pad: a road entering a car LOT rounds no corner beside a row of stalls (constraint #91, e2e/road-enters-car-lot.spec.js)
 const PAD = (o = {}) => ({ id: "PAD", type: "paving", z: 0, cx: 0, cy: 100, w: 400, h: 200, rot: 0, ...o });
 const rad = (d) => (d * Math.PI) / 180;
 // a pad rotated about its centre, and a road that meets the middle of its top face along the face's outward normal

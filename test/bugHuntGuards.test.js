@@ -429,7 +429,7 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     const src = plannerSource();
     // one owner of a curb's weight, screen and sheet (lib/exportStyle.js `curbLine`, its own numbers: test/roadCorners.test.js)
     expect(src).toMatch(/key="edge"[^\n]*strokeWidth=\{curbLine\(roadCurbWidth\(el\), ppf, lf\)\.w\}/);
-    // the road network's one outline (constraint #90): an explicit outline width wins, else the to-scale curb
+    // the road network's one outline (constraint #91): an explicit outline width wins, else the to-scale curb
     expect(src).toMatch(/curbLine\(roadCurbWidth\(el \|\| \{\}\), ppf, labelFrame, st\.strokeWidthSet\)/);
     // and the legacy rect road border/stripes are on the same to-scale width (no strokeZoom for roads)
     expect(src).toMatch(/cw = curbLine\(el\.curb \?\? CURB, ppf, lf\)\.w/);

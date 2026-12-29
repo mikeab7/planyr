@@ -276,7 +276,7 @@ export function* roadNetSteps(inp) {
   for (const r of roads) {
     const s = strip.get(r.id);
     const cut = [...(mouth.all.get(r.id) || []), ...(padCut.get(r.id) || [])], en = r.xsection && trimFor(r)?.entry;
-    if (en) cut.push(...narrowedRings(roadDenseCenterline(r, settings, sharpFor(r), trimFor(r)), en, r.travelW / 2, roadCurbWidth(r) + 0.1));   // constraint #90
+    if (en) cut.push(...narrowedRings(roadDenseCenterline(r, settings, sharpFor(r), trimFor(r)), en, r.travelW / 2, roadCurbWidth(r) + 0.1));   // constraint #91
     if (!cut.length || !s || s.length < 3) continue;
     const dom = yield* dissolveRingsSteps([s], { subtract: cut });
     decoDomains.set(r.id, dom.flatMap((d) => [d.outer, ...d.holes]));
@@ -375,7 +375,7 @@ export async function roadNetInputs(els, settings, tick = async () => {}) {
   const roadJunctionVerts = roadJunctionVerticesOf(els);
   const sharpFor = (el) => (el && el.id != null ? roadJunctionVerts.get(el.id) : undefined);
   const roundabouts = roadShapesOf(els, settings), { driveJunctions } = roundabouts; await tick();
-  const teeJunctions = teeJunctionsOf(roundabouts.els, settings); await tick();   // measured on the lines the roads are drawn on (constraint #90 re-aims an end that enters a car lot)
+  const teeJunctions = teeJunctionsOf(roundabouts.els, settings); await tick();   // measured on the lines the roads are drawn on (constraint #91 re-aims an end that enters a car lot)
   const weldJunctions = weldJunctionsOf(roundabouts.els); await tick();
   return { els, settings, hiddenGroups: settings.hidden, teeJunctions, driveJunctions, weldJunctions, sharpFor, roadJunctionVerts, roundabouts };
 }

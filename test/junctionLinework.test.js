@@ -2,7 +2,7 @@
  * and an outline whose weight / colour matches the stripes it sits beside.
  *
  * Pure half (the browser half is e2e/road-junction-linework.spec.js, which asks the app's own geometry through `__plannerRoadNet` and reads rendered pixels):
- *   • `roadNetSteps` — the curb is the finished pavement's own edge, drawn once (constraint #90): at a drive and at a tee ONE line runs from the straight edge round the
+ *   • `roadNetSteps` — the curb is the finished pavement's own edge, drawn once (constraint #91): at a drive and at a tee ONE line runs from the straight edge round the
  *     curve and on, nowhere kinking; no second line beside it; a drive's curbs end on the lot's edge and nothing is inside the lot; swept over the owner's real plans too;
  *   • `rectOutlineCutSegments` / `rectBandOutlineCutPolylines` — the field's own ink is cut by the mouth's two tangent points EXACTLY, at every rotation (the clipper was
  *     ill-conditioned there: a few thousandths of a foot moved the cut by feet, and a stall row's outline was left drawing a stub of the face across the mouth);
@@ -48,7 +48,7 @@ const SMOOTH = 9;
 const smoothCorners = (net, junction, label = "") => { for (const c of cornerCurb(net, junction)) { expect(c.lines, `${label}: one continuous line around return ${c.k}`).toBe(1); expect(c.turn, `${label}: return ${c.k} kinks`).toBeLessThan(SMOOTH); } };
 
 describe("a drive's curbs: one line per side, smooth, ending on the pad's edge", () => {
-  // a PAVED pad: a car lot's entrance rounds no corner beside a row of stalls (constraint #90) and has its own sweep in test/driveEntry.test.js
+  // a PAVED pad: a car lot's entrance rounds no corner beside a row of stalls (constraint #91) and has its own sweep in test/driveEntry.test.js
   const LOT = (o = {}) => PAD({ type: "paving", ...o }), turned = (deg) => rotated(deg).map((e) => (e.id === "PAD" ? { ...e, type: "paving" } : e));
   const SCENES = {
     "perpendicular": () => [LOT(), road("S", [P(0, -300), P(0, 10)])],
@@ -88,7 +88,7 @@ describe("a tee's curbs: one line per side, from the side road round the curve o
   /* the owner's south-east corner (2026-12-29): the boulevard bends there, so a corner built on its straight tangent missed its real curb and left a notch */
   for (const deg of [90, 65, 115]) for (const bend of [120, -120]) it(`${deg}°, onto a road curving ${bend > 0 ? "away" : "toward"} — the curve lands on the road's real edge`, async () => {
     const G = road("G", [P(-500, bend), P(0, 0), P(500, bend)], { travelW: 80, vtx: [{}, { treatment: "arc", radius: 350 }, {}] });
-    const dense = roadDenseCenterline(G, {}, new Set(), undefined), T = dense.reduce((b, p) => (Math.abs(p.x - 30) < Math.abs(b.x - 30) ? p : b)), a = (deg * Math.PI) / 180;
+    const dense = roadDenseCenterline(G, {}, new Set(), undefined), T = dense.reduce((b, p) => (Math.abs(p.x - 42) < Math.abs(b.x - 42) ? p : b)), a = (deg * Math.PI) / 180;
     const { net, n, inp } = await netOf([G, road("S", [P(T.x - Math.cos(a) * 300, T.y - Math.sin(a) * 300), T])]);
     expect(inp.teeJunctions.length).toBe(1); expect(n.regions.length).toBe(1);
     const N = inp.teeJunctions[0].T;

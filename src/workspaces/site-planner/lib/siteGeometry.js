@@ -285,7 +285,7 @@ export const roadDefaultRadius = (el, settings) => classDefaultRadius(roadClassO
  * road — the "the pavement math knows about it" half of the owner's condition. An undefined trim is
  * the byte-identical old behaviour, so a plan with no roundabout is untouched. */
 export const roadDenseCenterline = (el, settings, sharpAt, trim) => {
-  /* constraint #90 — an end that enters a car lot is re-aimed square to it (lib/driveEntry.js, derived, delivered on the same `trim` as the taper): the line runs through the
+  /* constraint #91 — an end that enters a car lot is re-aimed square to it (lib/driveEntry.js, derived, delivered on the same `trim` as the taper): the line runs through the
      entry's own points, whose junction nodes are renumbered (`idx` = each point's stored index, -1 = none). */
   const en = trim && trim.entry;
   const sharp = en && sharpAt && sharpAt.size ? new Set(en.idx.flatMap((k, i) => (k >= 0 && sharpAt.has(k) ? [i] : []))) : sharpAt;
@@ -303,7 +303,7 @@ export const roadStripRing = (el, settings, sharpAt, trim) => {
   /* NEW-1 (2026-11-10) — an end that meets a road of a different width narrows (or widens) into it: `trim.taper` is the derived
      plan (lib/roadTaper.js, delivered by `roundaboutsForSite` like the roundabout shortening). A road with none is byte-identical. */
   const plain = (line, taper) => (taper ? taperedStripRing(line, width, taper) : null) || roadSurfaceRing(line, width) || bufferPolyline(line, width) || [];
-  const shaped = trim && trim.entry ? entryEnds(dense, trim.entry, Math.max(0, (+el.travelW || 0) / 2), roadCurbWidth(el)) : null;   // constraint #90 — the end(s) that enter a car lot
+  const shaped = trim && trim.entry ? entryEnds(dense, trim.entry, Math.max(0, (+el.travelW || 0) / 2), roadCurbWidth(el)) : null;   // constraint #91 — the end(s) that enter a car lot
   return (shaped && entryStripRing(shaped, (body) => plain(body, trim.taper))) || plain(dense, trim && trim.taper);
 };
 // Plan-view paved area (sf) of a centerline road = its generated strip polygon area

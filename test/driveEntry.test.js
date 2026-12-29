@@ -1,4 +1,4 @@
-/* How a road enters a car lot (constraint #90, lib/driveEntry.js). A sweep, not an example: every side of the lot, angles, widths, a lot turned on the page, a road drawn either
+/* How a road enters a car lot (constraint #91, lib/driveEntry.js). A sweep, not an example: every side of the lot, angles, widths, a lot turned on the page, a road drawn either
  * way round, a plain lot, a joined lot (loop drives), a lot traced by another road, and landings dragged along and past both corners. Real pipeline throughout. */
 import { describe, it, expect } from "vitest";
 import { roadShapesOf, MIN_ISLAND_FT } from "../src/workspaces/site-planner/lib/driveEntry.js";
@@ -66,7 +66,7 @@ async function check(els, label, { id = "R", face, aisle = 24, visible } = {}) {
 }
 
 const widths = [20, 24, 30, 40, 48], angs = [-55, -30, -12, 0, 12, 30, 55];
-describe("a road entering a car lot (constraint #90)", () => {
+describe("a road entering a car lot (constraint #91)", () => {
   for (const face of Object.keys(FACES)) for (const [kind, cfg] of [["plain", {}], ["joined", { connect: { ends: "drive", every: 400 } }]]) {
     it(`${face}, ${kind}: every angle and width narrows to the aisle, lands square and keeps off the corner`, async () => {
       const f = lot({ rot: face === "x0" ? 25 : 0, cfg }), mid = FACES[face].len(f) * 0.55;
@@ -124,5 +124,22 @@ describe("a road entering a car lot (constraint #90)", () => {
     const side = { id: "T", type: "road", z: 3, curb: 0.5, travelW: 24, roadClass: "public", pts: [{ x: 40, y: 200 }, { x: 300, y: 200 }], vtx: [{}, {}] };
     const e = roadShapesOf([f, r, side], S).trims.get("R")?.entry;
     if (e) expect(e.pts.some((p) => Math.hypot(p.x - 40, p.y - 200) < 1e-6)).toBe(true);
+  });
+});
+
+/* A road hugging a building that turns in right at the lot (Tsakiris, Concept A: the fire lane) was swung 40 ft off its line to make room for a bigger turn. */
+describe("a road that turns in close to the lot stays where it was drawn", () => {
+  const seg = (p, a, b) => { const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2)); return Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y)); };
+  for (const travelW of [24, 30, 40]) it(`${travelW} ft road`, () => {
+    let shaped = 0;
+    for (const out of [15, 22, 30, 45, 60, 90]) for (const len of [80, 300, 900]) for (const face of ["x0", "x1", "y0", "y1"]) for (const side of [1, -1]) {
+      const T = lot({ w: 400, h: 142 }), F = FACES[face], fr = rectFrame(T), s = F.len(T) / 2, [x, y] = F.at(T, s), at = (a, b) => fr.toWorld({ x: x + F.n[0] * a - F.n[1] * b * side, y: y + F.n[1] * a + F.n[0] * b * side });
+      const R = { ...road(T, face, s, 0), travelW, pts: [at(0, 0), at(out, 0), at(out, len)], vtx: [{}, { treatment: "arc", radius: 28 }, {}] };
+      const en = roadShapesOf([T, R], S).trims.get("R")?.entry; if (!en) continue;
+      shaped++;
+      const slid = Math.hypot(en.pts[0].x - R.pts[0].x, en.pts[0].y - R.pts[0].y);
+      for (const p of en.pts.slice(1)) expect(Math.min(...R.pts.slice(1).map((b, i) => seg(p, R.pts[i], b))), `${face} ${out} ${len} ${side}`).toBeLessThan(7 + slid);
+    }
+    expect(shaped).toBeGreaterThan(60);
   });
 });

@@ -538,7 +538,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
     // outline. Painting the strip again would put the butting cap and the through-curb line straight
     // back on top of the union. What stays per-road is the invisible HIT TARGET (so the road is still
     // clickable/draggable — pointerEvents="all" hits an unpainted path) and the texture overlay. Its curb
-    // is the network's own outline, drawn once (constraint #90).
+    // is the network's own outline, drawn once (constraint #91).
     const inNetwork = !!(roadNet && roadNet.memberIds && roadNet.memberIds.has(el.id));
     /* B1788912 REGRESSION FIX — a road's decoration (band fills, lane striping, ROW lines, texture,
        width dimension, inline label) is drawn ON its cluster's dissolved pavement,

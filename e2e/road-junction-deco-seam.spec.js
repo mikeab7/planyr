@@ -9,7 +9,7 @@
  * curb lines as drawn, `regions` = the dissolved pavement):
  *   1. every edge of a road's decoration domain is either ON the pavement's outline or LATERAL (across the road) — never a longitudinal edge running
  *      through the interior alongside the fillet. A road with a junction MUST have a domain at all (RED on the pre-fix build: none exists).
- *   2. every curb is ONE line along the pavement's edge: no second line beside it (constraint #90).
+ *   2. every curb is ONE line along the pavement's edge: no second line beside it (constraint #91).
  * Seeded (not drawn) with real designed cross-sections — WRONG-CASE: a plain road has no bands, so the plain scenes only exercise 2.
  */
 import { test, expect } from "@playwright/test";
@@ -83,7 +83,7 @@ test.describe("NEW-1 — a junction's paved surface has no line between the road
       for (const id of junctionRoads) expect((net.deco || []).some((d) => d.id === id), `road ${id}: decoration domain exists (bounded at the throat)`).toBe(true);
       if (!junctionRoads.length) expect(net.deco, "the build exposes the decoration domains").toBeTruthy();
       expect(decoSeamViolations(net, net.roads), "a decoration edge runs along the pavement").toEqual([]);
-      // 2. each curb is drawn once, along the pavement's own edge (constraint #90): no second line beside it or through the junction
+      // 2. each curb is drawn once, along the pavement's own edge (constraint #91): no second line beside it or through the junction
       expect(net.curbs.flatMap((c) => c.lines).length, "the pavement's edge is drawn").toBeGreaterThan(0);
       expect(doubledCurb(net), "a second line runs beside a curb").toBe(0);
     });

@@ -16,7 +16,7 @@
 import ClipperLib from "clipper-lib";
 
 const SCALE = 1000;                // feet → thousandths of a foot
-const ARC_TOL_FT = 0.005;          // a nose is a true half-circle; it was drawn as ten straight pieces (constraint #90)
+const ARC_TOL_FT = 0.005;          // a nose is a true half-circle; it was drawn as ten straight pieces (constraint #91)
 const RADIUS_K = 0.995;            // a hair under the half-width, so rounding never erases a band that is exactly full width
 const MIN_HALF_FT = 0.5;           // a median narrower than a foot has no nose to draw
 

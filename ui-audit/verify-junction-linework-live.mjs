@@ -8,15 +8,15 @@
  *   M  a 24 ft drive that tees onto a 40 ft trunk with its own red 4 px outline, and drives into a pad — drive narrower than, and styled differently from, its trunk
  *   T  a plain tee
  * and asks the DEPLOYED app's own geometry (`window.__plannerRoadNet()`) and a REAL SCREENSHOT the questions e2e/road-junction-linework.spec.js asks locally — via the
- * shared ui-audit/lib/junctionLineworkProbe.mjs: one face-of-curb polyline per side · heading continuous at the tangent · arc ends ON the pad face, nothing inside the
- * pad · the outline and the stripes share weight/colour/opacity per road · no run darker than both fills along the pad face between the tangents · the exported sheet
+ * shared ui-audit/lib/junctionLineworkProbe.mjs: one continuous curb line round each corner, no second line beside it (constraint #91) · arc ends ON the pad face, nothing inside the
+ * pad · no run darker than both fills along the pad face between the tangents · the exported sheet
  * carries the band-outline cuts. KNOWN-GOOD ARM (WRONG-CASE): the run is VOID unless the app built 5 drives + 2 tees and the scene-M trunk carries its red style.
  * The throwaway is ALWAYS deleted and confirmed gone (owner constraint 15).
  * Usage: BASE_URL=https://planyr.io E2E_LOGIN_KEY=… [SHOTS_DIR=/path] node ui-audit/verify-junction-linework-live.mjs */
 import { assertMeasurable } from "./lib/tabTiming.mjs";
 import { openSignedIn } from "./lib/signedInSession.mjs";
 import { decodePng } from "./lib/pngDiff.mjs";
-import { stripesPerRoad, joinTurns, maxTurn, padFaceCheck, mouthDarkness, stripeLinesOf } from "./lib/junctionLineworkProbe.mjs";
+import { cornerCurb, doubledCurb, padFaceCheck, mouthDarkness } from "./lib/junctionLineworkProbe.mjs";
 
 const BASE = (process.env.BASE_URL || "https://planyr.io").replace(/\/$/, "");
 const SHOTS = process.env.SHOTS_DIR || "";
@@ -99,17 +99,15 @@ try {
     const n = await net();
     // known-good arm — VOID unless the instrument saw what the checks are about
     const trunk = n && (n.roads || []).find((r) => r.id === "M-T");
-    if (!n || n.drives.length !== 5 || n.tees.length !== 2 || !trunk || !n.stripes || !n.pads) throw new Error(`VOID run — expected 5 drives + 2 tees and the M trunk; saw ${n ? `${n.drives.length} drives, ${n.tees.length} tees, trunk ${trunk ? "present" : "missing"}` : "no hook"}`);
+    if (!n || n.drives.length !== 5 || n.tees.length !== 2 || !trunk || !n.curbs || !n.pads) throw new Error(`VOID run — expected 5 drives + 2 tees and the M trunk; saw ${n ? `${n.drives.length} drives, ${n.tees.length} tees, trunk ${trunk ? "present" : "missing"}` : "no hook"}`);
     ok(`[${scheme}] known-good: 5 drives + 2 tees built`, true);
 
     for (const sc of SCENES.filter((x) => x.drive)) {
       const drive = n.drives.find((d) => d.sideId === sc.drive);
       if (!drive) { ok(`[${scheme}] ${sc.key}: the drive junction was built`, false); continue; }
       const tag = `[${scheme}] ${sc.key}`;
-      ok(`${tag}: the drive's face-of-curb is ONE polyline per side`, stripesPerRoad(n, sc.drive) === 2, `lines=${stripesPerRoad(n, sc.drive)}`);
-      const turns = joinTurns(n, drive);
-      ok(`${tag}: heading continuous at the tangent (${turns.map((t) => (t.turn == null ? "—" : t.turn.toFixed(2) + "°")).join(" / ")})`, turns.every((t) => t.turn != null && t.turn < 1));
-      ok(`${tag}: no kink anywhere on the stripe (max ${maxTurn(n, sc.drive).toFixed(2)}°)`, maxTurn(n, sc.drive) < 2);
+      const cc = cornerCurb(n, drive);
+      ok(`${tag}: each corner is ONE continuous curb line, without a kink (${cc.map((c) => (c.turn == null ? "gap" : c.turn.toFixed(1) + "°")).join(" / ")})`, cc.every((c) => c.lines === 1 && c.turn < 9));
       const pf = padFaceCheck(n, drive);
       ok(`${tag}: the arc ends ON the pad face and nothing is inside the pad (ends ${pf.ends.map((e) => e.toFixed(3)).join("/")}, deepest ${pf.deepest.toFixed(3)})`, pf.ends.length === 2 && pf.ends.every((e) => e < 0.1) && pf.deepest < 0.05);
       // the picture, close in on the junction
@@ -122,22 +120,9 @@ try {
       if (SHOTS) await page.getByTestId("planner-canvas").screenshot({ path: `${SHOTS}/${scheme}-${sc.key}.png` }).catch(() => {});
     }
 
-    // outline vs stripes, per road — in the DOM, on the deployed build
-    const styles = await page.evaluate(() => {
-      const read = (n) => ({ stroke: n.getAttribute("stroke"), width: n.getAttribute("stroke-width"), opacity: n.getAttribute("stroke-opacity") });
-      return ["P-S", "O-S", "R-S", "V-S", "M-S", "M-T", "T-S", "T-G"].map((id) => ({ id, edge: (() => { const e = document.querySelector(`[data-testid="road-network-edge"][data-edge-road="${id}"]`) || (document.querySelector(`[data-road-cluster~="${id}"], [data-road-cluster*="${id}"]`) || document).querySelector('[data-testid="road-network-edge"]'); return e ? read(e) : null; })(), stripes: [...document.querySelectorAll(`[data-road-deco="${id}"] polyline`)].map(read) }));
-    });
-    for (const r of styles) {
-      const same = r.edge && r.stripes.length && r.stripes.every((x) => x.stroke === r.edge.stroke && x.width === r.edge.width && x.opacity === r.edge.opacity);
-      ok(`[${scheme}] ${r.id}: its outline and its face-of-curb stripes are one weight / colour`, !!same, JSON.stringify(r));
-    }
-    const mS = styles.find((r) => r.id === "M-S"), mT = styles.find((r) => r.id === "M-T");
-    ok(`[${scheme}] M: the narrow drive is not outlined in the trunk's red`, !!(mS.edge && mT.edge && mS.edge.stroke !== mT.edge.stroke));
-
-    // a plain tee: one polyline per side, ending where the through road's stripe begins
-    ok(`[${scheme}] T: the tee's side road has ONE polyline per side`, stripesPerRoad(n, "T-S") === 2);
-    const through = stripeLinesOf(n, "T-G");
-    ok(`[${scheme}] T: each side stripe ends exactly where the through road's begins`, stripeLinesOf(n, "T-S").every((l) => { const e = l[l.length - 1]; return through.some((t) => [t[0], t[t.length - 1]].some((q) => Math.hypot(q.x - e.x, q.y - e.y) < 1e-3)); }));
+    const doubled = doubledCurb(n);
+    ok(`[${scheme}] no second line runs beside a curb anywhere (${doubled} ft)`, doubled === 0);
+    for (const t of n.tees) { const cc = cornerCurb(n, t); ok(`[${scheme}] ${t.sideId}: each corner of the tee is ONE continuous curb line`, cc.every((c) => c.lines === 1 && c.turn < 9), JSON.stringify(cc)); }
 
     // PDF-PARITY — the clone carries the interrupted band outlines and the interrupted pad outlines
     const exp = await page.evaluate(async () => {

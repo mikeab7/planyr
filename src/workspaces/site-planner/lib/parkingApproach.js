@@ -199,6 +199,11 @@ export function throughDrivesOf(el, settings, roads, stripOf, snapFt = 6) {
     const removed = [];
     for (const c of cellsIn(L, [Math.min(...xs), Math.max(...xs)], [Math.min(...ys), Math.max(...ys)])) {
       let hit = 0; const N = 5;
+      // a stall no edge of the strip comes near is wholly on it or wholly off it: one look settles it (a road's bends are finely drawn, so its ring is long)
+      const x0 = c.ring[0].x, x1 = c.ring[1].x, y0 = c.ring[0].y, y1 = c.ring[3].y, lo = Math.min(x0, x1), hi = Math.max(x0, x1), to = Math.min(y0, y1), bo = Math.max(y0, y1);
+      let near = false;
+      for (let i = 0, j = ls.length - 1; i < ls.length && !near; j = i++) { const a1 = ls[j], b1 = ls[i]; near = !((a1.x < lo && b1.x < lo) || (a1.x > hi && b1.x > hi) || (a1.y < to && b1.y < to) || (a1.y > bo && b1.y > bo)); }
+      if (!near) { if (pointInPoly({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, ls)) removed.push({ band: c.band, k: c.k }); continue; }
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
         const u = (i + 0.5) / N, v = (j + 0.5) / N, p = { x: c.ring[0].x + (c.ring[1].x - c.ring[0].x) * u, y: c.ring[0].y + (c.ring[3].y - c.ring[0].y) * v };
         if (pointInPoly(p, ls)) hit++;
@@ -277,7 +282,7 @@ export function perimeterMouthsOf(el, settings, roads, halfOf) {
  * (siteMetrics), so the stalls drawn and the stalls counted cannot disagree.
  *   `junctions` — `driveJunctionsOf(els, settings)`;  `roads` — the centerline roads that count (the caller has already dropped hidden ones);
  *   `stripOf(road)` — the road's pavement ring;  `halfOf(road)` — centreline → back-of-curb;  `isHidden(el)` — a hidden field is not part of the picture;
- *   `trimOf(road)` — its derived trim (driveEntry.roadShapesOf): a road that ENTERS the field carries what its opening takes there (constraint #90);
+ *   `trimOf(road)` — its derived trim (driveEntry.roadShapesOf): a road that ENTERS the field carries what its opening takes there (constraint #91);
  *   `rowOf(road)` — its designated right-of-way band or null (parkingRoadTrim.rowRingOf).
  * Returns Map<fieldId, { clip (stallClipOf | null), through:[{roadId,removed}], perimeter:[{a,b,roadId}] }> for the fields where something happens. */
 export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfOf, isHidden, rowOf, trimOf }) {

@@ -86,7 +86,7 @@ test.describe("road → paving-pad / truck-court junction, OBLIQUE approach — 
 
       await expect.poll(async () => (await roadNetwork(page))?.drives.length ?? 0).toBe(1);
       const net = await roadNetwork(page);
-      expect(net.drives[0].wedges, "both curb-return wedges were computed (none beside a row of stalls: the curbs run on into its islands, constraint #90)").toBe(wedges);
+      expect(net.drives[0].wedges, "both curb-return wedges were computed (none beside a row of stalls: the curbs run on into its islands, constraint #91)").toBe(wedges);
 
       // The core regression check: ONE dissolved region (not a stranded wedge island), and it must
       // be a simple polygon — the exact properties the pre-fix code violated at an oblique angle.

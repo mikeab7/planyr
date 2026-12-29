@@ -1,4 +1,4 @@
-/* lib/roadCorners.js — HOW A PAVEMENT CORNER IS ROUNDED, and the one curb line around it (constraint #90; owner, 2026-12-29: "you might need to go back to the
+/* lib/roadCorners.js — HOW A PAVEMENT CORNER IS ROUNDED, and the one curb line around it (constraint #91; owner, 2026-12-29: "you might need to go back to the
  * drawing board on how you draw these").
  *
  * A curb return used to be a patch worked out on its own, against STRAIGHT lines laid along the two edges at the junction, and then unioned in. The moment either
@@ -16,13 +16,14 @@ import ClipperLib from "clipper-lib";
 import { boundedCache, pointsSignature } from "./pureCache.js";
 
 const SC = 1000;                 // a thousandth of a foot, around each corner's own origin
-const ARC_TOL_FT = 0.004;        // how far a drawn arc may stray from the true circle
+const ARC_TOL_FT = 0.012;        // how far a drawn arc may stray from the true circle
+const GROW_TOL_FT = 0.05;
 const TUCK_FT = 0.5;             // how far a corner's patch runs under the pavement it joins, so the two overlap instead of touching
 const MIN_AREA = 0.05;
 const { ClipType: CT, PolyType: PT, PolyFillType: PF, JoinType: JT, EndType: ET } = ClipperLib;
 
-const offset = (paths, d) => {
-  const co = new ClipperLib.ClipperOffset(2, ARC_TOL_FT * SC), out = new ClipperLib.Paths();
+const offset = (paths, d, tol = ARC_TOL_FT) => {
+  const co = new ClipperLib.ClipperOffset(2, tol * SC), out = new ClipperLib.Paths();
   co.AddPaths(paths, JT.jtRound, ET.etClosedPolygon);
   co.Execute(out, d * SC);
   return out;
@@ -53,7 +54,7 @@ function solve(solids, { at, R, reach }) {
   if (!local.length) return null;
   const box = [[{ X: -h, Y: -h }, { X: h, Y: -h }, { X: h, Y: h }, { X: -h, Y: h }]];
   const base = bool(CT.ctIntersection, local, box);
-  const closed = offset(offset(base, R), -R);
+  const closed = offset(offset(base, R, GROW_TOL_FT), -R);   // the way out only finds the arc's centre, where two edges' offsets cross; the way back in draws it
   let best = null;
   for (const p of bool(CT.ctDifference, closed, base)) {
     if (!ClipperLib.Clipper.Orientation(p) || ClipperLib.Clipper.Area(p) < MIN_AREA * SC * SC) continue;

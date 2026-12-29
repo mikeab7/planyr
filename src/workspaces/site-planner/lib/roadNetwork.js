@@ -26,7 +26,7 @@ import { pointInRing, ringArea, distToSegment as segDist } from "./ringMath.js";
 import { DEFAULT_TESS_DEG } from "./roadGeometry.js";
 import { boundedCache, pointsSignature } from "./pureCache.js";
 
-const SCALE = 1000;           // feet → thousandths of a foot: on a hundredth-foot grid a small corner's arc came back as a few straight pieces (constraint #90)
+const SCALE = 1000;           // feet → thousandths of a foot: on a hundredth-foot grid a small corner's arc came back as a few straight pieces (constraint #91)
 const CLEAN_DELTA = SCALE * 0.001;
 
 const toPath = (ring) => ring.map((p) => ({ X: Math.round(p.x * SCALE), Y: Math.round(p.y * SCALE) }));
@@ -214,11 +214,18 @@ export function ringSpikes(ring, opts = {}) {
   const driftFt = Number.isFinite(opts.driftFt) ? opts.driftFt : RING_SPIKE_DRIFT_FT;
   const n = ring && ring.length;
   if (!n || n < 3) return [];
-  return ringTurnAngles(ring).filter((v) => {
-    if (!(Math.abs(v.turnDeg) > turnDeg)) return false;
-    if (!(v.len1 < lenFt || v.len2 < lenFt)) return false;
-    return segDist(ring[v.i], ring[(v.i - 1 + n) % n], ring[(v.i + 1) % n]) < driftFt;
-  });
+  const out = [];
+  for (let i = 0; i < n; i++) {                       // the cheap questions first: this is asked again after every removal
+    const a = ring[(i - 1 + n) % n], b = ring[i], c = ring[(i + 1) % n];
+    const v1x = b.x - a.x, v1y = b.y - a.y, v2x = c.x - b.x, v2y = c.y - b.y;
+    if (v1x * v1x + v1y * v1y >= lenFt * lenFt * 1.000001 && v2x * v2x + v2y * v2y >= lenFt * lenFt * 1.000001) continue;
+    if (!(segDist(b, a, c) < driftFt)) continue;
+    const len1 = Math.hypot(v1x, v1y), len2 = Math.hypot(v2x, v2y);
+    if (!(len1 < lenFt || len2 < lenFt) || !(len1 > 1e-9) || !(len2 > 1e-9)) continue;
+    const t = (Math.atan2(v1x * v2y - v1y * v2x, v1x * v2x + v1y * v2y) * 180) / Math.PI;
+    if (Math.abs(t) > turnDeg) out.push({ i, turnDeg: t, len1, len2 });
+  }
+  return out;
 }
 
 /* Collapse spurious spike vertices out of a closed ring before it is emitted. Iteratively removes
@@ -281,8 +288,10 @@ export function collapseRingSpikes(ring, opts = {}) {
           }
         } else {
           b = best[i]; o = owner[i];
-          const d = segDist(orig[i], A, B);          // the one NEW segment can only pull it closer
-          if (d < b) { b = d; o = idA; }
+          if (b > 0) {                               // …unless it sits on the ring already, as nearly every vertex does
+            const d = segDist(orig[i], A, B);        // the one NEW segment can only pull it closer
+            if (d < b) { b = d; o = idA; }
+          }
         }
         nb[i] = b; no[i] = o;
         if (b > worst) worst = b;
@@ -419,6 +428,21 @@ export function dissolveRings(rings, opts = {}) {
   for (;;) { const r = gen.next(); if (r.done) return r.value; }
 }
 
+const NEAR_FT = 0.1;
+/** does the ring's edge cross the line, or come within a tenth of a foot of it? (never says no when it does; may say yes to a near miss) */
+function ringTouchesLine(r, line) {
+  for (let k = 0; k + 1 < line.length; k++) {
+    const a = line[k], b = line[k + 1], x0 = Math.min(a.x, b.x) - NEAR_FT, x1 = Math.max(a.x, b.x) + NEAR_FT, y0 = Math.min(a.y, b.y) - NEAR_FT, y1 = Math.max(a.y, b.y) + NEAR_FT;
+    const dx = b.x - a.x, dy = b.y - a.y, m = NEAR_FT * Math.hypot(dx, dy);
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const p = r[j], q = r[i];
+      if ((p.x < x0 && q.x < x0) || (p.x > x1 && q.x > x1) || (p.y < y0 && q.y < y0) || (p.y > y1 && q.y > y1)) continue;
+      const c = dx * (p.y - a.y) - dy * (p.x - a.x), d = dx * (q.y - a.y) - dy * (q.x - a.x);
+      if (!((c > m && d > m) || (c < -m && d < -m))) return true;
+    }
+  }
+  return false;
+}
 export function clipPolylineOutside(line, rings) {
   if (!isLine(line)) return [];
   roadNetworkStats.clipCalls++;
@@ -433,10 +457,15 @@ export function clipPolylineOutside(line, rings) {
   const lb = bb(line);
   const near = cutters.filter((r) => { const c = bb(r); return !(c.x1 < lb.x0 || c.x0 > lb.x1 || c.y1 < lb.y0 || c.y0 > lb.y1); });
   if (!near.length) return whole();
-  const key = `${pointsSignature(line)}#${ringsSig(near)}`;   // NEW-1 (B217540) — see the note above `dissolveRings`
+  /* A line the pavement's edge never comes near is wholly outside it or wholly under it, and one look says which: a lot's outline and every stall row's asks this again
+   * on each frame while the lot moves, and nearly all of them are nowhere near the drive (they only share its road's bounding box). */
+  const cut = near.filter((r) => ringTouchesLine(r, line));
+  if (near.some((r) => !cut.includes(r) && pointInRing(line[0], r))) return [];
+  if (!cut.length) return whole();
+  const key = `${pointsSignature(line)}#${ringsSig(cut)}`;   // NEW-1 (B217540) — see the note above `dissolveRings`
   const hit = clipCache.get(key);
   if (hit) { roadNetworkStats.clipHits++; return hit; }
-  return clipCache.set(key, clipAgainst(line, near, whole));
+  return clipCache.set(key, clipAgainst(line, cut, whole));
 }
 
 function clipAgainst(line, near, whole) {
@@ -624,7 +653,8 @@ const COINCIDENT_FT = 0.1;
 function dropCoincident(segs, cutters, tol = COINCIDENT_FT) {
   const rings = (cutters || []).filter(isRing);
   if (!rings.length) return segs;
-  const onBoundary = (p) => rings.some((r) => { for (let i = 0; i < r.length; i++) if (segDist(p, r[i], r[(i + 1) % r.length]) <= tol) return true; return pointInRing(p, r); });
+  const far = (p, a, b) => (a.x < p.x - tol && b.x < p.x - tol) || (a.x > p.x + tol && b.x > p.x + tol) || (a.y < p.y - tol && b.y < p.y - tol) || (a.y > p.y + tol && b.y > p.y + tol);
+  const onBoundary = (p) => rings.some((r) => { for (let i = 0; i < r.length; i++) if (!far(p, r[i], r[(i + 1) % r.length]) && segDist(p, r[i], r[(i + 1) % r.length]) <= tol) return true; return pointInRing(p, r); });
   return segs.filter((seg) => {
     if (seg.length < 2) return true;
     const a = seg[0], b = seg[seg.length - 1];
