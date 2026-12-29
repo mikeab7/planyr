@@ -65,6 +65,10 @@ import { createViewFramingGate } from "./lib/viewFramingGate.js";
 import { resolveDoubleClickTarget, gestureAnchorTarget, stackEntries, pressIsOverElementBody, stackHoldsFeature, parseFeatureKey, stackAtPoint, nextPickIndex, ACTION_ATTR, CHROME_ATTR, gestureAnchorKey, chromePressFacts } from "./lib/featureTarget.js";
 import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, freeParkStack } from "./lib/parking.js";
 import { splitPiecesOf, pieceLook, relinkDrive, joinSplitFields } from "./lib/parkStack.js";
+import { lotShapeOf, isShapePiece, editRing, lotRing, lotAreaOf, shapeOk, toLocal, withLotShape, withStartShape, withoutLotShape, lotFromRing } from "./lib/lotShape.js";
+import { pavedEdgeOf, roadEndOnEdge } from "./lib/lotShapeEdge.js";
+import { joinLot, hostLine, roadsToOutline, touchesHost } from "./lib/lotReshape.js";
+import { LotShapeHandles } from "./components/LotShapeHandles.jsx";
 import { alignTrailerRows } from "./lib/trailerAlign.js";
 import { trailerRowLabel, trailerStackGroups, trailerStackLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
 import { openOverlayFile, rasterizePage, rasterizePageHiRes, isPdfFile, isDxfFile, rasterizeStoredPdf, rasterizeStoredDxf, baseRasterScale, chooseOverlayRasterScale, overlayRasterKey, HIRES_CACHE_PER_OVERLAY } from "./lib/overlayPdf.js";
@@ -5385,7 +5389,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const driveTargetsOf = () => visibleEls(hiddenGroups, els).filter((x) => driveTargetKind(x)).map((x) => ({
     id: x.id, kind: driveTargetKind(x), points: x.points, el: x,
     edges: x.points ? polygonEdges(x.points) : rectEdges(x.cx, x.cy, x.w, x.h, x.rot || 0),
-  }));
+  })).map((t) => { const ring = t.points ? null : pavedEdgeOf(t.el, els, settings); return ring ? { ...t, points: ring, edges: polygonEdges(ring) } : t; });   // a reshaped car lot is met at its own edge
   const DRIVE_RETURN = { parking: 15, truckcourt: 24 }; // B1005 — curb-return seed (ft): car ≈15, truck ≈24 (single fillet; teeGeometry caps the reach to R at any angle, so it stays a tidy rounded corner — dial up per-junction for a genuine WB-62 turn)
   // Nearest parking/truck-court/paving edge to a moving road endpoint, within `tolFt` — OR anywhere
   // the endpoint is CONTAINED in the target at all (B1612608/NEW-2: "lands on, overlaps, or falls
@@ -8396,6 +8400,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         edgeTolFt: (+el.travelW || 0) / 2 + roadCurbWidth(el) + 11 / view.ppf,
         projectEdge: (fp) => projectToRoadCenterline(el.pts, el.vtx, fp, { defaultRadius: roadDefaultRadius(el, settings), sharpAt: sharpFor(el) }),
       };
+      if (el.type === "parking" && !el.points && !isShapePiece(el)) { const ring = editRing(el); if (ring) return { layer: "lotShape", id: el.id, pts: ring, closed: true, min: 3 }; }   // a reshaped car lot (lib/lotShape.js)
       return el.points ? { layer: "el", id: el.id, pts: el.points, closed: true, min: 3 } : null;
     }
     if (sel.kind === "measure") { const m = measures[sel.i]; if (!m || m.locked) return null; const closed = measMode(m) === "area"; const min = closed ? 3 : measMode(m) === "count" ? 1 : 2; return { layer: "measure", id: sel.i, pts: measPts(m), closed, min }; }
@@ -8453,6 +8458,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       }));
       setSelVtx({ layer, id, index: edgeIndex + 1 });      // arm the new point for the Delete key
       setRoadVtxSel({ id, idx: edgeIndex + 1 });            // and surface its per-vertex curve control in the panel
+      return;
+    }
+    if (layer === "lotShape") {
+      const lot = els.find((x) => x.id === id), pts = lot && lotShapeOf(lot);
+      if (!pts || !pts[edgeIndex]) return;
+      const on = projectOntoSegment(pts[edgeIndex], pts[(edgeIndex + 1) % pts.length], toLocal(lot, ptFeet));
+      commitLotShape(id, [...pts.slice(0, edgeIndex + 1), on, ...pts.slice(edgeIndex + 1)], edgeIndex + 1);
       return;
     }
     // NEW-1/B872 — a LOADED (dock) wall must stay straight: refuse a control point on it, LOUD (never
@@ -8517,6 +8529,17 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       }));
       setSelVtx(null);
       setRoadVtxSel(null); // avoid a stale/off-by-one treatment target after the splice
+      return true;
+    }
+    if (layer === "lotShape") {
+      const lot = els.find((x) => x.id === id), pts = lot && lotShapeOf(lot);
+      if (!pts || pts.length <= 3 || index >= pts.length) { setSelVtx(null); return false; }
+      const left = pts.filter((_, k) => k !== index), line = hostLine(lot, hostClampOf(lot), pts);
+      setSelVtx(null);
+      // the key is consumed either way: a point that must stay is never read as "delete the whole lot"
+      if (!shapeOk(left)) flashWarn("That point can't go: the outline would cross itself without it.", 4000);
+      else if (!touchesHost(left, line)) flashWarn("That point can't go: it is the one holding the lot to the building.", 4000);
+      else commitLotShape(id, left, null);
       return true;
     }
     // Non-road layers keep a per-type minimum vertex count. Decide up front whether `index` is actually
@@ -8620,7 +8643,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       // This used to open a one-row menu that preempted the element's own context menu, so once a road was selected the T / branch
       // row was unreachable. Every layer with a full menu hands over to it (it re-derives the same edge itself); a parcel has no
       // second menu while its corners are being edited, so it keeps the small one.
-      if (path.layer === "road" || path.layer === "el") { onElContext(e, path.id); return; }
+      if (path.layer === "road" || path.layer === "el" || path.layer === "lotShape") { onElContext(e, path.id); return; }
       if (path.layer === "ease" || path.layer === "markup") { onMarkupContext(e, path.id); return; }
       if (path.layer === "measure") { onMeasureContext(e, path.id); return; }
       e.preventDefault(); e.stopPropagation();
@@ -9667,7 +9690,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const closeElPoly = (ptsOverride) => {
     const pts = ptsOverride || draftElPoly?.pts;
     if (draftElPoly && pts && pts.length >= 3) {
-      const el = { id: uid(), type: draftElPoly.type, points: pts, rot: 0 };
+      // a free-drawn car lot is laid out like any other, rows along its longest side (owner pick B, 2026-12-29); an outline that crosses itself stays the plain area it was
+      const asLot = draftElPoly.type === "parking" && shapeOk(pts);
+      const el = asLot ? lotFromRing(pts, { id: uid(), cfg: { connect: newLotConnect(settings) } }) : { id: uid(), type: draftElPoly.type, points: pts, rot: 0 };
       setEls((a) => [...a, el]);
       setSel({ kind: "el", id: el.id });
       flashPolyWarn(pts, "Element");
@@ -12008,10 +12033,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const FIELD_EDGE_CLICK_FT = 10;
   const parkingEdgePointFor = (field, w) => {
     if (!field || field.type !== "parking" || field.locked || !w || driveTargetKindOf(field) !== "parking") return null;
-    const edges = field.points ? polygonEdges(field.points) : rectEdges(field.cx, field.cy, field.w, field.h, field.rot || 0);
+    const ring = field.points || pavedEdgeOf(field, els, settings);
+    const edges = ring ? polygonEdges(ring) : rectEdges(field.cx, field.cy, field.w, field.h, field.rot || 0);
     const hit = nearestRectEdge(w, edges, { facingOnly: false });
     if (!hit || hit.dist > Math.max(FIELD_EDGE_CLICK_FT, 12 / (view.ppf || 1))) return null;
-    const sn = field.points ? null : snapToAisle(field, settings, hit.pt);
+    const sn = ring ? null : snapToAisle(field, settings, hit.pt);
     return { pt: sn ? { x: sn.pt.x, y: sn.pt.y } : { x: hit.pt.x, y: hit.pt.y }, aisle: sn ? sn.aisleIndex : null };
   };
   const startRoadFromField = (field, at) => {
@@ -17187,6 +17213,57 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   // for trailer-tire/dolly abuse. The property lives globally on any band; only
   // trailer parking surfaces the control for now.
   const setCurbW = (el, wv) => { pushHistory(); setEls((a) => a.map((x) => x.id === el.id ? { ...x, curbW: wv } : x)); };
+  /* RESHAPE A CAR LOT (owner pick B, 2026-12-29: "Drag points, rows stay square"; lib/lotShape.js). Every door ends in `commitLotShape`: one undo step that sets the
+     outline, refits the lot's rectangle through the same refit a resize takes, and runs the roads that end on the lot to its new edge (lib/lotReshape.js). */
+  const commitLotShape = (id, pts, armed = null) => {
+    const lot = els.find((x) => x.id === id);
+    if (!lot || lot.locked) return;
+    const next = withLotShape(lot, pts), nb = { cx: next.cx, cy: next.cy, w: next.w, h: next.h, rot: lot.rot };
+    const boxed = nb.w !== lot.w || nb.h !== lot.h || nb.cx !== lot.cx || nb.cy !== lot.cy;
+    // four square corners are kept as points while they are being edited, so the lot does not drop out of Reshape under the pointer
+    const cfg = withStartShape(next).cfg, kids = boxed ? wallKids(lot) : null, freeStackIds = boxed ? freeStackIdsFor(lot) : null;
+    pushHistory();
+    setEls((a) => {
+      const box = boxed ? refitChildren(a, id, nb, kids, { userResize: true, freeStackIds }) : a;
+      return roadsToOutline(a, box.map((x) => (x.id === id ? { ...x, cfg } : x)), id, settings, reRoad);
+    });
+    setSelVtx(armed == null ? null : { layer: "lotShape", id, index: armed });
+  };
+  const lotRunOf = (el) => { const J = el && joinSplitFields(els, settings); return (J && J.runs.get(J.fieldOf.get(el.id))) || null; };   // the rows and aisles of a split lot, asked of any of them
+  const canShapeLot = (el) => !!el && !el.points && !el.locked && (el.type === "parking" || !!lotRunOf(el));
+  const reshapeLot = (id) => {
+    const at = els.find((x) => x.id === id);
+    if (!canShapeLot(at)) return;
+    const J = joinLot(els, id, settings);
+    if (J.dropped.some((d) => (els.find((x) => x.id === d) || {}).locked)) { flashWarn("One of this lot's rows is pinned. Unpin it first, then reshape the lot.", 5000); return; }
+    pushHistory();
+    setEls((a) => { const now = joinLot(a, id, settings); return now.els.map((x) => (x.id === now.id ? withStartShape(x) : x)); });
+    if (J.dropped.length) tombstone(J.dropped);
+    setMulti([]);
+    setSel({ kind: "el", id: J.id });
+    setSelVtx(null);
+    flashWarn(`${J.joined ? "The rows are one lot again so it can be shaped. " : ""}Drag a point to shape the lot. Click its outline to add a point, right-click a point to remove it. The rows stay square.`, 8000);
+  };
+  const resetLotShape = (id) => {
+    const lot = els.find((x) => x.id === id);
+    if (!canShapeLot(lot)) return;
+    const J = joinLot(els, id, settings);
+    if (J.dropped.some((d) => (els.find((x) => x.id === d) || {}).locked)) { flashWarn("One of this lot's rows is pinned. Unpin it first.", 5000); return; }
+    pushHistory();
+    setEls((a) => { const now = joinLot(a, id, settings).els; return roadsToOutline(now, now.map((x) => (x.id === J.id ? withoutLotShape(x) : x)), J.id, settings, reRoad); });
+    if (J.dropped.length) tombstone(J.dropped);
+    setSel({ kind: "el", id: J.id });
+    setSelVtx(null);
+  };
+  // a saved free-drawn car lot carries only an estimate; this lays its stalls out inside the same outline
+  const layOutPolyLot = (id) => {
+    const lot = els.find((x) => x.id === id);
+    if (!lot || lot.type !== "parking" || !lot.points || lot.locked) return;
+    if (!shapeOk(lot.points)) { flashWarn("This outline crosses itself, so stalls can't be laid out in it. Move its points apart first.", 5000); return; }
+    pushHistory();
+    setEls((a) => a.map((x) => (x.id === id ? lotFromRing(x.points, { ...x, cfg: { connect: newLotConnect(settings), ...(x.cfg || {}) } }) : x)));
+    setSelVtx(null);
+  };
   // Pieces a rectangular parking field would EXPLODE into — each individual stall
   // row + drive aisle (B472). Pure (lib/parking.js); reused by the gate + the action
   // so the control only ever appears when it will produce real, separate elements.
@@ -17245,7 +17322,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (!el || el.locked || el.points || el.type !== "parking") return null;
     if (Math.min(Math.abs(el.w), Math.abs(el.h)) * rppf < FEAT_BTN_MIN_PX) return null; // B225: hide before it clusters
     const o = rot2(0, el.h / 2, el.rot);              // +local-y depth edge midpoint
-    const ms = f2p({ x: el.cx + o.x, y: el.cy + o.y });
+    const edgeAt = { x: el.cx + o.x, y: el.cy + o.y }, shapedRing = !isShapePiece(el) && lotRing(el);
+    const ms = f2p((shapedRing && roadEndOnEdge([{ x: el.cx - o.x * 0.99, y: el.cy - o.y * 0.99 }, edgeAt], 1, shapedRing)) || edgeAt);   // a reshaped lot's own edge there
     const cpx = f2p({ x: el.cx, y: el.cy });
     let ux = ms.x - cpx.x, uy = ms.y - cpx.y; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
     const tx = -uy, ty = ux;                          // tangent along the edge
@@ -17258,6 +17336,21 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         {canShrink && featNode("parkSub", minus, true, "#b91c1c", "", null, () => growParking(el, -1))}
       </g>
     );
+  })();
+
+  // The points of a selected, reshaped car lot (components/LotShapeHandles.jsx): they replace its corner and side grips; the rotate grip stays.
+  const lotShapeNode = (() => {
+    if (selHiddenNow || sel?.kind !== "el" || tool !== "select" || multi.length > 1) return null;
+    const el = els.find((x) => x.id === sel.id);
+    if (!el || el.type !== "parking" || !canShapeLot(el) || isShapePiece(el)) return null;
+    const pts = lotShapeOf(el);
+    if (!pts) return null;
+    return <LotShapeHandles key={el.id} el={el} pts={pts} line={hostLine(el, hostClampOf(el), pts)} f2p={f2p} p2f={p2f} snapPt={snapPt} ppf={view.ppf}
+      selected={selVtx && selVtx.layer === "lotShape" && selVtx.id === el.id ? selVtx.index : -1}
+      onSelect={(i) => setSelVtx({ layer: "lotShape", id: el.id, index: i })}
+      onDragging={(on) => { drag.current = on ? { mode: "lotShape", id: el.id } : null; if (on) setInsHint(null); }}
+      onCommit={(next, i) => commitLotShape(el.id, next, i)}
+      onHold={(why) => flashWarn(why === "wall" ? "⚠ Reshape held — one point has to stay against the building." : "⚠ Reshape held — that move would cross the outline over itself.", 3000)} />;
   })();
 
   const handleNodes = (() => {
@@ -17375,12 +17468,12 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         <line x1={topMid.x} y1={topMid.y} x2={rotPos.x} y2={rotPos.y} stroke={SEL_BLUE} strokeWidth={1.25} />
         <circle data-handle="rotate" cx={rotPos.x} cy={rotPos.y} r={6} fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
           style={{ cursor: ROTATE_CURSOR }} onPointerDown={(e) => startRotate(e, el.id)} />
-        {corners.map((c, i) => (
+        {!lotShapeNode && corners.map((c, i) => (
           <rect key={i} data-handle="corner" x={c.x - 5} y={c.y - 5} width={10} height={10} fill={SEL_HANDLE_FILL} stroke={SEL_BLUE} strokeWidth={1.5}
             style={{ cursor: gripCursor(signs[i][0], signs[i][1], el.rot) }} onPointerDown={(e) => startResize(e, el.id, signs[i][0], signs[i][1])} />
         ))}
         {/* side grips: drag one edge to expand/shrink that side (opposite side stays put) */}
-        {[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([nx, ny], i) => {
+        {!lotShapeNode && [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([nx, ny], i) => {
           const o = rot2(nx * el.w / 2, ny * el.h / 2, el.rot);
           // constraint #69: on a side partly under a bump-out the grip rides the part that still shows
           const m = f2p(traced?.edgeMid(nx, ny) || { x: el.cx + o.x, y: el.cy + o.y }), edge = f2p({ x: el.cx + o.x, y: el.cy + o.y });
@@ -17607,7 +17700,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     if (traced) {
       return <g data-export="skip">{traced.rings.map((ring, i) => <polygon key={i} data-sel-outline="el" points={ring.map((q) => { const p = f2p(q); return `${p.x},${p.y}`; }).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />)}</g>;
     }
-    const pts = el.points ? el.points.map(f2p) : elCorners(el).map(f2p);
+    const pts = (el.points || (!isShapePiece(el) && editRing(el)) || elCorners(el)).map(f2p);
     if (!pts || pts.length < 2) return null;
     return <polygon data-export="skip" data-sel-outline="el" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={SEL_BLUE} strokeWidth={SEL_OUTLINE_W} pointerEvents="none" />;
   })();
@@ -23388,6 +23481,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                 {/* B2671407 — the outline now runs THROUGH the corner/edge grips (it sits on the element's own
                     boundary), so it paints BEFORE them: each grip stays a clean white square on top of the line. */}
                 {elSelOutline}
+                {lotShapeNode}
                 {handleNodes}
                 {/* B945/NEW-1 — the engaged road-connect magnet: a glowing ring on the target the
                     dragged endpoint will weld to on release (mirrors the road-vertex handle styling). */}
@@ -24999,7 +25093,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                     // CarParkingPanel, same layout as TrailerPanel. Every number is computed here and every change goes through the
                     // planner's own writers (setParkCfg, growParking, resizeSelEl, rotateSelTo…), so history and sync are unchanged.
                     const pc = cfgOf(selEl);
-                    const area = selEl.w * selEl.h;
+                    const area = isShapePiece(selEl) ? selEl.w * selEl.h : lotAreaOf(selEl);
                     const stallsInfo = carStalls(selEl.w, selEl.h, pc);
                     const parkClipOf = roadNet.stallClips ? roadNet.stallClips.get(selEl.id) : null;   // NEW-1 — the stalls a drive takes (lib/parkingApproach.js) leave the count
                     const rows = parkRowsForDepth(selEl.h, pc.stallDepth, pc.aisle);
@@ -25109,6 +25203,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                         }}
                         footer={{
                           pinned: !!selEl.locked, onPin: () => toggleLock(selEl.id),
+                          shaped: !!(selEl.cfg && selEl.cfg.shape) && !isShapePiece(selEl),
+                          onReshape: canShapeLot(selEl) ? () => reshapeLot(selEl.id) : null, onResetShape: canShapeLot(selEl) ? () => resetLotShape(selEl.id) : null,
                           onSplit: explodePiecesOf(selEl).length >= 2 ? () => splitParkingRows(selEl) : null,
                           onDelete: () => deleteSel(null, { entry: "panel:element" }),
                         }}
@@ -25577,6 +25673,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               {selEl.type !== "pond" && !bldgPanel && !roadPanel && !trailerPanelOn && !isDockLayerEl(selEl) && !(selEl.type === "parking" && (!selEl.points || selEl.footEdit)) && (
               <div style={{ display: "flex", gap: 6, marginTop: 9 }}>
                 <button style={chip} onClick={() => toggleLock(selEl.id)} title="Pin in place: prevents accidental moves/edits">{selEl.locked ? "📌 Unpin" : "📌 Pin"}</button>
+                {selEl.type === "parking" && selEl.points && !selEl.locked && <button data-testid="lay-out-stalls" style={chip} title="Draw real rows and aisles inside this outline, along its longest side" onClick={() => layOutPolyLot(selEl.id)}>Lay out stalls</button>}
                 <button style={{ ...chip, color: PAL.danger }} onClick={() => deleteSel(null, { entry: "panel:element" })}>Delete element</button>
               </div>
               )}
@@ -26398,10 +26495,13 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
                       })}
                     </>
                   )}
-                  {t.type === "parking" && !t.points && explodePiecesOf(t).length >= 2 && (
+                  {(t.points ? t.type === "parking" && !t.locked : canShapeLot(t) || (t.type === "parking" && explodePiecesOf(t).length >= 2)) && (
                     <>
                       <div style={hdr()}>Parking</div>
-                      {miRow({ icon: <SplitRowsIcon />, text: "Split rows/aisles", onClick: () => { splitParkingRows(t); setTypeMenu(null); } })}
+                      {t.points && miRow({ icon: <SplitRowsIcon />, text: "Lay out stalls", testId: "el-menu-lay-out-stalls", title: "Draw real rows and aisles inside this outline, along its longest side", onClick: () => { layOutPolyLot(t.id); setTypeMenu(null); } })}
+                      {canShapeLot(t) && (!t.cfg?.shape || isShapePiece(t)) && miRow({ icon: <ReshapeIcon />, text: "Reshape…", testId: "el-menu-reshape-lot", title: "Shape this lot with points you drag; its rows stay square", onClick: () => { reshapeLot(t.id); setTypeMenu(null); } })}
+                      {canShapeLot(t) && (t.cfg?.shape || lotRunOf(t)?.field.cfg.shape) && miRow({ icon: <ResetFootprintIcon />, text: "Reset to rectangle", testId: "el-menu-reset-lot", title: "Discard the shape — back to the bounding rectangle", onClick: () => { resetLotShape(t.id); setTypeMenu(null); } })}
+                      {!t.points && explodePiecesOf(t).length >= 2 && miRow({ icon: <SplitRowsIcon />, text: "Split rows/aisles", onClick: () => { splitParkingRows(t); setTypeMenu(null); } })}
                     </>
                   )}
                   {(multi.length > 1 || t.groupId) && (

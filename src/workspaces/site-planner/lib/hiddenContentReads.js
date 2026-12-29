@@ -107,6 +107,7 @@ export const DECLARATIONS = Object.freeze([
   { name: "dimItems", verdict: U, why: "Already iterates the visible draw set (`drawEls`), so it inherits the filter." },
   { name: "sideAddNodes", verdict: U, why: "Hover/selection chrome — it renders only for the hovered or selected element, and neither can be hidden." },
   { name: "turnHandleNodes", verdict: U, why: "Selection chrome for the selected truck court (its turnaround \"+\" and grips) — a hidden court cannot be selected, and it asks refHidden anyway." },
+  { name: "parkingEdgePointFor", verdict: U, why: "Where the pavement of the field that was right-clicked ends (lib/lotShapeEdge.js). A street hidden from view still cuts that field, exactly as the drawn field shows it." },
   { name: "parkingAddNodes", verdict: U, why: "Same as sideAddNodes — hover/selection chrome, and neither state survives a hide." },
   { name: "handleNodes", verdict: U,
     why: "The handle layer renders from `sel`/`multi`, and hiding a group CLEARS any selection into it (B442688) — so the grips cannot outlive their object." },

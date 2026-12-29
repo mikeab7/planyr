@@ -25,7 +25,8 @@ import { carStalls } from "./siteGeometry.js";
 import { pointInRing as pointInPoly } from "./ringMath.js";
 import { joinSplitFields, sliceClip, sliceTrim } from "./parkStack.js";
 import { slotX0, slotX1 } from "./parkingConnect.js";
-import { slantOf, distToSeg } from "./lotShape.js";
+import { slantOf } from "./lotShape.js";
+import { distToSegment } from "./ringMath.js";
 import { roadTrimOf, connectTrimOf, isRectStallField, stallFieldLayout } from "./parkingRoadTrim.js";
 
 export const AISLE_SNAP_EXTRA_FT = 6;      // a landing within (half the aisle + 6 ft) of an aisle's centreline snaps to it
@@ -305,7 +306,7 @@ export function fieldInsidesOf({ els, settings, junctions, roads, stripOf, halfO
     if (!isRectParking(T)) continue;
     const js = shape && trim ? [] : mine;                            // a shaped lot's trim has already opened its entries
     const through = throughDrivesOf(T, settings, roads, stripOf);
-    const onEdge = (q) => { const l = F.toLocal(q); return shape.some((a, i) => distToSeg(l, a, shape[(i + 1) % shape.length]) < 1); };
+    const onEdge = (q) => { const l = F.toLocal(q); return shape.some((a, i) => distToSegment(l, a, shape[(i + 1) % shape.length]) < 1); };
     const perimeter = perimeterMouthsOf(T, settings, roads, halfOf).filter((m) => !shape || (onEdge(m.a) && onEdge(m.b)));   // a shaped lot has only the ends it kept
     if (!js.length && !through.length && !perimeter.length && !trim) continue;
     const extra = trim ? [{ removed: trim.removed }] : [];

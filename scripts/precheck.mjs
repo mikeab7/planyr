@@ -20,7 +20,7 @@
  *      A PR's required check runs only the two specs in e2e/critical-contracts.json; the full e2e suite runs on a weekday
  *      schedule only, so three parking specs sat red on main (2026-12-22) with no PR ever blamed. Picking is by name: a
  *      changed e2e spec first, then specs whose file name shares words (with a few aliases: parking~stall~trailer~islands...) with
- *      the changed source files or that name them. Capped (default 16, --e2e-max N) with the skipped ones PRINTED; --no-e2e skips
+ *      the changed source files or that name them. Capped (default 18, --e2e-max N) with the skipped ones PRINTED; --no-e2e skips
  *      the lane. It is a heuristic and says so: green here is not "every spec passes".
  *
  * WHAT IT DOES NOT REPLACE: the browser gates (Playwright against the built app) and the full unit suite still run in CI. A green
@@ -96,7 +96,7 @@ const words0 = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[^A-Za-z0-
 const words = (s) => { const w = words0(s); return [...new Set([...w, ...w.flatMap((x) => ALIAS[x] || [])])]; };
 
 /** Browser specs worth running for this change, best first. Pure (reads e2e/ only) so test/precheck.test.js can replay a PR's diff. */
-export function selectE2e(changed, { max = 16, e2eDir = join(REPO, "e2e") } = {}) {
+export function selectE2e(changed, { max = 18, e2eDir = join(REPO, "e2e") } = {}) {
   const specs = readdirSync(e2eDir).filter((f) => f.endsWith(".spec.js"));
   const src = changed.filter((f) => /^src\//.test(f) && SOURCE_EXT.test(f));
   const changedSpecs = new Set(changed.filter((f) => /^e2e\/.*\.spec\.js$/.test(f)).map((f) => basename(f)));
@@ -153,7 +153,7 @@ async function main() {
   console.log(`precheck: ${changed.length} changed file(s) → ${sel.tests.length} unit test file(s) selected (of ${readdirSync(join(REPO, "test")).filter((f) => f.endsWith(".test.js")).length}).`);
   if (flag("--select-only")) {
     for (const t of sel.tests) console.log(`  ${t}  ← ${sel.reasons.get(t)}`);
-    const e = selectE2e(changed, { max: Number(opt("--e2e-max")) || 16 });
+    const e = selectE2e(changed, { max: Number(opt("--e2e-max")) || 18 });
     console.log(`browser specs picked (${e.picked.length} of ${e.candidates}): ${e.picked.join(" ")}\nskipped: ${e.skipped.join(" ") || "none"}`);
     return;
   }
@@ -166,9 +166,9 @@ async function main() {
 
   const results = await Promise.all(jobs);
   if (!flag("--no-e2e") && !flag("--full")) {
-    const e = selectE2e(changed, { max: Number(opt("--e2e-max")) || 16 });
+    const e = selectE2e(changed, { max: Number(opt("--e2e-max")) || 18 });
     if (e.picked.length) {
-      console.log(`\nbrowser specs: running ${e.picked.length} of ${e.candidates} name-matched (cap ${Number(opt("--e2e-max")) || 16}); NOT run: ${e.skipped.length ? e.skipped.join(", ") : "none"}`);
+      console.log(`\nbrowser specs: running ${e.picked.length} of ${e.candidates} name-matched (cap ${Number(opt("--e2e-max")) || 18}); NOT run: ${e.skipped.length ? e.skipped.join(", ") : "none"}`);
       results.push(await runE2e(e.picked));
     }
   }

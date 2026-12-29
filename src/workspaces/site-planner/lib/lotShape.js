@@ -8,13 +8,13 @@
  * No `cfg.shape` ⇒ nothing here runs and the lot is laid out exactly as before. What the outline does to the stalls is lib/parkingRoadTrim.js's: the ground outside
  * a slanted side is kept clear the way a road's is, so the drive along the edge, the islands, the setback, the count, the Yield and both PDFs need no second answer.
  * Pure leaf: no React, no DOM, no Clipper. Tests: test/lotShape.test.js. */
+import { distToSegment, pointInRing, ringArea } from "./ringMath.js";
 
 const TOL = 0.6;                       // a point this close to the rectangle's side is on it
 const r2 = (v) => Math.round(v * 100) / 100;
 const okPt = (p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
 const isLot = (el) => !!el && el.type === "parking" && !el.points && el.w > 0 && el.h > 0;
 
-export const ringAreaOf = (pts) => Math.abs(pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
 
 /** the lot's outline in its own feet, at its present size; null for a plain rectangle */
 export function lotShapeOf(el) {
@@ -34,31 +34,35 @@ export const slantOf = (el) => { const s = lotShapeOf(el); return s && freeSides
 /** the outline on the plan (world feet): of a shaped lot (`lotRing`), or the points being edited even while they are still a rectangle (`editRing`) */
 export const lotRing = (el) => { const s = slantOf(el); return s && s.map((p) => toWorld(el, p)); };
 export const editRing = (el) => { const s = lotShapeOf(el); return s && s.map((p) => toWorld(el, p)); };
-/** ground inside the lot's outline, SF */
-export const lotAreaOf = (el) => { const s = lotShapeOf(el); return s ? ringAreaOf(s) : el.w * el.h; };
-
-export function inRing(p, ring) {
-  let k = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) k = !k; }
-  return k;
+/** the ground a shaped lot covers (world feet), null for a plain rectangle: its outline, cut to its own rectangle when it is one piece of a split lot */
+export function groundRing(el) {
+  let s = slantOf(el);
+  if (s && isShapePiece(el)) for (const [k, v, up] of [["x", 0, 1], ["x", el.w, -1], ["y", 0, 1], ["y", el.h, -1]]) {
+    const out = [], inside = (p) => (p[k] - v) * up >= 0;
+    s.forEach((a, i) => { const b = s[(i + 1) % s.length]; if (inside(a)) out.push(a); if (inside(a) !== inside(b)) { const t = (v - a[k]) / (b[k] - a[k]); out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); } });
+    s = out;
+  }
+  return s && s.length >= 3 ? s.map((p) => toWorld(el, p)) : null;
 }
-export const distToSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0; return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
+/** ground inside the lot's outline, SF */
+export const lotAreaOf = (el) => { const s = lotShapeOf(el); return s ? ringArea(s) : el.w * el.h; };
+
 /** 0 inside, else the distance to the outline */
-export const distOutside = (p, ring) => (inRing(p, ring) ? 0 : Math.min(...ring.map((a, i) => distToSeg(p, a, ring[(i + 1) % ring.length]))));
+export const distOutside = (p, ring) => (pointInRing(p, ring) ? 0 : Math.min(...ring.map((a, i) => distToSegment(p, a, ring[(i + 1) % ring.length]))));
 
 const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 const segsTouch = (a, b, c, d) => {
-  if (Math.min(distToSeg(a, c, d), distToSeg(b, c, d), distToSeg(c, a, b), distToSeg(d, a, b)) < 0.05) return true;
+  if (Math.min(distToSegment(a, c, d), distToSegment(b, c, d), distToSegment(c, a, b), distToSegment(d, a, b)) < 0.05) return true;
   return cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
 };
 /** can this outline be a lot? (its edges never cross or touch, no point sits on its neighbour, and there is some ground in it) */
 export function shapeOk(pts) {
   const n = pts ? pts.length : 0;
-  if (n < 3 || !pts.every(okPt) || ringAreaOf(pts) < 100) return false;
+  if (n < 3 || !pts.every(okPt) || ringArea(pts) < 100) return false;
   for (let i = 0; i < n; i++) {
     const a = pts[i], b = pts[(i + 1) % n], c = pts[(i + 2) % n];
     if (Math.hypot(b.x - a.x, b.y - a.y) < 1) return false;
-    if (n > 3 && distToSeg(c, a, b) < 0.05) return false;           // the next edge doubles straight back over this one
+    if (n > 3 && distToSegment(c, a, b) < 0.05) return false;           // the next edge doubles straight back over this one
     for (let j = i + 2; j < n; j++) { if ((j + 1) % n === i) continue; if (segsTouch(a, b, pts[j], pts[(j + 1) % n])) return false; }
   }
   return true;
@@ -102,7 +106,8 @@ export function squareUp(p, pts, i, tol) {
 export function lotFromRing(ring, base) {
   let best = 0, rot = 0;
   ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], L = Math.hypot(b.x - a.x, b.y - a.y); if (L > best + 0.01) { best = L; rot = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI; } });
-  rot = r2(((rot % 180) + 180) % 180) % 180;
+  rot = ((rot % 180) + 180) % 180;                                       // which way along the side it was drawn does not matter …
+  rot = r2(rot > 90 ? rot + 180 : rot) % 360;                            // … and the lot's top stays up
   const { points: _p, ...rest } = base, seed = { ...rest, type: "parking", cx: 0, cy: 0, w: 1, h: 1, rot };
   return withLotShape(seed, ring.map((p) => toLocal(seed, p)));
 }
