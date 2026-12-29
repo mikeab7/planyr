@@ -34,3 +34,6 @@ Browser checks, run on demand against a local build: `ui-audit/verify-road-junct
 **Speed (2026-12-29).** Finely drawn arcs made dragging the PII building twice as slow until the clips that never touch a drive were answered without Clipper
 (`clipPolylineOutside`), corner arcs were drawn at a hundredth of a foot, and a lot looked only at the stretch of road beside it. Check a drag of a building with a
 road-traced lot against the live app before drawing anything here more finely.
+
+**The lot's side of the join (2026-12-29).** The lot's own curb is a paler band than a road's, so even one unbroken curb line looked as if it stopped where it met the lot. The side of a
+car lot a road opens on is now drawn by the road, in the road's curb colour and weight, on to the lot's corner (`roadNetBuild.lotCurbsOf`); the lot leaves that side to it. Its other sides are unchanged.

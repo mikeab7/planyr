@@ -67,7 +67,7 @@ import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, freeParkStack } fro
 import { splitPiecesOf, pieceLook, relinkDrive, joinSplitFields } from "./lib/parkStack.js";
 import { lotShapeOf, isShapePiece, editRing, lotRing, lotAreaOf, shapeOk, toLocal, withLotShape, withStartShape, withoutLotShape, lotFromRing } from "./lib/lotShape.js";
 import { pavedEdgeOf, roadEndOnEdge } from "./lib/lotShapeEdge.js";
-import { joinLot, hostLine, roadsToOutline, touchesHost } from "./lib/lotReshape.js";
+import { joinLot, hostLine, roadsToOutline, roadsToPavement, touchesHost } from "./lib/lotReshape.js";
 import { LotShapeHandles } from "./components/LotShapeHandles.jsx";
 import { alignTrailerRows } from "./lib/trailerAlign.js";
 import { trailerRowLabel, trailerStackGroups, trailerStackLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
@@ -9588,6 +9588,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
     // stack, so one undo restores both the size AND the apron.
     if (d && dragArmed(d) && (d.mode === "resize" || d.mode === "edgeResize")) {
       const b = els.find((x) => x.id === d.id);
+      // a car lot pulled toward a street: its pavement stops at the setback, so a driveway that rode the outline is run on to it (lib/lotReshape.js); same undo step
+      if (b && b.type === "parking") { const met = roadsToPavement(els, els, [b.id], settings, reRoad); if (met !== els) setEls((a) => roadsToPavement(a, a, [b.id], settings, reRoad)); }
       if (b && b.type === "building" && !b.dogEar) {
         const strandedIds = strandedZoneIds(els, b);
         if (strandedIds.length) { setEls((a) => a.filter((x) => !strandedIds.includes(x.id))); tombstone(strandedIds); } // B556 — tombstone the pruned apron so it stays gone + doesn't trip the thin-clobber guard
@@ -17211,7 +17213,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   };
   // A lot's own setback from the roads beside it (lib/parkingRoadTrim.js); null = follow the plan's number. A SPLIT lot is one lot, so every row of it is written.
   const lotIdsOf = (el) => { const J = joinSplitFields(els, settings), run = J.runs.get(J.fieldOf.get(el.id)); return new Set(run ? run.members.map((m) => m.id) : [el.id]); };
-  const setParkSetback = (el, ft) => { pushHistory(); const ids = lotIdsOf(el); setEls((a) => withParkSetback(a, ids, ft)); };
+  const setParkSetback = (el, ft) => { pushHistory(); const ids = lotIdsOf(el); setEls((a) => roadsToPavement(a, withParkSetback(a, ids, ft), ids, settings, reRoad)); };   // …and a driveway keeps meeting the pavement it moved
   const setbackProps = (el) => ({ value: parkSetbackFor(el, settings), standard: parkSetbackFor(null, settings), own: ownParkSetback(el) != null, onCommit: (n) => setParkSetback(el, n), onStandard: () => setParkSetback(el, null) });
   // Per-element curb width (NEW-3): default 6" (0.5′) or a heavier 12" (1.0′) curb
   // for trailer-tire/dolly abuse. The property lives globally on any band; only
@@ -21456,6 +21458,11 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
         ids, st, ppf,
         d: regionPathD(region, f2p),
         edge: edge ? drawn(edge, st, styleEl) : null,
+        // the lot's curb on from this cluster's own (constraint #91, roadNetBuild `lotCurbsOf`); on a small plan or a print as heavy as the road's curb line
+        lots: ((roadNet.lotCurbs && roadNet.lotCurbs.rings) || []).filter((c) => ids.includes(c.sideId)).map((c) => {
+          const o = roadEdgeOwners[ri] && roadEdgeOwners[ri].find((q) => q.id === c.sideId), s = o ? o.st : st;
+          return { st: s, d: polylinesPathD([c.ring], f2p) + "Z", w: Math.max(0.6, curbLine(roadCurbWidth((o ? o.el : styleEl) || {}), ppf, labelFrame, s.strokeWidthSet).w - c.width * ppf) };
+        }),
         edges: roadEdgeOwners[ri] ? roadEdgeOwners[ri].map((o) => ({ id: o.id, st: o.st, ...drawn(o.lines, o.st, o.el) })).filter((e) => e.d) : null,
       };
     }),
@@ -21508,6 +21515,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
               stroke={e.st.stroke} strokeOpacity={e.st.strokeOpacity} strokeWidth={e.w} strokeLinejoin="round" strokeLinecap="round" />
             {e.endD && <path data-testid="road-curb-end" data-export="road-network" d={e.endD} fill={e.st.stroke} fillOpacity={e.st.strokeOpacity} stroke="none" />}
           </Fragment>
+        ))}
+        {(r.lots || []).map((c, ci) => (
+          <path key={`lot${ci}`} data-testid="road-lot-curb" data-export="road-network" d={c.d} fill={c.st.stroke} fillOpacity={c.st.strokeOpacity} stroke={c.st.stroke} strokeOpacity={c.st.strokeOpacity} strokeWidth={c.w} />
         ))}
         {/* NEW-5 — the CENTRAL ISLAND: a real hole in the dissolved region, not a disc drawn on
             top, so the landscaped surface shows THROUGH it — painted with this region's own group. */}

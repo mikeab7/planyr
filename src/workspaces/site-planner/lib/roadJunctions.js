@@ -179,6 +179,14 @@ export function driveJunctionsOf(planEls, settings, shape) {
   const byId = new Map((els || []).map((e) => [e.id, e]));
   const paveTargets = drivePaveTargets(els);
   const nodes = teeNodeIndicesOf(els);
+  /* A road that stops INSIDE a rectangular car lot, right on the edge of its pavement (a street holds the pavement back from the outline — where "Reset to rectangle"
+   * leaves it), meets that pavement and not the bare outline in front of it. Any other road end reads the rectangle, as always. */
+  const touch = (S, cand, idx) => {
+    const hit = bestHitAgainst(S, cand, idx);
+    if (!hit || hit.isPoly || cand.type !== "parking" || hit.hit.dist < 0.5) return { hit, cand };
+    const ring = pavedEdgeOf(cand, J.els, settings, true), face = ring && { ...cand, points: ring }, on = face && bestHitAgainst(S, face, idx);
+    return on && on.hit.dist < 0.5 ? { hit: on, cand: face } : { hit, cand };
+  };
   for (const S of els || []) {
     if (!isCenterlineRoad(S) || S.attachedTo) continue;
     /* NEW-1 (road → parking) — EACH END of a road finds its own target. A road used to get at most ONE junction (the nearer end's), so a drive linking two
@@ -191,18 +199,17 @@ export function driveJunctionsOf(planEls, settings, shape) {
     for (const idx of ends) {
       let T = null, found = null, rec = null;
       const ent = entryAt(entries, S, idx);
-      if (ent && byId.has(ent.fieldId)) { T = byId.get(ent.fieldId); found = bestHitAgainst(S, T, idx); rec = records.find((r) => r.targetId === T.id) || null; }
+      if (ent && byId.has(ent.fieldId)) { const t = touch(S, byId.get(ent.fieldId), idx); found = t.hit; T = t.cand; rec = records.find((r) => r.targetId === ent.fieldId) || null; }
       if (!found) for (const r of records) {
-        const cand = byId.get(r.targetId);
-        const hit = cand ? bestHitAgainst(S, cand, idx) : null;
+        const { hit, cand } = byId.has(r.targetId) ? touch(S, byId.get(r.targetId), idx) : {};
         if (hit && (!found || hit.hit.dist < found.hit.dist)) { found = hit; T = cand; rec = r; }
       }
       if (!found) {
         // Stored target missing/stale, or no driveTee at all — search every paving/parking element on the plan geometrically, exactly as teeTargetOf does for a
         // road-to-road tee. The nearest valid hit across every candidate wins.
-        for (const cand of paveTargets) {
-          if (records.some((r) => r.targetId === cand.id)) continue; // already tried above
-          const hit = bestHitAgainst(S, cand, idx);
+        for (const t of paveTargets) {
+          if (records.some((r) => r.targetId === t.id)) continue; // already tried above
+          const { hit, cand } = touch(S, t, idx);
           if (hit && (!found || hit.hit.dist < found.hit.dist)) { found = hit; T = cand; rec = null; }
         }
       }

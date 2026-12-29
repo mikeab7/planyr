@@ -5,7 +5,7 @@
 import { elHidden } from "./contentVisibility.js";
 import { weldCoverPolygon, rectEdges } from "./roadGeometry.js";
 import {
-  roadNetworkStats, dissolveRingsSteps, clusterIds, regionEdgeSegments, rectOutlineCutSegments, polygonOutlineCutSegments,
+  roadNetworkStats, dissolveRingsSteps, clusterIds, regionEdgeSegments, rectOutlineCutSegments, polygonOutlineCutSegments, curbBandPieces,
 } from "./roadNetwork.js";
 import { teeJunctionsOf } from "./roadJunctions.js";
 import { roadShapesOf } from "./driveEntry.js";
@@ -21,7 +21,7 @@ import { cornerPatches, teeCorners, driveCorners, driveRunIn, growRing } from ".
 import { ringArea } from "./ringMath.js";
 import { roadRowGeometry } from "./roadRowBand.js";
 import {
-  isCenterlineRoad, curbWidthOf, roadCurbWidth, roadStripRing, roadDenseCenterline, TEE_COINCIDE_FT, roadJunctionVerticesOf,
+  isCenterlineRoad, curbWidthOf, curbEdgesOf, roadCurbWidth, roadStripRing, roadDenseCenterline, TEE_COINCIDE_FT, roadJunctionVerticesOf,
 } from "./siteGeometry.js";
 
 // B960/NEW-2 — road↔road END-TO-END weld junctions for the seamless-weld render. A weld = one
@@ -354,7 +354,29 @@ export function* roadNetSteps(inp) {
     wedgesOf: (r) => extra.get(r.id),
   });
   yield;
-  return { rows, regions, outlineCuts, bandCuts, stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+  const lotCurbs = lotCurbsOf(els, driveJunctions.filter((dj) => byId.has(dj.sideId)).map((dj) => ({ sideId: dj.sideId, ids: piecesOf(dj) })), mouths, parkTrims);
+  return { lotCurbs, rows, regions, outlineCuts, bandCuts, stallClips, turnClips: turnClipsOf(els, settings, stallClips), parkTrims, mouths, seams, memberIds: new Set(roads.map((r) => r.id)), decoDomains, junctionVerts: roadJunctionVerts, trims: roundabouts.trims, roundabouts: roundabouts.geoms };
+}
+/** Constraint #91 — the curb along the side of a car lot a road opens on, from the road's own curb to the lot's corner. The ROAD draws it (its colour, its weight, over its
+ *  pavement), so the curve and the lot's edge are one curb; the lot leaves that side to it. `rings` [{ sideId, width, ring }] world feet; `sides` Set of "lotId|axis|sign". */
+export function lotCurbsOf(els, drives, mouths, parkTrims) {
+  const rings = [], sides = new Set(), lots = new Map((els || []).map((e) => [e.id, e]));
+  for (const { sideId, ids } of drives) for (const id of ids) {
+    const el = lots.get(id), ms = mouths.get(id);
+    if (!el || el.type !== "parking" || el.points || !ms) continue;
+    const F = fieldFrame(el);
+    for (const { axis, sign, width } of curbEdgesOf(el, els)) {
+      const key = `${id}|${axis}|${sign}`, len = axis === "y" ? el.w : el.h, pcs = curbBandPieces(el, ms, axis, sign);
+      if (sides.has(key) || (pcs.length === 1 && pcs[0][0] === 0 && pcs[0][1] === len)) continue;
+      sides.add(key);
+      const near = sign > 0 ? (axis === "y" ? el.h : el.w) : -width, far = near + width;
+      for (const [a, b] of pcs) {
+        const ring = axis === "y" ? [{ x: a, y: near }, { x: b, y: near }, { x: b, y: far }, { x: a, y: far }] : [{ x: near, y: a }, { x: far, y: a }, { x: far, y: b }, { x: near, y: b }];
+        for (const r of ringMinusTrim(ring, parkTrims && parkTrims.get(id))) if (r.length >= 3) rings.push({ sideId, width, ring: r.map(F.toWorld) });
+      }
+    }
+  }
+  return { rings, sides };
 }
 /** Trailer id → Set of "band:k" stalls a truck turnaround on its court covers; the canvas draws no stripes for them (2026-12-29) and the counts already drop them. */
 export function turnClipsOf(els, settings, stallClips) {

@@ -1099,6 +1099,7 @@ function renderElPx(el, f2p, isSel, tool, settings, startMoveEl, onElDouble, nb,
   // drawn (their width scales, so a 12" curb visibly doubles a 6" one); the band's
   // stroke keeps it legible when the 0.5′ width is sub-pixel at low zoom.
   (nb ? nb.curbEdges : []).forEach((e, i) => {
+    if (roadNet && roadNet.lotCurbs && roadNet.lotCurbs.sides.has(`${el.id}|${e.axis}|${e.sign}`)) return;   // constraint #91 — the road that opens on this side draws its curb
     const cpx = e.width * ppf;
     const x = e.axis === "x" ? (e.sign > 0 ? tl.x + w : tl.x - cpx) : tl.x;
     const y = e.axis === "y" ? (e.sign > 0 ? tl.y + h : tl.y - cpx) : tl.y;

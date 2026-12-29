@@ -2,6 +2,7 @@
  * way round, a plain lot, a joined lot (loop drives), a lot traced by another road, and landings dragged along and past both corners. Real pipeline throughout. */
 import { describe, it, expect } from "vitest";
 import { roadShapesOf, MIN_ISLAND_FT } from "../src/workspaces/site-planner/lib/driveEntry.js";
+import { lotCurbsOf } from "../src/workspaces/site-planner/lib/roadNetBuild.js";
 import { roadNetInputs, roadNetSteps, driveSteps } from "../src/workspaces/site-planner/lib/roadNetBuild.js";
 import { rectFrame } from "../src/workspaces/site-planner/lib/parkingApproach.js";
 import { curbLinesOf, doubledCurb, turnDeg } from "../ui-audit/lib/junctionLineworkProbe.mjs";
@@ -141,5 +142,22 @@ describe("a road that turns in close to the lot stays where it was drawn", () =>
       for (const p of en.pts.slice(1)) expect(Math.min(...R.pts.slice(1).map((b, i) => seg(p, R.pts[i], b))), `${face} ${out} ${len} ${side}`).toBeLessThan(7 + slid);
     }
     expect(shaped).toBeGreaterThan(60);
+  });
+});
+
+describe("the lot's curb on from the road's own (constraint #91, lotCurbsOf)", () => {
+  const lot = { id: "p", type: "parking", cx: 0, cy: 0, w: 200, h: 120, rot: 0 };
+  const run = (el, ms, trims) => lotCurbsOf([el], [{ sideId: "r", ids: ["p"] }], new Map([["p", ms]]), trims || new Map());
+  it("covers the side the road opens on, each way from the opening to the lot's corner, just outside the lot", () => {
+    const { rings, sides } = run(lot, [{ a: { x: -100, y: -20 }, b: { x: -100, y: 20 } }]);
+    expect([...sides]).toEqual(["p|x|-1"]);
+    expect(rings.map((r) => [Math.min(...r.ring.map((p) => p.y)), Math.max(...r.ring.map((p) => p.y))])).toEqual([[-60, -20], [20, 60]]);
+    for (const r of rings) { expect(r.sideId).toBe("r"); expect(Math.max(...r.ring.map((p) => p.x))).toBeCloseTo(-100, 6); expect(Math.min(...r.ring.map((p) => p.x))).toBeCloseTo(-100.5, 6); }
+  });
+  it("turns with the lot, and leaves a lot no road opens on alone", () => {
+    const { rings } = run({ ...lot, rot: 90 }, [{ a: { x: -20, y: 100 }, b: { x: 20, y: 100 } }]);
+    expect(rings).toHaveLength(2);
+    for (const r of rings) expect(Math.max(...r.ring.map((p) => p.y))).toBeCloseTo(100.5, 6);
+    expect(run(lot, []).sides.size).toBe(0);
   });
 });

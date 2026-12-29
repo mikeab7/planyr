@@ -608,7 +608,7 @@ function roadTrimCompute(el, settings, roads, stripOf, rowOf, openings, entries)
   const plantedRaw = union(minus(union(islandCells), crossP), outsideP);
   const planted = minus(grow(grow(plantedRaw, -ISLAND_NOSE_FT), ISLAND_NOSE_FT), crossP);
   const pavedP = clean(minus(lotP, planted));
-  const islandsP = slim(clean(meet(lotP, planted)));
+  const islandsP = clean(slim(meet(lotP, planted)));
   const paved = pavedP.map(fromPath);
   const lines = [];
   for (const a of lay.aisles) { const yc = (a.y0 + a.y1) / 2; lines.push(...clipSegmentToRings({ x: 0, y: yc }, { x: w, y: yc }, paved)); }
@@ -1033,7 +1033,7 @@ function driveTrimOf({ lay, w, h, bufferPaths, openP, openRings, touched, along 
   const pavedHard = clean(minus(openP, planted));
   const caps = softCornerCaps(pavedHard.filter((q) => ClipperLib.Clipper.Orientation(q)).map(fromPath), (v, inward) => insideRings(inward, driveNear), LOOP_TURN_R + A / 2);
   const pavedP = caps.length ? clean(minus(pavedHard, caps)) : pavedHard;
-  const islandsP = slim(clean(meet(openP, caps.length ? union(planted, caps) : planted)));
+  const islandsP = clean(slim(meet(openP, caps.length ? union(planted, caps) : planted)));
   const paved = pavedP.map(fromPath), islands = islandsP.map(fromPath);
   const lotP = keepPiecesWith(clean(union(pavedP, islandsP)), kept);
   /* An aisle's centre line STOPS at the drive's NEAR EDGE (owner 2026-12-21: the dashed lines "intersect each other and go too far", then: the diagonal
