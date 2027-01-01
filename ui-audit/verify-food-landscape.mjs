@@ -2,7 +2,7 @@
 /* verify-food-landscape — B2046224 (×4): Food on a phone held SIDEWAYS. Owner: picking a restaurant opened the
  * bottom card, which covered most of the map, so the picked pin was hidden behind the "Search live for more
  * here" chip. Approved fix: in landscape the place card docks to the RIGHT as a panel, the header collapses to
- * one row, the pin is centred in the map BESIDE the card, the chip is centred there too, and so on.
+ * one row, the pin is centred in the map BESIDE the card, the chip is centred in the room left of the credit / help button pair (2026-12-31), and so on.
  *
  * ⛔ THE CHECKS ARE BEHAVIOURAL, NOT "does the new component exist". Every row asks what a person sees (is the
  * pin drawn, uncovered, centred in the part of the map the panel leaves; is the chip clear of it; does the card
@@ -22,7 +22,7 @@
  * Usage: build with the fixture env (ui-audit/lib/foodFixture.mjs), serve it, then
  *   node ui-audit/verify-food-landscape.mjs [baseUrl] [--shots=<dir>] [--only=<regex>]
  */
-import { listsLayoutProbe } from "./lib/foodListsKit.mjs";
+import { listsLayoutProbe, openListsMenu } from "./lib/foodListsKit.mjs";
 import { webkit, chromium, devices } from "playwright";
 import { mkdirSync } from "node:fs";
 import { assertMeasurable } from "./lib/tabTiming.mjs";
@@ -117,6 +117,8 @@ const probe = (page, sel) => page.evaluate(({ sel: sel0 }) => {
     docW: document.documentElement.scrollWidth,
   };
 }, { sel });
+// The chip's room: the visible map from its left edge to the credit button (the left half of the bottom-right pair).
+const chipRoomCx = (p) => { const credit = p.ctrls.find((c) => c.name === "attribution-toggle"); return credit ? (p.box.left + credit.left) / 2 : p.box.cx; };
 
 const inter = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const searchBox = (page) => page.locator('input[aria-label="Search restaurants"]').first();
@@ -152,7 +154,7 @@ function scorePicked(tag, p, sel, { landscape }) {
   if (p.chipVisible && p.chip && p.box) {
     check(t("'Search live' chip fully on screen and not over the card"), p.chip.left >= 0 && p.chip.right <= p.vw && p.chip.top >= 0 && p.chip.bottom <= p.vh && !(p.panel && inter(p.chip, p.panel)), `chip ${Math.round(p.chip.left)}–${Math.round(p.chip.right)} × ${Math.round(p.chip.top)}–${Math.round(p.chip.bottom)}`);
     check(t("chip text is not cut off"), p.chipWidthOk === true, `scrollWidth>clientWidth: ${p.chipWidthOk === false}`);
-    if (landscape) check(t("chip centred in the visible map"), Math.abs((p.chip.left + p.chip.right) / 2 - p.box.cx) <= 8, `chip centre ${Math.round((p.chip.left + p.chip.right) / 2)} vs visible centre ${Math.round(p.box.cx)}`);
+    if (landscape) check(t("chip centred in the visible map left of the corner buttons"), Math.abs((p.chip.left + p.chip.right) / 2 - chipRoomCx(p)) <= 8, `chip centre ${Math.round((p.chip.left + p.chip.right) / 2)} vs room centre ${Math.round(chipRoomCx(p))}`);
     check(t("chip clear of the pin"), !p.pin || !inter({ left: p.pin.x - 18, right: p.pin.x + 18, top: p.pin.y - 18, bottom: p.pin.y + 18 }, p.chip), "");
     check(t("chip not over any map control"), !p.ctrls.some((c) => inter(p.chip, c)), p.ctrls.filter((c) => inter(p.chip, c)).map((c) => c.name).join(","));
   } else if (!p.chipVisible) check(t("chip hidden (no room) — acceptable only if the pin is clear"), p.covered.length === 0, "");
@@ -180,7 +182,7 @@ async function landscapeFlow({ engine, browser, phoneName, label, insets }) {
     if (insets) { const r = await readSafeAreas(page); check(`${tag} — KNOWN ANSWER: injected safe-area insets read back`, r.left === insets.left && r.right === insets.right && r.bottom === insets.bottom, JSON.stringify(r)); }
     // 0. NEW-1 / B2088288 — a selected restaurant list must not break the sideways frame (lib/foodListsKit.mjs)
     await listsLayoutProbe(page, (name, ok, detail) => check(name, ok, detail), tag);
-    await page.locator('[data-testid="food-list-chip-all"]').tap(); await page.waitForTimeout(400);
+    await openListsMenu(page); await page.locator('[data-testid="food-list-chip-all"]').tap(); await page.waitForTimeout(400);
     // 1. pick
     await pick(page, "aburi", /aburi/i);
     let p = await probe(page, ABURI);
@@ -223,7 +225,7 @@ async function landscapeFlow({ engine, browser, phoneName, label, insets }) {
     await shot(page, `${slug}-3-closed`);
     check(`${tag} — closing the card gives the map the full width`, c.kind === null && c.host.width >= c.vw - 1, `panel ${c.kind}, map ${Math.round(c.host.width)} of ${c.vw}`);
     check(`${tag} — closing keeps the pin where it was`, c.pin && Math.hypot(c.pin.x - before.x, c.pin.y - before.y) <= 2, `moved ${c.pin ? Math.round(Math.hypot(c.pin.x - before.x, c.pin.y - before.y)) : "?"}`);
-    if (c.chipVisible && c.chip) check(`${tag} — with the card closed the chip is centred in the whole visible map`, Math.abs((c.chip.left + c.chip.right) / 2 - c.box.cx) <= 8, `chip ${Math.round((c.chip.left + c.chip.right) / 2)} vs ${Math.round(c.box.cx)}`);
+    if (c.chipVisible && c.chip) check(`${tag} — with the card closed the chip is centred in the visible map left of the corner buttons`, Math.abs((c.chip.left + c.chip.right) / 2 - chipRoomCx(c)) <= 8, `chip ${Math.round((c.chip.left + c.chip.right) / 2)} vs ${Math.round(chipRoomCx(c))}`);
     check(`${tag} — closing: help button is back at the corner`, !c.help || c.help.right >= c.vw - c.ins.right - 40, c.help ? `help right ${Math.round(c.help.right)} of ${c.vw}` : "hidden");
     // 5. keyboard up while sideways — search box, then a field in the card
     await searchBox(page).tap(); await page.waitForTimeout(700);

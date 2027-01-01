@@ -32,7 +32,7 @@ import { withVisitDate, matchingOpenDishWishlist } from "./lib/dishAggregates.js
 import { canReuseBrowse } from "./lib/browseReuse.js";
 import { searchOverpass } from "./lib/overpass.js";
 import { existingRestaurants, findExisting, canonicalIdentity } from "./lib/placeIdentity.js";
-import ListChips from "./components/ListChips.jsx";
+import ListsButton from "./components/ListsButton.jsx";
 import ListPanel from "./components/ListPanel.jsx";
 import AddToListControl from "./components/AddToListControl.jsx";
 import {
@@ -854,24 +854,24 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
           />
         )}
 
-        {/* NEW-1 / B2088288 — the list switcher + the selected list's card FLOAT on the map (never in the header, so
-            they cannot push the search field or the Map | List switch off screen, and add no header row). On a phone
-            they start under the basemap switch and clear the zoom stack; sideways they stay beside the docked card; on an upright
-            phone they step aside while a place card is open (the pin is centred in the thin strip of map above the sheet,
-            exactly where they would sit). The selected list and its emphasis stay. */}
-        {accountActive && view === "map" && !(narrow && !landscape && selected) && (
+        {/* B2088288 — the "Lists" button + the picked list's card FLOAT on the map (never in the header, so they cannot push
+            the search field or the Map | List switch off screen). The button shares the map's TOP control row on every
+            screen: right of the zoom stack, left of the basemap switch. Sideways the card stays beside the docked place
+            card; on an upright phone the list's card steps aside while a place card is open (the pin is centred in the thin
+            strip of map above the sheet, exactly where it would sit). The picked list and its emphasis stay. */}
+        {accountActive && view === "map" && (
           <div
             data-testid="food-lists-overlay"
             style={{
-              position: "absolute", zIndex: 520, pointerEvents: "none", display: "flex", flexDirection: "column", gap: 6,
-              top: narrow ? 50 : 10,
+              position: "absolute", zIndex: 520, pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6,
+              top: 10,
               left: landscape ? "calc(56px + env(safe-area-inset-left, 0px))" : 56,
               right: landscape ? (sidePanelPx ? sidePanelPx + 10 : "calc(10px + env(safe-area-inset-right, 0px))") : narrow ? 10 : (selected ? 350 : 10) + 190,
               maxHeight: "calc(100% - 70px)",
             }}
           >
-            <ListChips lists={lists} selectedId={selectedListId} onSelect={(id) => { setSelectedListId(id); setListMode("members"); setListError(null); setListCollapsed(true); }} onCreate={createAndSelect} style={{ pointerEvents: "auto" }} />
-            {selectedList && (
+            <ListsButton lists={lists} selectedId={selectedListId} onSelect={(id) => { setSelectedListId(id); setListMode("members"); setListError(null); setListCollapsed(true); }} onCreate={createAndSelect} style={{ pointerEvents: "auto" }} />
+            {selectedList && !(narrow && !landscape && selected) && (
               <ListPanel
                 list={selectedList} lists={lists} members={members} pickerRows={pickerRows}
                 mode={listMode} onMode={setListMode} filter={listFilter} onFilter={setListFilter}
@@ -879,7 +879,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
                 onRename={renameListTo} onRecolor={recolorList} onDelete={removeList}
                 onRemoveMember={(m) => removeItemRow(m.item)} onAddRow={(r) => addIdentToList(selectedList.id, r.ident, r)}
                 onToggleWant={toggleWantFor} onOpenMember={openMember} error={listError}
-                style={{ pointerEvents: "auto", maxWidth: 360 }}
+                style={{ pointerEvents: "auto", width: "100%", boxSizing: "border-box", maxWidth: 360 }}
               />
             )}
           </div>
