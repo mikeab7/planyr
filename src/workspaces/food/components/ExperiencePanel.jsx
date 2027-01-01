@@ -368,7 +368,7 @@ export default function ExperiencePanel({
   onCreate, onUpdate, onDelete, onSetStatus, onMove,
   onAddPhotos, onUpdatePhoto, onDeletePhoto, onMakeFirstPhoto, photoBusy = false,
   pending = false, error = null, notice = null, kindSwitch = null,
-  onSheetHeightChange, onSideWidthChange, tucked = false,
+  onSheetHeightChange, onSideWidthChange, tucked = false, tripControl = null,
 }) {
   const narrowPhone = useIsMobile();
   const landscape = useLandscapePhone();
@@ -428,6 +428,7 @@ export default function ExperiencePanel({
         <div ref={peekRef}>
           <PhotoStrip exp={exp} photos={photos} urls={urls} onAddPhotos={onAddPhotos} busy={photoBusy} />
           <CardHeader exp={exp} onClose={onClose} onStep={onStep} canStep={canStep && !editing} />
+          {!editing && tripControl}
         </div>
         {notice && <div role="status" data-testid="food-exp-notice" style={{ margin: `${GROUP_STEP - 4}px ${COLUMN_X}px 0`, ...FOOD_TYPE.caption, fontWeight: 700, color: "var(--success-text)" }}>{notice}</div>}
         {alert}

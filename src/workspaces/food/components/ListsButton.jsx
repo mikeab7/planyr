@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { noAutofill } from "../lib/noAutofill.js";
 import { dismissKeyboard, useCoarsePointer } from "../../../shared/ui/coarsePointer.js";
 import { validateListName } from "../lib/foodLists.js";
+import { validatePlanName } from "../lib/tripPlans.js";
 import AnchoredMenu from "../../../shared/ui/AnchoredMenu.jsx";
 import { Button, MenuItem, SIZE, Switch } from "../../../shared/ui/controls.jsx";
 import { FOOD_TYPE } from "../lib/foodType.js";
@@ -35,9 +36,9 @@ function ListRow({ on, color, label, rowStyle, ...rest }) {
   );
 }
 
-export default function ListsButton({ lists, selectedId, onSelect, onCreate, style, show = null, onShow, experienceCount = 0 }) {
+export default function ListsButton({ lists, selectedId, onSelect, onCreate, style, show = null, onShow, experienceCount = 0, plans = null, openPlanId = "", onOpenPlan, onCreatePlan }) {
   const [open, setOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(false); // false | "list" | "trip": which inline name field is open (one at a time)
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState(null);
   const anchorRef = useRef(null);
@@ -50,56 +51,74 @@ export default function ListsButton({ lists, selectedId, onSelect, onCreate, sty
   const close = () => { setOpen(false); cancel(); };
   const submit = async () => {
     if (savingRef.current) return;
-    const v = validateListName(draft, lists);
+    const trip = creating === "trip";
+    const v = trip ? validatePlanName(draft, plans || []) : validateListName(draft, lists);
     if (!v.ok) { setErr(v.message); return; }
     savingRef.current = true;
     try {
-      const res = await onCreate(v.name);
+      const res = await (trip ? onCreatePlan : onCreate)(v.name);
       if (res && res.ok === false) { setErr(res.message); return; }
       close();
     } finally { savingRef.current = false; }
   };
   const pick = (id) => { onSelect(id); close(); };
   const current = lists.find((l) => l.id === selectedId) || null;
+  const plan = (plans || []).find((p) => p.id === openPlanId) || null;
+  const pickPlan = (id) => { onOpenPlan?.(id); close(); };
   const rowStyle = { display: "flex", alignItems: "center", gap: 8, minHeight: coarse ? CONTROL_H.touch : SIZE.md.height };
+
+  // The inline name field's shared behaviour (a list's and a trip's are the same field under two labels).
+  const nameProps = {
+    ref: inputRef, value: draft, enterKeyHint: "done",
+    onChange: (e) => { setDraft(e.target.value); setErr(null); },
+    onKeyDown: (e) => {
+      if (e.key === "Enter") { if (draft.trim()) dismissKeyboard(); submit(); }
+      else if (e.key === "Escape") { e.stopPropagation(); cancel(); anchorRef.current?.focus(); } // leaves the name field; a second Escape closes the menu
+    },
+    onBlur: () => { if (!draft.trim()) cancel(); },
+    style: {
+      width: "100%", boxSizing: "border-box", height: rowStyle.minHeight, padding: SIZE.md.padding, borderRadius: RADIUS.md,
+      border: "1px solid var(--border-default)", background: "var(--surface-page)", color: "var(--text-primary)", font: "inherit", ...IOS_NO_ZOOM,
+    },
+  };
 
   return (
     <>
       <Button
-        ref={anchorRef} variant="ghost" active={!!current} accent="var(--accent-food)" onAccent="var(--on-accent-food)"
+        ref={anchorRef} variant="ghost" active={!!current || !!plan} accent="var(--accent-food)" onAccent="var(--on-accent-food)"
         className="tap-target" data-testid="food-lists-button" aria-haspopup="menu" aria-expanded={open}
-        aria-label={current ? `Lists, showing ${current.name}` : "Lists"} title={current ? `Showing ${current.name}` : "Your restaurant lists"}
+        aria-label={current ? `Lists, showing ${current.name}` : plan ? `Lists, planning ${plan.name}` : "Lists"} title={current ? `Showing ${current.name}` : plan ? `Planning ${plan.name}` : "Your restaurant lists and trip plans"}
         onClick={() => (open ? close() : setOpen(true))}
         style={{ flex: "none", height: SIZE.md.height, padding: SIZE.md.padding, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6, ...style }}
       >
         Lists <span aria-hidden="true">▾</span>
       </Button>
       <AnchoredMenu open={open} onClose={close} anchorRef={anchorRef} placement="below-left" width={230} gap={6}>
-        <div role="menu" aria-label="Restaurant lists" data-testid="food-lists-menu">
-          <ListRow on={!current} label="All places" rowStyle={rowStyle} onClick={() => pick("")} data-testid="food-list-chip-all" />
+        <div role="menu" aria-label="Lists and trip plans" data-testid="food-lists-menu">
+          <ListRow on={!current && !plan} label="All places" rowStyle={rowStyle} onClick={() => pick("")} data-testid="food-list-chip-all" />
           {lists.map((l) => (
             <ListRow key={l.id} on={selectedId === l.id} color={l.color} label={l.name} rowStyle={rowStyle} onClick={() => pick(l.id)} data-testid="food-list-chip" data-list-id={l.id} />
           ))}
           <div style={{ borderTop: "1px solid var(--border-default)", marginTop: 4, paddingTop: 4 }}>
-            {creating ? (
-              <input
-                ref={inputRef} value={draft} data-testid="food-list-new-input" aria-label="New list label" placeholder="e.g. Lunch spots"
-                onChange={(e) => { setDraft(e.target.value); setErr(null); }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") { if (draft.trim()) dismissKeyboard(); submit(); }
-                  else if (e.key === "Escape") { e.stopPropagation(); cancel(); anchorRef.current?.focus(); } // leaves the name field; a second Escape closes the menu
-                }}
-                onBlur={() => { if (!draft.trim()) cancel(); }}
-                {...noAutofill("list-label")} enterKeyHint="done"
-                style={{
-                  width: "100%", boxSizing: "border-box", height: rowStyle.minHeight, padding: SIZE.md.padding, borderRadius: RADIUS.md,
-                  border: "1px solid var(--border-default)", background: "var(--surface-page)", color: "var(--text-primary)", font: "inherit", ...IOS_NO_ZOOM,
-                }}
-              />
-            ) : (
-              <MenuItem role="menuitem" onClick={() => setCreating(true)} data-testid="food-list-new" style={rowStyle}>
+            {creating === "list" ? <input {...nameProps} data-testid="food-list-new-input" aria-label="New list label" placeholder="e.g. Lunch spots" {...noAutofill("list-label")} /> : (
+              <MenuItem role="menuitem" onClick={() => { setDraft(""); setErr(null); setCreating("list"); }} data-testid="food-list-new" style={rowStyle}>
                 <span aria-hidden="true" style={{ width: 10, flex: "none", textAlign: "center" }}>+</span>New list
               </MenuItem>
+            )}
+            {/* TRIP PLANS (2027-01-01): start one, or pick one up again. Opening a plan hides the trip ideas HE switched off for it,
+                for as long as it is open; "All places" above (or Done on the plan's card) puts everything back. */}
+            {plans && (
+              <div data-testid="food-trips-menu" style={{ borderTop: "1px solid var(--border-default)", marginTop: 4, paddingTop: 4 }}>
+                <div style={{ ...FOOD_TYPE.label, padding: "6px 10px 2px" }}>Trip plans</div>
+                {plans.map((p) => (
+                  <ListRow key={p.id} on={openPlanId === p.id} label={p.name} rowStyle={rowStyle} onClick={() => pickPlan(p.id)} data-testid="food-trip-chip" data-plan-id={p.id} />
+                ))}
+                {creating === "trip" ? <input {...nameProps} data-testid="food-trip-new-input" aria-label="New trip label" placeholder="e.g. Utah in April" {...noAutofill("trip-label")} /> : (
+                  <MenuItem role="menuitem" onClick={() => { setDraft(""); setErr(null); setCreating("trip"); }} data-testid="food-trip-new" style={rowStyle}>
+                    <span aria-hidden="true" style={{ width: 10, flex: "none", textAlign: "center" }}>+</span>Plan a trip
+                  </MenuItem>
+                )}
+              </div>
             )}
             {/* What the map draws (2027-01-01): restaurants and experiences are switched on and off here, never by a second button on the map. */}
             {show && experienceCount > 0 && (

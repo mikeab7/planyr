@@ -1106,7 +1106,7 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
     const list = src("components/VisitList.jsx");
     expect(list).not.toMatch(/useState\(""\)/); // the old local `const [query, setQuery] = useState("")` is gone
     expect(list).not.toMatch(/type="search"/); // no input element left in this file
-    expect(list).toMatch(/function VisitList\(\{ visits, query, onSelect, selectedKey, experiences = null, onSelectExperience \}\)/); // + his experiences (2027-01-01)
+    expect(list).toMatch(/function VisitList\(\{ visits, query, onSelect, selectedKey, experiences = null, onSelectExperience, hiddenExperienceIds = null, planName = null \}\)/); // + his experiences, and what the open trip plan hides (2027-01-01)
   });
 });
 

@@ -14,7 +14,7 @@ import { chipBox } from "../lib/chipStyle.js";
 import { validateListName } from "../lib/foodLists.js";
 import { Swatch, IOS_NO_ZOOM, PANEL_SHADOW } from "./ListsButton.jsx";
 
-export default function AddToListControl({ lists, onListIds, onToggle, onCreate, disabled, variant = "row" }) {
+export default function AddToListControl({ lists, onListIds, onToggle, onCreate, disabled, variant = "row", pillStyle = null }) {
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState("");
@@ -38,7 +38,7 @@ export default function AddToListControl({ lists, onListIds, onToggle, onCreate,
           style={{
             ...chipBox(28, 10), flex: "none", gap: 4, margin: "0 0 0 auto", // NEW-3: the same centred chip box as the score pills beside it; no vertical margin, or the row grows past its chips and doubles the gaps around it
             borderRadius: RADIUS.pill, border: "1px solid var(--border-default)", background: open ? "var(--chrome-muted)" : "transparent",
-            color: "var(--text-primary)", font: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1,
+            color: "var(--text-primary)", font: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1, ...pillStyle,
           }}>
           <span aria-hidden="true">{names.length ? "✓" : "+"}</span> List{names.length > 1 ? `s · ${names.length}` : ""}
         </button>

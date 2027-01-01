@@ -63,7 +63,7 @@ function rowKey(v) {
 }
 
 /* His experiences in the List view: every one, INCLUDING the ones he passed on (those are off the map, so this is where they are found). */
-function ExperienceRows({ experiences, query, onSelect, selectedKey }) {
+function ExperienceRows({ experiences, query, onSelect, selectedKey, hiddenIds = null, planName = null }) {
   const rows = listOrder(experiences.filter((e) => experienceMatches(query, e)));
   if (!rows.length) return <div style={{ color: "var(--text-tertiary)", ...FOOD_TYPE.body, padding: "24px 4px" }}>{experiences.length ? "No experiences match that search." : "No experiences yet. On the map, press Pin, tap the spot, and choose Experience."}</div>;
   return (
@@ -80,6 +80,7 @@ function ExperienceRows({ experiences, query, onSelect, selectedKey }) {
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: "block", ...FOOD_TYPE.body, fontWeight: 600, overflowWrap: "anywhere" }}>{e.name}</span>
               <span style={{ display: "block", ...FOOD_TYPE.caption, color: "var(--text-secondary)" }}>{[subline(e), factsLine(e)].filter(Boolean).join(" · ")}</span>
+              {hiddenIds?.has(e.id) && <span data-testid="food-experience-row-hidden" style={{ display: "block", ...FOOD_TYPE.caption, color: "var(--text-secondary)", fontStyle: "italic" }}>Hidden on the map while you plan {planName}</span>}
             </span>
             <span style={{ flex: "none", ...FOOD_TYPE.caption, fontWeight: 700, color: e.status === "pass" ? "var(--text-secondary)" : "var(--accent-experience-text)" }}>{statusOf(e.status).label}</span>
           </button>
@@ -89,7 +90,7 @@ function ExperienceRows({ experiences, query, onSelect, selectedKey }) {
   );
 }
 
-export default function VisitList({ visits, query, onSelect, selectedKey, experiences = null, onSelectExperience }) {
+export default function VisitList({ visits, query, onSelect, selectedKey, experiences = null, onSelectExperience, hiddenExperienceIds = null, planName = null }) {
   const [showing, setShowing] = useState("food"); // "food" | "experiences"
   const [sortKey, setSortKey] = useState("date");
   // "Want to try" shortlist filter (B669312) — same chip visual as the sort row, but a FILTER
@@ -114,7 +115,7 @@ export default function VisitList({ visits, query, onSelect, selectedKey, experi
         </div>
       )}
       {showing === "experiences" && experiences?.length > 0 ? (
-        <ExperienceRows experiences={experiences} query={query} onSelect={onSelectExperience} selectedKey={selectedKey} />
+        <ExperienceRows experiences={experiences} query={query} onSelect={onSelectExperience} selectedKey={selectedKey} hiddenIds={hiddenExperienceIds} planName={planName} />
       ) : (<>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
         <div style={{ display: "flex", gap: 4 }}>

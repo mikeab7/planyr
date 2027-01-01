@@ -71,7 +71,7 @@ export default function SearchBox({
   query, onQueryChange, view, loggedIds, wishlistIds, existing, bounds,
   searchSnapshot, onSelectPlace, onSelectManualPin, onFlyTo,
   onRequestLiveSearch, overpassPlaces, onStartDropPinFor, onMatches, onFrameMatches, onListOpenChange,
-  experiences = null, onSelectExperience,
+  experiences = null, onSelectExperience, hiddenExperienceIds = null,
 }) {
   const [snapshotResults, setSnapshotResults] = useState([]);
   const [answeredFor, setAnsweredFor] = useState(""); // the (trimmed) query `snapshotResults` answers
@@ -167,8 +167,13 @@ export default function SearchBox({
   });
   // His own EXPERIENCES that line up lead the list (they are his, and there are few): a trail or a trip is found by the same box.
   const expRows = view === "map" && trimmed.length >= MIN_QUERY_LEN && experiences?.length ? experienceSearchRows(trimmed, experiences) : [];
-  const matches = [...expRows, ...narrowMatches(trimmed, rankByProximity(trimmed, merged, bounds))]; // all of them: what the map draws
-  const results = matches.slice(0, SHOWN_CAP);
+  // A trip plan can hide some experiences from the map. They are still FOUND here (tagged "Hidden in plan", after the shown ones)
+  // so nothing seems lost, but they are not part of what the map draws or frames: the map never zooms to a pin that is not there.
+  const expHidden = hiddenExperienceIds?.size ? expRows.filter((r) => hiddenExperienceIds.has(r.id)).map((r) => ({ ...r, hiddenInPlan: true })) : [];
+  const expShown = expHidden.length ? expRows.filter((r) => !hiddenExperienceIds.has(r.id)) : expRows;
+  const foodMatches = narrowMatches(trimmed, rankByProximity(trimmed, merged, bounds));
+  const matches = [...expShown, ...foodMatches]; // all of them: what the map draws
+  const results = [...expShown, ...expHidden, ...foodMatches].slice(0, SHOWN_CAP);
 
   const settled = !loading && !failed && trimmed.length >= MIN_QUERY_LEN;
 
@@ -333,6 +338,14 @@ export default function SearchBox({
                   </span>
                 )}
               </span>
+              {p.hiddenInPlan && (
+                <span data-chip="" data-testid="food-search-hidden-tag" style={{
+                  ...chipBox(18, 6), flex: "0 0 auto", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em",
+                  color: "var(--text-secondary)", border: "1px solid var(--border-default)", borderRadius: RADIUS.sm,
+                }}>
+                  Hidden in plan
+                </span>
+              )}
               {p.kind === "experience" && (
                 <span data-chip="" style={{
                   ...chipBox(18, 6), flex: "0 0 auto", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em",

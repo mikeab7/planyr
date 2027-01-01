@@ -37,14 +37,16 @@ function authSession() {
  *  so every other harness's counts are unchanged. */
 export const ABURI_ID = "fx-aburi";
 // Experiences (2027-01-01): three of his places near the fixture's start, with 3 / 1 / 0 photos, one of each status on the map.
-export const EXP_IDS = { zion: "00000000-0000-4000-8000-0000000e0001", bend: "00000000-0000-4000-8000-0000000e0002", trail: "00000000-0000-4000-8000-0000000e0003", passed: "00000000-0000-4000-8000-0000000e0004" };
-function makeExperiences() {
+export const EXP_IDS = { zion: "00000000-0000-4000-8000-0000000e0001", bend: "00000000-0000-4000-8000-0000000e0002", trail: "00000000-0000-4000-8000-0000000e0003", passed: "00000000-0000-4000-8000-0000000e0004", moab: "00000000-0000-4000-8000-0000000e0005", banff: "00000000-0000-4000-8000-0000000e0006" };
+function makeExperiences(withTrips = false) {
   const e = (id, name, kind, status, lat, lon, extra = {}) => ({ id, user_id: FIXTURE_UID, name, kind, status, lat, lon, region: "Texas", summary: null, best_time: null, cost_note: null, details: null, things_to_do: [], notes: null, source: null, created_at: "2026-12-30T12:00:00Z", updated_at: "2026-12-30T12:00:00Z", ...extra });
   const experiences = [
     e(EXP_IDS.zion, "Zion Canyon Overlook", "hike", "idea", START.lat + 0.03, START.lon - 0.05, { region: "Utah", summary: "Red walls a half mile high, with a river at the bottom.", best_time: "Late April", cost_note: "About $2,400 for two", things_to_do: ["Canyon Overlook: 1 mi", "E-bike the canyon road"], details: "The catch: shuttle lines by ten." }),
     e(EXP_IDS.bend, "Big Bend Jeep Loop", "jeep", "going", START.lat - 0.03, START.lon + 0.04),
     e(EXP_IDS.trail, "Buffalo Bayou Ride", "bike", "been", START.lat + 0.012, START.lon + 0.02),
     e(EXP_IDS.passed, "Crowded Boardwalk", "view", "pass", START.lat - 0.01, START.lon - 0.02),
+    // `trips: true` (verify-food-trip-plans): two whole-trip ideas, the kind "Plan this trip" hides from one another.
+    ...(withTrips ? [e(EXP_IDS.moab, "Moab", "trip", "idea", START.lat + 0.05, START.lon + 0.06, { region: "Utah" }), e(EXP_IDS.banff, "Banff", "trip", "idea", START.lat - 0.05, START.lon - 0.06, { region: "Alberta" })] : []),
   ];
   const ph = (n, expId, position, caption, credit) => ({ id: `00000000-0000-4000-8000-0000000f000${n}`, user_id: FIXTURE_UID, experience_id: expId, storage_path: `${FIXTURE_UID}/${expId}/fx-${n}.jpg`, caption, credit, position, width: 1600, height: 900, created_at: `2026-12-30T12:0${n}:00Z` });
   const experiencePhotos = [
@@ -60,7 +62,7 @@ function fixturePhotoSvg(path) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="${FX_COLORS[n % FX_COLORS.length]}"/><circle cx="1250" cy="240" r="110" fill="#fff" fill-opacity=".55"/><path d="M0 900 L420 380 L760 700 L1080 300 L1600 900Z" fill="#000" fill-opacity=".3"/><text x="60" y="130" font-family="sans-serif" font-size="84" font-weight="700" fill="#fff">${label}</text></svg>`;
 }
 
-export function makeFixture({ variant = "plain", aburi = false, dishes = false, experiences: withExperiences = false } = {}) {
+export function makeFixture({ variant = "plain", aburi = false, dishes = false, experiences: withExperiences = false, trips: withTrips = false } = {}) {
   const manualName = variant === "case" ? "dao'n" : variant === "curly" ? "DAO’N" : "DAO'N";
   const places = [
     { id: "fx-daon", name: "DAO'N", lat: DAON_AT.lat + 0.00035, lon: DAON_AT.lon, category: "restaurant", cuisine: "asian", address: "1 Fixture Way, Houston, TX 77077", brand: null, source: "fixture", source_licence: "x", metro: "houston", confidence: 0.95 },
@@ -97,8 +99,8 @@ export function makeFixture({ variant = "plain", aburi = false, dishes = false, 
     dishRows.push(d(1, "Aburi Salmon Nigiri", "9.5", "yes", "ask for the extra torch"), d(2, "Miso Soup", "7", "yes"), d(3, "Edamame", "8", null), d(4, "Udon", "4.5", "no"));
   }
   // lists / listItems / wishlist (NEW-1 / B2088288): in-memory, stateful, so a harness can drive the real list UI.
-  const exp = withExperiences ? makeExperiences() : { experiences: [], experiencePhotos: [] };
-  return { places, visits, dishes: dishRows, writes: [], manualName, lists: [], listItems: [], wishlist: [], ...exp, files: {} };
+  const exp = withExperiences ? makeExperiences(withTrips) : { experiences: [], experiencePhotos: [] };
+  return { places, visits, dishes: dishRows, writes: [], manualName, lists: [], listItems: [], wishlist: [], tripPlans: [], tripPlanItems: [], ...exp, files: {} };
 }
 
 export async function installFixture(page, state, { e2e = true } = {}) {
@@ -174,6 +176,43 @@ export async function installFixture(page, state, { e2e = true } = {}) {
       if (req.method() === "DELETE") {
         state[key] = state[key].filter((r) => r.id !== idEq);
         if (key === "experiences") state.experiencePhotos = (state.experiencePhotos || []).filter((p) => p.experience_id !== idEq); // ON DELETE CASCADE
+        if (key === "experiences") state.tripPlanItems = (state.tripPlanItems || []).filter((i) => i.experience_id !== idEq); // ON DELETE CASCADE
+        return json([]);
+      }
+    }
+    // Trip plans (db/food_trip_plans.sql): stateful; unique plan name, one row per (plan, thing), cascade from the plan and from an experience.
+    const TRIP_TABLES = { "/rest/v1/food_trip_plans": "tripPlans", "/rest/v1/food_trip_plan_items": "tripPlanItems" };
+    if (TRIP_TABLES[path]) {
+      const key = TRIP_TABLES[path];
+      state[key] = state[key] || [];
+      const f = u.searchParams.get("id") || "";
+      const ids = f.startsWith("in.") ? f.slice(4, -1).split(",").map((x) => x.replace(/"/g, "")) : [f.replace(/^eq\./, "")];
+      if (req.method() === "GET") return json(state[key]);
+      const body = req.postData() ? JSON.parse(req.postData()) : {};
+      state.writes.push({ method: req.method(), table: path.split("/").pop(), ids, body });
+      if (state.failTripWrites) return json({ code: "42501", message: "fixture: write refused" }, 403);
+      const now = new Date().toISOString();
+      const mint = () => `00000000-0000-4000-9200-${String(Date.now() % 1e9).padStart(9, "0")}${String((state._seq = (state._seq || 0) + 1)).padStart(3, "0")}`;
+      if (req.method() === "POST") {
+        if (key === "tripPlans") {
+          if (state.tripPlans.some((p) => p.name.trim().toLowerCase() === String(body.name).trim().toLowerCase())) return json({ code: "23505", message: 'duplicate key value violates unique constraint "food_trip_plans_user_name_uidx"' }, 409);
+          const row = { id: mint(), created_at: now, updated_at: now, ...body };
+          state.tripPlans = [...state.tripPlans, row];
+          return json(row, 201);
+        }
+        const rows = (Array.isArray(body) ? body : [body]).map((r) => ({ id: mint(), created_at: now, experience_id: null, place_id: null, custom_name: null, custom_lat: null, custom_lon: null, ...r }));
+        const same = (a, b) => a.plan_id === b.plan_id && a.experience_id === b.experience_id && a.place_id === b.place_id && a.custom_name === b.custom_name;
+        if (rows.some((r) => state.tripPlanItems.some((x) => same(x, r)))) return json({ code: "23505", message: "duplicate key value violates unique constraint" }, 409);
+        state.tripPlanItems = [...state.tripPlanItems, ...rows];
+        return json(rows, 201);
+      }
+      if (req.method() === "PATCH") {
+        state[key] = state[key].map((r) => (ids.includes(r.id) ? { ...r, ...body, updated_at: now } : r));
+        return json(state[key].find((r) => ids.includes(r.id)) || null);
+      }
+      if (req.method() === "DELETE") {
+        state[key] = state[key].filter((r) => !ids.includes(r.id));
+        if (key === "tripPlans") state.tripPlanItems = (state.tripPlanItems || []).filter((i) => !ids.includes(i.plan_id)); // cascade
         return json([]);
       }
     }

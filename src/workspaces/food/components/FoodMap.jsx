@@ -88,9 +88,9 @@ import { createFoodMapProbe } from "../lib/foodMapProbe.js";
 import {
   COLORS, PIN_SOURCE, PIN_LAYER, TAPPABLE_KINDS, EMPTY_PINS, SELECTED_ACCENT, pinLayerSpecs, createPinBuilder, resolveTap,
 } from "../lib/foodPins.js";
-import { experienceMatches } from "../lib/experiences.js";
+import { experienceMatches, EXPERIENCE_COLOR } from "../lib/experiences.js";
 import {
-  EXP_SOURCE, EXP_LAYER, EXP_RING_IMAGE, experienceLayerSpec, buildExperiencePins, pinImageList, drawPinImage, drawRingImage,
+  EXP_SOURCE, EXP_LAYER, EXP_RING_IMAGE, EXP_MARK_IMAGE, experienceLayerSpec, buildExperiencePins, pinImageList, drawPinImage, drawRingImage, drawMarkImage,
 } from "../lib/experiencePins.js";
 
 
@@ -279,7 +279,7 @@ export default function FoodMap({
   searchMatches = null, frameTarget = null, viewBounds = null,
   // Experiences (2027-01-01): his trips / trails / rides, drawn as SQUARE symbol pins above the food dots. `showFood` false hides
   // every restaurant pin (the Lists menu's "Restaurants" switch); the place whose card is open always stays.
-  experiences = null, onSelectExperience, showFood = true,
+  experiences = null, onSelectExperience, showFood = true, markedExperienceKeys = null,
 }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
@@ -488,6 +488,7 @@ export default function FoodMap({
           const ratio = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1)));
           for (const im of pinImageList()) map.addImage(im.id, drawPinImage(document, { kind: im.kind, status: im.status, ratio }), { pixelRatio: ratio });
           map.addImage(EXP_RING_IMAGE, drawRingImage(document, { accent: SELECTED_ACCENT, ratio }), { pixelRatio: ratio });
+          map.addImage(EXP_MARK_IMAGE, drawMarkImage(document, { color: EXPERIENCE_COLOR, ratio }), { pixelRatio: ratio });
           map.addSource(EXP_SOURCE, { type: "geojson", data: EMPTY_PINS });
           map.addLayer(experienceLayerSpec());
         } catch (err) { console.error("FoodMap: the experience pins could not be set up", err); }
@@ -810,7 +811,7 @@ export default function FoodMap({
     const src = map.getSource(EXP_SOURCE);
     if (!src) return;
     const query = searchMatches?.query || "";
-    const out = buildExperiencePins(experiences || [], { selectedKey, shown: (e) => !query || experienceMatches(query, e) });
+    const out = buildExperiencePins(experiences || [], { selectedKey, shown: (e) => !query || experienceMatches(query, e), marked: markedExperienceKeys });
     expIndexRef.current = out.index;
     src.setData(out.data);
     const host = hostRef.current;
@@ -822,8 +823,12 @@ export default function FoodMap({
         host.dataset.selectedLon = out.selectedPos ? String(out.selectedPos[1]) : "";
       }
     }
-    if (host) host.dataset.experienceCount = String(out.index.length);
-  }, [experiences, selectedKey, searchMatches, mapReady]);
+    if (host) {
+      host.dataset.experienceCount = String(out.index.length);
+      host.dataset.experienceIds = out.index.map((x) => x.id).join(" ");
+      host.dataset.tripMarked = markedExperienceKeys ? out.index.map((x) => `exp:${x.id}`).filter((k) => markedExperienceKeys.has(k)).join(" ") : "";
+    }
+  }, [experiences, selectedKey, searchMatches, mapReady, markedExperienceKeys]);
 
   const showCappedNotice = showFood && !searchMatches && !tooSmall && placesCapped;
   const matchRows = searchMatches?.rows || [];
