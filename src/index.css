@@ -183,6 +183,7 @@
      white-on-fill clears AA at 5.47:1 and the fill itself clears the dark chrome's 3:1
      underline floor at 3.18:1. */
   --accent-food:          #BE3B22;
+  --accent-experience:    #6A3FB5;   /* violet: experiences on the Food map (square pins, status buttons), set apart from Food's chili red */
   /* Model: a mid blue, distinct from every other module hue. Computed, not eyeballed, and
      checked against BOTH chrome shades because the fill has to clear the white-on-fill AA
      floor (4.78:1) AND the dark-chrome underline floor (3.0) at once — a first pick,
@@ -200,6 +201,7 @@
   --on-accent-library:    #FFFFFF;
   --on-accent-notes:      #FFFFFF;
   --on-accent-food:       #FFFFFF;
+  --on-accent-experience: #FFFFFF;
   --on-accent-model:      #FFFFFF;
   --accent-site-text:     #0F6E56;
   --accent-schedule-text: #534AB7;
@@ -207,6 +209,7 @@
   --accent-library-text:  #0C677E;
   --accent-notes-text:    #8C2F69;
   --accent-food-text:     #9E3019;
+  --accent-experience-text: #5B35A0;
   --accent-model-text:    #1A4D8F;
 
   /* Semantic TEXT colors (success / danger / info) — theme-aware so a colored label
@@ -436,6 +439,7 @@
   --accent-library-text:  #5AC4DB;   /* light cyan on dark chrome (fill + on-accent inherit from light) */
   --accent-notes-text:    #F0A6D2;   /* light pink on dark chrome (fill + on-accent inherit from light) */
   --accent-food-text:     #F0906F;   /* light salmon on dark chrome (fill + on-accent inherit from light) */
+  --accent-experience-text: #C4ABF5; /* light violet on dark chrome (fill + on-accent inherit from light) */
   --accent-model-text:    #8FB3EC;   /* light blue on dark chrome (fill + on-accent inherit from light) */
   /* Higher alpha than the light theme's — a translucent wash needs more opacity to read at the
      same PERCEIVED intensity against a near-black surface. */
@@ -621,6 +625,8 @@ button:disabled[aria-busy="true"], [aria-disabled="true"][aria-busy="true"] { cu
 input[type="checkbox"]:enabled, input[type="radio"]:enabled, input[type="range"]:enabled, select:enabled, input[type="color"]:enabled, input[type="file"]:enabled { cursor: pointer; }
 input[type="range"]:enabled:active { cursor: grabbing; }
 /* Food: Drop-a-pin is armed — crosshair over the map and the pins on it (the armed mode owns the cursor). */
+.food-search-input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; } /* the box draws its own ✕ (iPhone never showed the browser's) */
+.food-search-clear { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; }
 .food-pin-mode, .food-pin-mode * { cursor: crosshair !important; }
 /* Menu items express "disabled" through a muted TEXT TOKEN (set inline), never a fade — the
    house rule forbids opacity-as-hierarchy (B925). Reset the global disabled fade for menu rows

@@ -19,7 +19,7 @@
  * import affordance here is a pointer, not a drop zone.
  */
 import { useEffect, useState } from "react";
-import { listPins, removePin, subscribePins, pinnedFolderLabel } from "../../../shared/pins/pinStore.js";
+import { listPins, removePin, subscribePins, applyPendingPins, pinnedFolderLabel } from "../../../shared/pins/pinStore.js";
 import { listFolders } from "../lib/folders.js";
 import { listRecents } from "../../../shared/recents/recentDocs.js";
 import { listReviews, listDeletedReviews } from "../../doc-review/lib/reviewStore.js";
@@ -179,7 +179,8 @@ export default function LibraryHome({ uid = null, active = true, onOpenFile, onO
   useEffect(() => {
     if (!active) return; // keep-alive: reload pins/recents/names each time Home comes back on screen
     let live = true;
-    const load = async () => {
+    const load = async (op) => {
+      if (op) { if (live) setPins((cur) => applyPendingPins(cur, [op])); return; } // a click: show it now
       // A cloud read failure REJECTS (distinct from an empty account) — keep the currently
       // shown pins/recents rather than blanking the Pinned section on a transient blip.
       try {
@@ -274,9 +275,9 @@ export default function LibraryHome({ uid = null, active = true, onOpenFile, onO
   // (deleted docs — and now dead-project docs — age out silently here — unlike pins, recents
   // are transient, not user-curated).
   const recentCards = recents.map((r) => ({ ...r, doc: byId.get(r.id) }))
-    .filter((r) => r.doc && !projectIsDead(docProject(r.doc, r.projectId)))
+    .filter((r) => r.doc && !trash.gone.has(r.id) && !projectIsDead(docProject(r.doc, r.projectId)))
     .slice(0, 10);
-  const unfiled = unfiledRows(reviews);
+  const unfiled = unfiledRows(reviews).filter((d) => !trash.gone.has(d.id));
   const trackedSites = trackedSitesWithFiles(listTrackedProjects(), reviews);
   const nothingSaved = !pinnedFolders.length && !pinnedFiles.length && !recentCards.length && !unfiled.length;
   const moveUnfiled = async (doc, pid) => {
@@ -310,7 +311,7 @@ export default function LibraryHome({ uid = null, active = true, onOpenFile, onO
         )}
         {showDeleted ? (
           <div style={{ marginTop: 10 }}>
-            <RecentlyDeletedList rows={deletedRows} pendingPurge={trash.pendingPurge} setPendingPurge={trash.setPendingPurge} onRestore={trash.restoreRow} onPurge={trash.purgeRow} />
+            <RecentlyDeletedList rows={deletedRows.filter((d) => !trash.goneBin.has(d.id))} pendingPurge={trash.pendingPurge} setPendingPurge={trash.setPendingPurge} onRestore={trash.restoreRow} onPurge={trash.purgeRow} />
           </div>
         ) : (<>
 

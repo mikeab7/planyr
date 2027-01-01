@@ -30,7 +30,7 @@ const WATCH_MS = 120;
 // go two-by-two instead of running off the card's edge (measured: the Cost tile was cut off on the iPhone SE sideways).
 const NARROW_CARD_CSS = `@container food-dock (max-width: 270px){[data-score-grid]{grid-template-columns:repeat(2,1fr) !important}}`;
 
-export default function SideDock({ children, onWidthChange }) {
+export default function SideDock({ children, onWidthChange, tucked = false }) {
   const rootRef = useRef(null);
   const scrollRef = useRef(null);
   const [typing, setTyping] = useState(false);
@@ -66,7 +66,7 @@ export default function SideDock({ children, onWidthChange }) {
 
   const measure = useCallback(() => {
     const a = document.activeElement;
-    const kb = a && opensKeyboard(a) && currentKeyboardInset() > 0;
+    const kb = a && opensKeyboard(a) && rootRef.current?.contains(a) /* never the header search box */ && currentKeyboardInset() > 0;
     const next = kb ? visualViewportBox() : null;
     const prev = boxRef.current;
     if (next && prev ? next.top === prev.top && next.height === prev.height : next === prev) return;
@@ -117,7 +117,7 @@ export default function SideDock({ children, onWidthChange }) {
       onFocus={onFocusIn}
       onBlur={onFocusOut}
       style={{
-        ...place, zIndex: 700, boxSizing: "border-box",
+        ...place, zIndex: 700, visibility: tucked ? "hidden" : undefined, boxSizing: "border-box",
         width: `calc(${SIDE_CARD_CSS_WIDTH} + env(safe-area-inset-right, 0px))`,
         paddingRight: "env(safe-area-inset-right, 0px)",
         paddingBottom: box ? 0 : "env(safe-area-inset-bottom, 0px)",

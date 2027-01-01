@@ -1285,7 +1285,18 @@ export default function SitePlansSection({
   // NEW-2 (2026-10-29) — the row is built from the plan's LATEST copy at write time (see
   // lib/overlayPatchWrite.js), never from the `o` the control captured: `o` is only the id and the
   // fallback. Only `patch` is the intent of this action.
-  const patchAndReload = (o, patch, { background = false } = {}) => serialized(o.id, async () => {
+  const patchAndReload = (o, patch, { background = false } = {}) => {
+    // Show it on the click (B2671485, click speed); the write follows, and a refusal puts the old values back.
+    const shown = latestOverlay(o.id) || o;
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, shown[k]]));
+    commitOverlays((list) => list.map((x) => (x.id === o.id ? { ...x, ...patch } : x)));
+    const undoShown = () => commitOverlays((list) => list.map((x) => {
+      if (x.id !== o.id) return x;
+      const next = { ...x };
+      for (const k of Object.keys(patch)) if (next[k] === patch[k]) next[k] = before[k]; // a newer click on the same field stands
+      return next;
+    }));
+    return serialized(o.id, async () => {
     const { error, data, conflict } = await writeOverlayPatch({
       id: o.id, captured: o, patch,
       getLatest: latestOverlay,
@@ -1304,8 +1315,10 @@ export default function SitePlansSection({
     if (verdict.telemetry) {
       import("../../telemetry/clientErrors.js").then((m) => m.reportClientEvent(verdict.telemetry.event, verdict.telemetry.message, { id: o.id })).catch(() => {});
     }
+    if (error || conflict) undoShown();
     await reload();
-  });
+    });
+  };
   const rename = (o, docTitle) => patchAndReload(o, { docTitle });
   // NEW-8 (owner report, build 9c35724: "changing opacity noticeably slowed his computer") —
   // MEASURED, not assumed: the map's own opacity write (rotatedImageLayer.js's setOpacity) is

@@ -105,21 +105,42 @@ export function useReviewPersistence({ buildSnapshot, isEmpty, deps, enabled = t
   // cloud edit). Re-armed before each async commit so a slow load stays covered (B19).
   const suspendSave = useCallback((ms = 1500) => { suspendUntilRef.current = Date.now() + ms; loadEchoRef.current = true; }, []);
 
-  const writeNow = useCallback(async () => {
+  const writeSeqRef = useRef(0); // only the newest write may paint the save badge
+
+  /* `outgoing` (B2671485, click speed): the user is LEAVING this file (tab switch / close / another file). The snapshot is
+   * still taken and handed to the cloud synchronously, but the screen does not wait: the badge belongs to whatever file
+   * comes next, and a failed write is reported through `onFail(snapshot, {conflict})` instead. */
+  const writeNow = useCallback(async (opts) => {
+    const outgoing = !!(opts && opts.outgoing === true);
+    const onFail = outgoing ? opts.onFail : null;
     if (!enabledRef.current || emptyRef.current()) return;
     const snap = flushLocal();           // local mirror always runs (the guaranteed safety net)
     if (!snap) return;
     if (!readyRef.current) { setStatus("local"); return; }
     // B455/NEW-7 — don't push over a conflict (must reload to merge first), or from a read-only
     // background tab (would clobber the active tab's newer copy). The local mirror above ran.
-    if (!canCloudSave(statusRef.current, readOnlyRef.current)) { setStatus(statusRef.current === "conflict" ? "conflict" : "unsaved"); return; }
+    if (!canCloudSave(statusRef.current, readOnlyRef.current)) {
+      setStatus(statusRef.current === "conflict" ? "conflict" : "unsaved");
+      if (onFail) onFail(snap, { conflict: statusRef.current === "conflict" });
+      return;
+    }
     setStatus("saving");
+    const seq = ++writeSeqRef.current;
+    if (outgoing) dirtyRef.current = false; // this snapshot is on its way; edits from here belong to the next file
     // Unconfirmed-save watchdog (B455/NEW-7): a stalled write goes red (loud) instead of
     // spinning forever. Tied to the in-flight write, so it can't false-fire during editing.
     let settled = false;
-    const wd = setTimeout(() => { if (!settled) setStatus("unsaved"); }, 6000);
-    const { ok, conflict } = await upsertReview({ ...snap, updatedAt: Date.now() });
+    const wd = setTimeout(() => { if (!settled && !outgoing) setStatus("unsaved"); }, 6000);
+    let res;
+    try { res = await upsertReview({ ...snap, updatedAt: Date.now() }); }
+    catch (e) { reportClientEvent("cloud-write-failed", "review save threw", { error: (e && e.message) || "" }); res = { ok: false }; }
+    const { ok, conflict } = res || {};
     settled = true; clearTimeout(wd);
+    if (outgoing) {
+      if (!ok && onFail) onFail(snap, { conflict: !!conflict });
+      if (writeSeqRef.current === seq) setStatus("saved"); // the next file's own state; the failure above is reported on its own
+      return;
+    }
     if (ok) dirtyRef.current = false; // cloud has the latest; a later edit re-flags dirty (B44)
     // A conflict (B314) — this review was changed in another session — is its own state, not a
     // plain "unsaved": retrying won't help, the user must reload to merge in the latest first.
@@ -174,5 +195,7 @@ export function useReviewPersistence({ buildSnapshot, isEmpty, deps, enabled = t
     return () => { window.removeEventListener("beforeunload", flush); document.removeEventListener("visibilitychange", onVis); offFlush(); flush(); };
   }, [flushLocal]);
 
-  return { status, setStatus, saveNow: writeNow, suspendSave, readOnly };
+  const saveOutgoing = useCallback((onFail) => { writeNow({ outgoing: true, onFail }); }, [writeNow]);
+
+  return { status, setStatus, saveNow: writeNow, saveOutgoing, suspendSave, readOnly };
 }

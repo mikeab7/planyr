@@ -34,7 +34,7 @@ import { cloudReady, listProjects as listCloudProjects } from "../doc-review/lib
 import { onAuthChange, getUser } from "../site-planner/lib/auth.js";
 import { listProjects as listLocalProjects } from "../../shared/projects/projects.js";
 import { runOrganizer } from "./lib/organizerRun.js";
-import { listPins, togglePin, subscribePins, migrateLocalPinsToCloud } from "../../shared/pins/pinStore.js";
+import { listPins, applyPendingPins, addPin, removePin, isPinned, subscribePins, migrateLocalPinsToCloud } from "../../shared/pins/pinStore.js";
 
 // One-time account migration marker (B663): "this account's existing projects were organized
 // into the standard tree on this device". Everything the migration does is idempotent server-
@@ -88,18 +88,16 @@ export default function Library({
     let live = true;
     // A cloud read failure REJECTS (distinct from an empty account) — keep the last-known
     // pins rather than blanking the ☆ state on a transient blip / offline tab-focus refetch.
-    const load = () => listPins(uid).then((p) => { if (live) setPins(p); })
+    const load = (op) => (op ? Promise.resolve(live && setPins((cur) => applyPendingPins(cur, [op]))) : listPins(uid).then((p) => { if (live) setPins(p); }))
       .catch(() => { /* transient cloud read failure (already reported to telemetry): keep prior */ });
     load();
     const off = subscribePins(load);
     return () => { live = false; off(); };
   }, [uid]);
-  const onTogglePinFolder = useCallback((node) => {
-    togglePin(uid, { type: "folder", id: node.id, projectId, label: node.name || "Folder" });
-  }, [uid, projectId]);
-  const onTogglePinFile = useCallback((f) => {
-    togglePin(uid, { type: "file", id: f.id, projectId: f.projectId || projectId || null, label: f.title || f.item || "Drawing" });
-  }, [uid, projectId]);
+  // The star flips to the opposite of what is on screen (add / remove are both idempotent) — no read before it moves.
+  const flipPin = useCallback((pin) => { (isPinned(pins, pin) ? removePin : addPin)(uid, pin); }, [uid, pins]);
+  const onTogglePinFolder = useCallback((node) => flipPin({ type: "folder", id: node.id, projectId, label: node.name || "Folder" }), [flipPin, projectId]);
+  const onTogglePinFile = useCallback((f) => flipPin({ type: "file", id: f.id, projectId: f.projectId || projectId || null, label: f.title || f.item || "Drawing" }), [flipPin, projectId]);
 
   // One-time local → cloud pin migration (B675), mirroring the B663 tree-migration marker.
   // The first time an account opens the Library signed-in, copy this device's local pins up

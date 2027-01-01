@@ -20,6 +20,10 @@
  * a portal to `document.body`, positioned via `getBoundingClientRect` off the input, escapes
  * every ancestor's overflow/stacking context at once. Reused verbatim here, not reinvented.
  *
+ * THE MAP FOLLOWS THE BOX (owner 2026-12-31, "work like Google"): the matching rows are reported up (`onMatches`) and the map
+ * draws only those; the Search key closes this list and frames the matches (`onFrameMatches`); the ✕ clears the search and every
+ * pin comes back. See lib/searchMatches.js.
+ *
  * The dropdown (fly-to-and-open results, the live-Overpass fallback, the drop-a-pin escape
  * hatch) only matters in MAP view — there's a map to fly. In LIST view, this same input just
  * feeds FoodApp's shared `query` state straight into VisitList as a plain text filter over his
@@ -32,15 +36,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AnchoredMenu from "../../../shared/ui/AnchoredMenu.jsx";
 import { rankSearchCandidates } from "../lib/searchQuality.js";
 import { mergeSearchRows, normalizeName } from "../lib/placeIdentity.js";
+import { narrowMatches, nameLinesUp } from "../lib/searchMatches.js";
+import { experienceSearchRows, kindOf } from "../lib/experiences.js";
+import CloseX from "./CloseX.jsx";
+import { currentKeyboardInset } from "../lib/keyboardInset.js";
+import { isIosLike } from "../../../shared/ui/noAutofill.js";
 import { rankByProximity } from "../lib/searchProximity.js";
 import { createSearchSession, carryOverRows } from "../lib/searchSession.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
-import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
+import { dismissKeyboard, isCoarsePointer } from "../../../shared/ui/coarsePointer.js";
 import { SIZE, useListboxNav, listboxRowStyle } from "../../../shared/ui/controls.jsx";
 
 const DEBOUNCE_MS = 120; // NEW-1: was 220 — the server answers in tens of ms now, so the wait should not be the slow part
 const MIN_QUERY_LEN = 2;
 const SHOWN_CAP = 10;
+const IOS_ACCESSORY_PX = 56; // the ∧ ∨ ✓ bar iOS floats over the page just above its keyboard
 
 // NEW-1 (food controls) — a standalone text field is `md` at the app's standalone-control height and
 // padding (SIZE.md), exactly like the Button beside it in the toolbar — it was a 999 pill with its own
@@ -58,13 +68,17 @@ function fieldStyle() {
 const nameMatches = (name, q) => (name || "").toLowerCase().includes(q) || (normalizeName(q) !== "" && normalizeName(name).includes(normalizeName(q)));
 
 export default function SearchBox({
-  query, onQueryChange, view, manualPins, loggedIds, wishlistIds, existing, bounds,
+  query, onQueryChange, view, loggedIds, wishlistIds, existing, bounds,
   searchSnapshot, onSelectPlace, onSelectManualPin, onFlyTo,
-  onRequestLiveSearch, overpassPlaces, onStartDropPinFor,
+  onRequestLiveSearch, overpassPlaces, onStartDropPinFor, onMatches, onFrameMatches, onListOpenChange,
+  experiences = null, onSelectExperience,
 }) {
   const [snapshotResults, setSnapshotResults] = useState([]);
   const [answeredFor, setAnsweredFor] = useState(""); // the (trimmed) query `snapshotResults` answers
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false); // the search itself errored: say so, never "No matches"
+  const [retry, setRetry] = useState(0);
+  const submittedRef = useRef(false); // Search was pressed; act on it once the answer is in
   const [open, setOpen] = useState(false);
   const [liveState, setLiveState] = useState("idle"); // idle | pending | done
   const debounceRef = useRef(null);
@@ -89,7 +103,7 @@ export default function SearchBox({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (trimmed.length < MIN_QUERY_LEN) {
       session.cancel();
-      setSnapshotResults([]); setAnsweredFor(""); setLoading(false); setLiveState("idle");
+      setSnapshotResults([]); setAnsweredFor(""); setLoading(false); setFailed(false); setLiveState("idle");
       return undefined;
     }
     // B709697 — exclude the RPC's own weak/corrupted candidates and rank the rest (see
@@ -100,6 +114,7 @@ export default function SearchBox({
       const protectedIds = new Set([...(loggedIds || []), ...(wishlistIds || [])]);
       setSnapshotResults(rankSearchCandidates(trimmed, data || [], protectedIds));
       setAnsweredFor(trimmed);
+      setFailed(false);
       setLoading(false);
     };
     setLiveState("idle");
@@ -107,13 +122,14 @@ export default function SearchBox({
     if (cached) { session.cancel(); land(cached); return undefined; }
     setLoading(true);
     debounceRef.current = setTimeout(async () => {
-      const { data, stale } = await session.search(trimmed, center);
+      const { data, error, stale } = await session.search(trimmed, center);
       if (stale) return; // a newer keystroke already superseded this
+      if (error) { if (answeredFor !== trimmed) setFailed(true); setLoading(false); return; } // a re-ask after a pan that fails keeps the answer already shown
       land(data);
     }, DEBOUNCE_MS);
     return () => clearTimeout(debounceRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trimmed, view, session, bounds?.south, bounds?.north, bounds?.west, bounds?.east]);
+  }, [trimmed, view, session, bounds?.south, bounds?.north, bounds?.west, bounds?.east, retry]);
 
   // Rows to show NOW: once answered, the server's rows; while the next answer is pending, the rows
   // already loaded that still match what is typed — so typing never empties the list.
@@ -127,13 +143,15 @@ export default function SearchBox({
   // view (B2051664): a strong text match first, then in-view, then nearest the map centre
   // outward — a bias, never a filter (see lib/searchProximity.js). Recomputed every render from
   // the live `bounds`, so a pan re-ranks. His own places keep a small distance head start.
+  // Every hand-dropped pin counts: visited, want-to-try, and the ones that are only on a list.
   const manualMatches = view === "map" && trimmed.length >= MIN_QUERY_LEN
-    ? (manualPins || []).filter((p) => nameMatches(p.name, q)).map((p) => ({ ...p, kind: "manual", mine: true }))
+    ? (existing || []).filter((e) => e.kind === "manual" && nameLinesUp(trimmed, e))
+        .map(({ ref: p }) => ({ ...p, kind: "manual", mine: (p.visitIds || []).length > 0, wishlisted: !(p.visitIds || []).length && !p.listOnly }))
     : [];
   // His saved places that match by name are ALWAYS candidates, independent of the RPC: it returns a
   // capped pool (95 "Roadhouse" rows in the snapshot, 60 fetched), so a saved one can simply be absent.
   const savedPlaceRows = view === "map" && trimmed.length >= MIN_QUERY_LEN
-    ? (existing || []).filter((e) => e.kind === "place" && nameMatches(e.name, q))
+    ? (existing || []).filter((e) => e.kind === "place" && nameLinesUp(trimmed, e))
         .map((e) => ({ ...e.ref, kind: "place", mine: !!loggedIds?.has(e.ref.id), wishlisted: !!wishlistIds?.has(e.ref.id) }))
     : [];
   const snapshotRanked = [...savedPlaceRows, ...visibleSnapshot.map((p) => ({ ...p, kind: "place", mine: loggedIds?.has(p.id), wishlisted: wishlistIds?.has(p.id) }))];
@@ -147,12 +165,79 @@ export default function SearchBox({
     liveRows: liveMatches.map((p) => ({ ...p, kind: "live" })),
     existing: existing || [],
   });
-  const results = rankByProximity(trimmed, merged, bounds).slice(0, SHOWN_CAP);
+  // His own EXPERIENCES that line up lead the list (they are his, and there are few): a trail or a trip is found by the same box.
+  const expRows = view === "map" && trimmed.length >= MIN_QUERY_LEN && experiences?.length ? experienceSearchRows(trimmed, experiences) : [];
+  const matches = [...expRows, ...narrowMatches(trimmed, rankByProximity(trimmed, merged, bounds))]; // all of them: what the map draws
+  const results = matches.slice(0, SHOWN_CAP);
 
-  const settled = !loading && trimmed.length >= MIN_QUERY_LEN;
+  const settled = !loading && !failed && trimmed.length >= MIN_QUERY_LEN;
+
+  // Tell the map. Only a SETTLED answer changes what is drawn, so pins never blink out between keystrokes: until it lands the
+  // map keeps the previous answer. A failed search and an empty box both mean "no filter".
+  const searching = view === "map" && trimmed.length >= MIN_QUERY_LEN;
+  const answered = settled && answeredFor === trimmed;
+  const report = !searching || failed ? "off" : answered ? `${trimmed}\n${matches.map((m) => `${m.kind}:${m.id ?? m.key}`).sort().join("\n")}` : null;
+  useEffect(() => {
+    if (report === null) return;
+    onMatches?.(report === "off" ? null : { query: trimmed, rows: matches });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [report]);
+
+  // The Search key: close the list and show the matches on the map. With no matches the list stays, because that is where
+  // "search live" and "drop a pin" are.
+  const showOnMap = () => {
+    submittedRef.current = false;
+    if (!matches.length) return;
+    setOpen(false);
+    onFrameMatches?.(matches);
+  };
+  useEffect(() => {
+    if (submittedRef.current && answered) showOnMap();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answered, report]);
+  const submit = () => {
+    dismissKeyboard();
+    if (!searching) return;
+    submittedRef.current = true;
+    if (answered) showOnMap();
+  };
+  const clear = () => {
+    submittedRef.current = false;
+    onQueryChange(""); setOpen(false); nav.reset();
+    if (!isCoarsePointer()) inputRef.current?.focus(); // a phone must not get its keyboard back just for clearing
+  };
   const showLiveOffer = view === "map" && settled && liveState === "idle" && results.length < 3 && bounds;
   const showNoResults = view === "map" && settled && results.length === 0 && liveState !== "pending";
   const showDropdown = view === "map" && open && trimmed.length >= MIN_QUERY_LEN;
+
+  useEffect(() => { onListOpenChange?.(showDropdown); }, [showDropdown, onListOpenChange]);
+  // On a phone the list ends where the keyboard begins and scrolls inside that, so its last rows are never stuck underneath.
+  const [listRoom, setListRoom] = useState(null);
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!showDropdown || !vv || !isCoarsePointer()) { setListRoom(null); return undefined; }
+    const measure = () => {
+      const box = inputRef.current?.getBoundingClientRect();
+      const accessory = currentKeyboardInset() && isIosLike(navigator) ? IOS_ACCESSORY_PX : 0;
+      if (box) setListRoom(Math.max(120, Math.round(vv.offsetTop + vv.height - accessory - box.bottom - 12)));
+    };
+    measure();
+    vv.addEventListener("resize", measure); vv.addEventListener("scroll", measure);
+    return () => { vv.removeEventListener("resize", measure); vv.removeEventListener("scroll", measure); };
+  }, [showDropdown]);
+
+  // The iPhone keyboard's own ✓ only blurs the field, which left the list lying over the map. It means "done typing", the same as
+  // Search. A blur caused by touching something (a row, the map, the ✕) is that thing's business, and so is leaving the app.
+  const lastPressRef = useRef(0);
+  useEffect(() => {
+    const note = () => { lastPressRef.current = performance.now(); };
+    window.addEventListener("pointerdown", note, true);
+    return () => window.removeEventListener("pointerdown", note, true);
+  }, []);
+  const onBlur = () => {
+    if (!open || !isCoarsePointer() || performance.now() - lastPressRef.current < 700) return;
+    setTimeout(() => { if (document.hasFocus() && document.activeElement !== inputRef.current) submit(); }, 0);
+  };
 
   const selectPlace = (place) => {
     onSelectPlace(place);
@@ -160,6 +245,12 @@ export default function SearchBox({
     setOpen(false);
     dismissKeyboard(); // typing is finished: on a phone the keyboard must not cover the card that just opened
   };
+  const selectExperience = (row) => {
+    onSelectExperience?.(row.exp);
+    setOpen(false);
+    dismissKeyboard();
+  };
+  const choose = (p) => (p.kind === "experience" ? selectExperience(p) : p.kind === "manual" ? selectManual(p) : selectPlace(p));
   const selectManual = (pin) => {
     onSelectManualPin(pin);
     onFlyTo({ lat: pin.lat, lon: pin.lon });
@@ -171,7 +262,7 @@ export default function SearchBox({
   const listboxId = useRef(`food-search-${Math.random().toString(36).slice(2)}`).current;
   const nav = useListboxNav({
     count: showDropdown ? results.length : 0, open: showDropdown, setOpen, listboxId,
-    onCommit: (i) => { const p = results[i]; if (p) (p.kind === "manual" ? selectManual(p) : selectPlace(p)); },
+    onCommit: (i) => { const p = results[i]; if (p) choose(p); },
   });
 
   const runLiveSearch = () => {
@@ -181,18 +272,24 @@ export default function SearchBox({
   };
 
   return (
-    <div style={{ flex: "1 1 120px", minWidth: 0, maxWidth: 280 }}>
+    <div style={{ flex: "1 1 120px", minWidth: 0, maxWidth: 280, position: "relative" }}>
       <input
         ref={inputRef}
         type="search" value={query} data-testid="food-search-box"
-        onChange={(e) => { onQueryChange(e.target.value); setOpen(true); nav.reset(); }}
-        onKeyDown={(e) => { nav.onKeyDown(e); if (e.key === "Enter") dismissKeyboard(); /* the Search key = typing finished; results stay on screen to tap */ }}
+        onChange={(e) => { submittedRef.current = false; onQueryChange(e.target.value); setOpen(true); nav.reset(); }}
+        onKeyDown={(e) => { if (!nav.onKeyDown(e) && e.key === "Enter") submit(); }}
         {...nav.inputProps}
-        onFocus={() => setOpen(true)}
-        placeholder={view === "map" ? "Search restaurants…" : "Filter your visits…"}
-        style={{ ...fieldStyle(), width: "100%" }}
+        onFocus={() => { nav.reset(); setOpen(true); }}
+        onBlur={onBlur}
+        onClick={() => setOpen(true)} // still focused after Search on a desktop: a click brings the list back
+        className="food-search-input"
+        placeholder={view === "map" ? (experiences?.length ? "Search places…" : "Search restaurants…") : "Filter your visits…"}
+        style={{ ...fieldStyle(), width: "100%", ...(query ? { paddingRight: 34 } : null) }}
         aria-label="Search restaurants" {...noAutofill("place-search")} enterKeyHint="search"
       />
+      {query && (
+        <span className="food-search-clear"><CloseX onClick={clear} label="Clear search" testId="food-search-clear" size={36} style={{ color: "var(--text-secondary)" }} /></span>
+      )}
       <AnchoredMenu
         open={showDropdown} onClose={() => setOpen(false)} anchorRef={inputRef}
         placement="below-left" width={280} gap={4}
@@ -204,6 +301,7 @@ export default function SearchBox({
         panelStyle={{
           background: "var(--surface-raised)", border: "1px solid var(--border-default)", borderRadius: RADIUS.lg,
           boxShadow: "0 10px 28px rgba(0,0,0,0.22)", padding: 6,
+          ...(listRoom ? { maxHeight: listRoom, overflowY: "auto", overscrollBehavior: "contain", boxSizing: "border-box" } : null),
         }}
       >
         <div data-testid="food-search-results" id={listboxId} role="listbox" aria-label="Restaurant suggestions">
@@ -211,7 +309,7 @@ export default function SearchBox({
             <button
               key={`${p.kind}:${p.id || p.key || p.name}`} type="button"
               {...nav.optionProps(i)}
-              onClick={() => (p.kind === "manual" ? selectManual(p) : selectPlace(p))}
+              onClick={() => choose(p)} data-row-kind={p.kind}
               style={{
                 display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, width: "100%",
                 textAlign: "left", border: "none", borderRadius: RADIUS.sm, padding: "7px 8px",
@@ -235,6 +333,14 @@ export default function SearchBox({
                   </span>
                 )}
               </span>
+              {p.kind === "experience" && (
+                <span data-chip="" style={{
+                  ...chipBox(18, 6), flex: "0 0 auto", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em",
+                  color: "var(--on-accent-experience)", background: "var(--accent-experience)", borderRadius: RADIUS.sm,
+                }}>
+                  {kindOf(p.exp.kind).label}
+                </span>
+              )}
               {p.mine && (
                 <span data-chip="" style={{
                   ...chipBox(18, 6), flex: "0 0 auto", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em",
@@ -263,6 +369,19 @@ export default function SearchBox({
 
           {/* NEW-1: BELOW the rows, so the arriving answer never shoves what he is looking at. */}
           {loading && <div style={{ padding: "8px 10px", fontSize: 12.5, color: "var(--text-tertiary)" }}>Searching…</div>}
+
+          {failed && !loading && (
+            <button
+              type="button" onClick={() => setRetry((n) => n + 1)} data-testid="food-search-failed"
+              style={{
+                display: "block", width: "100%", textAlign: "left", border: "none", background: "transparent",
+                borderRadius: RADIUS.sm, padding: "7px 8px", cursor: "pointer", font: "inherit", fontSize: 12.5,
+                fontWeight: 700, color: "var(--accent-food-text)",
+              }}
+            >
+              Search didn't load. Try again
+            </button>
+          )}
 
           {!loading && showLiveOffer && (
             <button

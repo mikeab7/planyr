@@ -79,7 +79,7 @@ describe("AutoFill opt-out", () => {
       // each <input ...> / <textarea ...> opening tag (tags here never contain ">" inside attributes except "=>" arrows)
       const tags = src.match(/<(input|textarea)\b(?:=>|[^>])*?\/?>/gs) || [];
       for (const t of tags) {
-        if (/type="(range|checkbox|radio|hidden)"/.test(t)) continue;
+        if (/type="(range|checkbox|radio|hidden|file)"/.test(t)) continue; // a file picker (experience photos) takes no typed text
         if (!/noAutofill\(\s*"[a-z-]+"\s*\)/.test(t)) offenders.push(`${f}: ${t.replace(/\s+/g, " ").slice(0, 90)}`);
         const m = t.match(/noAutofill\(\s*"([^"]*)"/);
         if (m && CONTACT_WORDS.test(m[1])) offenders.push(`${f}: contact-like name ${m[1]}`);

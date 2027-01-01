@@ -433,6 +433,20 @@ export function SuggestionsView({data, updateTask, setData, rows, setRows, loadi
 
   const flash = (msg) => { setToast({ msg }); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 6500); };
 
+  // Status writes never hold up the card (B2671485, click speed). They run in click order, so an Undo can't be
+  // overtaken by the write it is undoing; a refused one is said out loud.
+  const statusQueue = useRef(Promise.resolve());
+  const saveStatus = (id, status, onFail) => {
+    const sb = window.__sb;
+    if (!sb) return;
+    statusQueue.current = statusQueue.current.then(async () => {
+      let err = null;
+      try { const res = await sb.from('planar_suggestions').update({ status }).eq('id', id); err = res && res.error; }
+      catch (e) { err = e; }
+      if (err) { console.warn("mark " + status + " failed:", err); onFail && onFail(err); }
+    });
+  };
+
   const createTask = async () => {
     if (!createReady || !newTask) return;
     const row = active;
@@ -466,11 +480,10 @@ export function SuggestionsView({data, updateTask, setData, rows, setRows, loadi
       const recomputed = recomputeSchedule(tasks);
       return { ...d, projects: { ...d.projects, [pid]: { ...p, tasks: recomputed } } };
     });
-    const sb = window.__sb;
-    if (sb) { try { await sb.from('planar_suggestions').update({ status: 'approved' }).eq('id', row.id); } catch (e) { console.warn("mark approved failed:", e); } }
     setRows(R => R.filter(r => r.id !== row.id));
     setEdits(E => { const c = { ...E }; delete c[row.id]; return c; });
     flash("Task created · " + newTask.name);
+    saveStatus(row.id, 'approved', () => flash("Task created, but the email couldn't be marked handled — it may show here again."));
   };
 
   const approve = async () => {
@@ -493,22 +506,23 @@ export function SuggestionsView({data, updateTask, setData, rows, setRows, loadi
     undoRef.current = { kind: 'approve', pid, tasks: JSON.parse(JSON.stringify(proj.tasks)), row, idx: activeIdx };
     try { updateTask(targetId, merged, pid); }
     catch (e) { console.error("updateTask failed:", e); return; }
-    const sb = window.__sb;
-    if (sb) { try { await sb.from('planar_suggestions').update({ status: 'approved' }).eq('id', row.id); } catch (e) { console.warn("mark approved failed:", e); } }
     setRows(R => R.filter(r => r.id !== row.id));
     setEdits(E => { const c = { ...E }; delete c[row.id]; return c; });
     flash("Approved · " + (row.email_subject || "update"));
+    saveStatus(row.id, 'approved', () => flash("Approved, but the email couldn't be marked handled — it may show here again."));
   };
 
   const dismiss = async () => {
     if (!active) return;
     const row = active;
     undoRef.current = { kind: 'dismiss', row, idx: activeIdx };
-    const sb = window.__sb;
-    if (sb) { try { await sb.from('planar_suggestions').update({ status: 'dismissed' }).eq('id', row.id); } catch (e) { console.warn("mark dismissed failed:", e); } }
     setRows(R => R.filter(r => r.id !== row.id));
     setEdits(E => { const c = { ...E }; delete c[row.id]; return c; });
     flash("Dismissed · " + (row.email_subject || "update"));
+    saveStatus(row.id, 'dismissed', () => {
+      setRows(R => R.some(r => r.id === row.id) ? R : [row, ...R]);
+      flash("Couldn't dismiss that one — it's back in the list.");
+    });
   };
 
   const doUndo = async () => {
@@ -519,8 +533,7 @@ export function SuggestionsView({data, updateTask, setData, rows, setRows, loadi
     }
     setRows(R => R.some(r => r.id === snap.row.id) ? R : [snap.row, ...R]);
     setActiveIdx(0);
-    const sb = window.__sb;
-    if (sb) { try { await sb.from('planar_suggestions').update({ status: 'pending' }).eq('id', snap.row.id); } catch (e) {} }
+    saveStatus(snap.row.id, 'pending', () => flash("Undone here, but the email couldn't be put back on the list."));
   };
 
   const prev = () => setActiveIdx(i => Math.max(0, i - 1));

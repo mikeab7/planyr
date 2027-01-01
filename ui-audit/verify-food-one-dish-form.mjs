@@ -108,7 +108,7 @@ async function run(br, phone, scheme) {
     check(`${tag} no sideways overflow`, over <= 0, `${over}`);
     const before = ourWrites("POST").length;
     await page.getByRole("button", { name: "Log this visit" }).tap(); await page.waitForSelector(tid("food-save-confirmation")); await sleep(500);
-    const w = ourWrites("POST").slice(before).map((x) => `${x.body.name}:${x.body.score}`);
+    const w = ourWrites("POST").slice(before).flatMap((x) => [x.body].flat()).map((d) => `${d.name}:${d.score}`);
     check(`${tag} W7 the visit saves the two kept dishes, not the removed one`, JSON.stringify(w) === JSON.stringify(["Hainan Chicken:6", "Mango Sago:9.75"]), JSON.stringify(w));
     // 4. a repeat visit rating the same dish again keeps the earlier rating
     await page.locator(tid("food-log-visit-btn")).tap(); await sleep(500);

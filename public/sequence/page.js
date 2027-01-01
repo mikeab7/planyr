@@ -17599,6 +17599,24 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       if (toastTimer.current) clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => setToast(null), 6500);
     };
+    const statusQueue = useRef12(Promise.resolve());
+    const saveStatus = (id, status, onFail) => {
+      const sb = window.__sb;
+      if (!sb) return;
+      statusQueue.current = statusQueue.current.then(async () => {
+        let err = null;
+        try {
+          const res = await sb.from("planar_suggestions").update({ status }).eq("id", id);
+          err = res && res.error;
+        } catch (e) {
+          err = e;
+        }
+        if (err) {
+          console.warn("mark " + status + " failed:", err);
+          onFail && onFail(err);
+        }
+      });
+    };
     const createTask = async () => {
       if (!createReady || !newTask) return;
       const row = active;
@@ -17644,14 +17662,6 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         const recomputed = recomputeSchedule(tasks);
         return { ...d, projects: { ...d.projects, [pid]: { ...p, tasks: recomputed } } };
       });
-      const sb = window.__sb;
-      if (sb) {
-        try {
-          await sb.from("planar_suggestions").update({ status: "approved" }).eq("id", row.id);
-        } catch (e) {
-          console.warn("mark approved failed:", e);
-        }
-      }
       setRows((R) => R.filter((r) => r.id !== row.id));
       setEdits((E) => {
         const c = { ...E };
@@ -17659,6 +17669,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return c;
       });
       flash("Task created · " + newTask.name);
+      saveStatus(row.id, "approved", () => flash("Task created, but the email couldn't be marked handled — it may show here again."));
     };
     const approve = async () => {
       if (isCreate) {
@@ -17679,14 +17690,6 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         console.error("updateTask failed:", e);
         return;
       }
-      const sb = window.__sb;
-      if (sb) {
-        try {
-          await sb.from("planar_suggestions").update({ status: "approved" }).eq("id", row.id);
-        } catch (e) {
-          console.warn("mark approved failed:", e);
-        }
-      }
       setRows((R) => R.filter((r) => r.id !== row.id));
       setEdits((E) => {
         const c = { ...E };
@@ -17694,19 +17697,12 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return c;
       });
       flash("Approved · " + (row.email_subject || "update"));
+      saveStatus(row.id, "approved", () => flash("Approved, but the email couldn't be marked handled — it may show here again."));
     };
     const dismiss = async () => {
       if (!active) return;
       const row = active;
       undoRef.current = { kind: "dismiss", row, idx: activeIdx };
-      const sb = window.__sb;
-      if (sb) {
-        try {
-          await sb.from("planar_suggestions").update({ status: "dismissed" }).eq("id", row.id);
-        } catch (e) {
-          console.warn("mark dismissed failed:", e);
-        }
-      }
       setRows((R) => R.filter((r) => r.id !== row.id));
       setEdits((E) => {
         const c = { ...E };
@@ -17714,6 +17710,10 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         return c;
       });
       flash("Dismissed · " + (row.email_subject || "update"));
+      saveStatus(row.id, "dismissed", () => {
+        setRows((R) => R.some((r) => r.id === row.id) ? R : [row, ...R]);
+        flash("Couldn't dismiss that one — it's back in the list.");
+      });
     };
     const doUndo = async () => {
       const snap = undoRef.current;
@@ -17725,13 +17725,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       }
       setRows((R) => R.some((r) => r.id === snap.row.id) ? R : [snap.row, ...R]);
       setActiveIdx(0);
-      const sb = window.__sb;
-      if (sb) {
-        try {
-          await sb.from("planar_suggestions").update({ status: "pending" }).eq("id", snap.row.id);
-        } catch (e) {
-        }
-      }
+      saveStatus(snap.row.id, "pending", () => flash("Undone here, but the email couldn't be put back on the list."));
     };
     const prev = () => setActiveIdx((i) => Math.max(0, i - 1));
     const next = () => setActiveIdx((i) => Math.min(rows.length - 1, i + 1));
@@ -21519,16 +21513,21 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
       setSelRange(null);
       setSelectedColIdx(1);
     }, [data]);
+    const insertingRef = useRef16(false);
     const addProject = useCallback3(async (opts) => {
       const o = opts && typeof opts === "object" && !("nativeEvent" in opts) ? opts : {};
       const ownerKind = o.linkedSiteId != null ? OWNER_KIND_SITE : OWNER_KIND_ORG;
       if (window.storage && window.storage.scheduleRowsAuthoritative) {
+        if (insertingRef.current) return;
+        insertingRef.current = true;
+        showToast("Creating schedule…", { type: "info", duration: 2e3 });
         const id = await window.storage.insertSchedule({
           name: o.name || null,
           ownerKind,
           linkedSiteId: o.linkedSiteId ?? null,
           linkedSiteName: o.linkedSiteName ?? null
         });
+        insertingRef.current = false;
         if (id == null) {
           if (typeof showToast === "function") showToast("Couldn't create a new schedule — please try again.", { type: "error", duration: 6e3 });
           return;
@@ -21600,6 +21599,9 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
         const src = dataRef.current && dataRef.current.projects && dataRef.current.projects[id];
         if (!src) return;
         const maxTid = src.tasks.length ? Math.max(...src.tasks.map((t) => t.id)) + 1 : 1;
+        if (insertingRef.current) return;
+        insertingRef.current = true;
+        showToast("Duplicating schedule…", { type: "info", duration: 2e3 });
         const newId = await window.storage.insertSchedule({
           name: src.name + " (Copy)",
           ownerKind: src.ownerKind,
@@ -21608,6 +21610,7 @@ The current version is saved as a 'pre-restore' snapshot first, and that snapsho
           projectData: buildDuplicateProject(src, null)
           // id filled in by insertSchedule once known
         });
+        insertingRef.current = false;
         if (newId == null) {
           if (typeof showToast === "function") showToast("Couldn't duplicate this schedule — please try again.", { type: "error", duration: 6e3 });
           return;

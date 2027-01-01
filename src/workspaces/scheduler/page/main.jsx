@@ -2274,6 +2274,7 @@ function App() {
     setSelectedColIdx(1);
   }, [data]);
 
+  const insertingRef = useRef(false); // one schedule insert at a time (new / duplicate)
   const addProject = useCallback(async (opts) => {
     // opts (optional) = { name, ownerKind, linkedSiteId, linkedSiteName } — used by the
     // cross-module "create a schedule connected to this site" flow. Guard against a click event
@@ -2297,10 +2298,14 @@ function App() {
     // assumption. window.storage.insertSchedule seeds scheduleBase/scheduleKnownRev itself so the
     // very next autosave for this schedule is an ordinary guarded UPDATE, not a second insert.
     if (window.storage && window.storage.scheduleRowsAuthoritative) {
+      if (insertingRef.current) return;
+      insertingRef.current = true;
+      showToast("Creating schedule…", { type: "info", duration: 2000 });
       const id = await window.storage.insertSchedule({
         name: o.name || null, ownerKind,
         linkedSiteId: o.linkedSiteId ?? null, linkedSiteName: o.linkedSiteName ?? null,
       });
+      insertingRef.current = false;
       if (id == null) {
         if (typeof showToast === "function") showToast("Couldn't create a new schedule — please try again.", { type: "error", duration: 6000 });
         return;
@@ -2375,11 +2380,15 @@ function App() {
       const src = dataRef.current && dataRef.current.projects && dataRef.current.projects[id];
       if (!src) return;
       const maxTid = src.tasks.length ? Math.max(...src.tasks.map(t => t.id)) + 1 : 1;
+      if (insertingRef.current) return; // a second click while the first is saving is not a second copy
+      insertingRef.current = true;
+      showToast("Duplicating schedule…", { type: "info", duration: 2000 }); // on the click; the copy needs a server id first
       const newId = await window.storage.insertSchedule({
         name: src.name + " (Copy)", ownerKind: src.ownerKind,
         linkedSiteId: src.linkedSiteId ?? null, linkedSiteName: src.linkedSiteName ?? null,
         projectData: buildDuplicateProject(src, null),   // id filled in by insertSchedule once known
       });
+      insertingRef.current = false;
       if (newId == null) {
         if (typeof showToast === "function") showToast("Couldn't duplicate this schedule — please try again.", { type: "error", duration: 6000 });
         return;

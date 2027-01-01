@@ -241,6 +241,14 @@ export default function FolderTree({
   // ── structural ops (optimistic-ish: write, reload, sync) ───────────────────────────────
   const toggle = (id) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
+  // A structural edit shows on the click; if the write is refused the tree goes back exactly as it was (never to
+  // another project's rows) and the reason is shown.
+  const showNow = (next) => {
+    const before = rows, mine = projectId;
+    setRows(next);
+    return () => { if (shownProjectRef.current === mine) setRows(before); };
+  };
+
   const onAdd = async (parentId) => {
     const siblings = childrenOf(rows, parentId);
     // Keep the suggested name unique among siblings (an unnumbered parent can otherwise yield two
@@ -264,8 +272,9 @@ export default function FolderTree({
     if (!v.ok) { setError(v.error); return; }
     setEditing(null); setError("");
     if (row && v.name === row.name) return; // no-op
+    const back = showNow(rows.map((x) => (x.id === editing.id ? { ...x, name: v.name } : x)));
     const r = await renameFolder(editing.id, v.name);
-    if (!r.ok) { setError(r.error || "Rename failed."); await reload(); return; }
+    if (!r.ok) { back(); setError(r.error || "Rename failed."); await reload(); return; }
     await reload();
     scheduleSync();
   };
@@ -277,9 +286,10 @@ export default function FolderTree({
     const movingRow = rows.find((x) => x.id === id);
     const v = validateFolderName(movingRow ? movingRow.name : "", childrenOf(rows, newParentId), id);
     if (!v.ok) { setError(`Can’t move here — ${v.error}`); return; }
-    const r = await moveFolder(id, newParentId);
-    if (!r.ok) { setError(r.error || "Move failed."); return; }
     if (newParentId) setExpanded((s) => new Set(s).add(newParentId));
+    const back = showNow(rows.map((x) => (x.id === id ? { ...x, parentId: newParentId } : x)));
+    const r = await moveFolder(id, newParentId);
+    if (!r.ok) { back(); setError(r.error || "Move failed."); return; }
     await reload();
     scheduleSync();
   };
@@ -310,8 +320,10 @@ export default function FolderTree({
     if (!pendingDelete) return;
     const { id } = pendingDelete;
     setPendingDelete(null);
+    const doomed = subtreeIds(rows, id);
+    const back = showNow(rows.filter((x) => !doomed.has(x.id)));
     const r = await trashSubtree(projectId, id);
-    if (!r.ok) { setError(r.error || "Delete failed."); return; }
+    if (!r.ok) { back(); setError(r.error || "Delete failed."); return; }
     const list = await reload();
     if (list) scheduleSync(0); // trash the Drive folders promptly (NEW-4: a failed re-read keeps the old tree and skips the mirror)
   };

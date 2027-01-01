@@ -38,6 +38,8 @@ import { ToggleChip } from "../../../shared/ui/controls.jsx";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import { FOOD_TYPE } from "../lib/foodType.js";
+import { experienceKey, experienceMatches, factsLine, listOrder, statusOf, subline } from "../lib/experiences.js";
+import { KindBadge } from "./ExperiencePanel.jsx";
 
 const SORTS = {
   // A dateless visit's key is "" — the empty string, which string-compares BELOW every real
@@ -60,7 +62,35 @@ function rowKey(v) {
   return v.place_id ? `place:${v.place_id}` : manualPinKey(v.custom_name, v.custom_lat, v.custom_lon);
 }
 
-export default function VisitList({ visits, query, onSelect, selectedKey }) {
+/* His experiences in the List view: every one, INCLUDING the ones he passed on (those are off the map, so this is where they are found). */
+function ExperienceRows({ experiences, query, onSelect, selectedKey }) {
+  const rows = listOrder(experiences.filter((e) => experienceMatches(query, e)));
+  if (!rows.length) return <div style={{ color: "var(--text-tertiary)", ...FOOD_TYPE.body, padding: "24px 4px" }}>{experiences.length ? "No experiences match that search." : "No experiences yet. On the map, press Pin, tap the spot, and choose Experience."}</div>;
+  return (
+    <div data-testid="food-experience-list" style={{ overflowY: "auto", flex: 1, minHeight: 0 }}>
+      {rows.map((e) => {
+        const on = selectedKey === experienceKey(e.id);
+        return (
+          <button key={e.id} type="button" data-testid="food-experience-row" aria-pressed={on} onClick={() => onSelect?.(e)} style={{
+            display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 48, padding: "6px 8px", textAlign: "left", font: "inherit", cursor: "pointer",
+            border: "none", borderTop: "1px solid var(--border-default)", color: "var(--text-primary)",
+            background: on ? "color-mix(in srgb, var(--accent-experience) 12%, transparent)" : "transparent", boxShadow: on ? "inset 3px 0 0 var(--accent-experience)" : "none",
+          }}>
+            <KindBadge kind={e.kind} status={e.status} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", ...FOOD_TYPE.body, fontWeight: 600, overflowWrap: "anywhere" }}>{e.name}</span>
+              <span style={{ display: "block", ...FOOD_TYPE.caption, color: "var(--text-secondary)" }}>{[subline(e), factsLine(e)].filter(Boolean).join(" · ")}</span>
+            </span>
+            <span style={{ flex: "none", ...FOOD_TYPE.caption, fontWeight: 700, color: e.status === "pass" ? "var(--text-secondary)" : "var(--accent-experience-text)" }}>{statusOf(e.status).label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function VisitList({ visits, query, onSelect, selectedKey, experiences = null, onSelectExperience }) {
+  const [showing, setShowing] = useState("food"); // "food" | "experiences"
   const [sortKey, setSortKey] = useState("date");
   // "Want to try" shortlist filter (B669312) — same chip visual as the sort row, but a FILTER
   // toggle, not a sort: narrows the rows down to flagged-but-unvisited places rather than
@@ -77,6 +107,15 @@ export default function VisitList({ visits, query, onSelect, selectedKey }) {
 
   return (
     <div data-testid="food-visit-list" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "12px 16px", overflow: "hidden" }}>
+      {experiences?.length > 0 && (
+        <div style={{ display: "flex", gap: 4, marginBottom: 10 }}>
+          <ToggleChip type="button" onClick={() => setShowing("food")} aria-pressed={showing === "food"} active={showing === "food"} accent="var(--accent-food)" onAccent="var(--on-accent-food)" data-testid="food-list-show-food">Restaurants</ToggleChip>
+          <ToggleChip type="button" onClick={() => setShowing("experiences")} aria-pressed={showing === "experiences"} active={showing === "experiences"} accent="var(--accent-experience)" onAccent="var(--on-accent-experience)" data-testid="food-list-show-experiences">Experiences · {experiences.length}</ToggleChip>
+        </div>
+      )}
+      {showing === "experiences" && experiences?.length > 0 ? (
+        <ExperienceRows experiences={experiences} query={query} onSelect={onSelectExperience} selectedKey={selectedKey} />
+      ) : (<>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
         <div style={{ display: "flex", gap: 4 }}>
           {Object.entries(SORTS).map(([key, s]) => (
@@ -181,6 +220,7 @@ export default function VisitList({ visits, query, onSelect, selectedKey }) {
           </table>
         </div>
       )}
+      </>)}
     </div>
   );
 }

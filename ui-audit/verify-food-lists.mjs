@@ -17,6 +17,7 @@
 import { chromium } from "playwright";
 import { assertMeasurable } from "./lib/tabTiming.mjs";
 import { makeFixture, installFixture } from "./lib/foodFixture.mjs";
+import { openListsMenu } from "./lib/foodListsKit.mjs";
 
 const BASE = process.argv.find((a, i) => i > 1 && a.startsWith("http")) || "http://localhost:4180";
 let failed = 0;
@@ -27,6 +28,7 @@ const emphasis = (page) => page.locator(T("food-map")).getAttribute("data-list-e
 async function settle(page, ms = 500) { await page.waitForTimeout(ms); }
 
 async function newList(page, name) {
+  await openListsMenu(page);
   await page.locator(T("food-list-new")).click();
   await page.locator(T("food-list-new-input")).fill(name);
   await page.keyboard.press("Enter");
@@ -63,7 +65,9 @@ if (allProbe !== "") { console.log("RUN VOID — the known-good arm did not repo
 
 // ── create the list; blank + duplicate refused
 await newList(page, "Lunch @ Work");
+await openListsMenu(page);
 row("create 'Lunch @ Work' — one chip, selected, saved", state.lists.length === 1 && state.lists[0].name === "Lunch @ Work" && (await page.locator(T("food-list-chip")).count()) === 1);
+await openListsMenu(page);
 await page.locator(T("food-list-new")).click();
 await page.locator(T("food-list-new-input")).fill("  lunch @ WORK ");
 await page.keyboard.press("Enter");
@@ -120,6 +124,7 @@ row("…and tapping it again puts it back on Lunch", state.listItems.filter((i) 
 await page.locator(T("food-panel-close")).click();
 
 // ── remove / rename / recolour
+await openListsMenu(page);
 await page.locator(T("food-list-chip")).first().click();
 await settle(page, 300);
 await page.locator(T("food-list-toggle")).click();
@@ -140,8 +145,10 @@ await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForSelector(T("food-map"));
 await page.waitForFunction(() => !!window.__foodMap, null, { timeout: 10000 });
 await settle(page, 1200);
+await openListsMenu(page);
 const chips = await page.locator(T("food-list-chip")).allInnerTexts();
 row("after reload both lists are there", chips.length === 2 && chips[0].includes("Lunch at Work") && chips[1].includes("Dinner After Work"), JSON.stringify(chips));
+await openListsMenu(page);
 await page.locator(T("food-list-chip")).first().click();
 await settle(page, 400);
 row("after reload the membership persisted (2 members, emphasis 2)", (await page.locator(T("food-list-count")).innerText()).startsWith("2") && (await emphasis(page)).split("\n").filter(Boolean).length === 2);
@@ -160,17 +167,20 @@ await page.locator(T("food-panel-close")).click().catch(() => {});
 
 // ── delete Dinner (not selected): the places, their visits and the wishlist are untouched
 const visitsBefore = state.visits.length;
+await openListsMenu(page);
 await page.locator(T("food-list-chip")).nth(1).click();
 await settle(page, 300);
 await page.locator(T("food-list-toggle")).click();
 await page.locator(T("food-list-delete")).click();
 await page.locator(T("food-list-delete-yes")).click();
 await settle(page, 700);
-row("deleting the SELECTED list falls back to All (no blank map, no panel)", (await page.locator(T("food-list-panel")).count()) === 0 && (await emphasis(page)) === "" && (await page.locator(T("food-list-chip-all")).getAttribute("aria-pressed")) !== "false");
+await openListsMenu(page);
+row("deleting the SELECTED list falls back to All (no blank map, no panel)", (await page.locator(T("food-list-panel")).count()) === 0 && (await emphasis(page)) === "" && (await page.locator(T("food-list-chip-all")).getAttribute("aria-checked")) === "true");
 row("delete removed only that list's rows; visits intact", state.lists.length === 1 && state.visits.length === visitsBefore && state.listItems.every((i) => i.list_id === state.lists[0].id));
 
 // ── apostrophe names + an empty list selected
 await newList(page, "Fadi's & Little Jimmy's");
+await openListsMenu(page);
 row("a list name with apostrophes saves and shows", (await page.locator(T("food-list-chip")).allInnerTexts()).some((t) => t.includes("Fadi's & Little Jimmy's")));
 row("a list with zero members: nothing emphasised, panel says so", (await emphasis(page)) === "" && (await page.locator(T("food-list-empty")).count()) > 0);
 

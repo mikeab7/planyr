@@ -1228,11 +1228,19 @@ export default function CompsPanel({
   };
 
   const remove = async (c) => {
-    const { error } = await deleteComp(c.id);
-    if (error) { setErrors([error.message || "Delete failed"]); return; }
-    await reload();
+    // Back to the list on the click, without the record (B2671485, click speed); a refused delete puts both back.
+    setComps((cs) => cs.filter((x) => x.id !== c.id));
     setView("list");
     setActiveComp(null);
+    const { error } = await deleteComp(c.id);
+    if (error) {
+      setComps((cs) => (cs.some((x) => x.id === c.id) ? cs : [c, ...cs]));
+      setActiveComp(c); setView("detail");
+      setAssignNotice(`Couldn't delete this record — ${error.message || "the delete failed"}. It's still here.`);
+      await reload();
+      return;
+    }
+    await reload();
     if (trashOpen) await loadTrash();
   };
 

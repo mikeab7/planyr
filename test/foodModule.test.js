@@ -882,7 +882,10 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
     expect(map).toMatch(/const FLY_LONG_DURATION_SEC = 3;/);
     expect(map).toMatch(/duration: jump > LONG_JUMP_METERS \? FLY_LONG_DURATION_SEC \* 1000 : FLY_DURATION_SEC \* 1000/);
     // Not a bounds-fit — the target zoom is Math.max(current, the pin zoom), never computed from fitBounds.
-    expect(map).not.toMatch(/\.fitBounds\(/);
+    // (The one fitBounds in the file is the Search key framing SEVERAL matches, lib/searchMatches.js.)
+    const flyEffect = map.slice(map.indexOf("if (!map || !mapReady || !flyToTarget) return;"), map.indexOf("[flyToTarget?.nonce, mapReady]"));
+    expect(flyEffect.length).toBeGreaterThan(200);
+    expect(flyEffect).not.toMatch(/\.fitBounds\(/);
     expect(map).toMatch(/const targetZoom = Math\.max\(map\.getZoom\(\), leafletToGl\(FLY_TO_ZOOM\)\);/);
     // Rotation and tilt stay OFF: globe only, north is always up.
     expect(map).toMatch(/dragRotate: false, pitchWithRotate: false, maxPitch: 0, touchPitch: false,/);
@@ -959,26 +962,30 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
     expect(textBlock).toMatch(/dangerouslySetInnerHTML/); // same trusted attribution HTML, not a collapsed affordance
   });
 
-  it("B681520 (×2) — mobile keeps a collapsed circular toggle, top-right under the basemap toggle — never the bottom edge — with a real 44x44 touch target and a centred SVG glyph, not an italic text 'i'", () => {
+  it("2026-12-31 (owner: \"2 buttons at the bottom, information and the question mark\") — a phone's credit button is the left half of the bottom-right corner pair, never in the top row", () => {
     const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/data-testid="food-attribution-toggle"/);
-    const attrBtn = map.slice(map.indexOf('data-testid="food-attribution-toggle"') - 1400, map.indexOf('data-testid="food-attribution-toggle"') + 900);
-    expect(attrBtn).toMatch(/narrowViewport/); // gated to mobile, never rendered on desktop too
-    // In the SAME flex row as the basemap toggle (one top edge by construction) — never the bottom.
-    expect(attrBtn).toMatch(/top: FLOAT_INSET, right: FLOAT_INSET/);
-    expect(map.indexOf('data-testid="food-attribution-toggle"')).toBeLessThan(map.indexOf('aria-label="Basemap"'));
-    // NEW-1 (food controls) — a standalone control is the shared IconButton (md, SIZE.md height), NOT
-    // a drawn circle; its 44x44 touch target is the primitive's own tap-target hit area.
+    const at = map.indexOf('data-testid="food-attribution-toggle"');
+    expect(at).toBeGreaterThan(map.indexOf('aria-label="Basemap"')); // out of the basemap switch's row
+    const attrBtn = map.slice(at - 500, at + 600);
+    expect(attrBtn).toMatch(/narrowViewport/); // phone only; desktop shows the full credit line
     expect(attrBtn).toMatch(/<IconButton/);
-    expect(attrBtn).toMatch(/size=\{ATTRIBUTION_TOGGLE_SIZE\}/);
-    expect(attrBtn).not.toMatch(/borderRadius: "50%"/); // never a circle
+    expect(attrBtn).toMatch(/size=\{cornerSize\}/);
     expect(attrBtn).toMatch(/onClick=\{\(\) => setAttributionOpen\(\(o\) => !o\)\}/);
+    expect(attrBtn).toMatch(/bottom: cornerBottom/);
     expect(attrBtn).toMatch(/<InfoGlyph/); // a centred SVG glyph, never a text character
-    expect(attrBtn).not.toMatch(/fontStyle:\s*"italic"/);
-    expect(attrBtn).not.toMatch(/>\s*i\s*</); // the old literal text "i" glyph is gone
-    // The size/position constants themselves: 44x44 (the module's own touch-target minimum,
-    // TOUCH_MIN_TAP_RADIUS=22 diameter-equivalent), not the old sub-minimum 28.
-    expect(map).toMatch(/const ATTRIBUTION_TOGGLE_SIZE = SIZE\.md\.height;/);
+    // Same size rule and same corner inset as the help "?" it sits beside (HelpReportControl).
+    expect(map).toMatch(/const cornerSize = coarsePointer \? CONTROL_H\.touch : CONTROL_H\.lg;/);
+    const help = readFileSync(join(process.cwd(), "src/app/HelpReportControl.jsx"), "utf8");
+    expect(help).toMatch(/const fabSize = coarsePointer \? CONTROL_H\.touch : CONTROL_H\.lg;/);
+    expect(+map.match(/const CORNER_INSET = (\d+);/)[1]).toBe(+help.match(/const FAB_RIGHT = (\d+);/)[1]);
+  });
+
+  it("2026-12-31 (owner: \"make it 1 and just say lists\") — one Lists button on the map's top row, no chip strip", () => {
+    const btn = src("components/ListsButton.jsx");
+    expect(btn).toMatch(/<AnchoredMenu/);
+    expect(btn).not.toMatch(/<ToggleChip/);
+    expect(btn).toMatch(/\n\s+Lists <span aria-hidden="true">▾<\/span>/); // always the word "Lists", never the picked list's name
+    expect(src("FoodApp.jsx")).not.toMatch(/ListChips/);
   });
 
   it("B681520 (×2) — InfoGlyph is a plain SVG whose ink is centred in its own viewBox on both axes, not a font character", () => {
@@ -1099,7 +1106,7 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
     const list = src("components/VisitList.jsx");
     expect(list).not.toMatch(/useState\(""\)/); // the old local `const [query, setQuery] = useState("")` is gone
     expect(list).not.toMatch(/type="search"/); // no input element left in this file
-    expect(list).toMatch(/function VisitList\(\{ visits, query, onSelect, selectedKey \}\)/);
+    expect(list).toMatch(/function VisitList\(\{ visits, query, onSelect, selectedKey, experiences = null, onSelectExperience \}\)/); // + his experiences (2027-01-01)
   });
 });
 
@@ -1224,7 +1231,8 @@ describe("selected-place highlight — unmistakable pin, tied panel, centred pan
     const app = src("FoodApp.jsx");
     expect(app).toMatch(/const selectedKey = selected\?\.kind === "place" \? `place:\$\{selected\.place\.id\}`/);
     expect(app).toMatch(/: selected\?\.kind === "manualPin" \? manualPinKey\(selected\.pin\.name, selected\.pin\.lat, selected\.pin\.lon\)/); // B1953796: one key incl. lat/lon
-    const matches = [...app.matchAll(/selectedKey=\{selectedKey\}/g)];
+    expect(app).toMatch(/const shownKey = openExp \? experienceKey\(openExp\.id\) : selectedKey;/); // an open EXPERIENCE card is the marked pin (2027-01-01)
+    const matches = [...app.matchAll(/selectedKey=\{shownKey\}/g)];
     expect(matches.length).toBe(2); // <FoodMap> and <VisitList>, both fed the same value
   });
 
@@ -1496,11 +1504,12 @@ describe("B668194 — a successful visit save clears the form; a failed one keep
   it("FoodApp's submitVisit returns a boolean — true only after a confirmed write + reload, false on every early-return/failure path", () => {
     const app = src("FoodApp.jsx");
     const submitVisitFn = app.slice(app.indexOf("const submitVisit = useCallback"), app.indexOf("const removeVisit = useCallback"));
-    expect(submitVisitFn).toMatch(/if \(!selected\) return false;/);
+    expect(submitVisitFn).toMatch(/if \(!at \|\| savingVisitRef\.current\) return false;/);
     expect(submitVisitFn).toMatch(/setError\("Give this place a name first\."\);\s*\n\s*return false;/);
     expect(submitVisitFn).toMatch(/if \(err\) \{/);
-    expect(submitVisitFn).toMatch(/setError\(err\.message \|\| "Couldn't save that visit\."\);\s*\n\s*return false;/);
-    expect(submitVisitFn).toMatch(/await reloadVisits\(\);[\s\S]{0,900}return savedVisit\.id;/); // B2268433: the saved visit's id (truthy) is the confirmation
+    expect(submitVisitFn).toMatch(/failed\(err\.message \|\| "Couldn't save that visit\."\);\s*\n\s*return false;/);
+    // the server's own returned row replaces the optimistic one (no re-read), then the saved visit's id (truthy) is the confirmation (B2268433)
+    expect(submitVisitFn).toMatch(/x\.id === optimisticId \? savedVisit : x[\s\S]*return savedVisit\.id;/);
   });
 
   it("NEW-1 (2026-08-27) — the visit is added OPTIMISTICALLY before the write resolves, and rolled back (never left as a phantom) if it fails", () => {
@@ -1804,7 +1813,8 @@ describe("FoodApp — wishlist state, exclusion of already-visited, and auto-cle
 
   it("toggleWishlist is one click on, one click off — inserts when absent, removes when present, for a place, an existing manual pin, or a not-yet-saved new pin", () => {
     const toggle = app.slice(app.indexOf("const toggleWishlist = useCallback"), app.indexOf("const removeVisit = useCallback"));
-    expect(toggle).toMatch(/flagged \? await removeWishlist\(flagged\.id\) : await addWishlist\(/);
+    expect(app).toMatch(/flagged \? await removeWishlist\(flagged\.id\) : await addWishlist\(entry\)/); // the one flip both surfaces share
+    expect(toggle).toMatch(/await flipWish\(flagged, /);
     // Requires a name before flagging a brand-new dropped pin — same validation submitVisit uses.
     expect(toggle).toMatch(/\} else \{ setError\("Give this place a name first\."\); return; \}/);
   });
@@ -2167,7 +2177,7 @@ describe("VisitPanel — responsive container: BottomSheet on mobile, the same r
   });
 
   it("the mobile path wraps `body` in BottomSheet, dismissing calls the same onClose the desktop close button uses", () => {
-    expect(panel).toMatch(/<BottomSheet open onDismiss=\{onClose\} initialSnap="half" peekHeight=\{peekHeight\} onHeightChange=\{onSheetHeightChange\}>/);
+    expect(panel).toMatch(/<BottomSheet open onDismiss=\{onClose\} initialSnap="half" peekHeight=\{peekHeight\} onHeightChange=\{onSheetHeightChange\} tucked=\{tucked\}>/);
   });
 
   it("the desktop path is the same right-rail shape as before — position:absolute, right:0, PANEL_WIDTH-matching 340", () => {
@@ -2411,12 +2421,12 @@ describe("VisitPanel — edit a past visit: reuses VisitForm, opens via card tap
 
   it("FoodApp's editVisit uses the SAME optimistic-update/rollback shape submitVisit already uses", () => {
     const app = src("FoodApp.jsx");
-    const fn = app.slice(app.indexOf("const editVisit = useCallback"), app.indexOf("}, [visits, reloadVisits]);") + 30);
+    const fn = app.slice(app.indexOf("const editVisit = useCallback"), app.indexOf("}, [visits, placeNames, stillSaving]);") + 30);
     expect(fn).toMatch(/const original = visits\.find\(\(v\) => v\.id === id\);/);
     expect(fn).toMatch(/setVisits\(\(v\) => v\.map\(\(x\) => \(x\.id === id \? \{ \.\.\.x, \.\.\.fields \} : x\)\)\);/);
     expect(fn).toMatch(/await updateVisit\(id, fields\);/);
     expect(fn).toMatch(/setVisits\(\(v\) => v\.map\(\(x\) => \(x\.id === id \? original : x\)\)\);/); // rollback on failure
-    expect(fn).toMatch(/await reloadVisits\(\);/);
+    expect(fn).toMatch(/x\.id === id \? data : x/); // the server's returned row replaces it — no second trip to read it back
   });
 
   it("editVisit is wired through FoodApp -> VisitPanel as onEditVisit, gated on accountActive like submitVisit already is", () => {
@@ -2821,7 +2831,7 @@ describe("NEW-1 (2026-08-27 owner block) — saving a visit gives an unmistakabl
 
   it("shown ONLY for a notice FoodApp recorded after a confirmed save (never on mount) and auto-dismisses — the only control is Edit visit, no dismiss", () => {
     expect(panel).toMatch(/const \[showSaved, setShowSaved\] = useState\(false\);/);
-    const effectBlock = panel.slice(panel.indexOf("if (!savedNotice || !noticeHere) return undefined"), panel.indexOf("}, [noticeAt, noticeHere]);") + 30);
+    const effectBlock = panel.slice(panel.indexOf("if (!savedNotice || !noticeHere)"), panel.indexOf("}, [noticeAt, noticeHere]);") + 30);
     expect(effectBlock).toMatch(/setTimeout\(\(\) => setShowSaved\(false\), left\)/);
     expect(effectBlock).toMatch(/clearTimeout\(t\)/);
   });
@@ -2831,7 +2841,7 @@ describe("NEW-1 (2026-08-27 owner block) — saving a visit gives an unmistakabl
     const submitFn = panel.slice(panel.indexOf("const submit = async (e) => {"), panel.indexOf("return (", panel.indexOf("const submit = async (e) => {")));
     const savedBlock = submitFn.slice(submitFn.indexOf("if (saved) {"), submitFn.indexOf("};", submitFn.indexOf("if (saved) {")));
     expect(savedBlock).toMatch(/setWouldReturn\(null\);\s*\n\s*\/\/[\s\S]{0,300}onSaved\?\.\(saved\);/); // field-clear AND onSaved share the same `if (saved)` gate
-    expect(panel).toMatch(/<VisitForm pending=\{pending\} onCancel=\{\(\) => setAdding\(false\)\} onSubmit=\{onSubmitVisit\} onSaved=\{handleSaved\} knownRows=\{knownDishRows\} \/>/);
+    expect(panel).toMatch(/<VisitForm pending=\{pending\} onCancel=\{\(\) => setAdding\(false\)\} onSubmit=\{submitNewVisit\} onSaved=\{handleSaved\} onFailed=\{reopenForm\} knownRows=\{knownDishRows\} \/>/);
   });
 
   it("lives INSIDE peekRef's own measured block, not an absolute overlay over the header/close button — so it never covers the title or the close button, and the sheet's own existing peek-height re-measure (no deps, re-measures every render) picks it up for free", () => {
@@ -3105,11 +3115,12 @@ describe("FoodApp — saveDish never touches food_visits.rating or any visit fie
   it("on a NEW dish (no id), matches the saved name against any OPEN food_dish_wishlist row for the same place/pin and marks it done", () => {
     expect(saveDishFn).toMatch(/if \(!id && selected\) \{/);
     expect(saveDishFn).toMatch(/matchingOpenDishWishlist\(dishWishlist, identity, data\?\.name, manualGroupKey\)/);
-    expect(saveDishFn).toMatch(/if \(match\) await markDishDone\(match\.id, true\);/);
+    expect(saveDishFn).toMatch(/if \(match\) strikeDishWish\(match\.id\);/);
+    expect(app).toMatch(/markDishDone\(id, true\)/); // what strikeDishWish writes
   });
 
   it("editing an EXISTING dish (id present) never re-checks the wishlist match — that only applies to a first-time save", () => {
-    const matchBlock = saveDishFn.slice(saveDishFn.indexOf("if (!id && selected)"), saveDishFn.indexOf("await reloadDishes();"));
+    const matchBlock = saveDishFn.slice(saveDishFn.indexOf("if (!id && selected)"), saveDishFn.indexOf("return true;", saveDishFn.indexOf("if (!id && selected)")));
     expect(matchBlock).toMatch(/^if \(!id && selected\) \{/);
   });
 
@@ -3226,7 +3237,7 @@ describe("DishesSection — REDESIGN (NEW-1, 2026-09-28): field hierarchy, score
 
   it("the add row's buttons: 'Save & add another' (primary) + 'Save & close' + Cancel", () => {
     const editRow = section.slice(section.indexOf("function DishEditRow"), section.indexOf("function DishBadge"));
-    expect(editRow).toMatch(/Save &amp; add another/);
+    expect(editRow).toMatch(/"Save & add another"/);
     expect(editRow).toMatch(/data-testid="dish-save-close-btn"/);
     expect(editRow).toMatch(/data-testid="dish-cancel-btn"/);
   });
@@ -3273,7 +3284,7 @@ describe("DishesSection — REDESIGN (NEW-1, 2026-09-28): field hierarchy, score
       expect(sheet).toMatch(/data-testid="dish-row-delete-confirm"/);
       expect(sheet).toMatch(/data-testid="dish-row-delete-cancel"/);
       expect(sheet).toMatch(/const \[confirmingDelete, setConfirmingDelete\] = useState\(false\);/);
-      expect(sheet).toMatch(/for \(const e of \[row, \.\.\.\(row\.history \|\| \[\]\)\]\) await onDeleteDish\(e\.id\);/);
+      expect(sheet).toMatch(/for \(const e of \[row, \.\.\.\(row\.history \|\| \[\]\)\]\) onDeleteDish\(e\.id\);/);
       expect(section).not.toMatch(/window\.(confirm|prompt|alert)/);
       expect(editRow).not.toMatch(/delete/i);
       expect(displayRow).not.toMatch(/data-testid="[^"]*delete/i);

@@ -57,6 +57,10 @@
  * a selection lands centred in the area the sheet leaves visible, once the sheet reports its height; the first real touch
  * on the map hands control back to the user. `lib/phoneLayout.js` is the one geometry.
  *
+ * ⛔ SEARCHING SHOWS ONLY THE MATCHES (owner 2026-12-31, "work like Google"). While `searchMatches` is set, every pin that is not
+ * a match is left out, his own included, at every zoom; matches he has never saved draw full size even when zoomed out. The one
+ * exception is the place whose card is open. An empty search box puts everything back. `lib/searchMatches.js`.
+ *
  * ⛔ LOUD-FAILURE. If MapLibre cannot load, the map says "Imagery unavailable" instead of failing silently; if the vector
  * roads/names source cannot be reached the old raster road names are swapped in and "Crisp road labels unavailable" shows.
  */
@@ -66,7 +70,7 @@ import { manualPinKey } from "../lib/foodStore.js";
 import { colorForRating } from "../lib/ratingColor.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { Button, IconButton, SegmentedControl, SIZE } from "../../../shared/ui/controls.jsx";
-import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
+import { CONTROL_H, FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import {
   FOOD_BASEMAP_CHOICES, SATELLITE_BASEMAP, resolveBasemapChoice, basemapAttribution, ROAD_NAMES_TILES,
 } from "../../../shared/basemaps/basemaps.js";
@@ -78,10 +82,16 @@ import { useTransientMessage } from "../lib/useTransientMessage.js";
 import { createLocateControlGL } from "../../../shared/map/locateControlGL.js";
 import { safeAreaInsets } from "../../../shared/ui/safeAreaInsets.js";
 import { SIDE_CARD_MAX, SIDE_CARD_VW_SHARE, visibleMapBox, centringPan } from "../lib/phoneLayout.js";
+import { searchPins, frameForMatches } from "../lib/searchMatches.js";
+import { inBounds } from "../lib/searchProximity.js";
 import { createFoodMapProbe } from "../lib/foodMapProbe.js";
 import {
-  COLORS, PIN_SOURCE, PIN_LAYER, TAPPABLE_KINDS, EMPTY_PINS, pinLayerSpecs, createPinBuilder, resolveTap,
+  COLORS, PIN_SOURCE, PIN_LAYER, TAPPABLE_KINDS, EMPTY_PINS, SELECTED_ACCENT, pinLayerSpecs, createPinBuilder, resolveTap,
 } from "../lib/foodPins.js";
+import { experienceMatches } from "../lib/experiences.js";
+import {
+  EXP_SOURCE, EXP_LAYER, EXP_RING_IMAGE, experienceLayerSpec, buildExperiencePins, pinImageList, drawPinImage, drawRingImage,
+} from "../lib/experiencePins.js";
 
 
 const MIN_STACK_ROOM_PX = 140; // map height above the sheet below which the bottom message stack hides
@@ -165,31 +175,23 @@ const TOUCH_MIN_TAP_RADIUS = 22;
 // that button share one bottom edge instead of sitting 2-3px apart.
 const BOTTOM_STACK_GAP = 14;
 
-// B681520 (×2) — the mobile attribution toggle's own touch target (see the render below for why
-// 44 rather than the old 28): a real circle, not just a hit-test allowance like
-// TOUCH_MIN_TAP_RADIUS above (that one widens invisible canvas hit-testing without changing what's
-// drawn; this button IS the drawn thing, so its box itself is 44x44).
-// NEW-1 (food controls) — the info button is now the shared IconButton at the app's standalone-control
-// size (SIZE.md, 30) like every other floating map control; its 44px touch target comes from the
-// primitive's own `tap-target` hit area, not from a bigger drawn box (a drawn 44 circle was the one
-// control on this screen that matched nothing beside it).
-const ATTRIBUTION_TOGGLE_SIZE = SIZE.md.height;
 // The shared inset of every floating control in the top corners. 10 is the map library's own control margin,
-// so the zoom stack (top-left, map-drawn) and the toggle / info button (top-right, ours) share
+// so the zoom stack (top-left, map-drawn) and the toggle (top-right, ours) share
 // ONE top edge and ONE side inset instead of a 12 beside a 10.
 const FLOAT_INSET = 10;
 const FLOAT_GAP = 8;
 const HELP_CLEARANCE = 14 + SIZE.md.height + FLOAT_GAP;
-// The credit button shares the basemap toggle's top edge (they are one flex row); the credit PANEL it
-// opens drops just below that row — never the bottom edge.
-const ATTRIBUTION_TOGGLE_TOP = FLOAT_INSET;
+// The phone's bottom-right corner is a PAIR (owner, 2026-12-31: "2 buttons at the bottom, information and the question
+// mark"): the map-credit ⓘ sits immediately left of the global help "?", same size, same border, same bottom edge.
+// The "?" is drawn by the app Shell (HelpReportControl), so its inset and its pointer-driven size are mirrored here.
+const CORNER_INSET = 14; // HelpReportControl's FAB_RIGHT
 // ONE look for every floating message on the map (the zoom hint, the cap notice, the loading and
 // imagery-unavailable statuses, the credit panel): the app's own Toast shape (md, solid, raised
 // surface), the control font role, no faded fill. Position is each caller's business.
 const FLOAT_NOTICE_STYLE = {
   background: "var(--surface-raised)", color: "var(--text-secondary)", border: "1px solid var(--border-default)",
   borderRadius: RADIUS.md, padding: "6px 12px", fontSize: FONT_SIZE.control, fontWeight: 600,
-  boxShadow: "0 1px 2px rgba(0,0,0,0.05)", textAlign: "center",
+  boxShadow: "0 1px 2px rgba(0,0,0,0.05)", textAlign: "center", textWrap: "balance",
 };
 
 // Mirrors AppHeader.jsx's `useNarrow` pattern: a reactive `matchMedia` read, no touch/mouse
@@ -234,9 +236,10 @@ function useNarrowViewport() {
 // measurement of why an italic text glyph can never be centred by nudging padding). A dot + a
 // rounded stem, deliberately not a font character — nothing here depends on any font's metrics.
 // MODULE-SCOPE-COMPONENTS: defined here, not inside FoodMap's render body.
-function InfoGlyph({ size = 18 }) {
+function InfoGlyph({ size = 20 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.8" />
       <circle cx="12" cy="7.6" r="1.6" />
       <rect x="10.4" y="10.4" width="3.2" height="7.6" rx="1.6" />
     </svg>
@@ -273,11 +276,16 @@ export default function FoodMap({
   // by the card itself), there is no bottom sheet, and every selection frames the pin in what is left beside it.
   landscape = false, sidePanelPx = 0,
   emphasisKeys = null, emphasisColor = null, listPlaces, listManualPins,
+  searchMatches = null, frameTarget = null, viewBounds = null,
+  // Experiences (2027-01-01): his trips / trails / rides, drawn as SQUARE symbol pins above the food dots. `showFood` false hides
+  // every restaurant pin (the Lists menu's "Restaurants" switch); the place whose card is open always stays.
+  experiences = null, onSelectExperience, showFood = true,
 }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
   const mlRef = useRef(null);           // the loaded maplibre module
   const pinIndexRef = useRef([]);       // the tap targets of the pins currently drawn (rebuilt on every redraw)
+  const expIndexRef = useRef([]);       // the same for the experience squares
   const appliedBasemapRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
   const [tooSmall, setTooSmall] = useState(false);
@@ -314,6 +322,13 @@ export default function FoodMap({
   // measured itself, its width is what its CSS will make it.
   const cardEstimate = Math.round(Math.min(SIDE_CARD_MAX, (wrapW || 0) * SIDE_CARD_VW_SHARE));
   const dockPx = landscape ? (sidePanelPx > 0 ? sidePanelPx : 0) : 0;
+  // The ⓘ / "?" corner pair. With the place sheet up the "?" is not drawn, so the ⓘ takes the corner itself and rides the sheet.
+  const cornerSize = coarsePointer ? CONTROL_H.touch : CONTROL_H.lg;
+  const sheetUp = sheetMode && sheetHeightPx > 0;
+  const creditOffset = CORNER_INSET + (sheetUp ? 0 : cornerSize + FLOAT_GAP);
+  const cornerEdge = landscape ? `max(${dockPx}px, env(safe-area-inset-right, 0px))` : "0px";
+  const cornerBottom = sheetUp ? `${sheetHeightPx + CORNER_INSET}px` : `calc(${CORNER_INSET}px + env(safe-area-inset-bottom, 0px))`;
+  const cornerHidden = !!wrapH && stackRoomPx < MIN_STACK_ROOM_PX;
   const sidePanelRef = useRef(0);
   sidePanelRef.current = landscape ? sidePanelPx : 0;
   const cardEstimateRef = useRef(0);
@@ -327,7 +342,7 @@ export default function FoodMap({
   const flyingRef = useRef(false);
   // Latest props/state the one-time map handlers read (they are created once, so they read through refs).
   const live = useRef({});
-  live.current = { pinMode, onDropPin, onViewChanged, coarsePointer, basemap };
+  live.current = { pinMode, onDropPin, onViewChanged, coarsePointer, basemap, onSelectExperience };
 
   // ── Mount once: load MapLibre, build the globe, add the pin layers, controls and handlers. ─────────────
   useEffect(() => {
@@ -415,6 +430,19 @@ export default function FoodMap({
           const p = map.project([c.lon, c.lat]);
           projected.push({ x: p.x, y: p.y, radius: c.radius, onClick: c.onClick });
         }
+        // Experience squares take part in the SAME nearest-centre contest as the food dots, so a finger between a trail and a
+        // taco stand opens whichever it is closer to.
+        const expHits = map.getLayer(EXP_LAYER) ? map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: [EXP_LAYER], filter: ["==", ["get", "kind"], "exp"] }) : [];
+        const seenExp = new Set();
+        for (const f of expHits) {
+          const idx = f.properties && f.properties.i;
+          if (idx == null || seenExp.has(idx)) continue;
+          seenExp.add(idx);
+          const c = expIndexRef.current[idx];
+          if (!c) continue;
+          const p = map.project([c.lon, c.lat]);
+          projected.push({ x: p.x, y: p.y, radius: c.radius, onClick: () => live.current.onSelectExperience?.(c.id) });
+        }
         resolveTap(e.point, projected, { coarse: lv.coarsePointer, minTapRadius: TOUCH_MIN_TAP_RADIUS })?.onClick();
       };
       map.on("click", onClick);
@@ -430,9 +458,10 @@ export default function FoodMap({
           const hits = map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], {
             layers: [PIN_LAYER], filter: ["in", ["get", "kind"], ["literal", TAPPABLE_KINDS]],
           });
-          const top = hits.length ? hits[hits.length - 1] : null;
+          const expTop = map.getLayer(EXP_LAYER) ? map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: [EXP_LAYER], filter: ["==", ["get", "kind"], "exp"] })[0] : null;
+          const top = expTop || (hits.length ? hits[hits.length - 1] : null);
           map.getCanvas().style.cursor = top ? "pointer" : "";
-          const text = top && top.properties ? top.properties.t : null;
+          const text = top && top.properties ? (top.properties.tip || top.properties.t) : null;
           setHoverTip((prev) => (text ? { x: e.point.x, y: e.point.y, text } : prev ? null : prev));
         });
       };
@@ -454,6 +483,14 @@ export default function FoodMap({
         if (cancelled || !mapRef.current) return;
         map.addSource(PIN_SOURCE, { type: "geojson", data: EMPTY_PINS });
         for (const spec of pinLayerSpecs()) map.addLayer(spec);
+        // Experiences: their pictures are drawn once here (a square per kind and status), then one symbol layer above the dots.
+        try {
+          const ratio = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1)));
+          for (const im of pinImageList()) map.addImage(im.id, drawPinImage(document, { kind: im.kind, status: im.status, ratio }), { pixelRatio: ratio });
+          map.addImage(EXP_RING_IMAGE, drawRingImage(document, { accent: SELECTED_ACCENT, ratio }), { pixelRatio: ratio });
+          map.addSource(EXP_SOURCE, { type: "geojson", data: EMPTY_PINS });
+          map.addLayer(experienceLayerSpec());
+        } catch (err) { console.error("FoodMap: the experience pins could not be set up", err); }
         setMapReady(true);
         report();
       };
@@ -630,6 +667,26 @@ export default function FoodMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flyToTarget?.nonce, mapReady]);
 
+  // Search pressed (or "show nearest"): bring the matches into the part of the map nothing covers. Stays put when one is already
+  // on screen at a useful zoom (`frameForMatches`).
+  const frameMatches = (rows) => {
+    const map = mapRef.current;
+    const box = map && frameForMatches(rows, boundsOf(map));
+    if (!box) return;
+    const w = map.getContainer().clientWidth, h = map.getContainer().clientHeight;
+    const right = !selectedKey || sheetMode ? 0 : landscape ? sidePanelRef.current : PANEL_WIDTH;
+    const pad = { top: Math.min(110, h * 0.25), left: Math.min(70, w * 0.15), right: Math.min(40 + right, w * 0.6), bottom: Math.min(110 + sheetHeightRef.current, h * 0.55) };
+    followRef.current = null; sideFollowRef.current = null;
+    const jump = metersBetween([map.getCenter().lng, map.getCenter().lat], [(box.west + box.east) / 2, (box.south + box.north) / 2]);
+    map.fitBounds([[box.west, box.south], [box.east, box.north]], { padding: pad, maxZoom: leafletToGl(FLY_TO_ZOOM), duration: (jump > LONG_JUMP_METERS ? FLY_LONG_DURATION_SEC : FLY_DURATION_SEC) * 1000, essential: false });
+  };
+  useEffect(() => {
+    if (!mapReady || !frameTarget || frameTarget.done) return;
+    frameTarget.done = true; // once per press: coming back from the List view remounts this map and must not re-frame an old search
+    frameMatches(frameTarget.rows);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frameTarget?.nonce, mapReady]);
+
   // Drop-a-pin mode: the next map click reports its lat/lon (the click handler above reads `pinMode`).
   useEffect(() => {
     const map = mapRef.current;
@@ -649,38 +706,63 @@ export default function FoodMap({
     if (!src) return;
     const b = createPinBuilder({ selectedKey, emphasisKeys, emphasisColor, strokeWeight: 3 }); // every basemap is imagery, so the wide white keyline always applies
     const { addPin, addHollowPin } = b;
+    const found = searchMatches ? searchPins({ query: searchMatches.query, rows: searchMatches.rows, places, overpassPlaces }) : null;
+    const shown = (key) => key === selectedKey || (showFood && (!found || found.keys.has(key)));
+    const ownPlace = (p) => shown(`place:${p.id}`);
+    const ownPin = (p) => shown(manualPinKey(p.name, p.lat, p.lon));
 
     // HIS places — always drawn, at every zoom, never hidden by the threshold below, always at full size/opacity: they are
     // the point of the map. A RATED place is coloured along the 1-10 ramp so a glance shows where the good ones are; a
     // visited-but-not-yet-rated place falls back to the flat logged/manual colour.
     for (const p of loggedPlaces || []) {
+      if (!ownPlace(p)) continue;
       addPin(p.lat, p.lon, colorForRating(p.avgRating) || COLORS.logged, p.name, () => onSelectPlace?.(p), { key: `place:${p.id}`, own: true });
     }
     for (const pin of manualPins || []) {
+      if (!ownPin(pin)) continue;
       addPin(pin.lat, pin.lon, colorForRating(pin.avgRating) || COLORS.manual, pin.name, () => onSelectManualPin?.(pin), { key: manualPinKey(pin.name, pin.lat, pin.lon), own: true });
     }
     // Flagged-but-unvisited places/pins — FoodApp already excludes anything also visited, so there's never a double-draw
     // here. They survive the zoomed-out gate below: a shortlist has to be visible at the zoom it's useful.
     for (const p of wishlistPlaces || []) {
+      if (!ownPlace(p)) continue;
       addHollowPin(p.lat, p.lon, p.name, () => onSelectPlace?.(p), { key: `place:${p.id}`, own: true });
     }
     for (const pin of wishlistManualPins || []) {
+      if (!ownPin(pin)) continue;
       addHollowPin(pin.lat, pin.lon, pin.name, () => onSelectManualPin?.(pin), { key: manualPinKey(pin.name, pin.lat, pin.lon), own: true });
     }
     // Members of the SELECTED list that are neither visited nor flagged (App passes them only while a list is selected).
     // An unmarked place has no rating, so it keeps the neutral colour — the list shows as size + ring + label, never a recolour.
     for (const p of listPlaces || []) {
+      if (!ownPlace(p)) continue;
       addPin(p.lat, p.lon, COLORS.unlogged, p.name, () => onSelectPlace?.(p), { key: `place:${p.id}`, own: true });
     }
     for (const pin of listManualPins || []) {
+      if (!ownPin(pin)) continue;
       addPin(pin.lat, pin.lon, COLORS.unlogged, pin.name, () => onSelectManualPin?.(pin), { key: manualPinKey(pin.name, pin.lat, pin.lon), own: true });
     }
     const listDrawnIds = new Set((listPlaces || []).map((p) => p.id));
+    const wishDrawnIds = new Set((wishlistPlaces || []).map((p) => p.id));
 
     // The reference snapshot — a lookup table he reaches into once zoomed to a neighbourhood. Deliberately SMALLER and more
     // TRANSPARENT than his own places: a quieter background layer that never competes with them.
     const REFERENCE_PIN = { radius: 5, fillOpacity: 0.7 };
-    if (!tooSmall) {
+    if (!showFood) {
+      // "Restaurants" is switched off in the Lists menu: no food pin draws (the open card's own pin is the fallback below).
+    } else if (found) {
+      // Matches he has never saved: full size and solid at every zoom, because they are what he asked for.
+      for (const p of found.others) {
+        if (loggedIds?.has(p.id) || listDrawnIds.has(p.id) || wishDrawnIds.has(p.id)) continue;
+        addPin(p.lat, p.lon, COLORS.unlogged, p.name, () => onSelectPlace?.(p), { key: `place:${p.id}` });
+      }
+      // His hand-dropped pins that are only on a list: normally drawn just while that list is picked.
+      const listPinKeys = new Set((listManualPins || []).map((p) => manualPinKey(p.name, p.lat, p.lon)));
+      for (const pin of searchMatches.rows.filter((m) => m.kind === "manual" && m.listOnly)) {
+        const key = manualPinKey(pin.name, pin.lat, pin.lon);
+        if (!listPinKeys.has(key)) addPin(pin.lat, pin.lon, COLORS.unlogged, pin.name, () => onSelectManualPin?.(pin), { key, own: true });
+      }
+    } else if (!tooSmall) {
       for (const p of places || []) {
         if (loggedIds?.has(p.id) || listDrawnIds.has(p.id)) continue;
         addPin(p.lat, p.lon, COLORS.unlogged, p.name, () => onSelectPlace?.(p), { ...REFERENCE_PIN, key: `place:${p.id}` });
@@ -703,21 +785,50 @@ export default function FoodMap({
     }
     const out = b.finish();
     pinIndexRef.current = out.index;
-    selectedPosRef.current = out.selectedPos;
+    const expSelected = typeof selectedKey === "string" && selectedKey.startsWith("exp:");
+    if (!expSelected) selectedPosRef.current = out.selectedPos;
     src.setData(out.data);
     // Read-only probes for the browser harnesses (nothing in the app reads them): the key of the pin drawn SELECTED
     // ("" = none), the keys drawn in the on-list style ("" when no list is selected), and where the selected pin is.
     const host = hostRef.current;
     if (host) {
-      host.dataset.selectedPin = selectedKey && out.selectedDrawn ? selectedKey : "";
+      if (!expSelected) host.dataset.selectedPin = selectedKey && out.selectedDrawn ? selectedKey : "";
       host.dataset.listEmphasis = emphasisKeys ? out.emphasised.join("\n") : "";
-      host.dataset.selectedLat = out.selectedPos ? String(out.selectedPos[0]) : "";
-      host.dataset.selectedLon = out.selectedPos ? String(out.selectedPos[1]) : "";
+      if (!expSelected) {
+        host.dataset.selectedLat = out.selectedPos ? String(out.selectedPos[0]) : "";
+        host.dataset.selectedLon = out.selectedPos ? String(out.selectedPos[1]) : "";
+      }
       host.dataset.pinCount = String(out.index.length);
     }
-  }, [places, loggedPlaces, loggedIds, manualPins, wishlistPlaces, wishlistManualPins, overpassPlaces, tooSmall, mapReady, selectedKey, selectedPlaceInfo, onSelectPlace, onSelectManualPin, emphasisKeys, emphasisColor, listPlaces, listManualPins]);
+  }, [places, loggedPlaces, loggedIds, manualPins, wishlistPlaces, wishlistManualPins, overpassPlaces, tooSmall, mapReady, selectedKey, selectedPlaceInfo, onSelectPlace, onSelectManualPin, emphasisKeys, emphasisColor, listPlaces, listManualPins, searchMatches, showFood]);
 
-  const showCappedNotice = !tooSmall && placesCapped;
+  // The experience squares: their own source, redrawn when they (or the search, or the selection) change. While searching, only
+  // the ones that line up with the search box draw, exactly like the food pins; the one whose card is open always stays.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const src = map.getSource(EXP_SOURCE);
+    if (!src) return;
+    const query = searchMatches?.query || "";
+    const out = buildExperiencePins(experiences || [], { selectedKey, shown: (e) => !query || experienceMatches(query, e) });
+    expIndexRef.current = out.index;
+    src.setData(out.data);
+    const host = hostRef.current;
+    if (typeof selectedKey === "string" && selectedKey.startsWith("exp:")) {
+      selectedPosRef.current = out.selectedPos;
+      if (host) {
+        host.dataset.selectedPin = out.selectedPos ? selectedKey : "";
+        host.dataset.selectedLat = out.selectedPos ? String(out.selectedPos[0]) : "";
+        host.dataset.selectedLon = out.selectedPos ? String(out.selectedPos[1]) : "";
+      }
+    }
+    if (host) host.dataset.experienceCount = String(out.index.length);
+  }, [experiences, selectedKey, searchMatches, mapReady]);
+
+  const showCappedNotice = showFood && !searchMatches && !tooSmall && placesCapped;
+  const matchRows = searchMatches?.rows || [];
+  const matchOnScreen = matchRows.some((p) => inBounds(viewBounds, p));
+  const expShown = (experiences || []).length > 0;
   const hasOwnPlaces = (loggedPlaces?.length || 0) + (manualPins?.length || 0) + (wishlistPlaces?.length || 0) + (wishlistManualPins?.length || 0) > 0;
 
   return (
@@ -756,19 +867,17 @@ export default function FoodMap({
           position: "absolute", left: "50%", transform: "translateX(-50%)", zIndex: 500,
           bottom: (narrowViewport ? sheetHeightPx : 0) + BOTTOM_STACK_GAP,
           display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
-          // A phone keeps clear of the global help button in the bottom-right corner (a touch-size FAB
-          // plus its inset and a gap each side, kept symmetric so the stack stays centred) — the long
-          // zoom hint used to run underneath it.
-          maxWidth: narrowViewport ? "calc(100% - 136px)" : "calc(100% - 24px)", pointerEvents: "none",
+          maxWidth: "calc(100% - 24px)", pointerEvents: "none",
           // B2046224 ×3 screenshots: with the sheet dragged near the top, the stack landed on the
-          // basemap toggle / "i" button. Below this much map it steps aside until the sheet comes down.
-          visibility: wrapH && stackRoomPx < MIN_STACK_ROOM_PX ? "hidden" : undefined,
-          // B2046224 ×4 — landscape phone: centred in the part of the map BESIDE the card (clear of the notch and the card),
-          // on the bottom edge (there is no sheet to ride above), never wider than that part less the help button's room.
-          ...(landscape ? {
-            left: `calc((env(safe-area-inset-left, 0px) + 100% - max(${dockPx}px, env(safe-area-inset-right, 0px))) / 2)`,
-            bottom: `calc(${BOTTOM_STACK_GAP}px + env(safe-area-inset-bottom, 0px))`,
-            maxWidth: `calc(100% - max(${dockPx}px, env(safe-area-inset-right, 0px)) - env(safe-area-inset-left, 0px) - 136px)`,
+          // basemap toggle. Below this much map it steps aside until the sheet comes down.
+          // The opened credit panel lies where the messages do, so they also step aside while it is up.
+          visibility: cornerHidden || (narrowViewport && attributionOpen) ? "hidden" : undefined,
+          // A phone: centred in the room LEFT of the ⓘ / "?" pair (and, sideways, clear of the notch and the docked card), on the
+          // pair's own bottom edge, so a message can never run under a button.
+          ...(narrowViewport ? {
+            transform: "none", maxWidth: "none", bottom: cornerBottom,
+            left: `calc(${FLOAT_INSET}px + ${landscape ? "env(safe-area-inset-left, 0px)" : "0px"})`,
+            right: `calc(${creditOffset + cornerSize + FLOAT_GAP}px + ${cornerEdge})`,
           } : null),
         }}
       >
@@ -802,7 +911,19 @@ export default function FoodMap({
             {locateMsg}
           </div>
         )}
-        {tooSmall && (
+        {searchMatches && !selectedKey && matchRows.length > 0 && !matchOnScreen && (
+          <Button variant="ghost" onClick={() => frameMatches(matchRows)} data-testid="food-search-show-nearest"
+            style={{ pointerEvents: "auto", height: SIZE.md.height, padding: SIZE.md.padding }}>
+            None here. Show the nearest
+          </Button>
+        )}
+        {/* an open place card already says where he is, and on a phone this would sit on its pin */}
+        {searchMatches && !selectedKey && (matchRows.length === 0 || matchOnScreen) && (
+          <div data-testid="food-search-notice" role="status" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
+            {matchRows.length === 0 ? "No matches for" : "Only showing"} “{searchMatches.query}”
+          </div>
+        )}
+        {!searchMatches && tooSmall && showFood && !(expShown && !hasOwnPlaces) && (
           <div data-testid="food-zoomed-out-notice" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
             {hasOwnPlaces
               ? "Showing places you've been or want to try — zoom in to browse everywhere else"
@@ -823,7 +944,7 @@ export default function FoodMap({
             Showing {places.length.toLocaleString()} of {placesTotalMatched.toLocaleString()} here — zoom in for more
           </div>
         )}
-        {!tooSmall && onRequestSearchHere && (
+        {!tooSmall && showFood && onRequestSearchHere && (
           <Button
             variant="ghost" onClick={onRequestSearchHere} data-testid="food-search-here"
             style={{ pointerEvents: "auto", height: SIZE.md.height, padding: SIZE.md.padding }}
@@ -834,20 +955,8 @@ export default function FoodMap({
       </div>
       {/* The basemap switch is the SAME SegmentedControl as the toolbar's Map | List (one shape, one
           height, one active colour). It sits on the map's shared corner inset (FLOAT_INSET), the same
-          top edge as the map's zoom stack on the opposite corner. On a phone the credit button sits
-          BESIDE it in one flex row (same height, same top by construction) rather than stacked under
-          it — a stack puts two floating controls on different top edges. */}
+          top edge as the map's zoom stack on the opposite corner and the "Lists" button between them. */}
       <div style={{ position: "absolute", top: FLOAT_INSET, right: FLOAT_INSET, zIndex: 500, display: "flex", alignItems: "flex-start", gap: FLOAT_GAP, ...(landscape ? { right: dockPx ? FLOAT_INSET + dockPx : `calc(${FLOAT_INSET}px + env(safe-area-inset-right, 0px))` } : null) }}>
-        {narrowViewport && (
-          <IconButton
-            size={ATTRIBUTION_TOGGLE_SIZE} onClick={() => setAttributionOpen((o) => !o)}
-            aria-expanded={attributionOpen} aria-label="Map data credit" title="Map data credit"
-            data-testid="food-attribution-toggle"
-            style={{ color: "var(--text-secondary)", fontSize: FONT_SIZE.control }}
-          >
-            <InfoGlyph />
-          </IconButton>
-        )}
         <SegmentedControl
           aria-label="Basemap" data-testid="food-basemap-toggle"
           accent="var(--accent-food)" onAccent="var(--on-accent-food)"
@@ -879,24 +988,25 @@ export default function FoodMap({
       )}
       {narrowViewport && (
         <>
-          {/* The icon fix, per the owner's own live measurement of the OLD build: a text "i"
-              rendered italic reads off-centre on BOTH axes by construction — an italic lowercase
-              "i" leans its ink right of its own advance width (so centring the glyph BOX doesn't
-              centre what the eye sees), and flex-centring centres the LINE BOX, which reserves
-              descender space a no-descender glyph like "i" never uses (so the ink sits high).
-              Neither is fixable by nudging padding — both are properties of the character, not
-              the button. Fix: a plain inline SVG (InfoGlyph, above) whose ink is centred in its
-              own viewBox on both axes — nothing here depends on any font's metrics, so centring
-              the SVG element centres what actually gets seen. Also brought up to the 44x44
-              minimum touch target this module already adopted elsewhere (B668193's
-              TOUCH_MIN_TAP_RADIUS) — the old 28x28 box was below it. */}
-          {attributionOpen && (
+          {/* The glyph is an inline SVG centred in its own viewBox, never a text "i" (a font's "i" sits off-centre on both axes). */}
+          <IconButton
+            size={cornerSize} onClick={() => setAttributionOpen((o) => !o)}
+            aria-expanded={attributionOpen} aria-label="Map data credit" title="Map data credit"
+            data-testid="food-attribution-toggle"
+            style={{
+              position: "absolute", zIndex: 500, right: `calc(${creditOffset}px + ${cornerEdge})`, bottom: cornerBottom,
+              border: "1px solid var(--border-strong)", boxShadow: "none", fontSize: FONT_SIZE.control, visibility: cornerHidden ? "hidden" : undefined,
+            }}
+          >
+            <InfoGlyph />
+          </IconButton>
+          {attributionOpen && !cornerHidden && (
             <div
               data-testid="food-attribution-panel" role="note"
               style={{
                 ...FLOAT_NOTICE_STYLE,
-                position: "absolute", top: ATTRIBUTION_TOGGLE_TOP + ATTRIBUTION_TOGGLE_SIZE + FLOAT_GAP, right: FLOAT_INSET + dockPx, zIndex: 500,
-                maxWidth: `calc(100% - ${2 * FLOAT_INSET + dockPx}px)`, fontWeight: 500, lineHeight: 1.5, textAlign: "left",
+                position: "absolute", bottom: `calc(${cornerBottom} + ${cornerSize + FLOAT_GAP}px)`, right: `calc(${CORNER_INSET}px + ${cornerEdge})`, zIndex: 501,
+                maxWidth: `calc(100% - ${2 * CORNER_INSET}px - ${cornerEdge})`, fontWeight: 500, lineHeight: 1.5, textAlign: "left",
               }}
               dangerouslySetInnerHTML={{ __html: basemapAttribution(resolveBasemapChoice(basemap)) }}
             />

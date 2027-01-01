@@ -26,7 +26,7 @@ import { useReviewPersistence, docSaveState } from "./lib/usePersistence.js";
 import { isAutoTitle, liveReviewProject } from "./lib/reviewNaming.js";
 import { metaForOpenedFile, noticeForTab } from "./lib/openedFileMeta.js";
 import { storedProjectName } from "../../shared/names/names.js";
-import { newReviewId, newSourceId, upsertReview, storeSource, isStoredSource, downloadSource, downloadFromDrive, driveStreamSource, MAX_BYTES, loadReview, currentUid, readDraft, reconcile, cloudReady, composeTitle, fileNewReview } from "./lib/reviewStore.js";
+import { newReviewId, newSourceId, upsertReview, storeSource, isStoredSource, downloadSource, downloadFromDrive, driveStreamSource, MAX_BYTES, loadReview, currentUid, readDraft, reconcile, cloudReady, composeTitle, fileNewReview, whenReviewWritten } from "./lib/reviewStore.js";
 import { writeLastDoc } from "./lib/lastDoc.js";
 import { TABS_STORE_KEY, upsertTab, findOpenTab, closeTab, moveTab, tabKindOf, srcKeyOf, serializeTabs, parseTabs, mergeRestored, droppedNotice, mergeLiveRecord, withKnownKeys, syncSig } from "./lib/reviewTabs.js";
 import { createTabSync, prefsBackend } from "./lib/tabSync.js";
@@ -718,7 +718,7 @@ export default function DocReview({
     const fresh = metaForOpenedFile(file.name, guess, today());
     if (hasFile) {
       loadTok.current++;
-      try { await saveNow(); } catch (_) { /* the local mirror already ran */ }
+      saveOutgoing(reportOutgoingSave); // not awaited: the new tab appears at once
       stashActive();
       resetSingle();
     }
@@ -1135,7 +1135,7 @@ export default function DocReview({
   const isEmpty = useCallback(() => !source && markups.length === 0, [source, markups]);
   // `page`/`scale`/`numPages` ride along in the snapshot but aren't save triggers, so
   // flipping through sheets doesn't spam writes — the next real edit (or flush) saves them.
-  const { status, suspendSave, saveNow } = useReviewPersistence({
+  const { status, suspendSave, saveNow, saveOutgoing } = useReviewPersistence({
     buildSnapshot, isEmpty, enabled: mode === "review",
     deps: [reviewId, meta, source, priorSources, markups, calByPage, calInfo],
   });
@@ -1339,6 +1339,14 @@ export default function DocReview({
     }
   };
   const stateFor = (id) => (tabStatesRef.current[id] ? { id, ...tabStatesRef.current[id] } : null);
+  // A write for a file the user already left: loud, and it names the file. The on-device copy is intact either way.
+  const reportOutgoingSave = (snap, { conflict }) => {
+    const name = (snap && (snap.item || snap.title)) || "The file you left";
+    reportClientEvent("review-save-before-switch-failed", "the outgoing file's save did not reach the cloud", { conflict });
+    setTabNotice(conflict
+      ? `“${name}” was changed somewhere else, so your last edits there weren't saved to the cloud. They're kept on this device — reopen it to merge.`
+      : `“${name}” hasn't saved to the cloud yet. It's kept on this device — reopen it to save again.`);
+  };
   const activateTab = async (id) => {
     const L = liveRef.current;
     if (id === L.reviewId && L.mode === "review" && !L.redrop) return;
@@ -1363,7 +1371,7 @@ export default function DocReview({
     setClosePrompt(null);
     loadTok.current++; // an open still in flight must not repaint over what comes next
     const id = liveRef.current.reviewId;
-    try { await saveNow(); } catch (_) { /* the local mirror already ran; closing must not strand the user */ }
+    saveOutgoing(reportOutgoingSave); // not awaited: the tab closes on the click, and a failure is reported below
     setOpenErr("");
     const next = dropTab(id);
     if (next) await openReview({ id: next }); else resetSingle();
@@ -1409,13 +1417,15 @@ export default function DocReview({
     // this load changes the deps, so without this the outgoing edit would live only in the local
     // mirror — and returning to that file would load the stale cloud copy and clobber it.
     // A throwing save is reported, never swallowed (the status chip already shows an unsaved/failed result for a refused write).
-    try { await saveNow(); } catch (e) { reportClientEvent("review-save-before-switch-failed", "saving the open review before switching files threw", { error: (e && e.message) || "" }); }
+    // The write is started (snapshot taken synchronously) but NOT awaited — the overlay goes up on the click itself.
+    saveOutgoing(reportOutgoingSave);
     setBusy(true); setBusyLabel(row.title || row.item || "file"); // B446: overlay up immediately so the click visibly registers
     let rec = null;
     try {
       // B447 — reconcile the cloud record with this file's local mirror, exactly as resume does,
       // so a switch-back picks up the just-made edit even if its cloud write hadn't landed.
       const uid = await currentUid();
+      await whenReviewWritten(row.id); // coming straight back to a file: read it AFTER its own outgoing write lands
       rec = reconcile(await loadReview(row.id), readDraft(uid, row.id));
     } catch (_) { rec = null; }
     rec = mergeLiveRecord(rec, tabLiveRef.current[row.id], srcKeysRef.current); // a tab still only in memory reopens from memory
