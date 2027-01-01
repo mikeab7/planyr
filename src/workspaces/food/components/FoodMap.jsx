@@ -57,6 +57,10 @@
  * a selection lands centred in the area the sheet leaves visible, once the sheet reports its height; the first real touch
  * on the map hands control back to the user. `lib/phoneLayout.js` is the one geometry.
  *
+ * ⛔ SEARCHING SHOWS ONLY THE MATCHES (owner 2026-12-31, "work like Google"). While `searchMatches` is set, every pin that is not
+ * a match is left out, his own included, at every zoom; matches he has never saved draw full size even when zoomed out. The one
+ * exception is the place whose card is open. An empty search box puts everything back. `lib/searchMatches.js`.
+ *
  * ⛔ LOUD-FAILURE. If MapLibre cannot load, the map says "Imagery unavailable" instead of failing silently; if the vector
  * roads/names source cannot be reached the old raster road names are swapped in and "Crisp road labels unavailable" shows.
  */
@@ -78,6 +82,8 @@ import { useTransientMessage } from "../lib/useTransientMessage.js";
 import { createLocateControlGL } from "../../../shared/map/locateControlGL.js";
 import { safeAreaInsets } from "../../../shared/ui/safeAreaInsets.js";
 import { SIDE_CARD_MAX, SIDE_CARD_VW_SHARE, visibleMapBox, centringPan } from "../lib/phoneLayout.js";
+import { searchPins, frameForMatches } from "../lib/searchMatches.js";
+import { inBounds } from "../lib/searchProximity.js";
 import { createFoodMapProbe } from "../lib/foodMapProbe.js";
 import {
   COLORS, PIN_SOURCE, PIN_LAYER, TAPPABLE_KINDS, EMPTY_PINS, pinLayerSpecs, createPinBuilder, resolveTap,
@@ -273,6 +279,7 @@ export default function FoodMap({
   // by the card itself), there is no bottom sheet, and every selection frames the pin in what is left beside it.
   landscape = false, sidePanelPx = 0,
   emphasisKeys = null, emphasisColor = null, listPlaces, listManualPins,
+  searchMatches = null, frameTarget = null, viewBounds = null,
 }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
@@ -630,6 +637,26 @@ export default function FoodMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flyToTarget?.nonce, mapReady]);
 
+  // Search pressed (or "show nearest"): bring the matches into the part of the map nothing covers. Stays put when one is already
+  // on screen at a useful zoom (`frameForMatches`).
+  const frameMatches = (rows) => {
+    const map = mapRef.current;
+    const box = map && frameForMatches(rows, boundsOf(map));
+    if (!box) return;
+    const w = map.getContainer().clientWidth, h = map.getContainer().clientHeight;
+    const right = !selectedKey || sheetMode ? 0 : landscape ? sidePanelRef.current : PANEL_WIDTH;
+    const pad = { top: Math.min(110, h * 0.25), left: Math.min(70, w * 0.15), right: Math.min(40 + right, w * 0.6), bottom: Math.min(110 + sheetHeightRef.current, h * 0.55) };
+    followRef.current = null; sideFollowRef.current = null;
+    const jump = metersBetween([map.getCenter().lng, map.getCenter().lat], [(box.west + box.east) / 2, (box.south + box.north) / 2]);
+    map.fitBounds([[box.west, box.south], [box.east, box.north]], { padding: pad, maxZoom: leafletToGl(FLY_TO_ZOOM), duration: (jump > LONG_JUMP_METERS ? FLY_LONG_DURATION_SEC : FLY_DURATION_SEC) * 1000, essential: false });
+  };
+  useEffect(() => {
+    if (!mapReady || !frameTarget || frameTarget.done) return;
+    frameTarget.done = true; // once per press: coming back from the List view remounts this map and must not re-frame an old search
+    frameMatches(frameTarget.rows);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frameTarget?.nonce, mapReady]);
+
   // Drop-a-pin mode: the next map click reports its lat/lon (the click handler above reads `pinMode`).
   useEffect(() => {
     const map = mapRef.current;
@@ -649,38 +676,61 @@ export default function FoodMap({
     if (!src) return;
     const b = createPinBuilder({ selectedKey, emphasisKeys, emphasisColor, strokeWeight: 3 }); // every basemap is imagery, so the wide white keyline always applies
     const { addPin, addHollowPin } = b;
+    const found = searchMatches ? searchPins({ query: searchMatches.query, rows: searchMatches.rows, places, overpassPlaces }) : null;
+    const shown = (key) => !found || found.keys.has(key) || key === selectedKey;
+    const ownPlace = (p) => shown(`place:${p.id}`);
+    const ownPin = (p) => shown(manualPinKey(p.name, p.lat, p.lon));
 
     // HIS places — always drawn, at every zoom, never hidden by the threshold below, always at full size/opacity: they are
     // the point of the map. A RATED place is coloured along the 1-10 ramp so a glance shows where the good ones are; a
     // visited-but-not-yet-rated place falls back to the flat logged/manual colour.
     for (const p of loggedPlaces || []) {
+      if (!ownPlace(p)) continue;
       addPin(p.lat, p.lon, colorForRating(p.avgRating) || COLORS.logged, p.name, () => onSelectPlace?.(p), { key: `place:${p.id}`, own: true });
     }
     for (const pin of manualPins || []) {
+      if (!ownPin(pin)) continue;
       addPin(pin.lat, pin.lon, colorForRating(pin.avgRating) || COLORS.manual, pin.name, () => onSelectManualPin?.(pin), { key: manualPinKey(pin.name, pin.lat, pin.lon), own: true });
     }
     // Flagged-but-unvisited places/pins — FoodApp already excludes anything also visited, so there's never a double-draw
     // here. They survive the zoomed-out gate below: a shortlist has to be visible at the zoom it's useful.
     for (const p of wishlistPlaces || []) {
+      if (!ownPlace(p)) continue;
       addHollowPin(p.lat, p.lon, p.name, () => onSelectPlace?.(p), { key: `place:${p.id}`, own: true });
     }
     for (const pin of wishlistManualPins || []) {
+      if (!ownPin(pin)) continue;
       addHollowPin(pin.lat, pin.lon, pin.name, () => onSelectManualPin?.(pin), { key: manualPinKey(pin.name, pin.lat, pin.lon), own: true });
     }
     // Members of the SELECTED list that are neither visited nor flagged (App passes them only while a list is selected).
     // An unmarked place has no rating, so it keeps the neutral colour — the list shows as size + ring + label, never a recolour.
     for (const p of listPlaces || []) {
+      if (!ownPlace(p)) continue;
       addPin(p.lat, p.lon, COLORS.unlogged, p.name, () => onSelectPlace?.(p), { key: `place:${p.id}`, own: true });
     }
     for (const pin of listManualPins || []) {
+      if (!ownPin(pin)) continue;
       addPin(pin.lat, pin.lon, COLORS.unlogged, pin.name, () => onSelectManualPin?.(pin), { key: manualPinKey(pin.name, pin.lat, pin.lon), own: true });
     }
     const listDrawnIds = new Set((listPlaces || []).map((p) => p.id));
+    const wishDrawnIds = new Set((wishlistPlaces || []).map((p) => p.id));
 
     // The reference snapshot — a lookup table he reaches into once zoomed to a neighbourhood. Deliberately SMALLER and more
     // TRANSPARENT than his own places: a quieter background layer that never competes with them.
     const REFERENCE_PIN = { radius: 5, fillOpacity: 0.7 };
-    if (!tooSmall) {
+    if (found) {
+      // Matches he has never saved: full size and solid at every zoom, because they are what he asked for.
+      for (const p of found.others) {
+        if (loggedIds?.has(p.id) || listDrawnIds.has(p.id) || wishDrawnIds.has(p.id)) continue;
+        addPin(p.lat, p.lon, COLORS.unlogged, p.name, () => onSelectPlace?.(p), { key: `place:${p.id}` });
+      }
+      // His hand-dropped pins that are only on a list: normally drawn just while that list is picked.
+      const listPinKeys = new Set((listManualPins || []).map((p) => manualPinKey(p.name, p.lat, p.lon)));
+      for (const pin of searchMatches.rows.filter((m) => m.kind === "manual" && m.listOnly)) {
+        const key = manualPinKey(pin.name, pin.lat, pin.lon);
+        if (!listPinKeys.has(key)) addPin(pin.lat, pin.lon, COLORS.unlogged, pin.name, () => onSelectManualPin?.(pin), { key, own: true });
+      }
+    } else if (!tooSmall) {
       for (const p of places || []) {
         if (loggedIds?.has(p.id) || listDrawnIds.has(p.id)) continue;
         addPin(p.lat, p.lon, COLORS.unlogged, p.name, () => onSelectPlace?.(p), { ...REFERENCE_PIN, key: `place:${p.id}` });
@@ -715,9 +765,11 @@ export default function FoodMap({
       host.dataset.selectedLon = out.selectedPos ? String(out.selectedPos[1]) : "";
       host.dataset.pinCount = String(out.index.length);
     }
-  }, [places, loggedPlaces, loggedIds, manualPins, wishlistPlaces, wishlistManualPins, overpassPlaces, tooSmall, mapReady, selectedKey, selectedPlaceInfo, onSelectPlace, onSelectManualPin, emphasisKeys, emphasisColor, listPlaces, listManualPins]);
+  }, [places, loggedPlaces, loggedIds, manualPins, wishlistPlaces, wishlistManualPins, overpassPlaces, tooSmall, mapReady, selectedKey, selectedPlaceInfo, onSelectPlace, onSelectManualPin, emphasisKeys, emphasisColor, listPlaces, listManualPins, searchMatches]);
 
-  const showCappedNotice = !tooSmall && placesCapped;
+  const showCappedNotice = !searchMatches && !tooSmall && placesCapped;
+  const matchRows = searchMatches?.rows || [];
+  const matchOnScreen = matchRows.some((p) => inBounds(viewBounds, p));
   const hasOwnPlaces = (loggedPlaces?.length || 0) + (manualPins?.length || 0) + (wishlistPlaces?.length || 0) + (wishlistManualPins?.length || 0) > 0;
 
   return (
@@ -802,7 +854,19 @@ export default function FoodMap({
             {locateMsg}
           </div>
         )}
-        {tooSmall && (
+        {searchMatches && !selectedKey && matchRows.length > 0 && !matchOnScreen && (
+          <Button variant="ghost" onClick={() => frameMatches(matchRows)} data-testid="food-search-show-nearest"
+            style={{ pointerEvents: "auto", height: SIZE.md.height, padding: SIZE.md.padding }}>
+            None here. Show the nearest
+          </Button>
+        )}
+        {/* an open place card already says where he is, and on a phone this would sit on its pin */}
+        {searchMatches && !selectedKey && (matchRows.length === 0 || matchOnScreen) && (
+          <div data-testid="food-search-notice" role="status" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
+            {matchRows.length === 0 ? "No matches for" : "Only showing"} “{searchMatches.query}”
+          </div>
+        )}
+        {!searchMatches && tooSmall && (
           <div data-testid="food-zoomed-out-notice" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
             {hasOwnPlaces
               ? "Showing places you've been or want to try — zoom in to browse everywhere else"

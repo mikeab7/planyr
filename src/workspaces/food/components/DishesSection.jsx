@@ -259,11 +259,11 @@ function DishEditRow({ rows = NO_ROWS, openWishlistNames, onSave, onCancel: onCa
           }}>
             Done
           </button>
-          <button type="button" onClick={() => commit(true)} disabled={!ready} data-testid="dish-save-btn" style={{ ...saveBtn, flex: 1 }}>Save &amp; add another</button>
+          <button type="button" onClick={() => commit(true)} disabled={!ready} data-testid="dish-save-btn" style={{ ...saveBtn, flex: 1 }}>{pending ? "Saving…" : "Save & add another"}</button>
         </div>
       ) : (
         <div data-testid="dish-edit-buttons">
-          <button type="button" onClick={() => commit(true)} disabled={!ready} data-testid="dish-save-btn" style={{ ...saveBtn, width: "100%" }}>Save &amp; add another</button>
+          <button type="button" onClick={() => commit(true)} disabled={!ready} data-testid="dish-save-btn" style={{ ...saveBtn, width: "100%" }}>{pending ? "Saving…" : "Save & add another"}</button>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
             <span style={{ fontSize: FONT_SIZE.label, color: "var(--text-tertiary)", flex: "1 1 auto" }}>
               Enter saves · starts another · Esc cancels
@@ -370,7 +370,7 @@ export function DishSheet({ row, restaurantName, onBack, onSaveDish, onDeleteDis
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{restaurantName}</span>
         </button>
         <button type="button" onClick={done} disabled={pending || !name.trim()} data-testid="dish-sheet-done" style={{ ...topBtn, fontWeight: 700, opacity: pending || !name.trim() ? 0.6 : 1, maxWidth: "none" }}>
-          Done
+          {pending ? "Saving…" : "Done"}
         </button>
       </div>
       {/* The name is the title and is editable in place (the existing rename path: FoodApp.saveDish rewrites every rating row). */}
@@ -394,7 +394,7 @@ export function DishSheet({ row, restaurantName, onBack, onSaveDish, onDeleteDis
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <span style={{ flex: 1, fontSize: FONT_SIZE.control, color: "var(--text-secondary)" }}>Delete this dish and its {history.length || 1} rating{(history.length || 1) === 1 ? "" : "s"}?</span>
             <button type="button" onClick={() => setConfirmingDelete(false)} data-testid="dish-row-delete-cancel" style={{ border: "1px solid var(--border-default)", borderRadius: RADIUS.md, minHeight: 44, padding: "0 12px", background: "transparent", color: "var(--text-primary)", cursor: "pointer", font: "inherit", fontSize: FONT_SIZE.control }}>Cancel</button>
-            <button type="button" onClick={async () => { for (const e of [row, ...(row.history || [])]) await onDeleteDish(e.id); close(); }} data-testid="dish-row-delete-confirm" style={{ border: "1px solid var(--danger-border, var(--danger))", borderRadius: RADIUS.md, minHeight: 44, padding: "0 12px", background: "transparent", color: "var(--danger-text, var(--danger))", cursor: "pointer", font: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700 }}>Delete</button>
+            <button type="button" onClick={() => { for (const e of [row, ...(row.history || [])]) onDeleteDish(e.id); close(); }} data-testid="dish-row-delete-confirm" style={{ border: "1px solid var(--danger-border, var(--danger))", borderRadius: RADIUS.md, minHeight: 44, padding: "0 12px", background: "transparent", color: "var(--danger-text, var(--danger))", cursor: "pointer", font: "inherit", fontSize: FONT_SIZE.control, fontWeight: 700 }}>Delete</button>
           </div>
         ) : (
           <button type="button" onClick={() => setConfirmingDelete(true)} data-testid="dish-row-delete" style={{

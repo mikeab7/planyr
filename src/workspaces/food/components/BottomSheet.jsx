@@ -107,7 +107,7 @@ export const TYPING_CSS = `[data-food-sheet][data-typing] [data-hide-while-typin
 // form opened from anywhere in the panel needs no wiring and nothing can come and go with the snap.
 export const FORM_OPEN_CSS = `[data-food-sheet]:has([data-sheet-form]) [data-hide-while-form],[data-food-panel]:has([data-sheet-form]) [data-hide-while-form]{display:none !important}`;
 
-export default function BottomSheet({ open, onDismiss, initialSnap = "half", peekHeight, onHeightChange, children }) {
+export default function BottomSheet({ open, onDismiss, initialSnap = "half", peekHeight, onHeightChange, tucked = false, children }) {
   const contentRef = useRef(null);
   const [snap, setSnap] = useState(initialSnap);
   const [heightPx, setHeightPx] = useState(0);
@@ -140,7 +140,9 @@ export default function BottomSheet({ open, onDismiss, initialSnap = "half", pee
   const kbOpen = kbInset > 0;
   const revealSoonRef = useRef(() => {});
   const measureViewport = useCallback(() => {
-    const kb = textEntryFocused() ? currentKeyboardInset() : 0;
+    // Only for a field of THIS card. The header's search box opens the keyboard too, and the card used to jump up over it, covering the
+    // very box being typed in (owner, 2026-12-31, two screenshots).
+    const kb = textEntryFocused() && rootRef.current?.contains(document.activeElement) ? currentKeyboardInset() : 0;
     setKbInset(kb);
     const box = kb ? visualViewportBox() : null;
     const prev = vvBoxRef.current;
@@ -502,6 +504,7 @@ export default function BottomSheet({ open, onDismiss, initialSnap = "half", pee
       data-keyboard-managed=""
       style={{
         position: "fixed", left: 0, right: 0, zIndex: 700, pointerEvents: "none",
+        visibility: tucked ? "hidden" : undefined, // the search list is open: out of sight, still mounted, so nothing typed is lost
         ...(vvBox ? { top: vvBox.top, height: vvBox.height } : { top: 0, bottom: 0 }),
       }}
     >
