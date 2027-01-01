@@ -189,9 +189,8 @@ export async function fetchAllVisits() {
 
 export async function insertVisit(visit) {
   if (!supabase) return { data: null, error: new Error("Supabase not configured") };
-  const { data: auth } = await supabase.auth.getUser();
-  const uid = auth?.user?.id;
-  if (!uid) return { data: null, error: new Error("Sign in to log a visit") };
+  const { uid, error: authErr } = await signedInUserId("Sign in to log a visit");
+  if (authErr) return { data: null, error: authErr };
   const { data, error } = await supabase
     .from("food_visits")
     .insert({ ...visit, user_id: uid })
@@ -285,9 +284,8 @@ export async function fetchAllWishlist() {
 
 export async function addWishlist(entry) {
   if (!supabase) return { data: null, error: new Error("Supabase not configured") };
-  const { data: auth } = await supabase.auth.getUser();
-  const uid = auth?.user?.id;
-  if (!uid) return { data: null, error: new Error("Sign in to flag a place") };
+  const { uid, error: authErr } = await signedInUserId("Sign in to flag a place");
+  if (authErr) return { data: null, error: authErr };
   const { data, error } = await supabase
     .from("food_wishlist")
     .insert({ ...entry, user_id: uid })
@@ -336,9 +334,8 @@ export async function fetchAllDishWishlist() {
 
 export async function addDishWishlist(entry) {
   if (!supabase) return { data: null, error: new Error("Supabase not configured") };
-  const { data: auth } = await supabase.auth.getUser();
-  const uid = auth?.user?.id;
-  if (!uid) return { data: null, error: new Error("Sign in to add a dish") };
+  const { uid, error: authErr } = await signedInUserId("Sign in to add a dish");
+  if (authErr) return { data: null, error: authErr };
   const { data, error } = await supabase
     .from("food_dish_wishlist")
     .insert({ ...entry, user_id: uid })
@@ -406,9 +403,8 @@ export async function fetchAllDishes() {
 
 export async function insertDish(dish) {
   if (!supabase) return { data: null, error: new Error("Supabase not configured") };
-  const { data: auth } = await supabase.auth.getUser();
-  const uid = auth?.user?.id;
-  if (!uid) return { data: null, error: new Error("Sign in to add a dish") };
+  const { uid, error: authErr } = await signedInUserId("Sign in to add a dish");
+  if (authErr) return { data: null, error: authErr };
   const { place_id: _ignored, ...rest } = dish; // place_id is DB-derived, never client-supplied — see header
   const { data, error } = await supabase
     .from("food_dishes")
@@ -438,6 +434,16 @@ export async function deleteDish(id) {
   if (!supabase) return { error: new Error("Supabase not configured") };
   const { error } = await supabase.from("food_dishes").delete().eq("id", id);
   return { error };
+}
+
+/** Every dish of a new visit in ONE insert (one round trip, and atomic: they all land or none does). */
+export async function insertDishes(dishes) {
+  if (!supabase) return { data: null, error: new Error("Supabase not configured") };
+  const { uid, error: authErr } = await signedInUserId("Sign in to add a dish");
+  if (authErr) return { data: null, error: authErr };
+  const rows = dishes.map(({ place_id: _ignored, ...rest }) => ({ ...rest, user_id: uid }));
+  const { data, error } = await supabase.from("food_dishes").insert(rows).select();
+  return { data, error };
 }
 
 /** ── Restaurant prefs: the PRICE LEVEL (NEW-1, 2026-10-20) ─────────────────────────────────────────
@@ -492,9 +498,12 @@ export async function fetchAllListItems() {
   return { data: data || [], error };
 }
 
+/* Who is writing — read from the session this device already holds (getSession), NOT `auth.getUser()`, which is a network round trip
+ * to the auth server before EVERY write (measured 2027-01-01 in production logs: one save paid it twice). Nothing is trusted here
+ * that the database does not re-check: every table's RLS compares user_id with the request's own token (auth.uid()). */
 async function signedInUserId(message) {
-  const { data: auth } = await supabase.auth.getUser();
-  const uid = auth?.user?.id;
+  const { data } = await supabase.auth.getSession();
+  const uid = data?.session?.user?.id;
   return uid ? { uid } : { error: new Error(message) };
 }
 

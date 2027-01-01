@@ -118,6 +118,11 @@ export async function installFixture(page, state, { e2e = true } = {}) {
         return json(row, 201);
       }
       state.writes.push({ method: req.method(), table: "food_visits", body: req.postData() });
+      if (req.method() === "PATCH") { // PostgREST hands the edited row back (.select().single()), and the app puts THAT on screen
+        const id = (u.searchParams.get("id") || "").replace(/^eq\./, "");
+        state.visits = state.visits.map((v) => (v.id === id ? { ...v, ...JSON.parse(req.postData() || "{}"), updated_at: new Date().toISOString() } : v));
+        return json(state.visits.find((v) => v.id === id) || {});
+      }
       return json([]);
     }
     // Named restaurant lists + the want-to-try flag: a tiny stateful PostgREST (id=eq.<id> filters, unique list name,
@@ -160,10 +165,10 @@ export async function installFixture(page, state, { e2e = true } = {}) {
       state.writes.push({ method: req.method(), table: "food_dishes", ids, body });
       const now = new Date().toISOString();
       const one = (rows) => json(/vnd\.pgrst\.object/.test(req.headers().accept || "") ? rows[0] : rows, req.method() === "POST" ? 201 : 200);
-      if (req.method() === "POST") {
-        const row = { id: `00000000-0000-4000-a000-${String(state.writes.length).padStart(12, "0")}`, user_id: FIXTURE_UID, course: null, score: null, order_again: null, price_cents: null, note: null, rated_on: null, created_at: now, updated_at: now, ...body, place_id: state.visits.find((v) => v.id === body.visit_id)?.place_id ?? null };
-        state.dishes = [...state.dishes, row];
-        return one([row]);
+      if (req.method() === "POST") { // one dish, or the whole array a new visit sends in one insert
+        const rows = (Array.isArray(body) ? body : [body]).map((dish, i) => ({ id: `00000000-0000-4000-a000-${String(state.writes.length * 100 + i).padStart(12, "0")}`, user_id: FIXTURE_UID, course: null, score: null, order_again: null, price_cents: null, note: null, rated_on: null, created_at: now, updated_at: now, ...dish, place_id: state.visits.find((v) => v.id === dish.visit_id)?.place_id ?? null }));
+        state.dishes = [...state.dishes, ...rows];
+        return one(rows);
       }
       if (req.method() === "PATCH") { state.dishes = state.dishes.map((r) => (ids.includes(r.id) ? { ...r, ...body, updated_at: now } : r)); return one(state.dishes.filter((r) => ids.includes(r.id))); }
       if (req.method() === "DELETE") { state.dishes = state.dishes.filter((r) => !ids.includes(r.id)); return json([]); }

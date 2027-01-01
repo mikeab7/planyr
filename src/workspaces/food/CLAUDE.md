@@ -103,6 +103,7 @@ own `React.lazy` entry in the app Shell's workspace registry, measured separatel
   thin wrapper that adds the "Score" caption and the dish test ids). Native range input restyled by the `.food-rating-slider` rules in the global stylesheet:
   1-10, step 0.25, whole row is the grab target, thumb + tick row share one inset so each tick is centred under its value, no -/+.
   Pure scale math in `lib/ratingScale.js`. Guards: the foodRatingSlider unit test + verify-food-rating-slider (ui-audit, Chromium 390 wide).
+- **Taps answer at once (2027-01-01, owner: "it almost seems like it doesn't log it for a second")** — `FoodApp` puts a write on screen BEFORE the request (visit + dishes, want-to-try, list membership, deletes), swaps in the row the write RETURNS (no re-reads), and rolls back out loud on failure. A new visit closes its form on tap with "Saving visit…" (`onAccepted`); a refusal reopens it with the drafts, or — card already closed — shows the `food-save-failed` retry bar. Writers take the user id from `getSession()`, never `getUser()` (a network call per write); a visit's dishes are ONE `insertDishes`. Harness: verify-food-tap-speed (ui-audit).
 - `lib/foodStore.js` — the one seam to Supabase: place/visit queries, visit CRUD, the manual-
   pin grouping and the logged-id set the map colors pins by. Also the dish CRUD (`fetchAllDishes`/
   `insertDish`/`updateDish`/`deleteDish`) — every write strips any client-supplied `place_id`,
