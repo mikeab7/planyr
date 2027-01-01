@@ -1499,11 +1499,12 @@ describe("B668194 — a successful visit save clears the form; a failed one keep
   it("FoodApp's submitVisit returns a boolean — true only after a confirmed write + reload, false on every early-return/failure path", () => {
     const app = src("FoodApp.jsx");
     const submitVisitFn = app.slice(app.indexOf("const submitVisit = useCallback"), app.indexOf("const removeVisit = useCallback"));
-    expect(submitVisitFn).toMatch(/if \(!selected\) return false;/);
+    expect(submitVisitFn).toMatch(/if \(!at \|\| savingVisitRef\.current\) return false;/);
     expect(submitVisitFn).toMatch(/setError\("Give this place a name first\."\);\s*\n\s*return false;/);
     expect(submitVisitFn).toMatch(/if \(err\) \{/);
-    expect(submitVisitFn).toMatch(/setError\(err\.message \|\| "Couldn't save that visit\."\);\s*\n\s*return false;/);
-    expect(submitVisitFn).toMatch(/await reloadVisits\(\);[\s\S]{0,900}return savedVisit\.id;/); // B2268433: the saved visit's id (truthy) is the confirmation
+    expect(submitVisitFn).toMatch(/failed\(err\.message \|\| "Couldn't save that visit\."\);\s*\n\s*return false;/);
+    // the server's own returned row replaces the optimistic one (no re-read), then the saved visit's id (truthy) is the confirmation (B2268433)
+    expect(submitVisitFn).toMatch(/x\.id === optimisticId \? savedVisit : x[\s\S]*return savedVisit\.id;/);
   });
 
   it("NEW-1 (2026-08-27) — the visit is added OPTIMISTICALLY before the write resolves, and rolled back (never left as a phantom) if it fails", () => {
@@ -1807,7 +1808,8 @@ describe("FoodApp — wishlist state, exclusion of already-visited, and auto-cle
 
   it("toggleWishlist is one click on, one click off — inserts when absent, removes when present, for a place, an existing manual pin, or a not-yet-saved new pin", () => {
     const toggle = app.slice(app.indexOf("const toggleWishlist = useCallback"), app.indexOf("const removeVisit = useCallback"));
-    expect(toggle).toMatch(/flagged \? await removeWishlist\(flagged\.id\) : await addWishlist\(/);
+    expect(app).toMatch(/flagged \? await removeWishlist\(flagged\.id\) : await addWishlist\(entry\)/); // the one flip both surfaces share
+    expect(toggle).toMatch(/await flipWish\(flagged, /);
     // Requires a name before flagging a brand-new dropped pin — same validation submitVisit uses.
     expect(toggle).toMatch(/\} else \{ setError\("Give this place a name first\."\); return; \}/);
   });
@@ -2414,12 +2416,12 @@ describe("VisitPanel — edit a past visit: reuses VisitForm, opens via card tap
 
   it("FoodApp's editVisit uses the SAME optimistic-update/rollback shape submitVisit already uses", () => {
     const app = src("FoodApp.jsx");
-    const fn = app.slice(app.indexOf("const editVisit = useCallback"), app.indexOf("}, [visits, reloadVisits]);") + 30);
+    const fn = app.slice(app.indexOf("const editVisit = useCallback"), app.indexOf("}, [visits, placeNames, stillSaving]);") + 30);
     expect(fn).toMatch(/const original = visits\.find\(\(v\) => v\.id === id\);/);
     expect(fn).toMatch(/setVisits\(\(v\) => v\.map\(\(x\) => \(x\.id === id \? \{ \.\.\.x, \.\.\.fields \} : x\)\)\);/);
     expect(fn).toMatch(/await updateVisit\(id, fields\);/);
     expect(fn).toMatch(/setVisits\(\(v\) => v\.map\(\(x\) => \(x\.id === id \? original : x\)\)\);/); // rollback on failure
-    expect(fn).toMatch(/await reloadVisits\(\);/);
+    expect(fn).toMatch(/x\.id === id \? data : x/); // the server's returned row replaces it — no second trip to read it back
   });
 
   it("editVisit is wired through FoodApp -> VisitPanel as onEditVisit, gated on accountActive like submitVisit already is", () => {
@@ -2824,7 +2826,7 @@ describe("NEW-1 (2026-08-27 owner block) — saving a visit gives an unmistakabl
 
   it("shown ONLY for a notice FoodApp recorded after a confirmed save (never on mount) and auto-dismisses — the only control is Edit visit, no dismiss", () => {
     expect(panel).toMatch(/const \[showSaved, setShowSaved\] = useState\(false\);/);
-    const effectBlock = panel.slice(panel.indexOf("if (!savedNotice || !noticeHere) return undefined"), panel.indexOf("}, [noticeAt, noticeHere]);") + 30);
+    const effectBlock = panel.slice(panel.indexOf("if (!savedNotice || !noticeHere)"), panel.indexOf("}, [noticeAt, noticeHere]);") + 30);
     expect(effectBlock).toMatch(/setTimeout\(\(\) => setShowSaved\(false\), left\)/);
     expect(effectBlock).toMatch(/clearTimeout\(t\)/);
   });
@@ -2834,7 +2836,7 @@ describe("NEW-1 (2026-08-27 owner block) — saving a visit gives an unmistakabl
     const submitFn = panel.slice(panel.indexOf("const submit = async (e) => {"), panel.indexOf("return (", panel.indexOf("const submit = async (e) => {")));
     const savedBlock = submitFn.slice(submitFn.indexOf("if (saved) {"), submitFn.indexOf("};", submitFn.indexOf("if (saved) {")));
     expect(savedBlock).toMatch(/setWouldReturn\(null\);\s*\n\s*\/\/[\s\S]{0,300}onSaved\?\.\(saved\);/); // field-clear AND onSaved share the same `if (saved)` gate
-    expect(panel).toMatch(/<VisitForm pending=\{pending\} onCancel=\{\(\) => setAdding\(false\)\} onSubmit=\{onSubmitVisit\} onSaved=\{handleSaved\} knownRows=\{knownDishRows\} \/>/);
+    expect(panel).toMatch(/<VisitForm pending=\{pending\} onCancel=\{\(\) => setAdding\(false\)\} onSubmit=\{submitNewVisit\} onSaved=\{handleSaved\} onFailed=\{reopenForm\} knownRows=\{knownDishRows\} \/>/);
   });
 
   it("lives INSIDE peekRef's own measured block, not an absolute overlay over the header/close button — so it never covers the title or the close button, and the sheet's own existing peek-height re-measure (no deps, re-measures every render) picks it up for free", () => {
@@ -3108,11 +3110,12 @@ describe("FoodApp — saveDish never touches food_visits.rating or any visit fie
   it("on a NEW dish (no id), matches the saved name against any OPEN food_dish_wishlist row for the same place/pin and marks it done", () => {
     expect(saveDishFn).toMatch(/if \(!id && selected\) \{/);
     expect(saveDishFn).toMatch(/matchingOpenDishWishlist\(dishWishlist, identity, data\?\.name, manualGroupKey\)/);
-    expect(saveDishFn).toMatch(/if \(match\) await markDishDone\(match\.id, true\);/);
+    expect(saveDishFn).toMatch(/if \(match\) strikeDishWish\(match\.id\);/);
+    expect(app).toMatch(/markDishDone\(id, true\)/); // what strikeDishWish writes
   });
 
   it("editing an EXISTING dish (id present) never re-checks the wishlist match — that only applies to a first-time save", () => {
-    const matchBlock = saveDishFn.slice(saveDishFn.indexOf("if (!id && selected)"), saveDishFn.indexOf("await reloadDishes();"));
+    const matchBlock = saveDishFn.slice(saveDishFn.indexOf("if (!id && selected)"), saveDishFn.indexOf("return true;", saveDishFn.indexOf("if (!id && selected)")));
     expect(matchBlock).toMatch(/^if \(!id && selected\) \{/);
   });
 
@@ -3229,7 +3232,7 @@ describe("DishesSection — REDESIGN (NEW-1, 2026-09-28): field hierarchy, score
 
   it("the add row's buttons: 'Save & add another' (primary) + 'Save & close' + Cancel", () => {
     const editRow = section.slice(section.indexOf("function DishEditRow"), section.indexOf("function DishBadge"));
-    expect(editRow).toMatch(/Save &amp; add another/);
+    expect(editRow).toMatch(/"Save & add another"/);
     expect(editRow).toMatch(/data-testid="dish-save-close-btn"/);
     expect(editRow).toMatch(/data-testid="dish-cancel-btn"/);
   });
@@ -3276,7 +3279,7 @@ describe("DishesSection — REDESIGN (NEW-1, 2026-09-28): field hierarchy, score
       expect(sheet).toMatch(/data-testid="dish-row-delete-confirm"/);
       expect(sheet).toMatch(/data-testid="dish-row-delete-cancel"/);
       expect(sheet).toMatch(/const \[confirmingDelete, setConfirmingDelete\] = useState\(false\);/);
-      expect(sheet).toMatch(/for \(const e of \[row, \.\.\.\(row\.history \|\| \[\]\)\]\) await onDeleteDish\(e\.id\);/);
+      expect(sheet).toMatch(/for \(const e of \[row, \.\.\.\(row\.history \|\| \[\]\)\]\) onDeleteDish\(e\.id\);/);
       expect(section).not.toMatch(/window\.(confirm|prompt|alert)/);
       expect(editRow).not.toMatch(/delete/i);
       expect(displayRow).not.toMatch(/data-testid="[^"]*delete/i);
