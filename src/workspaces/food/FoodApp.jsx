@@ -37,6 +37,13 @@ import ExperiencePanel from "./components/ExperiencePanel.jsx";
 import { useExperiences } from "./lib/useExperiences.js";
 import { experienceKey, onMap as experienceOnMap, walkOrder, stepInWalk } from "./lib/experiences.js";
 import ListPanel from "./components/ListPanel.jsx";
+import TripPanel from "./components/TripPanel.jsx";
+import { TripPill, ExperienceTripRow } from "./components/TripControl.jsx";
+import { useTripPlans } from "./lib/useTripPlans.js";
+import {
+  hiddenExperienceIds, markedKeys as tripMarkedKeys, visibleExperiences, planCounts, markedRecords, ideaRows, findItem as findTripItem, itemsOfPlan,
+} from "./lib/tripPlans.js";
+import { EXPERIENCE_COLOR } from "./lib/experiences.js";
 import AddToListControl from "./components/AddToListControl.jsx";
 import {
   validateListName, nextListColor, nextListPosition, identityKey, itemIdentity, toListIdentity, findItem, listIdsFor,
@@ -102,6 +109,15 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const [newPinKind, setNewPinKind] = useState("food"); // a freshly dropped pin: "food" | "experience"
   const [movingExpId, setMovingExpId] = useState(null); // "Move the pin": the next map tap re-places this experience
   const [expNotice, setExpNotice] = useState(null);
+  // TRIP PLANS (2027-01-01) — a plan he is working on hides the trip ideas he switched off FOR THAT PLAN and rings what he marked.
+  // All of it lives in useTripPlans; nothing about an experience or a restaurant is changed by a plan.
+  const trips = useTripPlans({ accountActive, experiences: exps.experiences });
+  const tripPlan = trips.openPlan;
+  const [tripCollapsed, setTripCollapsed] = useState(true);
+  const tripHidden = useMemo(() => hiddenExperienceIds(trips.items, tripPlan?.id), [trips.items, tripPlan]);
+  const tripMarked = useMemo(() => tripMarkedKeys(trips.items, tripPlan?.id), [trips.items, tripPlan]);
+  // What the map may draw and what ‹ › walks: everything, minus what the open plan hides.
+  const planExperiences = useMemo(() => visibleExperiences(exps.experiences, tripHidden), [exps.experiences, tripHidden]);
   const walkRef = useRef([]); // the order ‹ › step through, frozen when a card is opened from the map / search / list
   // NEW-1 (2nd owner block, 2026-08-23) — the map's own bottom-anchored notices (zoom-gate,
   // capped, "search live for more here") need to sit above the mobile bottom sheet's REAL current
@@ -211,12 +227,12 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   // Names for places that are on a list but neither visited nor flagged — kept OUT of `placeNames`, which
   // drives `loggedPlaces` (everything in it draws as a visited pin).
   useEffect(() => {
-    const ids = [...new Set(listItems.filter((i) => i.place_id).map((i) => i.place_id))].filter((id) => !placeNames[id]);
+    const ids = [...new Set([...listItems, ...trips.items].filter((i) => i.place_id).map((i) => i.place_id))].filter((id) => !placeNames[id]);
     if (!accountActive || !ids.length) { setListPlaceNames({}); return undefined; }
     let cancelled = false;
     fetchPlacesByIds(ids).then(({ data }) => { if (!cancelled) setListPlaceNames(Object.fromEntries(data.map((r) => [r.id, r]))); });
     return () => { cancelled = true; };
-  }, [accountActive, listItems, placeNames]);
+  }, [accountActive, listItems, trips.items, placeNames]);
 
   const loggedIds = useMemo(() => loggedPlaceIds(visits), [visits]);
   const manualPins = useMemo(() => manualPinsFromVisits(visits), [visits]);
@@ -256,25 +272,25 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const listOnlyPlaces = useMemo(() => {
     const seen = new Set();
     const out = [];
-    for (const i of listItems) {
+    for (const i of [...listItems, ...trips.items]) {
       if (!i.place_id || loggedIds.has(i.place_id) || wishlistIds.has(i.place_id) || seen.has(i.place_id)) continue;
       seen.add(i.place_id);
       const p = listPlaceNames[i.place_id];
       if (p) out.push(p);
     }
     return out;
-  }, [listItems, loggedIds, wishlistIds, listPlaceNames]);
+  }, [listItems, trips.items, loggedIds, wishlistIds, listPlaceNames]);
   const listOnlyManualPins = useMemo(() => {
     const drawn = new Set([...manualPinKeys, ...wishlistManualPins.map((p) => p.key)]);
     const out = new Map();
-    for (const i of listItems) {
-      if (i.place_id) continue;
+    for (const i of [...listItems, ...trips.items]) {
+      if (i.place_id || i.experience_id) continue;
       const key = manualGroupKey(i.custom_name, i.custom_lat, i.custom_lon);
       if (drawn.has(key) || out.has(key)) continue;
       out.set(key, { key, name: i.custom_name, lat: i.custom_lat, lon: i.custom_lon, visitIds: [], listOnly: true });
     }
     return [...out.values()];
-  }, [listItems, manualPinKeys, wishlistManualPins]);
+  }, [listItems, trips.items, manualPinKeys, wishlistManualPins]);
   const existing = useMemo(
     () => existingRestaurants({ manualPins, wishlistManualPins, loggedPlaces, wishlistPlaces, listManualPins: listOnlyManualPins, listPlaces: listOnlyPlaces }),
     [manualPins, wishlistManualPins, loggedPlaces, wishlistPlaces, listOnlyManualPins, listOnlyPlaces]
@@ -353,10 +369,10 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const { wantPhotos, setError: setExpError } = exps;
   const showExperience = useCallback((exp, { keepWalk = false, fly = true } = {}) => {
     if (!exp) return;
-    if (!keepWalk) walkRef.current = walkOrder(exp.id, exps.experiences);
+    if (!keepWalk) walkRef.current = walkOrder(exp.id, visibleExperiences(exps.experiences, tripHidden, exp.id));
     setSelected(null); setOpenExpId(exp.id); setExpNotice(null); setExpError(null); setView("map");
     if (fly && exp.lat != null && exp.lon != null) { flyNonceRef.current += 1; setFlyToTarget({ lat: exp.lat, lon: exp.lon, nonce: flyNonceRef.current }); }
-  }, [exps.experiences, setExpError]);
+  }, [exps.experiences, tripHidden, setExpError]);
   const stepExperience = useCallback((step) => {
     const nextId = stepInWalk(walkRef.current, openExpId, step);
     const next = exps.experiences.find((e) => e.id === nextId);
@@ -373,8 +389,13 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const createExperience = useCallback(async (fields) => {
     if (!selected || selected.kind !== "newPin") return;
     const made = await exps.create({ ...fields, lat: selected.lat, lon: selected.lon });
-    if (made) { walkRef.current = walkOrder(made.id, [...exps.experiences, made]); setSelected(null); setOpenExpId(made.id); setExpNotice("Saved. Add photos whenever you like."); }
-  }, [selected, exps]);
+    if (made) {
+      walkRef.current = walkOrder(made.id, [...planExperiences, made]); setSelected(null); setOpenExpId(made.id);
+      // Made while a trip is being planned: it is part of that trip ("plan a trip and start marking stuff").
+      const onTrip = tripPlan ? await trips.mark(tripPlan.id, { experience_id: made.id }) : false;
+      setExpNotice(onTrip ? `Saved and added to ${tripPlan.name}. Add photos whenever you like.` : "Saved. Add photos whenever you like.");
+    }
+  }, [selected, exps, planExperiences, tripPlan, trips]);
   const deleteExperienceById = useCallback(async (id) => { if (await exps.remove(id)) closeExperience(); }, [exps, closeExperience]);
   const startMoveExperience = useCallback((id) => { setMovingExpId(id); setOpenExpId(null); setSheetHeightPx(0); setPinMode(true); }, []);
   // B2046224 — opening a snapshot place that is really a restaurant he ALREADY has (a manual pin, or
@@ -591,7 +612,8 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
 
   // ── Named restaurant lists (NEW-1 / B2088288) ─────────────────────────────────────────────
   const selectedList = useMemo(() => lists.find((l) => l.id === selectedListId) || null, [lists, selectedListId]);
-  const emphasis = useMemo(() => (selectedList ? listEmphasisKeys(listItems, selectedList.id) : null), [listItems, selectedList]);
+  // What the map rings: the picked list's members, or (a list and a plan are never open together) what the open trip plan has marked.
+  const emphasis = useMemo(() => (selectedList ? listEmphasisKeys(listItems, selectedList.id) : tripMarked), [listItems, selectedList, tripMarked]);
   const statusCtx = useMemo(() => ({
     loggedIds, visitedManualKeys: manualPinKeys, wishlistIds, wishlistManualKeys: new Set(manualWishlistAll.map((p) => p.key)),
   }), [loggedIds, manualPinKeys, wishlistIds, manualWishlistAll]);
@@ -700,6 +722,45 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     return addIdentToList(selectedList.id, ident, place);
   }, [existing, selectedList, addIdentToList]);
   const pickManual = useCallback((pin) => addIdentToList(selectedList.id, { custom_name: pin.name, custom_lat: pin.lat, custom_lon: pin.lon }, pin), [selectedList, addIdentToList]);
+  // ── Trip plans: open / close, and what the open plan's card shows ─────────────────────────────────────────────────
+  const openTripPlan = useCallback((id) => {
+    trips.setOpen(id);
+    if (id) { setSelectedListId(""); setListMode("members"); setListError(null); setTripCollapsed(true); setView("map"); }
+  }, [trips]);
+  const createTripAndOpen = useCallback(async (name) => {
+    const r = await trips.create(name);
+    if (r.ok) { setSelectedListId(""); setListMode("members"); setTripCollapsed(false); setView("map"); }
+    return r;
+  }, [trips]);
+  const tripCounts = useMemo(() => planCounts(trips.items, tripPlan?.id, exps.experiences), [trips.items, tripPlan, exps.experiences]);
+  const tripMarkedRows = useMemo(() => (tripPlan ? markedRecords(trips.items, tripPlan.id, { experiences: exps.experiences, nameOfPlace }) : []), [trips.items, tripPlan, exps.experiences, nameOfPlace]);
+  const tripIdeas = useMemo(() => (tripPlan ? ideaRows(exps.experiences, trips.items, tripPlan.id) : []), [exps.experiences, trips.items, tripPlan]);
+  // The open experience card's standing in the open plan: "marked" | "hidden" | "shown".
+  const openExpTripState = !tripPlan || !openExpId ? null : (findTripItem(trips.items, tripPlan.id, { experience_id: openExpId })?.role || "shown");
+  const planThisTrip = useCallback(async (exp) => {
+    const r = await trips.create(exp.name, { seedExperienceId: exp.id, auto: true });
+    if (!r.ok) { setExpError(r.message); return; }
+    setSelectedListId(""); setListMode("members"); setTripCollapsed(true);
+    walkRef.current = [exp.id];
+    setExpNotice(`Planning ${r.plan.name}. Your other trip ideas are hidden while you plan it. Nothing was deleted.`);
+  }, [trips, setExpError]);
+  // The restaurant card's "+ Trip" pill: the SAME identity a list membership is stored under (never a twin of a place he already has).
+  const tripIdentForSelected = useMemo(() => {
+    if (!tripPlan || !selected) return null;
+    if (selected.kind === "newPin" && !manualDraftName.trim()) return null;
+    const ident = canonicalIdentity(selected, manualDraftName.trim(), existing);
+    const cand = selected.kind === "place" ? selected.place : selected.kind === "manualPin" ? selected.pin : { name: manualDraftName.trim(), lat: selected.lat, lon: selected.lon };
+    return toListIdentity(ident, cand);
+  }, [tripPlan, selected, manualDraftName, existing]);
+  const selectedOnTrip = !!(tripIdentForSelected && findTripItem(trips.items, tripPlan.id, tripIdentForSelected)?.role === "marked");
+  const toggleSelectedOnTrip = useCallback(async () => {
+    if (!tripPlan) return;
+    if (!tripIdentForSelected) { setError("Give this place a name first."); return; }
+    setError(null);
+    if (selected?.kind === "place" && tripIdentForSelected.place_id) setListPlaceNames((m) => (m[selected.place.id] || placeNames[selected.place.id] ? m : { ...m, [selected.place.id]: selected.place }));
+    const ok = selectedOnTrip ? await trips.unmark(tripPlan.id, tripIdentForSelected) : await trips.mark(tripPlan.id, tripIdentForSelected);
+    if (!ok) setError("That didn't save. Try again.");
+  }, [tripPlan, tripIdentForSelected, selectedOnTrip, trips, selected, placeNames]);
   const onPickPlace = picking ? pickPlace : openPlace;
   const onPickManual = picking ? pickManual : openManualPin;
   // Adding to a list from the search box: the search has done its job, so the map goes back to showing the whole list.
@@ -871,7 +932,17 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     : selected?.kind === "manualPin" ? manualPinKey(selected.pin.name, selected.pin.lat, selected.pin.lon)
     : null;
   const shownKey = openExp ? experienceKey(openExp.id) : selectedKey;
-  const mapExperiences = useMemo(() => (exps.show.experiences ? exps.experiences.filter(experienceOnMap) : exps.experiences.filter((e) => e.id === openExpId)), [exps.show.experiences, exps.experiences, openExpId]);
+  const mapExperiences = useMemo(
+    () => (exps.show.experiences ? visibleExperiences(exps.experiences, tripHidden, openExpId).filter((e) => experienceOnMap(e) || e.id === openExpId) : exps.experiences.filter((e) => e.id === openExpId)),
+    [exps.show.experiences, exps.experiences, openExpId, tripHidden],
+  );
+  const openTripRow = useCallback((rec) => {
+    if (rec.kind === "experience") { showExperience(rec.exp); return; }
+    if (rec.lat == null || rec.lon == null) return;
+    if (rec.ident.place_id) openPlace({ id: rec.ident.place_id, name: rec.name, lat: rec.lat, lon: rec.lon });
+    else openManualPin({ name: rec.name, lat: rec.lat, lon: rec.lon, visitIds: [] });
+    flyTo({ lat: rec.lat, lon: rec.lon });
+  }, [showExperience, openPlace, openManualPin, flyTo]);
   const newPinSwitch = accountActive && selected?.kind === "newPin" ? (
     <SegmentedControl
       aria-label="What is this pin" data-testid="food-newpin-kind" accent={newPinKind === "experience" ? "var(--accent-experience)" : "var(--accent-food)"} onAccent={newPinKind === "experience" ? "var(--on-accent-experience)" : "var(--on-accent-food)"}
@@ -949,7 +1020,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
               searchSnapshot={searchPlacesByName} onSelectPlace={onSearchPick(onPickPlace)} onSelectManualPin={onSearchPick(onPickManual)}
               onFlyTo={flyTo} onRequestLiveSearch={searchHere} overpassPlaces={overpassPlaces}
               onStartDropPinFor={startDropPinFor} onMatches={setSearchMatches} onFrameMatches={frameMatches} onListOpenChange={setSearchListOpen}
-              experiences={exps.experiences} onSelectExperience={showExperience}
+              experiences={exps.experiences} onSelectExperience={showExperience} hiddenExperienceIds={tripHidden}
             />
           </div>
         }
@@ -992,7 +1063,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onSelectPlace={onPickPlace}
             onSelectManualPin={onPickManual}
             emphasisKeys={emphasis}
-            emphasisColor={selectedList?.color || null}
+            emphasisColor={selectedList?.color || (tripPlan ? EXPERIENCE_COLOR : null)}
             listPlaces={mapListPlaces}
             listManualPins={mapListManualPins}
             pinMode={pinMode}
@@ -1006,11 +1077,11 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             sheetHeightPx={sheetHeightPx}
             landscape={landscape}
             sidePanelPx={sidePanelPx}
-            experiences={mapExperiences} onSelectExperience={(id) => showExperience(exps.experiences.find((e) => e.id === id))} showFood={exps.show.food}
+            experiences={mapExperiences} onSelectExperience={(id) => showExperience(exps.experiences.find((e) => e.id === id))} showFood={exps.show.food} markedExperienceKeys={tripMarked}
           />
         ) : (
           <VisitList
-            experiences={exps.experiences} onSelectExperience={showExperience}
+            experiences={exps.experiences} onSelectExperience={showExperience} hiddenExperienceIds={tripHidden} planName={tripPlan?.name || null}
             visits={listRows} query={searchQuery} selectedKey={shownKey}
             onSelect={(v) => {
               // Selecting from the LIST centres the map on it too (owner, 2026-08-19: "centre it
@@ -1047,8 +1118,20 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
               maxHeight: "calc(100% - 70px)",
             }}
           >
-            <ListsButton lists={lists} selectedId={selectedListId} onSelect={(id) => { setSelectedListId(id); setListMode("members"); setListError(null); setListCollapsed(true); }} onCreate={createAndSelect} style={{ pointerEvents: "auto" }}
+            <ListsButton lists={lists} selectedId={selectedListId} onSelect={(id) => { setSelectedListId(id); setListMode("members"); setListError(null); setListCollapsed(true); trips.setOpen(""); }} onCreate={async (name) => { const r = await createAndSelect(name); if (r?.ok) trips.setOpen(""); return r; }}
+              plans={trips.plans} openPlanId={tripPlan?.id || ""} onOpenPlan={openTripPlan} onCreatePlan={createTripAndOpen} style={{ pointerEvents: "auto" }}
               show={exps.show} onShow={exps.setShow} experienceCount={exps.experiences.length} />
+            {tripPlan && !selectedList && !(narrow && !landscape && cardOpen) && (
+              <TripPanel
+                plan={tripPlan} plans={trips.plans} marked={tripMarkedRows} ideas={tripIdeas} counts={tripCounts}
+                collapsed={tripCollapsed} onCollapsed={setTripCollapsed} onDone={() => openTripPlan("")}
+                onRename={trips.rename} onDelete={trips.remove} error={trips.error}
+                onUnmark={(m) => trips.unmark(tripPlan.id, m.ident)} onOpen={openTripRow}
+                onToggleIdea={({ exp, state }) => (state === "hidden" ? trips.show(tripPlan.id, exp.id) : trips.hide(tripPlan.id, exp.id))}
+                onHideOthers={() => trips.hideOthers(tripPlan.id)} onShowAll={() => trips.showAll(tripPlan.id)}
+                style={{ pointerEvents: "auto", width: "100%", boxSizing: "border-box", maxWidth: 360 }}
+              />
+            )}
             {selectedList && !(narrow && !landscape && cardOpen) && (
               <ListPanel
                 list={selectedList} lists={lists} members={members} pickerRows={pickerRows}
@@ -1069,8 +1152,16 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onClose={closeExperience} onStep={stepExperience} canStep={walkRef.current.length > 1}
             onUpdate={exps.update} onDelete={deleteExperienceById} onSetStatus={(id, status) => exps.update(id, { status })} onMove={startMoveExperience}
             onAddPhotos={(files) => exps.addPhotos(openExp.id, files)} onUpdatePhoto={exps.updatePhoto} onDeletePhoto={exps.removePhoto} onMakeFirstPhoto={exps.makeFirstPhoto} photoBusy={exps.photoBusy}
-            pending={exps.pending} error={exps.error} notice={expNotice} tucked={searchListOpen}
+            pending={exps.pending} error={exps.error || trips.error} notice={expNotice} tucked={searchListOpen}
             onSheetHeightChange={setSheetHeightPx} onSideWidthChange={setSidePanelPx}
+            tripControlInPeek={!!tripPlan}
+            tripControl={(
+              <ExperienceTripRow
+                plan={tripPlan} state={openExpTripState} flush={!tripPlan} onPlanThis={() => planThisTrip(openExp)}
+                onMark={() => trips.mark(tripPlan.id, { experience_id: openExp.id })} onUnmark={() => trips.unmark(tripPlan.id, { experience_id: openExp.id })}
+                onHide={() => trips.hide(tripPlan.id, openExp.id)} onShow={() => trips.show(tripPlan.id, openExp.id)}
+              />
+            )}
           />
         )}
         {selected?.kind === "newPin" && newPinKind === "experience" && accountActive && (
@@ -1105,13 +1196,14 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onDeleteDish={removeDish}
             dishPending={dishPending}
             openDishWishlistNames={openDishWishlistNamesForSelected}
-            listsControl={accountActive ? (
-              <AddToListControl variant="pill" lists={lists} onListIds={listIdsForSelected} onToggle={toggleSelectedOnList} onCreate={async (name) => {
+            listsControl={accountActive ? (<>
+              {tripPlan && <TripPill planName={tripPlan.name} on={selectedOnTrip} onToggle={toggleSelectedOnTrip} />}
+              <AddToListControl variant="pill" pillStyle={tripPlan ? { margin: 0 } : null} lists={lists} onListIds={listIdsForSelected} onToggle={toggleSelectedOnList} onCreate={async (name) => {
                 const r = await createListNamed(name);
                 if (r.ok) await toggleSelectedOnList(r.list.id);
                 return r;
               }} />
-            ) : null}
+            </>) : null}
           />
         )}
       </div>

@@ -14,6 +14,7 @@ export const EXP_IMAGE_PX = 30;      // the square's drawn size on screen
 export const EXP_TAP_RADIUS = 16;    // half of it, a hair generous: what a mouse has to land on
 export const EXP_SELECTED_SCALE = 1.28;
 export const EXP_RING_IMAGE = "exp-ring";
+export const EXP_MARK_IMAGE = "exp-mark"; // the quieter ring under a pin that is MARKED for the open trip plan
 export const PIN_STATUSES = ["idea", "going", "been"]; // "pass" is never drawn
 
 export const pinImageId = (kind, status) => `exp-${kindOf(kind).key}-${PIN_STATUSES.includes(status) ? status : "idea"}`;
@@ -37,7 +38,7 @@ export function experienceLayerSpec() {
 }
 
 /** The source's features + the tap targets. `shown(exp)` lets the search filter leave some out; the selected one always draws. */
-export function buildExperiencePins(experiences, { selectedKey = null, shown = () => true } = {}) {
+export function buildExperiencePins(experiences, { selectedKey = null, shown = () => true, marked = null } = {}) {
   const features = [];
   const index = [];
   let selectedPos = null;
@@ -52,6 +53,7 @@ export function buildExperiencePins(experiences, { selectedKey = null, shown = (
       selectedPos = [Number(e.lat), Number(e.lon)];
       features.push({ type: "Feature", geometry: at, properties: { kind: "ring", img: EXP_RING_IMAGE, s: 1, o: 1e6, t: "" } });
     }
+    else if (marked?.has(key)) features.push({ type: "Feature", geometry: at, properties: { kind: "mark", img: EXP_MARK_IMAGE, s: 1, o: i + 0.5, t: "" } });
     features.push({ type: "Feature", geometry: at, properties: { kind: "exp", i, id: e.id, img: pinImageId(e.kind, e.status), s: isSelected ? EXP_SELECTED_SCALE : 1, o: (isSelected ? 1e6 : 0) + i + 1, t: e.name, tip: e.name } });
     index.push({ id: e.id, lat: Number(e.lat), lon: Number(e.lon), radius: EXP_TAP_RADIUS * (isSelected ? EXP_SELECTED_SCALE : 1) });
   }
@@ -112,6 +114,22 @@ export function drawRingImage(doc, { accent, ratio = 2 }) {
   ctx.globalAlpha = 0.28; ctx.fillStyle = accent; ctx.fill();
   ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.strokeStyle = accent;
   roundRect(ctx, inset + 5, inset + 5, size - (inset + 5) * 2, size - (inset + 5) * 2, 10); ctx.stroke();
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return { width: img.width, height: img.height, data: img.data };
+}
+
+/** The ring under a pin MARKED for the open trip plan: the experience violet, thinner and tighter than the selection ring, so
+ *  "part of this trip" and "the one that is open" never look the same. */
+export function drawMarkImage(doc, { color, ratio = 2 }) {
+  const size = EXP_IMAGE_PX + 16;
+  const canvas = doc.createElement("canvas");
+  canvas.width = size * ratio; canvas.height = size * ratio;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  roundRect(ctx, 1.5, 1.5, size - 3, size - 3, 12);
+  ctx.globalAlpha = 0.9; ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.strokeStyle = color;
+  roundRect(ctx, 3, 3, size - 6, size - 6, 10.5); ctx.stroke();
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
   return { width: img.width, height: img.height, data: img.data };
 }

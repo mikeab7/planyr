@@ -517,6 +517,14 @@
     "food_lists": [
       "name"
     ],
+    "food_trip_plans": [
+      "name"
+    ],
+    "food_trip_plan_items": [
+      "custom_name",
+      "place_id",
+      "role"
+    ],
     "food_list_items": [
       "custom_name",
       "place_id"
