@@ -37,6 +37,7 @@ import AnchoredMenu from "../../../shared/ui/AnchoredMenu.jsx";
 import { rankSearchCandidates } from "../lib/searchQuality.js";
 import { mergeSearchRows, normalizeName } from "../lib/placeIdentity.js";
 import { narrowMatches, nameLinesUp } from "../lib/searchMatches.js";
+import { experienceSearchRows, kindOf } from "../lib/experiences.js";
 import CloseX from "./CloseX.jsx";
 import { currentKeyboardInset } from "../lib/keyboardInset.js";
 import { isIosLike } from "../../../shared/ui/noAutofill.js";
@@ -70,6 +71,7 @@ export default function SearchBox({
   query, onQueryChange, view, loggedIds, wishlistIds, existing, bounds,
   searchSnapshot, onSelectPlace, onSelectManualPin, onFlyTo,
   onRequestLiveSearch, overpassPlaces, onStartDropPinFor, onMatches, onFrameMatches, onListOpenChange,
+  experiences = null, onSelectExperience,
 }) {
   const [snapshotResults, setSnapshotResults] = useState([]);
   const [answeredFor, setAnsweredFor] = useState(""); // the (trimmed) query `snapshotResults` answers
@@ -163,7 +165,9 @@ export default function SearchBox({
     liveRows: liveMatches.map((p) => ({ ...p, kind: "live" })),
     existing: existing || [],
   });
-  const matches = narrowMatches(trimmed, rankByProximity(trimmed, merged, bounds)); // all of them: what the map draws
+  // His own EXPERIENCES that line up lead the list (they are his, and there are few): a trail or a trip is found by the same box.
+  const expRows = view === "map" && trimmed.length >= MIN_QUERY_LEN && experiences?.length ? experienceSearchRows(trimmed, experiences) : [];
+  const matches = [...expRows, ...narrowMatches(trimmed, rankByProximity(trimmed, merged, bounds))]; // all of them: what the map draws
   const results = matches.slice(0, SHOWN_CAP);
 
   const settled = !loading && !failed && trimmed.length >= MIN_QUERY_LEN;
@@ -241,6 +245,12 @@ export default function SearchBox({
     setOpen(false);
     dismissKeyboard(); // typing is finished: on a phone the keyboard must not cover the card that just opened
   };
+  const selectExperience = (row) => {
+    onSelectExperience?.(row.exp);
+    setOpen(false);
+    dismissKeyboard();
+  };
+  const choose = (p) => (p.kind === "experience" ? selectExperience(p) : p.kind === "manual" ? selectManual(p) : selectPlace(p));
   const selectManual = (pin) => {
     onSelectManualPin(pin);
     onFlyTo({ lat: pin.lat, lon: pin.lon });
@@ -252,7 +262,7 @@ export default function SearchBox({
   const listboxId = useRef(`food-search-${Math.random().toString(36).slice(2)}`).current;
   const nav = useListboxNav({
     count: showDropdown ? results.length : 0, open: showDropdown, setOpen, listboxId,
-    onCommit: (i) => { const p = results[i]; if (p) (p.kind === "manual" ? selectManual(p) : selectPlace(p)); },
+    onCommit: (i) => { const p = results[i]; if (p) choose(p); },
   });
 
   const runLiveSearch = () => {
@@ -273,7 +283,7 @@ export default function SearchBox({
         onBlur={onBlur}
         onClick={() => setOpen(true)} // still focused after Search on a desktop: a click brings the list back
         className="food-search-input"
-        placeholder={view === "map" ? "Search restaurants…" : "Filter your visits…"}
+        placeholder={view === "map" ? (experiences?.length ? "Search places…" : "Search restaurants…") : "Filter your visits…"}
         style={{ ...fieldStyle(), width: "100%", ...(query ? { paddingRight: 34 } : null) }}
         aria-label="Search restaurants" {...noAutofill("place-search")} enterKeyHint="search"
       />
@@ -299,7 +309,7 @@ export default function SearchBox({
             <button
               key={`${p.kind}:${p.id || p.key || p.name}`} type="button"
               {...nav.optionProps(i)}
-              onClick={() => (p.kind === "manual" ? selectManual(p) : selectPlace(p))}
+              onClick={() => choose(p)} data-row-kind={p.kind}
               style={{
                 display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, width: "100%",
                 textAlign: "left", border: "none", borderRadius: RADIUS.sm, padding: "7px 8px",
@@ -323,6 +333,14 @@ export default function SearchBox({
                   </span>
                 )}
               </span>
+              {p.kind === "experience" && (
+                <span data-chip="" style={{
+                  ...chipBox(18, 6), flex: "0 0 auto", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em",
+                  color: "var(--on-accent-experience)", background: "var(--accent-experience)", borderRadius: RADIUS.sm,
+                }}>
+                  {kindOf(p.exp.kind).label}
+                </span>
+              )}
               {p.mine && (
                 <span data-chip="" style={{
                   ...chipBox(18, 6), flex: "0 0 auto", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em",

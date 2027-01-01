@@ -36,7 +36,31 @@ function authSession() {
  *  real-iPhone screenshot was taken on (B2046224 ×3) — for verify-food-ios-screens. Off by default
  *  so every other harness's counts are unchanged. */
 export const ABURI_ID = "fx-aburi";
-export function makeFixture({ variant = "plain", aburi = false, dishes = false } = {}) {
+// Experiences (2027-01-01): three of his places near the fixture's start, with 3 / 1 / 0 photos, one of each status on the map.
+export const EXP_IDS = { zion: "00000000-0000-4000-8000-0000000e0001", bend: "00000000-0000-4000-8000-0000000e0002", trail: "00000000-0000-4000-8000-0000000e0003", passed: "00000000-0000-4000-8000-0000000e0004" };
+function makeExperiences() {
+  const e = (id, name, kind, status, lat, lon, extra = {}) => ({ id, user_id: FIXTURE_UID, name, kind, status, lat, lon, region: "Texas", summary: null, best_time: null, cost_note: null, details: null, things_to_do: [], notes: null, source: null, created_at: "2026-12-30T12:00:00Z", updated_at: "2026-12-30T12:00:00Z", ...extra });
+  const experiences = [
+    e(EXP_IDS.zion, "Zion Canyon Overlook", "hike", "idea", START.lat + 0.03, START.lon - 0.05, { region: "Utah", summary: "Red walls a half mile high, with a river at the bottom.", best_time: "Late April", cost_note: "About $2,400 for two", things_to_do: ["Canyon Overlook: 1 mi", "E-bike the canyon road"], details: "The catch: shuttle lines by ten." }),
+    e(EXP_IDS.bend, "Big Bend Jeep Loop", "jeep", "going", START.lat - 0.03, START.lon + 0.04),
+    e(EXP_IDS.trail, "Buffalo Bayou Ride", "bike", "been", START.lat + 0.012, START.lon + 0.02),
+    e(EXP_IDS.passed, "Crowded Boardwalk", "view", "pass", START.lat - 0.01, START.lon - 0.02),
+  ];
+  const ph = (n, expId, position, caption, credit) => ({ id: `00000000-0000-4000-8000-0000000f000${n}`, user_id: FIXTURE_UID, experience_id: expId, storage_path: `${FIXTURE_UID}/${expId}/fx-${n}.jpg`, caption, credit, position, width: 1600, height: 900, created_at: `2026-12-30T12:0${n}:00Z` });
+  const experiencePhotos = [
+    ph(1, EXP_IDS.zion, 0, "The overlook at sunrise", "A. Walker, CC BY-SA 4.0"), ph(2, EXP_IDS.zion, 1, "The river trail", "B. Stone, CC BY 2.0"), ph(3, EXP_IDS.zion, 2, null, "C. Reyes, CC0"),
+    ph(4, EXP_IDS.bend, 0, "Old Ore Road", "D. Lane, CC BY 2.0"),
+  ];
+  return { experiences, experiencePhotos };
+}
+const FX_COLORS = ["#B5533C", "#3C6FB5", "#3C9B6A", "#8A5BB5", "#B5963C", "#3CA3B5"];
+function fixturePhotoSvg(path) {
+  const n = [...path].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const label = path.split("/").pop().replace(/\.jpg$/, "");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="${FX_COLORS[n % FX_COLORS.length]}"/><circle cx="1250" cy="240" r="110" fill="#fff" fill-opacity=".55"/><path d="M0 900 L420 380 L760 700 L1080 300 L1600 900Z" fill="#000" fill-opacity=".3"/><text x="60" y="130" font-family="sans-serif" font-size="84" font-weight="700" fill="#fff">${label}</text></svg>`;
+}
+
+export function makeFixture({ variant = "plain", aburi = false, dishes = false, experiences: withExperiences = false } = {}) {
   const manualName = variant === "case" ? "dao'n" : variant === "curly" ? "DAO’N" : "DAO'N";
   const places = [
     { id: "fx-daon", name: "DAO'N", lat: DAON_AT.lat + 0.00035, lon: DAON_AT.lon, category: "restaurant", cuisine: "asian", address: "1 Fixture Way, Houston, TX 77077", brand: null, source: "fixture", source_licence: "x", metro: "houston", confidence: 0.95 },
@@ -73,7 +97,8 @@ export function makeFixture({ variant = "plain", aburi = false, dishes = false }
     dishRows.push(d(1, "Aburi Salmon Nigiri", "9.5", "yes", "ask for the extra torch"), d(2, "Miso Soup", "7", "yes"), d(3, "Edamame", "8", null), d(4, "Udon", "4.5", "no"));
   }
   // lists / listItems / wishlist (NEW-1 / B2088288): in-memory, stateful, so a harness can drive the real list UI.
-  return { places, visits, dishes: dishRows, writes: [], manualName, lists: [], listItems: [], wishlist: [] };
+  const exp = withExperiences ? makeExperiences() : { experiences: [], experiencePhotos: [] };
+  return { places, visits, dishes: dishRows, writes: [], manualName, lists: [], listItems: [], wishlist: [], ...exp, files: {} };
 }
 
 export async function installFixture(page, state, { e2e = true } = {}) {
@@ -127,6 +152,52 @@ export async function installFixture(page, state, { e2e = true } = {}) {
     }
     // Named restaurant lists + the want-to-try flag: a tiny stateful PostgREST (id=eq.<id> filters, unique list name,
     // composite-owner FK and ON DELETE CASCADE modelled the way db/food_lists.sql defines them).
+    // Experiences + their private photo bucket: stateful rows, and a storage stand-in (upload, signed links, the picture itself, remove).
+    const EXP_TABLES = { "/rest/v1/food_experiences": "experiences", "/rest/v1/food_experience_photos": "experiencePhotos" };
+    if (EXP_TABLES[path]) {
+      const key = EXP_TABLES[path];
+      state[key] = state[key] || [];
+      const idEq = (u.searchParams.get("id") || "").replace(/^eq\./, "");
+      if (req.method() === "GET") return json(state[key]);
+      const body = req.postData() ? JSON.parse(req.postData()) : {};
+      state.writes.push({ method: req.method(), table: path.split("/").pop(), id: idEq || undefined, body });
+      if (state.failExperienceWrites) return json({ code: "42501", message: "fixture: write refused" }, 403);
+      if (req.method() === "POST") {
+        const row = { id: `00000000-0000-4000-9100-${String(Date.now() % 1e9).padStart(9, "0")}${String((state._seq = (state._seq || 0) + 1)).padStart(3, "0")}`, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...body };
+        state[key] = [...state[key], row];
+        return json(row, 201);
+      }
+      if (req.method() === "PATCH") {
+        state[key] = state[key].map((r) => (r.id === idEq ? { ...r, ...body, updated_at: new Date().toISOString() } : r));
+        return json(state[key].find((r) => r.id === idEq) || null);
+      }
+      if (req.method() === "DELETE") {
+        state[key] = state[key].filter((r) => r.id !== idEq);
+        if (key === "experiences") state.experiencePhotos = (state.experiencePhotos || []).filter((p) => p.experience_id !== idEq); // ON DELETE CASCADE
+        return json([]);
+      }
+    }
+    const BUCKET = "food-experience-photos";
+    if (path === `/storage/v1/object/sign/${BUCKET}` && req.method() === "POST") {
+      const { paths = [] } = JSON.parse(req.postData() || "{}");
+      return json(paths.map((p) => ({ path: p, signedURL: `/object/sign/${BUCKET}/${p}?token=fx`, error: null })));
+    }
+    if (path.startsWith(`/storage/v1/object/sign/${BUCKET}/`) && req.method() === "GET") {
+      const key = decodeURIComponent(path.slice(`/storage/v1/object/sign/${BUCKET}/`.length));
+      return route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" }, body: fixturePhotoSvg(key) });
+    }
+    if (path.startsWith(`/storage/v1/object/${BUCKET}/`) && req.method() === "POST") {
+      const key = decodeURIComponent(path.slice(`/storage/v1/object/${BUCKET}/`.length));
+      state.files = { ...(state.files || {}), [key]: (req.postDataBuffer() || Buffer.alloc(0)).length };
+      state.writes.push({ method: "UPLOAD", table: BUCKET, path: key, bytes: state.files[key] });
+      return json({ Key: `${BUCKET}/${key}`, Id: "fx" });
+    }
+    if (path === `/storage/v1/object/${BUCKET}` && req.method() === "DELETE") {
+      const { prefixes = [] } = JSON.parse(req.postData() || "{}");
+      for (const k of prefixes) if (state.files) delete state.files[k];
+      state.writes.push({ method: "REMOVE", table: BUCKET, paths: prefixes });
+      return json(prefixes.map((name) => ({ name })));
+    }
     const LIST_TABLES = { "/rest/v1/food_lists": "lists", "/rest/v1/food_list_items": "listItems", "/rest/v1/food_wishlist": "wishlist" };
     if (LIST_TABLES[path]) {
       const key = LIST_TABLES[path];

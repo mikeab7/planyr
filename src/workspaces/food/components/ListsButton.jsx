@@ -11,7 +11,8 @@ import { noAutofill } from "../lib/noAutofill.js";
 import { dismissKeyboard, useCoarsePointer } from "../../../shared/ui/coarsePointer.js";
 import { validateListName } from "../lib/foodLists.js";
 import AnchoredMenu from "../../../shared/ui/AnchoredMenu.jsx";
-import { Button, MenuItem, SIZE } from "../../../shared/ui/controls.jsx";
+import { Button, MenuItem, SIZE, Switch } from "../../../shared/ui/controls.jsx";
+import { FOOD_TYPE } from "../lib/foodType.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { CONTROL_H, FONT_SIZE } from "../../../shared/ui/designTokens.js";
 
@@ -34,7 +35,7 @@ function ListRow({ on, color, label, rowStyle, ...rest }) {
   );
 }
 
-export default function ListsButton({ lists, selectedId, onSelect, onCreate, style }) {
+export default function ListsButton({ lists, selectedId, onSelect, onCreate, style, show = null, onShow, experienceCount = 0 }) {
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState("");
@@ -99,6 +100,18 @@ export default function ListsButton({ lists, selectedId, onSelect, onCreate, sty
               <MenuItem role="menuitem" onClick={() => setCreating(true)} data-testid="food-list-new" style={rowStyle}>
                 <span aria-hidden="true" style={{ width: 10, flex: "none", textAlign: "center" }}>+</span>New list
               </MenuItem>
+            )}
+            {/* What the map draws (2027-01-01): restaurants and experiences are switched on and off here, never by a second button on the map. */}
+            {show && experienceCount > 0 && (
+              <div data-testid="food-show-kinds" style={{ borderTop: "1px solid var(--border-default)", marginTop: 4, paddingTop: 4 }}>
+                <div style={{ ...FOOD_TYPE.label, padding: "6px 10px 2px" }}>Show on the map</div>
+                {[["food", "Restaurants", "var(--accent-food)", "var(--on-accent-food)"], ["experiences", "Experiences", "var(--accent-experience)", "var(--on-accent-experience)"]].map(([key, label, accent, onAccent]) => (
+                  <MenuItem key={key} role="menuitemcheckbox" aria-checked={show[key]} onClick={() => onShow?.(key, !show[key])} data-testid={`food-show-${key}`} style={rowStyle}>
+                    <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+                    <Switch checked={show[key]} decorative accent={accent} onAccent={onAccent} />
+                  </MenuItem>
+                ))}
+              </div>
             )}
             {err && <div role="alert" data-testid="food-list-error" style={{ fontSize: FONT_SIZE.control, color: "var(--danger-text)", padding: "4px 10px" }}>{err}</div>}
           </div>
