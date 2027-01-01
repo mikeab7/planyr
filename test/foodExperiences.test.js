@@ -1,6 +1,7 @@
 /* Experiences on the Food map (owner 2027-01-01, option C + "a bigger photo that takes up the whole phone screen, like
  * width-wise. So not all vertically … where I can like scroll through the photos"). Pure rules + the source guards that keep
  * the privacy and layout promises. The browser proof is ui-audit/verify-food-experiences.mjs. */
+// source-scan: the SQL policies, the private bucket and the signed-link rule cannot run in node; the text IS the privacy promise.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
