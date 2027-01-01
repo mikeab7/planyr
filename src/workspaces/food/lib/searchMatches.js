@@ -57,12 +57,13 @@ export function nameLinesUp(query, place) {
   return wordsOf(q).some((w) => w.length >= 3) && isStrongMatch(q, place.name, place.address);
 }
 
-const pinKeyOf = (r) => (r.kind === "manual" ? manualPinKey(r.name, r.lat, r.lon) : `place:${r.id}`);
+const pinKeyOf = (r) => (r.kind === "manual" ? manualPinKey(r.name, r.lat, r.lon) : r.kind === "experience" ? `exp:${r.id}` : `place:${r.id}`);
 
 /** What the map draws while searching. `own` are the key sets his own pins are kept by; `others` are the matching places he has
  *  never saved (the search rows, plus any loaded browse / live dot that lines up, so a street-level view is complete). */
-export function searchPins({ query, rows, places = [], overpassPlaces = [] }) {
-  const keys = new Set(rows.map(pinKeyOf));
+export function searchPins({ query, rows: allRows, places = [], overpassPlaces = [] }) {
+  const keys = new Set(allRows.map(pinKeyOf));
+  const rows = allRows.filter((r) => r.kind !== "experience"); // an experience is drawn by its own square-pin layer, never as a food dot
   const others = rows.filter((r) => r.kind !== "manual" && r.lat != null && r.lon != null);
   const seen = new Set(others.map((r) => r.id));
   const loaded = [...places, ...overpassPlaces].filter((p) => !seen.has(p.id) && nameLinesUp(query, p));

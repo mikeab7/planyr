@@ -528,7 +528,7 @@ export default function VisitPanel({
   place, pastVisits, onClose, onSubmitVisit, onDeleteVisit, onEditVisit, pending, error,
   manualNameEditable, manualName, onManualNameChange,
   wishlisted, onToggleWishlist, onSheetHeightChange, onSideWidthChange,
-  dishesWithDate, onSaveDish, onDeleteDish, dishPending, openDishWishlistNames, listsControl, savedNotice, tucked = false,
+  dishesWithDate, onSaveDish, onDeleteDish, dishPending, openDishWishlistNames, listsControl, savedNotice, tucked = false, kindSwitch = null,
 }) {
   const narrowPhone = useIsMobile();
   // B2046224 ×4 — a phone held sideways docks the card to the right edge instead of a bottom sheet.
@@ -643,6 +643,8 @@ export default function VisitPanel({
             onClose={onClose}
           />
         </div>
+        {/* A brand-new pin only: "Restaurant | Experience" (FoodApp owns it). In the measured block, so the sheet's low stop includes it. */}
+        {kindSwitch && <div style={{ padding: `${HEADER_SKIRT + ITEM_STEP}px ${COLUMN_X}px 0` }}>{kindSwitch}</div>}
         {showSaved && savedNotice && (
           // Inside peekRef's own measured div (not an overlay): never covers the close button or the title, and the sheet re-measures to it.
           <div role="status" data-testid="food-save-confirmation" style={{
