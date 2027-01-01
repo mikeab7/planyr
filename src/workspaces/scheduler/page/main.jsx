@@ -1,5 +1,7 @@
 import "../../../shared/schedule/engine/pageEntry.js";
 import { installPinSchedCursor } from "./pinCursor.js";
+import { pruneHistoryKey } from "../lib/historyPrune.js";
+import { reportClientEvent } from "../../../shared/telemetry/clientErrors.js";
 installPinSchedCursor();
 import { OWNER_KIND_ORG, OWNER_KIND_SITE, crossScheduleLabel, ownerOf, pruneScheduleRefs, scheduleLabelParts, setSiteNameResolver } from "../../../shared/schedule/scheduleOwnership.js";
 import { OWNER_CAP, ownerDisplayParts, ownerHas, ownerJoin, ownerKey, ownerListOf, removeOwnerFrom, renameOwnerIn } from "../../../shared/schedule/engine/owners.js";
@@ -4127,25 +4129,9 @@ installProjectOrderListener();
   // Retention: keep the newest KEEP_SNAPSHOTS rows per key; prune the rest.
   // Without this the table grows by a full copy of the dataset every ~30s of
   // editing, forever — which bloats the database and slows everything down.
-  const KEEP_SNAPSHOTS = 120;
   let _snapCount = 0;
-  const _prune = async (k) => {
-    try {
-      // Find the timestamp of the (KEEP+1)th-newest snapshot, delete older.
-      const { data, error } = await sb.from(HISTORY_TABLE)
-        .select("created_at").eq("key", k)
-        .order("created_at", { ascending: false })
-        .range(KEEP_SNAPSHOTS, KEEP_SNAPSHOTS);
-      if (error || !data || !data.length) return;
-      const { error: delErr } = await sb.from(HISTORY_TABLE)
-        .delete().eq("key", k).lt("created_at", data[0].created_at);
-      if (delErr && !_prune._warned) {
-        _prune._warned = true;
-        console.warn("history prune blocked (RLS?). Run periodically in SQL editor:",
-          "delete from planar_history where id not in (select id from planar_history order by created_at desc limit " + KEEP_SNAPSHOTS + ");");
-      }
-    } catch {}
-  };
+  const _pruneWarned = new Set();
+  const _prune = (k) => pruneHistoryKey(sb, HISTORY_TABLE, k, { report: reportClientEvent, warned: _pruneWarned });
 
   // Insert a history row. Best-effort — fails silently if table doesn't exist
   // or RLS blocks the insert. Never blocks the main save.
