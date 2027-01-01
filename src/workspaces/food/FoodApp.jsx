@@ -77,6 +77,10 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const [searchQuery, setSearchQuery] = useState("");
   const [flyToTarget, setFlyToTarget] = useState(null);
   const flyNonceRef = useRef(0);
+  const [searchMatches, setSearchMatches] = useState(null); // { query, rows } while searching — the map draws only these (lib/searchMatches.js)
+  const [searchListOpen, setSearchListOpen] = useState(false); // phone: the place card steps out of sight while the results list is up
+  const [frameTarget, setFrameTarget] = useState(null); // { rows, nonce } — Search was pressed: show the matches
+  const frameMatches = useCallback((rows) => setFrameTarget((t) => ({ rows, nonce: (t?.nonce || 0) + 1 })), []);
   // NEW-1 (2nd owner block, 2026-08-23) — the map's own bottom-anchored notices (zoom-gate,
   // capped, "search live for more here") need to sit above the mobile bottom sheet's REAL current
   // top edge, not a static guess — BottomSheet already tracks its own height precisely (peek/half/
@@ -589,6 +593,8 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const pickManual = useCallback((pin) => addIdentToList(selectedList.id, { custom_name: pin.name, custom_lat: pin.lat, custom_lon: pin.lon }, pin), [selectedList, addIdentToList]);
   const onPickPlace = picking ? pickPlace : openPlace;
   const onPickManual = picking ? pickManual : openManualPin;
+  // Adding to a list from the search box: the search has done its job, so the map goes back to showing the whole list.
+  const onSearchPick = (pick) => (rec) => { pick(rec); if (picking) setSearchQuery(""); };
 
   // "Want to try" from a list row — a food_wishlist row, same add/remove the place card uses.
   const toggleWantFor = useCallback(async (rec) => {
@@ -780,10 +786,10 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             )}
             <SearchBox
               query={searchQuery} onQueryChange={setSearchQuery} view={view}
-              manualPins={manualPins} loggedIds={loggedIds} wishlistIds={wishlistIds} existing={existing} bounds={bounds}
-              searchSnapshot={searchPlacesByName} onSelectPlace={onPickPlace} onSelectManualPin={onPickManual}
+              loggedIds={loggedIds} wishlistIds={wishlistIds} existing={existing} bounds={bounds}
+              searchSnapshot={searchPlacesByName} onSelectPlace={onSearchPick(onPickPlace)} onSelectManualPin={onSearchPick(onPickManual)}
               onFlyTo={flyTo} onRequestLiveSearch={searchHere} overpassPlaces={overpassPlaces}
-              onStartDropPinFor={startDropPinFor}
+              onStartDropPinFor={startDropPinFor} onMatches={setSearchMatches} onFrameMatches={frameMatches} onListOpenChange={setSearchListOpen}
             />
           </div>
         }
@@ -826,6 +832,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onViewChanged={setBounds}
             onRequestSearchHere={searchHere}
             flyToTarget={flyToTarget}
+            searchMatches={searchMatches} frameTarget={frameTarget} viewBounds={bounds}
             selectedKey={selectedKey}
             selectedPlaceInfo={selectedPlaceInfo}
             sheetHeightPx={sheetHeightPx}
@@ -894,7 +901,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onSubmitVisit={accountActive ? submitVisit : undefined}
             onDeleteVisit={removeVisit}
             onEditVisit={accountActive ? editVisit : undefined}
-            savedNotice={savedNotice}
+            savedNotice={savedNotice} tucked={searchListOpen}
             pending={pending}
             error={error || (!accountActive ? "Sign in to log a visit here." : null)}
             manualNameEditable={selected.kind === "newPin"}
