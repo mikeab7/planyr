@@ -133,7 +133,7 @@ function DeleteConfirm({ project, onCancel, onDelete, z }) {
 /* ── the menu ─────────────────────────────────────────────────────────────────────────────────────── */
 export default function ProjectMenu({ x, y, zIndex = 4200, project, pinnedIds = [], can = {}, actions, onClose, testId = "project-manage-menu" }) {
   const [mode, setMode] = useState("menu");          // "menu" | "dates" | "delete"
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); // false, or the share row that was clicked
   const [dates, setDates] = useState(project);       // live copy of the three date fields while the popover is open
   const { myUid, myTeams, teamsStatus } = useMyTeams();
   const closeRef = useRef(onClose);
@@ -214,20 +214,20 @@ export default function ProjectMenu({ x, y, zIndex = 4200, project, pinnedIds = 
         return (
           <button key={`t-${r.id}`} role="menuitemcheckbox" aria-checked={r.on} disabled={busy} data-testid={`project-share-team-${r.id}`}
             title={r.on ? `Stop sharing with ${r.name}` : `Share this project with ${r.name}`}
-            onClick={() => { setBusy(true); Promise.resolve(actions.share(project, r.on ? null : r.id, { teamName: r.name })).finally(() => { setBusy(false); done(); }); }}
+            onClick={() => { setBusy(r.id); Promise.resolve(actions.share(project, r.on ? null : r.id, { teamName: r.name })).finally(() => { setBusy(false); done(); }); }}
             onMouseEnter={hoverOn} onMouseLeave={(e) => hoverOff(e, r.on ? "var(--surface-selected)" : "transparent")}
-            style={rowStyle({ background: r.on ? "var(--surface-selected)" : "transparent", fontWeight: r.on ? 700 : 500 })}>
+            style={rowStyle({ background: r.on ? "var(--surface-selected)" : "transparent", fontWeight: r.on ? 700 : 500, ...(busy ? { cursor: "progress", opacity: busy === r.id ? 1 : 0.55 } : null) })}>
             <span style={{ ...slot, color: "var(--accent)" }}><ShareGlyph /></span>
             <span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
-            {r.on && <span style={{ color: "var(--accent)", fontWeight: 800 }}>✓</span>}
+            {busy === r.id ? <span style={{ fontSize: FONT_SIZE.label, color: "var(--text-secondary)" }}>Saving…</span> : r.on && <span style={{ color: "var(--accent)", fontWeight: 800 }}>✓</span>}
           </button>
         );
       case "makePrivate":
         return (
           <button key="make-private" role="menuitem" disabled={busy} data-testid="project-make-private" title="Pull this project back to private — teammates lose access"
-            onClick={() => { setBusy(true); Promise.resolve(actions.share(project, null)).finally(() => { setBusy(false); done(); }); }}
-            onMouseEnter={hoverOn} onMouseLeave={hoverOff} style={rowStyle({ color: "var(--text-secondary)", fontWeight: 600 })}>
-            <span style={{ width: 15, flex: "none" }} /><span style={{ flex: 1 }}>Make private</span>
+            onClick={() => { setBusy("private"); Promise.resolve(actions.share(project, null)).finally(() => { setBusy(false); done(); }); }}
+            onMouseEnter={hoverOn} onMouseLeave={hoverOff} style={rowStyle({ color: "var(--text-secondary)", fontWeight: 600, ...(busy ? { cursor: "progress" } : null) })}>
+            <span style={{ width: 15, flex: "none" }} /><span style={{ flex: 1 }}>{busy === "private" ? "Making private…" : "Make private"}</span>
           </button>
         );
       case "pin":

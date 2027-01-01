@@ -626,7 +626,7 @@ export default function FileBrowser({
     } catch (e) { setDlNotice({ name: label, error: (e && e.message) || "Couldn’t download this file." }); }
   };
   // Delete / undo / restore / delete-forever: ONE implementation, shared with the no-project Home (ReviewTrash.jsx, B2086368).
-  const { pendingPurge, setPendingPurge, delNotice, setDelNotice, undoDel, setUndoDel, del, undoDelete, restoreRow, purgeRow } =
+  const { pendingPurge, setPendingPurge, delNotice, setDelNotice, undoDel, setUndoDel, del, undoDelete, restoreRow, purgeRow, gone, goneBin } =
     useReviewTrash({ titleOf: (id) => (reviews.find((x) => x.id === id) || {}).title, refresh: () => refresh() });
   useUndoToast(undoDel, undoDelete, () => setUndoDel(null));
   // Share-by-link: outward-facing, so confirm first, then mint a link. driveKey lives on the
@@ -959,7 +959,7 @@ export default function FileBrowser({
         {/* NEW-3 — bottom room so the last file can scroll clear of the shell's floating Help "?" */}
         <div style={{ flex: 1, overflowY: "auto", padding: "8px 12px 56px" }}>
           {showDeleted ? (
-            <RecentlyDeletedList rows={deadShown} pendingPurge={pendingPurge} setPendingPurge={setPendingPurge} onRestore={restoreRow} onPurge={purgeRow} />
+            <RecentlyDeletedList rows={deadShown.filter((d) => !goneBin.has(d.id))} pendingPurge={pendingPurge} setPendingPurge={setPendingPurge} onRestore={restoreRow} onPurge={purgeRow} />
           ) : (
           <>
           {busy && shown.length === 0 && <div style={{ fontSize: 12, color: "var(--text-secondary)", padding: 12 }}>Loading…</div>}
@@ -991,7 +991,7 @@ export default function FileBrowser({
               </div>
             )
           )}
-          {shown.map((f) => {
+          {shown.filter((f) => !gone.has(f.id)).map((f) => {
             const st = stateOf(f);
             const mapped = onMap(f), ref = isReference(f), spatial = isSpatial(f);
             const needs = st === FILE_STATES.NEEDS_FILING;

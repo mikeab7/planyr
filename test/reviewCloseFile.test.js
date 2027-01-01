@@ -110,8 +110,10 @@ describe("Close (NEW-1, tabs 2026-10-04) — wiring", () => {
   });
   it("closing the active tab flushes it, drops it, then shows the neighbour — or leaves Review blank", () => {
     const body = src.slice(src.indexOf("const closeNow = async"), src.indexOf("// × on any tab."));
-    expect(body.indexOf("saveNow()")).toBeGreaterThan(-1);
-    expect(body.indexOf("saveNow()")).toBeLessThan(body.indexOf("dropTab(id)"));
+    // The save is STARTED (snapshot taken synchronously) before the tab goes, and never awaited — the click closes it at once.
+    expect(body.indexOf("saveOutgoing(reportOutgoingSave)")).toBeGreaterThan(-1);
+    expect(body.indexOf("saveOutgoing(reportOutgoingSave)")).toBeLessThan(body.indexOf("dropTab(id)"));
+    expect(body).not.toMatch(/await save(Now|Outgoing)/);
     expect(body).toMatch(/if \(next\) await openReview\(\{ id: next \}\); else resetSingle\(\);/);
   });
   it("a Save that fails keeps the file open", () => {

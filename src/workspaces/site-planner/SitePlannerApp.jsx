@@ -1,4 +1,5 @@
 import { lazy, startTransition, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import ModuleLoader from "../../shared/ui/ModuleLoader.jsx";
 import MapFinder from "./MapFinder.jsx";
 import { loadPlanner, prefetchPlanner } from "./lib/plannerChunk.js";
 import { loadingNoticeKind } from "./lib/cloudLoadingView.js";
@@ -138,6 +139,7 @@ export default function App({
   // either page shows which layers are actually painting vs failed/empty.
   const [layerStatus, setLayerStatus] = useState({});
   const [sites, setSites] = useState(() => loadSitesList());
+  const [leavingGroups, setLeavingGroups] = useState(() => new Set());
   // Boot target: the URL's project wins (a deep link, or carried in from another module);
   // otherwise resume the last-opened site — but ONLY when the page opened with no explicit
   // route, so a shared "#/" dashboard link or an explicit module URL isn't overridden.
@@ -1125,10 +1127,13 @@ export default function App({
     if (siblings.length <= 1) return; // keep at least one plan per site
     const wasActive = id === activeSiteId;
     const next = siblings.find((s) => s.id !== id);
-    const res = await deleteSite(id);
-    refreshSites();
+    // `deleteSite` tombstones in this tab synchronously and only drops the local copy once the cloud agrees. Leave the
+    // plan NOW rather than holding the screen on it for that round trip (B2671485, click speed).
+    const pendingDelete = deleteSite(id);
     if (wasActive && next) goPlan(next.id);
     else if (wasActive) { leaveProject(); }
+    const res = await pendingDelete;
+    refreshSites();
     await reportDeleteResult([res], "that plan");
   };
 
@@ -1213,8 +1218,11 @@ export default function App({
       // `ok` = the project really went (the caller bins its notes only then, owner pick "B" 2026-12-21).
       return { ok: !!(res && res.ok !== false && res.removed !== 0), groupId };
     }
-    const results = await Promise.all(plans.map((s) => deleteSite(s.id)));
-    refreshSites();
+    // The map's pin and row go on the click; if the delete is refused they come back with the reason (reportDeleteResult).
+    setLeavingGroups((s) => new Set(s).add(groupId));
+    let results;
+    try { results = await Promise.all(plans.map((s) => deleteSite(s.id))); refreshSites(); }
+    finally { setLeavingGroups((s) => { const n = new Set(s); n.delete(groupId); return n; }); }
     await reportDeleteResult(results, `"${label}"`);
     return { ok: results.every((r) => !r || r.ok !== false), groupId };
   };
@@ -1274,6 +1282,8 @@ export default function App({
     if (act) byGroup.set(groupOf(act), withStatus(act, plansByGroup.get(groupOf(act)) || [act]));
     return [...byGroup.values()];
   }, [sites, activeSiteId, elementRecency]); // stable identity → doesn't force MapFinder to re-render every parent render
+  // Projects whose delete is in flight (B2671485): off the map and the Sites list at once. Same array when none.
+  const mapSiteGroups = useMemo(() => (leavingGroups.size ? siteGroups.filter((s) => !leavingGroups.has(groupOf(s))) : siteGroups), [siteGroups, leavingGroups]);
 
   // Refresh the map's site list when we land back on it (after the planner has
   // autosaved the latest edits) — and, signed in, the canonical parcel summary too, so a
@@ -1385,7 +1395,7 @@ export default function App({
             setOverlays={setOverlays}
             layerStatus={layerStatus}
             setLayerStatus={setLayerStatus}
-            sites={siteGroups}
+            sites={mapSiteGroups}
             // B711329 — the comp-marker "Export KMZ" action must resolve a comp's
             // owning site by id/groupId regardless of role: `siteGroups` above is filtered to
             // role === "pursuit", so a comp attached to a "tracked" (market-intel-only) site —
@@ -1425,8 +1435,9 @@ export default function App({
       <div data-mode="plan" data-mode-active={mode === "plan" ? "true" : "false"}
         aria-hidden={mode === "plan" ? undefined : "true"} inert={mode === "plan" ? undefined : ""}
         style={{ display: mode === "plan" ? "block" : "none", height: "100%" }}>
+        {activeSiteId && plannerWarmPending && mode === "plan" && <ModuleLoader module="site-planner" />}
         {activeSiteId && !plannerWarmPending && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<ModuleLoader module="site-planner" />}>
           <SitePlanner
             key={`${activeSiteId}:${loadEpoch}`}
             active={mode === "plan" && isActive}

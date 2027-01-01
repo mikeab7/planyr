@@ -145,6 +145,9 @@ export function mergeOntoStored(record, stored) {
 // write threaded back into `reviewVersions` → the CAS succeeds. Cross-device conflicts are
 // unaffected (the genuine guard in casUpsert is untouched).
 const serializeReviewWrite = makeWriteSerializer();
+/* Resolves once every write already queued for this review has settled. Opening a review right after leaving it
+ * (the switch no longer waits for the save) must read AFTER that write, or it loads the old copy and its version. */
+export function whenReviewWritten(id) { return id ? serializeReviewWrite(id, async () => {}) : Promise.resolve(); }
 export function upsertReview(record) {
   if (!record || !record.id) return upsertReviewCore(record); // no id → nothing to serialize on; core returns the error
   return serializeReviewWrite(record.id, async () => {
