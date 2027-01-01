@@ -65,9 +65,9 @@ import { createViewFramingGate } from "./lib/viewFramingGate.js";
 import { resolveDoubleClickTarget, gestureAnchorTarget, stackEntries, pressIsOverElementBody, stackHoldsFeature, parseFeatureKey, stackAtPoint, nextPickIndex, ACTION_ATTR, CHROME_ATTR, gestureAnchorKey, chromePressFacts } from "./lib/featureTarget.js";
 import { parkDepthForRows, parkRowsForDepth, parkFlipIsNoOp, freeParkStack } from "./lib/parking.js";
 import { splitPiecesOf, pieceLook, relinkDrive, joinSplitFields } from "./lib/parkStack.js";
-import { lotShapeOf, isShapePiece, editRing, lotRing, lotAreaOf, shapeOk, toLocal, withLotShape, withStartShape, withoutLotShape, lotFromRing } from "./lib/lotShape.js";
+import { lotShapeOf, isShapePiece, editRing, lotRing, lotAreaOf, rowLines, shapeOk, toLocal, withStartShape, withoutLotShape, lotFromRing } from "./lib/lotShape.js";
 import { pavedEdgeOf, roadEndOnEdge } from "./lib/lotShapeEdge.js";
-import { joinLot, hostLine, roadsToOutline, roadsToPavement, touchesHost } from "./lib/lotReshape.js";
+import { joinLot, hostLine, reshaped, roadsMeetLot, roadsToOutline, roadsToPavement, touchesHost } from "./lib/lotReshape.js";
 import { LotShapeHandles } from "./components/LotShapeHandles.jsx";
 import { alignTrailerRows } from "./lib/trailerAlign.js";
 import { trailerRowLabel, trailerStackGroups, trailerStackLabel, elementLabelHidden, labelHiddenPatch, trailerCfgPatch, drawnTrailerCfg, TRAILER_FIELD_MIN } from "./lib/trailerRows.js";
@@ -17220,14 +17220,14 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const commitLotShape = (id, pts, armed = null) => {
     const lot = els.find((x) => x.id === id);
     if (!lot || lot.locked) return;
-    const next = withLotShape(lot, pts), nb = { cx: next.cx, cy: next.cy, w: next.w, h: next.h, rot: lot.rot };
+    const next = reshaped(els, id, pts, settings, reRoad).lot, nb = { cx: next.cx, cy: next.cy, w: next.w, h: next.h, rot: lot.rot };
     const boxed = nb.w !== lot.w || nb.h !== lot.h || nb.cx !== lot.cx || nb.cy !== lot.cy;
     // four square corners are kept as points while they are being edited, so the lot does not drop out of Reshape under the pointer
     const cfg = withStartShape(next).cfg, kids = boxed ? wallKids(lot) : null, freeStackIds = boxed ? freeStackIdsFor(lot) : null;
     pushHistory();
     setEls((a) => {
       const box = boxed ? refitChildren(a, id, nb, kids, { userResize: true, freeStackIds }) : a;
-      return roadsToOutline(a, box.map((x) => (x.id === id ? { ...x, cfg } : x)), id, settings, reRoad);
+      return roadsMeetLot(a, box.map((x) => (x.id === id ? { ...x, cfg } : x)), id, settings, reRoad);
     });
     setSelVtx(armed == null ? null : { layer: "lotShape", id, index: armed });
   };
@@ -17352,6 +17352,9 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       onSelect={(i) => setSelVtx({ layer: "lotShape", id: el.id, index: i })}
       onDragging={(on) => { drag.current = on ? { mode: "lotShape", id: el.id } : null; if (on) setInsHint(null); }}
       onCommit={(next, i) => commitLotShape(el.id, next, i)}
+      rows={rowLines(el, { ...settings, ...(el.cfg || {}) })} held={pavedEdgeOf(el, els, settings)}
+      now={() => ({ trim: roadNet.parkTrims && roadNet.parkTrims.get(el.id), count: ((roadNet.stallClips && roadNet.stallClips.get(el.id)) || carStalls(el.w, el.h, { ...settings, ...(el.cfg || {}) })).count })}
+      preview={(next) => reshaped(els, el.id, next, settings, reRoad)}
       onHold={(why) => flashWarn(why === "wall" ? "⚠ Reshape held — one point has to stay against the building." : "⚠ Reshape held — that move would cross the outline over itself.", 3000)} />;
   })();
 

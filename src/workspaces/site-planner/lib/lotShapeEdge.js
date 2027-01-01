@@ -7,7 +7,7 @@ import ClipperLib from "clipper-lib";
 import { elCorners, roadStripRing, roadJunctionVerticesOf, isCenterlineRoad } from "./siteGeometry.js";
 import { rowRingOf, parkSetbackFor } from "./parkingRoadTrim.js";
 import { lotRing, distOutside } from "./lotShape.js";
-import { ringArea } from "./ringMath.js";
+import { distToSegment, pointInRing, ringArea } from "./ringMath.js";
 
 const SC = 100, END_SNAP_FT = 6, NEAR_FT = 200, STRAIGHT_FT = 0.35;
 const solid = (r) => { const p = r.map((q) => ({ X: Math.round(q.x * SC), Y: Math.round(q.y * SC) })); if (!ClipperLib.Clipper.Orientation(p)) p.reverse(); return p; };
@@ -58,6 +58,38 @@ export function pavedEdgeOf(el, els, settings, plainToo = false) {
   }
   if (plainLot && (out === ring || ringArea(ring) - ringArea(out) < 1)) out = null;
   slot.rings.set(el.id, { el, ring: out });
+  return out;
+}
+
+const metMemo = new WeakMap(), BESIDE_FT = 40;
+/** `pavedEdgeOf` as the roads that end on the lot meet it: where the lot's own layout stops short of its outline, a road runs on over the lawn to the paving
+ *  (lib/lotReshape.js roadsOverLawn), so the edge in front of that road is where the road ends. */
+export function metEdgeOf(el, els, settings, plainToo = false) {
+  const ring = pavedEdgeOf(el, els, settings, plainToo);
+  if (!ring || !lotRing(el)) return ring;
+  let slot = metMemo.get(els);
+  if (!slot) metMemo.set(els, slot = new Map());
+  const hit = slot.get(el.id);
+  if (hit && hit.ring === ring) return hit.out;
+  const c = Math.cos(((el.rot || 0) * Math.PI) / 180), s = Math.sin(((el.rot || 0) * Math.PI) / 180), cut = [];
+  for (const r of els) {
+    if (!isCenterlineRoad(r) || r.attachedTo || ![r.driveTee, r.driveTee2].some((t) => t && t.targetId === el.id)) continue;
+    for (const [P, A] of [[r.pts[0], r.pts[1]], [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]]]) {
+      if (!pointInRing(P, ring) || Math.min(...ring.map((a, i) => distToSegment(P, a, ring[(i + 1) % ring.length]))) < 1) continue;
+      const o = [{ x: c, y: s }, { x: -c, y: -s }, { x: -s, y: c }, { x: s, y: -c }].sort((p, q) => q.x * (A.x - P.x) + q.y * (A.y - P.y) - (p.x * (A.x - P.x) + p.y * (A.y - P.y)))[0];   // straight out of the lot
+      const b = (+r.travelW || 24) / 2 + BESIDE_FT, at = (u, v) => ({ x: P.x + o.x * u - o.y * v, y: P.y + o.y * u + o.x * v });
+      cut.push(solid([at(0, -b), at(400, -b), at(400, b), at(0, b)]));
+    }
+  }
+  let out = ring;
+  if (cut.length) {
+    const k = new ClipperLib.Clipper(), left = new ClipperLib.Paths();
+    k.AddPaths([solid(ring)], ClipperLib.PolyType.ptSubject, true); k.AddPaths(cut, ClipperLib.PolyType.ptClip, true);
+    k.Execute(ClipperLib.ClipType.ctDifference, left, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+    const big = left.filter((p) => ClipperLib.Clipper.Orientation(p)).sort((a, b) => ClipperLib.Clipper.Area(b) - ClipperLib.Clipper.Area(a))[0];
+    if (big) out = big.map((q) => ({ x: q.X / SC, y: q.Y / SC }));
+  }
+  slot.set(el.id, { ring, out });
   return out;
 }
 

@@ -36,7 +36,7 @@ import {
 import { isCenterlineRoad, roadCurbWidth, teeTargetPointOf, roadDefaultRadius, roadDenseCenterline } from "./siteGeometry.js";
 import { roadClassOf, classReturnRadius } from "./roadClasses.js";
 import { joinSplitFields, memberAt } from "./parkStack.js";
-import { pavedEdgeOf } from "./lotShapeEdge.js";
+import { metEdgeOf } from "./lotShapeEdge.js";
 
 import { DRIVE_TEE_SNAP_FT, driveTargetKindOf, drivePaveTargets, targetEdges, bestHitAgainst } from "./driveTarget.js";
 export { DRIVE_TEE_SNAP_FT, driveTargetKindOf };
@@ -169,7 +169,7 @@ export function driveJunctionsOf(planEls, settings) {
    * field's. `targetId` still names a real piece; `fieldId` names the joined field. */
   const J = joinSplitFields(planEls, settings);
   /* A lot shaped by its own points (lib/lotShape.js) takes a road anywhere on the edge of its pavement: here it is that outline, like a free-drawn pad. */
-  const els = (J.els || []).some((e) => e && e.type === "parking" && e.cfg && e.cfg.shape) ? J.els.map((e) => { const ring = e && e.type === "parking" ? pavedEdgeOf(e, J.els, settings) : null; return ring ? { ...e, points: ring } : e; }) : J.els;
+  const els = (J.els || []).some((e) => e && e.type === "parking" && e.cfg && e.cfg.shape) ? J.els.map((e) => { const ring = e && e.type === "parking" ? metEdgeOf(e, J.els, settings) : null; return ring ? { ...e, points: ring } : e; }) : J.els;
   const byId = new Map((els || []).map((e) => [e.id, e]));
   const paveTargets = drivePaveTargets(els);
   const nodes = teeNodeIndicesOf(els);
@@ -178,7 +178,7 @@ export function driveJunctionsOf(planEls, settings) {
   const touch = (S, cand, idx) => {
     const hit = bestHitAgainst(S, cand, idx);
     if (!hit || hit.isPoly || cand.type !== "parking" || hit.hit.dist < 0.5) return { hit, cand };
-    const ring = pavedEdgeOf(cand, J.els, settings, true), face = ring && { ...cand, points: ring }, on = face && bestHitAgainst(S, face, idx);
+    const ring = metEdgeOf(cand, J.els, settings, true), face = ring && { ...cand, points: ring }, on = face && bestHitAgainst(S, face, idx);
     return on && on.hit.dist < 0.5 ? { hit: on, cand: face } : { hit, cand };
   };
   for (const S of els || []) {
