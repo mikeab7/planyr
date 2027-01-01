@@ -3,7 +3,7 @@
  * these options from the drop down, the keyboard should go away").
  * What it can prove: which element has FOCUS (an iOS keyboard is up exactly while a text field has focus). Linux WebKit draws no real keyboard.
  *   K1 tapping a search result: focus leaves the search box, the place card opens (first tap registers)
- *   K3 pressing the Search key (Enter) with nothing highlighted closes the keyboard, results stay on screen
+ *   K3 pressing the Search key (Enter) with nothing highlighted closes the keyboard and the list (the matches are on the map, 2026-12-31)
  *   K4 reopening search after a pick: the box takes focus and results show again
  *   K5 a search with no matches: "Drop a pin" closes the keyboard
  *   K6 DESKTOP (mouse): picking a result keeps focus (keyboard-only use), place still opens
@@ -35,7 +35,7 @@ try {
   // K3 Search key
   await page.keyboard.press("Enter"); await page.waitForTimeout(300);
   check("K3 Search key closes the keyboard", !(await typing(page)), await focused(page));
-  check("K3 results stay on screen", (await rows(page).count()) > 0);
+  check("K3 the list closes so the matches on the map show", (await rows(page).count()) === 0);
 
   // K1 pick
   await box.tap(); await page.waitForTimeout(500);

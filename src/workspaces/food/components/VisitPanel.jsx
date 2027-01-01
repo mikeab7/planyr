@@ -528,7 +528,7 @@ export default function VisitPanel({
   place, pastVisits, onClose, onSubmitVisit, onDeleteVisit, onEditVisit, pending, error,
   manualNameEditable, manualName, onManualNameChange,
   wishlisted, onToggleWishlist, onSheetHeightChange, onSideWidthChange,
-  dishesWithDate, onSaveDish, onDeleteDish, dishPending, openDishWishlistNames, listsControl, savedNotice,
+  dishesWithDate, onSaveDish, onDeleteDish, dishPending, openDishWishlistNames, listsControl, savedNotice, tucked = false,
 }) {
   const narrowPhone = useIsMobile();
   // B2046224 ×4 — a phone held sideways docks the card to the right edge instead of a bottom sheet.
@@ -690,13 +690,13 @@ export default function VisitPanel({
   );
 
   if (landscape) {
-    return <DraftStoreContext.Provider value={drafts}><SideDock onWidthChange={onSideWidthChange}>{body}</SideDock></DraftStoreContext.Provider>;
+    return <DraftStoreContext.Provider value={drafts}><SideDock tucked={tucked} onWidthChange={onSideWidthChange}>{body}</SideDock></DraftStoreContext.Provider>;
   }
 
   if (isMobile) {
     return (
       <DraftStoreContext.Provider value={drafts}>
-        <BottomSheet open onDismiss={onClose} initialSnap="half" peekHeight={peekHeight} onHeightChange={onSheetHeightChange}>
+        <BottomSheet open onDismiss={onClose} initialSnap="half" peekHeight={peekHeight} onHeightChange={onSheetHeightChange} tucked={tucked}>
           {body}
         </BottomSheet>
       </DraftStoreContext.Provider>

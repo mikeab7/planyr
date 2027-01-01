@@ -882,7 +882,10 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
     expect(map).toMatch(/const FLY_LONG_DURATION_SEC = 3;/);
     expect(map).toMatch(/duration: jump > LONG_JUMP_METERS \? FLY_LONG_DURATION_SEC \* 1000 : FLY_DURATION_SEC \* 1000/);
     // Not a bounds-fit — the target zoom is Math.max(current, the pin zoom), never computed from fitBounds.
-    expect(map).not.toMatch(/\.fitBounds\(/);
+    // (The one fitBounds in the file is the Search key framing SEVERAL matches, lib/searchMatches.js.)
+    const flyEffect = map.slice(map.indexOf("if (!map || !mapReady || !flyToTarget) return;"), map.indexOf("[flyToTarget?.nonce, mapReady]"));
+    expect(flyEffect.length).toBeGreaterThan(200);
+    expect(flyEffect).not.toMatch(/\.fitBounds\(/);
     expect(map).toMatch(/const targetZoom = Math\.max\(map\.getZoom\(\), leafletToGl\(FLY_TO_ZOOM\)\);/);
     // Rotation and tilt stay OFF: globe only, north is always up.
     expect(map).toMatch(/dragRotate: false, pitchWithRotate: false, maxPitch: 0, touchPitch: false,/);
@@ -2167,7 +2170,7 @@ describe("VisitPanel — responsive container: BottomSheet on mobile, the same r
   });
 
   it("the mobile path wraps `body` in BottomSheet, dismissing calls the same onClose the desktop close button uses", () => {
-    expect(panel).toMatch(/<BottomSheet open onDismiss=\{onClose\} initialSnap="half" peekHeight=\{peekHeight\} onHeightChange=\{onSheetHeightChange\}>/);
+    expect(panel).toMatch(/<BottomSheet open onDismiss=\{onClose\} initialSnap="half" peekHeight=\{peekHeight\} onHeightChange=\{onSheetHeightChange\} tucked=\{tucked\}>/);
   });
 
   it("the desktop path is the same right-rail shape as before — position:absolute, right:0, PANEL_WIDTH-matching 340", () => {
