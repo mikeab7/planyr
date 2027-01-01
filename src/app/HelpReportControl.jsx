@@ -151,7 +151,7 @@ import AnchoredMenu from "../shared/ui/AnchoredMenu.jsx";
 import { MenuItem } from "../shared/ui/controls.jsx";
 import { RADIUS } from "../shared/ui/radius.js";
 import { CONTROL_H, FONT_SIZE } from "../shared/ui/designTokens.js";
-import { cornerClearanceFromBottom } from "../shared/ui/cornerClearance.js";
+import { cornerClearanceFromBottom, cornerClearanceFromRight } from "../shared/ui/cornerClearance.js";
 import { safeAreaInsets } from "../shared/ui/safeAreaInsets.js";
 import { activeChromeDock } from "../shared/ui/chromeDock.js";
 import { useBottomSheetHeight, useSideDockWidth } from "../shared/ui/bottomSheetTracker.js";
@@ -260,7 +260,9 @@ export default function HelpReportControl({ user }) {
       // renders at.
       const insets = safeAreaInsets();
       // the docked card's measured width already includes its own safe-area padding
-      const right = sideDockW > 0 ? FAB_RIGHT + sideDockW : FAB_RIGHT + insets.right;
+      const baseRight = sideDockW > 0 ? FAB_RIGHT + sideDockW : FAB_RIGHT + insets.right;
+      // A right-docked tool rail (Review) under the corner: step LEFT of it rather than over its buttons (owner 2026-12-21).
+      const right = cornerClearanceFromRight({ right: baseRight, size: fabSize, bottom: FAB_RIGHT + insets.bottom });
       const bottom = cornerClearanceFromBottom({ right, width: fabSize, base: FAB_RIGHT + insets.bottom });
       setFabRight((prev) => (Math.abs(prev - right) > 0.5 ? right : prev));
       setFabBottom((prev) => (Math.abs(prev - bottom) > 0.5 ? bottom : prev));
