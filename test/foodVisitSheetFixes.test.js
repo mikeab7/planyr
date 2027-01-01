@@ -28,7 +28,7 @@ describe("NEW-1 — would I order it again (Yes / Maybe / No) on a dish in the v
   });
   it("saved answers still display (dish list badge) and FoodApp writes the whole draft dish", () => {
     expect(read("components/DishesSection.jsx")).toMatch(/data-dish-section=\{section\}/); // NEW-1 (2026-10-20): the answer places the dish in its section
-    expect(read("FoodApp.jsx")).toMatch(/insertDish\(\{ \.\.\.d, visit_id: savedVisit\.id \}\)/);
+    expect(read("FoodApp.jsx")).toMatch(/insertDishes\(draftDishes\.map\(\(d\) => \(\{ \.\.\.d, visit_id: savedVisit\.id \}\)\)\)/);
   });
 });
 

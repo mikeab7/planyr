@@ -151,7 +151,7 @@ function DraftDishes({ rows, setRows, isMobile, knownRows = [] }) {
   );
 }
 
-function VisitForm({ onSubmit, onCancel, pending, onSaved, initial, knownRows, submitLabel = "Log this visit", onDelete }) {
+function VisitForm({ onSubmit, onCancel, pending, onSaved, onFailed, initial, knownRows, submitLabel = "Log this visit", onDelete }) {
   // `initial` (the visit being edited) is a lazy-initializer READ ONCE at mount — VisitCard
   // unmounts/remounts this form every time editing toggles off then on again, so re-opening edit
   // always starts from the CURRENT saved row, never a stale in-progress edit from before a Cancel.
@@ -210,7 +210,7 @@ function VisitForm({ onSubmit, onCancel, pending, onSaved, initial, knownRows, s
       // clearing the form; the "✓ Visit saved" banner (VisitPanel, above) must never fire on a
       // failed save (the error banner already covers that case).
       onSaved?.(saved);
-    }
+    } else onFailed?.(); // the panel closed this form when the save STARTED; a failed one brings it back with every entry (drafts)
   };
 
   // ONE label style for every field heading in the form (Food, Ambiance, Dishes, Date, Cost, Notes) — NEW-6 (2026-10-23): "Food" and
@@ -393,7 +393,7 @@ function ScorePills({ aggregates, listsControl }) {
  * ⛔ B1022960 (2026-09-01 owner report, verbatim: "log a visit should be the main button, not
  * want to try") — Log a visit is now ALWAYS the primary (full-width, filled) action; Want to try
  * is ALWAYS the secondary (outlined) one. `RADIUS.md` replaces the raw `10` literal. */
-function ActionsRow({ rowRef, everVisited, onOpenForm, wishlisted, onToggleWishlist, wishlistDisabled }) {
+function ActionsRow({ rowRef, everVisited, onOpenForm, saving, wishlisted, onToggleWishlist, wishlistDisabled }) {
   const base = {
     border: "1px solid var(--border-default)", borderRadius: RADIUS.md, cursor: "pointer",
     font: "inherit", fontWeight: 700, minHeight: 44,
@@ -405,7 +405,7 @@ function ActionsRow({ rowRef, everVisited, onOpenForm, wishlisted, onToggleWishl
   const wishActive = { background: "transparent", color: "var(--accent-food)", border: "1px solid var(--accent-food)" };
 
   const logBtn = (
-    <button key="log" type="button" onClick={onOpenForm} data-testid="food-log-visit-btn" style={primary}>
+    <button key="log" type="button" onClick={onOpenForm} disabled={saving} data-testid="food-log-visit-btn" style={primary}>
       Log a visit
     </button>
   );
@@ -528,7 +528,7 @@ export default function VisitPanel({
   place, pastVisits, onClose, onSubmitVisit, onDeleteVisit, onEditVisit, pending, error,
   manualNameEditable, manualName, onManualNameChange,
   wishlisted, onToggleWishlist, onSheetHeightChange, onSideWidthChange,
-  dishesWithDate, onSaveDish, onDeleteDish, dishPending, openDishWishlistNames, listsControl, savedNotice,
+  dishesWithDate, onSaveDish, onDeleteDish, dishPending, openDishWishlistNames, listsControl, savedNotice, tucked = false,
 }) {
   const narrowPhone = useIsMobile();
   // B2046224 ×4 — a phone held sideways docks the card to the right edge instead of a bottom sheet.
@@ -578,7 +578,8 @@ export default function VisitPanel({
   const noticeAt = savedNotice?.at;
   const noticeHere = !!savedNotice && visits.some((v) => v.id === savedNotice.visitId);
   useEffect(() => {
-    if (!savedNotice || !noticeHere) return undefined;
+    if (!savedNotice || !noticeHere) { setShowSaved(false); return undefined; }
+    if (savedNotice.saving) { setShowSaved(true); return undefined; } // "Saving…" stays until the write answers
     const left = SAVE_CONFIRMATION_MS - (Date.now() - savedNotice.at);
     if (left <= 0) return undefined;
     setShowSaved(true);
@@ -588,6 +589,9 @@ export default function VisitPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noticeAt, noticeHere]);
   const handleSaved = useCallback(() => { drafts.clear("new"); setAdding(false); }, [drafts]);
+  // The form closes the moment the save starts (FoodApp has already put the visit on screen); its drafts stay until it lands.
+  const submitNewVisit = useCallback((fields) => onSubmitVisit(fields, { onAccepted: () => { setAdding(false); scrollPanelToTop(peekRef.current); } }), [onSubmitVisit]);
+  const reopenForm = useCallback(() => setAdding(true), []);
 
   // Escape: the dish sheet goes back first; otherwise clears the selection exactly like the close button.
   useEffect(() => {
@@ -613,7 +617,7 @@ export default function VisitPanel({
 
   const actionsRow = onSubmitVisit && !adding ? (
     <ActionsRow
-      rowRef={barRef} everVisited={everVisited} onOpenForm={handleOpenForm}
+      rowRef={barRef} everVisited={everVisited} onOpenForm={handleOpenForm} saving={pending}
       wishlisted={wishlisted} onToggleWishlist={onToggleWishlist} wishlistDisabled={wishlistDisabled}
     />
   ) : null;
@@ -646,8 +650,8 @@ export default function VisitPanel({
             background: "var(--success-bg)", color: "var(--success-text)", border: "1px solid var(--success-border)",
             ...FOOD_TYPE.caption, fontWeight: 700, display: "flex", alignItems: "center", gap: 6,
           }}>
-            <span style={{ flex: 1, minWidth: 0 }}>{savedNotice.kind === "edit" ? "✓ Changes saved" : `✓ Visit saved${savedNotice.dishes ? ` · ${savedNotice.dishes} ${savedNotice.dishes === 1 ? "dish" : "dishes"}` : ""}`}</span>
-            {savedNotice.kind !== "edit" && (
+            <span style={{ flex: 1, minWidth: 0 }}>{savedNotice.saving ? "Saving visit…" : savedNotice.kind === "edit" ? "✓ Changes saved" : `✓ Visit saved${savedNotice.dishes ? ` · ${savedNotice.dishes} ${savedNotice.dishes === 1 ? "dish" : "dishes"}` : ""}`}</span>
+            {savedNotice.kind !== "edit" && !savedNotice.saving && (
               <button type="button" data-testid="food-saved-edit-btn" onClick={() => { setShowSaved(false); handleOpenEdit(savedNotice.visitId); }} style={{
                 flex: "none", minHeight: 44, margin: "-5px -10px", padding: "0 12px", border: "none", background: "none", color: "inherit", cursor: "pointer", font: "inherit", fontWeight: 700, textDecoration: "underline",
               }}>Edit visit</button>
@@ -674,7 +678,7 @@ export default function VisitPanel({
       )}
 
       {onSubmitVisit && adding && (
-        <VisitForm pending={pending} onCancel={() => setAdding(false)} onSubmit={onSubmitVisit} onSaved={handleSaved} knownRows={knownDishRows} />
+        <VisitForm pending={pending} onCancel={() => setAdding(false)} onSubmit={submitNewVisit} onSaved={handleSaved} onFailed={reopenForm} knownRows={knownDishRows} />
       )}
 
       <PastVisitsSection
@@ -690,13 +694,13 @@ export default function VisitPanel({
   );
 
   if (landscape) {
-    return <DraftStoreContext.Provider value={drafts}><SideDock onWidthChange={onSideWidthChange}>{body}</SideDock></DraftStoreContext.Provider>;
+    return <DraftStoreContext.Provider value={drafts}><SideDock tucked={tucked} onWidthChange={onSideWidthChange}>{body}</SideDock></DraftStoreContext.Provider>;
   }
 
   if (isMobile) {
     return (
       <DraftStoreContext.Provider value={drafts}>
-        <BottomSheet open onDismiss={onClose} initialSnap="half" peekHeight={peekHeight} onHeightChange={onSheetHeightChange}>
+        <BottomSheet open onDismiss={onClose} initialSnap="half" peekHeight={peekHeight} onHeightChange={onSheetHeightChange} tucked={tucked}>
           {body}
         </BottomSheet>
       </DraftStoreContext.Provider>

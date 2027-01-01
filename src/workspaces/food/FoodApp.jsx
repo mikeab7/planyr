@@ -21,7 +21,7 @@ import VisitList from "./components/VisitList.jsx";
 import SearchBox from "./components/SearchBox.jsx";
 import {
   supabaseConfigured, fetchPlacesInBounds, reportBrowseError, BROWSE_ERROR_MESSAGE, fetchAllVisits, fetchPlacesByIds,
-  insertVisit, updateVisit, deleteVisit, manualPinsFromVisits, loggedPlaceIds, avgRatingByPlaceId,
+  insertVisit, insertDishes, updateVisit, deleteVisit, manualPinsFromVisits, loggedPlaceIds, avgRatingByPlaceId,
   searchPlacesByName, fetchAllWishlist, addWishlist, removeWishlist, wishlistedPlaceIds,
   manualWishlistFromRows, manualGroupKey, manualPinKey,
   fetchAllDishes, insertDish, updateDish, updateDishes, deleteDish,
@@ -40,8 +40,14 @@ import {
   emphasisKeys as listEmphasisKeys, memberRecords, pickerRows as buildPickerRows,
 } from "./lib/foodLists.js";
 import { RADIUS } from "../../shared/ui/radius.js";
+import { FONT_SIZE } from "../../shared/ui/designTokens.js";
 import { useLandscapePhone } from "./lib/phoneLayout.js";
 import { Button, SegmentedControl, SIZE } from "../../shared/ui/controls.jsx";
+
+// A tapped button must LOOK tapped while the finger is on it (the app-wide half-pixel nudge is invisible on a phone).
+const PRESS_CSS = `[data-food-root] button:active:not(:disabled),[data-food-root] [role="button"]:active{opacity:.55}[data-food-root] [data-testid="food-log-visit-btn"]:disabled{opacity:.6}`;
+// The same order fetchAllVisits returns: newest visit date first, undated last.
+const sortVisits = (rows) => [...rows].sort((a, b) => (b.visited_on || "").localeCompare(a.visited_on || ""));
 
 export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, authControl, accountActive, userId }) {
   const narrow = useNarrow(); // phone width — the toolbar must fit ONE screen (B2046224)
@@ -72,11 +78,20 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const [selected, setSelected] = useState(null); // {kind:'place'|'manualPin'|'newPin', ...}
   const [pinMode, setPinMode] = useState(false);
   const [pending, setPending] = useState(false);
+  // A visit write (new or edited) that failed after its card had gone — kept, with everything typed, until he retries or discards it.
+  const [failedSave, setFailedSave] = useState(null); // {label, message, retry}
+  const savingVisitRef = useRef(false); // a second Save while the first is in flight must never write a second visit
+  // Which opening of the place card is on screen: a save that finishes after the card was closed or switched must not act on the new one.
+  const cardGenRef = useRef(0);
   const [error, setError] = useState(null);
   const [manualDraftName, setManualDraftName] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [flyToTarget, setFlyToTarget] = useState(null);
   const flyNonceRef = useRef(0);
+  const [searchMatches, setSearchMatches] = useState(null); // { query, rows } while searching — the map draws only these (lib/searchMatches.js)
+  const [searchListOpen, setSearchListOpen] = useState(false); // phone: the place card steps out of sight while the results list is up
+  const [frameTarget, setFrameTarget] = useState(null); // { rows, nonce } — Search was pressed: show the matches
+  const frameMatches = useCallback((rows) => setFrameTarget((t) => ({ rows, nonce: (t?.nonce || 0) + 1 })), []);
   // NEW-1 (2nd owner block, 2026-08-23) — the map's own bottom-anchored notices (zoom-gate,
   // capped, "search live for more here") need to sit above the mobile bottom sheet's REAL current
   // top edge, not a static guess — BottomSheet already tracks its own height precisely (peek/half/
@@ -340,6 +355,17 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     setPinMode(false);
     setError(null);
   }, []);
+  const selectedIdKey = !selected ? "" : selected.kind === "place" ? `place:${selected.place.id}` : selected.kind === "manualPin" ? manualPinKey(selected.pin.name, selected.pin.lat, selected.pin.lon) : "new-pin";
+  const shownKeyRef = useRef("");
+  if (shownKeyRef.current !== selectedIdKey) { shownKeyRef.current = selectedIdKey; cardGenRef.current += 1; }
+
+  // iOS Safari only paints a button's pressed state (:active) when the page listens for touches — see PRESS_CSS.
+  useEffect(() => {
+    const noop = () => {};
+    document.addEventListener("touchstart", noop, { passive: true });
+    return () => document.removeEventListener("touchstart", noop);
+  }, []);
+
   const closePanel = useCallback(() => { setSelected(null); setSheetHeightPx(0); }, []);
 
   // Toolbar's plain "Drop a pin" button: blank name, exactly as before.
@@ -366,18 +392,41 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     setFlyToTarget({ lat, lon, nonce: flyNonceRef.current });
   }, []);
 
+  const strikeDishWish = useCallback(async (id) => {
+    const { error: err } = await markDishDone(id, true);
+    if (!err) setDishWishlist((w) => w.map((x) => (x.id === id ? { ...x, done: true } : x)));
+  }, []);
+
+  // "Want to try" on / off: the button flips on the tap; a refused write flips it back and says so.
+  const flipWish = useCallback(async (flagged, entry, fail) => {
+    const tempId = `optimistic-${++optimisticIdRef.current}`;
+    if (String(flagged?.id || "").startsWith("optimistic-")) return; // the first tap is still saving
+    setWishlist((w) => (flagged ? w.filter((x) => x.id !== flagged.id) : [{ ...entry, id: tempId }, ...w]));
+    const { data, error: err } = flagged ? await removeWishlist(flagged.id) : await addWishlist(entry);
+    if (err) {
+      setWishlist((w) => (flagged ? [flagged, ...w] : w.filter((x) => x.id !== tempId)));
+      fail(err);
+      return;
+    }
+    if (!flagged) setWishlist((w) => w.map((x) => (x.id === tempId ? data : x)));
+  }, []);
+
   // B668194 — returns whether the save actually succeeded, so VisitForm can clear its own
   // fields ONLY on a confirmed write (see VisitPanel.jsx's header comment) rather than leaving
   // stale text sitting in the boxes, or clearing it before a failed save is even known about.
-  const submitVisit = useCallback(async (allFields) => {
-    if (!selected) return false;
+  // INSTANT (2027-01-01, owner: "it almost seems like it doesn't log it for a second"): the visit and its dishes are on screen,
+  // marked "Saving…", before the first request leaves; `onAccepted` closes the form in that same beat. Two writes, no re-reads.
+  // A failed write takes them off again and gives him everything back (the form reopens; if the card is gone, a retry bar).
+  const submitVisit = useCallback(async (allFields, opts = {}) => {
+    const at = opts.retry ? opts.retry.selected : selected;
+    if (!at || savingVisitRef.current) return false;
+    const typedName = opts.retry ? opts.retry.manualName : manualDraftName;
     // NEW-1 (Food on a phone): a new visit now carries its DISHES. They are not columns of
     // food_visits — peeled off here and written to food_dishes once the visit exists (a dish needs
     // its visit's id). `fields` is exactly what the visit row stored before.
     const { dishes: draftDishes = [], ...fields } = allFields;
-    setPending(true); setError(null);
-    if (selected.kind === "newPin" && !manualDraftName.trim()) {
-      setPending(false);
+    setError(null); setFailedSave(null);
+    if (at.kind === "newPin" && !typedName.trim()) {
       setError("Give this place a name first.");
       return false;
     }
@@ -385,77 +434,91 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     // he already has when one matches (canonicalIdentity), so no route can mint a second record for
     // the same place. A manual identity always carries place_id:null; a place identity carries no
     // custom_* — exactly the two shapes the table already holds.
-    const ident = canonicalIdentity(selected, manualDraftName.trim() || "Unnamed place", existing);
+    const ident = canonicalIdentity(at, typedName.trim() || "Unnamed place", existing);
     const payload = { place_id: null, ...ident, ...fields };
-    // NEW-1 (2026-08-27 owner block, verbatim: "when I click log this visit, it should not make
-    // it seem like nothing happened") — OPTIMISTIC add, so the Past-visits list, the aggregates,
-    // the panel's own visited/not-visited state, and the map pin (a hollow want-to-try pin
-    // becoming a filled rated one) all update in the SAME beat as the click, before the network
-    // round-trip resolves — `loggedPlaces`/`manualPins`/`avgRatings` above are all memoized off
-    // this `visits` state, so one push here drives every one of them at once. Rolled back below
-    // on a failed write — "never leave a phantom visit on screen" per the owner's own instruction.
+    const gen = cardGenRef.current;
+    const sameCard = () => gen === cardGenRef.current;
+    savingVisitRef.current = true;
+    setPending(true);
+    // NEW-1 (2026-08-27 owner block) — OPTIMISTIC add: the visits list, the scores, the dish list and the map pin are all memoized
+    // off this state, so they change in the same beat as the tap. Rolled back on a failed write — never a phantom visit.
     const optimisticId = `optimistic-${++optimisticIdRef.current}`;
     const optimisticVisit = { ...payload, id: optimisticId, created_at: new Date().toISOString() };
+    const optimisticDishes = draftDishes.map((d, i) => ({ ...d, id: `${optimisticId}-dish-${i}`, visit_id: optimisticId, created_at: optimisticVisit.created_at }));
+    if (at.kind === "place" && payload.place_id === at.place.id) setPlaceNames((m) => (m[at.place.id] ? m : { ...m, [at.place.id]: at.place }));
     setVisits((v) => [optimisticVisit, ...v]);
+    setDishes((d) => [...optimisticDishes, ...d]);
+    // A new dropped pin keeps its form up until the write lands (its card only exists once it is a saved pin).
+    if (at.kind !== "newPin") {
+      setSavedNotice({ visitId: optimisticId, at: Date.now(), kind: "new", dishes: draftDishes.length, saving: true });
+      opts.onAccepted?.();
+    }
+    const dropOptimistic = () => {
+      setDishes((d) => d.filter((x) => x.visit_id !== optimisticId));
+      setSavedNotice(null);
+      savingVisitRef.current = false;
+      setPending(false);
+    };
+    const failed = (message) => {
+      if (sameCard()) { setError(message); return; }
+      const label = at.kind === "place" ? at.place.name : at.kind === "manualPin" ? at.pin.name : typedName;
+      setFailedSave({ label, message, retry: { fields: allFields, target: { selected: at, manualName: typedName } } });
+    };
 
     const { data: savedVisit, error: err } = await insertVisit(payload);
     if (err) {
-      setPending(false);
+      dropOptimistic();
       setVisits((v) => v.filter((x) => x.id !== optimisticId)); // rollback — never a phantom visit
-      setError(err.message || "Couldn't save that visit.");
+      failed(err.message || "Couldn't save that visit.");
       return false;
     }
-    // The dishes, all-or-nothing from the person's side (LOUD-FAILURE): if any dish fails to
-    // write, the just-created visit is removed again and the form stays open with everything
-    // still typed, so a retry can't leave a half-logged visit or a duplicate.
+    // The dishes, all-or-nothing from the person's side (LOUD-FAILURE): one insert, and if it fails the just-created visit is
+    // removed again with everything still typed, so a retry can't leave a half-logged visit or a duplicate.
+    let written = [];
     if (draftDishes.length) {
-      const written = [];
-      let dishErr = null;
-      for (const d of draftDishes) {
-        const { data: row, error: e } = await insertDish({ ...d, visit_id: savedVisit.id });
-        if (e) { dishErr = e; break; }
-        written.push(row);
-      }
+      const { data: rows, error: dishErr } = await insertDishes(draftDishes.map((d) => ({ ...d, visit_id: savedVisit.id })));
       if (dishErr) {
         const { error: undoErr } = await deleteVisit(savedVisit.id);
-        setPending(false);
+        dropOptimistic();
         setVisits((v) => v.filter((x) => x.id !== optimisticId));
-        await reloadVisits(); await reloadDishes();
-        setError(undoErr
+        if (undoErr) await reloadVisits();
+        failed(undoErr
           ? `A dish didn't save (${dishErr.message || "unknown error"}) and the visit couldn't be undone — check this place's visits before saving again.`
           : `A dish didn't save (${dishErr.message || "unknown error"}), so nothing was logged. Your entries are still here — try Save again.`);
         return false;
       }
-      // A saved dish whose name matches an open "want to try" dish at this place strikes it done
-      // (same rule saveDish applies to a dish added from place detail).
-      const identity = payload.place_id
-        ? { placeId: payload.place_id }
-        : { customName: payload.custom_name, customLat: payload.custom_lat, customLon: payload.custom_lon };
-      for (const row of written) {
-        const match = matchingOpenDishWishlist(dishWishlist, identity, row?.name, manualGroupKey);
-        if (match) await markDishDone(match.id, true);
-      }
-      await reloadDishes();
-      await reloadDishWishlist();
+      written = rows || [];
     }
+    // The server's own rows replace the optimistic ones — never a duplicate, and no second trip to read them back.
+    setVisits((v) => sortVisits(v.map((x) => (x.id === optimisticId ? savedVisit : x))));
+    setDishes((d) => [...written, ...d.filter((x) => x.visit_id !== optimisticId)]);
+    setSavedNotice({ visitId: savedVisit.id, at: Date.now(), kind: "new", dishes: draftDishes.length });
+    savingVisitRef.current = false;
     setPending(false);
+    // A brand-new pin now exists as a manual pin: land on ITS page (the saved visit and its dishes), never close the card.
+    if (at.kind === "newPin" && sameCard()) {
+      if (payload.place_id) setSelected(null);
+      else setSelected({ kind: "manualPin", pin: { name: payload.custom_name, lat: payload.custom_lat, lon: payload.custom_lon, visitIds: [savedVisit.id] } });
+    }
+    // A saved dish whose name matches an open "want to try" dish at this place strikes it done
+    // (same rule saveDish applies to a dish added from place detail). Background bookkeeping: the visit is already saved.
+    const identity = payload.place_id
+      ? { placeId: payload.place_id }
+      : { customName: payload.custom_name, customLat: payload.custom_lat, customLon: payload.custom_lon };
+    for (const row of written) {
+      const match = matchingOpenDishWishlist(dishWishlist, identity, row?.name, manualGroupKey);
+      if (match) await strikeDishWish(match.id);
+    }
     // First visit at a flagged place clears the flag automatically (B669312, owner: "do not
     // prompt") — it's no longer a want-to-try once he's actually been. Matched by place_id, or
     // by the manual pin's own (name, lat, lon) key for a dropped/manual pin.
     const clearedWish = payload.place_id
       ? wishlist.find((w) => w.place_id === payload.place_id)
       : wishlist.find((w) => !w.place_id && manualGroupKey(w.custom_name, w.custom_lat, w.custom_lon) === manualGroupKey(payload.custom_name, payload.custom_lat, payload.custom_lon));
+    if (clearedWish) setWishlist((w) => w.filter((x) => x.id !== clearedWish.id));
     if (clearedWish) await removeWishlist(clearedWish.id);
-    await reloadVisits(); // replaces the optimistic row with the real, server-confirmed one — never a duplicate
-    await reloadWishlist();
-    setSavedNotice({ visitId: savedVisit.id, at: Date.now(), kind: "new", dishes: draftDishes.length });
-    // A brand-new pin now exists as a manual pin: land on ITS page (the saved visit and its dishes), never close the card.
-    if (selected.kind === "newPin") {
-      if (payload.place_id) setSelected(null);
-      else setSelected({ kind: "manualPin", pin: { name: payload.custom_name, lat: payload.custom_lat, lon: payload.custom_lon, visitIds: [savedVisit.id] } });
-    }
     return savedVisit.id; // truthy = confirmed save (VisitForm only checks truthiness)
-  }, [selected, manualDraftName, reloadVisits, reloadWishlist, wishlist, existing, reloadDishes, reloadDishWishlist, dishWishlist]);
+  }, [selected, manualDraftName, reloadVisits, wishlist, existing, dishWishlist, strikeDishWish]);
 
   // "Want to try" toggle (B669312) — one click on, one click off, working for a snapshot place,
   // an existing manual pin, or a brand-new dropped pin not yet saved anywhere (which needs a
@@ -466,19 +529,18 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     if (selected.kind !== "newPin" || manualDraftName.trim()) {
       // B2046224 — same guard as submitVisit: flag the restaurant he already has, never a twin.
       const ident = canonicalIdentity(selected, manualDraftName.trim(), existing);
+      const fail = (err) => setError(err.message || "Couldn't update that flag.");
       if (ident.place_id) {
         const flagged = wishlist.find((w) => w.place_id === ident.place_id);
-        const { error: err } = flagged ? await removeWishlist(flagged.id) : await addWishlist({ place_id: ident.place_id });
-        if (err) { setError(err.message || "Couldn't update that flag."); return; }
+        if (selected.kind === "place" && ident.place_id === selected.place.id) setPlaceNames((m) => (m[ident.place_id] ? m : { ...m, [ident.place_id]: selected.place }));
+        await flipWish(flagged, { place_id: ident.place_id }, fail);
       } else {
         const key = manualGroupKey(ident.custom_name, ident.custom_lat, ident.custom_lon);
         const flagged = wishlist.find((w) => !w.place_id && manualGroupKey(w.custom_name, w.custom_lat, w.custom_lon) === key);
-        const { error: err } = flagged ? await removeWishlist(flagged.id) : await addWishlist({ custom_name: ident.custom_name, custom_lat: ident.custom_lat, custom_lon: ident.custom_lon });
-        if (err) { setError(err.message || "Couldn't update that flag."); return; }
+        await flipWish(flagged, { custom_name: ident.custom_name, custom_lat: ident.custom_lat, custom_lon: ident.custom_lon }, fail);
       }
     } else { setError("Give this place a name first."); return; }
-    await reloadWishlist();
-  }, [selected, accountActive, wishlist, manualDraftName, reloadWishlist, existing]);
+  }, [selected, accountActive, wishlist, manualDraftName, flipWish, existing]);
 
   // ── Named restaurant lists (NEW-1 / B2088288) ─────────────────────────────────────────────
   const selectedList = useMemo(() => lists.find((l) => l.id === selectedListId) || null, [lists, selectedListId]);
@@ -542,19 +604,23 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     const ident = toListIdentity(rawIdent, candidate);
     if (!ident) { setListError("Couldn't add that place — it has no location."); return false; }
     if (findItem(listItems, listId, ident)) { setListError(null); return true; } // already on it: one membership, never two
-    const { error: err } = await addListItem(listId, ident, listItems.filter((i) => i.list_id === listId).length);
-    if (err) return failList(err, "Couldn't add that to the list.");
+    const position = listItems.filter((i) => i.list_id === listId).length;
+    const tempId = `optimistic-${++optimisticIdRef.current}`;
     setListError(null);
-    await reloadLists();
+    setListItems((items) => [...items, { ...ident, id: tempId, list_id: listId, position }]); // the tap shows at once
+    const { data, error: err } = await addListItem(listId, ident, position);
+    if (err) { setListItems((items) => items.filter((i) => i.id !== tempId)); return failList(err, "Couldn't add that to the list."); }
+    setListItems((items) => items.map((i) => (i.id === tempId ? data : i)));
     return true;
-  }, [listItems, reloadLists, failList]);
+  }, [listItems, failList]);
   const removeItemRow = useCallback(async (item) => {
-    const { error: err } = await removeListItem(item.id);
-    if (err) return failList(err, "Couldn't remove that from the list.");
+    if (String(item.id).startsWith("optimistic-")) return false; // still being added
     setListError(null);
-    await reloadLists();
+    setListItems((items) => items.filter((i) => i.id !== item.id));
+    const { error: err } = await removeListItem(item.id);
+    if (err) { setListItems((items) => [...items, item]); return failList(err, "Couldn't remove that from the list."); }
     return true;
-  }, [reloadLists, failList]);
+  }, [failList]);
 
   // The selected place/pin on the place card → the one identity a membership is stored under.
   const identForSelected = useCallback(() => {
@@ -589,6 +655,8 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const pickManual = useCallback((pin) => addIdentToList(selectedList.id, { custom_name: pin.name, custom_lat: pin.lat, custom_lon: pin.lon }, pin), [selectedList, addIdentToList]);
   const onPickPlace = picking ? pickPlace : openPlace;
   const onPickManual = picking ? pickManual : openManualPin;
+  // Adding to a list from the search box: the search has done its job, so the map goes back to showing the whole list.
+  const onSearchPick = (pick) => (rec) => { pick(rec); if (picking) setSearchQuery(""); };
 
   // "Want to try" from a list row — a food_wishlist row, same add/remove the place card uses.
   const toggleWantFor = useCallback(async (rec) => {
@@ -596,11 +664,9 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     const flagged = ident.place_id
       ? wishlist.find((w) => w.place_id === ident.place_id)
       : wishlist.find((w) => !w.place_id && manualGroupKey(w.custom_name, w.custom_lat, w.custom_lon) === manualGroupKey(ident.custom_name, ident.custom_lat, ident.custom_lon));
-    const { error: err } = flagged ? await removeWishlist(flagged.id) : await addWishlist(ident);
-    if (err) { failList(err, "Couldn't update that flag."); return; }
     setListError(null);
-    await reloadWishlist();
-  }, [wishlist, reloadWishlist, failList]);
+    await flipWish(flagged, ident, (err) => failList(err, "Couldn't update that flag."));
+  }, [wishlist, flipWish, failList]);
   const openMember = useCallback((rec) => {
     if (rec.lat == null || rec.lon == null) return;
     if (rec.ident.place_id) openPlace({ id: rec.ident.place_id, name: rec.name, lat: rec.lat, lon: rec.lon });
@@ -608,11 +674,22 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     flyTo({ lat: rec.lat, lon: rec.lon });
   }, [openPlace, openManualPin, flyTo]);
 
+  const stillSaving = useCallback((id) => {
+    if (!String(id || "").startsWith("optimistic-")) return false;
+    setError("Still saving — try that again in a moment.");
+    return true;
+  }, []);
+
   const removeVisit = useCallback(async (id) => {
+    if (stillSaving(id)) return;
+    const original = visits.find((v) => v.id === id);
+    setVisits((v) => v.filter((x) => x.id !== id)); // gone on the tap
     const { error: err } = await deleteVisit(id);
-    if (err) { setError(err.message || "Couldn't delete that visit."); return; }
-    await reloadVisits();
-  }, [reloadVisits]);
+    if (err) {
+      if (original) setVisits((v) => sortVisits([original, ...v]));
+      setError(err.message || "Couldn't delete that visit.");
+    }
+  }, [visits, stillSaving]);
 
   // NEW (2026-08-28 owner block, verbatim: "I should be able to edit previous visits") — the
   // SAME optimistic/rollback shape submitVisit above already uses: the edited fields land on the
@@ -628,20 +705,24 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   // rather than importing site-planner's own envelope module, which BUNDLE ISOLATION forbids
   // (see this workspace's CLAUDE.md) and which solves a concurrency problem this table doesn't have.
   const editVisit = useCallback(async (id, fields) => {
-    setPending(true); setError(null);
+    if (stillSaving(id)) return false;
+    setPending(true); setError(null); setFailedSave(null);
+    const gen = cardGenRef.current;
     const original = visits.find((v) => v.id === id);
     setVisits((v) => v.map((x) => (x.id === id ? { ...x, ...fields } : x)));
-    const { error: err } = await updateVisit(id, fields);
+    const { data, error: err } = await updateVisit(id, fields);
     setPending(false);
     if (err) {
       setVisits((v) => v.map((x) => (x.id === id ? original : x))); // rollback to the exact pre-edit row
-      setError(err.message || "Couldn't save that edit.");
+      const message = err.message || "Couldn't save that edit.";
+      if (gen === cardGenRef.current) setError(message);
+      else setFailedSave({ label: original?.custom_name || placeNames[original?.place_id]?.name, message, retry: { editId: id, fields } });
       return false;
     }
-    await reloadVisits(); // replaces the optimistic row with the server-confirmed one
+    setVisits((v) => sortVisits(v.map((x) => (x.id === id ? data : x)))); // the server-confirmed row, no re-read
     setSavedNotice({ visitId: id, at: Date.now(), kind: "edit" });
     return true;
-  }, [visits, reloadVisits]);
+  }, [visits, placeNames, stillSaving]);
 
   // Save a dish — insert (fields.visit_id set, no id) or edit-in-place (fields.id set). Returns
   // a boolean like submitVisit/editVisit above, for DishesSection's own save-then-clear/reopen
@@ -651,6 +732,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   // touches food_visits.rating — this is the one function in this module that writes food_dishes,
   // and it writes nothing else.
   const saveDish = useCallback(async (fields) => {
+    if (stillSaving(fields.id || fields.visit_id)) return false;
     setDishPending(true); setError(null);
     const { id, ...rest } = fields;
     // ONE SOURCE OF TRUTH for a dish's name: a rename reaches EVERY rating of that dish at this place (its history), or the older rows
@@ -660,13 +742,16 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
       const key = (n) => (n || "").trim().toLowerCase();
       if (old && rest.name !== old.name) {
         const ids = dishesForSelected.filter((d) => key(d.name) === key(old.name)).map((d) => d.id);
-        const { error: renameErr } = await updateDishes(ids, { name: rest.name });
+        const { data: renamed, error: renameErr } = await updateDishes(ids, { name: rest.name });
         if (renameErr) { setDishPending(false); setError(renameErr.message || "Couldn't rename that dish."); return false; }
+        setDishes((d) => d.map((x) => renamed?.find((r) => r.id === x.id) || x));
       }
     }
     const { data, error: err } = id ? await updateDish(id, rest) : await insertDish(rest);
     setDishPending(false);
     if (err) { setError(err.message || "Couldn't save that dish."); return false; }
+    // The returned row IS the saved dish — put it on screen now instead of reading every dish back.
+    setDishes((d) => (id ? d.map((x) => (x.id === id ? data : x)) : [data, ...d]));
     if (!id && selected) {
       const identity = selected.kind === "place"
         ? { placeId: selected.place.id }
@@ -674,19 +759,40 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
           ? { customName: selected.pin.name, customLat: selected.pin.lat, customLon: selected.pin.lon }
           : null;
       const match = identity && matchingOpenDishWishlist(dishWishlist, identity, data?.name, manualGroupKey);
-      if (match) await markDishDone(match.id, true);
+      if (match) strikeDishWish(match.id);
     }
-    await reloadDishes();
-    await reloadDishWishlist();
     return true;
-  }, [selected, dishWishlist, dishesForSelected, reloadDishes, reloadDishWishlist]);
+  }, [selected, dishWishlist, dishesForSelected, stillSaving, strikeDishWish]);
 
 
   const removeDish = useCallback(async (id) => {
+    if (stillSaving(id)) return;
+    const original = dishes.find((d) => d.id === id);
+    setDishes((d) => d.filter((x) => x.id !== id));
     const { error: err } = await deleteDish(id);
-    if (err) { setError(err.message || "Couldn't delete that dish."); return; }
-    await reloadDishes();
-  }, [reloadDishes]);
+    if (err) {
+      if (original) setDishes((d) => [original, ...d]);
+      setError(err.message || "Couldn't delete that dish.");
+    }
+  }, [dishes, stillSaving]);
+
+  const retryFailedSave = useCallback(() => {
+    const r = failedSave?.retry;
+    if (!r) return;
+    const label = failedSave.label;
+    if (savingVisitRef.current) return; // another visit is mid-save; the bar stays until he presses again
+    setFailedSave(null);
+    if (r.editId) {
+      updateVisit(r.editId, r.fields).then(({ error: err }) => {
+        if (err) setFailedSave({ label, message: err.message || "Couldn't save that edit.", retry: r });
+        else reloadVisits();
+      });
+    } else {
+      // The retry belongs to no open card, so if it fails again submitVisit puts it straight back on this bar.
+      submitVisit(r.fields, { retry: r.target });
+      cardGenRef.current += 1;
+    }
+  }, [failedSave, submitVisit, reloadVisits]);
 
   const searchHere = useCallback(async () => {
     if (!bounds) return;
@@ -741,7 +847,8 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   }, [selected, wishlistIds, manualWishlistAll, manualDraftName]);
 
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--surface-page)", position: "relative" }}>
+    <div data-food-root="" style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--surface-page)", position: "relative" }}>
+      <style>{PRESS_CSS}</style>
       <AppHeader
         module={shellModule || "food"}
         onSwitch={onShellSwitch}
@@ -780,14 +887,22 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             )}
             <SearchBox
               query={searchQuery} onQueryChange={setSearchQuery} view={view}
-              manualPins={manualPins} loggedIds={loggedIds} wishlistIds={wishlistIds} existing={existing} bounds={bounds}
-              searchSnapshot={searchPlacesByName} onSelectPlace={onPickPlace} onSelectManualPin={onPickManual}
+              loggedIds={loggedIds} wishlistIds={wishlistIds} existing={existing} bounds={bounds}
+              searchSnapshot={searchPlacesByName} onSelectPlace={onSearchPick(onPickPlace)} onSelectManualPin={onSearchPick(onPickManual)}
               onFlyTo={flyTo} onRequestLiveSearch={searchHere} overpassPlaces={overpassPlaces}
-              onStartDropPinFor={startDropPinFor}
+              onStartDropPinFor={startDropPinFor} onMatches={setSearchMatches} onFrameMatches={frameMatches} onListOpenChange={setSearchListOpen}
             />
           </div>
         }
       />
+
+      {failedSave && (
+        <div role="alert" data-testid="food-save-failed" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "6px 16px", fontSize: FONT_SIZE.control, background: "var(--danger-bg, rgba(220,38,38,0.1))", color: "var(--danger-text, var(--danger))" }}>
+          <span style={{ flex: "1 1 200px", minWidth: 0 }}>Your visit{failedSave.label ? ` to ${failedSave.label}` : ""} didn't save. {failedSave.message}</span>
+          <Button variant="ghost" onClick={retryFailedSave} data-testid="food-save-retry">Try again</Button>
+          <Button variant="ghost" onClick={() => setFailedSave(null)} data-testid="food-save-discard">Discard</Button>
+        </div>
+      )}
 
       {!supabaseConfigured() && (
         <div role="status" style={{ padding: "6px 16px", fontSize: 12.5, color: "var(--warn-text)", background: "var(--warn-bg)" }}>
@@ -826,6 +941,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onViewChanged={setBounds}
             onRequestSearchHere={searchHere}
             flyToTarget={flyToTarget}
+            searchMatches={searchMatches} frameTarget={frameTarget} viewBounds={bounds}
             selectedKey={selectedKey}
             selectedPlaceInfo={selectedPlaceInfo}
             sheetHeightPx={sheetHeightPx}
@@ -894,7 +1010,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onSubmitVisit={accountActive ? submitVisit : undefined}
             onDeleteVisit={removeVisit}
             onEditVisit={accountActive ? editVisit : undefined}
-            savedNotice={savedNotice}
+            savedNotice={savedNotice} tucked={searchListOpen}
             pending={pending}
             error={error || (!accountActive ? "Sign in to log a visit here." : null)}
             manualNameEditable={selected.kind === "newPin"}
