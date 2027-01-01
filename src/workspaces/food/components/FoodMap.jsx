@@ -872,7 +872,7 @@ export default function FoodMap({
             data-testid="food-attribution-toggle"
             style={{
               position: "absolute", zIndex: 500, right: `calc(${creditOffset}px + ${cornerEdge})`, bottom: cornerBottom,
-              border: "1px solid var(--border-strong)", boxShadow: "none", visibility: cornerHidden ? "hidden" : undefined,
+              border: "1px solid var(--border-strong)", boxShadow: "none", fontSize: FONT_SIZE.control, visibility: cornerHidden ? "hidden" : undefined,
             }}
           >
             <InfoGlyph />
