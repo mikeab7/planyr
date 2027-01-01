@@ -36,7 +36,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AnchoredMenu from "../../../shared/ui/AnchoredMenu.jsx";
 import { rankSearchCandidates } from "../lib/searchQuality.js";
 import { mergeSearchRows, normalizeName } from "../lib/placeIdentity.js";
-import { narrowByKindWord, nameLinesUp } from "../lib/searchMatches.js";
+import { narrowMatches, nameLinesUp } from "../lib/searchMatches.js";
 import CloseX from "./CloseX.jsx";
 import { currentKeyboardInset } from "../lib/keyboardInset.js";
 import { isIosLike } from "../../../shared/ui/noAutofill.js";
@@ -163,7 +163,7 @@ export default function SearchBox({
     liveRows: liveMatches.map((p) => ({ ...p, kind: "live" })),
     existing: existing || [],
   });
-  const matches = narrowByKindWord(trimmed, rankByProximity(trimmed, merged, bounds)); // all of them: what the map draws
+  const matches = narrowMatches(trimmed, rankByProximity(trimmed, merged, bounds)); // all of them: what the map draws
   const results = matches.slice(0, SHOWN_CAP);
 
   const settled = !loading && !failed && trimmed.length >= MIN_QUERY_LEN;

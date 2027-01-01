@@ -1,6 +1,6 @@
 /* The Food map shows only what the search box says (owner 2026-12-31, "it should work like Google"). */
 import { describe, it, expect } from "vitest";
-import { narrowByKindWord, nameLinesUp, searchPins, frameForMatches } from "../src/workspaces/food/lib/searchMatches.js";
+import { narrowByKindWord, narrowMatches, nameLinesUp, searchPins, frameForMatches } from "../src/workspaces/food/lib/searchMatches.js";
 
 const names = (rows) => rows.map((r) => r.name);
 const N = (...list) => list.map((name, i) => ({ id: `p${i}`, kind: "place", name, lat: 29.7 + i / 100, lon: -95.4 }));
@@ -20,6 +20,25 @@ describe("narrowByKindWord", () => {
     expect(narrowByKindWord("fadis restaurant", N("Fadis Restaurant LLC", "Fadi's Mediterranean Grill"))).toHaveLength(2);
     expect(narrowByKindWord("the bar", N("The Bar", "Barnaby's"))).toHaveLength(2);
   });
+});
+
+describe("narrowMatches — look-alikes drop once something really matches (found live, 2026-12-31)", () => {
+  const keep = (q, ...list) => names(narrowMatches(q, N(...list)));
+  it("Postino, whole or half typed, never brings Post Oak along", () => {
+    for (const q of ["Postino", "Postin"]) expect(keep(q, "Postino Heights", "Postino", "Sushi On Post Oak", "The Post Café")).toEqual(["Postino Heights", "Postino"]);
+  });
+  it("capital is not Capitan", () => expect(keep("the capital grill", "The Capital Grille", "El Capitan Seafood & Mexican Grill")).toEqual(["The Capital Grille"]));
+  it("a misspelling keeps the real chain even when a stray is spelled like the typo", () => {
+    expect(keep("chik fila", "Chik Fila", "Chick-fil-A", "Chik-fil-a")).toHaveLength(3);
+    expect(keep("whataburgr", "Whataburger", "Whataburger #12")).toHaveLength(2);
+    expect(keep("capitl grille", "The Capital Grille")).toHaveLength(1);
+  });
+  it("apostrophes, plurals, a street and a city still match", () => {
+    expect(keep("fadis", "Fadi's Mediterranean Grill", "Fadis Kitchen")).toHaveLength(2);
+    expect(keep("tacos", "Torchy's Tacos", "Taco Bell")).toHaveLength(2);
+    expect(names(narrowMatches("fadis westheimer", [{ name: "Fadi's", address: "8383 Westheimer Rd" }, { name: "Fadi's", address: "4738 Beechnut St" }]))).toHaveLength(1);
+  });
+  it("when nothing is close the loose matches stay", () => expect(keep("postinoo", "Post Oak Grill")).toHaveLength(1));
 });
 
 describe("nameLinesUp", () => {

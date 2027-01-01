@@ -7,13 +7,13 @@
 import { isStrongMatch } from "./searchQuality.js";
 import { normalizeName } from "./placeIdentity.js";
 import { manualPinKey } from "./pinKeys.js";
-import { haversineKm, inBounds, centerOf } from "./searchProximity.js";
+import { haversineKm, inBounds, centerOf, fuzzyNameScore } from "./searchProximity.js";
 
 /* Words that say WHAT KIND of place it is and are part of its name. searchQuality drops them as generic, so "the capital grill"
  * came down to "capital" alone and The Capital Pizza matched. Typed on purpose, they count when they tell two places apart.
  * ("restaurant", "place", "shop"... stay neutral: people add those to any name.) */
 const KIND_WORDS = new Set(["grill", "grille", "bar", "house", "kitchen", "cafe"]);
-const FILLER = new Set(["the", "and", "of", "a", "an", "restaurant", "place", "shop"]);
+const FILLER = new Set(["the", "and", "of", "a", "an", "restaurant", "place", "shop", "eatery", "diner", "drive", "thru"]);
 const wordsOf = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 const begins = (a, b) => a.startsWith(b) || b.startsWith(a);
 
@@ -27,6 +27,25 @@ export function narrowByKindWord(query, rows) {
   const bare = (r) => { const own = wordsOf(r.name).filter((w) => !FILLER.has(w)); return own.length > 0 && own.every((w) => typed.some((t) => t === w || (w.length >= 3 && begins(t, w)))); };
   return rows.some(carries) ? rows.filter((r) => carries(r) || bare(r)) : rows;
 }
+
+/** When some rows really carry what he typed, drop the ones that only resemble it. The search is deliberately loose so a
+ *  misspelling still finds the place, but that also let "Postino" match every "Post Oak ..." and "capital" match "Capitan" (live,
+ *  2026-12-31). A row is CLOSE when every distinguishing typed word starts a word of its name or address, or its name is what he
+ *  typed give or take a letter ("chik fila" keeps every Chick-fil-A). With no close row, the loose ones are the best there is. */
+export function narrowToClose(query, rows) {
+  const typed = wordsOf(query).filter((w) => !FILLER.has(w) && !KIND_WORDS.has(w));
+  if (!typed.length) return rows;
+  const close = (r) => {
+    const hay = wordsOf(`${r.name} ${r.address || ""}`);
+    return typed.every((w) => hay.some((h) => h.startsWith(w) || (w.length > 3 && w === `${h}s`))) || normalizeName(r.name).includes(normalizeName(query))
+      || fuzzyNameScore(query, r.name) >= 0.8;
+  };
+  const kept = rows.filter(close);
+  return kept.length ? kept : rows;
+}
+
+/** The one rule for which candidates count as matches, for the list and the map alike. */
+export const narrowMatches = (query, rows) => narrowByKindWord(query, narrowToClose(query, rows));
 
 /** Does this place's own name line up with what is typed? Punctuation-blind substring, or every distinguishing word with the
  *  search's own typo allowance ("capitl grill" finds a saved "Capital Grille"). */
@@ -47,7 +66,7 @@ export function searchPins({ query, rows, places = [], overpassPlaces = [] }) {
   const others = rows.filter((r) => r.kind !== "manual" && r.lat != null && r.lon != null);
   const seen = new Set(others.map((r) => r.id));
   const loaded = [...places, ...overpassPlaces].filter((p) => !seen.has(p.id) && nameLinesUp(query, p));
-  for (const p of narrowByKindWord(query, [...rows, ...loaded])) {
+  for (const p of narrowMatches(query, [...rows, ...loaded])) {
     if (p.kind || seen.has(p.id)) continue;
     // a second record of a restaurant that already has a row is not a second pin
     if (rows.some((r) => normalizeName(r.name) === normalizeName(p.name) && haversineKm(r, p) < 0.3)) continue;
