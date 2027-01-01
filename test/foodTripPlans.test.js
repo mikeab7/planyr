@@ -1,5 +1,6 @@
 /* Trip plans on the Food map (owner 2027-01-01): the pure rules in lib/tripPlans.js, the map's marked ring, and source guards. */
 import { describe, it, expect } from "vitest";
+// source-scan: the SQL policies and the "a plan never writes to food_experiences" promise cannot run in node; the text IS the rule.
 import { readFileSync } from "node:fs";
 import {
   validatePlanName, uniquePlanName, identKey, itemKey, findItem, hiddenExperienceIds, markedKeys, visibleExperiences,
