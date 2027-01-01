@@ -20473,6 +20473,8 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
   const togglePlanLock = async () => {
     if (!siteId || lockBusy) return;
     setLockBusy(true);
+    setPlanMenu(false); // close and say so on the click; the answer replaces this line
+    flashWarn(planShareState.locked ? "Unlocking…" : "Locking…");
     try {
       // Lazy import: the sharing module is signed-in-only and has no business on the planner's
       // critical-path chunk (the bundle-budget audit charges the Site route for a static edge).
@@ -20484,7 +20486,7 @@ export default function SitePlanner({ active = true, siteId = null, overlays, se
       else { onSiteSaved?.(); flashWarn(r.locked ? "Locked — teammates can view this plan but not change it." : "Unlocked — teammates can edit this plan again."); }
     } catch (e) {
       flashWarn((e && e.message) || "Couldn’t change the lock.");
-    } finally { setLockBusy(false); setPlanMenu(false); }
+    } finally { setLockBusy(false); }
   };
 
   // ── AppHeader slot content ───────────────────────────────────────────────────

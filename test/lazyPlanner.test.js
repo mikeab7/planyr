@@ -15,7 +15,7 @@ describe("the plan editor is a lazy chunk", () => {
   });
   it("it renders the editor through lazy(loadPlanner) inside a Suspense, and warms through the same door", () => {
     expect(app).toMatch(/const SitePlanner = lazy\(loadPlanner\)/);
-    expect(app).toMatch(/<Suspense fallback=\{null\}>\s*<SitePlanner/);
+    expect(app).toMatch(/<Suspense fallback=\{<ModuleLoader module="site-planner" \/>\}>\s*<SitePlanner/); // never a blank wait (click speed)
     expect(app).toMatch(/loadPlanner\(\)\.then\(\(m\) => m\.warmPlanForMount\(id\)\)/);
     expect(app).toMatch(/prefetchPlanner\(\)/);
   });

@@ -42,12 +42,23 @@ export function useReviewTrash({ titleOf, refresh, surface = "library" }) {
   const [delNotice, setDelNotice] = useState(null);
   const [undoDel, setUndoDel] = useState(null);           // { id, title }
   const undoTimer = useRef(null);
+  // Rows on their way out (B2671485, click speed): hidden on the click, shown again if the write fails (the notice says why).
+  // `gone` hides from the live lists, `goneBin` from Recently deleted.
+  const [gone, setGone] = useState(() => new Set());
+  const [goneBin, setGoneBin] = useState(() => new Set());
+  const whileHidden = async (set, id, work) => {
+    set((s) => new Set(s).add(id));
+    try { await work(); } finally { set((s) => { const n = new Set(s); n.delete(id); return n; }); }
+  };
 
   // Delete = move to Recently deleted (soft) — restorable for ~30 days. The pre-migration degrade path can still
   // hard-delete (r.soft absent); its cleanup failures stay loud (NEW-4).
   const del = async (id) => {
     setPendingDel(null);
     const title = titleOf(id) || "file";
+    await whileHidden(setGone, id, () => delWrite(id, title));
+  };
+  const delWrite = async (id, title) => {
     const r = await deleteReview(id);
     // NEW-1 — the verdict is the shared `deleteReviewOutcome` (doc-review/lib/deleteOutcome.js), so
     // this hook and the Reviews ▾ menu read "it worked" identically: landed = soft + ≥1 row (B757
@@ -63,32 +74,36 @@ export function useReviewTrash({ titleOf, refresh, surface = "library" }) {
       setDelNotice({ deleteFailed: true });
       tele(deleteFailureEvent(out, { surface, id }));
     }
-    refresh();
+    await refresh();
   };
   const undoDelete = async () => {
     const u = undoDel;
     setUndoDel(null);
     if (undoTimer.current) clearTimeout(undoTimer.current);
     if (!u) return;
-    const r = await restoreReview(u.id);
-    if (!r.ok) setDelNotice({ restoreFailed: true }); // never silent (NEW-4)
-    refresh();
+    await whileHidden(setGoneBin, u.id, async () => {
+      const r = await restoreReview(u.id);
+      if (!r.ok) setDelNotice({ restoreFailed: true }); // never silent (NEW-4)
+      await refresh();
+    });
   };
-  const restoreRow = async (id) => {
+  const restoreRow = (id) => whileHidden(setGoneBin, id, async () => {
     const r = await restoreReview(id);
     if (!r.ok) setDelNotice({ restoreFailed: true });
-    refresh();
-  };
+    await refresh();
+  });
   // "Delete forever" out of Recently deleted — the only user-facing hard delete (NEW-F3). A document with a site-plan
   // overlay still built from it REFUSES this outright (B972512-HARDENING) — a real failure, checked first.
   const purgeRow = async (id) => {
     setPendingPurge(null);
-    const r = await purgeReview(id);
-    if (!r || !r.ok) setDelNotice({ purgeBlocked: friendlySaveError(r && r.error) });
-    else if (r.orphaned || r.cleanupFailed) setDelNotice({ orphaned: r.orphaned || 0, sharedKept: r.sharedKept || 0 });
-    refresh();
+    await whileHidden(setGoneBin, id, async () => {
+      const r = await purgeReview(id);
+      if (!r || !r.ok) setDelNotice({ purgeBlocked: friendlySaveError(r && r.error) });
+      else if (r.orphaned || r.cleanupFailed) setDelNotice({ orphaned: r.orphaned || 0, sharedKept: r.sharedKept || 0 });
+      await refresh();
+    });
   };
-  return { pendingDel, setPendingDel, pendingPurge, setPendingPurge, delNotice, setDelNotice, undoDel, setUndoDel, del, undoDelete, restoreRow, purgeRow };
+  return { gone, goneBin, pendingDel, setPendingDel, pendingPurge, setPendingPurge, delNotice, setDelNotice, undoDel, setUndoDel, del, undoDelete, restoreRow, purgeRow };
 }
 
 export function TrashNotice({ notice, onDismiss, style }) {

@@ -23,6 +23,7 @@
 import { supabase } from "../../workspaces/site-planner/lib/supabase.js";
 import { getUser } from "../../workspaces/site-planner/lib/auth.js";
 import { reportClientEvent } from "../telemetry/clientErrors.js";
+import { makeWriteSerializer } from "../cloud/serializeWrites.js";
 
 const keyFor = (uid) => `planyr:pins:v1:${uid || "local"}`;
 const VALID_TYPE = (t) => t === "folder" || t === "file";
@@ -177,7 +178,8 @@ export async function runPinMigration(client, localPins, checkIdentity) {
 
 /* ---- change notification: same-tab emitter + cross-tab storage + tab-focus refetch --- */
 const subs = new Set();
-function emit() { for (const cb of subs) { try { cb(); } catch (_) { /* a bad subscriber can't break the rest */ } } }
+// `op` ({ on, pin }) is an immediate local change; no argument means "re-read".
+function emit(op) { for (const cb of subs) { try { cb(op); } catch (_) { /* a bad subscriber can't break the rest */ } } }
 export function subscribePins(cb) {
   subs.add(cb);
   // Cross-tab: another tab wrote the local bucket. Cloud writes don't touch localStorage,
@@ -236,22 +238,47 @@ function reportReadFailure(error) {
 
 /* ---- public API (async signatures identical to v1) --------------------------------- */
 
+/* Click speed (B2671485): a pin / unpin shows on the click. Writes still in flight are laid OVER every read, so a
+ * re-read that started before the write landed can't blink the star back; on failure the overlay is dropped and the
+ * true list returns (with the failure reported as before). */
+const pending = new Map(); // key → { on, pin }
+export function applyPendingPins(list, ops) {
+  let out = list;
+  for (const { on, pin } of ops) {
+    const without = out.filter((p) => !(p.type === pin.type && p.id === pin.id));
+    out = on ? (isPinned(out, pin) ? out : [{ type: pin.type, id: pin.id, projectId: pin.projectId || null, label: pin.label || "" }, ...without]) : without;
+  }
+  return out;
+}
+const serializePinWrite = makeWriteSerializer(); // two quick clicks on one star land in click order
+async function writeShown(on, pin, write) {
+  const key = pinKey(pin);
+  const op = { on, pin };
+  pending.set(key, op);
+  emit(op);
+  try { return await serializePinWrite(key, write); }
+  finally { if (pending.get(key) === op) pending.delete(key); }
+}
+
 export async function listPins(uid) {
   if (await cloudUid()) {
     // THROW on a failed read (distinct from an empty account) so the subscribers keep the
     // last-known pins instead of blanking the whole list on a transient blip / offline focus.
     const r = await fetchPinsCloud(supabase);
     if (!r.ok) { reportReadFailure(r.error); throw new Error(r.error || "pins read failed"); }
-    return r.pins;
+    return applyPendingPins(r.pins, pending.values());
   }
   return readList(uid);
 }
 
 export async function addPin(uid, pin) {
   if (!pin || !VALID_TYPE(pin.type) || typeof pin.id !== "string" || !pin.id) return listPins(uid);
-  if (await cloudUid()) {
-    const r = await addPinCloud(supabase, pin);
-    if (!r.ok) reportPinFailure("pin-add", r.error);
+  const signedIn = await cloudUid();
+  if (signedIn) {
+    await writeShown(true, pin, async () => {
+      const r = await addPinCloud(supabase, pin);
+      if (!r.ok) reportPinFailure("pin-add", r.error);
+    });
     emit();                          // mounted subscribers refetch the AUTHORITATIVE list
     return listPinsCloud(supabase);  // on failure this is unchanged → the ☆ reverts (honest)
   }
@@ -264,8 +291,10 @@ export async function addPin(uid, pin) {
 
 export async function removePin(uid, { type, id }) {
   if (await cloudUid()) {
-    const r = await removePinCloud(supabase, type, id);
-    if (!r.ok) reportPinFailure("pin-remove", r.error);
+    await writeShown(false, { type, id }, async () => {
+      const r = await removePinCloud(supabase, type, id);
+      if (!r.ok) reportPinFailure("pin-remove", r.error);
+    });
     emit();
     return listPinsCloud(supabase);
   }

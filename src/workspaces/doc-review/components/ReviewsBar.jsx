@@ -126,9 +126,9 @@ export default function ReviewsBar({ signedIn = false, meta = {}, onMeta, onOpen
             <TrashNotice notice={delNotice} onDismiss={() => setDelNotice(null)} style={{ margin: "8px 0 0" }} />
             <UndoToast undo={undoDel} onUndo={undoDelete} onDismiss={() => setUndoDel(null)}
               style={{ position: "static", margin: "8px 0 0", padding: "7px 10px", boxShadow: "none", fontSize: 11.5 }} />
-            {busy && <div style={{ fontSize: 11.5, color: PAL.muted, marginTop: 6 }}>Loading…</div>}
+            {busy && !rows && <div style={{ fontSize: 11.5, color: PAL.muted, marginTop: 6 }}>Loading…</div>}
             {!busy && rows && rows.length === 0 && <div style={{ fontSize: 11.5, color: PAL.muted, marginTop: 6 }}>{signedIn ? "No saved reviews yet." : "—"}</div>}
-            {!busy && rows && rows.map((r) => (
+            {rows && rows.filter((r) => !trash.gone.has(r.id)).map((r) => (
               <div key={r.id} className="file-row" data-menu-open={rowMenu?.id === r.id ? "1" : undefined} onClick={() => { onOpen?.(r); setOpen(false); }}
                 onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setRowMenu({ id: r.id, x: e.clientX, y: e.clientY }); }}
                 role="button" tabIndex={0} aria-label={`Open ${r.title || "untitled review"}`}
