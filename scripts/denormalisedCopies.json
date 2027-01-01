@@ -505,6 +505,15 @@
       "custom_name",
       "place_id"
     ],
+    "food_experiences": [
+      "name",
+      "kind",
+      "status",
+      "summary"
+    ],
+    "food_experience_photos": [
+      "storage_path"
+    ],
     "food_lists": [
       "name"
     ],

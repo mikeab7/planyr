@@ -86,8 +86,12 @@ import { searchPins, frameForMatches } from "../lib/searchMatches.js";
 import { inBounds } from "../lib/searchProximity.js";
 import { createFoodMapProbe } from "../lib/foodMapProbe.js";
 import {
-  COLORS, PIN_SOURCE, PIN_LAYER, TAPPABLE_KINDS, EMPTY_PINS, pinLayerSpecs, createPinBuilder, resolveTap,
+  COLORS, PIN_SOURCE, PIN_LAYER, TAPPABLE_KINDS, EMPTY_PINS, SELECTED_ACCENT, pinLayerSpecs, createPinBuilder, resolveTap,
 } from "../lib/foodPins.js";
+import { experienceMatches } from "../lib/experiences.js";
+import {
+  EXP_SOURCE, EXP_LAYER, EXP_RING_IMAGE, experienceLayerSpec, buildExperiencePins, pinImageList, drawPinImage, drawRingImage,
+} from "../lib/experiencePins.js";
 
 
 const MIN_STACK_ROOM_PX = 140; // map height above the sheet below which the bottom message stack hides
@@ -273,11 +277,15 @@ export default function FoodMap({
   landscape = false, sidePanelPx = 0,
   emphasisKeys = null, emphasisColor = null, listPlaces, listManualPins,
   searchMatches = null, frameTarget = null, viewBounds = null,
+  // Experiences (2027-01-01): his trips / trails / rides, drawn as SQUARE symbol pins above the food dots. `showFood` false hides
+  // every restaurant pin (the Lists menu's "Restaurants" switch); the place whose card is open always stays.
+  experiences = null, onSelectExperience, showFood = true,
 }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
   const mlRef = useRef(null);           // the loaded maplibre module
   const pinIndexRef = useRef([]);       // the tap targets of the pins currently drawn (rebuilt on every redraw)
+  const expIndexRef = useRef([]);       // the same for the experience squares
   const appliedBasemapRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
   const [tooSmall, setTooSmall] = useState(false);
@@ -334,7 +342,7 @@ export default function FoodMap({
   const flyingRef = useRef(false);
   // Latest props/state the one-time map handlers read (they are created once, so they read through refs).
   const live = useRef({});
-  live.current = { pinMode, onDropPin, onViewChanged, coarsePointer, basemap };
+  live.current = { pinMode, onDropPin, onViewChanged, coarsePointer, basemap, onSelectExperience };
 
   // ── Mount once: load MapLibre, build the globe, add the pin layers, controls and handlers. ─────────────
   useEffect(() => {
@@ -422,6 +430,19 @@ export default function FoodMap({
           const p = map.project([c.lon, c.lat]);
           projected.push({ x: p.x, y: p.y, radius: c.radius, onClick: c.onClick });
         }
+        // Experience squares take part in the SAME nearest-centre contest as the food dots, so a finger between a trail and a
+        // taco stand opens whichever it is closer to.
+        const expHits = map.getLayer(EXP_LAYER) ? map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: [EXP_LAYER], filter: ["==", ["get", "kind"], "exp"] }) : [];
+        const seenExp = new Set();
+        for (const f of expHits) {
+          const idx = f.properties && f.properties.i;
+          if (idx == null || seenExp.has(idx)) continue;
+          seenExp.add(idx);
+          const c = expIndexRef.current[idx];
+          if (!c) continue;
+          const p = map.project([c.lon, c.lat]);
+          projected.push({ x: p.x, y: p.y, radius: c.radius, onClick: () => live.current.onSelectExperience?.(c.id) });
+        }
         resolveTap(e.point, projected, { coarse: lv.coarsePointer, minTapRadius: TOUCH_MIN_TAP_RADIUS })?.onClick();
       };
       map.on("click", onClick);
@@ -437,9 +458,10 @@ export default function FoodMap({
           const hits = map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], {
             layers: [PIN_LAYER], filter: ["in", ["get", "kind"], ["literal", TAPPABLE_KINDS]],
           });
-          const top = hits.length ? hits[hits.length - 1] : null;
+          const expTop = map.getLayer(EXP_LAYER) ? map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: [EXP_LAYER], filter: ["==", ["get", "kind"], "exp"] })[0] : null;
+          const top = expTop || (hits.length ? hits[hits.length - 1] : null);
           map.getCanvas().style.cursor = top ? "pointer" : "";
-          const text = top && top.properties ? top.properties.t : null;
+          const text = top && top.properties ? (top.properties.tip || top.properties.t) : null;
           setHoverTip((prev) => (text ? { x: e.point.x, y: e.point.y, text } : prev ? null : prev));
         });
       };
@@ -461,6 +483,14 @@ export default function FoodMap({
         if (cancelled || !mapRef.current) return;
         map.addSource(PIN_SOURCE, { type: "geojson", data: EMPTY_PINS });
         for (const spec of pinLayerSpecs()) map.addLayer(spec);
+        // Experiences: their pictures are drawn once here (a square per kind and status), then one symbol layer above the dots.
+        try {
+          const ratio = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1)));
+          for (const im of pinImageList()) map.addImage(im.id, drawPinImage(document, { kind: im.kind, status: im.status, ratio }), { pixelRatio: ratio });
+          map.addImage(EXP_RING_IMAGE, drawRingImage(document, { accent: SELECTED_ACCENT, ratio }), { pixelRatio: ratio });
+          map.addSource(EXP_SOURCE, { type: "geojson", data: EMPTY_PINS });
+          map.addLayer(experienceLayerSpec());
+        } catch (err) { console.error("FoodMap: the experience pins could not be set up", err); }
         setMapReady(true);
         report();
       };
@@ -677,7 +707,7 @@ export default function FoodMap({
     const b = createPinBuilder({ selectedKey, emphasisKeys, emphasisColor, strokeWeight: 3 }); // every basemap is imagery, so the wide white keyline always applies
     const { addPin, addHollowPin } = b;
     const found = searchMatches ? searchPins({ query: searchMatches.query, rows: searchMatches.rows, places, overpassPlaces }) : null;
-    const shown = (key) => !found || found.keys.has(key) || key === selectedKey;
+    const shown = (key) => key === selectedKey || (showFood && (!found || found.keys.has(key)));
     const ownPlace = (p) => shown(`place:${p.id}`);
     const ownPin = (p) => shown(manualPinKey(p.name, p.lat, p.lon));
 
@@ -718,7 +748,9 @@ export default function FoodMap({
     // The reference snapshot — a lookup table he reaches into once zoomed to a neighbourhood. Deliberately SMALLER and more
     // TRANSPARENT than his own places: a quieter background layer that never competes with them.
     const REFERENCE_PIN = { radius: 5, fillOpacity: 0.7 };
-    if (found) {
+    if (!showFood) {
+      // "Restaurants" is switched off in the Lists menu: no food pin draws (the open card's own pin is the fallback below).
+    } else if (found) {
       // Matches he has never saved: full size and solid at every zoom, because they are what he asked for.
       for (const p of found.others) {
         if (loggedIds?.has(p.id) || listDrawnIds.has(p.id) || wishDrawnIds.has(p.id)) continue;
@@ -753,23 +785,50 @@ export default function FoodMap({
     }
     const out = b.finish();
     pinIndexRef.current = out.index;
-    selectedPosRef.current = out.selectedPos;
+    const expSelected = typeof selectedKey === "string" && selectedKey.startsWith("exp:");
+    if (!expSelected) selectedPosRef.current = out.selectedPos;
     src.setData(out.data);
     // Read-only probes for the browser harnesses (nothing in the app reads them): the key of the pin drawn SELECTED
     // ("" = none), the keys drawn in the on-list style ("" when no list is selected), and where the selected pin is.
     const host = hostRef.current;
     if (host) {
-      host.dataset.selectedPin = selectedKey && out.selectedDrawn ? selectedKey : "";
+      if (!expSelected) host.dataset.selectedPin = selectedKey && out.selectedDrawn ? selectedKey : "";
       host.dataset.listEmphasis = emphasisKeys ? out.emphasised.join("\n") : "";
-      host.dataset.selectedLat = out.selectedPos ? String(out.selectedPos[0]) : "";
-      host.dataset.selectedLon = out.selectedPos ? String(out.selectedPos[1]) : "";
+      if (!expSelected) {
+        host.dataset.selectedLat = out.selectedPos ? String(out.selectedPos[0]) : "";
+        host.dataset.selectedLon = out.selectedPos ? String(out.selectedPos[1]) : "";
+      }
       host.dataset.pinCount = String(out.index.length);
     }
-  }, [places, loggedPlaces, loggedIds, manualPins, wishlistPlaces, wishlistManualPins, overpassPlaces, tooSmall, mapReady, selectedKey, selectedPlaceInfo, onSelectPlace, onSelectManualPin, emphasisKeys, emphasisColor, listPlaces, listManualPins, searchMatches]);
+  }, [places, loggedPlaces, loggedIds, manualPins, wishlistPlaces, wishlistManualPins, overpassPlaces, tooSmall, mapReady, selectedKey, selectedPlaceInfo, onSelectPlace, onSelectManualPin, emphasisKeys, emphasisColor, listPlaces, listManualPins, searchMatches, showFood]);
 
-  const showCappedNotice = !searchMatches && !tooSmall && placesCapped;
+  // The experience squares: their own source, redrawn when they (or the search, or the selection) change. While searching, only
+  // the ones that line up with the search box draw, exactly like the food pins; the one whose card is open always stays.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const src = map.getSource(EXP_SOURCE);
+    if (!src) return;
+    const query = searchMatches?.query || "";
+    const out = buildExperiencePins(experiences || [], { selectedKey, shown: (e) => !query || experienceMatches(query, e) });
+    expIndexRef.current = out.index;
+    src.setData(out.data);
+    const host = hostRef.current;
+    if (typeof selectedKey === "string" && selectedKey.startsWith("exp:")) {
+      selectedPosRef.current = out.selectedPos;
+      if (host) {
+        host.dataset.selectedPin = out.selectedPos ? selectedKey : "";
+        host.dataset.selectedLat = out.selectedPos ? String(out.selectedPos[0]) : "";
+        host.dataset.selectedLon = out.selectedPos ? String(out.selectedPos[1]) : "";
+      }
+    }
+    if (host) host.dataset.experienceCount = String(out.index.length);
+  }, [experiences, selectedKey, searchMatches, mapReady]);
+
+  const showCappedNotice = showFood && !searchMatches && !tooSmall && placesCapped;
   const matchRows = searchMatches?.rows || [];
   const matchOnScreen = matchRows.some((p) => inBounds(viewBounds, p));
+  const expShown = (experiences || []).length > 0;
   const hasOwnPlaces = (loggedPlaces?.length || 0) + (manualPins?.length || 0) + (wishlistPlaces?.length || 0) + (wishlistManualPins?.length || 0) > 0;
 
   return (
@@ -864,7 +923,7 @@ export default function FoodMap({
             {matchRows.length === 0 ? "No matches for" : "Only showing"} “{searchMatches.query}”
           </div>
         )}
-        {!searchMatches && tooSmall && (
+        {!searchMatches && tooSmall && showFood && !(expShown && !hasOwnPlaces) && (
           <div data-testid="food-zoomed-out-notice" style={{ pointerEvents: "auto", ...FLOAT_NOTICE_STYLE }}>
             {hasOwnPlaces
               ? "Showing places you've been or want to try — zoom in to browse everywhere else"
@@ -885,7 +944,7 @@ export default function FoodMap({
             Showing {places.length.toLocaleString()} of {placesTotalMatched.toLocaleString()} here — zoom in for more
           </div>
         )}
-        {!tooSmall && onRequestSearchHere && (
+        {!tooSmall && showFood && onRequestSearchHere && (
           <Button
             variant="ghost" onClick={onRequestSearchHere} data-testid="food-search-here"
             style={{ pointerEvents: "auto", height: SIZE.md.height, padding: SIZE.md.padding }}

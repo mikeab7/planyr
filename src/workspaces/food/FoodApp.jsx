@@ -33,6 +33,9 @@ import { canReuseBrowse } from "./lib/browseReuse.js";
 import { searchOverpass } from "./lib/overpass.js";
 import { existingRestaurants, findExisting, canonicalIdentity } from "./lib/placeIdentity.js";
 import ListsButton from "./components/ListsButton.jsx";
+import ExperiencePanel from "./components/ExperiencePanel.jsx";
+import { useExperiences } from "./lib/useExperiences.js";
+import { experienceKey, onMap as experienceOnMap, walkOrder, stepInWalk } from "./lib/experiences.js";
 import ListPanel from "./components/ListPanel.jsx";
 import AddToListControl from "./components/AddToListControl.jsx";
 import {
@@ -92,6 +95,14 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const [searchListOpen, setSearchListOpen] = useState(false); // phone: the place card steps out of sight while the results list is up
   const [frameTarget, setFrameTarget] = useState(null); // { rows, nonce } — Search was pressed: show the matches
   const frameMatches = useCallback((rows) => setFrameTarget((t) => ({ rows, nonce: (t?.nonce || 0) + 1 })), []);
+  // EXPERIENCES (2027-01-01) — trips, hikes, Jeep trails, rides: his own square pins beside the food dots. All of their state lives
+  // in useExperiences; here is only WHICH one is open. It is separate from `selected` (a restaurant card) and the two never show together.
+  const exps = useExperiences({ accountActive });
+  const [openExpId, setOpenExpId] = useState(null);
+  const [newPinKind, setNewPinKind] = useState("food"); // a freshly dropped pin: "food" | "experience"
+  const [movingExpId, setMovingExpId] = useState(null); // "Move the pin": the next map tap re-places this experience
+  const [expNotice, setExpNotice] = useState(null);
+  const walkRef = useRef([]); // the order ‹ › step through, frozen when a card is opened from the map / search / list
   // NEW-1 (2nd owner block, 2026-08-23) — the map's own bottom-anchored notices (zoom-gate,
   // capped, "search live for more here") need to sit above the mobile bottom sheet's REAL current
   // top edge, not a static guess — BottomSheet already tracks its own height precisely (peek/half/
@@ -338,6 +349,34 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   }, [visits, dishes, wishlist, placeNames, loggedIds, manualPinKeys]);
 
   const openManualPin = useCallback((pin) => { setSelected({ kind: "manualPin", pin }); setError(null); }, []);
+  const openExp = exps.experiences.find((e) => e.id === openExpId) || null;
+  const { wantPhotos, setError: setExpError } = exps;
+  const showExperience = useCallback((exp, { keepWalk = false, fly = true } = {}) => {
+    if (!exp) return;
+    if (!keepWalk) walkRef.current = walkOrder(exp.id, exps.experiences);
+    setSelected(null); setOpenExpId(exp.id); setExpNotice(null); setExpError(null); setView("map");
+    if (fly && exp.lat != null && exp.lon != null) { flyNonceRef.current += 1; setFlyToTarget({ lat: exp.lat, lon: exp.lon, nonce: flyNonceRef.current }); }
+  }, [exps.experiences, setExpError]);
+  const stepExperience = useCallback((step) => {
+    const nextId = stepInWalk(walkRef.current, openExpId, step);
+    const next = exps.experiences.find((e) => e.id === nextId);
+    if (next) showExperience(next, { keepWalk: true });
+  }, [openExpId, exps.experiences, showExperience]);
+  // Picture links for the open card and the places one step either side, so stepping never opens onto a blank picture.
+  useEffect(() => {
+    if (!openExpId) return;
+    wantPhotos([openExpId, stepInWalk(walkRef.current, openExpId, 1), stepInWalk(walkRef.current, openExpId, -1)].filter(Boolean));
+  }, [openExpId, wantPhotos]);
+  // A restaurant card opening puts the experience card away (one card at a time).
+  useEffect(() => { if (selected) setOpenExpId(null); }, [selected]);
+  const closeExperience = useCallback(() => { setOpenExpId(null); setSheetHeightPx(0); setSidePanelPx(0); }, []);
+  const createExperience = useCallback(async (fields) => {
+    if (!selected || selected.kind !== "newPin") return;
+    const made = await exps.create({ ...fields, lat: selected.lat, lon: selected.lon });
+    if (made) { walkRef.current = walkOrder(made.id, [...exps.experiences, made]); setSelected(null); setOpenExpId(made.id); setExpNotice("Saved. Add photos whenever you like."); }
+  }, [selected, exps]);
+  const deleteExperienceById = useCallback(async (id) => { if (await exps.remove(id)) closeExperience(); }, [exps, closeExperience]);
+  const startMoveExperience = useCallback((id) => { setMovingExpId(id); setOpenExpId(null); setSheetHeightPx(0); setPinMode(true); }, []);
   // B2046224 — opening a snapshot place that is really a restaurant he ALREADY has (a manual pin, or
   // a place he's logged under another record) opens THAT one, so its past visits show and a save
   // lands on the existing record instead of minting a second.
@@ -348,13 +387,20 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
     setSelected({ kind: "place", place }); setError(null);
   }, [existing]);
   const dropPin = useCallback((lat, lon) => {
+    if (movingExpId) { // "Move the pin" on an experience: this tap is its new spot
+      const id = movingExpId;
+      setMovingExpId(null); setPinMode(false);
+      exps.update(id, { lat, lon }).then((ok) => { if (ok) setExpNotice("Pin moved."); });
+      setOpenExpId(id);
+      return;
+    }
     setSelected({ kind: "newPin", lat, lon });
     // manualDraftName is NOT reset here — startDropPinFor (below) may have pre-seeded it from
     // a search box's no-results state; togglePinMode (below) is what clears it for the plain
     // "Drop a pin" toolbar entry.
     setPinMode(false);
     setError(null);
-  }, []);
+  }, [movingExpId, exps]);
   const selectedIdKey = !selected ? "" : selected.kind === "place" ? `place:${selected.place.id}` : selected.kind === "manualPin" ? manualPinKey(selected.pin.name, selected.pin.lat, selected.pin.lon) : "new-pin";
   const shownKeyRef = useRef("");
   if (shownKeyRef.current !== selectedIdKey) { shownKeyRef.current = selectedIdKey; cardGenRef.current += 1; }
@@ -371,6 +417,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   // Toolbar's plain "Drop a pin" button: blank name, exactly as before.
   const togglePinMode = useCallback(() => {
     if (!pinMode) setManualDraftName("");
+    setMovingExpId(null);
     setPinMode((m) => !m);
   }, [pinMode]);
 
@@ -823,6 +870,17 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const selectedKey = selected?.kind === "place" ? `place:${selected.place.id}`
     : selected?.kind === "manualPin" ? manualPinKey(selected.pin.name, selected.pin.lat, selected.pin.lon)
     : null;
+  const shownKey = openExp ? experienceKey(openExp.id) : selectedKey;
+  const mapExperiences = useMemo(() => (exps.show.experiences ? exps.experiences.filter(experienceOnMap) : exps.experiences.filter((e) => e.id === openExpId)), [exps.show.experiences, exps.experiences, openExpId]);
+  const newPinSwitch = accountActive && selected?.kind === "newPin" ? (
+    <SegmentedControl
+      aria-label="What is this pin" data-testid="food-newpin-kind" accent={newPinKind === "experience" ? "var(--accent-experience)" : "var(--accent-food)"} onAccent={newPinKind === "experience" ? "var(--on-accent-experience)" : "var(--on-accent-food)"}
+      value={newPinKind} onChange={setNewPinKind}
+      options={[{ key: "food", label: "Restaurant", testid: "food-newpin-kind-food" }, { key: "experience", label: "Experience", testid: "food-newpin-kind-experience" }]}
+      style={{ display: "flex", width: "100%", height: 40 }} segmentStyle={{ flex: 1 }}
+    />
+  ) : null;
+  const cardOpen = !!selected || !!openExp;
 
   // B651872 (×3) — a place selected from search (never visited, never flagged) draws ONLY from
   // the bounds-scoped reference snapshot (`places`, refetched on 'moveend' once the flight
@@ -879,7 +937,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
               <Button
                 variant="ghost" active={pinMode} onClick={togglePinMode} aria-pressed={pinMode}
                 accent="var(--accent-food)" onAccent="var(--on-accent-food)"
-                title="Drop a pin for a place not on the map" aria-label="Drop a pin for a place not on the map"
+                title="Drop a pin: a restaurant that is not on the map, or an experience (a trail, a trip, a ride)" aria-label="Drop a pin for a place not on the map"
                 style={{ flex: "none", height: SIZE.md.height, padding: SIZE.md.padding, whiteSpace: "nowrap" }}
               >
                 {pinMode ? (narrow ? "Tap map" : "Click the map…") : (narrow ? "Pin" : "Drop a pin")}
@@ -891,6 +949,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
               searchSnapshot={searchPlacesByName} onSelectPlace={onSearchPick(onPickPlace)} onSelectManualPin={onSearchPick(onPickManual)}
               onFlyTo={flyTo} onRequestLiveSearch={searchHere} overpassPlaces={overpassPlaces}
               onStartDropPinFor={startDropPinFor} onMatches={setSearchMatches} onFrameMatches={frameMatches} onListOpenChange={setSearchListOpen}
+              experiences={exps.experiences} onSelectExperience={showExperience}
             />
           </div>
         }
@@ -942,15 +1001,17 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onRequestSearchHere={searchHere}
             flyToTarget={flyToTarget}
             searchMatches={searchMatches} frameTarget={frameTarget} viewBounds={bounds}
-            selectedKey={selectedKey}
+            selectedKey={shownKey}
             selectedPlaceInfo={selectedPlaceInfo}
             sheetHeightPx={sheetHeightPx}
             landscape={landscape}
             sidePanelPx={sidePanelPx}
+            experiences={mapExperiences} onSelectExperience={(id) => showExperience(exps.experiences.find((e) => e.id === id))} showFood={exps.show.food}
           />
         ) : (
           <VisitList
-            visits={listRows} query={searchQuery} selectedKey={selectedKey}
+            experiences={exps.experiences} onSelectExperience={showExperience}
+            visits={listRows} query={searchQuery} selectedKey={shownKey}
             onSelect={(v) => {
               // Selecting from the LIST centres the map on it too (owner, 2026-08-19: "centre it
               // in the visible map... applies to selecting from search AND from the list") — the
@@ -982,12 +1043,13 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
               position: "absolute", zIndex: 520, pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6,
               top: 10,
               left: landscape ? "calc(56px + env(safe-area-inset-left, 0px))" : 56,
-              right: landscape ? (sidePanelPx ? sidePanelPx + 10 : "calc(10px + env(safe-area-inset-right, 0px))") : narrow ? 10 : (selected ? 350 : 10) + 190,
+              right: landscape ? (sidePanelPx ? sidePanelPx + 10 : "calc(10px + env(safe-area-inset-right, 0px))") : narrow ? 10 : (cardOpen ? 350 : 10) + 190,
               maxHeight: "calc(100% - 70px)",
             }}
           >
-            <ListsButton lists={lists} selectedId={selectedListId} onSelect={(id) => { setSelectedListId(id); setListMode("members"); setListError(null); setListCollapsed(true); }} onCreate={createAndSelect} style={{ pointerEvents: "auto" }} />
-            {selectedList && !(narrow && !landscape && selected) && (
+            <ListsButton lists={lists} selectedId={selectedListId} onSelect={(id) => { setSelectedListId(id); setListMode("members"); setListError(null); setListCollapsed(true); }} onCreate={createAndSelect} style={{ pointerEvents: "auto" }}
+              show={exps.show} onShow={exps.setShow} experienceCount={exps.experiences.length} />
+            {selectedList && !(narrow && !landscape && cardOpen) && (
               <ListPanel
                 list={selectedList} lists={lists} members={members} pickerRows={pickerRows}
                 mode={listMode} onMode={setListMode} filter={listFilter} onFilter={setListFilter}
@@ -1001,8 +1063,26 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
           </div>
         )}
 
-        {selected && (
+        {openExp && !selected && (
+          <ExperiencePanel
+            key={experienceKey(openExp.id)} exp={openExp} photos={exps.photosFor(openExp.id)} urls={exps.urls}
+            onClose={closeExperience} onStep={stepExperience} canStep={walkRef.current.length > 1}
+            onUpdate={exps.update} onDelete={deleteExperienceById} onSetStatus={(id, status) => exps.update(id, { status })} onMove={startMoveExperience}
+            onAddPhotos={(files) => exps.addPhotos(openExp.id, files)} onUpdatePhoto={exps.updatePhoto} onDeletePhoto={exps.removePhoto} onMakeFirstPhoto={exps.makeFirstPhoto} photoBusy={exps.photoBusy}
+            pending={exps.pending} error={exps.error} notice={expNotice} tucked={searchListOpen}
+            onSheetHeightChange={setSheetHeightPx} onSideWidthChange={setSidePanelPx}
+          />
+        )}
+        {selected?.kind === "newPin" && newPinKind === "experience" && accountActive && (
+          <ExperiencePanel
+            key="new-experience" isNew exp={null} onClose={closePanel} onCreate={createExperience} kindSwitch={newPinSwitch}
+            pending={exps.pending} error={exps.error} tucked={searchListOpen}
+            onSheetHeightChange={setSheetHeightPx} onSideWidthChange={setSidePanelPx}
+          />
+        )}
+        {selected && !(selected.kind === "newPin" && newPinKind === "experience" && accountActive) && (
           <VisitPanel
+            kindSwitch={newPinSwitch}
             key={selected.kind === "place" ? `place:${selected.place.id}` : selected.kind === "manualPin" ? manualPinKey(selected.pin.name, selected.pin.lat, selected.pin.lon) : "new-pin"}
             place={panelPlace}
             pastVisits={visitsForSelected}

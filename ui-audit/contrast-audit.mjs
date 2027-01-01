@@ -167,6 +167,7 @@ const PAIRS = [
   ["--accent-library-text", "--surface-raised", "Library accent text · card", T],
   ["--accent-notes-text", "--surface-raised", "Notes accent text · card", T],
   ["--accent-food-text", "--surface-raised", "Food accent text · card", T],
+  ["--accent-experience-text", "--surface-raised", "Experience accent text · card", T],
   ["--accent-model-text", "--surface-raised", "Model accent text · card", T],
   // Semantic text colors (success/danger/info/warn) — used for colored labels on the
   // themed panels (B354). A hardcoded #15803d/#b3361b/#1d4ed8/#b45309 reads on a light
@@ -188,6 +189,7 @@ const PAIRS = [
   // does carry body text: the selected page row in the rail and every active toolbar toggle.
   ["--on-accent-notes", "--accent-notes", "on-fill · Notes (white on plum)", T],
   ["--on-accent-food", "--accent-food", "on-fill · Food (white on chili red)", T],
+  ["--on-accent-experience", "--accent-experience", "on-fill · Experience (white on violet)", T],
   ["--on-accent-model", "--accent-model", "on-fill · Model (white on blue)", T],
   // B657-5B: the shared Button primary/active variant — on-accent text on the global accent fill.
   ["--on-accent", "--accent", "on-fill · global accent button", T],

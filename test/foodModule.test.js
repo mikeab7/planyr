@@ -1106,7 +1106,7 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
     const list = src("components/VisitList.jsx");
     expect(list).not.toMatch(/useState\(""\)/); // the old local `const [query, setQuery] = useState("")` is gone
     expect(list).not.toMatch(/type="search"/); // no input element left in this file
-    expect(list).toMatch(/function VisitList\(\{ visits, query, onSelect, selectedKey \}\)/);
+    expect(list).toMatch(/function VisitList\(\{ visits, query, onSelect, selectedKey, experiences = null, onSelectExperience \}\)/); // + his experiences (2027-01-01)
   });
 });
 
@@ -1231,7 +1231,8 @@ describe("selected-place highlight — unmistakable pin, tied panel, centred pan
     const app = src("FoodApp.jsx");
     expect(app).toMatch(/const selectedKey = selected\?\.kind === "place" \? `place:\$\{selected\.place\.id\}`/);
     expect(app).toMatch(/: selected\?\.kind === "manualPin" \? manualPinKey\(selected\.pin\.name, selected\.pin\.lat, selected\.pin\.lon\)/); // B1953796: one key incl. lat/lon
-    const matches = [...app.matchAll(/selectedKey=\{selectedKey\}/g)];
+    expect(app).toMatch(/const shownKey = openExp \? experienceKey\(openExp\.id\) : selectedKey;/); // an open EXPERIENCE card is the marked pin (2027-01-01)
+    const matches = [...app.matchAll(/selectedKey=\{shownKey\}/g)];
     expect(matches.length).toBe(2); // <FoodMap> and <VisitList>, both fed the same value
   });
 
