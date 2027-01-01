@@ -1154,9 +1154,10 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
             onAddPhotos={(files) => exps.addPhotos(openExp.id, files)} onUpdatePhoto={exps.updatePhoto} onDeletePhoto={exps.removePhoto} onMakeFirstPhoto={exps.makeFirstPhoto} photoBusy={exps.photoBusy}
             pending={exps.pending} error={exps.error || trips.error} notice={expNotice} tucked={searchListOpen}
             onSheetHeightChange={setSheetHeightPx} onSideWidthChange={setSidePanelPx}
+            tripControlInPeek={!!tripPlan}
             tripControl={(
               <ExperienceTripRow
-                plan={tripPlan} state={openExpTripState} onPlanThis={() => planThisTrip(openExp)}
+                plan={tripPlan} state={openExpTripState} flush={!tripPlan} onPlanThis={() => planThisTrip(openExp)}
                 onMark={() => trips.mark(tripPlan.id, { experience_id: openExp.id })} onUnmark={() => trips.unmark(tripPlan.id, { experience_id: openExp.id })}
                 onHide={() => trips.hide(tripPlan.id, openExp.id)} onShow={() => trips.show(tripPlan.id, openExp.id)}
               />

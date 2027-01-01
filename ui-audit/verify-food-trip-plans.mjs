@@ -238,6 +238,11 @@ async function phone(b, device, theme) {
   row(`${L} PHONE the one-line "Show all" returns them`, (await shown(page)).length === 5);
   await press(page, "food-trip-done", true);
   row(`${L} PHONE Done closes the plan`, await panel.count() === 0 && (await shown(page)).length === 5);
+  // With no plan open the offer to start one waits in the card's body, so the resting card stays small (constraint #92).
+  await tapPin(page, EXP_IDS.zion, true);
+  const offer = await page.locator(T("food-exp-plan-this")).boundingBox();
+  row(`${L} PHONE with no plan open "Plan this trip" is in the card but below the resting peek`, (await tripState(page)) === "none" && offer && offer.y >= vh - 1, JSON.stringify(offer));
+  await press(page, "food-exp-close", true);
   row(`${L} no page errors`, errs.length === 0, errs.join(" | "));
   await ctx.close();
 }

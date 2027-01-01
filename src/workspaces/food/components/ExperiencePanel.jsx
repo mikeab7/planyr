@@ -368,7 +368,7 @@ export default function ExperiencePanel({
   onCreate, onUpdate, onDelete, onSetStatus, onMove,
   onAddPhotos, onUpdatePhoto, onDeletePhoto, onMakeFirstPhoto, photoBusy = false,
   pending = false, error = null, notice = null, kindSwitch = null,
-  onSheetHeightChange, onSideWidthChange, tucked = false, tripControl = null,
+  onSheetHeightChange, onSideWidthChange, tucked = false, tripControl = null, tripControlInPeek = false,
 }) {
   const narrowPhone = useIsMobile();
   const landscape = useLandscapePhone();
@@ -428,7 +428,9 @@ export default function ExperiencePanel({
         <div ref={peekRef}>
           <PhotoStrip exp={exp} photos={photos} urls={urls} onAddPhotos={onAddPhotos} busy={photoBusy} />
           <CardHeader exp={exp} onClose={onClose} onStep={onStep} canStep={canStep && !editing} />
-          {!editing && tripControl}
+          {/* While a plan is open the add / hide buttons must be reachable without pulling the card up; with none open
+              the offer to start one waits in the body so the resting card stays small (constraint #92: not massive). */}
+          {!editing && tripControlInPeek && tripControl}
         </div>
         {notice && <div role="status" data-testid="food-exp-notice" style={{ margin: `${GROUP_STEP - 4}px ${COLUMN_X}px 0`, ...FOOD_TYPE.caption, fontWeight: 700, color: "var(--success-text)" }}>{notice}</div>}
         {alert}
@@ -440,6 +442,7 @@ export default function ExperiencePanel({
           />
         ) : (
           <div style={{ paddingBottom: GROUP_STEP + 4, display: "grid", gap: GROUP_STEP - 2, marginTop: GROUP_STEP }}>
+            {!tripControlInPeek && tripControl}
             {onSetStatus && (
               <div style={{ padding: `0 ${COLUMN_X}px` }}>
                 <SegmentedControl

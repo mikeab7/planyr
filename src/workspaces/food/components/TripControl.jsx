@@ -2,6 +2,7 @@
  *   TripPill            on a RESTAURANT card while a plan is open: "+ Trip" / "✓ On trip" (one tap marks or unmarks it).
  *   ExperienceTripRow   on an EXPERIENCE card, under its name so it shows without pulling the card up:
  *       no plan open        "Plan this trip"       starts a plan named after it and hides the other trip ideas for that plan
+ *                           (in the card BODY, not the resting peek, so the resting card stays small)
  *       plan open           "+ Add to trip" / "✓ On this trip", and "Hide for this plan"
  *       hidden in the plan  "Hidden while you plan <name>" + "Show it"   (reached through search or the List view)
  * Nothing here deletes anything: hiding is per plan and ends when the plan is closed. */
@@ -27,8 +28,8 @@ export function TripPill({ planName, on, onToggle, disabled }) {
   );
 }
 
-export function ExperienceTripRow({ plan, state, onPlanThis, onMark, onUnmark, onHide, onShow, busy = false }) {
-  const box = { padding: `${GROUP_STEP - 6}px ${COLUMN_X}px 0`, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
+export function ExperienceTripRow({ plan, state, onPlanThis, onMark, onUnmark, onHide, onShow, busy = false, flush = false }) {
+  const box = { padding: `${flush ? 0 : GROUP_STEP - 6}px ${COLUMN_X}px 0`, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
   const h = { minHeight: 36 };
   if (!plan) {
     return (
