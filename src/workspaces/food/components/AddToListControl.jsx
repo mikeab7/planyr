@@ -12,7 +12,7 @@ import { noAutofill } from "../lib/noAutofill.js";
 import { dismissKeyboard } from "../../../shared/ui/coarsePointer.js";
 import { chipBox } from "../lib/chipStyle.js";
 import { validateListName } from "../lib/foodLists.js";
-import { Swatch, IOS_NO_ZOOM, PANEL_SHADOW } from "./ListChips.jsx";
+import { Swatch, IOS_NO_ZOOM, PANEL_SHADOW } from "./ListsButton.jsx";
 
 export default function AddToListControl({ lists, onListIds, onToggle, onCreate, disabled, variant = "row" }) {
   const [open, setOpen] = useState(false);

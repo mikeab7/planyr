@@ -5854,7 +5854,7 @@
       "signed-in",
       "Map view"
      ],
-     "source": "src/workspaces/food/components/ListChips.jsx:48"
+     "source": "src/workspaces/food/components/ListsButton.jsx:82"
     },
     {
      "name": "List chip per list (aria-pressed)",
@@ -5866,7 +5866,7 @@
       "signed-in",
       "lists exist"
      ],
-     "source": "src/workspaces/food/components/ListChips.jsx:52"
+     "source": "src/workspaces/food/components/ListsButton.jsx:84"
     },
     {
      "name": "+ New list chip → inline input 'New list label' (Enter creates, Esc cancels)",
@@ -5878,7 +5878,7 @@
      "conditions": [
       "signed-in"
      ],
-     "source": "src/workspaces/food/components/ListChips.jsx:59"
+     "source": "src/workspaces/food/components/ListsButton.jsx:88"
     },
     {
      "name": "List error alert",
@@ -5887,7 +5887,7 @@
      "conditions": [
       "create failed"
      ],
-     "source": "src/workspaces/food/components/ListChips.jsx:73"
+     "source": "src/workspaces/food/components/ListsButton.jsx:110"
     },
     {
      "name": "List panel: name, N place(s) count, Collapse/Expand toggle (aria-expanded)",

@@ -70,7 +70,7 @@ import { manualPinKey } from "../lib/foodStore.js";
 import { colorForRating } from "../lib/ratingColor.js";
 import { RADIUS } from "../../../shared/ui/radius.js";
 import { Button, IconButton, SegmentedControl, SIZE } from "../../../shared/ui/controls.jsx";
-import { FONT_SIZE } from "../../../shared/ui/designTokens.js";
+import { CONTROL_H, FONT_SIZE } from "../../../shared/ui/designTokens.js";
 import {
   FOOD_BASEMAP_CHOICES, SATELLITE_BASEMAP, resolveBasemapChoice, basemapAttribution, ROAD_NAMES_TILES,
 } from "../../../shared/basemaps/basemaps.js";
@@ -171,31 +171,23 @@ const TOUCH_MIN_TAP_RADIUS = 22;
 // that button share one bottom edge instead of sitting 2-3px apart.
 const BOTTOM_STACK_GAP = 14;
 
-// B681520 (×2) — the mobile attribution toggle's own touch target (see the render below for why
-// 44 rather than the old 28): a real circle, not just a hit-test allowance like
-// TOUCH_MIN_TAP_RADIUS above (that one widens invisible canvas hit-testing without changing what's
-// drawn; this button IS the drawn thing, so its box itself is 44x44).
-// NEW-1 (food controls) — the info button is now the shared IconButton at the app's standalone-control
-// size (SIZE.md, 30) like every other floating map control; its 44px touch target comes from the
-// primitive's own `tap-target` hit area, not from a bigger drawn box (a drawn 44 circle was the one
-// control on this screen that matched nothing beside it).
-const ATTRIBUTION_TOGGLE_SIZE = SIZE.md.height;
 // The shared inset of every floating control in the top corners. 10 is the map library's own control margin,
-// so the zoom stack (top-left, map-drawn) and the toggle / info button (top-right, ours) share
+// so the zoom stack (top-left, map-drawn) and the toggle (top-right, ours) share
 // ONE top edge and ONE side inset instead of a 12 beside a 10.
 const FLOAT_INSET = 10;
 const FLOAT_GAP = 8;
 const HELP_CLEARANCE = 14 + SIZE.md.height + FLOAT_GAP;
-// The credit button shares the basemap toggle's top edge (they are one flex row); the credit PANEL it
-// opens drops just below that row — never the bottom edge.
-const ATTRIBUTION_TOGGLE_TOP = FLOAT_INSET;
+// The phone's bottom-right corner is a PAIR (owner, 2026-12-31: "2 buttons at the bottom, information and the question
+// mark"): the map-credit ⓘ sits immediately left of the global help "?", same size, same border, same bottom edge.
+// The "?" is drawn by the app Shell (HelpReportControl), so its inset and its pointer-driven size are mirrored here.
+const CORNER_INSET = 14; // HelpReportControl's FAB_RIGHT
 // ONE look for every floating message on the map (the zoom hint, the cap notice, the loading and
 // imagery-unavailable statuses, the credit panel): the app's own Toast shape (md, solid, raised
 // surface), the control font role, no faded fill. Position is each caller's business.
 const FLOAT_NOTICE_STYLE = {
   background: "var(--surface-raised)", color: "var(--text-secondary)", border: "1px solid var(--border-default)",
   borderRadius: RADIUS.md, padding: "6px 12px", fontSize: FONT_SIZE.control, fontWeight: 600,
-  boxShadow: "0 1px 2px rgba(0,0,0,0.05)", textAlign: "center",
+  boxShadow: "0 1px 2px rgba(0,0,0,0.05)", textAlign: "center", textWrap: "balance",
 };
 
 // Mirrors AppHeader.jsx's `useNarrow` pattern: a reactive `matchMedia` read, no touch/mouse
@@ -240,9 +232,10 @@ function useNarrowViewport() {
 // measurement of why an italic text glyph can never be centred by nudging padding). A dot + a
 // rounded stem, deliberately not a font character — nothing here depends on any font's metrics.
 // MODULE-SCOPE-COMPONENTS: defined here, not inside FoodMap's render body.
-function InfoGlyph({ size = 18 }) {
+function InfoGlyph({ size = 20 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.8" />
       <circle cx="12" cy="7.6" r="1.6" />
       <rect x="10.4" y="10.4" width="3.2" height="7.6" rx="1.6" />
     </svg>
@@ -321,6 +314,13 @@ export default function FoodMap({
   // measured itself, its width is what its CSS will make it.
   const cardEstimate = Math.round(Math.min(SIDE_CARD_MAX, (wrapW || 0) * SIDE_CARD_VW_SHARE));
   const dockPx = landscape ? (sidePanelPx > 0 ? sidePanelPx : 0) : 0;
+  // The ⓘ / "?" corner pair. With the place sheet up the "?" is not drawn, so the ⓘ takes the corner itself and rides the sheet.
+  const cornerSize = coarsePointer ? CONTROL_H.touch : CONTROL_H.lg;
+  const sheetUp = sheetMode && sheetHeightPx > 0;
+  const creditOffset = CORNER_INSET + (sheetUp ? 0 : cornerSize + FLOAT_GAP);
+  const cornerEdge = landscape ? `max(${dockPx}px, env(safe-area-inset-right, 0px))` : "0px";
+  const cornerBottom = sheetUp ? `${sheetHeightPx + CORNER_INSET}px` : `calc(${CORNER_INSET}px + env(safe-area-inset-bottom, 0px))`;
+  const cornerHidden = !!wrapH && stackRoomPx < MIN_STACK_ROOM_PX;
   const sidePanelRef = useRef(0);
   sidePanelRef.current = landscape ? sidePanelPx : 0;
   const cardEstimateRef = useRef(0);
@@ -808,19 +808,17 @@ export default function FoodMap({
           position: "absolute", left: "50%", transform: "translateX(-50%)", zIndex: 500,
           bottom: (narrowViewport ? sheetHeightPx : 0) + BOTTOM_STACK_GAP,
           display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
-          // A phone keeps clear of the global help button in the bottom-right corner (a touch-size FAB
-          // plus its inset and a gap each side, kept symmetric so the stack stays centred) — the long
-          // zoom hint used to run underneath it.
-          maxWidth: narrowViewport ? "calc(100% - 136px)" : "calc(100% - 24px)", pointerEvents: "none",
+          maxWidth: "calc(100% - 24px)", pointerEvents: "none",
           // B2046224 ×3 screenshots: with the sheet dragged near the top, the stack landed on the
-          // basemap toggle / "i" button. Below this much map it steps aside until the sheet comes down.
-          visibility: wrapH && stackRoomPx < MIN_STACK_ROOM_PX ? "hidden" : undefined,
-          // B2046224 ×4 — landscape phone: centred in the part of the map BESIDE the card (clear of the notch and the card),
-          // on the bottom edge (there is no sheet to ride above), never wider than that part less the help button's room.
-          ...(landscape ? {
-            left: `calc((env(safe-area-inset-left, 0px) + 100% - max(${dockPx}px, env(safe-area-inset-right, 0px))) / 2)`,
-            bottom: `calc(${BOTTOM_STACK_GAP}px + env(safe-area-inset-bottom, 0px))`,
-            maxWidth: `calc(100% - max(${dockPx}px, env(safe-area-inset-right, 0px)) - env(safe-area-inset-left, 0px) - 136px)`,
+          // basemap toggle. Below this much map it steps aside until the sheet comes down.
+          // The opened credit panel lies where the messages do, so they also step aside while it is up.
+          visibility: cornerHidden || (narrowViewport && attributionOpen) ? "hidden" : undefined,
+          // A phone: centred in the room LEFT of the ⓘ / "?" pair (and, sideways, clear of the notch and the docked card), on the
+          // pair's own bottom edge, so a message can never run under a button.
+          ...(narrowViewport ? {
+            transform: "none", maxWidth: "none", bottom: cornerBottom,
+            left: `calc(${FLOAT_INSET}px + ${landscape ? "env(safe-area-inset-left, 0px)" : "0px"})`,
+            right: `calc(${creditOffset + cornerSize + FLOAT_GAP}px + ${cornerEdge})`,
           } : null),
         }}
       >
@@ -898,20 +896,8 @@ export default function FoodMap({
       </div>
       {/* The basemap switch is the SAME SegmentedControl as the toolbar's Map | List (one shape, one
           height, one active colour). It sits on the map's shared corner inset (FLOAT_INSET), the same
-          top edge as the map's zoom stack on the opposite corner. On a phone the credit button sits
-          BESIDE it in one flex row (same height, same top by construction) rather than stacked under
-          it — a stack puts two floating controls on different top edges. */}
+          top edge as the map's zoom stack on the opposite corner and the "Lists" button between them. */}
       <div style={{ position: "absolute", top: FLOAT_INSET, right: FLOAT_INSET, zIndex: 500, display: "flex", alignItems: "flex-start", gap: FLOAT_GAP, ...(landscape ? { right: dockPx ? FLOAT_INSET + dockPx : `calc(${FLOAT_INSET}px + env(safe-area-inset-right, 0px))` } : null) }}>
-        {narrowViewport && (
-          <IconButton
-            size={ATTRIBUTION_TOGGLE_SIZE} onClick={() => setAttributionOpen((o) => !o)}
-            aria-expanded={attributionOpen} aria-label="Map data credit" title="Map data credit"
-            data-testid="food-attribution-toggle"
-            style={{ color: "var(--text-secondary)", fontSize: FONT_SIZE.control }}
-          >
-            <InfoGlyph />
-          </IconButton>
-        )}
         <SegmentedControl
           aria-label="Basemap" data-testid="food-basemap-toggle"
           accent="var(--accent-food)" onAccent="var(--on-accent-food)"
@@ -943,24 +929,25 @@ export default function FoodMap({
       )}
       {narrowViewport && (
         <>
-          {/* The icon fix, per the owner's own live measurement of the OLD build: a text "i"
-              rendered italic reads off-centre on BOTH axes by construction — an italic lowercase
-              "i" leans its ink right of its own advance width (so centring the glyph BOX doesn't
-              centre what the eye sees), and flex-centring centres the LINE BOX, which reserves
-              descender space a no-descender glyph like "i" never uses (so the ink sits high).
-              Neither is fixable by nudging padding — both are properties of the character, not
-              the button. Fix: a plain inline SVG (InfoGlyph, above) whose ink is centred in its
-              own viewBox on both axes — nothing here depends on any font's metrics, so centring
-              the SVG element centres what actually gets seen. Also brought up to the 44x44
-              minimum touch target this module already adopted elsewhere (B668193's
-              TOUCH_MIN_TAP_RADIUS) — the old 28x28 box was below it. */}
-          {attributionOpen && (
+          {/* The glyph is an inline SVG centred in its own viewBox, never a text "i" (a font's "i" sits off-centre on both axes). */}
+          <IconButton
+            size={cornerSize} onClick={() => setAttributionOpen((o) => !o)}
+            aria-expanded={attributionOpen} aria-label="Map data credit" title="Map data credit"
+            data-testid="food-attribution-toggle"
+            style={{
+              position: "absolute", zIndex: 500, right: `calc(${creditOffset}px + ${cornerEdge})`, bottom: cornerBottom,
+              border: "1px solid var(--border-strong)", boxShadow: "none", fontSize: FONT_SIZE.control, visibility: cornerHidden ? "hidden" : undefined,
+            }}
+          >
+            <InfoGlyph />
+          </IconButton>
+          {attributionOpen && !cornerHidden && (
             <div
               data-testid="food-attribution-panel" role="note"
               style={{
                 ...FLOAT_NOTICE_STYLE,
-                position: "absolute", top: ATTRIBUTION_TOGGLE_TOP + ATTRIBUTION_TOGGLE_SIZE + FLOAT_GAP, right: FLOAT_INSET + dockPx, zIndex: 500,
-                maxWidth: `calc(100% - ${2 * FLOAT_INSET + dockPx}px)`, fontWeight: 500, lineHeight: 1.5, textAlign: "left",
+                position: "absolute", bottom: `calc(${cornerBottom} + ${cornerSize + FLOAT_GAP}px)`, right: `calc(${CORNER_INSET}px + ${cornerEdge})`, zIndex: 501,
+                maxWidth: `calc(100% - ${2 * CORNER_INSET}px - ${cornerEdge})`, fontWeight: 500, lineHeight: 1.5, textAlign: "left",
               }}
               dangerouslySetInnerHTML={{ __html: basemapAttribution(resolveBasemapChoice(basemap)) }}
             />

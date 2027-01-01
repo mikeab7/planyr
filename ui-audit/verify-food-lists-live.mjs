@@ -6,6 +6,7 @@
  * The served build (/version.json) is read in the SAME call as the final assertions. */
 import { openSignedIn } from "./lib/signedInSession.mjs";
 import { assertMeasurable } from "./lib/tabTiming.mjs";
+import { openListsMenu } from "./lib/foodListsKit.mjs";
 
 const BASE = (process.argv.find((a, i) => i > 1 && a.startsWith("http")) || "https://planyr.io").replace(/\/$/, "");
 let failed = 0;
@@ -86,11 +87,13 @@ try {
 
   }
   // 1. create the list
+  await openListsMenu(page);
   await page.locator(T("food-list-new")).click();
   await page.locator(T("food-list-new-input")).fill("Lunch @ Work");
   await page.keyboard.press("Enter");
   snap = await until((x) => x.lists.length >= 1);
   await page.waitForSelector(T("food-list-panel"), { timeout: 60000 }).catch(() => {});
+  await openListsMenu(page);
   row("1 create 'Lunch @ Work' → chip selected, row saved on the real table", snap.lists.length === 1 && snap.lists[0].name === "Lunch @ Work" && (await page.locator(T("food-list-panel")).count()) === 1, JSON.stringify({ lists: snap.lists.map((l) => l.name), panel: await page.locator(T("food-list-panel")).count(), chips: await page.locator(T("food-list-chip")).count() }));
 
   if (WITH_PLACES) {
@@ -135,15 +138,18 @@ try {
 
   } else {
     // lists-only: make the second list through the chip strip so step 6 can run
+    await openListsMenu(page);
     await page.locator(T("food-list-new")).click();
     await page.locator(T("food-list-new-input")).fill("Dinner After Work");
     await page.keyboard.press("Enter");
     await settle(1800);
+    await openListsMenu(page);
     await page.locator(T("food-list-chip")).first().click();
     await settle(400);
     row("3 PARKED (backend): place-card \"Add to a list\" / place on both lists needs a place from search", true, "second list made from the chip strip instead");
   }
   // 4. remove one, rename, recolour; reload persists
+  await openListsMenu(page);
   await page.locator(T("food-list-chip")).first().click();
   await settle(400);
   await page.locator(T("food-list-toggle")).click();
@@ -164,11 +170,13 @@ try {
   snap = await snapshot();
   const lunch = snap.lists.find((l) => l.name === "Lunch at Work");
   row("4 remove + rename + recolour all persisted after a cache-busting reload", !!lunch && lunch.color.toLowerCase() === "#7a4fd6" && snap.items.filter((i) => i.list_id === lunch.id).length === (WITH_PLACES ? 2 : 0), JSON.stringify(lunch && { name: lunch.name, color: lunch.color }));
+  await openListsMenu(page);
   const chips = await page.locator(T("food-list-chip")).allInnerTexts();
   row("4b both chips are back after reload", chips.length === 2, JSON.stringify(chips));
 
   if (WITH_PLACES) {
   // 5. a want place on a list then gets a visit: flag clears, membership stays
+  await openListsMenu(page);
   await page.locator(T("food-list-chip")).first().click();
   await settle(400);
   const fadiRow = page.locator(T("food-list-row"), { hasText: /fadi/i }).first();
@@ -191,6 +199,7 @@ try {
   }
   // 6. delete Dinner (not selected) → places/visits/wishlist intact
   const visitsBefore = snap.visits.filter((v) => mine.visits.has(v.id)).length, wishNow = snap.wish.filter((w) => mine.wish.has(w.id)).length;
+  await openListsMenu(page);
   await page.locator(T("food-list-chip"), { hasText: "Dinner After Work" }).click();
   await settle(400);
   if ((await page.locator(T("food-list-toggle")).innerText()) === "Manage") await page.locator(T("food-list-toggle")).click();
@@ -202,14 +211,16 @@ try {
   row("6b the list and ITS rows went; visits and the wishlist are untouched", !snap.lists.some((l) => l.name === "Dinner After Work") && snap.visits.filter((v) => mine.visits.has(v.id)).length === visitsBefore && snap.wish.filter((w) => mine.wish.has(w.id)).length === wishNow && snap.items.every((i) => i.list_id === lunch.id));
 
   // 7. apostrophe name + an empty list selected
+  await openListsMenu(page);
   await page.locator(T("food-list-new")).click();
   await page.locator(T("food-list-new-input")).fill("Fadi's & Little Jimmy's");
   await page.keyboard.press("Enter");
   snap = await until((x) => x.lists.some((l) => l.name === "Fadi's & Little Jimmy's"));
-  await page.waitForSelector(`${T("food-list-chip")}[aria-pressed="true"]`, { timeout: 60000 }).catch(() => {});
+  await page.waitForSelector(`${T("food-lists-button")}[aria-label^="Lists, showing"]`, { timeout: 60000 }).catch(() => {});
   await settle(2500);
   row("7a a list name with apostrophes saves", snap.lists.some((l) => l.name === "Fadi's & Little Jimmy's"));
   row("7b a list with zero members: nothing emphasised and the card says so", (await emphasis()).length === 0 && (await page.locator(T("food-list-empty")).count()) > 0);
+  await openListsMenu(page);
   await page.locator(T("food-list-new")).click();
   await page.locator(T("food-list-new-input")).fill("lunch AT work");
   await page.keyboard.press("Enter");

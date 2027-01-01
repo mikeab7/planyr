@@ -962,26 +962,30 @@ describe("SearchBox — whole-snapshot name search, his places first, one contro
     expect(textBlock).toMatch(/dangerouslySetInnerHTML/); // same trusted attribution HTML, not a collapsed affordance
   });
 
-  it("B681520 (×2) — mobile keeps a collapsed circular toggle, top-right under the basemap toggle — never the bottom edge — with a real 44x44 touch target and a centred SVG glyph, not an italic text 'i'", () => {
+  it("2026-12-31 (owner: \"2 buttons at the bottom, information and the question mark\") — a phone's credit button is the left half of the bottom-right corner pair, never in the top row", () => {
     const map = src("components/FoodMap.jsx");
-    expect(map).toMatch(/data-testid="food-attribution-toggle"/);
-    const attrBtn = map.slice(map.indexOf('data-testid="food-attribution-toggle"') - 1400, map.indexOf('data-testid="food-attribution-toggle"') + 900);
-    expect(attrBtn).toMatch(/narrowViewport/); // gated to mobile, never rendered on desktop too
-    // In the SAME flex row as the basemap toggle (one top edge by construction) — never the bottom.
-    expect(attrBtn).toMatch(/top: FLOAT_INSET, right: FLOAT_INSET/);
-    expect(map.indexOf('data-testid="food-attribution-toggle"')).toBeLessThan(map.indexOf('aria-label="Basemap"'));
-    // NEW-1 (food controls) — a standalone control is the shared IconButton (md, SIZE.md height), NOT
-    // a drawn circle; its 44x44 touch target is the primitive's own tap-target hit area.
+    const at = map.indexOf('data-testid="food-attribution-toggle"');
+    expect(at).toBeGreaterThan(map.indexOf('aria-label="Basemap"')); // out of the basemap switch's row
+    const attrBtn = map.slice(at - 500, at + 600);
+    expect(attrBtn).toMatch(/narrowViewport/); // phone only; desktop shows the full credit line
     expect(attrBtn).toMatch(/<IconButton/);
-    expect(attrBtn).toMatch(/size=\{ATTRIBUTION_TOGGLE_SIZE\}/);
-    expect(attrBtn).not.toMatch(/borderRadius: "50%"/); // never a circle
+    expect(attrBtn).toMatch(/size=\{cornerSize\}/);
     expect(attrBtn).toMatch(/onClick=\{\(\) => setAttributionOpen\(\(o\) => !o\)\}/);
+    expect(attrBtn).toMatch(/bottom: cornerBottom/);
     expect(attrBtn).toMatch(/<InfoGlyph/); // a centred SVG glyph, never a text character
-    expect(attrBtn).not.toMatch(/fontStyle:\s*"italic"/);
-    expect(attrBtn).not.toMatch(/>\s*i\s*</); // the old literal text "i" glyph is gone
-    // The size/position constants themselves: 44x44 (the module's own touch-target minimum,
-    // TOUCH_MIN_TAP_RADIUS=22 diameter-equivalent), not the old sub-minimum 28.
-    expect(map).toMatch(/const ATTRIBUTION_TOGGLE_SIZE = SIZE\.md\.height;/);
+    // Same size rule and same corner inset as the help "?" it sits beside (HelpReportControl).
+    expect(map).toMatch(/const cornerSize = coarsePointer \? CONTROL_H\.touch : CONTROL_H\.lg;/);
+    const help = readFileSync(join(process.cwd(), "src/app/HelpReportControl.jsx"), "utf8");
+    expect(help).toMatch(/const fabSize = coarsePointer \? CONTROL_H\.touch : CONTROL_H\.lg;/);
+    expect(+map.match(/const CORNER_INSET = (\d+);/)[1]).toBe(+help.match(/const FAB_RIGHT = (\d+);/)[1]);
+  });
+
+  it("2026-12-31 (owner: \"make it 1 and just say lists\") — one Lists button on the map's top row, no chip strip", () => {
+    const btn = src("components/ListsButton.jsx");
+    expect(btn).toMatch(/<AnchoredMenu/);
+    expect(btn).not.toMatch(/<ToggleChip/);
+    expect(btn).toMatch(/\n\s+Lists <span aria-hidden="true">▾<\/span>/); // always the word "Lists", never the picked list's name
+    expect(src("FoodApp.jsx")).not.toMatch(/ListChips/);
   });
 
   it("B681520 (×2) — InfoGlyph is a plain SVG whose ink is centred in its own viewBox on both axes, not a font character", () => {
