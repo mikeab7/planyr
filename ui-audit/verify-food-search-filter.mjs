@@ -18,6 +18,7 @@ import { chromium, webkit, devices } from "playwright";
 import { assertMeasurable } from "./lib/tabTiming.mjs";
 import { makeFixture, installFixture, FIXTURE_UID } from "./lib/foodFixture.mjs";
 import { fakeTilePng, parseTileUrl } from "./lib/fakeTile.mjs";
+import { openListsMenu } from "./lib/foodListsKit.mjs";
 
 const BASE = process.argv.find((a, i) => i > 1 && a.startsWith("http")) || "http://localhost:4180";
 const SHOTS = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
@@ -116,6 +117,7 @@ async function session(browser, label, ctxOpts, phone) {
   row(A("CLEAR deleting the text brings every pin back"), back(p), p.join(", "));
   if (phone) await box.evaluate((e) => e.blur());
 
+  await openListsMenu(page);
   await page.getByText("Katy Quick").first().click(); await page.waitForTimeout(400);
   await press(box); await box.fill("the capital grill"); p = await until(isCG);
   row(A("LIST a selected list does not hide matches"), isCG(p), p.join(", "));
