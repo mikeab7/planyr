@@ -109,9 +109,11 @@ function pointInRectEl(px, py, el) {
 // neighbour? Samples a few points just OUTSIDE the edge and tests whether any land
 // inside a paved rectangle. True ⇒ the edge meets pavement (opening / seam) ⇒ no
 // curb. False ⇒ it meets non-paving (dirt, landscape, a dead-end) ⇒ curb it.
+/* a road drawn on a centre line (`pts`) is not a rectangle: its w × h is only its bounding box, which took a lot's whole curb away because a road passed diagonally nearby.
+ * Where such a road opens into the lot the curb is cut at its mouth instead (roadNetBuild `mouths`). */
 export function edgeAbutsPaving(A, axis, sign, neighbors, eps = 1.5) {
   const paved = (neighbors || []).filter(
-    (b) => b && b.id !== A.id && !b.points && PAVED_NEIGHBOR_TYPES.includes(b.type),
+    (b) => b && b.id !== A.id && !b.points && !b.pts && PAVED_NEIGHBOR_TYPES.includes(b.type),
   );
   if (!paved.length) return false;
   const pts = [];

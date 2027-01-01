@@ -11,7 +11,6 @@
  * Pure: world feet in / out. */
 import { pointInRing } from "./ringMath.js";
 
-const BEHIND_FT = 400;   // a per-tangent stripe cut runs from its tangent point right on past the junction (the stripe has no business beyond its own return)
 const WELD_REACH_FT = 1.5; // two road ends this close are the same point
 const MARGIN_FT = 4;     // lateral overshoot of a cut past the strip (the clipper difference only needs it to cover the strip's width)
 const unit = (v) => { const L = Math.hypot(v.x, v.y) || 1; return { x: v.x / L, y: v.y / L }; };
@@ -24,30 +23,14 @@ function bar(from, u, len, half) {
   return [c(0, half), c(len, half), c(len, -half), c(0, -half)];
 }
 
-/** The regions each road's decoration must NOT paint, from the tee and drive junctions: `{ all, side }`, each a Map<roadId, ring[]>.
- *  `all` is every cut (side-road end cuts + the through road's full-width throat cut) — what band fills and texture honour.
- *  `side` is only the SIDE road's own stripe cuts — one half-width bar per return, each ending exactly at ITS tangent point — what its face-of-curb stripes honour (a through
- *  road's FAR curb stripe runs on across the mouth). */
+/** The regions each road's decoration must NOT paint, from the tee and drive junctions: `{ all }`, a Map<roadId, ring[]> of every cut (side-road end cuts + the
+ *  through road's full-width throat cut) — what band fills, lane lines and texture honour. */
 export function junctionMouthCuts({ teeJunctions = [], driveJunctions = [], weldJunctions = [], halfOf = () => 0, byId }) {
-  const cuts = new Map(), side = new Map();
+  const cuts = new Map();
   const add = (id, ring) => {
     if (!byId.has(id)) return;
     if (!cuts.has(id)) cuts.set(id, []);
     cuts.get(id).push(ring);
-  };
-  const addSide = (id, ring) => { if (!byId.has(id)) return; if (!side.has(id)) side.set(id, []); side.get(id).push(ring); };
-  /* NEW-1 (B1783376 ×3) — where each of the side road's two face-of-curb stripes ends: AT ITS OWN return's tangent point, not at the farther of the two. The single
-   * full-width cut above (still right for the band fills) ends BOTH stripes at the farther tangent, which on an oblique junction leaves the near side's straight
-   * stripe stopping up to a return-radius short of its own tangent — a gap the near return's arc stripe cannot bridge. One half-width bar per tangent, from that tangent's
-   * along-position on past the junction, on the side of the road the tangent is on. (A tangent may lie BEHIND the junction point — an acute,
-   * oblique approach: the near return meets the edge on the pad side of it — which is why the bar runs on rather than stopping at the junction.) */
-  const addTangentCuts = (id, P, u, tangents, reach) => {
-    const n = { x: -u.y, y: u.x };
-    for (const tan of tangents) {
-      const rel = { x: tan.x - P.x, y: tan.y - P.y }, a = dot(rel, u), lat = dot(rel, n) >= 0 ? reach : -reach;
-      const c = (al, la) => ({ x: P.x + u.x * al + n.x * la, y: P.y + u.y * al + n.y * la });
-      addSide(id, [c(-BEHIND_FT, 0), c(a, 0), c(a, lat), c(-BEHIND_FT, lat)]);
-    }
   };
   for (const tj of teeJunctions) {
     const g = tj.geom || {};
@@ -65,7 +48,6 @@ export function junctionMouthCuts({ teeJunctions = [], driveJunctions = [], weld
        * that stored end, or the last piece of centre line is left lying in the through road's lanes. */
       const ends = byId.get(tj.sideId).pts || [], back = 2 + (ends.length ? Math.min(...[ends[0], ends[ends.length - 1]].map((p) => Math.hypot(p.x - tj.T.x, p.y - tj.T.y))) : 0);
       add(tj.sideId, bar({ x: tj.T.x - g.sideU.x * back, y: tj.T.y - g.sideU.y * back }, g.sideU, cut + back, (g.halfS || 0) + MARGIN_FT));
-      addTangentCuts(tj.sideId, tj.T, g.sideU, (g.gaps || []).filter((gap) => gap.a === 2 || gap.b === 2).map((gap) => (gap.a === 2 ? gap.tanA : gap.tanB)), (g.halfS || 0) + MARGIN_FT);
     }
     // THROUGH road: the whole width across the throat span
     const [t1, t2] = g.throughTangents || [];
@@ -86,7 +68,6 @@ export function junctionMouthCuts({ teeJunctions = [], driveJunctions = [], weld
     let cut = 0;
     for (const tan of (dj.geom && dj.geom.sideTangents) || []) cut = Math.max(cut, dot({ x: tan.x - dj.junctionPt.x, y: tan.y - dj.junctionPt.y }, dj.sideU));
     add(dj.sideId, bar({ x: dj.junctionPt.x - dj.sideU.x * 2, y: dj.junctionPt.y - dj.sideU.y * 2 }, dj.sideU, cut + 2, (dj.halfS || 0) + MARGIN_FT));
-    addTangentCuts(dj.sideId, dj.junctionPt, dj.sideU, (dj.geom && dj.geom.sideTangents) || [], (dj.halfS || 0) + MARGIN_FT);
   }
   /* 2026-12-22 — THREE OR MORE road ends meeting at one point are an intersection too: each arm's decoration ends where it reaches the paving of the arms
    * crossing it, so no lane line runs on into another's. (Two ends meeting is one road going on, and its lines run through.) */
@@ -109,7 +90,7 @@ export function junctionMouthCuts({ teeJunctions = [], driveJunctions = [], weld
       if (cut > 0) add(a.id, bar({ x: wj.P.x - a.u.x * 2, y: wj.P.y - a.u.y * 2 }, a.u, cut + 2, a.half + MARGIN_FT));
     }
   }
-  return { all: cuts, side };
+  return { all: cuts };
 }
 
 /** The distance from `p` to the nearest edge of any of `rings`. */
@@ -125,41 +106,6 @@ export function distToRings(p, rings) {
     }
   }
   return best;
-}
-
-/** A curb-return stripe belongs a curb-width inside the pavement's OUTLINE. Where it does not — a return that another junction's pavement overlaps leaves its arc in
- *  the interior of the merged surface, and the straight lengthening at each end (it overlaps the stripe the clip left) leaves a CURVING road's pavement altogether
- *  (measured on a real plan: 1.5–3.5 ft off the outline) — it is a line through the interior, the very thing this pass removes. Keep only the runs of `line` that
- *  stay within `cw + tol` of `rings`, sampled every `step` ft. Returns an array of polylines (possibly none). */
-export function stripeRunsNearOutline(line, rings, cw, tol = 0.6, step = 0.5) {
-  if (!Array.isArray(line) || line.length < 2 || !rings || !rings.length) return Array.isArray(line) && line.length >= 2 ? [line] : [];
-  const lim = cw + tol, runs = [];
-  let cur = [], allOk = true;
-  const push = (p, ok) => {
-    if (ok) cur.push(p);
-    else { allOk = false; if (cur.length >= 2) runs.push(cur); cur = []; }
-  };
-  for (let i = 0; i + 1 < line.length; i++) {
-    const a = line[i], b = line[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(L / step));
-    for (let k = i === 0 ? 0 : 1; k <= n; k++) {
-      const p = k === 0 ? a : k === n ? b : { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n };
-      push(p, distToRings(p, rings) <= lim);
-    }
-  }
-  /* A stripe that stays near the outline the whole way comes back AS IT WAS (same vertices), not resampled: the vertices are what the caller joined to the
-   * straight stripe either side, and resampling would only add points along chords. */
-  if (allOk) return [line];
-  if (cur.length >= 2) runs.push(cur);
-  return runs;
-}
-
-/** The runs of an open polyline that lie OUTSIDE every one of `rings`, cut at the EXACT crossing points (float arithmetic — no clipper grid, so the cut point is
- *  on the ring's edge to ~1e-12 ft and the cut never tilts a short chord). A run keeps the polyline's own vertices between its cuts. Pure: world feet in / out. */
-export function trimPolylineOutsideRings(line, rings) {
-  if (!Array.isArray(line) || line.length < 2) return [];
-  const cut = (rings || []).filter((r) => Array.isArray(r) && r.length >= 3);
-  if (!cut.length) return [line];
-  return polylineRuns(line, cut, (p) => !inAnyRing(p, cut));
 }
 
 /** The shortest piece of a lane line worth painting (ft): a scrap between two openings reads as a stray tick, not a lane line. */
@@ -179,8 +125,6 @@ export function laneRunsInDomain(line, domain) {
   return value;
 }
 const laneRunCache = new WeakMap();
-
-const inAnyRing = (p, rings) => rings.some((r) => pointInRing(p, r));
 
 /** Cut `line` at its exact crossings with `cut` and keep the pieces whose midpoint passes `keep`. */
 function polylineRuns(line, cut, keep) {
@@ -210,27 +154,6 @@ function polylineRuns(line, cut, keep) {
   end();
   return runs;
 }
-
-/** Bring one END of a stripe piece onto the exact point `pt` — the tangent point of a curb return — by trimming what overshoots it or lengthening what stops short
- *  of it, ALONG the piece's own last segment. `atStart` says which end. Returns a new polyline, or null when `pt` is not on that end's line (within `collTol` ft
- *  across) or the piece would have to be lengthened more than `maxExtend` ft: a stripe that does not run straight into the tangent is left exactly as it is. */
-export function snapPieceEnd(piece, atStart, pt, collTol = 0.15, maxExtend = 8) {
-  if (!Array.isArray(piece) || piece.length < 2) return null;
-  const pts = (atStart ? piece.slice().reverse() : piece.slice()).map((p) => ({ x: p.x, y: p.y }));
-  while (pts.length >= 2) {
-    const a = pts[pts.length - 2], b = pts[pts.length - 1], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
-    if (L2 < 1e-12) { pts.pop(); continue; }
-    const L = Math.sqrt(L2), t = ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / L2, across = Math.abs((pt.x - a.x) * dy - (pt.y - a.y) * dx) / L;
-    if (across > collTol) return null;
-    if (t < 0) { pts.pop(); continue; }                     // `pt` is behind this segment — the piece overshoots it by more than one segment
-    if (t > 1 && (t - 1) * L > maxExtend) return null;
-    pts[pts.length - 1] = { x: pt.x, y: pt.y };
-    if (pts.length < 2 || Math.hypot(pts[pts.length - 1].x - pts[pts.length - 2].x, pts[pts.length - 1].y - pts[pts.length - 2].y) < 1e-9) return null;
-    return atStart ? pts.reverse() : pts;
-  }
-  return null;
-}
-
 
 /** Split the dissolved pavement's OUTLINE (`edge`: open polylines, a closed ring has its first point repeated) by the road that OWNS each piece, so a road's curbs can be
  *  stroked in that road's own style: a segment belongs to the road whose STRIP ring it lies on (within `tol` ft), and a curb-return arc — which lies on no strip —

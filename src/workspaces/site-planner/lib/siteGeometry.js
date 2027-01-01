@@ -17,9 +17,10 @@ export { STALL_FIT_EPS };
 import { classDefaultRadius, classReturnRadius, roadClassOf } from "./roadClasses.js";
 import { roadCenterline } from "./roadGeometry.js";
 import { trimPolylineEnds, roundaboutNodes, roundaboutGeometry, roundaboutDiameterFor, legTrimFor, roundaboutArea } from "./roundabout.js";
-import { bufferPolyline, offsetPolyline, offsetPolylineMiterLimit } from "./metesAndBounds.js";
+import { bufferPolyline, offsetPolyline } from "./metesAndBounds.js";
 import { roadSurfaceRing } from "./roadNetwork.js";
-import { roadTapersOf, taperedStripRing, taperedOffset } from "./roadTaper.js";
+import { entryEnds, entryStripRing } from "./driveEntryShape.js";
+import { roadTapersOf, taperedStripRing } from "./roadTaper.js";
 import { imperviousCorrectionWidths } from "./roadCrossSection.js";
 import { ringArea } from "./ringMath.js";
 import { islandSpec, islandSlotSet } from "./parkingIslands.js";
@@ -286,7 +287,11 @@ export const roadDefaultRadius = (el, settings) => classDefaultRadius(roadClassO
  * road — the "the pavement math knows about it" half of the owner's condition. An undefined trim is
  * the byte-identical old behaviour, so a plan with no roundabout is untouched. */
 export const roadDenseCenterline = (el, settings, sharpAt, trim) => {
-  const dense = roadCenterline(el.pts, el.vtx, { defaultRadius: roadDefaultRadius(el, settings), sharpAt });
+  /* constraint #91 — an end that enters a car lot is re-aimed square to it (lib/driveEntry.js, derived, delivered on the same `trim` as the taper): the line runs through the
+     entry's own points, whose junction nodes are renumbered (`idx` = each point's stored index, -1 = none). */
+  const en = trim && trim.entry;
+  const sharp = en && sharpAt && sharpAt.size ? new Set(en.idx.flatMap((k, i) => (k >= 0 && sharpAt.has(k) ? [i] : []))) : sharpAt;
+  const dense = roadCenterline(en ? en.pts : el.pts, en ? en.vtx : el.vtx, { defaultRadius: roadDefaultRadius(el, settings), sharpAt: sharp });
   return trim && (trim.start > 0 || trim.end > 0) ? trimPolylineEnds(dense, trim.start || 0, trim.end || 0) : dense;
 };
 // The pavement+curb OUTER ring (closed polygon) — total width = travelW + a curb each side.
@@ -299,146 +304,10 @@ export const roadStripRing = (el, settings, sharpAt, trim) => {
   const width = Math.max(0, (+el.travelW || 0) + 2 * roadCurbWidth(el));
   /* NEW-1 (2026-11-10) — an end that meets a road of a different width narrows (or widens) into it: `trim.taper` is the derived
      plan (lib/roadTaper.js, delivered by `roundaboutsForSite` like the roundabout shortening). A road with none is byte-identical. */
-  const tapered = trim && trim.taper ? taperedStripRing(dense, width, trim.taper) : null;
-  return tapered || roadSurfaceRing(dense, width) || bufferPolyline(dense, width) || [];
+  const plain = (line, taper) => (taper ? taperedStripRing(line, width, taper) : null) || roadSurfaceRing(line, width) || bufferPolyline(line, width) || [];
+  const shaped = trim && trim.entry ? entryEnds(dense, trim.entry, Math.max(0, (+el.travelW || 0) / 2), roadCurbWidth(el)) : null;   // constraint #91 — the end(s) that enter a car lot
+  return (shaped && entryStripRing(shaped, (body) => plain(body, trim.taper))) || plain(dense, trim && trim.taper);
 };
-// The two inner curb lines = the centerline offset by ±travelW/2 (face-of-curb edges).
-// B1612608 — offsetPolylineMiterLimit (a true mitered join with a limit that bevels past it),
-// not the old offsetPolyline, so the curb stroke tracks the (now-correct) pavement edge through a
-// sharp turn instead of spiking past it.
-export const roadCurbLines = (el, settings, sharpAt, trim) => {
-  const dense = roadDenseCenterline(el, settings, sharpAt, trim);
-  const hw = Math.max(0, (+el.travelW || 0) / 2);
-  const tp = trim && trim.taper;     // NEW-1 — the face-of-curb lines narrow with the pavement (lib/roadTaper.js)
-  const side = (sign) => (tp && taperedOffset(dense, tp, hw, sign, "travelHalf")) || offsetPolylineMiterLimit(dense, sign * hw);
-  return [side(1), side(-1)].filter(Boolean);
-};
-
-/* NEW-1 — a road ending at a drive junction (a paving/parking pad edge) left its inner
- * face-of-curb stripe (roadCurbLines, above) clipped dead at the fillet's own tangent point: the
- * straight body carried its curb detail, the curb-return fillet carried none, so the two painted
- * as visibly different treatments of what PR 1763 already proved is one continuous dissolved
- * surface — a seam of DECORATION, not of geometry (the dissolved fill/outline was already correct).
- * A real curb face continues around the return, so these continue the SAME line: inset the
- * junction's own already-tessellated fillet arc (untouched — this consumes teeGeometry's `returns`,
- * never re-derives the curve) toward its own center by the road's curb width, the same offset
- * `roadCurbLines` above already applies to the straight segment. Paint-only; roadGeometry.js's
- * tessellation and roadNetwork.js's ring cleanup are untouched.
- *
- * `insetArcTowardCenter` reuses `offsetPolyline`, the same generic polyline-offset primitive every
- * other road decoration in this file already applies to a centerline (ROW lines, lane markings).
- * `offsetPolyline` doesn't know or care which of its two directions faces the arc's center
- * (teeGeometry doesn't expose one), so this picks whichever of the two candidate offsets is
- * SHORTER — a circular arc offset toward its own center always has less total length than the same
- * arc offset away from it, at any radius or sweep, so this needs no knowledge of the arc's own
- * winding direction. */
-function polylineLenFt(pts) {
-  let L = 0;
-  for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-  return L;
-}
-export function insetArcTowardCenter(arc, dist) {
-  if (!Array.isArray(arc) || arc.length < 2 || !(dist > 0)) return null;
-  const a = offsetPolyline(arc, dist), b = offsetPolyline(arc, -dist);
-  if (!a || a.length < 2) return (b && b.length >= 2) ? b : null;
-  if (!b || b.length < 2) return a;
-  return polylineLenFt(a) <= polylineLenFt(b) ? a : b;
-}
-/* NEW-1 (B1783376 ×3) — THE FACE-OF-CURB LINE AROUND A CURB RETURN, built so it can be JOINED to the straight stripe either side of it.
- *
- * The first cut inset the junction's own tessellated arc and lengthened it 3 ft (drive) / 6.5 ft (tee) along the arc's LAST CHORD to "overlap" the straight
- * stripe. That chord tilts half a tessellation step (3°) off the straight edge's heading, so the overlap lay on a slightly different line from the stripe it
- * was meant to continue — the jog the owner kept seeing at the tangent — and the pad-face end of a drive's arc was not trimmed at all, so one curb-width of it
- * ran on INTO the pad (the tick). Both ends are now EXACT instead:
- *   • `returnArcStripe` re-derives the return as the TRUE circle it is (rayFillet builds every return from a centre + radius; the three-point circumcircle
- *     recovers it to ~1e-12) and tessellates the stripe at `RETURN_STRIPE_STEP_DEG`, so its end chords sit within half of that — under a degree — of the
- *     straight edges' own headings. It starts EXACTLY on the straight stripe's line, at the tangent point's own along-position (the radial offset at a tangent
- *     point is perpendicular to the straight edge, so the inset point is the straight stripe's own point).
- *   • both exported builders return each arc ORIENTED side-road end first (`line[0]` = the point on the side road's straight stripe), far end last (the
- *     through road's stripe for a tee, the pad face for a drive — roadNetBuild trims that against the pad, and joins the ends, see its stripe pass).
- * A non-circular arc (never produced today) falls back to the chord offset, unrefined. */
-export const RETURN_STRIPE_STEP_DEG = 1.5;
-function circleThrough(a, b, c) {
-  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
-  if (Math.abs(d) < 1e-9) return null;
-  const a2 = a.x * a.x + a.y * a.y, b2 = b.x * b.x + b.y * b.y, c2 = c.x * c.x + c.y * c.y;
-  const x = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d;
-  const y = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
-  return { x, y, r: Math.hypot(a.x - x, a.y - y) };
-}
-export function returnArcStripe(arc, corner, cw, stepDeg = RETURN_STRIPE_STEP_DEG) {
-  if (!Array.isArray(arc) || arc.length < 2 || !(cw > 0) || !corner) return null;
-  const circle = arc.length >= 3 ? circleThrough(arc[0], arc[Math.floor(arc.length / 2)], arc[arc.length - 1]) : null;
-  const fits = circle && circle.r > 1e-6 && arc.every((p) => Math.abs(Math.hypot(p.x - circle.x, p.y - circle.y) - circle.r) <= 0.01 + circle.r * 1e-4);
-  if (!fits) return insetArcTowardCorner(arc, corner, cw);
-  // the pavement side of a return is the corner's side; the corner of a fillet is always OUTSIDE its circle
-  const rs = Math.hypot(corner.x - circle.x, corner.y - circle.y) > circle.r ? circle.r + cw : circle.r - cw;
-  if (!(rs > 1e-6)) return insetArcTowardCorner(arc, corner, cw);
-  const ang = (p) => Math.atan2(p.y - circle.y, p.x - circle.x);
-  let sweep = 0;
-  for (let i = 1; i < arc.length; i++) {
-    let d = ang(arc[i]) - ang(arc[i - 1]);
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    sweep += d;
-  }
-  const a0 = ang(arc[0]);
-  const n = Math.max(2, Math.ceil((Math.abs(sweep) * 180) / Math.PI / stepDeg));
-  const out = [];
-  for (let k = 0; k <= n; k++) { const a = a0 + (sweep * k) / n; out.push({ x: circle.x + rs * Math.cos(a), y: circle.y + rs * Math.sin(a) }); }
-  return out;
-}
-/* Every curb-return stripe for a road's drive junctions, each ORIENTED side-road end first (`line[0]` is the point on the side road's own straight stripe). One
- * call site (roadNetBuild's stripe pass); pure, so it is driven and asserted directly in a unit test. */
-export function driveJunctionCurbStripes(driveJunctionsForRoad, curbWidth) {
-  const out = [];
-  for (const dj of driveJunctionsForRoad || []) {
-    const sideTans = (dj.geom && dj.geom.sideTangents) || [];
-    const returns = (dj.geom && dj.geom.returns) || [];
-    const corners = (dj.geom && dj.geom.corners) || [];
-    for (let k = 0; k < returns.length; k++) {
-      // the face-of-curb stripe sits INSIDE the pavement. On a curb RETURN the arc's centre is out in the grass, so "toward the centre" (the shorter offset) put it a
-      // curb-width OUTSIDE the pavement; the corner (where the two straight edges would meet) is on the PAVEMENT side of the arc, so offset toward it.
-      const inset = corners[k] ? returnArcStripe(returns[k], corners[k], curbWidth) : insetArcTowardCenter(returns[k], curbWidth);
-      if (!inset || inset.length < 2) continue;
-      const st = sideTans[k];
-      const first = inset[0], last = inset[inset.length - 1];
-      const flip = st && Math.hypot(last.x - st.x, last.y - st.y) < Math.hypot(first.x - st.x, first.y - st.y);
-      out.push(flip ? inset.slice().reverse() : inset);
-    }
-  }
-  return out;
-}
-/* The curb return's inset toward the PAVEMENT: whichever of the two ±`dist` offsets of `arc` has its middle point
- * nearer `corner` (the point where the two straight curb lines the fillet joins would meet — always on the pavement
- * side of a return, whatever the winding). Chord offset — the fallback when an arc is not a circle. */
-export function insetArcTowardCorner(arc, corner, dist) {
-  if (!Array.isArray(arc) || arc.length < 2 || !(dist > 0) || !corner) return null;
-  const a = offsetPolyline(arc, dist), b = offsetPolyline(arc, -dist);
-  const ok = (l) => Array.isArray(l) && l.length >= 2;
-  if (!ok(a)) return ok(b) ? b : null;
-  if (!ok(b)) return a;
-  const mid = (l) => l[Math.floor(l.length / 2)];
-  const da = Math.hypot(mid(a).x - corner.x, mid(a).y - corner.y), db = Math.hypot(mid(b).x - corner.x, mid(b).y - corner.y);
-  return da <= db ? a : b;
-}
-/* The same for a road-to-ROAD tee. `nodeJunction`'s corners next to the SIDE arm (`gaps` whose `a` or `b` is arm 2) each get a return; the side road's
- * face-of-curb stripe and the through road's near stripe each end at their own tangent point, and this arc joins the two — oriented side-road end first. */
-export function teeJunctionCurbStripes(teeJunctionsForSide, curbWidth) {
-  const out = [];
-  for (const tj of teeJunctionsForSide || []) {
-    for (const g of (tj.geom && tj.geom.gaps) || []) {
-      if (!(g.a === 2 || g.b === 2) || !(g.R > 0) || !Array.isArray(g.arc) || g.arc.length < 2) continue;
-      const inset = returnArcStripe(g.arc, g.corner, curbWidth);
-      if (!inset || inset.length < 2) continue;
-      const sideTan = g.a === 2 ? g.tanA : g.tanB;
-      const first = inset[0], last = inset[inset.length - 1];
-      const flip = Math.hypot(last.x - sideTan.x, last.y - sideTan.y) < Math.hypot(first.x - sideTan.x, first.y - sideTan.y);
-      out.push(flip ? inset.slice().reverse() : inset);
-    }
-  }
-  return out;
-}
 // Plan-view paved area (sf) of a centerline road = its generated strip polygon area
 // (replaces the old w×h — the curbs are included, matching the B70 three-way contract).
 // NEW-5 — plus the CIRCULATORY ROADWAY of any roundabout this road owns (`extraSf`), which is the

@@ -74,9 +74,9 @@ async function drawObliqueDriveInto(page, box, target) {
 }
 
 test.describe("road → paving-pad / truck-court junction, OBLIQUE approach — curb-return fillet renders as ONE clean region", () => {
-  for (const { label, kind, target } of [
+  for (const { label, kind, target, wedges = 2 } of [
     { label: "truck court, ~45° approach", kind: "Paving", target: { startX: 260, endX: 620 } },
-    { label: "parking field, shallower ~30° approach", kind: "Parking", target: { startX: 380, endX: 600 } },
+    { label: "parking field, shallower ~30° approach", kind: "Parking", wedges: 0, target: { startX: 380, endX: 600 } },
   ]) {
     test(`${label}: the driveway + its curb returns dissolve into one connected, simple pavement region`, async ({ page }) => {
       await startBlank(page);
@@ -86,7 +86,7 @@ test.describe("road → paving-pad / truck-court junction, OBLIQUE approach — 
 
       await expect.poll(async () => (await roadNetwork(page))?.drives.length ?? 0).toBe(1);
       const net = await roadNetwork(page);
-      expect(net.drives[0].wedges, "both curb-return wedges were computed").toBe(2);
+      expect(net.drives[0].wedges, "both curb-return wedges were computed (none beside a row of stalls: the curbs run on into its islands, constraint #91)").toBe(wedges);
 
       // The core regression check: ONE dissolved region (not a stranded wedge island), and it must
       // be a simple polygon — the exact properties the pre-fix code violated at an oblique angle.

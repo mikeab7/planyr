@@ -10,16 +10,16 @@
  * use its own (the weight / colour mismatch).
  *
  * THE PROPERTIES (junctionLineworkProbe), asked of the app's own geometry through `window.__plannerRoadNet()` and of the rendered pixels:
- *   1. a drive's face-of-curb is ONE polyline per side — straight run + arc, joined;
- *   2. its heading is continuous at the tangent (< 1°) and nowhere kinks;
- *   3. the arc's pad end lies on the pad face (≤ 0.1 ft) and no stripe point is inside the pad;
- *   4. the drive's outline path and its stripes share stroke colour / width / opacity — even when the drive is narrower than, or styled differently from, the road it joins;
+ *   1. each side of a drive is ONE curb line, straight run and curve together, drawn once (constraint #91);
+ *   2. it never kinks where the curve begins or ends;
+ *   3. it ends on the lot's edge and no part of it is inside the lot;
+ *   4. a drive's outline is in its own style, even when it is narrower than, or styled differently from, the road it joins;
  *   5. in a real screenshot, no run darker than both fills lies along the pad face between the tangents (parking pad AND paving pad, light AND dark, rotated, oblique, polygon).
  * Seeded (not drawn), WRONG-CASE: oblique, rotated, polygon-pad, designed-cross-section and mixed-style drives are the cases a tidy perpendicular fixture cannot see. */
 import { test, expect } from "@playwright/test";
 import { armPlannerHooks } from "./helpers.js";
 import { decodePng } from "../ui-audit/lib/pngDiff.mjs";
-import { stripesPerRoad, joinTurns, maxTurn, padFaceCheck, mouthDarkness, stripeLinesOf } from "../ui-audit/lib/junctionLineworkProbe.mjs";
+import { cornerCurb, doubledCurb, padFaceCheck, mouthDarkness } from "../ui-audit/lib/junctionLineworkProbe.mjs";
 
 const CG = { type: "curbGutter", w: 2 };
 const BANDS = [CG, { type: "travel", w: 10 }, { type: "median", w: 10 }, { type: "travel", w: 10 }, CG, { type: "sidewalk", w: 5 }];
@@ -28,7 +28,8 @@ const road = (id, pts, o = {}) => ({
   cx: pts[0].x, cy: pts[0].y, w: 10, h: 10, rot: 0, ...o,
 });
 const P = (x, y) => ({ x, y });
-const PAD = (o = {}) => ({ id: "PAD", type: "parking", z: 0, cx: 0, cy: 100, w: 400, h: 200, rot: 0, ...o });
+// a paved pad: a road entering a car LOT rounds no corner beside a row of stalls (constraint #91, e2e/road-enters-car-lot.spec.js)
+const PAD = (o = {}) => ({ id: "PAD", type: "paving", z: 0, cx: 0, cy: 100, w: 400, h: 200, rot: 0, ...o });
 const rad = (d) => (d * Math.PI) / 180;
 // a pad rotated about its centre, and a road that meets the middle of its top face along the face's outward normal
 const rotatedScene = (deg) => {
@@ -38,16 +39,16 @@ const rotatedScene = (deg) => {
 };
 
 const DRIVE_SCENES = [
-  { name: "perpendicular drive into a parking pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)])] },
-  { name: "oblique drive (35°) into a parking pad", els: () => [PAD(), road("S", [P(-172, -235), P(0, 10)])] },
+  { name: "perpendicular drive into a pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)])] },
+  { name: "oblique drive (35°) into a pad", els: () => [PAD(), road("S", [P(-172, -235), P(0, 10)])] },
   { name: "drive into a pad rotated 20°", els: () => rotatedScene(20) },
   { name: "drive into a PAVING pad", els: () => [PAD({ type: "paving" }), road("S", [P(0, -300), P(0, 10)])] },
   // the owner's "pad and drive should read as ONE paved surface": a pad that shares the drive's fill leaves nothing but ink to show where they meet — and a paving pad's
   // derived curb band was drawing exactly that (a 0.6 px stroke along the face, measured ≈ −10 luminance against both fills on the untouched build)
   { name: "drive into a paving pad that shares the drive's fill", els: () => [PAD({ type: "paving", fill: "#9eabb7" }), road("S", [P(0, -300), P(0, 10)])] },
   { name: "drive into a POLYGON pad", els: () => [{ id: "PAD", type: "paving", z: 0, points: [P(-200, 0), P(200, 0), P(200, 200), P(-200, 200)] }, road("S", [P(0, -300), P(0, 10)])] },
-  { name: "designed cross-section drive into a parking pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 34, xsection: { bands: BANDS } })] },
-  { name: "narrow drive (24 ft) into a parking pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 24 })] },
+  { name: "designed cross-section drive into a pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 34, xsection: { bands: BANDS } })] },
+  { name: "narrow drive (24 ft) into a pad", els: () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 24 })] },
 ];
 
 test.use({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 2 });
@@ -93,31 +94,18 @@ test.describe("NEW-1 — a drive entering a pad has ONE continuous curb line per
     test(sc.name, async ({ page }) => {
       const net = await open(page, sc.els());
       const drive = net.drives[0];
-      // 1. one stripe polyline per side
-      expect(stripesPerRoad(net, "S"), "a drive's face-of-curb is one polyline per side (straight run + arc), not a stripe plus a separate arc stripe").toBe(2);
-      // 2. heading continuous at the tangent, and no kink anywhere on the stripe
-      const turns = joinTurns(net, drive);
-      for (const t of turns) {
-        expect(t.turn, `return ${t.k}: the straight stripe and the arc are not joined at the tangent point`).not.toBeNull();
-        expect(t.turn, `return ${t.k}: the stripe's heading jumps at the tangent`).toBeLessThan(1);
-      }
-      expect(maxTurn(net, "S"), "a stripe vertex turns more than one tessellation step").toBeLessThan(2);
+      // 1 + 2. one smooth line around each return, and no second line beside it
+      for (const c of cornerCurb(net, drive)) { expect(c.lines, `return ${c.k}: one continuous curb line`).toBe(1); expect(c.turn, `return ${c.k}: the curb kinks`).toBeLessThan(9); }
+      expect(doubledCurb(net), "a second line runs beside a curb").toBe(0);
       // 3. the arc ends ON the pad face and never enters the pad
       const pf = padFaceCheck(net, drive);
       expect(pf.noPad).toBeFalsy();
-      expect(pf.ends.length, "each return's stripe has a pad-face end").toBe(2);
-      for (const e of pf.ends) expect(e, "a stripe ends off the pad face").toBeLessThan(0.1);
-      expect(pf.deepest, "a stripe runs on into the pad (the tick)").toBeLessThan(0.05);
-      // 4. the drive's outline and its stripes are one style
-      const styles = await page.evaluate(() => {
-        const edge = document.querySelector('[data-testid="road-network-edge"][data-edge-road="S"]');
-        const stripes = [...document.querySelectorAll('[data-road-deco="S"] polyline')];
-        const read = (n) => ({ stroke: n.getAttribute("stroke"), width: n.getAttribute("stroke-width"), opacity: n.getAttribute("stroke-opacity") });
-        return { edge: edge ? read(edge) : null, stripes: stripes.map(read) };
-      });
-      expect(styles.edge, "the drive's outline path carries its owner").toBeTruthy();
-      expect(styles.stripes.length).toBeGreaterThan(0);
-      for (const s of styles.stripes) expect(s, "the outline and the face-of-curb stripe differ in weight / colour").toEqual(styles.edge);
+      expect(pf.ends.length, "each side has an end at the lot").toBe(2);
+      for (const e of pf.ends) expect(e, "a curb ends off the lot's own 6 in curb").toBeLessThan(0.53);
+      expect(pf.deepest, "a curb runs on into the pad (the tick)").toBeLessThan(0.05);
+      // 4. the drive's outline carries its owner, and there is no other curb line in the picture
+      expect(await page.locator('[data-testid="road-network-edge"][data-edge-road="S"]').count(), "the drive's outline path carries its owner").toBe(1);
+      expect(await page.locator('[data-road-deco="S"] polyline').count(), "the old second line").toBe(0);
     });
     test(`${sc.name} — in pixels, nothing is stroked across the drive mouth`, async ({ page }) => {
       const net = await open(page, sc.els());
@@ -151,12 +139,10 @@ test.describe("NEW-1 — a drive entering a pad has ONE continuous curb line per
     const res = await page.evaluate(() => {
       const read = (n) => ({ stroke: n.getAttribute("stroke"), width: n.getAttribute("stroke-width"), opacity: n.getAttribute("stroke-opacity") });
       const edgeOf = (id) => document.querySelector(`[data-testid="road-network-edge"][data-edge-road="${id}"]`);
-      return ["S", "T"].map((id) => ({ id, edge: edgeOf(id) ? read(edgeOf(id)) : null, stripes: [...document.querySelectorAll(`[data-road-deco="${id}"] polyline`)].map(read) }));
+      return ["S", "T"].map((id) => ({ id, edge: edgeOf(id) ? read(edgeOf(id)) : null }));
     });
     for (const r of res) {
       expect(r.edge, `road ${r.id}: its own outline path exists`).toBeTruthy();
-      expect(r.stripes.length).toBeGreaterThan(0);
-      for (const s of r.stripes) expect(s, `road ${r.id}: outline vs face-of-curb stripe`).toEqual(r.edge);
     }
     expect(res[0].edge.stroke, "the drive is not outlined in the trunk's red").not.toBe(res[1].edge.stroke);
     // ... and in pixels: the drive's straight edge, mid-run, is not the trunk's red
@@ -168,19 +154,15 @@ test.describe("NEW-1 — a drive entering a pad has ONE continuous curb line per
     expect(redness, "the drive's own edge is drawn in the trunk's red").toBeLessThan(40);
   });
 
-  test("a plain tee: the side road's face-of-curb is one polyline per side, ending exactly where the through road's stripe begins", async ({ page }) => {
+  test("a plain tee: one smooth curb each side, from the side road onto the through road, drawn once", async ({ page }) => {
     const net = await open(page, [road("G", [P(-300, 0), P(0, 0), P(300, 0)]), road("S", [P(0, -250), P(0, 0)])], "tees");
-    expect(stripesPerRoad(net, "S"), "one polyline per side").toBe(2);
-    expect(maxTurn(net, "S")).toBeLessThan(2);
-    const through = stripeLinesOf(net, "G");
-    for (const l of stripeLinesOf(net, "S")) {
-      const end = l[l.length - 1];
-      expect(through.some((t) => [t[0], t[t.length - 1]].some((e) => Math.hypot(e.x - end.x, e.y - end.y) < 1e-3)), `the arc ends at (${end.x.toFixed(2)}, ${end.y.toFixed(2)}) with no through-road stripe beginning there`).toBe(true);
-    }
+    const tee = { sideTangents: [P(-17.5, -41.5), P(17.5, -41.5)], throughTangents: [P(-41.5, -17.5), P(41.5, -17.5)] };   // 24 ft returns, 34 ft roads with 6 in curbs
+    for (const c of cornerCurb(net, tee)) { expect(c.lines).toBe(1); expect(c.turn).toBeLessThan(9); }
+    expect(doubledCurb(net)).toBe(0);
   });
 
   test("PDF/PNG parity — the export clone carries the band-outline cuts counter-rotated with the pad", async ({ page }) => {
-    await open(page, rotatedScene(20));
+    await open(page, rotatedScene(20).map((e) => (e.id === "PAD" ? { ...e, type: "parking" } : e)));
     const res = await page.evaluate(() => {
       const live = document.querySelector('[data-testid="planner-canvas"]');
       const clone = live.cloneNode(true);

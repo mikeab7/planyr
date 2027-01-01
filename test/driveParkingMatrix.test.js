@@ -8,7 +8,7 @@
  * Run it on `main` first: `MATRIX_REPORT=1 npx vitest run test/driveParkingMatrix.test.js` prints every failing cell.
  */
 import { describe, it, expect } from "vitest";
-import { makeField, makeRoad, measure, SETTINGS, stallCells, netOf } from "./helpers/driveMatrix.js";
+import { makeField, makeRoad, measure, SETTINGS, stallCells, netOf, cellOverlap, fieldWorld } from "./helpers/driveMatrix.js";
 
 const AISLE_Y = (SETTINGS.stallDepth + SETTINGS.aisle / 2);           // local y of the first aisle's centreline (30)
 const ROTS = [0, 90, 270, 23];
@@ -45,6 +45,7 @@ const CASES = [
   ["no stored driveTee (geometric detection)", {}, { face: "left", along: AISLE_Y, stored: false }, {}],
 ];
 
+const fieldWorldOf = (f) => { const W = fieldWorld(f); return (p) => W(p.x, p.y); };
 const report = [];
 const CELLS = [];
 for (const [name, fo, ro, mo] of CASES) {
@@ -61,11 +62,15 @@ describe("road → parking approach matrix (real pipeline)", () => {
     const m = await measure([field, road], { expectWedges: c.mo.expectWedges === undefined ? 2 : c.mo.expectWedges, entryFace: c.ro.face });
     const fails = [...m.fails];
     if (c.mo.rowSide && m.facts.cellsUnderDrive > 0) {
-      const { net } = await netOf([field, road]);
+      const { net, inp } = await netOf([field, road]);
       const clip = net.stallClips.get(field.id);
       if (!clip) fails.push(`${m.facts.cellsUnderDrive} stall(s) painted inside the drive (no stall clip for the field)`);
       else {
-        const left = m.facts.hit.filter((k) => !clip.set.has(k));
+        // a road that is re-aimed at the lot (constraint #91) no longer covers the stalls its stored line ran over: what counts is the opening it really gets
+        const en = inp.roundabouts.trims.get(road.id)?.entry, open = [en?.s, en?.e].map((x) => x?.inside?.open).find(Boolean);
+        const under = open ? stallCells(field).filter((q) => q.band === +m.facts.hit[0].split(":")[0] && cellOverlap(q.ring, open.map(fieldWorldOf(field))) > 0.2).map((q) => `${q.band}:${q.k}`) : m.facts.hit;
+        if (open && !under.length) fails.push("the opening takes no stall at all");
+        const left = under.filter((k) => !clip.set.has(k));
         if (left.length) fails.push(`${left.length} stall(s) still inside the drive after the clip: ${left.join(",")}`);
         const all = new Set(stallCells(field, SETTINGS).map((c2) => `${c2.band}:${c2.k}`));
         if ([...clip.set].some((k) => !all.has(k))) fails.push("the clip names a stall that does not exist");

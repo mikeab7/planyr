@@ -73,11 +73,11 @@ test.describe("road → parking field, the real tools", () => {
     await expect.poll(async () => (await roadNetwork(page))?.drives.length ?? 0).toBe(1);
     const net = await roadNetwork(page);
     expect(net.drives[0].kind).toBe("parking");
-    expect(net.drives[0].wedges).toBe(2);
+    expect(net.drives[0].wedges).toBe(0);                         // constraint #91: its curbs run on into the two islands beside it
     const clip = await clipOf(page, field.id);
     expect(clip).toBeTruthy();
-    expect(clip.removed.length).toBeGreaterThanOrEqual(3);
-    expect(clip.removed.length).toBeLessThanOrEqual(4);
+    expect(clip.removed.length).toBeGreaterThanOrEqual(4);        // the aisle's width, and an island each side
+    expect(clip.removed.length).toBeLessThanOrEqual(6);
     expect(clip.removed.every((k) => k.startsWith("0:"))).toBe(true);   // only the row the drive crosses
     expect(clip.count).toBe(clip.base - clip.removed.length);
     // the band outlines are RUNS now (each an interrupted-outline group): the crossed row is two pieces, one each side of the gap, plus the far row

@@ -55,6 +55,23 @@ const segsTouch = (a, b, c, d) => {
   if (Math.min(distToSegment(a, c, d), distToSegment(b, c, d), distToSegment(c, a, b), distToSegment(d, a, b)) < 0.05) return true;
   return cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
 };
+/** THE EDGE A ROAD LANDS ON: the straight side of the lot's drawn outline (`rings`, own feet) at point `p`, its whole run → { a, b, u, out, len, s } with `out` pointing off the
+ *  lot and `s` = how far along from `a`; null when none is near. The outline is a clipper's: a side comes in many pieces, some doubling back over each other, so the side
+ *  is the line of the longest piece at `p` and every piece lying on it that joins up. */
+export function edgeAt(rings, p, reach = 1.5) {
+  const segs = (rings || []).flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]])).filter(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y) > 0.01);
+  const d = segs.map(([a, b]) => distToSegment(p, a, b)), near = Math.min(...d); if (!(near <= reach)) return null;
+  const long = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y), [a0, b0] = segs.filter((_, i) => d[i] <= near + EDGE_FLAT_FT).reduce((m, q) => (long(q) > long(m) ? q : m));
+  const L0 = long([a0, b0]), u = { x: (b0.x - a0.x) / L0, y: (b0.y - a0.y) / L0 }, n = { x: u.y, y: -u.x };
+  const on = (q) => (q.x - a0.x) * u.x + (q.y - a0.y) * u.y, off = (q) => Math.abs((q.x - a0.x) * n.x + (q.y - a0.y) * n.y);
+  const runs = segs.filter(([a, b]) => off(a) <= EDGE_FLAT_FT && off(b) <= EDGE_FLAT_FT).map(([a, b]) => [Math.min(on(a), on(b)), Math.max(on(a), on(b))]);
+  let lo = 0, hi = L0;
+  for (let more = true; more;) { more = false; for (const [x, y] of runs) if (x <= hi + EDGE_FLAT_FT && y >= lo - EDGE_FLAT_FT && (x < lo - 1e-9 || y > hi + 1e-9)) { lo = Math.min(lo, x); hi = Math.max(hi, y); more = true; } }
+  const at = (t, k = 0) => ({ x: a0.x + u.x * t + n.x * k, y: a0.y + u.y * t + n.y * k }), inLot = (q) => rings.reduce((c, r) => c !== pointInRing(q, r), false), m = (lo + hi) / 2, sg = inLot(at(m, 1)) ? -1 : 1;
+  return { a: at(lo), b: at(hi), u, out: { x: n.x * sg, y: n.y * sg }, len: hi - lo, s: Math.max(0, Math.min(hi - lo, on(p) - lo)) };
+}
+const EDGE_FLAT_FT = 0.35;
+
 /** can this outline be a lot? (its edges never cross or touch, no point sits on its neighbour, and there is some ground in it) */
 export function shapeOk(pts) {
   const n = pts ? pts.length : 0;

@@ -2,9 +2,8 @@
  * and an outline whose weight / colour matches the stripes it sits beside.
  *
  * Pure half (the browser half is e2e/road-junction-linework.spec.js, which asks the app's own geometry through `__plannerRoadNet` and reads rendered pixels):
- *   • `trimPolylineOutsideRings` / `snapPieceEnd` — the exact (float, not clipper-grid) trim and the join-to-the-tangent primitives;
- *   • `roadNetSteps` — the real stripe pass: a drive's face-of-curb is one polyline per side, its heading is continuous at the tangent, its pad end is ON the pad face and
- *     nothing is inside the pad; a tee's side stripe ends exactly where the through road's begins; swept over the owner's real plans too;
+ *   • `roadNetSteps` — the curb is the finished pavement's own edge, drawn once (constraint #91): at a drive and at a tee ONE line runs from the straight edge round the
+ *     curve and on, nowhere kinking; no second line beside it; a drive's curbs end on the lot's edge and nothing is inside the lot; swept over the owner's real plans too;
  *   • `rectOutlineCutSegments` / `rectBandOutlineCutPolylines` — the field's own ink is cut by the mouth's two tangent points EXACTLY, at every rotation (the clipper was
  *     ill-conditioned there: a few thousandths of a foot moved the cut by feet, and a stall row's outline was left drawing a stub of the face across the mouth);
  *   • `splitEdgeByOwner` — a cluster's outline is stroked per OWNING road.
@@ -12,11 +11,13 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { roadNetInputs, roadNetSteps, driveSteps } from "../src/workspaces/site-planner/lib/roadNetBuild.js";
+import { roadDenseCenterline } from "../src/workspaces/site-planner/lib/siteGeometry.js";
+import { rectFrame } from "../src/workspaces/site-planner/lib/parkingApproach.js";
 import { migrateRoads } from "../src/workspaces/site-planner/lib/siteModel.js";
 import { rectEdges } from "../src/workspaces/site-planner/lib/roadGeometry.js";
 import { rectOutlineCutSegments, rectBandOutlineCutPolylines, polygonOutlineCutSegments, curbBandPieces } from "../src/workspaces/site-planner/lib/roadNetwork.js";
-import { trimPolylineOutsideRings, snapPieceEnd, splitEdgeByOwner, stripeRunsNearOutline } from "../src/workspaces/site-planner/lib/roadDeco.js";
-import { stripesPerRoad, joinTurns, maxTurn, padFaceCheck, stripeLinesOf, turnDeg } from "../ui-audit/lib/junctionLineworkProbe.mjs";
+import { splitEdgeByOwner } from "../src/workspaces/site-planner/lib/roadDeco.js";
+import { cornerCurb, doubledCurb, padFaceCheck, turnDeg } from "../ui-audit/lib/junctionLineworkProbe.mjs";
 
 const P = (x, y) => ({ x, y });
 const road = (id, pts, o = {}) => ({ id, type: "road", z: 1, pts, vtx: pts.map(() => ({})), travelW: 34, curb: 0.5, roadClass: "local", ...o });
@@ -35,104 +36,69 @@ async function netOf(els, settings = {}) {
   return {
     inp, n,
     net: {
-      stripes: [...n.stripes].map(([id, lines]) => ({ id, lines })),
-      pads: inp.driveJunctions.map((d) => { const T = els.find((e) => e.id === d.targetId); return T ? { targetId: T.id, ring: padRing(T) } : null; }).filter(Boolean),
+      curbs: n.regions.map((r) => ({ ids: r.ids, lines: r.edge })),
+      pads: inp.driveJunctions.map((d) => { const T = els.find((e) => e.id === d.targetId); const cut = T && n.parkTrims.get(T.id); return T ? { targetId: T.id, ring: cut ? cut.lot[0].map(rectFrame(T).toWorld) : padRing(T) } : null; }).filter(Boolean),
       drives: inp.driveJunctions.map((d) => ({ sideId: d.sideId, targetId: d.targetId, sideTangents: d.geom.sideTangents, throughTangents: d.geom.throughTangents, R: d.geom.R })),
     },
   };
 }
 
-describe("trimPolylineOutsideRings — an exact trim", () => {
-  const sq = [P(0, 0), P(10, 0), P(10, 10), P(0, 10)];
-  it("cuts a polyline at the ring's edge to float precision, keeping its own vertices", () => {
-    const [run] = trimPolylineOutsideRings([P(-5, 5), P(5, 5), P(20, 5)], [sq]);
-    expect(run).toEqual([P(-5, 5), P(0, 5)]);
-  });
-  it("splits a polyline that dips through the ring into two runs; a polyline inside is dropped; no rings = untouched", () => {
-    const runs = trimPolylineOutsideRings([P(-5, 5), P(15, 5)], [sq]);
-    expect(runs).toEqual([[P(-5, 5), P(0, 5)], [P(10, 5), P(15, 5)]]);
-    expect(trimPolylineOutsideRings([P(2, 2), P(8, 8)], [sq])).toEqual([]);
-    const line = [P(0, 0), P(1, 1)];
-    expect(trimPolylineOutsideRings(line, [])).toEqual([line]);
-    expect(trimPolylineOutsideRings(null, [sq])).toEqual([]);
-  });
-});
+/** the sharpest turn a curb may take, read at half-foot steps: a couple of the return's own steps (≤ 2.5° each) and a little arithmetic. A jog, notch or hook is tens of degrees. */
+const SMOOTH = 9;
+const smoothCorners = (net, junction, label = "") => { for (const c of cornerCurb(net, junction)) { expect(c.lines, `${label}: one continuous line around return ${c.k}`).toBe(1); expect(c.turn, `${label}: return ${c.k} kinks`).toBeLessThan(SMOOTH); } };
 
-describe("snapPieceEnd — bring a stripe's end onto the tangent point", () => {
-  const piece = [P(0, 0), P(0, 50), P(0, 100)];
-  it("trims an overshoot, lengthens an undershoot, at either end", () => {
-    expect(snapPieceEnd(piece, false, P(0, 90))).toEqual([P(0, 0), P(0, 50), P(0, 90)]);
-    expect(snapPieceEnd(piece, false, P(0, 104))).toEqual([P(0, 0), P(0, 50), P(0, 104)]);
-    expect(snapPieceEnd(piece, true, P(0, 10))).toEqual([P(0, 10), P(0, 50), P(0, 100)]);
-    expect(snapPieceEnd(piece, false, P(0, 20))).toEqual([P(0, 0), P(0, 20)]);   // overshoots by more than one segment
-  });
-  it("refuses a point that is off the end's line, too far to lengthen to, or a degenerate piece", () => {
-    expect(snapPieceEnd(piece, false, P(1, 90))).toBeNull();
-    expect(snapPieceEnd(piece, false, P(0, 120))).toBeNull();
-    expect(snapPieceEnd([P(0, 0)], false, P(0, 1))).toBeNull();
-  });
-});
-
-describe("stripeRunsNearOutline — a stripe that stays near the outline comes back with its own vertices", () => {
-  it("returns the very same line when nothing is trimmed (no resampling — the vertices are what was joined)", () => {
-    const sq = [P(0, 0), P(100, 0), P(100, 100), P(0, 100)], line = [P(10, 0.5), P(20, 0.5), P(60, 0.5)];
-    const runs = stripeRunsNearOutline(line, [sq], 0.5);
-    expect(runs.length).toBe(1);
-    expect(runs[0]).toBe(line);
-  });
-});
-
-describe("a drive's face-of-curb: one polyline per side, joined, ending on the pad face", () => {
+describe("a drive's curbs: one line per side, smooth, ending on the pad's edge", () => {
+  // a PAVED pad: a car lot's entrance rounds no corner beside a row of stalls (constraint #91) and has its own sweep in test/driveEntry.test.js
+  const LOT = (o = {}) => PAD({ type: "paving", ...o }), turned = (deg) => rotated(deg).map((e) => (e.id === "PAD" ? { ...e, type: "paving" } : e));
   const SCENES = {
-    "perpendicular": () => [PAD(), road("S", [P(0, -300), P(0, 10)])],
-    "oblique 35°": () => [PAD(), road("S", [P(-172, -235), P(0, 10)])],
-    "oblique 60°": () => [PAD(), road("S", [P(-260, -150), P(0, 10)])],
-    "pad rotated 20°": () => rotated(20),
-    "pad rotated 135°": () => rotated(135),
-    "paving pad": () => [PAD({ type: "paving" }), road("S", [P(0, -300), P(0, 10)])],
+    "perpendicular": () => [LOT(), road("S", [P(0, -300), P(0, 10)])],
+    "oblique 35°": () => [LOT(), road("S", [P(-172, -235), P(0, 10)])],
+    "oblique 60°": () => [LOT(), road("S", [P(-260, -150), P(0, 10)])],
+    "pad rotated 20°": () => turned(20),
+    "pad rotated 135°": () => turned(135),
+    "bigger pad": () => [LOT({ w: 600 }), road("S", [P(0, -300), P(0, 10)])],
     "polygon pad": () => [{ id: "PAD", type: "paving", z: 0, points: [P(-200, 0), P(200, 0), P(200, 200), P(-200, 200)] }, road("S", [P(0, -300), P(0, 10)])],
-    "narrow 24 ft drive": () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 24 })],
-    "wide 48 ft drive": () => [PAD(), road("S", [P(0, -300), P(0, 10)], { travelW: 48 })],
+    "narrow 24 ft drive": () => [LOT(), road("S", [P(0, -300), P(0, 10)], { travelW: 24 })],
+    "wide 48 ft drive": () => [LOT(), road("S", [P(0, -300), P(0, 10)], { travelW: 48 })],
   };
   for (const [name, mk] of Object.entries(SCENES)) {
     it(name, async () => {
       const { net } = await netOf(mk());
       const drive = net.drives[0];
       expect(drive.R, "a real curb return").toBeGreaterThan(0);
-      expect(stripesPerRoad(net, "S"), "one polyline per side").toBe(2);
-      for (const t of joinTurns(net, drive)) { expect(t.turn, "straight run and arc are joined at the tangent").not.toBeNull(); expect(t.turn).toBeLessThan(1); }
-      expect(maxTurn(net, "S")).toBeLessThan(2);
+      smoothCorners(net, drive, name);
+      expect(doubledCurb(net), "a second line runs beside a curb").toBe(0);
+      expect(net.curbs.flatMap((c) => c.lines).length, "one line per side of the road, or one line right round its far end").toBe(1);
       const pf = padFaceCheck(net, drive);
       expect(pf.ends.length).toBe(2);
-      for (const e of pf.ends) expect(e).toBeLessThan(0.1);
+      for (const e of pf.ends) expect(e).toBeLessThan(0.3);        // the middle of the lot's own 6 in curb
       expect(pf.deepest).toBeLessThan(0.05);
     });
   }
-  it("the stripes of the OLD build could not pass this: its arc stripe was lengthened 3 ft along the last chord (a 3° jog) and ran a curb-width into the pad", async () => {
-    const { net } = await netOf([PAD(), road("S", [P(0, -300), P(0, 10)])]);
-    // the new arc is a true circle tessellated at ≤ 1.5°: its first chord is within 0.75° of the straight edge's heading
-    const l = stripeLinesOf(net, "S")[0], i = l.findIndex((p) => Math.abs(Math.hypot(p.x - net.drives[0].sideTangents[0].x, p.y - net.drives[0].sideTangents[0].y) - 0.5) < 1e-3 || Math.abs(Math.hypot(p.x - net.drives[0].sideTangents[1].x, p.y - net.drives[0].sideTangents[1].y) - 0.5) < 1e-3);
-    expect(i).toBeGreaterThan(0);
-    expect(turnDeg(l[i - 1], l[i], l[i + 1])).toBeLessThan(0.8);
-  });
 });
 
-describe("a tee's face-of-curb: the side stripe + arc is one polyline per side, ending exactly where the through road's stripe begins", () => {
-  const tee = (extra = {}) => [road("G", [P(-300, 0), P(0, 0), P(300, 0)], extra), road("S", [P(0, -250), P(0, 0)])];
-  it("perpendicular", async () => {
-    const { net } = await netOf(tee());
-    expect(stripesPerRoad(net, "S")).toBe(2);
-    expect(maxTurn(net, "S")).toBeLessThan(2);
-    const through = stripeLinesOf(net, "G");
-    for (const l of stripeLinesOf(net, "S")) {
-      const end = l[l.length - 1];
-      expect(through.some((t) => [t[0], t[t.length - 1]].some((e) => Math.hypot(e.x - end.x, e.y - end.y) < 1e-6)), `no through stripe begins at (${end.x}, ${end.y})`).toBe(true);
-    }
+describe("a tee's curbs: one line per side, from the side road round the curve onto the through road", () => {
+  const teeOf = (inp) => { const t = inp.teeJunctions[0], gs = t.geom.gaps.filter((g) => g.a === 2 || g.b === 2); return { sideTangents: gs.map((g) => (g.a === 2 ? g.tanA : g.tanB)), throughTangents: gs.map((g) => (g.a === 2 ? g.tanB : g.tanA)) }; };
+  const at = (deg, len = 260) => { const a = (deg * Math.PI) / 180; return road("S", [P(-Math.cos(a) * len, -Math.sin(a) * len), P(0, 0)]); };
+  for (const deg of [90, 75, 60, 45, 120, 135]) it(`${deg}°, onto a straight road`, async () => {
+    const { net, inp } = await netOf([road("G", [P(-300, 0), P(0, 0), P(300, 0)]), at(deg)]);
+    smoothCorners(net, teeOf(inp), `${deg}°`);
+    expect(doubledCurb(net)).toBe(0);
   });
-  it("oblique (the side road meets the through road at 55°)", async () => {
-    const { net } = await netOf([road("G", [P(-300, 0), P(0, 0), P(300, 0)]), road("S", [P(-205, -143), P(0, 0)])]);
-    expect(stripesPerRoad(net, "S")).toBe(2);
-    expect(maxTurn(net, "S")).toBeLessThan(2);
+  /* the owner's south-east corner (2026-12-29): the boulevard bends there, so a corner built on its straight tangent missed its real curb and left a notch */
+  for (const deg of [90, 65, 115]) for (const bend of [120, -120]) it(`${deg}°, onto a road curving ${bend > 0 ? "away" : "toward"} — the curve lands on the road's real edge`, async () => {
+    const G = road("G", [P(-500, bend), P(0, 0), P(500, bend)], { travelW: 80, vtx: [{}, { treatment: "arc", radius: 350 }, {}] });
+    const dense = roadDenseCenterline(G, {}, new Set(), undefined), T = dense.reduce((b, p) => (Math.abs(p.x - 42) < Math.abs(b.x - 42) ? p : b)), a = (deg * Math.PI) / 180;
+    const { net, n, inp } = await netOf([G, road("S", [P(T.x - Math.cos(a) * 300, T.y - Math.sin(a) * 300), T])]);
+    expect(inp.teeJunctions.length).toBe(1); expect(n.regions.length).toBe(1);
+    const N = inp.teeJunctions[0].T;
+    let corners = 0;
+    for (const l of net.curbs[0].lines) {
+      const q = [];
+      for (const p of l) if (!q.length || Math.hypot(p.x - q[q.length - 1].x, p.y - q[q.length - 1].y) >= 0.5) q.push(p);
+      for (let i = 1; i + 1 < q.length; i++) if (Math.hypot(q[i].x - N.x, q[i].y - N.y) < 110) { expect(turnDeg(q[i - 1], q[i], q[i + 1]), `a notch at (${q[i].x.toFixed(1)}, ${q[i].y.toFixed(1)})`).toBeLessThan(SMOOTH); corners++; }
+    }
+    expect(corners).toBeGreaterThan(40);
   });
 });
 
@@ -244,7 +210,7 @@ describe("splitEdgeByOwner — the outline is stroked per owning road", () => {
 
 describe("real plans — the owner's own junctions", () => {
   const fixtures = readdirSync(new URL("../ui-audit/fixtures/", import.meta.url)).filter((f) => f.endsWith(".json"));
-  it.each(fixtures)("%s: every drive return's stripe is joined at the tangent (< 1°), ends on its pad face, and nothing is inside a pad", async (f) => {
+  it.each(fixtures)("%s: a drive's curbs never run on inside the lot it enters", async (f) => {
     let j;
     try { j = JSON.parse(readFileSync(new URL(`../ui-audit/fixtures/${f}`, import.meta.url), "utf8")); } catch { return; }
     if (!j || !Array.isArray(j.els)) return;
@@ -252,9 +218,7 @@ describe("real plans — the owner's own junctions", () => {
     const { net } = await netOf(els, j.settings || {});
     for (const drive of net.drives) {
       const pf = padFaceCheck(net, drive);
-      expect(pf.deepest, `${f} ${drive.sideId}: a stripe runs into its pad`).toBeLessThan(0.05);
-      if (!(drive.R > 0)) continue;                            // a sharp corner has no return to join
-      for (const t of joinTurns(net, drive)) if (t.turn != null) expect(t.turn, `${f} ${drive.sideId}: the heading jumps at the tangent`).toBeLessThan(1.5);
+      expect(pf.deepest, `${f} ${drive.sideId}: a curb runs into its pad`).toBeLessThan(0.05);
     }
   });
 });

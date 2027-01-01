@@ -114,7 +114,7 @@ export function stallCells(f, settings = SETTINGS) {
 }
 function ringArea(r) { let s = 0; for (let i = 0; i < r.length; i++) { const q = r[(i + 1) % r.length]; s += r[i].x * q.y - q.x * r[i].y; } return Math.abs(s) / 2; }
 /** Fraction (0..1) of `cell` lying inside `ring`, by an 8×8 sample grid (the cell is a convex quad). */
-function cellOverlap(cell, ring) {
+export function cellOverlap(cell, ring) {
   const [p0, p1, , p3] = cell;
   let hit = 0, N = 8;
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {

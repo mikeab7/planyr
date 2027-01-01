@@ -14,10 +14,6 @@ export const GRID_WALL = "#4a525e";       // dock wall — the heaviest edge
 // like the grid's: they sit on the pale court and building fills in both themes (ink on court ≈ 9:1).
 export const DOCK_MARK_INK = "#2b333c";
 export const DOCK_STAIR_FILL = "#eef1f4";
-// B719 — a road's curb/edge line represents a real 6" curb, drawn TO SCALE (curbFt × ppf),
-// not a fixed pixel stroke. This floor keeps the line visible when 6" goes sub-pixel at
-// overview zoom; there is deliberately NO ceiling (a 6" curb reads thicker as you zoom in).
-export const CURB_STROKE_MIN_PX = 0.75;
 export const centroid = (pts) => {
   let x = 0, y = 0;
   pts.forEach((p) => { x += p.x; y += p.y; });

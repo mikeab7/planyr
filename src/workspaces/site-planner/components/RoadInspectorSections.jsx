@@ -5,6 +5,7 @@ import { memo } from "react";
 import { Button as UiButton } from "../../../shared/ui/controls.jsx";
 import { FONT_SIZE, SPACE } from "../../../shared/ui/designTokens.js";
 import { commaInt as f0 } from "../../../shared/units/numberFormat.js";
+import { CORNER_R_FT } from "../lib/driveEntry.js";
 import { DEFAULT_ROAD_CLASS, classReturnRadius, roadClassOf, roadClassesOf } from "../lib/roadClasses.js";
 import { rowWidth } from "../lib/roadCrossSection.js";
 import { labelSummary as roadLabelSummary, xsButtonLabel, xsCaption, xsStripBands, xsSummary } from "../lib/roadPanelModel.js";
@@ -88,7 +89,8 @@ export const RoadLabelSection = memo(function RoadLabelSection({ inlineLabelCont
   );
 });
 
-export const RoadIntersectionSection = memo(function RoadIntersectionSection({ setRoadDrive, setRoadTee, subHead, myTees, muted, settings, stepBox, myDrives, DRIVE_RETURN, selEl }) {
+export const RoadIntersectionSection = memo(function RoadIntersectionSection({ setRoadDrive, setRoadTee, subHead, myTees, muted, settings, stepBox, myDrives, DRIVE_RETURN, selEl, roundTrim }) {
+  const entry = roundTrim(selEl)?.entry;   // constraint #91: this road's end(s) that enter a car lot at its aisle's width
   return (
     <Collapse sectionId="road-intersection" title="Intersection">
       {myTees.length > 0 && (() => {
@@ -107,7 +109,8 @@ export const RoadIntersectionSection = memo(function RoadIntersectionSection({ s
       })()}
       {myDrives.map((dj) => {
         const kindLbl = dj.kind === "truckcourt" ? "truck court" : "parking drive";
-        const seedR = DRIVE_RETURN[dj.kind] ?? 20;
+        const way = entry && [entry.s, entry.e].find((e) => e && e.fieldId === (dj.fieldId || dj.targetId));
+        const seedR = way ? CORNER_R_FT : DRIVE_RETURN[dj.kind] ?? 20;
         const rec = selEl.driveTee && selEl.driveTee.targetId === dj.targetId ? selEl.driveTee : (selEl.driveTee2 && selEl.driveTee2.targetId === dj.targetId ? selEl.driveTee2 : null);
         const curR = rec && rec.returnR > 0 ? rec.returnR : seedR;
         const curFlare = rec && rec.flare > 0 ? rec.flare : 0;
@@ -115,9 +118,9 @@ export const RoadIntersectionSection = memo(function RoadIntersectionSection({ s
         return (
           <div key={`${dj.targetId}:${dj.endIdx}`} data-testid="road-drive-params">
             <div style={{ ...subHead, marginTop: 0 }}>Drive intersection · {kindLbl}</div>
-            <Field gutter={ROAD_GUTTER_W} oneLine label="Curb return">{stepBox({ ariaLabel: "Curb return", value: Math.round(curR), min: 0, step: 1, coarse: 5, onCommit: (n) => setRoadDrive(selEl, { returnR: n }, tgt) })}</Field>
+            {!(way && !way.RA && !way.RB) && <Field gutter={ROAD_GUTTER_W} oneLine label="Curb return">{stepBox({ ariaLabel: "Curb return", value: Math.round(curR), min: 0, step: 1, coarse: 5, onCommit: (n) => setRoadDrive(selEl, { returnR: n }, tgt) })}</Field>}
             <Field gutter={ROAD_GUTTER_W} oneLine label="Throat flare">{stepBox({ ariaLabel: "Throat flare", value: Math.round(curFlare), min: 0, step: 1, coarse: 5, onCommit: (n) => setRoadDrive(selEl, { flare: n }, tgt) })}</Field>
-            <div style={{ ...muted, lineHeight: 1.4 }}>Where this road meets the {kindLbl}. Seeded {dj.kind === "truckcourt" ? "truck-scale (≈50′)" : "car-scale (≈20′)"}; returns clamp to fit.</div>
+            <div style={{ ...muted, lineHeight: 1.4 }}>{way ? `Meets the lot at its aisle's width, ${Math.round(2 * way.hwIn)}′. A flare widens it, up to the road's own width.` : <>Where this road meets the {kindLbl}. Seeded {dj.kind === "truckcourt" ? "truck-scale (≈50′)" : "car-scale (≈20′)"}; returns clamp to fit.</>}</div>
           </div>
         );
       })}

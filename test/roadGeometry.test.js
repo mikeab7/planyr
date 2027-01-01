@@ -141,7 +141,7 @@ describe("roadCenterline — tessellation density", () => {
     const pts = [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }];
     const vtx = [{}, { treatment: "arc", radius: 100 }, {}];
     const coarse = roadCenterline(pts, vtx, { tessDeg: 20 });
-    const fine = roadCenterline(pts, vtx, { tessDeg: 2 });
+    const fine = roadCenterline(pts, vtx, { tessDeg: 0.5 });
     expect(fine.length).toBeGreaterThan(coarse.length);
   });
 });

@@ -20,6 +20,7 @@
 import { describe, it, expect } from "vitest";
 import { rectEdges, polygonEdges, nearestRectEdge, teeGeometry, nodeJunction, roadEdgeCrossing, rectContainsPoint } from "../src/workspaces/site-planner/lib/roadGeometry.js";
 import { dissolveRings, collapseRingSpikes } from "../src/workspaces/site-planner/lib/roadNetwork.js";
+import { cornerPatches, driveCorners, teeCorners } from "../src/workspaces/site-planner/lib/roadCorners.js";
 import { roadStripRing, roadCurbWidth } from "../src/workspaces/site-planner/lib/siteGeometry.js";
 
 /* ⛔ CORRECTED 2026-09-18 (B<NEW-1>/B<NEW-2>) — THIS SCANNER'S ORIGINAL PREMISE WAS FALSE, AND IT IS
@@ -116,7 +117,7 @@ function driveJunctionScenario(angleDeg, opts = {}) {
     throughAvailPos: Math.max(0, edgeRunPos), throughAvailNeg: Math.max(0, edgeRunNeg), sideAvail: driveLen - 1,
   });
   const strip = roadStripRing(road, {}, undefined, undefined);
-  const wedges = geom ? geom.wedges : [];
+  const wedges = geom ? cornerPatches([strip, edges.map((e2) => e2.a)], driveCorners({ geom })) : [];   // the corners production draws (constraint #91)
   return dissolveRings([strip, ...wedges]);
 }
 
@@ -134,7 +135,7 @@ function nodeJunctionScenario(sideDeg, opts = {}) {
   const arm = (dir, half, extra = {}) => ({ dir, half, avail: 400, road: "G", ...extra });
   const arms = [arm(deg(180), throughW / 2 + 0.5), arm(deg(0), throughW / 2 + 0.5), arm(deg(sideDeg), sideW / 2 + 0.5, { road: "S" })];
   const nj = nodeJunction({ node: N, arms, R });
-  const wedges = (nj && nj.wedges) || [];
+  const wedges = nj ? cornerPatches([stripThrough, stripSide], teeCorners({ geom: nj })) : [];
   return dissolveRings([stripThrough, stripSide, ...wedges]);
 }
 
@@ -194,7 +195,7 @@ function polygonDriveJunctionScenario(angleDeg, opts = {}) {
     throughAvailPos: Math.max(0, edgeRunPos), throughAvailNeg: Math.max(0, edgeRunNeg), sideAvail: driveLen - 1,
   });
   const strip = roadStripRing(road, {}, undefined, undefined);
-  const wedges = geom ? geom.wedges : [];
+  const wedges = geom ? cornerPatches([strip, edges.map((e2) => e2.a)], driveCorners({ geom })) : [];   // the corners production draws (constraint #91)
   return dissolveRings([strip, ...wedges]);
 }
 
@@ -228,7 +229,7 @@ function deepInsidePadScenario(angleDeg, insideDist, opts = {}) {
     throughAvailPos: Math.max(0, edgeRunPos), throughAvailNeg: Math.max(0, edgeRunNeg), sideAvail,
   });
   const strip = roadStripRing(road, {}, undefined, undefined);
-  const wedges = geom ? geom.wedges : [];
+  const wedges = geom ? cornerPatches([strip, edges.map((e2) => e2.a)], driveCorners({ geom })) : [];   // the corners production draws (constraint #91)
   return dissolveRings([strip, ...wedges]);
 }
 

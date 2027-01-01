@@ -32,10 +32,10 @@ function driveRoad(page) {
   });
 }
 
-async function drawParkingThenRoad(page, box) {
+async function drawParkingThenRoad(page, box, kind = "Parking") {
   // Parking field (free-drag rectangle). B900416 — Car Parking merged into the "Parking" row;
   // a fresh session's caret default is "car", so the row body still arms it directly.
-  await page.getByRole("button", { name: "Parking", exact: true }).click();
+  await page.getByRole("button", { name: kind, exact: true }).click();
   await page.mouse.move(box.x + 300, box.y + 450);
   await page.mouse.down();
   await page.mouse.move(box.x + 500, box.y + 520, { steps: 5 });
@@ -51,7 +51,7 @@ async function drawParkingThenRoad(page, box) {
 }
 
 test.describe("B955 — road → parking-drive connect", () => {
-  test("a road drawn to a parking field welds on + renders car-scale curb returns (Snap OFF)", async ({ page }) => {
+  test("a road drawn to a parking field welds on + runs its curbs into the lot's islands (Snap OFF)", async ({ page }) => {
     await startBlank(page);
     await canvas(page).click({ position: { x: 20, y: 20 } }); // Snap stays OFF (default)
     const box = await canvas(page).boundingBox();
@@ -65,8 +65,7 @@ test.describe("B955 — road → parking-drive connect", () => {
     await expect.poll(async () => (await roadNetwork(page))?.drives.length ?? 0).toBe(1);
     const net = await roadNetwork(page);
     expect(net.drives[0].kind).toBe("parking");
-    expect(net.drives[0].wedges).toBe(2);
-    expect(net.drives[0].R).toBeGreaterThan(0);
+    expect(net.drives[0].R).toBe(0);   // constraint #91: beside a row of stalls the curbs run on into its islands
     await expect(netSurfaces(page)).toHaveCount(1);
   });
 
@@ -74,7 +73,7 @@ test.describe("B955 — road → parking-drive connect", () => {
     await startBlank(page);
     await canvas(page).click({ position: { x: 20, y: 20 } });
     const box = await canvas(page).boundingBox();
-    await drawParkingThenRoad(page, box);
+    await drawParkingThenRoad(page, box, "Paving");
     await expect.poll(async () => (await roadNetwork(page))?.drives.length ?? 0).toBe(1);
     const before = (await roadNetwork(page)).drives[0].R;
 

@@ -39,9 +39,10 @@ export function roadHandlePoint(pts, idx, dense) {
   return nearestOnPolyline(dense, v).pt;
 }
 
-/* Every control point's dot, in order. */
-export function roadHandlePoints(pts, dense) {
-  return (Array.isArray(pts) ? pts : []).map((_, i) => roadHandlePoint(pts, i, dense));
+/* Every control point's dot, in order. `entry` = the road's shaped ends (lib/driveEntry.js): an end that lines up with a car lot's aisle is DRAWN there, so its dot is too. */
+export function roadHandlePoints(pts, dense, entry) {
+  const n = Array.isArray(pts) ? pts.length : 0, has = entry && Array.isArray(dense) && dense.length > 1;
+  return (Array.isArray(pts) ? pts : []).map((_, i) => (has && i === 0 && entry.s ? { ...dense[0] } : has && i === n - 1 && entry.e ? { ...dense[dense.length - 1] } : roadHandlePoint(pts, i, dense)));
 }
 
 /* The corner that puts control point `idx`'s dot at `target`. Fixed-point iteration from the corner's

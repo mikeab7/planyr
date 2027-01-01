@@ -13,7 +13,8 @@
  * Usage: BASE_URL=https://planyr.io E2E_LOGIN_KEY=… [SHOTS_DIR=/path] node ui-audit/verify-junction-deco-live.mjs */
 import { assertMeasurable } from "./lib/tabTiming.mjs";
 import { openSignedIn } from "./lib/signedInSession.mjs";
-import { decoSeamViolations, interiorStripePoints, arcsWithoutStripe } from "./lib/junctionDecoProbe.mjs";
+import { decoSeamViolations } from "./lib/junctionDecoProbe.mjs";
+import { cornerCurb, doubledCurb } from "./lib/junctionLineworkProbe.mjs";
 
 const BASE = (process.env.BASE_URL || "https://planyr.io").replace(/\/$/, "");
 const SHOTS = process.env.SHOTS_DIR || "";
@@ -86,11 +87,10 @@ try {
     ok(`[${scheme}] every designed road at a junction has a decoration domain`, ["A-G", "A-S", "B-S"].every((id) => (n.deco || []).some((d) => d.id === id)));
     const v1 = decoSeamViolations(n, n.roads);
     ok(`[${scheme}] no decoration edge runs along the pavement beside a return`, v1.length === 0, JSON.stringify(v1.slice(0, 3)));
-    const v2 = interiorStripePoints(n);
-    ok(`[${scheme}] no face-of-curb stripe runs through the interior`, v2.length === 0, JSON.stringify(v2));
-    const arcs = [...n.tees.map((t) => t.arcs), ...n.drives.map((d) => d.returns)].flat();
-    const v3 = arcsWithoutStripe(n, arcs);
-    ok(`[${scheme}] a stripe follows every curb return, inside the pavement (${arcs.filter(Boolean).length} returns)`, v3.length === 0, JSON.stringify(v3));
+    const v2 = doubledCurb(n);
+    ok(`[${scheme}] no second line runs beside a curb (${v2} ft)`, v2 === 0);
+    const v3 = [...n.tees, ...n.drives].flatMap((j) => cornerCurb(n, j).filter((c) => c.lines !== 1).map((c) => ({ side: j.sideId, ...c })));
+    ok(`[${scheme}] one curb line follows every corner`, v3.length === 0, JSON.stringify(v3));
 
     // the picture: scene A at working zoom
     await page.evaluate(() => window.__plannerView && window.__plannerView.centerOn(0, -40, 3));

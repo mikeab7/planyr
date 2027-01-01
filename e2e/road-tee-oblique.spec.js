@@ -135,19 +135,20 @@ test.describe("NEW-1/NEW-2 — road connections on the owner's real plan", () =>
     expect(net.drives.length).toBeGreaterThanOrEqual(1);
     const FIRE = "e1454682splyoj";
     for (const d of net.drives) {
+      if (d.sideId === FIRE) continue;                         // it enters a car lot, pinned exactly below
       expect(d.wedges).toBe(2);
-      if (d.sideId !== FIRE) expect(d.R).toBeGreaterThan(0);   // the fire lane is the one exception, pinned exactly below
+      expect(d.R).toBeGreaterThan(0);
     }
     // The fire lane meets its parking field a couple of feet from the field's END. A symmetric reach
     // clamp let that return sweep off the end of the field and hang in open ground (owner shot 1).
-    // PR #1810 (B1832210, 2026-09-22) then made a junction arm's straight run END where the road's own corner
-    // begins to curve, because a return built past that point overshot the bend. On this plan the fire lane's last
-    // leg (~22 ft) is wholly taken by its own class corner (rendered ~23 ft, the corner flag's "needs more
-    // approach"), so there is no straight approach left to hang a return on: still detected, but no return
-    // (R 0, measured 14.6 on the parent commit and 0 on 6aa3a388 itself). Nothing sweeps off the field end.
+    // Since constraint #91 it enters the lot at the aisle's own width, flush with the lot's edge: no corner to round,
+    // nothing past the field's end, and the road itself stays where it was drawn (it hugs the building).
     const fire = net.drives.find((d) => d.sideId === FIRE);
     expect(fire).toBeTruthy();
     expect(fire.R).toBe(0);
+    expect(fire.wedges).toBe(0);
+    const ys = net.curbs.filter((c) => c.ids.includes(FIRE)).flatMap((c) => c.lines.flat()).filter((p) => p.x > -900 && p.x < -300).map((p) => p.y);
+    if (ys.length) expect(Math.max(...ys), "the long run beside the building did not move").toBeLessThan(458.96 + 12.5 + 3);
   });
 
   /* B1011 — the junction the owner reported AFTER the dissolve landed: the 36' aisle meets the truck

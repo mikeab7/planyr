@@ -427,19 +427,12 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
 
   it("B719: a centerline road's pavement edge + curb stripes are drawn TO SCALE (true 6\" curb), not strokeZoom", () => {
     const src = plannerSource();
-    // the floor constant exists and curbStrokePx is imported from the pure road-geometry lib
-    expect(src).toMatch(/const CURB_STROKE_MIN_PX = 0\.75;/);
-    expect(src).toMatch(/import \{[^}]*curbStrokePx[^}]*\} from "\.\/lib\/roadGeometry\.js";/);
-    // the road pavement edge (back-of-curb outline) uses the real-world curb width, NOT strokeZoom
-    // (NEW-1 / V481(f): the min-px FLOOR rides the label frame — `* lfK` — so an export sheet's
-    // curb line is a function of the paper, not of the zoom the export was taken at. The width
-    // itself is still curbFt × ppf, to scale, which is what this guard is about.)
-    expect(src).toMatch(/key="edge"[^\n]*strokeWidth=\{curbStrokePx\(roadCurbWidth\(el\), ppf, CURB_STROKE_MIN_PX \* lfK\)\}/);
-    // the face-of-curb stripes too
-    // NEW-8 — an explicit outline width (st.strokeWidthSet) now wins; the to-scale curb width is still the automatic default.
-    expect(src).toMatch(/key=\{`curb\$\{i\}`\}[^\n]*strokeWidth=\{(?:st\.strokeWidthSet \?\? )?curbStrokePx\(roadCurbWidth\(el\), ppf, CURB_STROKE_MIN_PX \* lfK\)\}/);
+    // one owner of a curb's weight, screen and sheet (lib/exportStyle.js `curbLine`, its own numbers: test/roadCorners.test.js)
+    expect(src).toMatch(/key="edge"[^\n]*strokeWidth=\{curbLine\(roadCurbWidth\(el\), ppf, lf\)\.w\}/);
+    // the road network's one outline (constraint #91): an explicit outline width wins, else the to-scale curb
+    expect(src).toMatch(/curbLine\(roadCurbWidth\(el \|\| \{\}\), ppf, labelFrame, st\.strokeWidthSet\)/);
     // and the legacy rect road border/stripes are on the same to-scale width (no strokeZoom for roads)
-    expect(src).toMatch(/cw = curbStrokePx\(el\.curb \?\? CURB, ppf, CURB_STROKE_MIN_PX \* lfK\)/);
+    expect(src).toMatch(/cw = curbLine\(el\.curb \?\? CURB, ppf, lf\)\.w/);
     expect(src).not.toMatch(/el\.type === "road" \? strokeZoom\(/);
   });
 
@@ -528,7 +521,7 @@ describe("markup hit-area / callout padding / live color picker (B155 open-path 
     expect(src).toMatch(/inlineLabelEls\(mkPts\(m\), m\.inlineLabel/);
     expect(src).toMatch(/inlineLabelEls\(easePathFeet, m\.inlineLabel/);
     // NEW-2 — the road's dense centerline now also takes the junction vertices it must render SHARP.
-    expect(src).toMatch(/inlineLabelEls\(roadDenseCenterline\(el, settings, sharpFor\(el\)\), el\.inlineLabel/);
+    expect(src).toMatch(/inlineLabelEls\(roadDenseCenterline\(el, settings, sharpFor\(el\), roadNet && roadNet\.trims \? roadNet\.trims\.get\(el\.id\) : undefined\), el\.inlineLabel/);
   });
 
   it("B678: inline-label per-feature controls (spacing/size/halo) + screen-space self-thinning", () => {
