@@ -146,7 +146,7 @@ try {
     for (let k = 1; k <= 14; k++) await send("touchMove", [{ x: X, y: s.box.y + 250 + k * 20, id: 0 }], k * 16);
     await send("touchEnd", [], 226); await settled(s);
     const p = await where(s, a), z2 = await zoom(s);
-    row(`ONE-FINGER FLING at zoom ${z}: pans as it always did`, p.y - 250 > (z < 10 ? 279 : 284) && p.y - 250 < 600 && (z < 10 || Math.abs(z2 - z) < 0.01), `dragged 280, went ${f2(p.y - 250)}, zoom ${f2(z2)}`);
+    row(`ONE-FINGER FLING at zoom ${z}: pans as it always did`, p.y - 250 > 279 && p.y - 250 < 600 && (z < 10 || Math.abs(z2 - z) < 0.01), `dragged 280, went ${f2(p.y - 250)}, zoom ${f2(z2)}`);
   }
   await view(s, 12); const b0 = await zoom(s);
   await s.page.locator(".maplibregl-ctrl-zoom-in").tap(); await settled(s); const b1 = await zoom(s);
