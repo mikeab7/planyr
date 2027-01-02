@@ -35,7 +35,8 @@ import { existingRestaurants, findExisting, canonicalIdentity } from "./lib/plac
 import ListsButton from "./components/ListsButton.jsx";
 import ExperiencePanel from "./components/ExperiencePanel.jsx";
 import { useExperiences } from "./lib/useExperiences.js";
-import { experienceKey, onMap as experienceOnMap, walkOrder, stepInWalk } from "./lib/experiences.js";
+import { experienceKey, onMap as experienceOnMap, walkOrder, stepInWalk, cleanFields } from "./lib/experiences.js";
+import { nearSame } from "./lib/placeLookup.js";
 import ListPanel from "./components/ListPanel.jsx";
 import TripPanel from "./components/TripPanel.jsx";
 import { TripPill, ExperienceTripRow } from "./components/TripControl.jsx";
@@ -109,6 +110,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
   const [newPinKind, setNewPinKind] = useState("food"); // a freshly dropped pin: "food" | "experience"
   const [movingExpId, setMovingExpId] = useState(null); // "Move the pin": the next map tap re-places this experience
   const [expNotice, setExpNotice] = useState(null);
+  const searchFocusRef = useRef(null); // SearchBox hands its "put the cursor in me" here; the plan card's "+ Add a place" calls it
   // TRIP PLANS (2027-01-01) — a plan he is working on hides the trip ideas he switched off FOR THAT PLAN and rings what he marked.
   // All of it lives in useTripPlans; nothing about an experience or a restaurant is changed by a plan.
   const trips = useTripPlans({ accountActive, experiences: exps.experiences });
@@ -396,6 +398,21 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
       setExpNotice(onTrip ? `Saved and added to ${tripPlan.name}. Add photos whenever you like.` : "Saved. Add photos whenever you like.");
     }
   }, [selected, exps, planExperiences, tripPlan, trips]);
+  // A place looked up "everywhere" in the search box (lib/placeLookup.js): ONE tap saves it as an idea where it really is,
+  // puts it on the trip being planned, and opens its card. A place he already saved there is opened, never made twice.
+  const addLookupPlace = useCallback(async (row) => {
+    const had = exps.experiences.find((e) => e.source === row.id) || nearSame(row, exps.experiences);
+    const made = had || await exps.create({ ...cleanFields({ name: row.name, kind: row.expKind, status: "idea", region: row.region }), lat: row.lat, lon: row.lon, source: row.id });
+    if (!made) { setExpError("That place didn't save. Try again."); return false; }
+    const onTrip = tripPlan ? await trips.mark(tripPlan.id, { experience_id: made.id }) : false;
+    if (tripPlan && tripHidden.has(made.id)) await trips.show(tripPlan.id, made.id);
+    setSearchQuery("");
+    walkRef.current = walkOrder(made.id, [...planExperiences.filter((e) => e.id !== made.id), made]);
+    setSelected(null); setOpenExpId(made.id); setView("map");
+    flyNonceRef.current += 1; setFlyToTarget({ lat: made.lat, lon: made.lon, nonce: flyNonceRef.current });
+    setExpNotice(onTrip ? `${had ? "Already in your ideas. Added" : "Saved and added"} to ${tripPlan.name}.` : had ? "Already in your ideas." : "Saved to your ideas. Edit it to change the kind or add photos.");
+    return true;
+  }, [exps, tripPlan, trips, tripHidden, planExperiences, setExpError]);
   const deleteExperienceById = useCallback(async (id) => { if (await exps.remove(id)) closeExperience(); }, [exps, closeExperience]);
   const startMoveExperience = useCallback((id) => { setMovingExpId(id); setOpenExpId(null); setSheetHeightPx(0); setPinMode(true); }, []);
   // B2046224 — opening a snapshot place that is really a restaurant he ALREADY has (a manual pin, or
@@ -1021,6 +1038,7 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
               onFlyTo={flyTo} onRequestLiveSearch={searchHere} overpassPlaces={overpassPlaces}
               onStartDropPinFor={startDropPinFor} onMatches={setSearchMatches} onFrameMatches={frameMatches} onListOpenChange={setSearchListOpen}
               experiences={exps.experiences} onSelectExperience={showExperience} hiddenExperienceIds={tripHidden}
+              onAddLookup={accountActive ? addLookupPlace : null} planName={tripPlan?.name || ""} focusRef={searchFocusRef}
             />
           </div>
         }
@@ -1126,6 +1144,8 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
                 plan={tripPlan} plans={trips.plans} marked={tripMarkedRows} ideas={tripIdeas} counts={tripCounts}
                 collapsed={tripCollapsed} onCollapsed={setTripCollapsed} onDone={() => openTripPlan("")}
                 onRename={trips.rename} onDelete={trips.remove} error={trips.error}
+                onAddPlace={() => { setView("map"); searchFocusRef.current?.(); }}
+                bounds={bounds} onToggleMark={({ exp, state }) => (state === "marked" ? trips.unmark(tripPlan.id, { experience_id: exp.id }) : trips.mark(tripPlan.id, { experience_id: exp.id }))}
                 onUnmark={(m) => trips.unmark(tripPlan.id, m.ident)} onOpen={openTripRow}
                 onToggleIdea={({ exp, state }) => (state === "hidden" ? trips.show(tripPlan.id, exp.id) : trips.hide(tripPlan.id, exp.id))}
                 onHideOthers={() => trips.hideOthers(tripPlan.id)} onShowAll={() => trips.showAll(tripPlan.id)}

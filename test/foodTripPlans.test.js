@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   validatePlanName, uniquePlanName, identKey, itemKey, findItem, hiddenExperienceIds, markedKeys, visibleExperiences,
-  hideOthersTargets, planCounts, countsLine, markedRecords, ideaRows,
+  hideOthersTargets, planCounts, countsLine, markedRecords, ideaRows, ideasForPanel,
 } from "../src/workspaces/food/lib/tripPlans.js";
 import { buildExperiencePins, EXP_MARK_IMAGE, EXP_RING_IMAGE } from "../src/workspaces/food/lib/experiencePins.js";
 import { manualPinKey } from "../src/workspaces/food/lib/pinKeys.js";
@@ -132,5 +132,33 @@ describe("source guards", () => {
       expect(src).not.toMatch(/site-planner/);
       expect(src).not.toMatch(/window\.(confirm|prompt|alert)\(/);
     }
+  });
+});
+
+describe("trip plans: the run-down list (from the list, or by area)", () => {
+  const rows = [
+    { exp: { id: "z", name: "Zion", lat: 37.2, lon: -113 }, state: "marked" },
+    { exp: { id: "a", name: "Arches", lat: 38.7, lon: -109.6 }, state: "hidden" },
+    { exp: { id: "b", name: "Banff", lat: 51.2, lon: -115.6 }, state: "shown" },
+    { exp: { id: "n", name: "Nowhere", lat: null, lon: null }, state: "shown" },
+  ];
+  const utah = { south: 36, north: 42, west: -114, east: -109 };
+  it("All lists everything by name only, so a row never jumps when its state changes", () => {
+    expect(ideasForPanel(rows).map((r) => r.exp.id)).toEqual(["a", "b", "n", "z"]);
+    expect(ideasForPanel(rows, { scope: "all", bounds: utah }).length).toBe(4);
+  });
+  it("In this map view keeps only what is inside the map's area", () => {
+    expect(ideasForPanel(rows, { scope: "view", bounds: utah }).map((r) => r.exp.id)).toEqual(["a", "z"]);
+    expect(ideasForPanel(rows, { scope: "view", bounds: { south: -60, north: -50, west: 0, east: 10 } })).toEqual([]);
+    expect(ideasForPanel(rows, { scope: "view", bounds: null })).toEqual([]); // no map area known yet: nothing is claimed to be in it
+  });
+  it("a view that crosses the date line still works", () => {
+    const fiji = [{ exp: { id: "f", name: "Fiji", lat: -17.7, lon: 178 }, state: "shown" }, { exp: { id: "s", name: "Samoa", lat: -13.8, lon: -172 }, state: "shown" }, ...rows];
+    expect(ideasForPanel(fiji, { scope: "view", bounds: { south: -25, north: -5, west: 170, east: -165 } }).map((r) => r.exp.id)).toEqual(["f", "s"]);
+  });
+  it("does not reorder the caller's array", () => {
+    const before = rows.map((r) => r.exp.id);
+    ideasForPanel(rows);
+    expect(rows.map((r) => r.exp.id)).toEqual(before);
   });
 });

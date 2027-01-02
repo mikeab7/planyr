@@ -38,6 +38,7 @@ import { rankSearchCandidates } from "../lib/searchQuality.js";
 import { mergeSearchRows, normalizeName } from "../lib/placeIdentity.js";
 import { narrowMatches, nameLinesUp } from "../lib/searchMatches.js";
 import { experienceSearchRows, kindOf } from "../lib/experiences.js";
+import { lookupPlaces } from "../lib/placeLookup.js";
 import CloseX from "./CloseX.jsx";
 import { currentKeyboardInset } from "../lib/keyboardInset.js";
 import { isIosLike } from "../../../shared/ui/noAutofill.js";
@@ -72,6 +73,7 @@ export default function SearchBox({
   searchSnapshot, onSelectPlace, onSelectManualPin, onFlyTo,
   onRequestLiveSearch, overpassPlaces, onStartDropPinFor, onMatches, onFrameMatches, onListOpenChange,
   experiences = null, onSelectExperience, hiddenExperienceIds = null,
+  onAddLookup = null, planName = "", focusRef = null, lookup = lookupPlaces,
 }) {
   const [snapshotResults, setSnapshotResults] = useState([]);
   const [answeredFor, setAnsweredFor] = useState(""); // the (trimmed) query `snapshotResults` answers
@@ -81,12 +83,18 @@ export default function SearchBox({
   const submittedRef = useRef(false); // Search was pressed; act on it once the answer is in
   const [open, setOpen] = useState(false);
   const [liveState, setLiveState] = useState("idle"); // idle | pending | done
+  // "Look it up everywhere" (lib/placeLookup.js): any park, trail, town or hotel in the world, so he adds places himself.
+  // ONLY on an explicit press, never as-you-type (the geocoder's fair-use rule). The answer belongs to the query it was asked for.
+  const [look, setLook] = useState({ state: "idle", q: "", rows: [], adding: "" }); // idle | pending | done | failed
   const debounceRef = useRef(null);
   // NEW-1: one session per box — cancels the in-flight request on a newer keystroke, drops out-of-order
   // answers, and remembers recent answers (same query + same map centre) for instant repeats.
   const session = useMemo(() => createSearchSession({ run: searchSnapshot }), [searchSnapshot]);
   useEffect(() => () => session.cancel(), [session]);
   const inputRef = useRef(null); // AnchoredMenu's anchor — the portal positions off this
+  // The plan card's "+ Add a place" puts the cursor here. A plain function call, so it runs INSIDE the tap (iOS raises the
+  // keyboard only for a focus made during the gesture itself).
+  useEffect(() => { if (!focusRef) return undefined; focusRef.current = () => { inputRef.current?.focus(); setOpen(true); }; return () => { focusRef.current = null; }; }, [focusRef]);
 
   const trimmed = query.trim();
   const q = trimmed.toLowerCase();
@@ -270,6 +278,25 @@ export default function SearchBox({
     onCommit: (i) => { const p = results[i]; if (p) choose(p); },
   });
 
+  const lookFor = trimmed.toLowerCase();
+  const lookMine = look.q === lookFor ? look : { state: "idle", q: lookFor, rows: [], adding: "" };
+  // Offered only once the ordinary answer has SETTLED: it sits under the rows, and a row arriving above it must never shove it
+  // out from under a finger (a failed ordinary search still offers it: it is then the only way to find the place).
+  const canLookUp = view === "map" && !!onAddLookup && trimmed.length >= MIN_QUERY_LEN && !loading;
+  const runLookup = async () => {
+    dismissKeyboard();
+    setLook({ state: "pending", q: lookFor, rows: [], adding: "" });
+    const { data, error } = await lookup(trimmed, center);
+    setLook((cur) => (cur.q !== lookFor ? cur : error ? { state: "failed", q: lookFor, rows: [], adding: "" } : { state: "done", q: lookFor, rows: data, adding: "" }));
+  };
+  const addLookup = async (row) => {
+    if (lookMine.adding) return;
+    setLook((cur) => ({ ...cur, adding: row.id }));
+    const ok = await onAddLookup(row);
+    setLook(ok ? { state: "idle", q: "", rows: [], adding: "" } : (cur) => ({ ...cur, adding: "" })); // added: the next search starts clean
+    if (ok) { setOpen(false); dismissKeyboard(); }
+  };
+
   const runLiveSearch = () => {
     dismissKeyboard();
     setLiveState("pending");
@@ -396,6 +423,50 @@ export default function SearchBox({
             </button>
           )}
 
+          {/* ANY place in the world, one tap to add it. Always offered once something is typed: the rows above only know
+              restaurants and what he already saved, so a park, a trail, a town or a hotel is found here. */}
+          {canLookUp && lookMine.state !== "done" && (
+            <button
+              type="button" onClick={runLookup} disabled={lookMine.state === "pending"} data-testid="food-search-lookup" data-state={lookMine.state}
+              style={{
+                display: "block", width: "100%", textAlign: "left", border: "none", background: "transparent", borderTop: results.length ? "1px solid var(--border-default)" : "none",
+                borderRadius: 0, padding: "9px 8px", cursor: "pointer", font: "inherit", fontSize: 12.5, fontWeight: 700, color: "var(--accent-experience-text)",
+              }}
+            >
+              {lookMine.state === "pending" ? "Looking everywhere…" : lookMine.state === "failed" ? "The lookup didn't load. Try again" : `Look up "${trimmed}" everywhere`}
+              {lookMine.state === "idle" && <span style={{ display: "block", fontWeight: 400, fontSize: 11, color: "var(--text-secondary)" }}>Parks, trails, towns, hotels, anything with a name</span>}
+            </button>
+          )}
+          {canLookUp && lookMine.state === "done" && (
+            <div data-testid="food-search-lookup-results" style={{ borderTop: results.length ? "1px solid var(--border-default)" : "none", paddingTop: 4 }}>
+              <div style={{ padding: "4px 8px 2px", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-secondary)" }}>
+                Everywhere · tap to {planName ? "add to your trip" : "save as an idea"}
+              </div>
+              {lookMine.rows.length === 0 && <div data-testid="food-search-lookup-none" style={{ padding: "6px 8px", fontSize: 12.5, color: "var(--text-secondary)" }}>Nothing by that name. Try a fuller name, or drop a pin.</div>}
+              {lookMine.rows.map((r) => (
+                <button
+                  key={r.id} type="button" onClick={() => addLookup(r)} disabled={!!lookMine.adding} data-testid="food-search-lookup-row" data-row-kind="lookup"
+                  title={planName ? `Add to ${planName}` : "Save as an idea"}
+                  style={{
+                    display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, width: "100%", minHeight: 44, textAlign: "left",
+                    border: "none", background: "transparent", borderRadius: RADIUS.sm, padding: "5px 8px", cursor: "pointer", font: "inherit", color: "var(--text-primary)",
+                  }}
+                >
+                  <span style={{ overflow: "hidden", minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</span>
+                    {r.address && <span style={{ display: "block", fontSize: 11, color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.address}</span>}
+                  </span>
+                  <span data-chip="" style={{
+                    ...chipBox(24, 8), flex: "0 0 auto", fontSize: 11.5, fontWeight: 700,
+                    color: "var(--on-accent-experience)", background: "var(--accent-experience)", borderRadius: RADIUS.pill,
+                  }}>
+                    {lookMine.adding === r.id ? "Adding…" : planName ? "+ Trip" : "+ Save"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {!loading && showLiveOffer && (
             <button
               type="button" onClick={runLiveSearch} data-testid="food-search-live-fallback"
@@ -412,7 +483,7 @@ export default function SearchBox({
             <div style={{ padding: "7px 8px", fontSize: 12.5, color: "var(--text-tertiary)" }}>Searching live…</div>
           )}
 
-          {!loading && showNoResults && (
+          {!loading && showNoResults && !(lookMine.state === "done" && lookMine.rows.length > 0) && (
             <div style={{ padding: "8px" }}>
               <div style={{ fontSize: 12.5, color: "var(--text-tertiary)", marginBottom: 6 }}>
                 No matches{liveState === "done" ? ", even live" : ""} for "{trimmed}".

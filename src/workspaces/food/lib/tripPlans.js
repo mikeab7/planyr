@@ -124,3 +124,12 @@ export function ideaRows(experiences = [], items = [], planId) {
     .map((exp) => ({ exp, state: mine.get(exp.id) || "shown" }))
     .sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || String(a.exp.name).localeCompare(String(b.exp.name)));
 }
+
+/** The plan card's run-down list (owner 2027-01-02: fill a trip "location-wise" or "via list, just from the existing list").
+ *  `scope` "view" keeps only the ideas inside the map's current bounds, so he moves the map to an area and sees what is there;
+ *  "all" keeps every one. Sorted by NAME ONLY, so a row never jumps when he taps Add on it. Pure. */
+export function ideasForPanel(rows = [], { scope = "all", bounds = null } = {}) {
+  const inView = (e) => bounds && e.lat != null && e.lon != null && e.lat >= bounds.south && e.lat <= bounds.north
+    && (bounds.west <= bounds.east ? e.lon >= bounds.west && e.lon <= bounds.east : e.lon >= bounds.west || e.lon <= bounds.east);
+  return rows.filter((r) => scope !== "view" || inView(r.exp)).slice().sort((a, b) => String(a.exp.name).localeCompare(String(b.exp.name)));
+}
