@@ -198,7 +198,7 @@ export function createLocateControlGL(maplibre, map, hooks = {}) {
         onError(acc ? `Location is approximate (accuracy ${acc}) — this looks like a network-based guess, not a GPS fix.` : "Location found, but its accuracy couldn't be read — treat it as approximate.");
       }
       onFix(pos);
-    } else if (state === "following") {
+    } else if (state === "following" && !map.isZooming?.()) { // mid-pinch or mid-glide: the next fix re-centres, never cut the zoom short
       map.easeTo({ center: [latest.lng, latest.lat], duration: 500 });
     }
   };

@@ -71,6 +71,7 @@ own `React.lazy` entry in the app Shell's workspace registry, measured separatel
   (not SVG — the snapshot query can return up to ~2,000 points). Logged vs not-yet-logged vs
   manual pins are three distinct colors, per the brief.
 - `db/food_browse_qualify_gis_operator.sql` + `db/test/food_browse_rpc.test.sql` (B2079808) — the browse RPC's PostGIS operator must stay `OPERATOR(extensions.&&)` under its pinned search_path (a bare `&&` broke every browse call); a failed browse shows "Couldn't load restaurants here — Retry" and logs to `client_errors` via `foodStore.reportBrowseError` (food's own client, never shared telemetry).
+- `lib/pinchGlide.js` (2027-01-01, owner: zooming out "feels slow") — a quick two-finger pinch glides on after the lift; zooming OUT covers more per pinch the further out the map is (a function of finger travel since the pinch began, so it never creeps); zoom-in 1:1, panning / wheel / buttons untouched. Guards: the foodPinchGlide unit test; harness verify-food-pinch-glide (ui-audit, `--live`).
 - `components/VisitPanel.jsx` — click a pin, see past visits, log another. A right-side panel,
   never a dialog box (`window.prompt`/`confirm` are banned app-wide).
 - `components/VisitList.jsx` — every visit, searchable by name, sortable by date/rating/cost.
