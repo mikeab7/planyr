@@ -61,13 +61,13 @@ const press = async (page, testId, touch) => { const l = page.locator(T(testId))
 const tripState = (page) => page.locator(T("food-exp-trip-row")).getAttribute("data-state").catch(() => null);
 const ideaSwitch = (page, id) => page.locator(`${T("food-trip-idea-row")}[data-exp-id="${id}"] ${T("food-trip-idea-switch")}`);
 async function startPlan(page, name, touch) {
-  await press(page, "food-lists-button", touch);
-  await press(page, "food-trip-new", touch);
+  await press(page, "food-trips-button", touch);
+  if (await page.locator(T("food-trip-new-input")).count() === 0) await press(page, "food-trip-new", touch); // with no plans yet the menu opens on the name field
   await page.locator(T("food-trip-new-input")).fill(name);
   await page.keyboard.press("Enter");
   await wait(page, 900);
 }
-const openPlanFromMenu = async (page, name, touch) => { await press(page, "food-lists-button", touch); const l = page.locator(T("food-trip-chip"), { hasText: name }); if (touch) await l.tap(); else await l.click(); await wait(page, 800); };
+const openPlanFromMenu = async (page, name, touch) => { await press(page, "food-trips-button", touch); const l = page.locator(T("food-trip-chip"), { hasText: name }); if (touch) await l.tap(); else await l.click(); await wait(page, 800); };
 
 
 /* ADD ANY PLACE (owner 2027-01-02: "I need to be able to add places all the time and very easily and quickly"): the plan card's
@@ -242,6 +242,45 @@ async function desktop(b, theme) {
   await ctx.close();
 }
 
+/* THE TRIPS BUTTON (owner 2027-01-02: "I should be able to plan a trip outside of the trip card"): a plan is started straight
+ * from the map, EMPTY, with no card open. */
+async function tripsDoor(b, device, theme) {
+  const L = `${device || "desktop"}/${theme}`, touch = !!device;
+  const { ctx, page, errs, state } = await openApp(b, { device, theme });
+  await assertMeasurable(page, "verify-food-trip-plans");
+  const btn = page.locator(T("food-trips-button"));
+  const box = await btn.boundingBox(), lists = await page.locator(T("food-lists-button")).boundingBox();
+  const others = await page.evaluate(() => [...document.querySelectorAll(".maplibregl-ctrl, [data-testid='food-basemap-toggle'], [data-testid='food-basemap']")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ x: r.x, y: r.y, r: r.right, b: r.bottom })));
+  const hits = others.filter((o) => box && !(o.r <= box.x || o.x >= box.x + box.width || o.b <= box.y || o.y >= box.y + box.height));
+  row(`${L} TRIPS the button sits beside Lists, on screen, touching no other map control`, !!box && !!lists && box.x >= lists.x + lists.width && Math.abs(box.y - lists.y) < 2 && box.x + box.width <= page.viewportSize().width && hits.length === 0, JSON.stringify({ box, hits }));
+  const narrowest = (page.viewportSize().width < 360);
+  row(`${L} TRIPS it reads "Trips" (the symbol alone only on the narrowest phones)`, (await btn.getAttribute("data-compact")) === (narrowest ? "1" : "0") && (narrowest || /Trips/.test(await btn.innerText())));
+  row(`${L} TRIPS known answer: no card is open and no plan exists`, await page.locator(T("food-exp-trip-row")).count() === 0 && state.tripPlans.length === 0);
+  await press(page, "food-trips-button", touch);
+  row(`${L} TRIPS with no plans yet the menu opens straight on the name field`, await page.locator(T("food-trip-new-input")).count() === 1 && await page.evaluate(() => document.activeElement?.dataset.testid === "food-trip-new-input"));
+  await page.keyboard.press("Enter"); await wait(page, 300);
+  row(`${L} TRIPS a blank name is refused and says so`, state.tripPlans.length === 0 && await page.locator(T("food-trip-menu-error")).count() === 1);
+  await page.locator(T("food-trip-new-input")).fill("Utah in April"); await page.keyboard.press("Enter"); await wait(page, 900);
+  row(`${L} TRIPS naming it starts an EMPTY plan, open on the map, nothing hidden`, state.tripPlans.length === 1 && state.tripPlanItems.length === 0 && (await page.locator(T("food-trip-name")).textContent()) === "Utah in April" && (await shown(page)).length === 5);
+  await shot(page, `${L}-trips-1-started`);
+  await press(page, "food-trips-button", touch);
+  await shot(page, `${L}-trips-2-menu`);
+  row(`${L} TRIPS the menu now lists the plan (ticked), "Plan a trip" and "Stop planning"`, await page.locator(T("food-trip-chip")).count() === 1 && await page.locator(T("food-trip-new")).count() === 1 && await page.locator(T("food-trip-stop")).count() === 1);
+  await press(page, "food-trip-new", touch);
+  await page.locator(T("food-trip-new-input")).fill("utah in april"); await page.keyboard.press("Enter"); await wait(page, 300);
+  row(`${L} TRIPS the same name again (any case) is refused`, state.tripPlans.length === 1 && await page.locator(T("food-trip-menu-error")).count() === 1);
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await wait(page, 300);
+  await press(page, "food-trips-button", touch); await press(page, "food-trip-stop", touch);
+  row(`${L} TRIPS "Stop planning" closes the plan and keeps it`, await page.locator(T("food-trip-panel")).count() === 0 && state.tripPlans.length === 1);
+  await openPlanFromMenu(page, "Utah in April", touch);
+  row(`${L} TRIPS (reverse) picking it from the menu opens it again`, (await page.locator(T("food-trip-name")).textContent()) === "Utah in April");
+  await press(page, "food-lists-button", touch);
+  row(`${L} TRIPS the Lists menu no longer carries a second trips section`, await page.locator(`${T("food-lists-menu")} ${T("food-trip-new")}`).count() === 0);
+  await page.keyboard.press("Escape");
+  row(`${L} TRIPS no page errors`, errs.length === 0, errs.join(" | "));
+  await ctx.close();
+}
+
 async function addPlace(b, device, theme) {
   const L = `${device || "desktop"}/${theme}`, touch = !!device;
   const { ctx, page, errs, state } = await openApp(b, { device, theme });
@@ -342,9 +381,11 @@ async function phone(b, device, theme) {
 
 const b = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--enable-webgl"] });
 try {
+  if (ONLY === "trips") { await tripsDoor(b, null, "light"); await tripsDoor(b, "iPhone 15", "light"); await tripsDoor(b, "iPhone SE", "dark"); }
+  if (!ONLY) { await tripsDoor(b, null, "dark"); await tripsDoor(b, "iPhone 15", "dark"); await tripsDoor(b, "iPhone SE", "light"); }
   if (ONLY === "add") { await addPlace(b, null, "light"); await addPlace(b, "iPhone 15", "light"); await addPlace(b, "iPhone SE", "dark"); }
-  if (ONLY !== "phone" && ONLY !== "add") { await desktop(b, "light"); await desktop(b, "dark"); await signedOut(b); await addPlace(b, null, "dark"); }
-  if (ONLY !== "desktop" && ONLY !== "add") { await phone(b, "iPhone 15", "light"); await phone(b, "iPhone SE", "dark"); await addPlace(b, "iPhone 15", "light"); await addPlace(b, "iPhone SE", "dark"); }
+  if (ONLY !== "phone" && ONLY !== "add" && ONLY !== "trips") { await desktop(b, "light"); await desktop(b, "dark"); await signedOut(b); await addPlace(b, null, "dark"); }
+  if (ONLY !== "desktop" && ONLY !== "add" && ONLY !== "trips") { await phone(b, "iPhone 15", "light"); await phone(b, "iPhone SE", "dark"); await addPlace(b, "iPhone 15", "light"); await addPlace(b, "iPhone SE", "dark"); }
 } finally { await b.close(); }
 console.log(bad ? `\n${bad} FAILED` : "\nALL PASS");
 process.exit(bad ? 1 : 0);
