@@ -69,6 +69,47 @@ async function startPlan(page, name, touch) {
 }
 const openPlanFromMenu = async (page, name, touch) => { await press(page, "food-lists-button", touch); const l = page.locator(T("food-trip-chip"), { hasText: name }); if (touch) await l.tap(); else await l.click(); await wait(page, 800); };
 
+
+/* ADD ANY PLACE (owner 2027-01-02: "I need to be able to add places all the time and very easily and quickly"): the plan card's
+ * "+ Add a place" puts the cursor in the search box; "Look up … everywhere" finds a park / trail / hotel that is on no list of
+ * ours and one tap saves it where it is and puts it on the trip. The geocoder is mocked (foodFixture LOOKUP_ROWS). */
+const expCount = (page) => page.evaluate(() => (document.querySelector('[data-testid="food-map"]').dataset.experienceIds || "").split(" ").filter(Boolean).length);
+async function typeSearch(page, text) { const box = page.locator(T("food-search-box")); await box.fill(""); await box.type(text, { delay: 20 }); await wait(page, 700); }
+async function addAnyPlace(page, L, state, touch) {
+  const before = await expCount(page);
+  await press(page, "food-trip-add-place", touch);
+  row(`${L} ADD "+ Add a place" on the plan's card puts the cursor in the search box`, await page.evaluate(() => document.activeElement?.dataset.testid === "food-search-box"));
+  await typeSearch(page, "arches");
+  row(`${L} ADD known answer: typing alone never calls the lookup service`, !state.lookupCalls && await page.locator(T("food-search-lookup")).count() === 1, `calls ${state.lookupCalls || 0}`);
+  state.failLookup = true;
+  await press(page, "food-search-lookup", touch); await wait(page, 500);
+  row(`${L} ADD a lookup that fails says so (never "nothing found")`, (await page.locator(T("food-search-lookup")).getAttribute("data-state")) === "failed" && await page.locator(T("food-search-lookup-none")).count() === 0);
+  state.failLookup = false;
+  await press(page, "food-search-lookup", touch); await wait(page, 500);
+  const rows = page.locator(T("food-search-lookup-row"));
+  row(`${L} ADD the retry lists the place with its kind and region`, await rows.count() === 1 && /Arches National Park/.test(await rows.first().innerText()) && /Utah/.test(await rows.first().innerText()) && /\+ Trip/.test(await rows.first().innerText()), await rows.first().innerText().catch(() => ""));
+  await shot(page, `${L}-7-lookup`);
+  if (touch) await rows.first().tap(); else await rows.first().click();
+  await wait(page, 1800);
+  const made = state.experiences.find((e) => e.name === "Arches National Park");
+  row(`${L} ADD one tap saves it where it is, as an idea`, !!made && made.status === "idea" && made.kind === "trip" && Math.abs(made.lat - 38.7331) < 1e-6 && made.region === "Grand County, Utah, United States", JSON.stringify(made || null));
+  row(`${L} ADD it is on the trip, on the map, and its card is open`, !!made && (await marked(page)).includes(`exp:${made.id}`) && (await expCount(page)) === before + 1 && (await tripState(page)) === "marked" && (await page.locator(T("food-search-box")).inputValue()) === "");
+  await shot(page, `${L}-8-added`);
+  await press(page, "food-exp-close", touch);
+  // Adjacent: the same place again is opened, never made twice.
+  await press(page, "food-trip-add-place", touch);
+  await typeSearch(page, "arches");
+  row(`${L} ADD a place he already has is found by the ordinary search too`, await page.locator(`${T("food-search-results")} [data-row-kind="experience"]`).count() === 1);
+  await press(page, "food-search-lookup", touch); await wait(page, 500);
+  if (touch) await rows.first().tap(); else await rows.first().click();
+  await wait(page, 1500);
+  row(`${L} ADD adding the same place twice makes no second one`, state.experiences.filter((e) => e.name === "Arches National Park").length === 1 && (await expCount(page)) === before + 1);
+  // Reverse: take it off the trip (it stays an idea), then delete it.
+  await press(page, "food-exp-trip-mark", touch);
+  row(`${L} ADD (reverse) off the trip again, still in his ideas`, (await tripState(page)) === "shown" && !(await marked(page)).includes(`exp:${made?.id}`) && state.experiences.some((e) => e.id === made?.id));
+  await press(page, "food-exp-close", touch);
+}
+
 async function desktop(b, theme) {
   const L = `desktop/${theme}`;
   const { ctx, page, errs, state } = await openApp(b, { theme });
@@ -201,8 +242,60 @@ async function desktop(b, theme) {
   await ctx.close();
 }
 
+async function addPlace(b, device, theme) {
+  const L = `${device || "desktop"}/${theme}`, touch = !!device;
+  const { ctx, page, errs, state } = await openApp(b, { device, theme });
+  await assertMeasurable(page, "verify-food-trip-plans");
+  await startPlan(page, "Utah in April", touch);
+  if (!device) await press(page, "food-trip-toggle"); // desktop opens the card for managing; the add button is on its short form too
+  await addAnyPlace(page, L, state, touch);
+  // FROM THE LIST (owner 2027-01-02: "via list, just from the existing list") and BY LOCATION ("plan it from location-wise").
+  if ((await page.locator(T("food-trip-toggle")).getAttribute("aria-expanded")) !== "true") await press(page, "food-trip-toggle", touch);
+  const ideaMark = (id) => page.locator(`${T("food-trip-idea-row")}[data-exp-id="${id}"] ${T("food-trip-idea-mark")}`);
+  const tapL = async (l) => { if (touch) await l.tap(); else await l.click(); await wait(page); };
+  const order0 = await page.locator(T("food-trip-idea-row")).evaluateAll((els) => els.map((e) => e.dataset.expId));
+  await tapL(ideaMark(EXP_IDS.banff));
+  row(`${L} LIST one tap on + in the ideas list puts it on the trip`, (await marked(page)).includes(`exp:${EXP_IDS.banff}`) && (await ideaMark(EXP_IDS.banff).getAttribute("data-on")) === "1");
+  row(`${L} LIST the row does not jump when it is added`, same(order0, await page.locator(T("food-trip-idea-row")).evaluateAll((els) => els.map((e) => e.dataset.expId))));
+  await tapL(ideaMark(EXP_IDS.banff));
+  row(`${L} LIST (reverse) a second tap takes it off`, !(await marked(page)).includes(`exp:${EXP_IDS.banff}`) && (await ideaMark(EXP_IDS.banff).getAttribute("data-on")) === "0");
+  await tapL(page.locator(`${T("food-trip-idea-row")}[data-exp-id="${EXP_IDS.moab}"] ${T("food-trip-idea-switch")}`));
+  await tapL(ideaMark(EXP_IDS.moab));
+  row(`${L} LIST adding a hidden idea brings it back onto the map, on the trip`, (await shown(page)).includes(EXP_IDS.moab) && (await marked(page)).includes(`exp:${EXP_IDS.moab}`));
+  await tapL(ideaMark(EXP_IDS.moab));
+  const all = await page.locator(T("food-trip-idea-row")).count();
+  row(`${L} AREA known answer: "All" lists every idea`, all === (await expCount(page)), `${all}`);
+  await page.evaluate(() => window.__foodMap.gl.jumpTo({ center: [-109.55, 38.65], zoom: 9 })); await wait(page, 1500); // Moab / Arches
+  await tapL(page.locator(`${T("food-trip-scope")} button`, { hasText: "In this map view" }));
+  const near = await page.locator(T("food-trip-idea-row")).evaluateAll((els) => els.map((e) => e.textContent));
+  row(`${L} AREA "In this map view" lists only what is in the area the map shows`, near.length > 0 && near.length < all && near.some((t) => /Arches National Park/.test(t)) && !near.some((t) => /Banff|Buffalo Bayou/.test(t)), near.join(" | "));
+  await page.evaluate(() => window.__foodMap.gl.jumpTo({ center: [10, -50], zoom: 9 })); await wait(page, 1500); // open ocean
+  row(`${L} AREA an area with none of his ideas says so`, await page.locator(T("food-trip-idea-row")).count() === 0 && await page.locator(T("food-trip-scope-empty")).isVisible());
+  await tapL(page.locator(`${T("food-trip-scope")} button`, { hasText: "All" }));
+  row(`${L} AREA (reverse) "All" brings the whole list back`, await page.locator(T("food-trip-idea-row")).count() === all);
+  await shot(page, `${L}-9-list`);
+  // With NO plan open the same lookup saves an idea and marks nothing.
+  await press(page, "food-trip-done", touch);
+  await page.locator(T("food-search-box")).click();
+  await typeSearch(page, "hoodoo");
+  await press(page, "food-search-lookup", touch); await wait(page, 500);
+  const r = page.locator(T("food-search-lookup-row")).first();
+  row(`${L} ADD with no plan open the row offers "+ Save"`, /\+ Save/.test(await r.innerText().catch(() => "")), await r.innerText().catch(() => ""));
+  const items = state.tripPlanItems.length;
+  if (touch) await r.tap(); else await r.click();
+  await wait(page, 1500);
+  const hotel = state.experiences.find((e) => e.name === "Hoodoo Moab Hotel");
+  row(`${L} ADD with no plan open it is saved as an idea and put on no trip`, !!hotel && hotel.kind === "other" && state.tripPlanItems.length === items && (await tripState(page)) === "none");
+  row(`${L} ADD no page errors`, errs.length === 0, errs.join(" | "));
+  await ctx.close();
+}
+
 async function signedOut(b) {
   const { ctx, page } = await openApp(b, { signedIn: false });
+  await page.locator(T("food-search-box")).click();
+  await typeSearch(page, "arches");
+  row(`signed out: the search box offers no "look up everywhere" (nowhere to save it)`, await page.locator(T("food-search-lookup")).count() === 0);
+  await page.locator(T("food-search-box")).fill(""); await page.keyboard.press("Escape");
   row(`signed out: no Lists button, no plan card, no stale plan`, await page.locator(T("food-lists-button")).count() === 0 && await page.locator(T("food-trip-panel")).count() === 0);
   await ctx.close();
 }
@@ -249,8 +342,9 @@ async function phone(b, device, theme) {
 
 const b = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--enable-webgl"] });
 try {
-  if (ONLY !== "phone") { await desktop(b, "light"); await desktop(b, "dark"); await signedOut(b); }
-  if (ONLY !== "desktop") { await phone(b, "iPhone 15", "light"); await phone(b, "iPhone SE", "dark"); }
+  if (ONLY === "add") { await addPlace(b, null, "light"); await addPlace(b, "iPhone 15", "light"); await addPlace(b, "iPhone SE", "dark"); }
+  if (ONLY !== "phone" && ONLY !== "add") { await desktop(b, "light"); await desktop(b, "dark"); await signedOut(b); await addPlace(b, null, "dark"); }
+  if (ONLY !== "desktop" && ONLY !== "add") { await phone(b, "iPhone 15", "light"); await phone(b, "iPhone SE", "dark"); await addPlace(b, "iPhone 15", "light"); await addPlace(b, "iPhone SE", "dark"); }
 } finally { await b.close(); }
 console.log(bad ? `\n${bad} FAILED` : "\nALL PASS");
 process.exit(bad ? 1 : 0);

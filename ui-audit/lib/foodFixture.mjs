@@ -13,6 +13,12 @@
  */
 // FOOD_FIXTURE_HOST: point the same mock at a DEPLOYED bundle's Supabase host, so a cloud box with no test login can still drive the live build (every call is answered here).
 export const SUPABASE_HOST = process.env.FOOD_FIXTURE_HOST || "plnrtestfood123456.supabase.co";
+// What the mocked geocoder knows (Nominatim jsonv2 shape). None of these is in the experiences fixture except by name test below.
+export const LOOKUP_ROWS = [
+  { place_id: 1, osm_type: "relation", osm_id: 9001, lat: "38.7331", lon: "-109.5925", name: "Arches National Park", display_name: "Arches National Park, Grand County, Utah, United States", category: "boundary", type: "national_park", address: { county: "Grand County", state: "Utah", country: "United States" } },
+  { place_id: 2, osm_type: "way", osm_id: 9002, lat: "38.7436", lon: "-109.4993", name: "Delicate Arch Trail", display_name: "Delicate Arch Trail, Grand County, Utah, United States", category: "highway", type: "path", address: { county: "Grand County", state: "Utah", country: "United States" } },
+  { place_id: 3, osm_type: "node", osm_id: 9003, lat: "38.5733", lon: "-109.5498", name: "Hoodoo Moab Hotel", display_name: "Hoodoo Moab Hotel, Moab, Utah, United States", category: "tourism", type: "hotel", address: { town: "Moab", state: "Utah", country: "United States" } },
+];
 export const STORAGE_KEY = `sb-${SUPABASE_HOST.split(".")[0]}-auth-token`;
 export const FIXTURE_UID = "00000000-0000-4000-8000-00000000f00d";
 
@@ -114,6 +120,12 @@ export async function installFixture(page, state, { e2e = true } = {}) {
     let u; try { u = new URL(req.url()); } catch (_) { return route.continue(); }
     if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return route.continue();
     if (process.env.FOOD_FIXTURE_HOST && u.hostname === "planyr.io") return u.pathname.startsWith("/api/") ? route.abort() : route.continue(); // the deployed bundle itself; its server functions stay out of a mocked run
+    if (u.hostname === "nominatim.openstreetmap.org") { // the "look it up everywhere" geocoder: canned, stateful, can be made to fail
+      state.lookupCalls = (state.lookupCalls || 0) + 1;
+      if (state.failLookup) return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "down" });
+      const q = (u.searchParams.get("q") || "").toLowerCase();
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify((state.lookup || LOOKUP_ROWS).filter((r) => r.name.toLowerCase().includes(q))) });
+    }
     if (u.hostname !== SUPABASE_HOST) return route.abort(); // tiles / GIS / fonts: blocked, deterministic
     const path = u.pathname;
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
