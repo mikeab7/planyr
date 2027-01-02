@@ -37,6 +37,7 @@ import ExperiencePanel from "./components/ExperiencePanel.jsx";
 import { useExperiences } from "./lib/useExperiences.js";
 import { experienceKey, onMap as experienceOnMap, walkOrder, stepInWalk, cleanFields } from "./lib/experiences.js";
 import { nearSame } from "./lib/placeLookup.js";
+import TripsButton from "./components/TripsButton.jsx";
 import ListPanel from "./components/ListPanel.jsx";
 import TripPanel from "./components/TripPanel.jsx";
 import { TripPill, ExperienceTripRow } from "./components/TripControl.jsx";
@@ -1136,9 +1137,13 @@ export default function FoodApp({ shellModule, onShellSwitch, onGoDashboard, aut
               maxHeight: "calc(100% - 70px)",
             }}
           >
-            <ListsButton lists={lists} selectedId={selectedListId} onSelect={(id) => { setSelectedListId(id); setListMode("members"); setListError(null); setListCollapsed(true); trips.setOpen(""); }} onCreate={async (name) => { const r = await createAndSelect(name); if (r?.ok) trips.setOpen(""); return r; }}
-              plans={trips.plans} openPlanId={tripPlan?.id || ""} onOpenPlan={openTripPlan} onCreatePlan={createTripAndOpen} style={{ pointerEvents: "auto" }}
-              show={exps.show} onShow={exps.setShow} experienceCount={exps.experiences.length} />
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "none" }}>
+              <ListsButton lists={lists} selectedId={selectedListId} onSelect={(id) => { setSelectedListId(id); setListMode("members"); setListError(null); setListCollapsed(true); trips.setOpen(""); }} onCreate={async (name) => { const r = await createAndSelect(name); if (r?.ok) trips.setOpen(""); return r; }}
+                style={{ pointerEvents: "auto" }}
+                show={exps.show} onShow={exps.setShow} experienceCount={exps.experiences.length} />
+              {/* Trips has its own button (2027-01-02): a plan is started straight from the map, empty, with no card open. */}
+              <TripsButton plans={trips.plans} openPlanId={tripPlan?.id || ""} onOpenPlan={openTripPlan} onCreatePlan={createTripAndOpen} style={{ pointerEvents: "auto" }} />
+            </div>
             {tripPlan && !selectedList && !(narrow && !landscape && cardOpen) && (
               <TripPanel
                 plan={tripPlan} plans={trips.plans} marked={tripMarkedRows} ideas={tripIdeas} counts={tripCounts}
