@@ -85,6 +85,7 @@ import { SIDE_CARD_MAX, SIDE_CARD_VW_SHARE, visibleMapBox, centringPan } from ".
 import { searchPins, frameForMatches } from "../lib/searchMatches.js";
 import { inBounds } from "../lib/searchProximity.js";
 import { createFoodMapProbe } from "../lib/foodMapProbe.js";
+import { attachPinchGlide } from "../lib/pinchGlide.js";
 import {
   COLORS, PIN_SOURCE, PIN_LAYER, TAPPABLE_KINDS, EMPTY_PINS, SELECTED_ACCENT, pinLayerSpecs, createPinBuilder, resolveTap,
 } from "../lib/foodPins.js";
@@ -348,7 +349,7 @@ export default function FoodMap({
   useEffect(() => {
     if (!hostRef.current) return undefined;
     let cancelled = false;
-    let map = null, locateCtl = null, resizeObserver = null, tapOff = null;
+    let map = null, locateCtl = null, resizeObserver = null, tapOff = null, pinchGlide = null;
     (async () => {
       let ml;
       try { ml = await loadMaplibre(); } catch (err) {
@@ -391,7 +392,9 @@ export default function FoodMap({
       });
       map.addControl(locateCtl.control, "top-left");
 
+      pinchGlide = attachPinchGlide(map); // a quick pinch glides on, and zooming out covers more the further out it is
       const report = () => {
+        if (pinchGlide?.willGlide()) return; // the fingers are up but the map is about to glide: report where it stops
         setTooSmall(glToLeaflet(map.getZoom()) < MIN_PIN_ZOOM);
         live.current.onViewChanged?.(boundsOf(map));
       };
@@ -501,6 +504,7 @@ export default function FoodMap({
     return () => {
       cancelled = true;
       tapOff?.();
+      pinchGlide?.detach();
       resizeObserver?.disconnect();
       locateCtl?.destroy();
       if (typeof window !== "undefined" && window.__foodMap && window.__foodMap.gl === map) window.__foodMap = null;
